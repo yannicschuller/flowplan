@@ -50,6 +50,22 @@ Die Erlaubnis gilt nur für neue Einreichungen, 90 Tage lang und nur in diesem B
 
 Direkt einreichen geht aus einem Flowplan mit https-Adresse (http nur auf dem eigenen Gerät oder im privaten Netz). Nimmt der Marketplace es nicht an, öffnet Flowplan stattdessen die Einreichungsseite; in den Apps speicherst du die Datei.
 
+### Aus einem GitHub-Repository einreichen
+
+Pflegst du Vorlagen auf GitHub, musst du nicht jede Version von Hand hochladen:
+
+::: steps
+
+1. Hänge die `.flowplan-template`-Datei in deinem öffentlichen Repository an ein Release an.
+2. Melde dich im Marketplace mit deinem GitHub-Konto an, wähle **Einreichen**, gib das Repository als `name/repository` an und wähle **Paket holen**. Der Marketplace nimmt die Datei aus dem neuesten Release; sind es mehrere, wählst du eine aus.
+3. Prüfe die Angaben und reiche ein.
+
+:::
+
+Für eine neue Version erstellst du ein neues Release und wählst unter **Meine Einreichungen** bei der Vorlage **Aus GitHub aktualisieren**. Jede Version wird geprüft, bevor sie erscheint; von selbst reicht der Marketplace nichts ein. Die Seite der Vorlage nennt Repository und Release als **Quelle**.
+
+Das Repository muss deinem eigenen GitHub-Konto gehören, nicht einer Organisation. Vorabversionen (Pre-Releases) zählen nicht.
+
 Was nie mitkommt: Zugangsdaten, Läufe und Webhook-Adressen eines Workflows, die Adresse deiner Instanz, Namen von Personen, hochgeladene Bilder eines Whiteboards (nur Bilder mit https-Adresse) und Datensatzkarten. Verweise eines Workflows auf Seiten und Datenbanken werden beim Übernehmen über den Namen neu zugeordnet oder bleiben leer. Bei Erscheinungsbildern mit eigenen Schriften: Veröffentliche nur Schriften, deren Lizenz das Weitergeben erlaubt.
 
 Bei allen Vorlagen bleibt außerdem hier, was Personen betrifft: Erwähnungen von Personen werden zum einfachen Text „@Person“, Aufgaben in Dokumenten verlieren so ihre Zuweisung (das Fälligkeitsdatum bleibt), Kommentare und ihre Markierungen kommen nicht mit, ebenso wenig IDs und E-Mail-Adressen von Mitgliedern – auch nicht im Text. Bei Datenbankvorlagen zudem: wer einen Eintrag erstellt oder geändert hat, Werte von Personen-Eigenschaften und Seiteneigenschaften vom Typ Person. Personen, die ein Workflow nennt (Empfänger, Freigebende), kommen ohne Namen mit und werden beim Übernehmen neu gewählt oder bleiben leer. Links auf Seiten bleiben erhalten. Der Dialog nennt, wie viele Angaben das sind. {since=0.11.0}

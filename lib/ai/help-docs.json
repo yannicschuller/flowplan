@@ -11443,7 +11443,21 @@
     "– Zurück im Dialog die Lizenz wählen und bestätigen, dass du die Rechte am Inhalt hast.",
     "– Zur Prüfung einreichen. Danach führt Einreichung ansehen zum Stand der Prüfung.",
     "Die Erlaubnis gilt nur für neue Einreichungen, 90 Tage lang und nur in diesem Browser. Trennen im Dialog, das Abmelden von Flowplan oder Entfernen im Marketplace unter Meine Einreichungen → Verbundene Flowplans beendet sie vorher. Neue Versionen reichst du weiter im Marketplace ein.",
-    "Direkt einreichen geht aus einem Flowplan mit https-Adresse (http nur auf dem eigenen Gerät oder im privaten Netz). Nimmt der Marketplace es nicht an, öffnet Flowplan stattdessen die Einreichungsseite; in den Apps speicherst du die Datei.",
+    "Direkt einreichen geht aus einem Flowplan mit https-Adresse (http nur auf dem eigenen Gerät oder im privaten Netz). Nimmt der Marketplace es nicht an, öffnet Flowplan stattdessen die Einreichungsseite; in den Apps speicherst du die Datei."
+   ]
+  },
+  {
+   "slug": "marketplace",
+   "page": "Marketplace",
+   "heading": "Aus einem GitHub-Repository einreichen",
+   "anchor": "aus-einem-github-repository-einreichen",
+   "paragraphs": [
+    "Pflegst du Vorlagen auf GitHub, musst du nicht jede Version von Hand hochladen:",
+    "– Hänge die .flowplan-template-Datei in deinem öffentlichen Repository an ein Release an.",
+    "– Melde dich im Marketplace mit deinem GitHub-Konto an, wähle Einreichen, gib das Repository als name/repository an und wähle Paket holen. Der Marketplace nimmt die Datei aus dem neuesten Release; sind es mehrere, wählst du eine aus.",
+    "– Prüfe die Angaben und reiche ein.",
+    "Für eine neue Version erstellst du ein neues Release und wählst unter Meine Einreichungen bei der Vorlage Aus GitHub aktualisieren. Jede Version wird geprüft, bevor sie erscheint; von selbst reicht der Marketplace nichts ein. Die Seite der Vorlage nennt Repository und Release als Quelle.",
+    "Das Repository muss deinem eigenen GitHub-Konto gehören, nicht einer Organisation. Vorabversionen (Pre-Releases) zählen nicht.",
     "Was nie mitkommt: Zugangsdaten, Läufe und Webhook-Adressen eines Workflows, die Adresse deiner Instanz, Namen von Personen, hochgeladene Bilder eines Whiteboards (nur Bilder mit https-Adresse) und Datensatzkarten. Verweise eines Workflows auf Seiten und Datenbanken werden beim Übernehmen über den Namen neu zugeordnet oder bleiben leer. Bei Erscheinungsbildern mit eigenen Schriften: Veröffentliche nur Schriften, deren Lizenz das Weitergeben erlaubt.",
     "Bei allen Vorlagen bleibt außerdem hier, was Personen betrifft: Erwähnungen von Personen werden zum einfachen Text „@Person“, Aufgaben in Dokumenten verlieren so ihre Zuweisung (das Fälligkeitsdatum bleibt), Kommentare und ihre Markierungen kommen nicht mit, ebenso wenig IDs und E-Mail-Adressen von Mitgliedern – auch nicht im Text. Bei Datenbankvorlagen zudem: wer einen Eintrag erstellt oder geändert hat, Werte von Personen-Eigenschaften und Seiteneigenschaften vom Typ Person. Personen, die ein Workflow nennt (Empfänger, Freigebende), kommen ohne Namen mit und werden beim Übernehmen neu gewählt oder bleiben leer. Links auf Seiten bleiben erhalten. Der Dialog nennt, wie viele Angaben das sind. {since=0.11.0}"
    ]
@@ -33676,7 +33690,21 @@
     "– Back in the dialog, choose the licence and confirm that you hold the rights to the content.",
     "– Choose Submit for review. View the submission then leads to the state of the review.",
     "The permission is for new submissions only, for 90 days and only in this browser. Disconnect in the dialog, signing out of Flowplan or Remove in the marketplace under My submissions → Connected Flowplans ends it earlier. New versions are still submitted in the marketplace.",
-    "Submitting directly works from a Flowplan with an https address (http only on your own device or in a private network). If the marketplace doesn't accept it, Flowplan opens the submit page instead; in the apps you save the file.",
+    "Submitting directly works from a Flowplan with an https address (http only on your own device or in a private network). If the marketplace doesn't accept it, Flowplan opens the submit page instead; in the apps you save the file."
+   ]
+  },
+  {
+   "slug": "marketplace",
+   "page": "Marketplace",
+   "heading": "Submitting from a GitHub repository",
+   "anchor": "submitting-from-a-github-repository",
+   "paragraphs": [
+    "If you maintain templates on GitHub, you don't have to upload every version by hand:",
+    "– Attach the .flowplan-template file to a release in your public repository.",
+    "– Sign in to the marketplace with your GitHub account, choose Submit, enter the repository as name/repository and choose Fetch package. The marketplace takes the file from the newest release; if there are several, you pick one.",
+    "– Check the details and submit.",
+    "For a new version, create a new release and choose Update from GitHub on the template under My submissions. Every version is reviewed before it appears; the marketplace never submits anything by itself. The template's page names the repository and release as its Source.",
+    "The repository has to belong to your own GitHub account, not to an organization. Pre-releases don't count.",
     "What is never included: a workflow's credentials, runs and webhook addresses, the address of your instance, names of people, pictures uploaded to a whiteboard (only pictures with an https address go along) and record cards. A workflow's references to pages and databases are matched by name on import or stay empty. For appearances with own typefaces: only publish typefaces whose licence allows passing them on.",
     "All templates also leave what concerns people here: mentions of people become the plain text “@Person”, so tasks in documents lose who they are assigned to (the due date stays), comments and their highlights are not included, and neither are the ids and e-mail addresses of members – not even in the text. Database templates also leave out who created or changed a record, values of person properties and page properties of the type person. People a workflow names (recipients, approvers) go along without their names and are chosen again on import or stay empty. Links to pages are kept. The dialog says how many details that is. {since=0.11.0}"
    ]
