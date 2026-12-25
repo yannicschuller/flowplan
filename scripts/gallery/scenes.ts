@@ -5681,6 +5681,35 @@ const databaseScenes: Scene[] = [
       await wizard.getByLabel("Server address").waitFor();
     },
   },
+  // A new database for the calendar (#1752); the account and its calendars
+  // are made up.
+  {
+    id: "calendar-connect-new-database",
+    group: "Dialogs",
+    title: "Connect a calendar: new database",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx", "app/scheduling-wizards.css"],
+    steps: async (page) => {
+      await page.route("**/api/calendar-sync/status", (route) =>
+        route.fulfill({
+          json: {
+            providers: [{ id: "caldav", configured: true }],
+            connections: [{ id: "00000000-0000-4000-8000-000000001752", provider: "caldav", account: "anna@cloud.example.org", lastError: null, createdAt: 0, sync: true }],
+            mappings: [],
+          },
+        }),
+      );
+      await page.route("**/api/calendar-sync/calendars?*", (route) => route.fulfill({ json: { calendars: [{ id: "/cal/work/", name: "Work", primary: true }] } }));
+      await button(page, "Connect a calendar").first().click();
+      const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
+      await wizard.locator('label[data-kind="account"]').click();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("combobox", { name: "Calendar", exact: true }).waitFor();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("combobox", { name: "Database", exact: true }).selectOption("new");
+      await wizard.getByLabel("Name of the database").waitFor();
+    },
+  },
   {
     id: "record-dialog",
     group: "Databases",

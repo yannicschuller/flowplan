@@ -2882,12 +2882,13 @@ export const commandActions: ActionDoc[] = [
     action: "calendarSync.map",
     summary: "Sync a database view with a Google or Microsoft 365 calendar",
     description:
-      "Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes.",
+      "Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes. Since 0.17.0 `newDatabase` instead of `pageId` and `viewId` makes a database for the calendar (title, date, end, location; a calendar and a table view) and syncs that.",
     input: z.object({
       action: z.literal("calendarSync.map"),
       connectionId: uuid,
-      pageId: uuid,
-      viewId: z.string().max(100),
+      pageId: uuid.optional().describe("Required without newDatabase"),
+      viewId: z.string().max(100).optional().describe("Required without newDatabase"),
+      newDatabase: z.object({ spaceId: uuid.describe("A space you may write in, not an encrypted one"), title: z.string().min(1).max(300) }).optional(),
       calendarId: z.string().min(1).max(1000).describe("Calendar ID from the provider's calendar list"),
       calendarName: z.string().max(300).optional(),
       move: z.boolean().optional().describe("The calendar is already synced with another view of the caller: move that sync to this view (same database: links kept; another database: starts anew)"),

@@ -3695,12 +3695,13 @@ CommandIssueSyncUnmapResult = TypedDict("CommandIssueSyncUnmapResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes.
+# Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes. Since 0.17.0 `newDatabase` instead of `pageId` and `viewId` makes a database for the calendar (title, date, end, location; a calendar and a table view) and syncs that.
 CommandCalendarSyncMap = TypedDict("CommandCalendarSyncMap", {
     "action": Required[Literal["calendarSync.map"]],
     "connectionId": Required[str],
-    "pageId": Required[str],
-    "viewId": Required[str],
+    "pageId": str,  # Required without newDatabase
+    "viewId": str,  # Required without newDatabase
+    "newDatabase": dict[str, Any],
     "calendarId": Required[str],  # Calendar ID from the provider's calendar list
     "calendarName": str,
     "move": bool,  # The calendar is already synced with another view of the caller: move that sync to this view (same database: links kept; another database: starts anew)

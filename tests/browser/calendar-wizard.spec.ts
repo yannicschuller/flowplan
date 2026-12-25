@@ -13,6 +13,8 @@ import { CalDavMock } from "../caldav-server-mock";
 //     wrong and a right app password (the password field stays a password
 //     field and never reaches an address), the calendar, the database
 //     view, the summary – the record lands in the CalDAV calendar;
+//   - without a database, a new one is chosen (#1752): named like the
+//     calendar, made with "Verbinden";
 //   - a CalDAV account connected in the wizard and then cancelled is
 //     disconnected again.
 // Demo accounts connect no calendars: a real account with a session.
@@ -166,6 +168,54 @@ test("the whole way with CalDAV: access, calendar, view, summary – and the rec
     await expect(row).toContainText("CalDAV");
     // The password never went into an address.
     expect(urls.filter((u) => u.includes(password))).toEqual([]);
+  } finally {
+    await context.close();
+    await mock.stop();
+  }
+});
+
+test("without a database the wizard makes one, named like the calendar", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  const phone = info.project.name === "mobile";
+  const username = `cleo${randomBytes(3).toString("hex")}`,
+    password = randomBytes(18).toString("base64url");
+  const mock = new CalDavMock(username, password);
+  await mock.start();
+  const { context, api, command } = await account(browser, phone);
+  try {
+    // A new account has none; whatever it starts with goes to the trash.
+    const databases = async () => (await (await api.get(`${origin}/api/bootstrap`)).json()).pages.filter((p: { kind: string; deleted_at: string | null }) => p.kind === "database" && !p.deleted_at) as { id: string; title: string; space_id: string }[];
+    for (const p of await databases()) await command({ action: "page.delete", pageId: p.id });
+    const page = await context.newPage();
+    await page.goto(`${origin}/#settings/connections`);
+    await page.getByRole("button", { name: "Kalender verbinden" }).click({ timeout: 30_000 });
+    const wizard = page.getByRole("dialog", { name: "Kalender verbinden" });
+    const next = wizard.getByRole("button", { name: "Weiter", exact: true });
+    await wizard.locator('label[data-kind="caldav"]').click();
+    await next.click();
+    await wizard.getByLabel("Server-Adresse").fill(mock.origin);
+    await wizard.getByLabel("Benutzername").fill(username);
+    await wizard.getByLabel("App-Passwort").fill(password);
+    await wizard.getByRole("button", { name: "Verbinden und prüfen" }).click();
+    await expect(wizard.getByRole("status").filter({ hasText: "verbunden (1 Kalender)" })).toBeVisible();
+    await next.click();
+    await expect(currentStep(wizard)).toContainText("Synchronisieren");
+    await next.click();
+    // The new database is chosen already; an empty name holds "Weiter".
+    await expect(wizard.getByLabel("Datenbank", { exact: true })).toHaveValue("new");
+    const name = wizard.getByLabel("Name der Datenbank");
+    await expect(name).toHaveValue("Arbeit");
+    await name.fill("");
+    await expect(next).toBeDisabled();
+    await name.fill("Arbeitstermine");
+    await expect(wizard.getByLabel("Bereich", { exact: true })).not.toHaveValue("");
+    expect(await wizard.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await next.click();
+    await expect(wizard.locator(".mw-summary.full")).toContainText("Arbeitstermine (neu)");
+    expect(await databases(), "nothing is made before “Verbinden”").toEqual([]);
+    await wizard.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await expect(wizard).toContainText("Verbunden und synchronisiert.");
+    expect((await databases()).map((p) => p.title)).toEqual(["Arbeitstermine"]);
   } finally {
     await context.close();
     await mock.stop();

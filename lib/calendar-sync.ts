@@ -52,6 +52,7 @@ import { isIP } from "node:net";
 import { ct } from "./content-locale";
 import { instantOf, isTimed, validDateValue, validZone } from "./date-values";
 import { MAX_ATTENDEES, documentText, eventExtrasActive, eventTextSchema, htmlToText, normalizeText, validEmail } from "./calendar-event-text";
+import { createCalendarDatabase, newCalendarDatabase } from "./calendar-database";
 import { eventDecor, type EventDecor } from "./calendar-event-context";
 import { eventExtras, placeText, type EventExtras } from "./calendar-event-extras";
 import type { Field, Identity, Page, Row, View } from "./types";
@@ -1362,26 +1363,28 @@ async function viewsOf(pageId: string) {
 }
 const mappingInput = z.object({
   connectionId: z.uuid(),
-  pageId: z.uuid(),
-  viewId: z.string().min(1).max(100),
   calendarId: z.string().min(1).max(1000),
   calendarName: z.string().max(300).optional(),
   // The calendar is already synced with another view of the caller (#964):
   // move that sync here instead of refusing.
   move: z.boolean().optional(),
 });
+// The view it syncs with, or a database made with the sync (#1752).
+const mappingPlace = z.union([z.object({ newDatabase: newCalendarDatabase }), z.object({ newDatabase: z.undefined().optional(), pageId: z.uuid(), viewId: z.string().min(1).max(100) })]);
 // One external calendar per view and person; a calendar belongs to one view.
 export async function saveCalendarMapping(user: Identity, input: unknown) {
   const b = mappingInput.parse(input);
+  const place = mappingPlace.parse(input);
   const conn = await ownConnection(user, b.connectionId);
   if (!allows(conn, "sync")) throw new HttpError(409, NOT_FOR_SYNC);
   // A CalDAV calendar is an address on the connection's server.
   if (conn.provider === "caldav") b.calendarId = davCalendar(caldavSecret(conn), b.calendarId);
-  const page = await requirePage(user, b.pageId, true);
+  const { pageId, viewId } = place.newDatabase ? await createCalendarDatabase(user, place.newDatabase) : place;
+  const page = await requirePage(user, pageId, true);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   await requireUnlocked(user, page);
   const { fields, views } = await viewsOf(page.id);
-  const view = views.find((v) => v.id === b.viewId);
+  const view = views.find((v) => v.id === viewId);
   if (!view) throw new HttpError(404, "Ansicht nicht gefunden.");
   if (!scheduleFields(fields, view).start) throw new HttpError(400, "Diese Ansicht hat kein Datum.");
   const taken = await one<{ id: string; page_id: string; view_id: string }>(

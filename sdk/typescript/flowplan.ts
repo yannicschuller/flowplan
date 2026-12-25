@@ -6102,12 +6102,19 @@ export type CommandIssueSyncUnmapResult = {
   ok: true;
 };
 
-/** Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes. */
+/** Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes. Since 0.17.0 `newDatabase` instead of `pageId` and `viewId` makes a database for the calendar (title, date, end, location; a calendar and a table view) and syncs that. */
 export type CommandCalendarSyncMap = {
   action: "calendarSync.map";
   connectionId: string;
-  pageId: string;
-  viewId: string;
+  /** Required without newDatabase */
+  pageId?: string;
+  /** Required without newDatabase */
+  viewId?: string;
+  newDatabase?: {
+    /** A space you may write in, not an encrypted one */
+    spaceId: string;
+    title: string;
+  };
   /** Calendar ID from the provider's calendar list */
   calendarId: string;
   calendarName?: string;

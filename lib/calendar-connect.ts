@@ -29,16 +29,22 @@ export type CalendarDraft = {
   connectionId: string;
   calendarId: string;
   calendarName: string;
+  // The database, or NEW_DATABASE: one made with the sync (#1752), with
+  // this title (null: the calendar's name) in this space.
   pageId: string;
   viewId: string;
+  newTitle: string | null;
+  newSpaceId: string;
 };
+export const NEW_DATABASE = "new";
+export const newDatabaseTitle = (draft: CalendarDraft) => (draft.newTitle ?? draft.calendarName).trim().slice(0, 300);
 
 // How often each way fetches (lib/journal-extras.ts icsCache,
 // lib/calendar-sync.ts SYNC_INTERVAL_MS) – shown, not chosen.
 export const ICS_REFRESH_MIN = 30;
 export const SYNC_INTERVAL_MIN = 10;
 
-export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string; pageId?: string; viewId?: string } = {}): CalendarDraft {
+export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string; pageId?: string; viewId?: string; newSpaceId?: string } = {}): CalendarDraft {
   return {
     kind: o.kind ?? "ics",
     icsUrl: "",
@@ -51,6 +57,8 @@ export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string;
     calendarName: "",
     pageId: o.pageId ?? "",
     viewId: o.viewId ?? "",
+    newTitle: null,
+    newSpaceId: o.newSpaceId ?? "",
   };
 }
 
@@ -106,7 +114,7 @@ export function calendarSteps(kind: CalendarKind): CalendarStep[] {
   return ["kind", "address", "sync", "place", "summary"];
 }
 
-export type CalendarProblem = "url" | "journal" | "server" | "username" | "password" | "connect" | "calendar" | "database" | "view";
+export type CalendarProblem = "url" | "journal" | "server" | "username" | "password" | "connect" | "calendar" | "database" | "view" | "title" | "space";
 // What is still missing before a step can be left (the address step of
 // CalDAV also needs the connection made with "Verbinden und prüfen").
 export function stepProblems(draft: CalendarDraft, step: CalendarStep): CalendarProblem[] {
@@ -127,6 +135,10 @@ export function stepProblems(draft: CalendarDraft, step: CalendarStep): Calendar
   if (step === "sync" && !draft.calendarId) out.push("calendar");
   if (step === "place") {
     if (!draft.pageId) out.push("database");
+    else if (draft.pageId === NEW_DATABASE) {
+      if (!newDatabaseTitle(draft)) out.push("title");
+      if (!draft.newSpaceId) out.push("space");
+    }
     else if (!draft.viewId) out.push("view");
   }
   return out;
@@ -146,8 +158,7 @@ export function mappingPayload(draft: CalendarDraft, o: { move?: boolean } = {})
   return {
     action: "calendarSync.map",
     connectionId: draft.connectionId,
-    pageId: draft.pageId,
-    viewId: draft.viewId,
+    ...(draft.pageId === NEW_DATABASE ? { newDatabase: { spaceId: draft.newSpaceId, title: newDatabaseTitle(draft) } } : { pageId: draft.pageId, viewId: draft.viewId }),
     calendarId: draft.calendarId,
     calendarName: draft.calendarName.slice(0, 300),
     ...(o.move ? { move: true } : {}),
