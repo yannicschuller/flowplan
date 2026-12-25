@@ -133,7 +133,7 @@
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
-    "@types/papaparse": "^5.5.2",
+    "@types/papaparse": "^5.5.3",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
