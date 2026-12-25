@@ -121,3 +121,42 @@ test("read-only items are skipped and counted, the rest is done", async () => {
   assert.ok(!(await html(locked)).includes("2027-06-06"));
   await assert.rejects(command(ben, { action: "tasks.batch", items: [], op: { kind: "delete" } }));
 });
+
+test("#1776: a record with a range keeps its length, for one and for several; undo puts both dates back", async () => {
+  const plan = await page(anna, "Plan", "database");
+  const stored = (await one<{ version: number; views: string }>("SELECT version,views FROM databases WHERE page_id=?", plan))!;
+  const range = (settings: object | null) => ({
+    fields: [
+      { id: "title", name: "Aufgabe", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] },
+      { id: "who", name: "Person", type: "person" },
+      { id: "from", name: "Start", type: "date" },
+      { id: "to", name: "Ende", type: "date" },
+    ],
+    views: [...JSON.parse(stored.views), { id: "cal", name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "from", endDateField: "to" }],
+    ...(settings ? { settings } : {}),
+  });
+  await command(anna, { action: "database.update", pageId: plan, version: Number(stored.version), ...range(null) });
+  const row = (await command(anna, { action: "row.create", pageId: plan, cells: { title: "Umzug", status: "Offen", who: [ben.id], from: "2027-02-01", to: "2027-02-03" } })) as { id: string };
+  const dates = async () => {
+    const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", row.id))!.cells);
+    return [cells.from, cells.to];
+  };
+  const { crossRecords } = await import("../lib/cross-records");
+  const listed = async () => (await crossRecords(ben, wid, { tasks: true })).records.find((r) => r.rowId === row.id)!;
+  // Due on its last day; the first one comes along.
+  assert.deepEqual([(await listed()).dueField, (await listed()).dueRange], ["to", { field: "from", value: "2027-02-01" }]);
+  const move = async (due: string | null) => (await command(ben, { action: "tasks.batch", items: [{ kind: "record", pageId: plan, rowId: row.id }], op: { kind: "due", due } })) as Result;
+  const later = await move("2027-02-10");
+  assert.deepEqual(await dates(), ["2027-02-08", "2027-02-10"]);
+  await command(ben, { action: "tasks.batch.undo", undo: later.undo });
+  assert.deepEqual(await dates(), ["2027-02-01", "2027-02-03"]);
+  const none = await move(null);
+  assert.deepEqual((await dates()).map((d) => d || ""), ["", ""]);
+  await command(ben, { action: "tasks.batch.undo", undo: none.undo });
+  // The start chosen as the due date (as reported): the end comes along.
+  await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify({ due: { field: "from" } }), plan);
+  assert.deepEqual([(await listed()).dueField, (await listed()).dueRange], ["from", { field: "to", value: "2027-02-03" }]);
+  await move("2027-02-05");
+  assert.deepEqual(await dates(), ["2027-02-05", "2027-02-07"]);
+});

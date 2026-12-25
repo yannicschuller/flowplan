@@ -167,7 +167,7 @@ import { withActivity } from "@/lib/page-activity";
 import { myTasks, otherWorkspaceTasks } from "@/lib/doc-tasks";
 import { allWorkspaceTasks } from "@/lib/all-workspace-tasks";
 import { userUnassignedTasks } from "@/lib/unassigned-tasks-pref";
-import { canAddPersonalTask, personalTaskPage } from "@/lib/personal-tasks";
+import { personalTasks } from "@/lib/personal-tasks";
 import { myTaskTarget, taskTargetDatabases, taskTargetJournals } from "@/lib/my-task-target";
 import { allCalendars } from "@/lib/all-calendars";
 import { homeAction, homeData, homeOptions } from "@/lib/home-widgets";
@@ -950,10 +950,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         {
           tasks: await myTasks(user, wid, done, { records: true }),
           others: await otherWorkspaceTasks(user, wid, done, { records: true }),
-          // The own task page ("Aufgabe hinzufügen", #208): its id once made,
-          // and whether the person may add tasks here (not guests, readers).
+          // The own task page ("Aufgabe hinzufügen", #208): its id, name and
+          // icon once made, and whether the person may add tasks here (not guests, readers).
           // Where the field writes (#457): the page or a task database.
-          personal: { pageId: (await personalTaskPage(user, wid))?.id ?? null, canAdd: await canAddPersonalTask(user, wid), target: await myTaskTarget(user, wid) },
+          personal: await personalTasks(user, wid),
           // "Auch Aufgaben ohne Person aus meinen Seiten" (#511, command `tasks.unassigned`).
           unassigned: await userUnassignedTasks(user.id),
         },
@@ -981,7 +981,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
             workspaces,
             filter,
           })),
-          personal: { pageId: (await personalTaskPage(user, wid))?.id ?? null, canAdd: await canAddPersonalTask(user, wid), target: await myTaskTarget(user, wid) },
+          personal: await personalTasks(user, wid),
           unassigned: await userUnassignedTasks(user.id),
         },
         { headers: { "Cache-Control": "no-store" } },

@@ -361,6 +361,7 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "page_reminders.user_id": "move",
   "time_entries.user_id": "move",
   "time_entries.billed_by": "move",
+  "time_entries.added_by": "move",
   "user_avatars.user_id": "move",
   "user_shortcuts.user_id": "move",
   "capture_targets.user_id": "move",

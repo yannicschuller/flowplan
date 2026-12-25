@@ -224,6 +224,7 @@ import { ChipPopover } from "./chip-popover";
 import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "./field-type-icon";
 import { ListSkeleton } from "./skeleton";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
+import { dueCells } from "@/lib/due-move";
 import { dueGroupName, groupByDue } from "@/lib/due-groups";
 import { DUE_RANGES, type DueRange } from "@/lib/due-range";
 import { docTaskShown, MY_TASKS_DEFAULTS, myRecordsUrl, myTasksUrl, recordsFilter, wantsRecords, type MyTasksFilters, type TaskPerson, type TaskSource } from "@/lib/my-tasks-filter";
@@ -276,7 +277,7 @@ type Task = {
 // database, which shows the database symbol without an icon of its own.
 const taskSourceIcon = (task: Task) => (task.rowId ? shownPageIcon(task.icon, "database") : task.icon);
 type Others = { workspaceId: string; name: string; tasks: Task[] }[];
-type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
+type Personal = { pageId: string | null; pageTitle?: string; pageIcon?: string; canAdd: boolean; target?: TaskTarget };
 type TargetDatabase = { id: string; title: string; icon: string; space: string };
 type AddResult = {
   // Where it went; a record's id with a database chosen.
@@ -827,12 +828,14 @@ export function MyTasks({
   }, [refresh, loadTasks, loadRecords]);
   const currentTarget = () => personal.target;
   const journalName = (title: string) => title || t("Journal", "Journal");
+  // The own page as it is called now (#1771); before it exists "Aufgaben".
+  const pageName = personal.pageId ? personal.pageTitle || t("Ohne Titel", "Untitled") : t("Aufgaben", "Tasks");
   const targetName = (target: TaskTarget | undefined) =>
     target?.kind === "journal"
       ? t(`${journalName(target.title)} · heute`, `${journalName(target.title)} · today`)
       : target?.kind === "database"
         ? target.title || t("Ohne Titel", "Untitled")
-        : t("Aufgaben", "Tasks");
+        : pageName;
   // Why a chosen database or journal takes no tasks now.
   const fallbackText = (problem: TaskTargetProblem, target: TaskTarget | undefined) => {
     const name = target?.kind === "journal" ? journalName(target.title) : targetName(target);
@@ -850,14 +853,14 @@ export function MyTasks({
           : problem === "readonly"
             ? t(`In „${name}“ darfst du keine Einträge mehr erstellen`, `You can no longer add records to “${name}”`)
             : t(`„${name}“ hat keinen Status und kein Erledigt-Häkchen mehr`, `“${name}” no longer has a status or a done checkbox`);
-    return t(`${why} – neue Aufgaben landen auf deiner Seite „Aufgaben“.`, `${why} – new tasks go to your page “Tasks”.`);
+    return t(`${why} – neue Aufgaben landen auf deiner Seite „${pageName}“.`, `${why} – new tasks go to your page “${pageName}”.`);
   };
   const unassignedText = (result: AddResult) => {
     const who = result.unassigned!;
     if (result.target !== "database" && result.target !== "journal")
       return t(
-        `${who} kann deine Seite „Aufgaben“ nicht öffnen, der Name bleibt im Text. Aufgaben für andere schreibst du in ein Dokument, das ihr beide seht.`,
-        `${who} cannot open your page “Tasks”, so the name stays in the text. Write tasks for others in a document you both can see.`,
+        `${who} kann deine Seite „${pageName}“ nicht öffnen, der Name bleibt im Text. Aufgaben für andere schreibst du in ein Dokument, das ihr beide seht.`,
+        `${who} cannot open your page “${pageName}”, so the name stays in the text. Write tasks for others in a document you both can see.`,
       );
     const name = result.title || t("Ohne Titel", "Untitled");
     return result.unassignedReason === "property"
@@ -888,7 +891,7 @@ export function MyTasks({
   // databases, the journals (#1023: what the search and Alt+↑/↓ go through).
   type TargetChoice = { key: string; databaseId: string | null; journalId: string | null; name: string; detail: string; icon: string | null };
   const targetChoices = (databases: TargetDatabase[], journals: TargetDatabase[]): TargetChoice[] => [
-    { key: "page", databaseId: null, journalId: null, name: t("Meine Seite „Aufgaben“", "My page “Tasks”"), detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: null },
+    { key: "page", databaseId: null, journalId: null, name: pageName, detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: personal.pageId && personal.pageIcon ? personal.pageIcon : null },
     ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: shownPageIcon(d.icon, "database") })),
     ...journals.map((j) => ({
       key: `journal:${j.id}`,
@@ -1399,7 +1402,7 @@ export function MyTasks({
       // A date with a time of day (#1031): its day groups it, the time orders it.
       apply: () => put({ due: due ? due.slice(0, 10) : null, dueAt: due && due.includes("T") ? due : null }),
       commit: () =>
-        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: { [record.dueField!]: due ?? "" } }),
+        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: dueCells(record.dueField!, record.dueAt ?? record.due, due, record.dueRange) }),
       rollback: () => put({ due: record.due, dueAt: record.dueAt }),
       onError: (e) => onError((e as Error).message),
     });
@@ -2386,7 +2389,7 @@ export function MyTasks({
         <EmptyState
           icon={<CheckSquare />}
           title={t("Keine eigenen Aufgaben offen", "No tasks of your own are open")}
-          text={t("Schreib oben eine – sie landet auf deiner Seite „Aufgaben“.", "Write one above – it goes to your page “Tasks”.")}
+          text={t(`Schreib oben eine – sie landet auf deiner Seite „${pageName}“.`, `Write one above – it goes to your page “${pageName}”.`)}
         />
       );
     if (filtered || done || (everywhere && chosenShown.length))
@@ -2499,7 +2502,7 @@ export function MyTasks({
             <label data-active={!target || target.kind === "page"}>
               <input type="radio" name={uid("my-tasks-target")} checked={!target || target.kind === "page"} onChange={() => void chooseTarget(null)} />
               <span>
-                {t("Meine Seite „Aufgaben“", "My page “Tasks”")}
+                {pageName}
                 <small>{t("Ein Dokument in deinem privaten Bereich", "A document in your private space")}</small>
               </span>
             </label>
@@ -2561,7 +2564,7 @@ export function MyTasks({
   };
   const sourceOptions: [Source, string, string][] = [
     ["all", t("Alle", "All"), t("Aufgaben aus Dokumenten und Einträge aus Datenbanken", "Tasks from documents and records from databases")],
-    ["documents", t("Dokumente", "Documents"), t("Aufgaben mit Kästchen in Dokumenten, Journalen und deiner Seite „Aufgaben“", "Tasks with a checkbox in documents, journals and your page “Tasks”")],
+    ["documents", t("Dokumente", "Documents"), t(`Aufgaben mit Kästchen in Dokumenten, Journalen und deiner Seite „${pageName}“`, `Tasks with a checkbox in documents, journals and your page “${pageName}”`)],
     ["databases", t("Datenbanken", "Databases"), t("Einträge aus Datenbanken mit Status oder Erledigt-Häkchen", "Records from databases with a status or a done checkbox")],
   ];
   const personFilter = segmented(
@@ -2571,7 +2574,7 @@ export function MyTasks({
     [
       ["mine", t("Mir zugewiesen", "Assigned to me"), t("Dir mit @ gegebene, eigene und Journal-Aufgaben; Einträge, in denen du in einer Personen-Eigenschaft stehst", "Tasks given to you with @, your own and journal tasks; records that list you in a person property")],
       ["all", t("Alle", "All"), t("Dazu alle Einträge aus Datenbanken, die du sehen kannst", "Plus every record from databases you can see")],
-      ["own", t("Eigene", "My own||tasks"), t("Nur deine Seite „Aufgaben“", "Only your page “Tasks”")],
+      ["own", t("Eigene", "My own||tasks"), t(`Nur deine Seite „${pageName}“`, `Only your page “${pageName}”`)],
     ],
     (value) => setFilters({ person: value }),
     "my-tasks-person",
@@ -2611,7 +2614,7 @@ export function MyTasks({
   ) : (
     personal.pageId && (
       <button type="button" className="text-button my-tasks-page-link" onClick={() => onOpen(personal.pageId!, null)}>
-        {t("Seite „Aufgaben“ öffnen", "Open the page “Tasks”")}
+        {t(`Seite „${pageName}“ öffnen`, `Open the page “${pageName}”`)}
       </button>
     )
   );
@@ -2840,7 +2843,7 @@ export function MyTasks({
                     `Enter erstellt sie als Eintrag in „${targetName(target)}“ – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
                     `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
-                : t("Enter erstellt sie auf deiner Seite „Aufgaben“ – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}{" "}
+                : t(`Enter erstellt sie auf deiner Seite „${pageName}“ – „morgen“ oder „Freitag“ setzen das Datum.`, `Enter adds it to your page “${pageName}” – “tomorrow” or “Friday” set the date.`)}{" "}
             {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
             {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
           </small>
@@ -3184,51 +3187,6 @@ export function MyTasks({
         </div>
       )}
       {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
-      {selected.size > 0 && (
-        <div className="my-tasks-bulk" role="toolbar" aria-label={t("Ausgewählte Aufgaben", "Selected tasks")}>
-          <span className="my-tasks-bulk-count" role="status">
-            {t(`${selected.size} ausgewählt`, `${selected.size} selected`)}
-          </span>
-          <button type="button" className="toolbar-chip" aria-expanded={batchDue} disabled={batchBusy} onClick={() => setBatchDue((open) => !open)}>
-            <CalendarBlank size={15} aria-hidden="true" />
-            <span className="toolbar-chip-text">{t("Fälligkeit …", "Due date …")}</span>
-          </button>
-          <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "done" })}>
-            <CheckSquare size={15} aria-hidden="true" />
-            <span className="toolbar-chip-text">{t("Erledigt", "Done||state")}</span>
-          </button>
-          <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={batchBusy} onClick={assignPicked}>
-            <UserPlus size={15} aria-hidden="true" />
-            <span className="toolbar-chip-text">{t("Zuweisen …", "Assign …")}</span>
-          </button>
-          <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={batchBusy} onClick={() => setBatchMove(true)}>
-            <span className="toolbar-chip-text">{t("In Seite verschieben …", "Move to page …")}</span>
-          </button>
-          <button type="button" className="toolbar-chip danger" disabled={batchBusy} onClick={() => batchAll({ kind: "delete" })}>
-            <span className="toolbar-chip-text">{t("Löschen", "Delete")}</span>
-          </button>
-          <button type="button" className="text-button my-tasks-bulk-clear" onClick={clearSelection}>
-            {t("Auswahl aufheben", "Clear selection")}
-          </button>
-          {batchDue && (
-            <div className="my-tasks-bulk-due" role="group" aria-label={t("Neue Fälligkeit", "New due date")}>
-              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: day })}>
-                {t("Heute", "Today")}
-              </button>
-              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 1) })}>
-                {t("Morgen", "Tomorrow")}
-              </button>
-              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 7) })}>
-                {t("Nächste Woche", "Next week")}
-              </button>
-              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: null })}>
-                {t("Kein Datum", "No date")}
-              </button>
-              <DateField label={t("Datum wählen", "Choose a date")} value="" disabled={batchBusy} onChange={(due) => due && batchAll({ kind: "due", due })} />
-            </div>
-          )}
-        </div>
-      )}
       {batchMove && (
         <MyTaskMoveDialog
           source={null}
@@ -3345,6 +3303,52 @@ export function MyTasks({
             </section>
           ))}
         </section>
+      )}
+      {/* Last, so that it stays at the bottom edge while the list scrolls (#1772). */}
+      {selected.size > 0 && (
+        <div className="my-tasks-bulk" role="toolbar" aria-label={t("Ausgewählte Aufgaben", "Selected tasks")}>
+          <span className="my-tasks-bulk-count" role="status">
+            {t(`${selected.size} ausgewählt`, `${selected.size} selected`)}
+          </span>
+          <button type="button" className="toolbar-chip" aria-expanded={batchDue} disabled={batchBusy} onClick={() => setBatchDue((open) => !open)}>
+            <CalendarBlank size={15} aria-hidden="true" />
+            <span className="toolbar-chip-text">{t("Fälligkeit …", "Due date …")}</span>
+          </button>
+          <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "done" })}>
+            <CheckSquare size={15} aria-hidden="true" />
+            <span className="toolbar-chip-text">{t("Erledigt", "Done||state")}</span>
+          </button>
+          <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={batchBusy} onClick={assignPicked}>
+            <UserPlus size={15} aria-hidden="true" />
+            <span className="toolbar-chip-text">{t("Zuweisen …", "Assign …")}</span>
+          </button>
+          <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={batchBusy} onClick={() => setBatchMove(true)}>
+            <span className="toolbar-chip-text">{t("In Seite verschieben …", "Move to page …")}</span>
+          </button>
+          <button type="button" className="toolbar-chip danger" disabled={batchBusy} onClick={() => batchAll({ kind: "delete" })}>
+            <span className="toolbar-chip-text">{t("Löschen", "Delete")}</span>
+          </button>
+          <button type="button" className="text-button my-tasks-bulk-clear" onClick={clearSelection}>
+            {t("Auswahl aufheben", "Clear selection")}
+          </button>
+          {batchDue && (
+            <div className="my-tasks-bulk-due" role="group" aria-label={t("Neue Fälligkeit", "New due date")}>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: day })}>
+                {t("Heute", "Today")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 1) })}>
+                {t("Morgen", "Tomorrow")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 7) })}>
+                {t("Nächste Woche", "Next week")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: null })}>
+                {t("Kein Datum", "No date")}
+              </button>
+              <DateField label={t("Datum wählen", "Choose a date")} value="" disabled={batchBusy} onChange={(due) => due && batchAll({ kind: "due", due })} />
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

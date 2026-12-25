@@ -7065,7 +7065,9 @@ export default function WorkspaceApp({
           <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
         </button>
       )}
-      {plainNav ? (
+      {/* Two tabs beside each other; without meetings Home is a row like
+          the others (#1778). */}
+      {plainNav && meetingsButton ? (
         <div className="main-nav-tabs" role="group" aria-label={t("Orte", "Places")}>
           {homeButton}
           {meetingsButton}

@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 224;
+export const SCHEMA_VERSION = 225;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -807,6 +807,8 @@ function migrate(d: DatabaseSync) {
     if (!columns.includes("billing")) d.exec("ALTER TABLE time_entries ADD COLUMN billing TEXT NOT NULL DEFAULT 'open'");
     if (!columns.includes("billed_at")) d.exec("ALTER TABLE time_entries ADD COLUMN billed_at INTEGER");
     if (!columns.includes("billed_by")) d.exec("ALTER TABLE time_entries ADD COLUMN billed_by TEXT");
+    // Schema 225 (#1774): who added the entry for someone else (null: the person themselves).
+    if (!columns.includes("added_by")) d.exec("ALTER TABLE time_entries ADD COLUMN added_by TEXT");
     d.exec(`CREATE INDEX IF NOT EXISTS time_entries_user ON time_entries(user_id,start);
       CREATE TABLE IF NOT EXISTS time_rates(workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('person','project')),target_id TEXT NOT NULL,rate REAL NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(workspace_id,kind,target_id));
       CREATE TABLE IF NOT EXISTS time_billing(workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,currency TEXT NOT NULL DEFAULT 'EUR');`);

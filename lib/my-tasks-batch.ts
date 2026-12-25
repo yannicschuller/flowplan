@@ -20,6 +20,8 @@ import { HttpError } from "./auth";
 import { ct } from "./content-locale";
 import { requireRow } from "./row-documents";
 import { doneRule, dueDates, recordDueField } from "./database-settings-schema";
+import { dueCells, rangeOther } from "./due-move";
+import { unwritableFieldIds } from "./field-access";
 import { isClosedStatus, TASK_STATUSES, type TaskStatus } from "./task-status";
 import { TASK_TEXT_MAX } from "./task-text-max";
 import type { Field, Identity, View } from "./types";
@@ -210,11 +212,16 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     // The property My tasks shows the date from (a range's end, or its
     // start while the end is empty, #1295).
     const { fields, settings, views } = await recordFields(page.id);
-    const field = recordDueField(dueDates(fields, settings, views), cells);
+    const dates = dueDates(fields, settings, views);
+    const field = recordDueField(dates, cells);
     if (!field) throw new HttpError(400, ct("Eigenschaft fehlt.", "Property missing."));
     const due = record.due !== undefined ? record.due : (op.due ?? null);
-    await run({ action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: due ?? "" } });
-    return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: { [field.id]: cells[field.id] ?? "" } }];
+    // The range's other end comes along (#1776), if the person may write it.
+    const range = rangeOther(views, field, fields, dates?.start);
+    const other = range && !(await unwritableFieldIds(user, page, fields)).has(range.id) ? { field: range.id, value: cells[range.id] } : null;
+    const next = dueCells(field.id, cells[field.id], due, other);
+    await run({ action: "row.update", pageId: page.id, rowId: row.id, version, cells: next });
+    return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: Object.fromEntries(Object.keys(next).map((id) => [id, cells[id] ?? ""])) }];
   }
   if (op.kind === "done") {
     const { fields, settings } = await recordFields(page.id);

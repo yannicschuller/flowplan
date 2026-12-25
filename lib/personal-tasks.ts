@@ -113,6 +113,20 @@ export async function canAddPersonalTask(user: Identity, workspaceId: string) {
   }
 }
 
+// What My tasks knows of the field: the page (its name and icon as they are
+// now, #1771 – it may have been renamed), whether the person may add tasks,
+// and where they go.
+export async function personalTasks(user: Identity, workspaceId: string) {
+  const page = await personalTaskPage(user, workspaceId);
+  return {
+    pageId: page?.id ?? null,
+    pageTitle: page?.title ?? "",
+    pageIcon: page?.icon ?? "",
+    canAdd: await canAddPersonalTask(user, workspaceId),
+    target: await myTaskTarget(user, workspaceId),
+  };
+}
+
 async function members(workspaceId: string): Promise<CaptureMember[]> {
   return await all<CaptureMember>(
     "SELECT u.id,u.name,u.email FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? AND COALESCE(u.disabled,0)=0 ORDER BY u.name LIMIT 500",

@@ -30356,16 +30356,35 @@ h3 .block-reactions {
 .progress-track span.over {
   background: var(--signal);
 }
-.record-time-add {
+.record-time {
+  container: record-time / inline-size;
+}
+/* As specific as the records' general form row (.row-detail
+   .settings-section form), which would put all fields in one line. */
+.row-detail .record-time .record-time-add {
   display: grid;
-  grid-template-columns: 110px 150px minmax(0, 1fr) auto;
+  grid-template-columns: 136px 150px minmax(0, 1fr) auto;
   gap: 6px;
   margin-bottom: 10px;
 }
-@media (max-width: 640px) {
-  .record-time-add {
-    grid-template-columns: 1fr 1fr;
+.row-detail .record-time .record-time-add.with-person {
+  grid-template-columns: 136px 150px minmax(0, 1fr) minmax(0, 150px) auto;
+}
+.record-time-add > * {
+  min-width: 0;
+}
+@container record-time (max-width: 600px) {
+  .row-detail .record-time .record-time-add,
+  .row-detail .record-time .record-time-add.with-person {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
+  /* Duration and date, the note, then whose time and the button. */
+  .record-time-add.with-person > input:nth-of-type(3) {
+    grid-column: 1 / -1;
+  }
+}
+.record-time-more {
+  margin-top: 6px;
 }
 .record-time-entries {
   display: grid;
@@ -30386,6 +30405,20 @@ h3 .block-reactions {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Where it is narrow the note and who added it get a line of their own. */
+@container record-time (max-width: 600px) {
+  .record-time-entries li {
+    grid-template-columns: 56px minmax(0, 1fr) auto 32px;
+    row-gap: 0;
+  }
+  .record-time-entries li > span.muted {
+    grid-area: 2 / 2 / auto / -1;
+    white-space: normal;
+  }
+  .record-time-entries li > span.muted:empty {
+    display: none;
+  }
 }
 .time-report-bar {
   display: flex;

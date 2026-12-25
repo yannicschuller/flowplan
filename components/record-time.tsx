@@ -13,8 +13,13 @@ type Data = {
   total: number;
   running: number | null;
   others: string[];
-  entries: { id: string; name: string; mine: boolean; start: number; end: number | null; seconds: number; note: string }[];
+  // Whom an owner of the database may add time for (#1774).
+  people: { id: string; name: string }[];
+  entries: { id: string; name: string; mine: boolean; deletable: boolean; addedBy: string | null; start: number; end: number | null; seconds: number; note: string }[];
 };
+
+// #1773: a long list shows its newest entries, the rest on request.
+const SHOWN_ENTRIES = 5;
 
 // Timer and time entries of a record, for one time tracking property.
 export function RecordTime({
@@ -43,7 +48,8 @@ export function RecordTime({
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   // An empty date is today, local, at the time of adding (#720).
-  const [manual, setManual] = useState({ minutes: "", date: "", note: "" });
+  const [manual, setManual] = useState({ minutes: "", date: "", note: "", person: "" });
+  const [showAll, setShowAll] = useState(false);
   const load = useCallback(
     () =>
       api<Data>(`/api/time-entries?page=${pageId}&row=${row.id}&field=${encodeURIComponent(field.id)}`)
@@ -119,12 +125,12 @@ export function RecordTime({
       )}
       {editable && (
         <form
-          className="record-time-add"
+          className={`record-time-add${data.people.length ? " with-person" : ""}`}
           onSubmit={(e) => {
             e.preventDefault();
             const value = parseMinutes(manual.minutes);
             if (!value || value < 1 || value > 24 * 60) return onError(t("Bitte Minuten, h:mm oder z. B. 1,5h eingeben.", "Please enter minutes, h:mm or e.g. 1.5h."));
-            void send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note, zone: localZone() }).then(() =>
+            void send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note, zone: localZone(), ...(manual.person ? { userId: manual.person } : {}) }).then(() =>
               setManual({ ...manual, minutes: "", note: "" }),
             );
           }}
@@ -138,6 +144,16 @@ export function RecordTime({
           />
           <input type="date" aria-label={t("Datum", "Date")} value={timeEntryDay(manual.date)} onChange={(e) => setManual({ ...manual, date: e.target.value })} />
           <input aria-label={t("Notiz", "Note")} placeholder={t("Notiz (optional)", "Note (optional)")} maxLength={300} value={manual.note} onChange={(e) => setManual({ ...manual, note: e.target.value })} />
+          {data.people.length > 0 && (
+            <select aria-label={t("Zeit von", "Time of")} value={manual.person} onChange={(e) => setManual({ ...manual, person: e.target.value })}>
+              <option value="">{t("Ich", "Me")}</option>
+              {data.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
           <button className="button compact" disabled={busy || !manual.minutes}>
             {t("Nachtragen", "Add")}
           </button>
@@ -145,13 +161,13 @@ export function RecordTime({
       )}
       {data.entries.length > 0 && (
         <ul className="record-time-entries">
-          {data.entries.map((e) => (
+          {(showAll ? data.entries : data.entries.slice(0, SHOWN_ENTRIES)).map((e) => (
             <li key={e.id}>
               <span>{day(e.start)}</span>
               <span>{e.name}</span>
-              <span className="muted">{e.note}</span>
+              <span className="muted">{[e.note, e.addedBy && t(`nachgetragen von ${e.addedBy}`, `added by ${e.addedBy}`)].filter(Boolean).join(" · ")}</span>
               <strong>{e.end === null ? t("läuft", "running") : formatDuration(e.seconds)}</strong>
-              {editable && e.mine && e.end !== null && (
+              {editable && e.deletable && e.end !== null && (
                 <button className="icon-button" aria-label={t("Zeiteintrag löschen", "Delete time entry")} disabled={busy} onClick={() => void send({ action: "time.delete", entryId: e.id })}>
                   <Trash />
                 </button>
@@ -159,6 +175,11 @@ export function RecordTime({
             </li>
           ))}
         </ul>
+      )}
+      {data.entries.length > SHOWN_ENTRIES && (
+        <button type="button" className="text-button record-time-more" aria-expanded={showAll} onClick={() => setShowAll((all) => !all)}>
+          {showAll ? t("Weniger anzeigen", "Show less") : t(`Alle ${data.entries.length} anzeigen`, `Show all ${data.entries.length}`)}
+        </button>
       )}
     </section>
   );
