@@ -151,6 +151,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-23: monitoring at 1028.1 KB, 1.1 KB over its budget; main was at 1024.7 since Next.js 16.5.3 (above). The booking pages for calendars, one-time links and teams (#1656, #1666, #1667) add 3.4 KB to every signed-in page: the English of their server messages and their notifications. Their screens load when they open - no library slipped in: measured settings 1008.4, instance 1007.8, monitoring 1028.1 KB.
 // 2026-12-23: push status at 1019.4 KB, 1.4 KB over its budget, and home at 973.6, 0.4 KB under. Both values were still those of 2026-12-16, from before Next.js 16.5.3 and the booking pages, which the other settings pages were measured again with (above). Folders (#1658) and file versions (#1659) add 3.2 KB to every settings page (settings 1008.4 to 1011.6): the English of their server messages, the page kind, the live content marks and the same-name check. Their dialogs load when they open - no library slipped in: measured home 973.6, push status 1019.4 KB.
 // 2026-12-24: a document at 1547.3 KB, 0.3 KB over its budget; main was at 1541.9. The calmer start, writing and search (the calm list of features, the text menu's whole formatting set, the search options with their tag field, related pages by the words of their titles) add 3.6 to 6.6 KB to the signed-in pages, after 3 KB of search words moved out of the shell (lib/settings-search.ts) - no library slipped in: measured document 1547.3 KB.
+// 2026-12-25: the workflow page at 1265.9 KB, 2.9 KB over its budget; main was at 1261.6. The screen "All calendars" (#1738) loads when it opens and adds one module to the start, its loader; sharing the month and week with it, the bundler cuts the same code into more, smaller files, which compress less well (about 4 KB on every signed-in page) - no library slipped in, compared module by module with main: measured workflow 1265.9, settings 1028.3, instance 1027.7 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -212,17 +213,17 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1237.3, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1265.9, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 973.6, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1008.4, ready: ".sv-side-home a:visible" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1028.3, ready: ".sv-side-home a:visible" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1072.2, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1007.8, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1027.7, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
   { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1028.1, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
