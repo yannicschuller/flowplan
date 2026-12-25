@@ -316,7 +316,9 @@ test("merged calendars: one database, one device brings the events, the other st
   await assert.rejects(async () => await mergeDeviceCalendars(ben.user, { ...mac, into: phone }), (e: { status?: number }) => e.status === 409);
   assert.ok((await one<Page>("SELECT * FROM pages WHERE id=?", b.databaseId))!.deleted_at);
   // Ben has another device calendar from a test above.
-  const mine = async () => (await deviceCalendarLinks(ben.user)).filter((l) => l.deviceId === phone.deviceId || l.deviceId === mac.deviceId);
+  const mine = async () => (await deviceCalendarLinks(ben.user)).filter((l) => l.deviceId === phone.deviceId || l.deviceId === mac.deviceId)
+      // The databases sort upper and lower case differently.
+      .sort((x, y) => Number(x.deviceId === phone.deviceId) - Number(y.deviceId === phone.deviceId));
   const state = async () => (await mine()).map((l) => [l.deviceName, l.databaseId, l.standby, l.count]);
   assert.deepEqual(await state(), [["Bens Mac", a.databaseId, true, 0], ["Bens iPhone", a.databaseId, false, 2]]);
 
