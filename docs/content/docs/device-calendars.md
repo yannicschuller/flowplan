@@ -16,7 +16,9 @@ Die Apps lesen jeden Kalender, den das Gerät kennt: iCloud, Google und Exchange
 
 ## Einen Kalender verbinden {since=0.16.0}
 
-Du wählst die Kalender in der App unter **Gerätekalender** aus und erlaubst ihr beim ersten Mal den Zugriff auf deine Kalender. Bei der ersten Übernahme legt Flowplan die Datenbank **„Kalender (Gerät)“** an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.
+Du wählst die Kalender in den App-Einstellungen unter **Gerätekalender** aus und erlaubst der App beim ersten Mal den Zugriff. Auf iPhone, iPad und Android öffnest du sie über **Einstellungen → Benachrichtigungen → App-Einstellungen öffnen** oder über **Einstellungen → Kalender & Issues → Kalender verbinden → Kalender auf diesem Gerät** {since=0.17.0}.
+
+Bei der ersten Übernahme legt Flowplan die Datenbank **„Kalender (Gerät)“** an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.
 
 Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, geänderte werden aktualisiert, und Termine, die es auf dem Gerät nicht mehr gibt, wandern in den Papierkorb.
 

@@ -120,6 +120,14 @@ export function nativeApp(): FlowplanApp | undefined {
   return (window as unknown as { FlowplanApp?: FlowplanApp }).FlowplanApp;
 }
 
+// Opens the app's own settings, where the calendars of this phone or tablet
+// are chosen (app 1.6 and newer); undefined anywhere else (#1756).
+export function deviceCalendarSettings(app = nativeApp()): (() => void) | undefined {
+  const [major = 0, minor = 0] = (app?.version ?? "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  if (!app?.openSettings || major < 1 || (major === 1 && minor < 6)) return undefined;
+  return () => app.openSettings?.();
+}
+
 // A held handle keeps the app's back swipe away (#1315, FlowplanApp.edgeHold).
 export function holdAppEdge(held: boolean) {
   try {

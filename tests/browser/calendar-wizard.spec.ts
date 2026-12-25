@@ -174,6 +174,26 @@ test("the whole way with CalDAV: access, calendar, view, summary – and the rec
   }
 });
 
+test("in the phone app the wizard leads to the device's calendars in the app's settings", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "mobile", "The phone app only.");
+  const { context } = await account(browser, true);
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(`window.appSettingsOpened = 0;
+      window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => { window.appSettingsOpened++; } });`);
+    await page.goto(`${origin}/#settings/connections`);
+    await page.getByRole("button", { name: "Kalender verbinden" }).click({ timeout: 30_000 });
+    const wizard = page.getByRole("dialog", { name: "Kalender verbinden" });
+    await wizard.locator('label[data-kind="device"]').click();
+    await wizard.getByRole("button", { name: "App-Einstellungen öffnen" }).click();
+    await expect(wizard).toBeHidden();
+    expect(await page.evaluate(() => (window as unknown as { appSettingsOpened: number }).appSettingsOpened)).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
 test("without a database the wizard makes one, named like the calendar", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   const phone = info.project.name === "mobile";

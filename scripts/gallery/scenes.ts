@@ -5681,6 +5681,22 @@ const databaseScenes: Scene[] = [
       await wizard.getByLabel("Server address").waitFor();
     },
   },
+  // In the phone app: the device's own calendars, chosen in its settings (#1756).
+  {
+    id: "calendar-connect-device",
+    group: "Dialogs",
+    title: "Connect a calendar: calendars on this device (app)",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx", "lib/native-app.ts"],
+    steps: async (page) => {
+      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`);
+      await page.reload();
+      await button(page, "Connect a calendar").first().click();
+      const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
+      await wizard.locator('label[data-kind="device"]').click();
+      await button(page, "Open app settings").waitFor();
+    },
+  },
   // A new database for the calendar (#1752); the account and its calendars
   // are made up.
   {

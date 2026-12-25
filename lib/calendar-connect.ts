@@ -15,7 +15,7 @@ import type { CalendarSyncProvider, CalendarSyncStatus } from "./calendar-sync-v
 //               once), synced both ways with a database view every ten
 //               minutes (calendarSync.map, lib/calendar-sync.ts)
 
-export type CalendarKind = "ics" | CalendarSyncProvider | "account";
+export type CalendarKind = "ics" | CalendarSyncProvider | "account" | "device";
 export type CalendarDraft = {
   kind: CalendarKind;
   icsUrl: string;
@@ -96,10 +96,12 @@ export function caldavAddress(raw: string): { url: string; problem: AddressProbl
 
 // The tiles of the first step: an iCal link always (it needs a journal),
 // the providers the instance has set up, and the accounts already
-// connected (to sync another calendar of one).
+// connected (to sync another calendar of one); in the phone app also the
+// device's own calendars (#1756), which are chosen in the app's settings.
 export type KindTile = { kind: CalendarKind; connectionId?: string; provider?: CalendarSyncProvider; account?: string; disabled?: boolean };
-export function kindTiles(status: CalendarSyncStatus | null, o: { journals: number; demo: boolean }): KindTile[] {
+export function kindTiles(status: CalendarSyncStatus | null, o: { journals: number; demo: boolean; device?: boolean }): KindTile[] {
   const tiles: KindTile[] = [{ kind: "ics", disabled: o.journals === 0 || o.demo }];
+  if (o.device && !o.demo) tiles.push({ kind: "device" });
   if (!status || o.demo) return tiles;
   for (const p of ["caldav", "google", "microsoft"] as const) if (status.providers.some((x) => x.id === p && x.configured)) tiles.push({ kind: p });
   for (const c of status.connections) if (c.sync !== false) tiles.push({ kind: "account", connectionId: c.id, provider: c.provider, account: c.account });
@@ -109,6 +111,7 @@ export function kindTiles(status: CalendarSyncStatus | null, o: { journals: numb
 // The steps of each kind (their ids; the wizard names them).
 export type CalendarStep = "kind" | "address" | "signin" | "sync" | "place" | "summary";
 export function calendarSteps(kind: CalendarKind): CalendarStep[] {
+  if (kind === "device") return ["kind"];
   if (kind === "google" || kind === "microsoft") return ["kind", "signin"];
   if (kind === "account") return ["kind", "sync", "place", "summary"];
   return ["kind", "address", "sync", "place", "summary"];
