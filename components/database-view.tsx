@@ -2747,6 +2747,8 @@ function DatabaseViewBody({
   const fieldLocked = (r: Row, f: Field) => lockedFields.has(f.id) || contactLocked(data.contacts, r.id, f.id) || deviceLocked(data.deviceCalendar, r.id, f.id);
   // The calendar and the timeline move whole records: there the device's
   // properties are locked for every record.
+  // Its entries show in the device calendar's colour (#1737).
+  const deviceColor = data.deviceCalendar?.color;
   const scheduleLocked = data.deviceCalendar ? [...(data.readOnlyFields || []), ...data.deviceCalendar.fields] : data.readOnlyFields;
   // Changes of one record go through one path (lib/row-queue.ts): one after
   // the other, each with the newest version known – the server's answer to
@@ -7144,6 +7146,7 @@ function DatabaseViewBody({
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}
           titleText={recordTitleText}
           readOnlyFields={scheduleLocked}
+          colorOf={deviceColor ? () => deviceColor : undefined}
         />
       )}
       {view.type === "timeline" && (

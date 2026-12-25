@@ -115,7 +115,9 @@ function localToday(zone: string) {
 }
 export const shift = (date: string, days: number) => Temporal.PlainDate.from(date).add({ days }).toString();
 
-export type Context = { user: Identity; today: string; zone: string; now: number };
+// `colors`: the colours of device calendars by database (#1737), for the
+// start page and the sidebar; the phone's widgets go without.
+export type Context = { user: Identity; today: string; zone: string; now: number; colors?: Map<string, string> };
 export function widgetContext(user: Identity, today?: string, zone?: string, now = Date.now()): Context {
   const tz = zone && validZone(zone) ? zone : "UTC";
   return { user, today: today || localToday(tz), zone: tz, now };
@@ -149,11 +151,12 @@ export const status = (a: Access) => (a.encrypted ? { encrypted: true as const }
 export const headingOf = (a: Access, max = 40) =>
   a.encrypted || (a.locked && a.page.kind !== "journal") ? "" : clip(a.page.title || untitled(), max);
 
-// Readable pages across the person's workspaces (for option lists).
+// Readable pages across the person's workspaces, or in one (for option lists).
 type Listed = Page & { space_name: string; workspace_name: string; encrypted: number };
-export async function readablePages(user: Identity, kinds: Page["kind"][], limit = 300) {
+export async function readablePages(user: Identity, kinds: Page["kind"][], limit = 300, workspaceId?: string) {
   const out: (Listed & { pinLocked: boolean })[] = [];
   for (const wid of await workspaceIds(user)) {
+    if (workspaceId && wid !== workspaceId) continue;
     const locked = await lockedPageIds(user, wid);
     const pages = await all<Listed>(
       `SELECT p.*,s.name space_name,w.name workspace_name,COALESCE(s.encrypted,0) encrypted FROM pages p
@@ -547,7 +550,7 @@ export function fitDetails<T extends { items: (WidgetTask & { context?: unknown;
 type CalendarSource = { pageId: string; viewId: string; name: string; database: string; synced: string | null };
 // Calendar and timeline views of readable databases, and the views synced
 // with a Google or Microsoft 365 calendar.
-export async function calendarSourceList(user: Identity, limit = 60): Promise<CalendarSource[]> {
+export async function calendarSourceList(user: Identity, limit = 60, workspaceId?: string): Promise<CalendarSource[]> {
   const synced = new Map(
     (await all<{ page_id: string; view_id: string; calendar_name: string }>(
       "SELECT page_id,view_id,calendar_name FROM calendar_sync_mappings WHERE user_id=?",
@@ -555,7 +558,7 @@ export async function calendarSourceList(user: Identity, limit = 60): Promise<Ca
     )).map((m) => [`${m.page_id}:${m.view_id}`, m.calendar_name]),
   );
   const out: CalendarSource[] = [];
-  for (const page of await readablePages(user, ["database"], 400)) {
+  for (const page of await readablePages(user, ["database"], 400, workspaceId)) {
     if (page.pinLocked || page.encrypted) continue;
     const raw = await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", page.id);
     const fields = parse<Field[]>(raw?.fields, []);
@@ -585,8 +588,9 @@ export type WidgetEvent = {
 };
 export const zonedDay = (ms: number, zone: string) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone).toPlainDate().toString();
 
-// Entries of one calendar source on the given days (repeating ones too).
-export async function sourceEvents(user: Identity, src: { pageId: string; viewId?: string }, days: string[], zone: string, label?: string): Promise<WidgetEvent[]> {
+// Entries of one calendar source on the given days (repeating ones too), at
+// most about `max`.
+export async function sourceEvents(user: Identity, src: { pageId: string; viewId?: string }, days: string[], zone: string, label?: string, max = 200): Promise<WidgetEvent[]> {
   const access = await pageAccess(user, src.pageId);
   if (!access || access.locked || access.encrypted || access.page.kind !== "database") return [];
   let loaded: Loaded;
@@ -641,7 +645,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
         break;
       }
     }
-    if (events.length >= 200) break;
+    if (events.length >= max) break;
   }
   return events;
 }
@@ -651,6 +655,12 @@ export async function chosenSources(user: Identity, sources: { pageId: string; v
 }
 const sortEvents = (a: WidgetEvent, b: WidgetEvent) =>
   a.day.localeCompare(b.day) || Number(a.timed) - Number(b.timed) || (a.startMs ?? 0) - (b.startMs ?? 0) || a.title.localeCompare(b.title);
+
+// `{ color }` of a device calendar's entry, when the caller wants colours.
+export const colorOf = (ctx: Context, pageId: string) => {
+  const color = ctx.colors?.get(pageId);
+  return color ? { color } : {};
+};
 
 async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
@@ -665,7 +675,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
       return true;
     })
     .sort(sortEvents)
-    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url, ...colorOf(ctx, e.pageId) }));
   if (config.tasks) {
     const last = days[days.length - 1];
     for (const t of (await openTasksEverywhere(ctx.user)).filter((t) => t.due && t.due >= ctx.today && t.due <= last && (t.assigned || t.journal || t.due)))

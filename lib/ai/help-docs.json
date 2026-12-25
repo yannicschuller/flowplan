@@ -5680,6 +5680,25 @@
   {
    "slug": "device-calendars",
    "page": "Gerätekalender",
+   "heading": "Farbe",
+   "anchor": "farbe",
+   "paragraphs": [
+    "Die Termine zeigen sich in der Farbe, die ihr Kalender auf dem Gerät hat: in der Kalenderansicht der Datenbank, im Tab Kalender der Seitenleiste und im Kalender-Widget der Startseite. Eine andere Farbe wählst du unter Einstellungen → Kalender & Issues → Verbundene Kalender im Farbfeld des Kalenders. Sie bleibt, auch wenn die App weiter abgleicht oder sich die Farbe auf dem Gerät ändert; Farbe des Geräts verwenden im Menü ⋯ nimmt sie zurück. Teilst du die Datenbank, sehen alle dieselbe Farbe, ändern kannst sie nur du."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Alle Kalender in einer Ansicht",
+   "anchor": "alle-kalender-in-einer-ansicht",
+   "paragraphs": [
+    "Alle Kalender unten im Tab Kalender der Seitenleiste zeigt die Termine aller Kalender des Arbeitsbereichs zusammen, als Monat oder Woche: die Kalender- und Timeline-Ansichten der Datenbanken, die du öffnen darfst, abgeglichene Kalender, Gerätekalender und geplante Meetings. Jeder Eintrag hat die Farbe seines Kalenders; Kalender ohne eigene Farbe bekommen eine feste.",
+    "In der Liste daneben (auf dem Handy darüber, unter Kalender) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die Wahl zwischen Monat und Woche auf diesem Gerät. Ein Klick öffnet den Termin; anlegen und verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
    "heading": "Übersicht und Trennen",
    "anchor": "uebersicht-und-trennen",
    "paragraphs": [
@@ -17662,7 +17681,7 @@
    "heading": "Ein Meeting planen",
    "anchor": "ein-meeting-planen",
    "paragraphs": [
-    "Die nächsten Meetings stehen auch im Tab Kalender der Seitenleiste, ein laufendes mit Jetzt beitreten {since=0.14.3}. Dort stehen sie mit den Terminen deiner Kalender in einer Agenda für heute, morgen und die nächsten Tage; oben die Woche, ein Tipp auf den Monatsnamen zeigt den ganzen Monat. {since=0.16.0} Öffne Meetings in der Seitenleiste und klicke Planen – oder Meeting planen in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.",
+    "Die nächsten Meetings stehen auch im Tab Kalender der Seitenleiste, ein laufendes mit Jetzt beitreten {since=0.14.3}. Dort stehen sie mit den Terminen deiner Kalender in einer Agenda für heute, morgen und die nächsten Tage; oben die Woche, ein Tipp auf den Monatsnamen zeigt den ganzen Monat. {since=0.16.0} Alle Kalender darunter öffnet sie in einer Ansicht. {since=0.17.0} Öffne Meetings in der Seitenleiste und klicke Planen – oder Meeting planen in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.",
     "Geplant wird in Schritten: Was (Titel, fester Termin oder Terminabstimmung), Wann, Wer, Extras und Übersicht, auf breiten Bildschirmen mit einer Vorschau daneben. Ein Titel genügt: Planen legt das Meeting gleich zur nächsten halben Stunde an, 30 Minuten lang; bei einer Terminabstimmung schlägt Abstimmung starten drei Zeiten an den nächsten Werktagen vor. Weiter einrichten führt durch die übrigen Schritte, Wer und Extras lassen sich überspringen. Jetzt planen legt alles in einem Zug an – schlägt etwas fehl, bleibt nichts davon gespeichert. {since=0.14.1}",
     "Feld Was es bewirkt",
     "Titel, Beginn, Dauer, Zeitzone Wann das Meeting stattfindet. Die Zeit gilt in der gewählten Zeitzone; jede Person sieht sie in ihrer eigenen.",
@@ -27842,6 +27861,25 @@
    "anchor": "read-only",
    "paragraphs": [
     "Above the database it says where it comes from: “From the calendar “Private” on “Anna's iPhone” – please make changes there.” Title, date, end, location, notes and URL of these events can't be changed in Flowplan, not by dragging in the calendar either; change the event on the device. Properties you add yourself and each record's page stay editable."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "Colour",
+   "anchor": "colour",
+   "paragraphs": [
+    "The events show in the colour their calendar has on the device: in the database's calendar view, in the sidebar's Calendar tab and in the start page's calendar widget. You choose another colour under Settings → Calendars & issues → Connected calendars, in the calendar's colour field. It stays, even while the app keeps syncing or the colour on the device changes; Use the device's colour in the ⋯ menu takes it back. If you share the database, everyone sees the same colour, and only you can change it."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "All calendars in one view",
+   "anchor": "all-calendars-in-one-view",
+   "paragraphs": [
+    "All calendars at the bottom of the sidebar's Calendar tab shows the events of every calendar in the workspace together, as a month or a week: the calendar and timeline views of the databases you may open, synced calendars, device calendars and scheduled meetings. Every entry has its calendar's colour; calendars without one of their own get a fixed one.",
+    "In the list beside it (above it on phones, under Calendars) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so."
    ]
   },
   {
@@ -39826,7 +39864,7 @@
    "heading": "Planning a meeting",
    "anchor": "planning-a-meeting",
    "paragraphs": [
-    "The next meetings also show in the sidebar's Calendar tab (tabs), a running one with Join now {since=0.14.3}. They show there with your calendars' events in one agenda for today, tomorrow and the next days; the week is at the top, and tapping the month's name shows the whole month. {since=0.16.0} Open Meetings in the sidebar and click Plan – or Plan a meeting in the toolbar of a calendar view. Then the meeting also gets a record there that moves with the meeting.",
+    "The next meetings also show in the sidebar's Calendar tab (tabs), a running one with Join now {since=0.14.3}. They show there with your calendars' events in one agenda for today, tomorrow and the next days; the week is at the top, and tapping the month's name shows the whole month. {since=0.16.0} All calendars below opens them in one view. {since=0.17.0} Open Meetings in the sidebar and click Plan – or Plan a meeting in the toolbar of a calendar view. Then the meeting also gets a record there that moves with the meeting.",
     "Planning goes in steps: What (title, a fixed time or a poll), When, Who, Extras and Summary, on wide screens with a preview beside them. A title is enough: Plan creates the meeting right away at the next half hour, 30 minutes long; for a poll, Start the poll proposes three times on the next working days. Continue setting up goes through the other steps; Who and Extras can be skipped. Plan now creates everything in one go – if something fails, none of it is saved. {since=0.14.1}",
     "Field What it does",
     "Title, Start, Length, Time zone When the meeting takes place. The time is in the chosen time zone; everyone sees it in their own.",

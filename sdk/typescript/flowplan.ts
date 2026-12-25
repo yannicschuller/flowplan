@@ -10939,7 +10939,10 @@ export class FlowplanClient {
     platform: string;
     calendarId: string;
     title: string;
+    /** The device's colour, as #rrggbb */
     color?: string | null;
+    /** Since 0.17.0. The colour chosen in Flowplan, shown instead of the device's */
+    customColor?: string | null;
     account?: string | null;
     workspaceId?: string;
     databaseId: string;
@@ -10954,7 +10957,10 @@ export class FlowplanClient {
     platform: string;
     calendarId: string;
     title: string;
+    /** The device's colour, as #rrggbb */
     color?: string | null;
+    /** Since 0.17.0. The colour chosen in Flowplan, shown instead of the device's */
+    customColor?: string | null;
     account?: string | null;
     workspaceId?: string;
     databaseId: string;
@@ -10979,6 +10985,21 @@ export class FlowplanClient {
     databaseId: string | null;
     databaseKept: boolean;
   }>("DELETE", `/api/device-calendars`, { json: body }, options);
+  }
+
+  /** Choose a device calendar's colour — Since 0.17.0. The colour the calendar's events have in Flowplan, for the caller's own calendars only. `color: null` goes back to the device's colour (`source.color` of the sync). Later syncs never change a chosen colour. (POST /api/device-calendars/color) */
+  async deviceCalendarColor(body: {
+    deviceId: string;
+    calendarId: string;
+    color: string | null;
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+    customColor: string | null;
+  }> {
+    return this.json<{
+    ok: boolean;
+    customColor: string | null;
+  }>("POST", `/api/device-calendars/color`, { json: body }, options);
   }
 
   /** Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink) */

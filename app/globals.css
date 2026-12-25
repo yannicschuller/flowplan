@@ -6534,6 +6534,31 @@ kbd.shortcut-badge {
   opacity: 0.75;
   border-style: dashed;
 }
+/* Entries in their calendar's colour (--swatch, #1737): a tint of it and a
+   bar beside the normal text colour – readable in light and dark whatever
+   the colour is (tests/calendar-color.test.ts). The bar takes a little of
+   the text colour, so white in light and black in dark stay visible. */
+.calendar-tinted {
+  --calendar-bar: color-mix(in srgb, var(--swatch) 80%, var(--text));
+  background: color-mix(in srgb, var(--swatch) 18%, var(--bg));
+  border-left: 3px solid var(--calendar-bar);
+}
+.calendar-tinted .calendar-event {
+  background: none;
+  color: var(--text);
+}
+.calendar-tinted .calendar-event-time,
+.calendar-tinted .calendar-time-body span,
+.calendar-tinted .calendar-edit {
+  color: inherit;
+}
+.calendar-time-event.calendar-tinted {
+  border-color: color-mix(in srgb, var(--calendar-bar) 45%, transparent);
+  border-left-color: var(--calendar-bar);
+}
+.calendar-grid.compact .calendar-tinted {
+  border-left-width: 2px;
+}
 .relation-links {
   display: inline-flex;
   flex-wrap: wrap;
@@ -33584,6 +33609,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .calendar-list-menu {
   flex: none;
 }
+/* A device calendar's colour (#1737, components/device-calendars-settings.tsx). */
+.calendar-list-color {
+  flex: none;
+  width: 36px;
+  height: var(--control-sm);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: pointer;
+}
 .calendar-list-note {
   display: flex;
   align-items: center;
@@ -44881,6 +44917,15 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: var(--text-sm);
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
+}
+.home-agenda-calendar::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--swatch) 80%, var(--text));
 }
 .home-excerpt {
   font-size: var(--text-md);

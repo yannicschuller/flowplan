@@ -31,7 +31,7 @@ import { createBackPreview, type BackEdge, type BackPhase, type BackTarget } fro
 import { browserGo, browserPlaceAt, goForward, historySteps, tabSteps } from "./history-nav";
 import { noteViewDirection } from "./view-direction";
 
-const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "study"];
+const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "study", "calendars"];
 const MAX_STACK = 50;
 
 // The place a fragment stands for in the list of places visited: a page

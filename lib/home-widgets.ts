@@ -32,6 +32,7 @@ import { myActivity as myActivityData } from "./my-activity";
 import { shownPageIcon } from "./page-link-icons";
 import { pagePreview } from "./page-preview";
 import { pageRole, requireMember, requirePage } from "./permissions";
+import { deviceCalendarColors } from "./device-calendar-records";
 import { hiddenRowIds } from "./row-access";
 import { htmlText } from "./search-index";
 import { dueMinutes, sortTasks, type OrderedTask } from "./task-order";
@@ -39,6 +40,7 @@ import { myTaskLists } from "./task-badges";
 import { widgetTaskFilters } from "./home-task-filters";
 import {
   calendarSourceList,
+  colorOf,
   habitDatabases,
   sourceEvents,
   pageAccess,
@@ -196,10 +198,12 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   };
 };
 
-const calendar: Builder<"calendar"> = async (ctx, scope, config) => {
-  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(ctx.user, 60), (s) => scope.inside(s.pageId)))
+const calendar: Builder<"calendar"> = async (context, scope, config) => {
+  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(context.user, 60), (s) => scope.inside(s.pageId)))
     .slice(0, 10)
     .map((s) => ({ pageId: s.pageId, ...(s.viewId ? { viewId: s.viewId } : {}) }));
+  // Entries of a device calendar in its colour (#1737).
+  const ctx: Context = { ...context, colors: await deviceCalendarColors(sources.map((s) => s.pageId)) };
   if (config.display === "month") return await calendarMonth(ctx, scope, config, sources);
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const last = Temporal.PlainDate.from(ctx.today).add({ days: length - 1 }).toString();
@@ -248,7 +252,7 @@ async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"c
       seen.add(key);
       return true;
     })
-    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url, ...colorOf(ctx, e.pageId) }));
   if (config.tasks) {
     const lists = await scope.taskLists("dated", ctx.today);
     const inside = (due: string | null): due is string => !!due && due >= first && due <= last;

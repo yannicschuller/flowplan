@@ -24,6 +24,9 @@
 //   (`restart`).
 // - Disconnecting (DELETE /api/device-calendars, Settings → Kalender &
 //   Issues → Gerätekalender) keeps the database as a normal one.
+// - The colour (#1737): the device's (`color`, written by every sync) until
+//   the owner chooses another one in the settings (`custom_color`,
+//   setDeviceCalendarColor; no sync touches it).
 //
 // The links: device_calendar_links (one per person, device and calendar;
 // `unlinked_at` once disconnected or its database deleted), the records:
@@ -44,6 +47,7 @@ import { maintainRowOrders } from "./row-order-server";
 import { addDays, minute } from "./calendar-sync";
 import { hasOffset, validZone } from "./date-values";
 import { privateSpace } from "./personal-tasks";
+import { CALENDAR_COLOR } from "./calendar-color";
 import { DEVICE_FIELDS, DEVICE_FIELD_IDS } from "./device-calendar-records";
 import type { Field, Identity, Page, View } from "./types";
 
@@ -116,6 +120,8 @@ export const syncInput = z.object({
   restart: z.boolean().optional(),
 });
 export const unlinkInput = z.object({ deviceId: deviceIdSchema, calendarId: calendarIdSchema });
+// null: back to the device's colour.
+export const colorInput = unlinkInput.extend({ color: z.string().regex(CALENDAR_COLOR).nullable() });
 
 const invalid = () => new HttpError(400, "Ungültige Anfrage.");
 export function safeUrl(value: string | null | undefined): string {
@@ -199,6 +205,7 @@ type LinkRow = {
   platform: string;
   title: string;
   color: string | null;
+  custom_color: string | null;
   account: string | null;
   created_at: number;
   last_sync_at: number | null;
@@ -389,7 +396,9 @@ export type DeviceCalendarLink = {
   platform: string;
   calendarId: string;
   title: string;
+  // The device's colour, and the one chosen in Flowplan instead.
   color: string | null;
+  customColor: string | null;
   account: string | null;
   workspaceId: string;
   databaseId: string;
@@ -414,6 +423,7 @@ export async function deviceCalendarLinks(user: Identity): Promise<DeviceCalenda
       calendarId: link.calendar_id,
       title: link.title,
       color: link.color,
+      customColor: link.custom_color,
       account: link.account,
       workspaceId: link.workspace_id,
       databaseId: link.page_id!,
@@ -423,6 +433,22 @@ export async function deviceCalendarLinks(user: Identity): Promise<DeviceCalenda
     });
   }
   return out;
+}
+
+// The colour the calendar has in Flowplan; only its owner's own link.
+export async function setDeviceCalendarColor(user: Identity, raw: unknown) {
+  const input = colorInput.parse(raw);
+  if (user.apiScope && user.apiScope !== "write") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+  const color = input.color?.toLowerCase() ?? null;
+  const changed = await run(
+    "UPDATE device_calendar_links SET custom_color=? WHERE user_id=? AND device_id=? AND calendar_id=? AND unlinked_at IS NULL",
+    color,
+    user.id,
+    input.deviceId,
+    input.calendarId,
+  );
+  if (!changed.changes) throw new HttpError(404, "Nicht gefunden.");
+  return { ok: true, customColor: color };
 }
 
 // "Trennen": the database stays, as a normal one.

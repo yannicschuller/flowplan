@@ -1,0 +1,105 @@
+/* "Alle Kalender" (#1738, components/all-calendars.tsx): the list of
+   calendars beside the month or week – above it where the screen is narrow.
+   The calendar itself is the database's (app/globals.css). Loaded with the
+   screen only. */
+.utility-content.all-calendars {
+  /* The month has no width of its own to fit to (a size container). */
+  width: 100%;
+  max-width: 1440px;
+}
+.all-calendars .utility-title {
+  margin-bottom: var(--space-5);
+}
+.all-calendars-body {
+  display: grid;
+  gap: var(--space-4);
+}
+.all-calendars-body > * {
+  min-width: 0;
+}
+.all-calendars-note {
+  margin: 0 0 var(--space-3);
+  color: var(--secondary);
+  font-size: var(--text-md);
+}
+.all-calendars-list > summary {
+  padding: var(--space-1) 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+.all-calendars-list > summary small {
+  margin-left: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.all-calendars-list ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.all-calendars-list li {
+  min-width: 0;
+  max-width: 100%;
+}
+.all-calendars-list label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 400;
+  cursor: pointer;
+}
+.all-calendars-list input {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.all-calendars-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--swatch) 80%, var(--text));
+}
+.all-calendars-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* All seven days of the week beside the list, from a window of about
+   1350 px on (the phone's width of app/globals.css); below, it scrolls. */
+.all-calendars .calendar-hours-scroll.week .calendar-hours {
+  grid-template-columns: repeat(var(--calendar-columns), minmax(108px, 1fr));
+  min-width: calc(var(--calendar-columns) * 108px);
+}
+@container main (min-width: 1000px) {
+  .all-calendars-body {
+    grid-template-columns: minmax(0, 1fr) 210px;
+    align-items: start;
+  }
+  .all-calendars-body > .calendar-view {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .all-calendars-list {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .all-calendars-list ul {
+    display: grid;
+  }
+}
+@media (max-width: 767.98px) {
+  .all-calendars-list label {
+    min-height: 44px;
+  }
+}

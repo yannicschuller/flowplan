@@ -17,7 +17,7 @@ const { id, one, all, run } = await import("../lib/db");
 const { command, database, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { registerMobileDevice } = await import("../lib/mobile-devices");
-const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, eventTimes, safeUrl } = await import("../lib/device-calendars");
+const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, setDeviceCalendarColor, eventTimes, safeUrl } = await import("../lib/device-calendars");
 const { withContentLocale } = await import("../lib/content-locale");
 const route = await import("../app/api/device-calendars/[[...path]]/handler");
 
@@ -117,9 +117,40 @@ test("the first sync makes a calendar database in the private space; later ones 
   assert.equal(links.length, 1);
   assert.deepEqual(
     { ...links[0], lastSync: typeof links[0].lastSync },
-    { deviceId: "device-anna-iphone", deviceName: "Annas iPhone", platform: "ios", calendarId: "cal-home", title: "Privat", color: null, account: "iCloud", workspaceId: wid, databaseId, databaseTitle: "Privat (Annas iPhone)", lastSync: "number", count: 3 },
+    { deviceId: "device-anna-iphone", deviceName: "Annas iPhone", platform: "ios", calendarId: "cal-home", title: "Privat", color: null, customColor: null, account: "iCloud", workspaceId: wid, databaseId, databaseTitle: "Privat (Annas iPhone)", lastSync: "number", count: 3 },
   );
   assert.deepEqual(await deviceCalendarLinks(ben.user), []);
+});
+
+test("the colour: the device's until the owner chooses one, which no sync overwrites", async () => {
+  const { homeData } = await import("../lib/home-widgets");
+  const ids = { deviceId: "device-anna-iphone", calendarId: "cal-home" };
+  const events = [{ ...holiday }, { ...dentist, title: "Zahnarzt (verschoben)", start: "2031-03-11T09:00:00+01:00", end: "2031-03-11T09:30:00+01:00" }, standup];
+  const shown = async () => ((await pageData(anna.user, databaseId)) as { deviceCalendar?: { color: string | null } }).deviceCalendar!.color;
+  const agenda = async () => {
+    const answer = await homeData(anna.user, { workspaceId: wid, today: "2031-03-11", zone: "Europe/Berlin", widgets: ["list", "month"].map((display) => ({ id: display, kind: "calendar", config: { display, range: "week", tasks: false, sources: [{ pageId: databaseId, viewId: "calendar" }] } })) });
+    return answer.widgets.map((w) => [...new Set(((w.ok ? w.data.items : []) as { color?: string }[]).map((i) => i.color))]);
+  };
+  assert.equal(await shown(), null);
+  assert.deepEqual(await agenda(), [[undefined], [undefined]]);
+  await sync(anna.user, events, { source: { ...source(), color: "#FF9500" } });
+  assert.equal(await shown(), "#ff9500");
+  assert.deepEqual(await agenda(), [["#ff9500"], ["#ff9500"]]);
+  assert.deepEqual(await setDeviceCalendarColor(anna.user, { ...ids, color: "#34C759" }), { ok: true, customColor: "#34c759" });
+  await sync(anna.user, events, { source: { ...source(), color: "#ff2d55" } });
+  assert.equal(await shown(), "#34c759");
+  assert.deepEqual(await agenda(), [["#34c759"], ["#34c759"]]);
+  const [link] = await deviceCalendarLinks(anna.user);
+  assert.deepEqual([link.color, link.customColor], ["#ff2d55", "#34c759"]);
+  // Back to the device's, as it is now.
+  await setDeviceCalendarColor(anna.user, { ...ids, color: null });
+  assert.equal(await shown(), "#ff2d55");
+  // Only the owner, only a plain colour, no reading token.
+  await assert.rejects(async () => await setDeviceCalendarColor(ben.user, { ...ids, color: "#000000" }), (e: { status?: number }) => e.status === 404);
+  for (const color of ["red", "#fff", "#12345678", "url(x)", "#12345g"]) await assert.rejects(async () => await setDeviceCalendarColor(anna.user, { ...ids, color }));
+  await assert.rejects(async () => await setDeviceCalendarColor({ ...anna.user, apiScope: "read" }, { ...ids, color: "#000000" }), (e: { status?: number }) => e.status === 403);
+  assert.equal(await shown(), "#ff2d55");
+  await sync(anna.user, events);
 });
 
 test("events missing from the device are removed – only within the range sent", async () => {
