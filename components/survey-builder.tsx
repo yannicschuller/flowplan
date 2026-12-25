@@ -123,6 +123,7 @@ export function SurveyBuilder({
   editable,
   act,
   members = [],
+  onForm,
 }: {
   pageTitle: string;
   fields: Field[];
@@ -133,6 +134,8 @@ export function SurveyBuilder({
   act: (b: Record<string, unknown>) => Promise<unknown>;
   // Workspace members who can be told about new answers.
   members?: { id: string; name: string }[];
+  // The survey became an ordinary form again (#1740).
+  onForm: () => void;
 }) {
   const t = useT();
   const de = useLocale();
@@ -181,6 +184,17 @@ export function SurveyBuilder({
     setShare({ ...share, [key]: on });
     const body = key === "public" ? { internal: !on } : { [key]: on };
     if (!(await act({ action: "form.update", ...body }))) setShare(before);
+  };
+  // Back to an ordinary form (#1740): only the switch goes off. Questions
+  // and answers are the database's own, and the survey's pages, conditions
+  // and settings stay stored for "Als Umfrage gestalten".
+  const [leaving, setLeaving] = useState(false);
+  const toForm = async () => {
+    if (!config?.survey) return;
+    setLeaving(true);
+    const done = await act({ action: "form.update", config: { ...config, survey: { ...config.survey, enabled: false } } });
+    setLeaving(false);
+    if (done) onForm();
   };
   const items = survey.items;
   const item = items.find((i) => i.id === selected);
@@ -570,6 +584,21 @@ export function SurveyBuilder({
               ))}
             </div>
           </fieldset>
+          {editable && config?.survey?.enabled && (
+            <fieldset>
+              <legend>{t("Zurück zum Formular", "Back to a form")}</legend>
+              <p className="muted">
+                {t(
+                  "Fragen und Antworten bleiben. Bedingungen, Seiten, Begrüßung und Enddatum der Umfrage gelten im Formular nicht; sie sind wieder da, wenn du es erneut als Umfrage gestaltest.",
+                  "Questions and answers stay. The survey's conditions, pages, welcome page and closing date do not apply to the form; they are back when you turn it into a survey again.",
+                )}
+              </p>
+              {/* Not while a change is still being saved; one that cannot be saved is left behind. */}
+              <button type="button" className="button survey-to-form" disabled={leaving || status === "saving" || (dirty && !problem)} onClick={() => void toForm()}>
+                {t("Wieder als Formular", "Turn back into a form")}
+              </button>
+            </fieldset>
+          )}
         </div>
       )}
       {tab === "share" && (

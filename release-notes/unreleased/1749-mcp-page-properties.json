@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "KI-Assistenten (MCP) können Tags und Eigenschaften von Seiten setzen, auch über Frontmatter beim Anlegen einer Seite.",
+  "en": "AI assistants (MCP) can set the tags and properties of pages, also through frontmatter when they create a page.",
+  "issues": [
+    1749
+  ]
+}

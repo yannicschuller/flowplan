@@ -18,9 +18,9 @@ Without a connection, a small yellow icon sits at the right of the top bar. A ta
 
 ### Turn on offline use
 
-Under **Settings → Offline & devices**, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can open pages, read documents and databases and edit text even without a connection.
+Under **Settings → Offline & devices**, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can read pages and databases and edit text without a connection.
 
-- Online, the current state always comes from the server; the copy only serves without a connection.
+- Online, everything comes from the server; the copy only serves without a connection.
 - If the sign-in has expired, Flowplan shows the sign-in page online – without a connection, the stored copy still opens.
 - The copies contain private content and are removed when you sign out, turn the feature off or another person signs in – they are [not a backup](/storage-and-backups#offline-copies-are-not-a-backup).
 
@@ -46,6 +46,8 @@ While Flowplan is open, it keeps the copy up to date on its own: at start, when 
 
 **Settings → Offline & devices** shows the state, for example “Offline copy updated 2 h ago · 312 pages · 85 MB”. **Update now** loads every page again. During a sync it shows the progress instead (“Creating the offline copy … 2 of 3”) and stays visible at the top; the settings that depend on the copy are greyed out until it is done. {since=0.12.3}
 
+Items that cannot be stored are listed there with their pages; the next update fetches them, the rest of the copy is current. If too much is missing (connection dropped), the old date stays until then. {since=0.17.0}
+
 **Also store record contents and files** also stores the documents of all records and the files of the pages, even ones never opened – up to the [storage budget](/what-works-offline#storage-budget) and the device's free space. Without it, only what you opened or [keep offline](/what-works-offline#keep-offline) is kept. Turning it off removes these extras, except what you keep offline. {since=0.11.1}
 
 Without a connection, Flowplan also shows the date of the copy when it is older than 7 days (“Offline copy from Oct 12”).
@@ -65,9 +67,9 @@ Changes to records without a connection appear in the views right away and are c
 The app for iPhone and iPad keeps the offline copy itself – for every instance, self-hosted ones included. (iOS gives apps no service worker for addresses of your choice; in Safari and in the Android app, Flowplan works offline as in the browser.)
 
 - **Turn it on** as everywhere under **Settings → Offline & devices** – per profile of the app. It also says “Stored in the Flowplan app”; state, size, version, **Update now**, **Also store record contents and files** and **Remove offline copies** work as in the browser.
-- **Without a connection** – at start or when the instance cannot be reached – the app opens the stored copy: the same page you were on, with the [offline icon](#work-without-a-connection) in the top bar. {since=0.9.7} Pages, databases, records, calendars, dashboards and the editor run from the copy. The app shows its “Can’t reach Flowplan” screen only when there is no copy for the profile.
+- **Without a connection** – at start or when the instance cannot be reached – the app opens the stored copy: the same page you were on, with the [offline icon](#work-without-a-connection) in the top bar. {since=0.9.7} Pages, databases, records, calendars, dashboards and the editor run from the copy. “Can’t reach Flowplan” only shows when the profile has no copy.
 - **Changes offline:** text in documents and changes to records are collected on the device as in the browser and synced as soon as the instance answers again. Then the app switches to the current page by itself – once you are not typing.
-- **Kept current:** as in the browser while the app is open, and also every time it comes to the foreground; only what changed is loaded.
+- **Kept current:** as in the browser, and every time the app comes to the foreground.
 - **Where it is stored:** in the app's container, encrypted until the first unlock after a restart and not in backups. The copy belongs to the profile: **Sign out** in Flowplan and **Sign out and remove the profile** in the app's settings delete it; another profile never sees it.
 - **Limits:** files over 25 MB, the PDF viewer and text recognition (OCR) need a connection in the app; at most 2 GB per profile, and the app always leaves 300 MB free. The copy needs a Flowplan server with this offline support (0.7.0 or newer); with older servers the app shows its “Can’t reach Flowplan” screen, as before.
 

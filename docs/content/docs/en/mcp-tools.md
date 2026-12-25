@@ -20,6 +20,12 @@ How the [MCP tools](/mcp#tools) change pages, databases, spaces, files, workflow
 
 In addition, each page is available as a **resource** `flowplan://page/<ID>` (your favourites are listed). There are two **prompts**: *Summarize a page* and *Plan my day*.
 
+## Tags and properties of a page {since=0.17.0}
+
+`set_page_properties` sets the [tags](/page-tags) and properties of a normal page, so that notes an assistant writes show up in search, filters and query blocks. `addTags` and `removeTags` change single tags, `tags` replaces them all; `properties` takes values by property name, and `null` clears one. A new tag name creates the tag if you may create tags. Properties are never created: with an unknown name or a value that doesn't fit, nothing changes, and the assistant is told which properties and options there are.
+
+`read_page` shows tags and properties as frontmatter at the top of the text. `create_page` and `update_page` (when replacing the whole text) take such frontmatter over as tags, properties and aliases; what it doesn't name stays as it is. Anything that can't be set stays at the top of the text as a YAML block, and the answer names it.
+
 ## Database properties {since=0.13.2}
 
 With `properties`, a new database from `create_page` gets exactly these [properties](/database-properties) after its title property "Name" instead of the task list (Status, Priority …) – each with `name`, `type` and the settings of its type (options, number format, linked database, formula …; the tool lists them all). If one is refused, no database is created.
@@ -53,6 +59,8 @@ The [chat](/chat) is open to members of the workspace, not to guests, and has to
 `upload_file` stores a picture or file on a page – base64 `content` with a `name`, or a public https `url` (no internal addresses). It returns `/api/files/<ID>` and a `markdown` snippet (picture or link) for `update_page` or `append_to_page`; `asFilePage` makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use `url` for larger files.
 
 `rename_file` renames an uploaded file (`fileId`, the ID in `/api/files/<ID>`, and the new `name`); the extension stays, as when you [rename in Flowplan](/media-library#renaming-files). {since=0.15.0}
+
+For **files on your computer** there is `create_upload_link` (`pageId`, `name`): the assistant gets a link and sends the file there itself, for example with `curl -T photo.jpg "<uploadUrl>"`. It goes straight to Flowplan, not through the AI model and not over a public address, and large files work too. The link takes exactly one file and is valid for 10 minutes; it also ends with the API token. The answer is the same as for `upload_file`. This works with assistants that can run commands (Claude Code, Codex, Cursor), not with a plain chat in the browser. {since=0.17.0}
 
 `upload_file_version` replaces the content of a file with a [new version](/media-library#versions-of-a-file) (`fileId` and `content` or `url`); the address stays. `list_file_versions` lists the versions, `restore_file_version` restores one. All three need edit rights on the file's page. {since=0.17.0}
 

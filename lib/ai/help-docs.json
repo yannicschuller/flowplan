@@ -5664,7 +5664,8 @@
    "heading": "Einen Kalender verbinden",
    "anchor": "einen-kalender-verbinden",
    "paragraphs": [
-    "Du wählst die Kalender in der App unter Gerätekalender aus und erlaubst ihr beim ersten Mal den Zugriff auf deine Kalender. Bei der ersten Übernahme legt Flowplan die Datenbank „Kalender (Gerät)“ an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.",
+    "Du wählst die Kalender in den App-Einstellungen unter Kalender (bis App 1.6.1: Gerätekalender) aus und erlaubst der App beim ersten Mal den Zugriff. Auf iPhone, iPad und Android öffnest du sie über Einstellungen → Offline & Geräte → App-Einstellungen öffnen {since=0.17.0}, über Einstellungen → Benachrichtigungen → App-Einstellungen öffnen oder über Einstellungen → Kalender & Issues → Kalender verbinden → Kalender auf diesem Gerät {since=0.17.0}.",
+    "Bei der ersten Übernahme legt Flowplan die Datenbank „Kalender (Gerät)“ an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.",
     "Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, geänderte werden aktualisiert, und Termine, die es auf dem Gerät nicht mehr gibt, wandern in den Papierkorb."
    ]
   },
@@ -5675,6 +5676,35 @@
    "anchor": "nur-lesend",
    "paragraphs": [
     "Über der Datenbank steht, woher sie kommt: „Aus dem Kalender „Privat“ auf „Annas iPhone“ – Änderungen bitte dort.“ Titel, Datum, Ende, Ort, Notizen und URL der übernommenen Termine lassen sich in Flowplan nicht ändern, auch nicht durch Ziehen im Kalender; ändere den Termin auf dem Gerät. Eigene Eigenschaften, die du hinzufügst, und die Seite jedes Eintrags bleiben frei bearbeitbar."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Farbe",
+   "anchor": "farbe",
+   "paragraphs": [
+    "Die Termine zeigen sich in der Farbe, die ihr Kalender auf dem Gerät hat: in der Kalenderansicht der Datenbank, im Tab Kalender der Seitenleiste und im Kalender-Widget der Startseite. Eine andere Farbe wählst du unter Einstellungen → Kalender & Issues → Verbundene Kalender im Farbfeld des Kalenders. Sie bleibt, auch wenn die App weiter abgleicht oder sich die Farbe auf dem Gerät ändert; Farbe des Geräts verwenden im Menü ⋯ nimmt sie zurück. Teilst du die Datenbank, sehen alle dieselbe Farbe, ändern kannst sie nur du."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Alle Kalender in einer Ansicht",
+   "anchor": "alle-kalender-in-einer-ansicht",
+   "paragraphs": [
+    "Alle Kalender unten im Tab Kalender der Seitenleiste zeigt die Termine aller Kalender des Arbeitsbereichs zusammen, als Monat oder Woche: die Kalender- und Timeline-Ansichten der Datenbanken, die du öffnen darfst, abgeglichene Kalender, Gerätekalender und geplante Meetings. Jeder Eintrag hat die Farbe seines Kalenders; Kalender ohne eigene Farbe bekommen eine feste.",
+    "In der Liste daneben (auf dem Handy darüber, unter Kalender) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die Wahl zwischen Monat und Woche auf diesem Gerät. Ein Klick öffnet den Termin; anlegen und verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Derselbe Kalender auf mehreren Geräten",
+   "anchor": "derselbe-kalender-auf-mehreren-geraeten",
+   "paragraphs": [
+    "Hast du denselben Kalender auf zwei Geräten verbunden, etwa auf iPhone und Mac, erscheinen seine Termine doppelt. Unter Einstellungen → Kalender & Issues → Verbundene Kalender führst du sie zusammen: Wähle im ⋯-Menü des einen Zusammenführen mit … und den anderen Kalender. Dessen Datenbank bleibt, die andere kommt in den Papierkorb, auch eigene Eigenschaften und Inhalte darin.",
+    "Danach bringt ein Gerät die Termine, und das andere ändert nichts. Hat das erste einen Tag lang nicht abgeglichen oder trennst du es, übernimmt das andere. Um die Kalender wieder zu trennen, wähle bei einem Trennen und verbinde ihn in der App neu."
    ]
   },
   {
@@ -6030,7 +6060,7 @@
     "Literaturzitat /literaturzitat, /cite Quelle zitieren – DOI, BibTeX oder Zotero (Zitate)",
     "Literaturverzeichnis /literatur, /bibliography Alle zitierten Werke als Liste",
     "Tabellen: Tabellen sind kompakt – niedrige Zeilen, linksbündige Kopfzeile, so breit wie ihr Inhalt (gezogene Spaltenbreiten bleiben). Zeigst du auf eine Spaltengrenze, erscheint eine blaue Linie; zieh sie, um die Spalte breiter oder schmaler zu machen. {since=0.9.6} Zeigst du auf eine Zelle, erscheinen zwei Griffe ⋮⋮: links am Rand ihrer Zeile und oben am Rand ihrer Spalte. Ein Klick wählt die Zeile oder Spalte aus (blau umrandet) und öffnet ihr Menü: Suchfeld, Farbe (Text oder Hintergrund), Zeile darüber/darunter einfügen bzw. Spalte links/rechts einfügen, Duplizieren (⌘ D), Inhalt löschen, Zeile/Spalte löschen, Kopfzeile bzw. Kopfspalte, Beschriftung und In Datenbank umwandeln. Ziehst du einen Griff, verschiebst du die Zeile oder Spalte – eine Linie zeigt, wo sie landet; die Kopfzeile bleibt dabei die erste Zeile. Mit ausgewählter Zeile verschiebt ⌘ ⇧ ↑/↓ sie (⌘ ⇧ ←/→ eine Spalte). Die +-Leisten unter der Tabelle und an ihrem rechten Rand fügen eine Zeile bzw. Spalte am Ende an. Ziehst du über mehrere Zellen, bekommt die Auswahl oben rechts einen Knopf mit Farbe, Inhalt löschen, Zellen verbinden und Zelle teilen. Zeilen über verbundene Zellen hinweg und Spalten in Tabellen mit verbundenen Zellen lassen sich nicht verschieben. Auf Smartphone und Tablet erscheinen Griffe und +-Leisten an der Zelle, in die du tippst; das Menü öffnet sich als Blatt von unten. Zellfarben bleiben im Markdown-Export erhalten (als Kommentar vor der Tabelle, den andere Programme ignorieren) und werden beim Import wieder zu Farben. Tab springt zur nächsten Zelle und legt in der letzten Zelle eine neue Zeile an.",
-    "Tabelle in Datenbank umwandeln: Wird aus einer Tabelle mehr, wählst du im Menü eines Zeilen- oder Spaltengriffs In Datenbank umwandeln. Flowplan legt daraus eine Datenbank unter dem Dokument an und setzt an die Stelle der Tabelle eine eingebettete Ansicht davon. Die erste Zeile liefert die Spaltennamen, die erste Spalte wird zum Titel der Einträge. Die übrigen Spalten bekommen ihren Typ aus den ausgefüllten Zellen: Zahl (mit deutschem oder englischem Trennzeichen), Datum (2026-11-04 oder 04.11.2026), Checkbox (✓, x, ja/nein, yes/no, true/false), URL, sonst Text. Benannt wird die Datenbank nach der Beschriftung der Tabelle, sonst nach der nächsten Überschrift darüber, sonst „Tabelle“. Mit ⌘/Strg Z kommt die Tabelle zurück. Bis 80 Spalten und 5.000 Zeilen – größere Tabellen importierst du als CSV. In verschlüsselten Bereichen gibt es den Punkt nicht; in einem Datenbankeintrag landet die neue Datenbank oben im Bereich.",
+    "Tabelle in Datenbank umwandeln: Wird aus einer Tabelle mehr, wählst du im Menü eines Zeilen- oder Spaltengriffs In Datenbank umwandeln. Flowplan legt daraus eine Datenbank unter dem Dokument an und setzt an die Stelle der Tabelle eine eingebettete Ansicht davon. Die erste Zeile liefert die Spaltennamen, die erste Spalte wird zum Titel der Einträge. Die übrigen Spalten bekommen ihren Typ aus den ausgefüllten Zellen: Zahl (mit deutschem oder englischem Trennzeichen), Datum (2026-11-04 oder 04.11.2026), Checkbox (✓, x, ja/nein, yes/no, true/false), URL, sonst Text. Benannt wird die Datenbank nach der Beschriftung der Tabelle, sonst nach der nächsten Überschrift darüber, sonst „Tabelle“. Mit ⌘/Strg Z kommt die Tabelle zurück. Umwandeln lassen sich Tabellen bis 80 Spalten und 5.000 Zeilen, größere importierst du als CSV. Die Datenbank selbst hat kein festes Limit. In verschlüsselten Bereichen gibt es den Punkt nicht; in einem Datenbankeintrag landet die neue Datenbank oben im Bereich.",
     "Tastatur ausblenden (Handy): Beim Schreiben sitzt die Formatierungsleiste über der Bildschirmtastatur. Der letzte Knopf rechts, Tastatur ausblenden, schließt die Tastatur, damit du mehr vom Dokument siehst; Text und Cursorposition bleiben. Ein Tipp in den Text holt sie zurück. Im Inhalt eines Datenbank-Eintrags sitzt die Leiste beim Schreiben genauso über der Tastatur. Bei allen anderen Textfeldern – Titel von Seiten, Datenbanken und Einträgen, Tags, Eigenschaften, der Name im Dialog Neue Seite, Suchfelder, Kommentare – erscheint derselbe Knopf als runder Knopf rechts direkt über der Tastatur. Das gilt im Browser und in den Apps."
    ]
   },
@@ -8034,6 +8064,7 @@
     "Dashboard Bearbeiten → Kachel hinzufügen, Art Flowlet.",
     "Datenbank Ansicht hinzufügen → Flowlet. Die Ansicht selbst ist die erste Datenquelle: Ihr Filter und ihre Sortierung, deine eigenen Filter und die Suche gelten, bevor das Flowlet die Einträge bekommt. Welche Eigenschaft welche ist, stellst du unter Datenquellen ein.",
     "Whiteboard + → Flowlet (am Handy unter Weitere Werkzeuge).",
+    "– In einer Karte der Startseite oder eines Dashboards gehören Rahmen und Titel der Karte. Zeigt dein Flowlet selbst eine Überschrift, blende sie dort aus: flowlet.context() nennt den Ort als surface (home, dashboard). {since=0.17.0}",
     "– Auf einem Whiteboard zeigt das Flowlet nur an, bis du Bedienen drückst oder es doppelt anklickst: Verschieben, Zoomen, Auswählen und der Pencil gehören dem Board. Esc, ein Klick daneben oder ein anderes Werkzeug beendet es. Flowlets außerhalb des Bildes werden nach ein paar Sekunden entladen, und höchstens 12 laufen gleichzeitig.",
     "– Der Zustand ist höchstens 16 KB groß je Kachel, Ansicht oder Element. Ihn zu ändern braucht Bearbeitungsrechte an der Seite; auf einem Whiteboard ist er kein Schritt von „Rückgängig“.",
     "– Ohne Konto gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen; Standbilder gibt es nur für Blöcke in Dokumenten und Einträgen. Bildschirme lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.",
@@ -8649,7 +8680,8 @@
     "– Weiterleitung, Bestätigung per E-Mail und Team-Benachrichtigung wie bei Formularen",
     "– Schließt am und Höchstens so viele Antworten – danach nimmt die Umfrage nichts mehr an",
     "– Nur eine Antwort pro Person – angemeldete Personen über ihr Konto, anonyme über ihre Verbindung",
-    "– eine Akzentfarbe"
+    "– eine Akzentfarbe",
+    "– Wieder als Formular {since=0.17.0}: Fragen und Antworten bleiben; Bedingungen, Seiten und Enddatum sind wieder da, wenn du erneut eine Umfrage daraus machst"
    ]
   },
   {
@@ -9057,7 +9089,16 @@
    "heading": "Flowlets",
    "anchor": "flowlets",
    "paragraphs": [
-    "Jeder Block der Flowlets des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter Flowlets. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst mit Datenquellen, wie in einem Dokument.",
+    "Jeder Block der Flowlets des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter Flowlets. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Widgets der Startseite",
+   "heading": "Das Menü im Kopf",
+   "anchor": "das-menue-im-kopf",
+   "paragraphs": [
+    "Das Widget ist der Rahmen des Flowlets: ein Titel, keine zweite Umrandung, keine Fußzeile. Datenquellen und Bearbeiten stehen im Menü ⋯ neben dem Titel. Es erscheint, sobald du auf das Widget zeigst oder es mit der Tastatur erreichst; auf dem Handy ist es immer da. Auf Dashboards ist es genauso.",
     "Das Widget zeigt das Flowlet im selben abgeschotteten Rahmen wie in einem Dokument, mit derselben Freigabe und nur deinen Rechten, aber ohne Seite: Ein Flowlet erfährt hier keinen Seitentitel. Wurde das Flowlet entfernt, ausgeschaltet oder gesperrt, zeigt das Widget einen kurzen Hinweis und behält seine Einstellungen, bis es zurück ist."
    ]
   },
@@ -11011,6 +11052,15 @@
   {
    "slug": "mail-client",
    "page": "Mail-Client",
+   "heading": "Von einem Alias senden",
+   "anchor": "von-einem-alias-senden",
+   "paragraphs": [
+    "Von zeigt beim Schreiben, von welcher Adresse die Mail kommt. Weitere Adressen desselben Postfachs trägst du mit … neben dem Konto → Konto bearbeiten unter Weitere Absenderadressen (Aliase) ein, eine pro Zeile, und wählst sie dann unter Von. Antworten gehen automatisch von der Adresse hinaus, an die dir geschrieben wurde. Der Alias muss beim Anbieter eingerichtet sein, bei Gmail und Google Workspace unter Senden als; sonst lehnt er die Mail ab oder setzt deine Hauptadresse ein."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail-Client",
    "heading": "Später senden, zurückstellen, filtern",
    "anchor": "spaeter-senden-zurueckstellen-filtern",
    "paragraphs": [
@@ -11802,6 +11852,16 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: Werkzeuge im Detail",
+   "heading": "Tags und Eigenschaften einer Seite",
+   "anchor": "tags-und-eigenschaften-einer-seite",
+   "paragraphs": [
+    "set_page_properties setzt Tags und Eigenschaften einer normalen Seite. So finden Suche, Filter und Abfrage-Blöcke auch die Notizen, die ein Assistent schreibt. addTags und removeTags ändern einzelne Tags, tags ersetzt alle; properties nimmt Werte nach dem Namen der Eigenschaft, null leert eine. Ein neuer Tag-Name legt den Tag an, wenn du Tags anlegen darfst. Eigenschaften werden nie angelegt: Bei einem unbekannten Namen oder einem unpassenden Wert ändert sich nichts, und der Assistent erfährt, welche Eigenschaften und Optionen es gibt.",
+    "read_page zeigt Tags und Eigenschaften als Frontmatter am Anfang des Textes. create_page und update_page (beim Ersetzen des ganzen Textes) übernehmen solches Frontmatter als Tags, Eigenschaften und Aliasse; was darin nicht steht, bleibt unverändert. Was sich nicht setzen lässt, bleibt als YAML-Block am Anfang des Textes stehen, und die Antwort nennt es."
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: Werkzeuge im Detail",
    "heading": "Datenbank-Eigenschaften",
    "anchor": "datenbank-eigenschaften",
    "paragraphs": [
@@ -11856,6 +11916,7 @@
    "paragraphs": [
     "upload_file legt ein Bild oder eine Datei bei einer Seite ab – als Base64 in content mit name oder von einer öffentlichen https-Adresse in url (keine internen Adressen). Zurück kommen /api/files/ und ein markdown (Bild oder Link) für update_page oder append_to_page; mit asFilePage wird die Datei eine eigene Seite. Es gelten die Regeln der Oberfläche: Schreibrechte, deine Upload-Größe, dein Speicher und das Kontingent des Arbeitsbereichs; SVG und HTML werden Downloads. Eine Anfrage darf 2 MB haben, Base64 nimmt also etwa 1,4 MB – größere Dateien über url.",
     "rename_file benennt eine hochgeladene Datei um (fileId, die ID in /api/files/, und der neue name); die Endung bleibt, wie beim Umbenennen in Flowplan. {since=0.15.0}",
+    "Für Dateien von deinem Rechner gibt es create_upload_link (pageId, name): Der Assistent bekommt einen Link und schickt die Datei selbst dorthin, etwa mit curl -T foto.jpg \"\". So geht sie direkt zu Flowplan, nicht durch das KI-Modell und nicht über eine öffentliche Adresse, und auch große Dateien klappen. Der Link nimmt genau eine Datei an und gilt 10 Minuten; mit dem API-Token endet auch er. Die Antwort ist dieselbe wie bei upload_file. Das können Assistenten, die Befehle ausführen (Claude Code, Codex, Cursor), nicht der reine Chat im Browser. {since=0.17.0}",
     "upload_file_version ersetzt den Inhalt einer Datei durch eine neue Version (fileId und content oder url); die Adresse bleibt. list_file_versions listet die Versionen, restore_file_version stellt eine wieder her. Alle drei brauchen Schreibrecht auf der Seite der Datei. {since=0.17.0}",
     "create_collect_link erstellt einen Link zum Sammeln von Dateien für einen Ordner, list_collect_links listet sie mit Stand und Zahl der Dateien, update_collect_link ändert, pausiert oder erneuert einen, delete_collect_link löscht ihn. Alle brauchen das Recht, den Ordner öffentlich zu teilen; ein Passwort setzt du nur in Flowplan. {since=0.17.0}",
     "list_folder listet die Dateien eines Ordners und die Seiten darunter, sortiert, gefiltert und in Teilen. create_page mit kind: \"folder\" legt einen Ordner an, create_folders viele mit ihren Unterordnern auf einmal, upload_file lädt hinein. move_files verschiebt Dateien zwischen Ordnern desselben Arbeitsbereichs – alle oder keine, mit Schreibrechten in beiden –, copy_files kopiert lesbare Dateien in einen Ordner. {since=0.17.0}"
@@ -12000,6 +12061,7 @@
     "add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items Haftnotizen, Text, Formen, Verbinder, Rahmen und Linkkarten auf einem Whiteboard hinzufügen, ändern und entfernen {since=0.13.3} Schreiben",
     "append_to_page Hängt Markdown ans Ende eines Dokuments an Schreiben",
     "update_page Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} Schreiben",
+    "set_page_properties Setzt Tags und Eigenschaften einer Seite {since=0.17.0} Schreiben",
     "move_page Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} Schreiben",
     "duplicate_page Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} Schreiben",
     "trash_page Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} Schreiben",
@@ -12012,6 +12074,7 @@
     "create_space, update_space Einen Bereich anlegen, Name, Symbol und Bibliothek ändern {since=0.13.3} Schreiben",
     "duplicate_space Kopiert einen Bereich mit allen Seiten und seinen Unterbereichen, etwa aus einer Vorlage {since=0.16.0} Schreiben",
     "upload_file Lädt ein Bild oder eine Datei zu einer Seite hoch und liefert Markdown zum Einfügen {since=0.13.3} Schreiben",
+    "create_upload_link Liefert einen Link, über den ein Assistent eine Datei vom eigenen Rechner hochlädt {since=0.17.0} Schreiben",
     "save_collection Neue Sammlung anlegen oder Name, Abfrage, Emoji und Teilen ändern Schreiben",
     "delete_collection Sammlung in den Papierkorb legen Schreiben",
     "list_chat_channels, read_chat, read_chat_thread, search_chat Chat: Kanäle und Direktnachrichten auflisten, Nachrichten und Threads lesen und durchsuchen {since=0.14.0} Lesen",
@@ -15127,6 +15190,7 @@
     "– Nur bei zu wenig freiem Speicher oder einer Kopie, die nach einem misslungenen Abgleich älter als 7 Tage ist, steht unten in der Seitenleiste Offline-Kopie nicht aktuell. {since=0.16.0}",
     "– Ist die Anmeldung abgelaufen, gleicht Flowplan nicht ab – die vorhandene Kopie bleibt unverändert.",
     "Unter Einstellungen → Offline & Geräte steht der Stand, etwa „Offline-Kopie aktualisiert vor 2 Std. · 312 Seiten · 85 MB“. Jetzt aktualisieren lädt alle Seiten neu. Während eines Abgleichs steht dort stattdessen, wie weit er ist („Offline-Kopie wird erstellt … 2 von 3“), und die Zeile bleibt oben sichtbar; die Einstellungen, die von der Kopie abhängen, sind bis dahin ausgegraut. {since=0.12.3}",
+    "Lassen sich einzelne Inhalte nicht speichern, bleibt der Rest der Kopie aktuell; darunter stehen Anzahl und Seiten, der nächste Abgleich holt sie nach. Fehlt zu viel (Verbindung abgebrochen), bleibt das alte Datum bis dahin. {since=0.17.0}",
     "Auch Eintragsinhalte und Dateien speichern legt zusätzlich die Dokumente aller Datenbank-Einträge und die Dateien der Seiten ab, auch wenn du sie noch nie geöffnet hast – bis zum Speicherbudget und nur, solange das Gerät genug Platz hat. Ohne Haken bleiben nur Einträge und Dateien, die du schon einmal geöffnet hast oder offline behältst. Ausschalten entfernt die zusätzlich gespeicherten Einträge und Dateien – außer denen, die du offline behältst. {since=0.11.1}",
     "Ohne Verbindung zeigt Flowplan außerdem das Datum der Kopie, wenn sie älter als 7 Tage ist („Offline-Kopie vom 12. Okt.“).",
     "> Als App installiert (Chrome, Edge, Android), gleicht Flowplan die Kopie auf Wunsch des Browsers auch im Hintergrund ab, wenn die App geschlossen ist (Periodic Background Sync). Ob und wie oft, entscheidet der Browser. Einträge und Dateien, die noch nie geöffnet wurden, lädt erst die geöffnete App."
@@ -15156,6 +15220,7 @@
     "– Nur bei zu wenig freiem Speicher oder einer Kopie, die nach einem misslungenen Abgleich älter als 7 Tage ist, steht unten in der Seitenleiste Offline-Kopie nicht aktuell. {since=0.16.0}",
     "– Ist die Anmeldung abgelaufen, gleicht Flowplan nicht ab – die vorhandene Kopie bleibt unverändert.",
     "Unter Einstellungen → Offline & Geräte steht der Stand, etwa „Offline-Kopie aktualisiert vor 2 Std. · 312 Seiten · 85 MB“. Jetzt aktualisieren lädt alle Seiten neu. Während eines Abgleichs steht dort stattdessen, wie weit er ist („Offline-Kopie wird erstellt … 2 von 3“), und die Zeile bleibt oben sichtbar; die Einstellungen, die von der Kopie abhängen, sind bis dahin ausgegraut. {since=0.12.3}",
+    "Lassen sich einzelne Inhalte nicht speichern, bleibt der Rest der Kopie aktuell; darunter stehen Anzahl und Seiten, der nächste Abgleich holt sie nach. Fehlt zu viel (Verbindung abgebrochen), bleibt das alte Datum bis dahin. {since=0.17.0}",
     "Auch Eintragsinhalte und Dateien speichern legt zusätzlich die Dokumente aller Datenbank-Einträge und die Dateien der Seiten ab, auch wenn du sie noch nie geöffnet hast – bis zum Speicherbudget und nur, solange das Gerät genug Platz hat. Ohne Haken bleiben nur Einträge und Dateien, die du schon einmal geöffnet hast oder offline behältst. Ausschalten entfernt die zusätzlich gespeicherten Einträge und Dateien – außer denen, die du offline behältst. {since=0.11.1}",
     "Ohne Verbindung zeigt Flowplan außerdem das Datum der Kopie, wenn sie älter als 7 Tage ist („Offline-Kopie vom 12. Okt.“).",
     "> Als App installiert (Chrome, Edge, Android), gleicht Flowplan die Kopie auf Wunsch des Browsers auch im Hintergrund ab, wenn die App geschlossen ist (Periodic Background Sync). Ob und wie oft, entscheidet der Browser. Einträge und Dateien, die noch nie geöffnet wurden, lädt erst die geöffnete App."
@@ -15185,6 +15250,7 @@
     "– Nur bei zu wenig freiem Speicher oder einer Kopie, die nach einem misslungenen Abgleich älter als 7 Tage ist, steht unten in der Seitenleiste Offline-Kopie nicht aktuell. {since=0.16.0}",
     "– Ist die Anmeldung abgelaufen, gleicht Flowplan nicht ab – die vorhandene Kopie bleibt unverändert.",
     "Unter Einstellungen → Offline & Geräte steht der Stand, etwa „Offline-Kopie aktualisiert vor 2 Std. · 312 Seiten · 85 MB“. Jetzt aktualisieren lädt alle Seiten neu. Während eines Abgleichs steht dort stattdessen, wie weit er ist („Offline-Kopie wird erstellt … 2 von 3“), und die Zeile bleibt oben sichtbar; die Einstellungen, die von der Kopie abhängen, sind bis dahin ausgegraut. {since=0.12.3}",
+    "Lassen sich einzelne Inhalte nicht speichern, bleibt der Rest der Kopie aktuell; darunter stehen Anzahl und Seiten, der nächste Abgleich holt sie nach. Fehlt zu viel (Verbindung abgebrochen), bleibt das alte Datum bis dahin. {since=0.17.0}",
     "Auch Eintragsinhalte und Dateien speichern legt zusätzlich die Dokumente aller Datenbank-Einträge und die Dateien der Seiten ab, auch wenn du sie noch nie geöffnet hast – bis zum Speicherbudget und nur, solange das Gerät genug Platz hat. Ohne Haken bleiben nur Einträge und Dateien, die du schon einmal geöffnet hast oder offline behältst. Ausschalten entfernt die zusätzlich gespeicherten Einträge und Dateien – außer denen, die du offline behältst. {since=0.11.1}",
     "Ohne Verbindung zeigt Flowplan außerdem das Datum der Kopie, wenn sie älter als 7 Tage ist („Offline-Kopie vom 12. Okt.“).",
     "> Als App installiert (Chrome, Edge, Android), gleicht Flowplan die Kopie auf Wunsch des Browsers auch im Hintergrund ab, wenn die App geschlossen ist (Periodic Background Sync). Ob und wie oft, entscheidet der Browser. Einträge und Dateien, die noch nie geöffnet wurden, lädt erst die geöffnete App."
@@ -17639,7 +17705,7 @@
    "heading": "Ein Meeting planen",
    "anchor": "ein-meeting-planen",
    "paragraphs": [
-    "Die nächsten Meetings stehen auch im Tab Kalender der Seitenleiste, ein laufendes mit Jetzt beitreten {since=0.14.3}. Dort stehen sie mit den Terminen deiner Kalender in einer Agenda für heute, morgen und die nächsten Tage; oben die Woche, ein Tipp auf den Monatsnamen zeigt den ganzen Monat. {since=0.16.0} Öffne Meetings in der Seitenleiste und klicke Planen – oder Meeting planen in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.",
+    "Die nächsten Meetings stehen auch im Tab Kalender der Seitenleiste, ein laufendes mit Jetzt beitreten {since=0.14.3}. Dort stehen sie mit den Terminen deiner Kalender in einer Agenda für heute, morgen und die nächsten Tage; oben die Woche, ein Tipp auf den Monatsnamen zeigt den ganzen Monat. {since=0.16.0} Alle Kalender darunter öffnet sie in einer Ansicht. {since=0.17.0} Öffne Meetings in der Seitenleiste und klicke Planen – oder Meeting planen in der Werkzeugleiste einer Kalenderansicht. Dann bekommt das Meeting dort auch einen Eintrag, der sich mit dem Meeting verschiebt.",
     "Geplant wird in Schritten: Was (Titel, fester Termin oder Terminabstimmung), Wann, Wer, Extras und Übersicht, auf breiten Bildschirmen mit einer Vorschau daneben. Ein Titel genügt: Planen legt das Meeting gleich zur nächsten halben Stunde an, 30 Minuten lang; bei einer Terminabstimmung schlägt Abstimmung starten drei Zeiten an den nächsten Werktagen vor. Weiter einrichten führt durch die übrigen Schritte, Wer und Extras lassen sich überspringen. Jetzt planen legt alles in einem Zug an – schlägt etwas fehl, bleibt nichts davon gespeichert. {since=0.14.1}",
     "Feld Was es bewirkt",
     "Titel, Beginn, Dauer, Zeitzone Wann das Meeting stattfindet. Die Zeit gilt in der gewählten Zeitzone; jede Person sieht sie in ihrer eigenen.",
@@ -20597,6 +20663,7 @@
     "Mit dem Kalender-Sync hältst du eine Ansicht mit Datum und einen Kalender in Google Kalender, Microsoft Outlook / 365 oder auf einem CalDAV-Server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) in beide Richtungen gleich – persönlich, mit deinem eigenen Konto.",
     "– Einstellungen → Kalender & Issues → Kalender verbinden führt Schritt für Schritt durch Art, Zugang, Kalender und Ansicht {since=0.14.1}; bei Google und Microsoft meldest du dich beim Anbieter an. Bei CalDAV {since=0.11.5}: Server-Adresse (meist genügt der Server, z. B. caldav.icloud.com, caldav.fastmail.com, dav.mailbox.org oder deine Nextcloud), Benutzername und ein App-Passwort (bei iCloud Pflicht: appleid.apple.com → Anmeldung und Sicherheit → App-spezifische Passwörter). Flowplan sucht deine Kalender selbst, bietet nur die an, in die es schreiben darf, und speichert das Passwort verschlüsselt. Serien kommen als einzelne Einträge je Termin im Zeitraum an; änderst oder löschst du einen davon, betrifft das nur diesen Termin der Serie, die Regel selbst änderst du im Kalender. Erinnerungen, Teilnehmende und Ort eines Termins bleiben stehen, wenn Flowplan ihn ändert.",
     "– In der Datenbank unter … Kalender-Sync öffnen {since=0.12.1}, die Ansicht, das Konto und den Kalender wählen und Verbinden.",
+    "Noch keine Datenbank? Wähle in Kalender verbinden unter Wo „Neue Datenbank anlegen“. {since=0.17.0}",
     "Was synchronisiert wird:",
     "– Titel ↔ Titel des Termins.",
     "– Datum ↔ Beginn und Ende: Datum ohne Uhrzeit wird ein ganztägiger Termin, Datum mit Uhrzeit ein Termin mit Uhrzeit. Die Ansicht bestimmt, welche Datumseigenschaften Beginn und Ende sind; die Zeitzone der Kalenderansicht gilt für Termine ohne eigene Zeitzone.",
@@ -27829,7 +27896,8 @@
    "heading": "Connecting a calendar",
    "anchor": "connecting-a-calendar",
    "paragraphs": [
-    "You pick the calendars in the app under Device calendars and allow it to read your calendars the first time. On the first sync Flowplan makes the database “Calendar (device)”, for example “Private (Anna's iPhone)” – in your first private space of the workspace, never an encrypted one; without a private space it makes one called “Private”. The database opens in its calendar view.",
+    "You pick the calendars in the app settings under Calendars (up to app 1.6.1: Device calendars) and allow the app to read them the first time. On iPhone, iPad and Android you open them under Settings → Offline & devices → Open app settings {since=0.17.0}, under Settings → Notifications → Open app settings or under Settings → Calendars & issues → Connect a calendar → Calendars on this device {since=0.17.0}.",
+    "On the first sync Flowplan makes the database “Calendar (device)”, for example “Private (Anna's iPhone)” – in your first private space of the workspace, never an encrypted one; without a private space it makes one called “Private”. The database opens in its calendar view.",
     "After that the app syncs the calendar regularly: new events are added, changed ones are updated, and events that are no longer on the device go to the trash."
    ]
   },
@@ -27840,6 +27908,35 @@
    "anchor": "read-only",
    "paragraphs": [
     "Above the database it says where it comes from: “From the calendar “Private” on “Anna's iPhone” – please make changes there.” Title, date, end, location, notes and URL of these events can't be changed in Flowplan, not by dragging in the calendar either; change the event on the device. Properties you add yourself and each record's page stay editable."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "Colour",
+   "anchor": "colour",
+   "paragraphs": [
+    "The events show in the colour their calendar has on the device: in the database's calendar view, in the sidebar's Calendar tab and in the start page's calendar widget. You choose another colour under Settings → Calendars & issues → Connected calendars, in the calendar's colour field. It stays, even while the app keeps syncing or the colour on the device changes; Use the device's colour in the ⋯ menu takes it back. If you share the database, everyone sees the same colour, and only you can change it."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "All calendars in one view",
+   "anchor": "all-calendars-in-one-view",
+   "paragraphs": [
+    "All calendars at the bottom of the sidebar's Calendar tab shows the events of every calendar in the workspace together, as a month or a week: the calendar and timeline views of the databases you may open, synced calendars, device calendars and scheduled meetings. Every entry has its calendar's colour; calendars without one of their own get a fixed one.",
+    "In the list beside it (above it on phones, under Calendars) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "The same calendar on several devices",
+   "anchor": "the-same-calendar-on-several-devices",
+   "paragraphs": [
+    "If you connected the same calendar on two devices, such as an iPhone and a Mac, its events appear twice. Merge them under Settings → Calendars & issues → Connected calendars: in the ⋯ menu of one choose Merge with … and the other calendar. The other one's database stays, this one goes to the trash, including properties and content you added there.",
+    "One device then brings the events, and the other changes nothing. When the first has not synced for a day, or you disconnect it, the other takes over. To separate the calendars again, choose Disconnect for one and connect it again in the app."
    ]
   },
   {
@@ -28195,7 +28292,7 @@
     "Citation /cite, /citation Cite a source – DOI, BibTeX or Zotero (Citations)",
     "Bibliography /bibliography, /references All cited works as a list",
     "Tables: tables are compact – low rows, a left-aligned header, as wide as their content (dragged column widths stay). Point at a column border to see a blue line; drag it to make the column wider or narrower. {since=0.9.6} Point at a cell and two handles ⋮⋮ appear: on the left edge of its row and on the top edge of its column. A click selects the row or column (outlined in blue) and opens its menu: a search field, Colour (text or background), Insert row above/below or Insert column left/right, Duplicate (⌘ D), Clear contents, Delete row/column, Header row or Header column, Caption and Convert to database. Drag a handle to move the row or column – a line shows where it lands; the header row stays the first row. With a row selected, ⌘ ⇧ ↑/↓ moves it (⌘ ⇧ ←/→ a column). The + bars below the table and at its right edge add a row or a column at the end. Drag across several cells and the selection gets a button at its top right with Colour, Clear contents, Merge cells and Split cell. Rows across merged cells, and columns in tables with merged cells, cannot be moved. On phones and tablets the handles and + bars belong to the cell you tap; the menu opens as a sheet from the bottom. Cell colours survive the Markdown export (as a comment before the table that other tools ignore) and come back as colours on import. Tab moves to the next cell and adds a row in the last one.",
-    "Convert a table to a database: when a table outgrows itself, choose Convert to database in the menu of a row or column handle. Flowplan creates a database from it below the document and puts an embedded view of it where the table was. The first row gives the column names, the first column becomes the records' titles. The other columns get their type from the filled cells: number (German or English separators), date (2026-11-04 or 04.11.2026), checkbox (✓, x, yes/no, ja/nein, true/false), URL, otherwise text. The database is named after the table's caption, else the nearest heading above it, else \"Table\". ⌘/Ctrl Z brings the table back. Up to 80 columns and 5,000 rows – import larger tables as CSV. Encrypted spaces don't offer it; in a database record the new database goes to the top of the space.",
+    "Convert a table to a database: when a table outgrows itself, choose Convert to database in the menu of a row or column handle. Flowplan creates a database from it below the document and puts an embedded view of it where the table was. The first row gives the column names, the first column becomes the records' titles. The other columns get their type from the filled cells: number (German or English separators), date (2026-11-04 or 04.11.2026), checkbox (✓, x, yes/no, ja/nein, true/false), URL, otherwise text. The database is named after the table's caption, else the nearest heading above it, else \"Table\". ⌘/Ctrl Z brings the table back. Tables of up to 80 columns and 5,000 rows can be converted; import larger ones as CSV. The database itself has no fixed limit. Encrypted spaces don't offer it; in a database record the new database goes to the top of the space.",
     "Hiding the keyboard (phone): while you write, the formatting bar sits above the on-screen keyboard. Its last button on the right, Hide keyboard, closes the keyboard so you see more of the document; the text and the cursor position stay. A tap into the text brings it back. In the content of a database record the bar sits above the keyboard in the same way while you write. For every other text field – titles of pages, databases and records, tags, properties, the name in the New page dialog, search fields, comments – the same button appears as a round button on the right, just above the keyboard. This works in the browser and in the apps."
    ]
   },
@@ -30199,6 +30296,7 @@
     "Dashboard Edit → Add tile, type Flowlet.",
     "Database Add view → Flowlet. The view itself is the first data source: its filter and sort, your own filters and the search apply before the Flowlet gets the records. Which property is which is set under Data sources.",
     "Whiteboard + → Flowlet (on phones under More tools).",
+    "– In a card of the home page or a dashboard, the border and the title belong to the card. If your Flowlet shows a heading of its own, hide it there: flowlet.context() names the place as surface (home, dashboard). {since=0.17.0}",
     "– On a whiteboard the Flowlet only shows until you press Use or double-click it: panning, zooming, selecting and the Pencil stay the board's. Esc, a click elsewhere or another tool ends it. Flowlets out of sight are unloaded after a few seconds, and at most 12 run at a time.",
     "– State is at most 16 KB per tile, view or element. Changing it needs edit rights on the page; on a whiteboard it is no undo step of the board.",
     "– Without an account there is no frame: visitors of a link or publication see at most the Flowlet's name; still pictures exist only for blocks in documents and records. Displays leave Flowlets out. Flowlet views do not exist in linked databases.",
@@ -30775,7 +30873,7 @@
    "anchor": "surveys",
    "paragraphs": [
     "Turn into a survey makes a form a survey – or create a new page from the Survey template. The builder has five tabs: Questions, Preview, Settings, Share and Results.",
-    "On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types grouped into choice, rating, and text and details. Everything is saved automatically shortly after you stop typing – the dot at the top right shows the state. If something is still missing (a question without text, an empty answer, a redirect without https://), saving waits and says why."
+    "On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types grouped into choice, rating, and text and details. Everything is saved automatically; the dot at the top right shows the state. If something is still missing (a question without text, an empty answer, a redirect without https://), saving waits and says why."
    ]
   },
   {
@@ -30814,7 +30912,8 @@
     "– redirect, confirmation e-mail and team notification as for forms",
     "– Closes on and At most this many answers – after that the survey takes no more answers",
     "– One answer per person – signed-in people by their account, anonymous ones by their connection",
-    "– an accent colour"
+    "– an accent colour",
+    "– Turn back into a form {since=0.17.0}: questions and answers stay"
    ]
   },
   {
@@ -31222,7 +31321,16 @@
    "heading": "Flowlets",
    "anchor": "flowlets",
    "paragraphs": [
-    "Each block of the workspace's Flowlets can be a widget: pick it under Flowlets in the gallery. Its heading, size and the choice of Flowlet are set in the gear like any widget's; its data sources are bound in the widget itself with Data sources, as in a document.",
+    "Each block of the workspace's Flowlets can be a widget: pick it under Flowlets in the gallery. Its heading, size and the choice of Flowlet are set in the gear like any widget's; its data sources are bound in the widget itself."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Home page widgets",
+   "heading": "The menu in the heading",
+   "anchor": "the-menu-in-the-heading",
+   "paragraphs": [
+    "The widget is the Flowlet's frame: one title, no second border, no caption. Data sources and Edit are in the ⋯ menu next to the title. It appears when you point at the widget or reach it with the keyboard; on phones it is always there. Dashboards work the same way.",
     "The widget shows the Flowlet in the same isolated frame as in a document, with the same approval and only your rights, but without a page: a Flowlet learns no page title here. If the Flowlet was removed, switched off or blocked, the widget shows a short note and keeps its settings until it is back."
    ]
   },
@@ -33173,6 +33281,15 @@
   {
    "slug": "mail-client",
    "page": "Mail client",
+   "heading": "Sending from an alias",
+   "anchor": "sending-from-an-alias",
+   "paragraphs": [
+    "From shows the address a mail goes out from. Add more addresses of the same mailbox with … next to the account → Edit account under More sender addresses (aliases), one per line, then pick one under From. Replies go out from the address you were written to. The alias must be set up with the provider (Gmail and Google Workspace: Send mail as); otherwise it refuses the mail or puts in your main address."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail client",
    "heading": "Send later, snooze, filter",
    "anchor": "send-later-snooze-filter",
    "paragraphs": [
@@ -33964,6 +34081,16 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: tools in detail",
+   "heading": "Tags and properties of a page",
+   "anchor": "tags-and-properties-of-a-page",
+   "paragraphs": [
+    "set_page_properties sets the tags and properties of a normal page, so that notes an assistant writes show up in search, filters and query blocks. addTags and removeTags change single tags, tags replaces them all; properties takes values by property name, and null clears one. A new tag name creates the tag if you may create tags. Properties are never created: with an unknown name or a value that doesn't fit, nothing changes, and the assistant is told which properties and options there are.",
+    "read_page shows tags and properties as frontmatter at the top of the text. create_page and update_page (when replacing the whole text) take such frontmatter over as tags, properties and aliases; what it doesn't name stays as it is. Anything that can't be set stays at the top of the text as a YAML block, and the answer names it."
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: tools in detail",
    "heading": "Database properties",
    "anchor": "database-properties",
    "paragraphs": [
@@ -34018,6 +34145,7 @@
    "paragraphs": [
     "upload_file stores a picture or file on a page – base64 content with a name, or a public https url (no internal addresses). It returns /api/files/ and a markdown snippet (picture or link) for update_page or append_to_page; asFilePage makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use url for larger files.",
     "rename_file renames an uploaded file (fileId, the ID in /api/files/, and the new name); the extension stays, as when you rename in Flowplan. {since=0.15.0}",
+    "For files on your computer there is create_upload_link (pageId, name): the assistant gets a link and sends the file there itself, for example with curl -T photo.jpg \"\". It goes straight to Flowplan, not through the AI model and not over a public address, and large files work too. The link takes exactly one file and is valid for 10 minutes; it also ends with the API token. The answer is the same as for upload_file. This works with assistants that can run commands (Claude Code, Codex, Cursor), not with a plain chat in the browser. {since=0.17.0}",
     "upload_file_version replaces the content of a file with a new version (fileId and content or url); the address stays. list_file_versions lists the versions, restore_file_version restores one. All three need edit rights on the file's page. {since=0.17.0}",
     "create_collect_link makes a link to collect files for a folder, list_collect_links lists them with their state and number of files, update_collect_link changes, pauses or renews one, delete_collect_link deletes it. All need the right to share the folder publicly; a password can only be set in Flowplan. {since=0.17.0}",
     "list_folder lists the files of a folder and the pages below it, sorted, filtered and in parts. create_page with kind: \"folder\" creates a folder, create_folders many with their subfolders at once, upload_file uploads into it. move_files moves files between folders of the same workspace – all or none, with edit rights in both –, and copy_files copies files you may read into a folder. {since=0.17.0}"
@@ -34162,6 +34290,7 @@
     "add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items Add, change and remove sticky notes, text, shapes, connectors, frames and link cards on a whiteboard {since=0.13.3} Write",
     "append_to_page Appends Markdown to the end of a document Write",
     "update_page Changes a document's title and emoji, replaces its text or one section, or appends to it {since=0.9.8} Write",
+    "set_page_properties Sets a page's tags and properties {since=0.17.0} Write",
     "move_page Moves a page below another page or record, to the top of a space or next to a page {since=0.9.8} Write",
     "duplicate_page Copies a page with its sub-pages and records, right after the original {since=0.16.0} Write",
     "trash_page Moves a page and the pages below it to the trash {since=0.9.8} Write",
@@ -34174,6 +34303,7 @@
     "create_space, update_space Create a space, change its name, icon and library setting {since=0.13.3} Write",
     "duplicate_space Copies a space with all its pages and its sub-spaces, for example from a template {since=0.16.0} Write",
     "upload_file Uploads a picture or file to a page and returns Markdown to insert it {since=0.13.3} Write",
+    "create_upload_link Returns a link through which an assistant uploads a file from your computer {since=0.17.0} Write",
     "save_collection Creates a collection or changes its name, query, emoji and sharing Write",
     "delete_collection Moves a collection to the trash Write",
     "list_chat_channels, read_chat, read_chat_thread, search_chat Chat: list channels and direct messages, read messages and threads and search them {since=0.14.0} Read",
@@ -37272,8 +37402,8 @@
    "heading": "Turn on offline use",
    "anchor": "turn-on-offline-use",
    "paragraphs": [
-    "Under Settings → Offline & devices, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can open pages, read documents and databases and edit text even without a connection.",
-    "– Online, the current state always comes from the server; the copy only serves without a connection.",
+    "Under Settings → Offline & devices, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can read pages and databases and edit text without a connection.",
+    "– Online, everything comes from the server; the copy only serves without a connection.",
     "– If the sign-in has expired, Flowplan shows the sign-in page online – without a connection, the stored copy still opens.",
     "– The copies contain private content and are removed when you sign out, turn the feature off or another person signs in – they are not a backup.",
     "Flowplan asks. {since=0.9.7} Offline is off on every new device. Every browser and device asks once with a small card – after a new account's introduction only a week later {since=0.17.0} –: Work offline on this device too? with Use offline, Later and Don't ask again. The device remembers the answer; Later asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.",
@@ -37290,6 +37420,7 @@
     "– Only with too little free storage, or a copy older than 7 days after a failed update, the bottom of the sidebar shows Offline copy not up to date. {since=0.16.0}",
     "– When the sign-in has expired, Flowplan does not update – the existing copy stays as it is.",
     "Settings → Offline & devices shows the state, for example “Offline copy updated 2 h ago · 312 pages · 85 MB”. Update now loads every page again. During a sync it shows the progress instead (“Creating the offline copy … 2 of 3”) and stays visible at the top; the settings that depend on the copy are greyed out until it is done. {since=0.12.3}",
+    "Items that cannot be stored are listed there with their pages; the next update fetches them, the rest of the copy is current. If too much is missing (connection dropped), the old date stays until then. {since=0.17.0}",
     "Also store record contents and files also stores the documents of all records and the files of the pages, even ones never opened – up to the storage budget and the device's free space. Without it, only what you opened or keep offline is kept. Turning it off removes these extras, except what you keep offline. {since=0.11.1}",
     "Without a connection, Flowplan also shows the date of the copy when it is older than 7 days (“Offline copy from Oct 12”).",
     "> Installed as an app (Chrome, Edge, Android), Flowplan also updates the copy in the background while the app is closed, when the browser allows it (Periodic Background Sync). The browser decides whether and how often. Records and files never opened are loaded only by the open app."
@@ -37301,8 +37432,8 @@
    "heading": "Turn on offline use",
    "anchor": "turn-on-offline-use",
    "paragraphs": [
-    "Under Settings → Offline & devices, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can open pages, read documents and databases and edit text even without a connection.",
-    "– Online, the current state always comes from the server; the copy only serves without a connection.",
+    "Under Settings → Offline & devices, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can read pages and databases and edit text without a connection.",
+    "– Online, everything comes from the server; the copy only serves without a connection.",
     "– If the sign-in has expired, Flowplan shows the sign-in page online – without a connection, the stored copy still opens.",
     "– The copies contain private content and are removed when you sign out, turn the feature off or another person signs in – they are not a backup.",
     "Flowplan asks. {since=0.9.7} Offline is off on every new device. Every browser and device asks once with a small card – after a new account's introduction only a week later {since=0.17.0} –: Work offline on this device too? with Use offline, Later and Don't ask again. The device remembers the answer; Later asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.",
@@ -37319,6 +37450,7 @@
     "– Only with too little free storage, or a copy older than 7 days after a failed update, the bottom of the sidebar shows Offline copy not up to date. {since=0.16.0}",
     "– When the sign-in has expired, Flowplan does not update – the existing copy stays as it is.",
     "Settings → Offline & devices shows the state, for example “Offline copy updated 2 h ago · 312 pages · 85 MB”. Update now loads every page again. During a sync it shows the progress instead (“Creating the offline copy … 2 of 3”) and stays visible at the top; the settings that depend on the copy are greyed out until it is done. {since=0.12.3}",
+    "Items that cannot be stored are listed there with their pages; the next update fetches them, the rest of the copy is current. If too much is missing (connection dropped), the old date stays until then. {since=0.17.0}",
     "Also store record contents and files also stores the documents of all records and the files of the pages, even ones never opened – up to the storage budget and the device's free space. Without it, only what you opened or keep offline is kept. Turning it off removes these extras, except what you keep offline. {since=0.11.1}",
     "Without a connection, Flowplan also shows the date of the copy when it is older than 7 days (“Offline copy from Oct 12”).",
     "> Installed as an app (Chrome, Edge, Android), Flowplan also updates the copy in the background while the app is closed, when the browser allows it (Periodic Background Sync). The browser decides whether and how often. Records and files never opened are loaded only by the open app."
@@ -37330,8 +37462,8 @@
    "heading": "Turn on offline use",
    "anchor": "turn-on-offline-use",
    "paragraphs": [
-    "Under Settings → Offline & devices, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can open pages, read documents and databases and edit text even without a connection.",
-    "– Online, the current state always comes from the server; the copy only serves without a connection.",
+    "Under Settings → Offline & devices, the device also stores the app, the workspace, all readable pages and the records and files you open later. Then you can read pages and databases and edit text without a connection.",
+    "– Online, everything comes from the server; the copy only serves without a connection.",
     "– If the sign-in has expired, Flowplan shows the sign-in page online – without a connection, the stored copy still opens.",
     "– The copies contain private content and are removed when you sign out, turn the feature off or another person signs in – they are not a backup.",
     "Flowplan asks. {since=0.9.7} Offline is off on every new device. Every browser and device asks once with a small card – after a new account's introduction only a week later {since=0.17.0} –: Work offline on this device too? with Use offline, Later and Don't ask again. The device remembers the answer; Later asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.",
@@ -37348,6 +37480,7 @@
     "– Only with too little free storage, or a copy older than 7 days after a failed update, the bottom of the sidebar shows Offline copy not up to date. {since=0.16.0}",
     "– When the sign-in has expired, Flowplan does not update – the existing copy stays as it is.",
     "Settings → Offline & devices shows the state, for example “Offline copy updated 2 h ago · 312 pages · 85 MB”. Update now loads every page again. During a sync it shows the progress instead (“Creating the offline copy … 2 of 3”) and stays visible at the top; the settings that depend on the copy are greyed out until it is done. {since=0.12.3}",
+    "Items that cannot be stored are listed there with their pages; the next update fetches them, the rest of the copy is current. If too much is missing (connection dropped), the old date stays until then. {since=0.17.0}",
     "Also store record contents and files also stores the documents of all records and the files of the pages, even ones never opened – up to the storage budget and the device's free space. Without it, only what you opened or keep offline is kept. Turning it off removes these extras, except what you keep offline. {since=0.11.1}",
     "Without a connection, Flowplan also shows the date of the copy when it is older than 7 days (“Offline copy from Oct 12”).",
     "> Installed as an app (Chrome, Edge, Android), Flowplan also updates the copy in the background while the app is closed, when the browser allows it (Periodic Background Sync). The browser decides whether and how often. Records and files never opened are loaded only by the open app."
@@ -37371,9 +37504,9 @@
    "paragraphs": [
     "The app for iPhone and iPad keeps the offline copy itself – for every instance, self-hosted ones included. (iOS gives apps no service worker for addresses of your choice; in Safari and in the Android app, Flowplan works offline as in the browser.)",
     "– Turn it on as everywhere under Settings → Offline & devices – per profile of the app. It also says “Stored in the Flowplan app”; state, size, version, Update now, Also store record contents and files and Remove offline copies work as in the browser.",
-    "– Without a connection – at start or when the instance cannot be reached – the app opens the stored copy: the same page you were on, with the offline icon in the top bar. {since=0.9.7} Pages, databases, records, calendars, dashboards and the editor run from the copy. The app shows its “Can’t reach Flowplan” screen only when there is no copy for the profile.",
+    "– Without a connection – at start or when the instance cannot be reached – the app opens the stored copy: the same page you were on, with the offline icon in the top bar. {since=0.9.7} Pages, databases, records, calendars, dashboards and the editor run from the copy. “Can’t reach Flowplan” only shows when the profile has no copy.",
     "– Changes offline: text in documents and changes to records are collected on the device as in the browser and synced as soon as the instance answers again. Then the app switches to the current page by itself – once you are not typing.",
-    "– Kept current: as in the browser while the app is open, and also every time it comes to the foreground; only what changed is loaded.",
+    "– Kept current: as in the browser, and every time the app comes to the foreground.",
     "– Where it is stored: in the app's container, encrypted until the first unlock after a restart and not in backups. The copy belongs to the profile: Sign out in Flowplan and Sign out and remove the profile in the app's settings delete it; another profile never sees it.",
     "– Limits: files over 25 MB, the PDF viewer and text recognition (OCR) need a connection in the app; at most 2 GB per profile, and the app always leaves 300 MB free. The copy needs a Flowplan server with this offline support (0.7.0 or newer); with older servers the app shows its “Can’t reach Flowplan” screen, as before."
    ]
@@ -39801,7 +39934,7 @@
    "heading": "Planning a meeting",
    "anchor": "planning-a-meeting",
    "paragraphs": [
-    "The next meetings also show in the sidebar's Calendar tab (tabs), a running one with Join now {since=0.14.3}. They show there with your calendars' events in one agenda for today, tomorrow and the next days; the week is at the top, and tapping the month's name shows the whole month. {since=0.16.0} Open Meetings in the sidebar and click Plan – or Plan a meeting in the toolbar of a calendar view. Then the meeting also gets a record there that moves with the meeting.",
+    "The next meetings also show in the sidebar's Calendar tab (tabs), a running one with Join now {since=0.14.3}. They show there with your calendars' events in one agenda for today, tomorrow and the next days; the week is at the top, and tapping the month's name shows the whole month. {since=0.16.0} All calendars below opens them in one view. {since=0.17.0} Open Meetings in the sidebar and click Plan – or Plan a meeting in the toolbar of a calendar view. Then the meeting also gets a record there that moves with the meeting.",
     "Planning goes in steps: What (title, a fixed time or a poll), When, Who, Extras and Summary, on wide screens with a preview beside them. A title is enough: Plan creates the meeting right away at the next half hour, 30 minutes long; for a poll, Start the poll proposes three times on the next working days. Continue setting up goes through the other steps; Who and Extras can be skipped. Plan now creates everything in one go – if something fails, none of it is saved. {since=0.14.1}",
     "Field What it does",
     "Title, Start, Length, Time zone When the meeting takes place. The time is in the chosen time zone; everyone sees it in their own.",
@@ -42759,6 +42892,7 @@
     "Calendar sync keeps a view with a date and a calendar in Google Calendar, Microsoft Outlook / 365 or on a CalDAV server (Nextcloud, iCloud, Fastmail, mailbox.org, Radicale … {since=0.11.5}) the same both ways – personally, with your own account.",
     "– Settings → Calendars & issues → Connect calendar goes through kind, access, calendar and view {since=0.14.1}; Google and Microsoft need a sign-in. With CalDAV {since=0.11.5}: server address (usually the server is enough, e.g. caldav.icloud.com or your Nextcloud), username and an app password (required for iCloud). Flowplan looks up your calendars, offers only those it may write to and stores the password encrypted. Series arrive as single records, one per occurrence in the period; changing or deleting one affects only that occurrence, and the rule itself is changed in the calendar. Reminders, attendees and location stay.",
     "– In the database, open Calendar sync in the … menu {since=0.12.1}, pick the view, the account and the calendar, and Connect.",
+    "No database yet? Choose “Create a new database” in Connect a calendar under Where. {since=0.17.0}",
     "What is synced:",
     "– Title ↔ event title.",
     "– Date ↔ start and end: a date without a time becomes an all-day event, a date with a time a timed event. The view decides which date properties are start and end; dates without a time zone use the calendar view's.",

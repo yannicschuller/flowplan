@@ -153,6 +153,7 @@ Jede Frage, jeder Textblock und jeder Seitenumbruch kann **Nur zeigen, wenn …*
 - **Schließt am** und **Höchstens so viele Antworten** – danach nimmt die Umfrage nichts mehr an
 - **Nur eine Antwort pro Person** – angemeldete Personen über ihr Konto, anonyme über ihre Verbindung
 - eine Akzentfarbe
+- **Wieder als Formular** {since=0.17.0}: Fragen und Antworten bleiben; Bedingungen, Seiten und Enddatum sind wieder da, wenn du erneut eine Umfrage daraus machst
 
 ### Teilen und Auswerten
 

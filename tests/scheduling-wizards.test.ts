@@ -23,6 +23,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { LIMITS } = await import("../lib/scheduling/meetings");
 const wizard = await import("../lib/meeting-wizard");
 const connect = await import("../lib/calendar-connect");
+const { deviceCalendarSettings } = await import("../lib/native-app");
 const { testIcsCalendar } = await import("../lib/journal-extras");
 
 const draft = (patch: Partial<import("../lib/meeting-wizard").MeetingDraft> = {}) => ({
@@ -164,6 +165,10 @@ test("calendar: the tiles – iCal needs a journal, providers as set up, the acc
   assert.equal(connect.kindTiles(status, { journals: 0, demo: false })[0].disabled, true);
   assert.deepEqual(connect.kindTiles(status, { journals: 2, demo: true }).map((t) => t.kind), ["ics"]);
   assert.deepEqual(connect.kindTiles(null, { journals: 2, demo: false }).map((t) => t.kind), ["ics"]);
+  // In the phone app also the device's own calendars (#1756).
+  assert.deepEqual(connect.kindTiles(status, { journals: 1, demo: false, device: true }).map((t) => t.kind), ["ics", "device", "caldav", "microsoft", "account"]);
+  assert.deepEqual(connect.kindTiles(status, { journals: 1, demo: true, device: true }).map((t) => t.kind), ["ics"]);
+  assert.deepEqual(connect.calendarSteps("device"), ["kind"]);
 });
 
 test("calendar: the steps per kind, what is missing, the quick path and the commands", () => {
@@ -199,6 +204,18 @@ test("calendar: the steps per kind, what is missing, the quick path and the comm
     move: true,
   });
   assert.equal(JSON.stringify(connect.mappingPayload(done)).includes("secret"), false);
+  // A new database (#1752): named like the calendar unless typed.
+  const fresh = { ...done, pageId: connect.NEW_DATABASE, viewId: "" };
+  assert.deepEqual(connect.stepProblems(fresh, "place"), ["space"]);
+  assert.deepEqual(connect.stepProblems({ ...fresh, newTitle: " ", newSpaceId: "s1" }, "place"), ["title"]);
+  assert.deepEqual(connect.calendarProblems({ ...fresh, newSpaceId: "s1" }), []);
+  assert.deepEqual(connect.mappingPayload({ ...fresh, newSpaceId: "s1" }), {
+    action: "calendarSync.map",
+    connectionId: "c1",
+    newDatabase: { spaceId: "s1", title: "Arbeit" },
+    calendarId: "/cal/work/",
+    calendarName: "Arbeit",
+  });
 });
 
 test("calendar: the iCal test counts events, refuses what is no calendar, the demo and other schemes", async () => {
@@ -230,4 +247,14 @@ test("calendar: the iCal test counts events, refuses what is no calendar, the de
   await assert.rejects(() => testIcsCalendar(anna, { url: "" }, answer(ics)), /Adresse/);
   await assert.rejects(() => testIcsCalendar({ ...anna, demo: true } as Identity, { url: "https://cal.example.org/a.ics" }, answer(ics)), (e: { status?: number }) => e.status === 403);
   assert.equal(asked.length, 2, "the other refusals ask nobody");
+});
+
+test("calendar: the app's settings are offered by the phone app from 1.6 on", () => {
+  let opened = 0;
+  const app = (version: string, openSettings: (() => void) | undefined = () => void opened++) => ({ platform: "ios" as const, version, openSettings });
+  for (const version of ["1.6.0", "1.6.1", "1.10.0", "2.0.0"]) deviceCalendarSettings(app(version))?.();
+  assert.equal(opened, 4);
+  for (const version of ["1.5.9", "0.9.0", ""]) assert.equal(deviceCalendarSettings(app(version)), undefined);
+  assert.equal(deviceCalendarSettings({ platform: "ios", version: "1.6.1" }), undefined);
+  assert.equal(deviceCalendarSettings(undefined), undefined);
 });

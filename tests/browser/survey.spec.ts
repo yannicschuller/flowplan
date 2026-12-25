@@ -70,5 +70,18 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   // The question typed before is there after reopening (autosave).
   await builder.getByRole("tab", { name: /Fragen|Questions/ }).click();
   await expect(builder.locator(".survey-outline")).toContainText("Wie gefällt dir das Design?");
+
+  // #1740: back to an ordinary form, with its questions; the survey's own
+  // settings are there again when it is turned into one once more.
+  await builder.getByRole("tab", { name: /Einstellungen|Settings/ }).click();
+  await builder.getByRole("button", { name: /^(Wieder als Formular|Turn back into a form)$/ }).click();
+  await expect(builder).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Formular gestalten|Design form)$/ })).toBeVisible();
+  await expect(page.locator(".form-preview")).toContainText("Wie gefällt dir das Design?");
+  await page.reload();
+  await page.getByRole("button", { name: /^(Als Umfrage gestalten|Turn into a survey)$/ }).click();
+  await expect(builder.locator(".survey-outline")).toContainText("Wie gefällt dir das Design?");
+  await builder.getByRole("tab", { name: /Einstellungen|Settings/ }).click();
+  await expect(builder.getByLabel(/^(Begrüßungsseite zeigen|Show a welcome page)$/)).toBeChecked();
   expect(errors).toEqual([]);
 });

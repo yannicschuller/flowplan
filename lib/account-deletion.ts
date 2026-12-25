@@ -135,6 +135,8 @@ const PERSONAL = [
   // The apps' call tokens, answer tickets and rings (#955).
   "call_app_tokens",
   "call_answer_tickets",
+  // Links for one file from an AI assistant (#1751).
+  "mcp_upload_links",
   "call_rings",
   // Rings of the call log (schema 190, lib/calls/history.ts).
   "call_history_rings",

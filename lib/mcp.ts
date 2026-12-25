@@ -76,6 +76,8 @@ import {
   type PropertyChange,
   type PropertySpec,
 } from "./mcp-properties";
+// Tags and properties of pages (#1749): lib/mcp-page-properties.ts.
+import { applyFrontmatter, frontmatterPlan, pagePropertiesInput, setPageProperties } from "./mcp-page-properties";
 // Views (#921) and spaces (#922): lib/mcp-structure.ts.
 import { structureTools, viewInfo } from "./mcp-structure";
 import {
@@ -787,8 +789,11 @@ async function updatePage(
   const stored = await storedDocument(page.id);
   if (args.revision !== undefined && args.revision !== revisionOf(page, stored)) throw staleRevision();
   const mode = args.markdown === undefined ? undefined : args.section !== undefined ? "section" : args.mode || "replace";
+  // The whole text with frontmatter, as read_page writes it: its tags and
+  // properties go to the page, not into the text (#1749).
+  const front = mode === "replace" ? await frontmatterPlan(user, args.title !== undefined ? { ...page, title: args.title } : page, args.markdown!) : null;
   if (args.markdown !== undefined) {
-    const html = await mcpMarkdownHtml(user, args.markdown, { page, html: stored.html }, mcpMarkdownHref);
+    const html = await mcpMarkdownHtml(user, front?.body ?? args.markdown, { page, html: stored.html }, mcpMarkdownHref);
     const update =
       args.section !== undefined
         ? documentRewrite(stored.state, stored.html, (doc) => replaceSection(doc, htmlNode(html), args.section!, args.occurrence))
@@ -816,9 +821,11 @@ async function updatePage(
     ...(args.icon !== undefined && args.icon !== page.icon ? { icon: args.icon } : {}),
   };
   if (Object.keys(patch).length) await command(user, { action: "page.update", pageId: page.id, patch });
+  const notSet = front ? await applyFrontmatter(user, page, front) : undefined;
   const after = (await one<Page>("SELECT * FROM pages WHERE id=?", page.id))!;
   const written = await storedDocument(page.id);
-  const warning = mode && mode !== "append" ? droppedFormatting(documentNode(stored), documentNode(written)) : undefined;
+  const dropped = mode && mode !== "append" ? droppedFormatting(documentNode(stored), documentNode(written)) : undefined;
+  const warning = [dropped, notSet].filter(Boolean).join(" ");
   return {
     ok: true,
     pageId: page.id,
@@ -1057,9 +1064,16 @@ async function createPage(
     return { id, kind, url: pageLink(id), properties: (await readableDatabase(user, page, await database(id))).fields.map(fieldInfo) };
   }
   const { id } = (await command(user, create)) as { id: string };
-  if (args.markdown) await appendToPage(user, { pageId: id, markdown: args.markdown });
+  let warning: string | undefined;
+  if (args.markdown) {
+    // Tags and properties in the frontmatter, as read_page writes them (#1749).
+    const page = (await one<Page>("SELECT * FROM pages WHERE id=?", id))!;
+    const front = await frontmatterPlan(user, page, args.markdown);
+    if (front.body.trim()) await appendToPage(user, { pageId: id, markdown: front.body });
+    warning = await applyFrontmatter(user, page, front);
+  }
   if (board) await fillBoard(user, id, board.drafts);
-  return { id, kind, url: pageLink(id), ...(board ? { items: board.drafts.length, ...(board.skipped.length ? { skipped: board.skipped } : {}) } : {}) };
+  return { id, kind, url: pageLink(id), ...(warning ? { warning } : {}), ...(board ? { items: board.drafts.length, ...(board.skipped.length ? { skipped: board.skipped } : {}) } : {}) };
 }
 // Properties of a database (#912): the same change as in the property
 // dialog, on databases this person may change (not locked, not encrypted).
@@ -1434,7 +1448,7 @@ const tools: Tool[] = [
     name: "create_page",
     title: "Create a page",
     description:
-      "Creates a page in a space, optionally below a parent page or below a record (parentId: its database, parentRowId: the record). Documents can start with Markdown content, whiteboards with a Mermaid diagram (`mermaid`) or a JSON Canvas (`canvas`, Obsidian .canvas) as editable elements (add more with add_whiteboard_items). A database starts as a task list (Task, Status, Priority, Due, Assignee, Tags); with `properties` it gets exactly those after its title property \"Name\" (rename that with update_property) instead – all or nothing: a refused property creates no page. Needs editor rights on the space (and on the record).",
+      "Creates a page in a space, optionally below a parent page or below a record (parentId: its database, parentRowId: the record). Documents can start with Markdown content, whiteboards with a Mermaid diagram (`mermaid`) or a JSON Canvas (`canvas`, Obsidian .canvas) as editable elements (add more with add_whiteboard_items). A database starts as a task list (Task, Status, Priority, Due, Assignee, Tags); with `properties` it gets exactly those after its title property \"Name\" (rename that with update_property) instead – all or nothing: a refused property creates no page. Frontmatter at the top of the Markdown (as read_page writes it) sets the document's tags, properties and aliases; what could not be set is named in `warning`. Needs editor rights on the space (and on the record).",
     input: z.object({
       workspaceId: id("Workspace ID"),
       spaceId: id("Space ID from list_workspaces"),
@@ -1469,7 +1483,7 @@ const tools: Tool[] = [
     name: "update_page",
     title: "Update a page",
     description:
-      "Changes a document: its title and/or icon (emoji), and its content as Markdown – `mode` \"replace\" (default) puts the Markdown in place of the whole text, \"append\" adds it at the end (like append_to_page); `section` replaces one section instead: the heading with that text and everything below it up to the next heading of the same or a higher level (Markdown starting with a heading replaces the heading too, otherwise the heading stays; empty Markdown removes the section's content). The text before a replace is kept as a version (restorable in Flowplan), open editors get the change live. Pass `revision` from read_page: if the page changed since (also by someone editing it), the call is refused – read it again and redo the change on the current text. Only documents (not databases, whiteboards, locked or encrypted pages). Returns the new revision, and a `warning` when the replaced text had formatting Markdown cannot carry (e.g. suggested changes), which is gone now. " + CODE_FENCES + " " + BLOCK_DIRECTIVES,
+      "Changes a document: its title and/or icon (emoji), and its content as Markdown – `mode` \"replace\" (default) puts the Markdown in place of the whole text, \"append\" adds it at the end (like append_to_page); `section` replaces one section instead: the heading with that text and everything below it up to the next heading of the same or a higher level (Markdown starting with a heading replaces the heading too, otherwise the heading stays; empty Markdown removes the section's content). The text before a replace is kept as a version (restorable in Flowplan), open editors get the change live. Frontmatter at the top of a whole new text (mode \"replace\") sets the page's tags, properties and aliases as in create_page; what it does not name stays. Pass `revision` from read_page: if the page changed since (also by someone editing it), the call is refused – read it again and redo the change on the current text. Only documents (not databases, whiteboards, locked or encrypted pages). Returns the new revision, and a `warning` when the replaced text had formatting Markdown cannot carry (e.g. suggested changes), which is gone now. " + CODE_FENCES + " " + BLOCK_DIRECTIVES,
     input: z.object({
       pageId: id("Page ID of a document"),
       title: z.string().trim().min(1).max(500).optional(),
@@ -1483,6 +1497,16 @@ const tools: Tool[] = [
     write: true,
     destructive: true,
     run: updatePage as Tool["run"],
+  },
+  {
+    name: "set_page_properties",
+    title: "Set a page's tags and properties",
+    description:
+      "Sets the tags and property values of a page (not of a database record: use update_record). `addTags` and `removeTags` change single tags, `tags` replaces them all; a new tag name creates the tag where you may create tags. `properties` takes values by property name. Properties are not created: an unknown name or a value that does not fit is refused, changes nothing, and the error names the properties or options there are. read_page shows a page's tags and properties as frontmatter. Needs editor rights; locked and encrypted pages are refused. Returns the page's tags and properties and all `availableProperties`.",
+    input: z.object({ pageId: id("Page ID"), ...pagePropertiesInput }),
+    write: true,
+    destructive: true,
+    run: setPageProperties as Tool["run"],
   },
   {
     name: "move_page",

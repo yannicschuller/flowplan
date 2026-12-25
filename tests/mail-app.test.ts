@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mailHash, parseMailHash, samePlace, UNIFIED } from "../lib/mail-app/route";
-import { accountLabel, newAccountId, normalizeContents, validEmail } from "../lib/mail-app/accounts";
+import { accountLabel, addressedTo, newAccountId, normalizeContents, ownAddresses, parseAliases, senderAddress, senderOptions, validEmail } from "../lib/mail-app/accounts";
 import { mergeUnified, orderFolders, pageOf, snippetOf, threadRows, toCachedEnvelope, uidSet, withFlag, hasAttachments } from "../lib/mail-app/inbox";
 import { UndoSendQueue, type Timer } from "../lib/mail-app/send-queue";
 import { completeToken, currentToken, parseAddressList, rememberRecipients, suggestAddresses } from "../lib/mail-app/addresses";
@@ -70,6 +70,46 @@ test("the vault's contents: broken accounts left out, settings with defaults, id
 });
 
 const box = (path: string, specialUse: string | null, flags: string[] = [], delimiter = "/"): Mailbox => ({ path, name: path, delimiter, flags, specialUse });
+
+test("aliases: typed as a list, kept with the account, chosen as the sender, matched to the mail answered", () => {
+  assert.deepEqual(parseAliases("Info@Example.org\nsales@example.org, info@example.org;ANNA@example.org  nope", "anna@example.org"), {
+    aliases: ["info@example.org", "sales@example.org"],
+    invalid: ["nope"],
+  });
+  const raw = {
+    id: "acc1",
+    email: "Anna@example.org",
+    name: "Anna",
+    label: "Work",
+    imap: { host: "imap.example.org", port: 993, user: "anna" },
+    smtp: { host: "smtp.example.org", port: 587, user: "anna" },
+    auth: { kind: "password", password: "pw" },
+  };
+  assert.deepEqual(normalizeContents({ accounts: [raw] }).accounts[0].aliases, [], "an account saved before aliases");
+  const [account] = normalizeContents({ accounts: [{ ...raw, aliases: ["info@example.org", 3, "broken", "anna@example.org"] }] }).accounts;
+  assert.deepEqual(account.aliases, ["info@example.org"]);
+  assert.deepEqual(ownAddresses([account]), ["anna@example.org", "info@example.org"]);
+
+  assert.equal(senderAddress(account), "Anna@example.org");
+  assert.equal(senderAddress(account, "INFO@example.org"), "info@example.org");
+  assert.equal(senderAddress(account, "removed@example.org"), "Anna@example.org", "an alias taken away since");
+
+  const to = (...list: string[]) => list.map((address) => ({ address }));
+  const lena = { address: "lena@partner.test" };
+  assert.equal(addressedTo(account, { from: lena, to: to("x@y.test", "Info@example.org"), cc: [] }), "info@example.org");
+  assert.equal(addressedTo(account, { from: lena, to: to("x@y.test"), cc: to("info@example.org") }), "info@example.org");
+  assert.equal(addressedTo(account, { from: lena, to: to("list@y.test"), cc: [] }), "Anna@example.org");
+  assert.equal(addressedTo(account, { from: { address: "info@example.org" }, to: to("anna@example.org"), cc: [] }), "info@example.org", "one's own mail: as it was sent");
+
+  assert.deepEqual(
+    senderOptions([account, { id: "b", label: "", email: "b@b.test", aliases: [] }]).map((o) => [o.accountId, o.address, o.text]),
+    [
+      ["acc1", "Anna@example.org", "Work <Anna@example.org>"],
+      ["acc1", "info@example.org", "Work <info@example.org>"],
+      ["b", "b@b.test", "b@b.test"],
+    ],
+  );
+});
 
 test("folders: special ones first in a fixed order, one per use, others by name with depth", () => {
   const ordered = orderFolders([

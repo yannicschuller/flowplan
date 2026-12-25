@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { WarningCircle } from "@phosphor-icons/react";
 import { MAX_SURFACE_DATA, type FlowletSurface } from "@/lib/flowlet-manifest";
 import { viewBindings, type FlowletPlacement } from "@/lib/flowlet-surfaces";
-import { mountFlowlet } from "./flowlet-block";
+import { mountFlowlet, type FlowletMenuState } from "./flowlet-block";
 import { forgetPagePlugins, pagePlugins } from "./plugin-block";
 import { useT } from "./i18n";
 
@@ -41,6 +41,7 @@ export function FlowletHost({
   view,
   revision,
   onSave,
+  onMenu,
 }: {
   pageId: string;
   // The tile, view or element: people with the same one open hear each
@@ -56,6 +57,8 @@ export function FlowletHost({
   // The records or the reader's search changed: subscriptions ask again.
   revision?: unknown;
   onSave: (patch: { data?: string; bindings?: string }) => Promise<unknown> | void;
+  // The host's card is the frame and its heading has the actions.
+  onMenu?: (menu: FlowletMenuState | null) => void;
 }) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null),
@@ -63,8 +66,8 @@ export function FlowletHost({
   const [seen, setSeen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [round, setRound] = useState(0);
-  const latest = useRef({ placement, onSave, view });
-  latest.current = { placement, onSave, view };
+  const latest = useRef({ placement, onSave, view, onMenu });
+  latest.current = { placement, onSave, view, onMenu };
   const handle = useRef<ReturnType<typeof mountFlowlet> | null>(null);
   // The state written since the last save, and saves on their way.
   const pending = useRef<string | null>(null),
@@ -148,6 +151,7 @@ export function FlowletHost({
         pageId,
         surface,
         fill,
+        ...(now.onMenu ? { onMenu: (menu) => latest.current.onMenu?.(menu) } : {}),
         block: () => blockId,
         maxData: MAX_SURFACE_DATA,
         ...(now.view && source ? { viewSource: { source, state: () => latest.current.view?.state() ?? {} } } : {}),

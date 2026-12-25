@@ -666,6 +666,9 @@ const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => (
 // Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
 const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-view")), { ssr: false, loading: () => <MeetingsLoading /> });
+// "Alle Kalender" (#1738, components/all-calendars.tsx): #calendars, from
+// the sidebar's Calendar tab.
+const AllCalendars = dynamic(() => loadView(() => import("./all-calendars")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const MeetingWizard = dynamic(() => import("./scheduling/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
 // "Kalender verbinden" (components/calendar-wizard.tsx): settings, the
 // database's calendar sync, the command palette.
@@ -798,6 +801,8 @@ type Screen =
   | "chat"
   // Scheduled meetings (#953, components/scheduling/): #meetings, #meeting/<id>.
   | "meetings"
+  // All calendars of the workspace in one (#1738, components/all-calendars.tsx).
+  | "calendars"
   // The mail client (docs/specs/mail.md, components/mail/): #mail, #mail/<account>/<folder>[/<uid>].
   | "mail";
 // Quick capture: in the iPhone/Android app its own capture sheet – the one
@@ -3090,7 +3095,7 @@ export default function WorkspaceApp({
           );
         } else if (!keepNav) closeNav();
       } else if (
-        ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study"].includes(
+        ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study", "calendars"].includes(
           fragment,
         ) ||
         /^tags\/[0-9a-f-]{36}$/.test(fragment) ||
@@ -3660,6 +3665,8 @@ export default function WorkspaceApp({
         return screenLook(t("Medien", "Media"), ImageSquare);
       case "study":
         return screenLook(t("Lernen", "Study"), Cards);
+      case "calendars":
+        return screenLook(t("Alle Kalender", "All calendars"), CalendarDots);
       case "trash":
         return screenLook(t("Papierkorb", "Trash"), Trash);
       default:
@@ -3778,6 +3785,8 @@ export default function WorkspaceApp({
         return view(t("Mail", "Mail"));
       case "meetings":
         return view(t("Meetings", "Meetings"));
+      case "calendars":
+        return view(t("Alle Kalender", "All calendars"));
       case "home":
         return view(t("Startseite", "Home"));
       default:
@@ -4009,8 +4018,13 @@ export default function WorkspaceApp({
   const calendarTargets = useMemo(() => {
     const writable = (p: (typeof activePages)[number]) => boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(p.space_id));
     const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
-    return { journals: list("journal"), databases: list("database") };
-  }, [activePages, writableSpaces, boot.workspace.role, t]);
+    // For a new database (#1752): the own private space first.
+    const own = (s: Space) => Number(s.visibility === "private" && s.owner_id === boot.user.id && !s.parent_id);
+    const spaces = boot.spaces
+      .filter((s) => !s.deleted_at && !(s as { encrypted?: number }).encrypted && boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(s.id)))
+      .sort((a, b) => own(b) - own(a));
+    return { journals: list("journal"), databases: list("database"), spaces };
+  }, [activePages, writableSpaces, boot.workspace.role, boot.spaces, boot.user.id, t]);
   // Tabs in the sidebar (#1082, lib/sidebar-tabs.ts): Pages, Chat while
   // chat is on, Calendar while calendar or scheduled meetings are on – none
   // without both, or when switched off (Settings → Appearance). The tab is
@@ -8145,6 +8159,7 @@ export default function WorkspaceApp({
                     chat: t("Chat", "Chat"),
                     mail: t("Mail", "Mail"),
                     meetings: t("Meetings", "Meetings"),
+                    calendars: t("Alle Kalender", "All calendars"),
                     tags: t("Tags", "Tags"),
                     collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
                     library: t("Bibliothek", "Library"),
@@ -9547,6 +9562,20 @@ export default function WorkspaceApp({
           {screen === "meetings" && !meetingsShown && !meetingId && (
             <div className="loading-content">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
           )}
+          {screen === "calendars" &&
+            (calendarShown ? (
+              <AllCalendars
+                key={boot.workspace.id}
+                workspaceId={boot.workspace.id}
+                userId={boot.user.id}
+                meetings={meetingsShown}
+                navigate={(hash) => {
+                  location.hash = hash;
+                }}
+              />
+            ) : (
+              <div className="loading-content">{t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}</div>
+            ))}
           {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
             <div className="loading-content">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>
           )}
@@ -9723,6 +9752,7 @@ export default function WorkspaceApp({
         <CalendarWizard
           journals={calendarTargets.journals}
           databases={calendarTargets.databases}
+          spaces={calendarTargets.spaces}
           demo={!!boot.user.demo}
           initial={connectingCalendar}
           onClose={() => setConnectingCalendar(null)}

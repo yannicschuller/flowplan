@@ -5,7 +5,7 @@
 // already limited to what the person may see. The editing tools live in
 // components/home/home-editor.tsx and load only when needed.
 import { oneDayPerJournal } from "@/lib/journal-nav";
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { loadView } from "../view-fallback";
 import { widgetTaskFilters } from "@/lib/home-task-filters";
 import {
@@ -56,6 +56,8 @@ import { MAX_FLOWLET_WIDGET_DATA, RECENT_MAX, type ActivityPeriod, type HomeWidg
 import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import type { TimeTarget } from "@/lib/time-targets";
+import { FlowletMenu } from "../flowlet-menu";
+import type { FlowletMenuState } from "../flowlet-block";
 import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "./format";
 import { moveFocus } from "@/lib/date-grid";
@@ -785,6 +787,7 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
   const env = useEnv();
   const box = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [menu, setMenu] = useState<FlowletMenuState | null>(null);
   const [round, setRound] = useState(0);
   const workspaceId = env.boot.workspace.id;
   // Like a document someone may edit: editors of the workspace – and not
@@ -828,6 +831,8 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
         editable,
         workspaceId,
         maxData: MAX_FLOWLET_WIDGET_DATA,
+        // The widget is the frame and has the title (#1730).
+        onMenu: setMenu,
         onData: (data) => {
           pending.current = data;
           if (timer.current) clearTimeout(timer.current);
@@ -860,7 +865,7 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
   }, []);
   return (
     <>
-      <Heading widget={widget} />
+      <Heading widget={widget} action={<FlowletMenu menu={menu} />} />
       {status === "loading" && <Loading />}
       {status === "missing" &&
         (pluginId ? (
@@ -1139,7 +1144,10 @@ function AgendaEntry({ item: i }: { item: AgendaItem }) {
       <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) }))}>
         {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
         <span>{i.title}</span>
-        <small>{i.calendar}</small>
+        {/* A device calendar's own colour (#1737) as a dot by its name. */}
+        <small className={i.color ? "home-agenda-calendar" : undefined} style={i.color ? ({ "--swatch": i.color } as CSSProperties) : undefined}>
+          {i.calendar}
+        </small>
       </button>
     </li>
   );

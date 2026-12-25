@@ -7,6 +7,8 @@
 // only pages and records that changed are fetched again, pages that are
 // gone or no longer readable are dropped together with their files.
 import {
+  APP_FILES,
+  countsAsUpdate,
   fileRefs,
   isFileKey,
   isPageKey,
@@ -18,6 +20,9 @@ import {
   planRecords,
   planStudy,
   isStudyKey,
+  recoveredRows,
+  withFailed,
+  type OfflineFailed,
 } from "@/lib/offline-plan";
 import type { OfflineChanges } from "@/lib/offline-changes";
 import {
@@ -31,7 +36,7 @@ import {
   type OfflineAssets,
 } from "@/lib/offline-assets";
 import { installAppOffline } from "@/lib/offline-app";
-import { DATA_CACHE, OFFLINE_CHANGED, OFFLINE_MARKER, SETTINGS_CACHE, appOfflineBridge, isStorageRefusal, offlineStore, type OfflineCache, type OfflineStore } from "@/lib/offline-store";
+import { DATA_CACHE, OFFLINE_CHANGED, OFFLINE_MARKER, SETTINGS_CACHE, OfflineTooLarge, appOfflineBridge, isStorageRefusal, offlineStore, type OfflineCache, type OfflineStore } from "@/lib/offline-store";
 import {
   byRank,
   desktopKeptPages,
@@ -70,9 +75,13 @@ export type OfflineMarker = {
   // When offline use was switched on.
   since: number;
   workspace?: string;
-  // Last complete refresh (device time) and the server time to ask from.
+  // Last refresh that brought the copy up to date (device time; a few items
+  // may have failed) and the server time to ask from.
   lastRefresh?: number;
   cursor?: string;
+  // What the last refresh could not store (#1741): asked for again by the
+  // next one, named in Settings → Offline & devices.
+  failed?: OfflineFailed[];
   pages?: number;
   bytes?: number;
   includeRecords?: boolean;
@@ -491,18 +500,26 @@ async function inQueue(urls: string[], work: (url: string) => Promise<void>) {
   );
 }
 
+// "done": the copy is up to date, `failed` names the few items that could
+// not be stored (lib/offline-plan.ts countsAsUpdate). "incomplete": too much
+// is missing, or the server was not reached.
 // "storage": the device took nothing – not even the workspace or the
 // marker (lib/offline-store.ts OfflineRefused): too little room for the copy.
 export type RefreshResult = {
   status: "done" | "incomplete" | "signed-out" | "disabled" | "busy" | "storage";
   fetched: number;
   dropped: number;
+  failed?: OfflineFailed[];
 };
 let running: Promise<RefreshResult> | null = null;
 // A refresh of this tab started or ended (#644): Settings → Offline &
 // devices shows a run it did not start itself, e.g. the one on opening.
 export const OFFLINE_SYNC = "flowplan-offline-sync";
 export const offlineRefreshing = () => !!running;
+// How the last refresh of this tab ended, whoever started it (another tab's
+// says nothing about this one); null: none yet.
+let lastRun: RefreshResult["status"] | "failed" | null = null;
+export const offlineLastRun = () => lastRun;
 const syncChanged = () => {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_SYNC));
 };
@@ -525,11 +542,22 @@ export function refreshOffline(
       lock ? refreshNow(options) : ({ status: "busy", fetched: 0, dropped: 0 } as RefreshResult),
     )) as RefreshResult;
   };
-  running = run().finally(() => {
-    running = null;
-    syncChanged();
-    void reportDesktopOffline();
-  });
+  running = run()
+    .then(
+      (result) => {
+        if (result.status !== "busy") lastRun = result.status;
+        return result;
+      },
+      (error) => {
+        lastRun = "failed";
+        throw error;
+      },
+    )
+    .finally(() => {
+      running = null;
+      syncChanged();
+      void reportDesktopOffline();
+    });
   syncChanged();
   return running;
 }
@@ -542,7 +570,11 @@ async function refreshNow({
   onProgress?: (done: number, total: number) => void;
 }): Promise<RefreshResult> {
   const result: RefreshResult = { status: "done", fetched: 0, dropped: 0 };
-  let incomplete = false;
+  // What could not be stored, by key.
+  const missed = new Map<string, OfflineFailed>();
+  const miss = (url: string, reason: OfflineFailed["reason"], extra: Partial<OfflineFailed> = {}) => void missed.set(url, { url, reason, ...extra });
+  const missedBy = (url: string, error: unknown, extra?: Partial<OfflineFailed>) =>
+    miss(url, error instanceof OfflineTooLarge ? "size" : isStorageRefusal(error) ? "storage" : "failed", extra);
   const marker = await offlineMarker();
   if (!marker) return { ...result, status: "disabled" };
   const started = generation;
@@ -567,7 +599,9 @@ async function refreshNow({
     const changesAnswer = await fetchJson(`/api/offline/changes?workspace=${workspaceId}${since}`);
     done++;
     if (!changesAnswer.text) return { ...result, status: "incomplete" };
-    const changes = JSON.parse(changesAnswer.text) as OfflineChanges;
+    // What the last run could not store counts as changed (#1741).
+    const before = marker.failed || [];
+    const changes = withFailed(JSON.parse(changesAnswer.text) as OfflineChanges, before);
     const everything = full || changes.full;
     // The app's files of the running build (one small list).
     const assetsAnswer = await fetchJson("/api/offline/assets").catch((error) => {
@@ -578,7 +612,7 @@ async function refreshNow({
     const assets = assetsAnswer?.text ? (JSON.parse(assetsAnswer.text) as OfflineAssets) : null;
     // No list (an older server, a failed request): the copy is not complete.
     // An empty one (a development server without a build) has nothing to store.
-    if (!assets) incomplete = true;
+    if (!assets) miss(APP_FILES, "failed", assetsAnswer ? { reason: "server", status: assetsAnswer.response.status } : {});
     // A new release: the app's page is stored again with its new files.
     const newBuild = !!assets?.files?.length && (marker.app?.build !== assets.build || !marker.app?.shell);
     if (!(await live())) return { ...result, status: "disabled" };
@@ -589,10 +623,22 @@ async function refreshNow({
     const drop = async (key: string) => {
       if (await data.delete(key)) result.dropped++;
     };
+    // A stored copy the device cannot read or remove right now must not end
+    // the run: it is planned again by the next one.
+    const sweep = async (list: string[]) => {
+      for (const key of list) await drop(key).catch(() => undefined);
+    };
+    const sizeOf = async (key: string) => {
+      try {
+        return await entryBytes(await data.match(key));
+      } catch {
+        return 0;
+      }
+    };
     // 1. Pages: new and changed ones, drop the ones gone.
     let keys = await data.keys();
     const pages = planPages({ keys, readable: changes.pages, changed: changes.changed, full: everything });
-    for (const key of pages.drop) await drop(key);
+    await sweep(pages.drop);
     total += pages.fetch.length;
     progress();
     const fetchInto = async (url: string) => {
@@ -603,10 +649,10 @@ async function refreshNow({
           if (await live()) await data.put(url, stored(answer.response, answer.text));
           result.fetched++;
         } else if ([403, 404, 410, 423].includes(answer.response.status)) await drop(url);
-        else incomplete = true;
+        else miss(url, "server", { status: answer.response.status });
       } catch (error) {
         if (error instanceof SignedOut) throw error;
-        incomplete = true;
+        missedBy(url, error);
       }
       done++;
       progress();
@@ -616,7 +662,7 @@ async function refreshNow({
     // The app itself carries the page tree: stored again when pages changed,
     // with the scripts it needs. The sign-in page is never stored.
     let shell = false;
-    if (everything || newBuild || pages.fetch.length || pages.drop.length) {
+    if (everything || newBuild || pages.fetch.length || pages.drop.length || before.some((item) => item.url === "/")) {
       total++;
       try {
         const response = await fetch("/", { cache: "no-store", credentials: "same-origin", headers: { [OFFLINE_HEADER]: "1" } });
@@ -632,10 +678,10 @@ async function refreshNow({
                 .catch(() => undefined);
           await data.put("/", stored(response, html));
           shell = true;
-        } else if (!html) incomplete = true;
+        } else if (!html) miss("/", "server", { status: response.status });
       } catch (error) {
         if (error instanceof SignedOut) throw error;
-        incomplete = true;
+        missedBy("/", error);
       }
       done++;
       progress();
@@ -657,7 +703,7 @@ async function refreshNow({
         },
       });
       // Too little room is no reason to ask for the pages again and again.
-      if (!app.complete && !app.space) incomplete = true;
+      if (!app.complete && !app.space) miss(APP_FILES, "failed");
       if (!(await live())) return { ...result, status: "disabled" };
     }
 
@@ -688,9 +734,9 @@ async function refreshNow({
     // The desktop app's limit went down while nothing was chosen here.
     const lowered = budget < budgetOf(marker);
     const locked = lockedKeys(marker.user);
-    const records = planRecords({ keys, rows, changedRows: changes.rows, full: everything, includeRecords, kept: [...kept] });
+    const records = planRecords({ keys, rows, changedRows: recoveredRows(changes.rows, rows, before, [...missed.values()]), full: everything, includeRecords, kept: [...kept] });
     records.add = byRank(records.add, (url) => rank([rowPage(url) || ""]));
-    for (const key of records.drop) await drop(key);
+    await sweep(records.drop);
     total += records.refresh.length;
     progress();
     await inQueue(records.refresh, fetchInto);
@@ -717,7 +763,7 @@ async function refreshNow({
       used += size;
     };
     if (includeRecords || kept.size)
-      for (const key of keys.filter((k) => isRowKey(k) || isFileKey(k))) count(key, await entryBytes(await data.match(key)));
+      for (const key of keys.filter((k) => isRowKey(k) || isFileKey(k))) count(key, await sizeOf(key));
     const forget = async (key: string) => {
       const entry = budgeted.get(key);
       if (entry) {
@@ -749,7 +795,7 @@ async function refreshNow({
           const before = result.fetched;
           await fetchInto(url);
           if (result.fetched > before) {
-            const size = await entryBytes(await data.match(url));
+            const size = await sizeOf(url);
             if (await room(size, isKept, true)) {
               budgeted.set(url, { key: url, size, kept: isKept });
               used += size;
@@ -764,10 +810,12 @@ async function refreshNow({
 
     // 2b. Flashcards: the decks studied in the last 14 days, whole (an
     // older server sends no list: nothing changes).
+    let others = records.refresh.length + records.add.length;
     if (Array.isArray(changes.study)) {
+      others += changes.study.length;
       keys = await data.keys();
       const study = planStudy({ keys, decks: changes.study });
-      for (const key of study.drop) await drop(key);
+      await sweep(study.drop);
       total += study.fetch.length;
       progress();
       await inQueue(study.fetch, fetchInto);
@@ -789,12 +837,15 @@ async function refreshNow({
     for (const key of replaced.drop) await forget(key);
     const stale = new Set(replaced.refresh);
     files.add = [...replaced.refresh, ...files.add.filter((url) => !stale.has(url))];
+    others += files.add.length;
     if (files.add.length) {
       total += files.add.length;
       progress();
       await inQueue(files.add, async (url) => {
+        const id = url.slice("/api/files/".length).toLowerCase();
+        const page = [...(refs.referrers.get(id) || [])].find((p) => p !== "cards");
+        const named = page ? { page } : {};
         try {
-          const id = url.slice("/api/files/".length).toLowerCase();
           const isKept = keptFileSet.has(id);
           // A flashcard deck's pictures without "Also store …": outside the budget.
           const counted = isKept || includeRecords;
@@ -806,8 +857,14 @@ async function refreshNow({
             if (response.ok && noCopy(response)) {
               await response.body?.cancel();
               await forget(url);
-            } else if (!response.ok || (length && !(await room(length, isKept, counted)))) await response.body?.cancel();
-            else {
+            } else if (length && response.ok && copies.maxEntry && length > copies.maxEntry) {
+              // The iPhone and iPad app never keeps it: not read at all.
+              await response.body?.cancel();
+              miss(url, "size", named);
+            } else if (!response.ok || (length && !(await room(length, isKept, counted)))) {
+              await response.body?.cancel();
+              if (!response.ok && ![403, 404, 410, 423].includes(response.status)) miss(url, "server", { status: response.status, ...named });
+            } else {
               const blob = await response.blob();
               if ((length || (await room(blob.size, isKept, counted))) && (await live())) {
                 await data.put(url, new Response(blob, { status: response.status, headers: response.headers }));
@@ -824,7 +881,9 @@ async function refreshNow({
           if (stale.has(url)) await forget(url);
         } catch (error) {
           if (error instanceof SignedOut) throw error;
-          incomplete = true;
+          missedBy(url, error, named);
+          // Too large now: the old content is not shown as the current one.
+          if (stale.has(url) && error instanceof OfflineTooLarge) await forget(url).catch(() => undefined);
         }
         done++;
         progress();
@@ -833,7 +892,7 @@ async function refreshNow({
     if (!(await live())) return { ...result, status: "disabled" };
     // Storage per space, for Settings → Offline & devices.
     const sizes: [string, number][] = [];
-    for (const key of await data.keys()) sizes.push([key, await entryBytes(await data.match(key))]);
+    for (const key of await data.keys()) sizes.push([key, await sizeOf(key)]);
     const spaceOf = new Map(tree.pages.map((p) => [p.id.toLowerCase(), p.space_id]));
     const fileOwner = new Map([...refs.referrers].map(([file, pages]) => [file, [...pages].find((p) => kept.has(p)) || [...pages][0]]));
     const pageCount = sizes.filter(([key]) => isPageKey(key)).length;
@@ -841,6 +900,8 @@ async function refreshNow({
     // Released items are handled now (with "Also store …" on there is
     // nothing to free); ones switched off meanwhile stay for the next run.
     const handled = released;
+    const failed = [...missed.values()];
+    const updated = countsAsUpdate({ pages: changes.pages.length, others, failed });
     await writeMarker({
       ...current,
       workspace: workspaceId,
@@ -855,10 +916,18 @@ async function refreshNow({
       // The budget chosen meanwhile may be smaller again.
       trim: current.budget === marker.budget ? undefined : current.trim,
       ...(app ? { app } : {}),
-      // An incomplete run keeps the old position, so nothing is skipped.
-      ...(incomplete ? {} : { lastRefresh: Date.now(), cursor: changes.now }),
+      // The position always moves on: what failed is in the list, so nothing
+      // is skipped and nothing stored is fetched again for it (#1741). The
+      // date only when the copy is up to date but for a few items.
+      cursor: changes.now,
+      failed: failed.length ? failed : undefined,
+      ...(updated ? { lastRefresh: Date.now() } : {}),
     });
-    return { ...result, status: incomplete ? "incomplete" : "done" };
+    return {
+      ...result,
+      status: updated ? "done" : failed.some((item) => item.reason === "storage") ? "storage" : "incomplete",
+      ...(failed.length ? { failed } : {}),
+    };
   } catch (error) {
     if (error instanceof SignedOut) return { ...result, status: "signed-out" };
     if (error instanceof TypeError) return { ...result, status: "incomplete" };
