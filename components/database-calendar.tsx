@@ -1065,8 +1065,9 @@ export default function DatabaseCalendar({
                                   })
                                 }
                               >
+                                {/* "8 AM", not "8:00 AM": events start 40px in. */}
                                 <span>
-                                  {text}
+                                  {text.replace(/:00(?= [AP]M$)/, "")}
                                   {day.minutes !== 1440 && (
                                     <small>{label.offset}</small>
                                   )}
