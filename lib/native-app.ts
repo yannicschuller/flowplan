@@ -128,6 +128,21 @@ export function deviceCalendarSettings(app = nativeApp()): (() => void) | undefi
   return () => app.openSettings?.();
 }
 
+// Opens the phone app's own settings; false outside it.
+export function openMobileSettings(app = nativeApp()): boolean {
+  if (typeof app?.openSettings !== "function") return false;
+  app.openSettings();
+  return true;
+}
+// For rendering: false on the server and in the first render.
+export function useMobileSettings(): boolean {
+  return useSyncExternalStore(
+    () => () => {},
+    () => typeof nativeApp()?.openSettings === "function",
+    () => false,
+  );
+}
+
 // A held handle keeps the app's back swipe away (#1315, FlowplanApp.edgeHold).
 export function holdAppEdge(held: boolean) {
   try {

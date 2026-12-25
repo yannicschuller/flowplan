@@ -5697,6 +5697,19 @@ const databaseScenes: Scene[] = [
       await button(page, "Open app settings").waitFor();
     },
   },
+  // In the phone app: the row to its own settings (#1756).
+  {
+    id: "settings-devices-app",
+    group: "Settings",
+    title: "Settings – Offline & devices in the phone app",
+    path: "#settings/devices",
+    covers: ["components/settings/user/devices.tsx"],
+    steps: async (page) => {
+      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`);
+      await page.reload();
+      await page.locator("#mobile-app").scrollIntoViewIfNeeded();
+    },
+  },
   // A new database for the calendar (#1752); the account and its calendars
   // are made up.
   {

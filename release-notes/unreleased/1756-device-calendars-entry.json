@@ -1,7 +1,7 @@
 {
   "section": "improvements",
-  "de": "iPhone- und Android-App: „Kalender verbinden“ führt jetzt auch zu den Kalendern auf dem Gerät, die du in den App-Einstellungen auswählst.",
-  "en": "iPhone and Android app: “Connect a calendar” now also leads to the calendars on the device, which you choose in the app settings.",
+  "de": "iPhone- und Android-App: Die App-Einstellungen sind leichter zu finden, unter „Offline & Geräte“, über die Suche in den Einstellungen und für Gerätekalender auch in „Kalender verbinden“.",
+  "en": "iPhone and Android app: the app settings are easier to find, under “Offline & devices”, through the settings search and, for device calendars, in “Connect a calendar”.",
   "issues": [
     1756
   ]
