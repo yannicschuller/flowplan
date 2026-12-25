@@ -96,16 +96,31 @@ export async function revokeApiToken(user: Identity, tokenId: unknown) {
 export async function identityFromApiToken(header: string | null, options: { clipper?: boolean } = {}): Promise<Identity | null> {
   const match = header?.match(/^Bearer\s+(fp_[A-Za-z0-9_-]{20,80})$/);
   if (!match) return null;
-  const row = await db.one<User & { token_id: string; scope: ApiScope; last_used_at: number | null; token_ai: number; token_marketplace_check: number }>(
-    `SELECT u.*,t.id token_id,t.scope,t.last_used_at,t.ai token_ai,t.marketplace_check token_marketplace_check FROM api_tokens t JOIN users u ON u.id=t.user_id
-     WHERE t.token_hash=? AND (t.expires_at IS NULL OR t.expires_at>?) AND u.disabled=0 AND u.demo_until IS NULL`,
-    hashToken(match[1]),
-    Date.now(),
-  );
+  const row = await tokenRow("token_hash", hashToken(match[1]));
   if (!row || (row.scope === "clipper" && !options.clipper)) return null;
   // Last use for the overview, at most once a minute.
   if (!row.last_used_at || Date.now() - row.last_used_at > 60_000)
     await db.run("UPDATE api_tokens SET last_used_at=? WHERE id=?", Date.now(), row.token_id);
+  return identityOf(row);
+}
+
+// The identity of a token by its id, for what was made with it and acts
+// later (#1751, lib/mcp-upload-links.ts); null once it is revoked or expired.
+export async function apiTokenIdentity(tokenId: string, now = Date.now()): Promise<Identity | null> {
+  const row = await tokenRow("id", tokenId, now);
+  return row && row.scope !== "clipper" ? identityOf(row) : null;
+}
+
+type TokenRow = User & { token_id: string; scope: ApiScope; last_used_at: number | null; token_ai: number; token_marketplace_check: number };
+const tokenRow = async (by: "token_hash" | "id", value: string, now = Date.now()) =>
+  await db.one<TokenRow>(
+    `SELECT u.*,t.id token_id,t.scope,t.last_used_at,t.ai token_ai,t.marketplace_check token_marketplace_check FROM api_tokens t JOIN users u ON u.id=t.user_id
+     WHERE t.${by}=? AND (t.expires_at IS NULL OR t.expires_at>?) AND u.disabled=0 AND u.demo_until IS NULL`,
+    value,
+    now,
+  );
+
+function identityOf(row: TokenRow): Identity {
   return {
     id: row.id,
     name: row.name,
@@ -120,6 +135,7 @@ export async function identityFromApiToken(header: string | null, options: { cli
     groups: [],
     isAdmin: false,
     apiScope: row.scope,
+    apiTokenId: row.token_id,
     ...(row.token_ai && row.scope !== "clipper" ? { apiAi: true } : {}),
     ...(row.token_marketplace_check && row.scope !== "clipper" ? { apiMarketplaceCheck: true } : {}),
   };

@@ -553,6 +553,11 @@ const exact: Record<string, string> = {
   "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",
   "Der Inhalt ist kein gültiges Base64.": "The content is not valid base64.",
   "Die Datei ist leer.": "The file is empty.",
+  // Upload links of the MCP server (#1751, lib/mcp-upload-links.ts).
+  "Dieser Upload-Link gilt nicht (mehr). Erstelle mit create_upload_link einen neuen.": "This upload link is not valid (any more). Make a new one with create_upload_link.",
+  "Upload-Links gibt es nur mit einem API-Token zum Lesen und Schreiben.": "Upload links need an API token that may read and write.",
+  "Zu viele offene Upload-Links. Nutze die vorhandenen oder warte, bis sie ablaufen.": "Too many open upload links. Use the ones you have or wait until they expire.",
+  "Sende die Datei selbst als Inhalt der Anfrage (PUT), nicht als Formular.": "Send the file itself as the body of the request (PUT), not as a form.",
   "Gib die Seite (pageId) an, zu der die Datei gehört – oder asFilePage für eine eigene Seite.": "Give the page (pageId) the file belongs to – or asFilePage for a page of its own.",
   "Mit asFilePage gib den Bereich (spaceId) und/oder die übergeordnete Seite (parentId) an, nicht pageId.": "With asFilePage, give the space (spaceId) and/or the parent page (parentId), not pageId.",
   // Views, spaces and record documents through MCP (#921, #922, #925; lib/mcp-structure.ts, lib/mcp.ts).
