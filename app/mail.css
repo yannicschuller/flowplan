@@ -727,7 +727,7 @@
   flex: 0 1 auto;
 }
 .mail-compose-field > .fp-select:has(:focus-visible) {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 .mail-compose-cc-toggle {
