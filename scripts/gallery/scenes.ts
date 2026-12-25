@@ -1710,7 +1710,9 @@ async function planMeetings(ctx: SceneContext): Promise<string[]> {
 // gallery's fixed day (2026-10-15, 09:30 in Berlin = 07:30 UTC): events of
 // three calendars and meetings, one of them running now.
 async function routeSidebarAgenda(page: Page) {
+  // "Private" is a device calendar with its own colour (#1737).
   const event = (title: string, day: string, from: string | null, to: string | null, calendar: string) => ({
+    ...(calendar === "Private" ? { color: "#ff9500" } : {}),
     type: "event",
     title,
     day,
@@ -1763,7 +1765,9 @@ async function routeSidebarAgenda(page: Page) {
 // days, answered for the widget "agenda-month" (the start page's request
 // and the widget's own when it pages). Other months come back empty.
 async function routeHomeMonth(page: Page) {
+  // "Private" is a device calendar with its own colour (#1737).
   const event = (title: string, day: string, from: string | null, to: string | null, calendar: string) => ({
+    ...(calendar === "Private" ? { color: "#ff9500" } : {}),
     type: "event",
     title,
     day,
@@ -5428,7 +5432,7 @@ const databaseScenes: Scene[] = [
         headers: { origin: ctx.origin },
         data: {
           workspaceId: ctx.ids.workspaceId,
-          source: { deviceId: "gallery-iphone", deviceName: "Anna's iPhone", platform: "ios", calendarId: "gallery-home", title: "Home", account: "iCloud" },
+          source: { deviceId: "gallery-iphone", deviceName: "Anna's iPhone", platform: "ios", calendarId: "gallery-home", title: "Home", color: "#ff9500", account: "iCloud" },
           range: { start: "2031-03-01T00:00:00Z", end: "2031-04-01T00:00:00Z" },
           events: [
             event("dentist", "Dentist", "2031-03-10T08:00:00Z", "2031-03-10T09:00:00Z"),
@@ -5442,6 +5446,37 @@ const databaseScenes: Scene[] = [
       await page.locator(".device-calendar-notice").waitFor();
     },
   },
+  // Its month and week in the calendar's own colour (#1737); the calendar is
+  // moved to the fixed days.
+  ...(["month", "week"] as const).map((mode) => ({
+    id: `database-device-calendar-${mode}`,
+    group: "Databases" as const,
+    title: `Device calendar – ${mode} in the calendar's colour`,
+    covers: ["components/database-calendar.tsx", "lib/calendar-color.ts"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const event = (uid: string, title: string, start: string, end: string, allDay = false) => ({ uid, title, start, end, allDay });
+      const answer = await ctx.api.post("/api/device-calendars/sync", {
+        headers: { origin: ctx.origin },
+        data: {
+          workspaceId: ctx.ids.workspaceId,
+          source: { deviceId: "gallery-ipad", deviceName: "Anna's iPad", platform: "ios", calendarId: `gallery-family-${mode}`, title: "Family", color: "#34c759", account: "iCloud" },
+          range: { start: "2031-03-01T00:00:00Z", end: "2031-04-01T00:00:00Z" },
+          events: [
+            event("dentist", "Dentist", "2031-03-12T08:00:00Z", "2031-03-12T09:00:00Z"),
+            event("school", "School fair", "2031-03-13T13:00:00Z", "2031-03-13T16:00:00Z"),
+            event("trip", "Weekend trip", "2031-03-14", "2031-03-17", true),
+          ],
+        },
+      });
+      const { databaseId } = (await answer.json()) as { databaseId: string };
+      await ctx.open(`#page=${databaseId}&view=calendar`);
+      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.getByLabel("Calendar: date", { exact: true }).fill("2031-03-13");
+      if (mode === "week") await page.getByLabel("Calendar: view", { exact: true }).selectOption("week");
+      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.locator(".calendar-tinted").first().waitFor();
+    },
+  })),
   // Settings → Kalender & Issues as one list of the connected calendars
   // (components/calendar-connections.tsx): Google with two synced views,
   // a CalDAV account whose last run failed, Microsoft without a view, two
@@ -5499,8 +5534,8 @@ const databaseScenes: Scene[] = [
       await page.route("**/api/device-calendars", (route) =>
         route.fulfill({
           json: [
-            { deviceId: "d1", deviceName: "Anna's iPhone", platform: "ios", calendarId: "home", title: "Home", account: "iCloud", databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour / 4, count: 48 },
-            { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "birthdays", title: "Birthdays", account: null, databaseId: "00000000-0000-4000-8000-00000000c003", databaseTitle: "Birthdays", lastSync: now - 3 * hour, count: 1 },
+            { deviceId: "d1", deviceName: "Anna's iPhone", platform: "ios", calendarId: "home", title: "Home", account: "iCloud", color: "#ff9500", customColor: null, databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour / 4, count: 48 },
+            { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "birthdays", title: "Birthdays", account: null, color: "#34c759", customColor: "#af52de", databaseId: "00000000-0000-4000-8000-00000000c003", databaseTitle: "Birthdays", lastSync: now - 3 * hour, count: 1 },
           ],
         }),
       );

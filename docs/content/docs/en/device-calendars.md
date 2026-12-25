@@ -1,5 +1,5 @@
 ---
-keywords: device calendars, calendar, iPhone, iPad, Android, Mac, On My iPhone, Exchange, local calendar, EventKit, read-only
+keywords: colour, calendar colour, device calendars, calendar, iPhone, iPad, Android, Mac, On My iPhone, Exchange, local calendar, EventKit, read-only
 ---
 
 # Device calendars
@@ -23,6 +23,10 @@ After that the app syncs the calendar regularly: new events are added, changed o
 ## Read-only {since=0.16.0}
 
 Above the database it says where it comes from: “From the calendar “Private” on “Anna's iPhone” – please make changes there.” Title, date, end, location, notes and URL of these events can't be changed in Flowplan, not by dragging in the calendar either; change the event on the device. Properties you add yourself and each record's page stay editable.
+
+## Colour {since=0.17.0}
+
+The events show in the colour their calendar has on the device: in the database's calendar view, in the sidebar's **Calendar** tab and in the start page's calendar widget. You choose another colour under **Settings → Calendars & issues → Connected calendars**, in the calendar's colour field. It stays, even while the app keeps syncing or the colour on the device changes; **Use the device's colour** in the `⋯` menu takes it back. If you share the database, everyone sees the same colour, and only you can change it.
 
 ## Overview and disconnecting {since=0.16.0}
 

@@ -12,7 +12,7 @@
 // (GET /api/scheduling/meetings, #953). Shown again after a while, it asks
 // once more. A day of the strip scrolls the agenda to it; a day outside
 // the agenda (or one without entries) shows on its own.
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { CalendarBlank, CalendarCheck, CaretDown, CaretLeft, CaretRight, LinkSimple, PhoneCall } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
@@ -24,6 +24,7 @@ import { localDay, localZone } from "./home/format";
 import { meetingHash, type MeetingListItem } from "./scheduling/meeting-format";
 import { AGENDA_DAYS, agendaEvents, weekMeetings, type DayEvent, type WidgetAnswer } from "./sidebar-calendar-data";
 import { ListSkeleton } from "./skeleton";
+import { CALENDAR_CHANGED_EVENT } from "./calendar-wizard-event";
 import "@/app/sidebar-calendar.css";
 
 const DAY_MS = 86_400_000;
@@ -109,6 +110,15 @@ export default function SidebarCalendar({
   // First shown, and shown again after a while.
   useEffect(() => {
     if (visible && Date.now() - loaded.current > STALE_MS) void load();
+  }, [visible, load]);
+  // A calendar connected, or its colour changed (#1737) in the settings.
+  useEffect(() => {
+    const again = () => {
+      if (visible) void load();
+      else loaded.current = 0;
+    };
+    window.addEventListener(CALENDAR_CHANGED_EVENT, again);
+    return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, again);
   }, [visible, load]);
   // A meeting's call started or ended (#1126): asked again while the tab
   // shows – a meeting whose call runs past its end stays with "Beitreten".
@@ -292,7 +302,7 @@ export default function SidebarCalendar({
     const running = !m && e.timed && e.start! <= now && now < e.end!;
     const inner = (
       <>
-        <span className={`sidebar-agenda-bar tone-${e.tone}`} aria-hidden />
+        <span className={`sidebar-agenda-bar ${e.color ? "own" : `tone-${e.tone}`}`} style={e.color ? ({ "--swatch": e.color } as CSSProperties) : undefined} aria-hidden />
         <span className="sidebar-event-time">{e.timed ? time(e.start!) : t("Ganztägig", "All day")}</span>
         <span className="sidebar-event-title">
           <span>{e.title}</span>

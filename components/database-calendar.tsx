@@ -95,7 +95,10 @@ export default function DatabaseCalendar({
   onView,
   titleText,
   readOnlyFields,
+  colorOf,
 }: {
+  // An entry's own colour (a device calendar's, #1737); else the usual look.
+  colorOf?: (row: Row) => string | undefined;
   // The title as text (a person or date title by name or formatted, #529).
   titleText?: (row: Row) => string;
   // Properties this person may not change (field-level permissions, #488).
@@ -238,6 +241,11 @@ export default function DatabaseCalendar({
   // all-day rows carry data-day).
   const [touchTarget, setTouchTarget] = useState<string | null>(null);
   const startDrag = usePointerDrag();
+  const tinted = (row: Row) => (colorOf?.(row) ? " calendar-tinted" : "");
+  const tint = (row: Row) => {
+    const color = colorOf?.(row);
+    return color ? ({ "--swatch": color } as CSSProperties) : undefined;
+  };
   const dayAt = (x: number, y: number) =>
     document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-day]")?.dataset
       .day || null;
@@ -553,7 +561,8 @@ export default function DatabaseCalendar({
       tools = variant !== "mini" && canEdit && !occurrence(row.id);
     return (
       <div
-        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}`}
+        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${tinted(row)}`}
+        style={tint(row)}
         key={row.id}
       >
         <button
@@ -1101,9 +1110,10 @@ export default function DatabaseCalendar({
                             return (
                               <div
                                 key={actual.id}
-                                className={`calendar-time-event${size} ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
+                                className={`calendar-time-event${size} ${drag?.row.id === actual.id ? "is-dragging" : ""}${tinted(actual)}`}
                                 data-row-id={actual.id}
                                 style={{
+                                  ...tint(actual),
                                   top:
                                     ((segment.start - day.start) / 60000) * PX +
                                     shiftY,

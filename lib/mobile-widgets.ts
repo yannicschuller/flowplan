@@ -115,7 +115,9 @@ function localToday(zone: string) {
 }
 export const shift = (date: string, days: number) => Temporal.PlainDate.from(date).add({ days }).toString();
 
-export type Context = { user: Identity; today: string; zone: string; now: number };
+// `colors`: the colours of device calendars by database (#1737), for the
+// start page and the sidebar; the phone's widgets go without.
+export type Context = { user: Identity; today: string; zone: string; now: number; colors?: Map<string, string> };
 export function widgetContext(user: Identity, today?: string, zone?: string, now = Date.now()): Context {
   const tz = zone && validZone(zone) ? zone : "UTC";
   return { user, today: today || localToday(tz), zone: tz, now };
@@ -652,6 +654,12 @@ export async function chosenSources(user: Identity, sources: { pageId: string; v
 const sortEvents = (a: WidgetEvent, b: WidgetEvent) =>
   a.day.localeCompare(b.day) || Number(a.timed) - Number(b.timed) || (a.startMs ?? 0) - (b.startMs ?? 0) || a.title.localeCompare(b.title);
 
+// `{ color }` of a device calendar's entry, when the caller wants colours.
+export const colorOf = (ctx: Context, pageId: string) => {
+  const color = ctx.colors?.get(pageId);
+  return color ? { color } : {};
+};
+
 async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const days = Array.from({ length }, (_, i) => shift(ctx.today, i));
@@ -665,7 +673,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
       return true;
     })
     .sort(sortEvents)
-    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+    .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url, ...colorOf(ctx, e.pageId) }));
   if (config.tasks) {
     const last = days[days.length - 1];
     for (const t of (await openTasksEverywhere(ctx.user)).filter((t) => t.due && t.due >= ctx.today && t.due <= last && (t.assigned || t.journal || t.due)))

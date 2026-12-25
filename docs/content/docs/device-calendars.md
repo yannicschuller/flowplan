@@ -1,5 +1,5 @@
 ---
-keywords: Gerätekalender, Kalender, iPhone, iPad, Android, Mac, Auf meinem iPhone, Exchange, lokaler Kalender, EventKit, nur lesen
+keywords: Gerätekalender, Kalender, Farbe, Kalenderfarbe, iPhone, iPad, Android, Mac, Auf meinem iPhone, Exchange, lokaler Kalender, EventKit, nur lesen
 ---
 
 # Gerätekalender
@@ -23,6 +23,10 @@ Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, g
 ## Nur lesend {since=0.16.0}
 
 Über der Datenbank steht, woher sie kommt: „Aus dem Kalender „Privat“ auf „Annas iPhone“ – Änderungen bitte dort.“ Titel, Datum, Ende, Ort, Notizen und URL der übernommenen Termine lassen sich in Flowplan nicht ändern, auch nicht durch Ziehen im Kalender; ändere den Termin auf dem Gerät. Eigene Eigenschaften, die du hinzufügst, und die Seite jedes Eintrags bleiben frei bearbeitbar.
+
+## Farbe {since=0.17.0}
+
+Die Termine zeigen sich in der Farbe, die ihr Kalender auf dem Gerät hat: in der Kalenderansicht der Datenbank, im Tab **Kalender** der Seitenleiste und im Kalender-Widget der Startseite. Eine andere Farbe wählst du unter **Einstellungen → Kalender & Issues → Verbundene Kalender** im Farbfeld des Kalenders. Sie bleibt, auch wenn die App weiter abgleicht oder sich die Farbe auf dem Gerät ändert; **Farbe des Geräts verwenden** im Menü `⋯` nimmt sie zurück. Teilst du die Datenbank, sehen alle dieselbe Farbe, ändern kannst sie nur du.
 
 ## Übersicht und Trennen {since=0.16.0}
 

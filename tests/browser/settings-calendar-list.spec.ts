@@ -85,9 +85,18 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
         },
       }),
     );
+    // The colour chosen in Flowplan (#1737); null: the device's.
+    let customColor: string | null = null;
+    const colors: unknown[] = [];
+    await page.route("**/api/device-calendars/color", async (route) => {
+      const body = route.request().postDataJSON() as { color: string | null };
+      colors.push(body);
+      customColor = body.color;
+      await route.fulfill({ json: { ok: true, customColor } });
+    });
     await page.route("**/api/device-calendars", (route) =>
       route.fulfill({
-        json: [{ deviceId: "d1", deviceName: "Annas iPhone", platform: "ios", calendarId: "home", title: "Zuhause", account: "iCloud", databaseId: randomUUID(), databaseTitle: "Zuhause (iPhone)", lastSync: Date.now() - hour, count: 7 }],
+        json: [{ deviceId: "d1", deviceName: "Annas iPhone", platform: "ios", calendarId: "home", title: "Zuhause", account: "iCloud", color: "#ff9500", customColor, databaseId: randomUUID(), databaseTitle: "Zuhause (iPhone)", lastSync: Date.now() - hour, count: 7 }],
       }),
     );
     const views = Array.from({ length: 10 }, (_, n) => ({
@@ -110,6 +119,17 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
     await expect(list.getByText("anna@example.com")).toBeVisible();
     await expect(list.getByText("Anmeldung abgelehnt (401).").first()).toBeVisible();
     await expect(page.getByRole("list", { name: "Gerätekalender" }).getByText("Zuhause", { exact: true })).toBeVisible();
+
+    // A device calendar's colour: the device's, then a chosen one, and back.
+    const color = page.getByLabel("Farbe von Zuhause", { exact: true });
+    await expect(color).toHaveValue("#ff9500");
+    await color.fill("#34c759");
+    await expect.poll(() => colors).toEqual([{ deviceId: "d1", calendarId: "home", color: "#34c759" }]);
+    await expect(color).toHaveValue("#34c759");
+    await page.getByRole("button", { name: "Aktionen für Zuhause" }).click();
+    await page.getByRole("menuitem", { name: "Farbe des Geräts verwenden" }).click();
+    await expect.poll(() => colors.at(-1)).toEqual({ deviceId: "d1", calendarId: "home", color: null });
+    await expect(color).toHaveValue("#ff9500");
 
     // The ⋯ menu holds the actions.
     await page.getByRole("button", { name: "Aktionen für Google Calendar" }).click();

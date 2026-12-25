@@ -5680,6 +5680,15 @@
   {
    "slug": "device-calendars",
    "page": "Gerätekalender",
+   "heading": "Farbe",
+   "anchor": "farbe",
+   "paragraphs": [
+    "Die Termine zeigen sich in der Farbe, die ihr Kalender auf dem Gerät hat: in der Kalenderansicht der Datenbank, im Tab Kalender der Seitenleiste und im Kalender-Widget der Startseite. Eine andere Farbe wählst du unter Einstellungen → Kalender & Issues → Verbundene Kalender im Farbfeld des Kalenders. Sie bleibt, auch wenn die App weiter abgleicht oder sich die Farbe auf dem Gerät ändert; Farbe des Geräts verwenden im Menü ⋯ nimmt sie zurück. Teilst du die Datenbank, sehen alle dieselbe Farbe, ändern kannst sie nur du."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
    "heading": "Übersicht und Trennen",
    "anchor": "uebersicht-und-trennen",
    "paragraphs": [
@@ -27829,6 +27838,15 @@
    "anchor": "read-only",
    "paragraphs": [
     "Above the database it says where it comes from: “From the calendar “Private” on “Anna's iPhone” – please make changes there.” Title, date, end, location, notes and URL of these events can't be changed in Flowplan, not by dragging in the calendar either; change the event on the device. Properties you add yourself and each record's page stay editable."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "Colour",
+   "anchor": "colour",
+   "paragraphs": [
+    "The events show in the colour their calendar has on the device: in the database's calendar view, in the sidebar's Calendar tab and in the start page's calendar widget. You choose another colour under Settings → Calendars & issues → Connected calendars, in the calendar's colour field. It stays, even while the app keeps syncing or the colour on the device changes; Use the device's colour in the ⋯ menu takes it back. If you share the database, everyone sees the same colour, and only you can change it."
    ]
   },
   {

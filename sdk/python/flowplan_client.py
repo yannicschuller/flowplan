@@ -6720,6 +6720,10 @@ class FlowplanClient:
         """Disconnect a device calendar — Since 0.16.0. The database stays, as a normal database (its records become editable); further syncs of that calendar answer 410 until the app connects it again. `POST /api/device-calendars/unlink` does the same. (DELETE /api/device-calendars)"""
         return self._json("DELETE", "/api/device-calendars", json_body=body, headers=headers)
 
+    def device_calendar_color(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Choose a device calendar's colour — Since 0.17.0. The colour the calendar's events have in Flowplan, for the caller's own calendars only. `color: null` goes back to the device's colour (`source.color` of the sync). Later syncs never change a chosen colour. (POST /api/device-calendars/color)"""
+        return self._json("POST", "/api/device-calendars/color", json_body=body, headers=headers)
+
     def device_calendar_unlink_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink)"""
         return self._json("POST", "/api/device-calendars/unlink", json_body=body, headers=headers)

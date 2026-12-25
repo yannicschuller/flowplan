@@ -2955,6 +2955,11 @@ export function migrateDeviceCalendars(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS device_calendar_links_page ON device_calendar_links(page_id);
     CREATE TABLE IF NOT EXISTS device_calendar_items(link_id TEXT NOT NULL REFERENCES device_calendar_links(id) ON DELETE CASCADE,uid TEXT NOT NULL,row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE,hash TEXT NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,synced_at INTEGER NOT NULL,PRIMARY KEY(link_id,uid));
     CREATE INDEX IF NOT EXISTS device_calendar_items_row ON device_calendar_items(row_id);`);
+  // The colour chosen in Flowplan (#1737), beside the device's own in
+  // `color`, which every sync writes; NULL: the device's. An older version
+  // ignores the column.
+  if (!(d.prepare("PRAGMA table_info(device_calendar_links)").all() as { name: string }[]).some((c) => c.name === "custom_color"))
+    d.exec("ALTER TABLE device_calendar_links ADD COLUMN custom_color TEXT");
 }
 export function migrateViewPersonalFilters(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS view_personal_filters(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,view_id TEXT NOT NULL,filter_group TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,page_id,view_id));
