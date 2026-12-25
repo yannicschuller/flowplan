@@ -224,6 +224,7 @@ import { ChipPopover } from "./chip-popover";
 import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "./field-type-icon";
 import { ListSkeleton } from "./skeleton";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
+import { dueCells } from "@/lib/due-move";
 import { dueGroupName, groupByDue } from "@/lib/due-groups";
 import { DUE_RANGES, type DueRange } from "@/lib/due-range";
 import { docTaskShown, MY_TASKS_DEFAULTS, myRecordsUrl, myTasksUrl, recordsFilter, wantsRecords, type MyTasksFilters, type TaskPerson, type TaskSource } from "@/lib/my-tasks-filter";
@@ -1401,7 +1402,7 @@ export function MyTasks({
       // A date with a time of day (#1031): its day groups it, the time orders it.
       apply: () => put({ due: due ? due.slice(0, 10) : null, dueAt: due && due.includes("T") ? due : null }),
       commit: () =>
-        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: { [record.dueField!]: due ?? "" } }),
+        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: dueCells(record.dueField!, record.dueAt ?? record.due, due, record.dueRange) }),
       rollback: () => put({ due: record.due, dueAt: record.dueAt }),
       onError: (e) => onError((e as Error).message),
     });

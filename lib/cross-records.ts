@@ -11,6 +11,7 @@ import { visibleRows } from "./row-access";
 import { hiddenFieldsFor, unwritableFieldIds } from "./field-access";
 import { cellText } from "./cell-text";
 import { databaseSettings } from "./database-settings";
+import { rangeOther } from "./due-move";
 import { doneRule, dueDates, dueField, isDone, recordDueField, shownDue } from "./database-settings-schema";
 import { ticketId } from "./ticket-ids";
 import { priorityField, priorityRank } from "./task-order";
@@ -112,6 +113,9 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     // date property it is read from and the record's version, as row.update
     // takes them. Null without a due date property the reader sees.
     dueField: string | null;
+    // #1776: the other end of the range that date belongs to, with its
+    // value – moved along with it. Null without one the person may write.
+    dueRange: { field: string; value: string } | null;
     // #1031 (My tasks' postpone options): whether that property takes a
     // time of day ("Mit Uhrzeit" not switched off).
     dueTimes: boolean;
@@ -247,6 +251,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       const done = isDone(rule, r.cells);
       if (filter.open && done) continue;
       const dueOf = recordDueField(due, r.cells);
+      const other = dueOf && rangeOther(views, dueOf, fields, due?.start);
+      const otherValue = other && shown(other) && !unwritable.has(other.id) ? r.cells[other.id] : null;
       const dueValue = dueOf && typeof r.cells[dueOf.id] === "string" && r.cells[dueOf.id] ? String(r.cells[dueOf.id]) : null;
       const date = dueValue ? dueValue.slice(0, 10) : null;
       if (!inDueRange(date, done, filter.due, today)) continue;
@@ -281,6 +287,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
           return (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && !!x);
         }))],
         dueField: dueOf?.id ?? null,
+        dueRange: other && typeof otherValue === "string" && otherValue ? { field: other.id, value: otherValue } : null,
         dueTimes: !!dueOf && !dueOf.noTime,
         version: Number(r.version),
         editable: writer(r.role),

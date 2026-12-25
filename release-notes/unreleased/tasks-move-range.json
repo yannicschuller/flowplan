@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Meine Aufgaben: Verschiebst du einen Eintrag mit Start und Ende, wandert der ganze Zeitraum mit",
+  "en": "My tasks: moving a record with a start and an end now moves the whole range",
+  "fr": "Mes tâches : déplacer une entrée avec un début et une fin déplace désormais toute la période",
+  "zh": "我的任务：移动带有开始和结束日期的记录时，整个时间段会一起移动",
+  "issues": [1776]
+}
