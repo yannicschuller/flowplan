@@ -28,7 +28,7 @@ import { doneRule, dueDates, isDone, recordDueField, shownDue, type DatabaseSett
 import { scheduleFields } from "./database-timeline";
 import { validZone } from "./date-values";
 import { openTasksEverywhere, taskKey } from "./doc-tasks";
-import { priorityField, priorityRank, sortTasks, type OrderedTask } from "./task-order";
+import { dueDay, priorityField, priorityRank, sortTasks, type OrderedTask } from "./task-order";
 import { rewriteStoredDocument } from "./document-rewrite";
 import { unwritableFieldIds, visibleFields } from "./field-access";
 import { assignedTo } from "./cross-records";
@@ -348,7 +348,8 @@ export const dueFilter = (filter: "today" | "overdue" | "open", today: string) =
 // list of the apps: this widget, the calendar widget, the overview's summary
 // (lib/mobile-devices.ts) and Spotlight (lib/mobile-capture.ts).
 // `done` (#1158, the "progress" widget): done records too, marked done.
-export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean, options: { done?: boolean } = {}) {
+// `zone`: the person's, for the day a date with a time falls on.
+export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean, options: { done?: boolean; zone?: string } = {}) {
   const out: (WidgetTask & { order: OrderedTask })[] = [];
   // Cells hold user ids; the LIKE only narrows, assignedTo() decides.
   const like = `%${user.id}%`;
@@ -399,7 +400,7 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
         if (finished && !options.done) continue;
         const dueOf = recordDueField(due, row.cells);
         const value = dueOf ? row.cells[dueOf.id] : null;
-        const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
+        const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? dueDay(value, options.zone ?? "UTC") : null;
         if (!keep(date)) continue;
         out.push({
           source: "row",
@@ -453,7 +454,7 @@ export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
         canEdit: await canEdit(t.pageId),
         order: { due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index },
       }));
-    items.push(...(await myRecordTasks(user, keep)));
+    items.push(...(await myRecordTasks(user, keep, { zone: ctx.zone })));
   } else if (config.source === "page") {
     const access = await requireAccess(user, config.pageId);
     heading = headingOf(access);
@@ -497,7 +498,7 @@ export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
       // A range of the view is due at its end (#1295), a one-day item on its start.
       const endRaw = end ? row.cells[end.id] : null;
       const raw = typeof endRaw === "string" && endRaw ? endRaw : start ? row.cells[start.id] : null;
-      const due = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null;
+      const due = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw) ? dueDay(raw, ctx.zone) : null;
       if (!keep(due)) continue;
       items.push({
         source: "row",
@@ -686,7 +687,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
     // Records assigned to the person, due in the range, as in the Tasks
     // widget; one a chosen calendar already shows on that day stays an event.
     const shown = new Set(events.map((e) => `${e.rowId}:${e.day}`));
-    for (const t of await myRecordTasks(ctx.user, (due) => !!due && due >= ctx.today && due <= last))
+    for (const t of await myRecordTasks(ctx.user, (due) => !!due && due >= ctx.today && due <= last, { zone: ctx.zone }))
       if (!shown.has(`${t.rowId}:${t.due}`))
         items.push({ type: "task", title: clip(t.text), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.page, 40), url: t.url });
     items.sort((a, b) => String(a.day).localeCompare(String(b.day)) || Number(b.type === "event") - Number(a.type === "event"));

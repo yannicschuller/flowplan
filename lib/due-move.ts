@@ -1,7 +1,9 @@
 // Moving a record's due date in My tasks (#1776): where the date is one end
 // of a calendar or timeline view's range, the other end comes along, so the
-// range keeps its length. Client-safe, without a date library.
+// range keeps its length. Client-safe.
+import { Temporal } from "@js-temporal/polyfill";
 import { rangeEndOf } from "./database-settings-schema";
+import { dueDay, dueMinutes } from "./task-order";
 import type { Field, View } from "./types";
 
 const DAY = 864e5;
@@ -21,20 +23,30 @@ export function rangeOther(views: readonly View[] | undefined, field: Field, fie
 
 // The cells a new due date writes. `other` is the range's other end with
 // its value now; without a date both are emptied. Between times of day the
-// move is exact, else by whole days (a time on the other end stays).
-export function dueCells(field: string, before: unknown, due: string | null, other?: { field: string; value: unknown } | null): Record<string, string> {
+// move is exact, else by whole days (a time on the other end stays). With
+// the reader's `zone`, instants moved to the same time on another day are
+// moved by days as well: 9:00 stays 9:00 on both ends when the clocks change
+// in between.
+export function dueCells(field: string, before: unknown, due: string | null, other?: { field: string; value: unknown } | null, zone?: string): Record<string, string> {
   const cells = { [field]: due ?? "" };
   if (!other || typeof other.value !== "string" || !other.value) return cells;
   if (!due) return { ...cells, [other.field]: "" };
   if (typeof before !== "string" || !before) return cells;
   const value = other.value;
+  const dayOf = (v: string) => day(zone ? dueDay(v, zone) : v);
+  const days = Math.round((dayOf(due) - dayOf(before)) / DAY);
+  if (zone && [before, due, value].every((v) => timed(v) && zoned(v)) && dueMinutes(before, zone, dueDay(before, zone)) === dueMinutes(due, zone, dueDay(due, zone))) {
+    try {
+      return { ...cells, [other.field]: Temporal.Instant.from(value).toZonedDateTimeISO(zone).add({ days }).toInstant().toString() };
+    } catch {}
+  }
   if (timed(before) && timed(due) && timed(value) && zoned(before) === zoned(due)) {
     const moved = instant(value) + instant(due) - instant(before);
     if (!Number.isFinite(moved)) return cells;
     const text = new Date(moved).toISOString();
     return { ...cells, [other.field]: zoned(value) ? text.replace(".000Z", "Z") : text.slice(0, value.length) };
   }
-  const moved = day(value) + day(due) - day(before);
+  const moved = day(value) + days * DAY;
   if (!Number.isFinite(moved)) return cells;
-  return { ...cells, [other.field]: new Date(Math.round(moved / DAY) * DAY).toISOString().slice(0, 10) + value.slice(10) };
+  return { ...cells, [other.field]: new Date(moved).toISOString().slice(0, 10) + value.slice(10) };
 }

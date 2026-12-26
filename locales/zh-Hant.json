@@ -19447,6 +19447,7 @@
   "The next new record gets number {0}.": "下一筆新記錄將取得編號 {0}。",
   "The next number must be a whole number from 1 to 9999999.": "下一個編號必須是 1 到 9999999 之間的整數。",
   "The next number must be greater than {0}.": "下一個編號必須大於 {0}。",
+  "The next occurrence of this recurring task was edited in the meantime and stays. This one therefore stays completed.": "此重複任務的下一次任務在此期間已被編輯，因此予以保留。目前的任務仍為已完成狀態。",
   "The next record counts on from this date. Other dates move on by the same number of days.": "下一筆記錄從此日期起算。其他日期順延相同的天數。",
   "The next Saturday or Sunday.": "下一個週六或週日。",
   "The next task counts from the day it is ticked off instead of from the due date.": "下一個任務從勾選完成的那天起計算，而不是從截止日期起。",

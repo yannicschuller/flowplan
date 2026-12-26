@@ -19447,6 +19447,7 @@
   "The next new record gets number {0}.": "Следующая новая запись получит номер {0}.",
   "The next number must be a whole number from 1 to 9999999.": "Следующий номер должен быть целым числом от 1 до 9999999.",
   "The next number must be greater than {0}.": "Следующий номер должен быть больше {0}.",
+  "The next occurrence of this recurring task was edited in the meantime and stays. This one therefore stays completed.": "Следующее повторение этой задачи тем временем изменили, поэтому оно остаётся. Эта задача остаётся выполненной.",
   "The next record counts on from this date. Other dates move on by the same number of days.": "Следующая запись отсчитывается от этой даты. Другие даты сдвигаются на столько же дней.",
   "The next Saturday or Sunday.": "Ближайшая суббота или воскресенье.",
   "The next task counts from the day it is ticked off instead of from the due date.": "Следующая задача считается от дня, когда её отметили, а не от срока.",

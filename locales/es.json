@@ -19447,6 +19447,7 @@
   "The next new record gets number {0}.": "El próximo registro nuevo recibe el número {0}.",
   "The next number must be a whole number from 1 to 9999999.": "El número siguiente debe ser un número entero de 1 a 9999999.",
   "The next number must be greater than {0}.": "El número siguiente debe ser mayor que {0}.",
+  "The next occurrence of this recurring task was edited in the meantime and stays. This one therefore stays completed.": "La siguiente repetición de esta tarea recurrente se ha editado entretanto y se conserva. Por eso, esta sigue completada.",
   "The next record counts on from this date. Other dates move on by the same number of days.": "El siguiente registro cuenta a partir de esta fecha. Las demás fechas avanzan el mismo número de días.",
   "The next Saturday or Sunday.": "El próximo sábado o domingo.",
   "The next task counts from the day it is ticked off instead of from the due date.": "La siguiente tarea cuenta desde el día en que se marca como hecha en lugar de desde la fecha de vencimiento.",

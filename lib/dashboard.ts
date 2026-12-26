@@ -177,7 +177,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       });
       const tasks = [
         ...lists.tasks.filter((t) => t.due && !t.checked),
-        ...records.map((r) => ({ pageId: r.pageId, rowId: r.rowId, index: 0, text: r.title || ct("Ohne Titel", "Untitled"), due: r.due, title: r.database, icon: r.icon })),
+        ...records.map((r) => ({ pageId: r.pageId, rowId: r.rowId, index: 0, text: r.title || ct("Ohne Titel", "Untitled"), due: r.due, dueAt: r.dueAt, title: r.database, icon: r.icon })),
       ].sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
       return { available: true, tasks: tasks.slice(0, 100) };
     }
