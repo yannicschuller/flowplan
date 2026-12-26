@@ -372,7 +372,7 @@ const words1 = (shown: string): Points => ({ numbers: [null], texts: [shown], fo
 export function patchChart(xml: string, old: Spec, now: Spec, data: ChartData): string {
   if (old.kind === "other" || now.kind === "other") return xml;
   const { root } = pieces(xml),
-    prefix = (space: string) => new RegExp(`xmlns:([\\w.-]+)="${space.replaceAll(".", "\\.")}"`).exec(root)?.[1],
+    prefix = (space: string) => [...root.matchAll(/xmlns:([\w.-]+)="([^"]*)"/g)].find((m) => m[2] === space)?.[1],
     [c, a] = [prefix(CHART), prefix(MAIN)];
   // As the file calls the two languages in it.
   const own = (raw: string) =>
