@@ -7,6 +7,7 @@ import type { SuperDoc } from "superdoc";
 import type { SuperDocUI } from "superdoc/ui";
 import { keepEndnotes, repairDocument, type DocJson } from "@/lib/office-doc-repair";
 import type { OfficeAwareness } from "./awareness";
+import { lazyCommands } from "./commands";
 
 export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export type SearchState = { matches: unknown[]; activeMatchIndex: number };
@@ -100,6 +101,7 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
         ...(room ? { collaboration: { ydoc: room.doc, provider: gate as never } } : {}),
       } as never,
       onEditorCreate: ({ editor }) => {
+        lazyCommands(editor);
         if (read || !room) return;
         read = careful(editor as unknown as DocCore);
         try {

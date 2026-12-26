@@ -54,6 +54,15 @@ test("a workbook is made, written, saved and shared with a second person", async
   const places = await page.locator(".sheet-grid .row-resize-handle").evaluateAll((all) => all.map((el) => (el as HTMLElement).style.top));
   expect(places.length).toBeGreaterThan(8);
   expect(new Set(places).size).toBe(places.length);
+  // The frame of a cell is as wide and high as the cell (and lies on its
+  // lines), also after the selection has moved.
+  await goTo(page, "B2");
+  await expect(async () => {
+    const frame = (await page.locator(".sheet-grid .ic-worksheet-cell-outline").boundingBox())!,
+      head = (await page.locator(".sheet-grid .column-header", { hasText: /^B$/ }).boundingBox())!;
+    expect(Math.abs(frame.x - head.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.x + frame.width - head.x - head.width)).toBeLessThanOrEqual(2);
+  }).toPass({ timeout: 5_000 });
   await saved(page);
   await page.reload();
   await ready(page);
