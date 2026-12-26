@@ -71,7 +71,7 @@ services:
       # The address of Flowplan: only it may open files.
       aliasgroup1: https://flowplan.example.com:443
       # The reverse proxy takes care of HTTPS.
-      extra_params: --o:ssl.enable=false --o:ssl.termination=true
+      extra_params: --o:ssl.enable=false --o:ssl.termination=true --o:welcome.enable=false
     volumes:
       - ./proof_key:/etc/coolwsd/proof_key:ro
     ports:
@@ -87,6 +87,8 @@ office.example.com {
 ```
 
 If Collabora can't read the key, the connection test says that the server doesn't sign. Then check that the file belongs to the user the container runs as.
+
+`--o:welcome.enable=false` leaves out the welcome window that Collabora otherwise puts over the file when it is first opened.
 
 ### OnlyOffice
 

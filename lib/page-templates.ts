@@ -621,6 +621,9 @@ export async function copyPageTemplate(user: Identity, input: Record<string, unk
   const visibility = input.private ? "private" : "workspace";
   await requireTemplateScope(user, workspaceId, spaceId, visibility);
   const payload = await rescopedPayload(user, { ...template, space_id: template.workspace_id === workspaceId ? (template.space_id ?? null) : null }, workspaceId, spaceId, input);
+  // The files kept with it count again (the person's storage: with the
+  // command, lib/api.ts).
+  const quota = await quotaCheckpoint(workspaceId);
   const copyId = id();
   await run(
     "INSERT INTO templates(id,workspace_id,space_id,name,kind,payload,created_by,visibility,category) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -639,6 +642,7 @@ export async function copyPageTemplate(user: Identity, input: Record<string, unk
     template.id,
   ))
     await run("INSERT INTO template_files(id,template_id,original_id,name,mime,data) VALUES(?,?,?,?,?,?)", id(), copyId, file.original_id, file.name, file.mime, file.data);
+  await quota();
   return { ok: true, id: copyId };
 }
 

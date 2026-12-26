@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { templateCategoryIds } from "./template-categories";
 import { quotaCheckpoint } from "./instance-ops";
+import { userStorageCheckpoint } from "./user-limits";
 import { z } from "zod";
 import { all, id, run, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -143,6 +144,7 @@ export async function importTemplate(
   }
   return await transaction(async () => {
     const quota = await quotaCheckpoint(workspaceId);
+    const storage = await userStorageCheckpoint(user);
     const templateId = id();
     await run(
       "INSERT INTO templates(id,workspace_id,space_id,name,kind,payload,created_by,visibility,category) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -167,6 +169,7 @@ export async function importTemplate(
         entries.get(`files/${file.id}`)!,
       );
     await quota();
+    await storage();
     return { id: templateId };
   }, user);
 }

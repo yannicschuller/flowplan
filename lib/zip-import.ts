@@ -586,7 +586,8 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     }, (count) => jobProgress(0.1 + (0.2 * count) / ordered.length, { phase: "create", done: count, total: ordered.length }));
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
     const uploaded = new Map<string, string>();
-    let bytesAdded = 0;
+    // The files being written now; those recorded count as stored.
+    let writing = 0;
     // Notion links to its pages (and their blocks) by the id at the end of
     // a file name: https://www.notion.so/Title-<id>#<block>.
     const notionPages = new Map<string, string>();
@@ -641,9 +642,9 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         const url = `/api/files/${fid}`;
         // Taken at once: the same file named twice while it is written.
         uploaded.set(target, url);
-        bytesAdded += sizeOf(data);
-        await enforceQuota(workspaceId, bytesAdded);
-        await enforceUserStorage(user, bytesAdded);
+        writing += sizeOf(data);
+        await enforceQuota(workspaceId, writing);
+        await enforceUserStorage(user, writing);
         mkdirSync(dir, { recursive: true });
         // Written outside a transaction (an entry of a ZIP on disk streamed),
         // then recorded in one; removed again when that fails.
@@ -665,6 +666,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           rmSync(resolve(dir, fid), { force: true });
           throw error;
         }
+        writing -= sizeOf(data);
         return url;
       };
     // A Notion HTML page: its links and images resolved like Markdown's,
@@ -687,7 +689,6 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const anchors = new Map<string, Map<string, string>>();
     const documents: { pid: string; html: string }[] = [];
     const recordDocs: { rid: string; html: string }[] = [];
-    const imageBytes = { bytes: 0 };
     // The import report (lib/importers/report.ts): entries name the page
     // (and record) by its id.
     const report = importReport();
@@ -705,9 +706,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       const pid = pageIds.get(node.key)!;
       if (node.kind === "whiteboard") {
         await batches.step(async () => {
-          imageBytes.bytes = bytesAdded;
-          const urls = await storeBoardImages(user, pid, workspaceId, boards.get(node.key)!, imageBytes);
-          bytesAdded = imageBytes.bytes;
+          const urls = await storeBoardImages(user, pid, workspaceId, boards.get(node.key)!);
           boardImages += urls.size;
           await writeWhiteboard(pid, boardState(boards.get(node.key)!, urls));
         });

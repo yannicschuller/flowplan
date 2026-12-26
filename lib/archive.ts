@@ -1443,14 +1443,14 @@ async function importEntries(
     written: string[] = [];
   // The importer's limits, as for an upload (lib/upload-request.ts): no
   // file larger than they may upload (administrators restore backups
-  // under the instance's own limits), and the files and faces count
-  // against their storage.
+  // under the instance's own limits), and the files – those kept with
+  // templates too – and faces count against their storage.
   if (!user.isAdmin) {
     const maxMb = await maxUploadMbFor(user);
     if (data.files.some((f) => f.size > maxMb * 1024 * 1024)) throw (await import("./upload-request")).uploadTooLarge(maxMb, user);
   }
   const importedBytes =
-    data.files.reduce((sum, f) => sum + f.size, 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
+    data.files.reduce((sum, f) => sum + f.size, 0) + data.templates.reduce((sum, t) => sum + t.files.reduce((n, f) => n + f.size, 0), 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
   try {
     return await transaction(async () => {
       await requireMember(user, wid, "editor");

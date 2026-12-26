@@ -31,7 +31,8 @@ import "@/app/option-colors.css";
 
 export default function AppointmentsSection() {
   const shown = moduleShownIn(useHiddenModules(), "appointments");
-  return shown ? <OwnPage /> : <HiddenFeatureHint module="appointments" />;
+  const { boot } = useUserSettings();
+  return shown ? <OwnPage /> : <HiddenFeatureHint module="appointments" owner={boot.workspace.role === "owner"} />;
 }
 
 function OwnPage() {

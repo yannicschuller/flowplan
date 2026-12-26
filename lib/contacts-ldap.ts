@@ -40,6 +40,7 @@ import { HttpError, adminUserIds } from "./auth";
 import { requirePage } from "./permissions";
 import { ct } from "./content-locale";
 import { enforceQuota } from "./instance-ops";
+import { enforceUserStorage } from "./user-limits";
 import {
   LdapError,
   attr,
@@ -738,13 +739,18 @@ async function storePhoto(page: { id: string; workspace_id: string }, rowId: str
     if (previous && previousHash) await run("UPDATE rows SET icon='' WHERE id=?", rowId);
     return "";
   }
-  return (await storeContactPhoto(page, rowId, photo.bytes, photo.mime, author)) ? hash : "";
+  if (await storeContactPhoto(page, rowId, photo.bytes, photo.mime, author)) return hash;
+  // No room for the new one: the previous is gone, its address too.
+  if (previous && previousHash) await run("UPDATE rows SET icon='' WHERE id=?", rowId);
+  return "";
 }
 // Stores a photo (JPEG/PNG, small) as a file of the database and makes it
-// the record's symbol. False when the quota is used up.
+// the record's symbol. False when the workspace's quota or the storage of
+// the person it is booked on is used up.
 export async function storeContactPhoto(page: { id: string; workspace_id: string }, rowId: string, bytes: Buffer, mime: string, author: string | null) {
   try {
     await enforceQuota(page.workspace_id, bytes.length);
+    if (author) await enforceUserStorage({ id: author, isAdmin: (await adminUserIds()).includes(author) }, bytes.length);
   } catch {
     return false;
   }
