@@ -456,6 +456,7 @@ function TileBody({
             related={data.related || {}}
             members={members}
             editable={false}
+            valuesFolded
             onSave={async () => undefined}
             onOpenRow={(row) => {
               location.hash = `page=${tile.source}&row=${row}`;

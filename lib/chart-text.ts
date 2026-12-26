@@ -18,6 +18,17 @@ export function fitChartText(text: string, room: number, size = 12): string {
   return `${letters.join("").trimEnd()}…`;
 }
 
+// The width of a column or line chart (#1813): as wide as its groups like it
+// (`natural`), but no wider than the box it is in, so a long time series
+// shows as a whole. Below `least` px per group it scrolls after all
+// (columns nobody could tell apart). `frame`: the space beside the plot.
+export function fittedWidth(room: number | undefined, natural: number, groups: number, least: number, frame: number): number {
+  return !room || natural <= room ? natural : Math.max(room, Math.ceil(groups * least + frame));
+}
+
+// Of slots `slot` px wide, every how many one has space for a text of `size` px.
+export const labelEvery = (slot: number, size: number) => Math.max(1, Math.ceil(size / slot));
+
 // Which columns get a label: about as many as fit side by side, and none
 // that repeats the one before it (two backups of one day).
 export function shownLabels(labels: string[], every: number): number[] {

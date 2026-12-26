@@ -30,7 +30,7 @@ import {
   type SeriesValue,
 } from "@/lib/database-chart";
 import { cellText } from "@/lib/cell-text";
-import { fitChartText, widestText } from "@/lib/chart-text";
+import { chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
 import { flowSvg } from "@/lib/flow-diagram";
 import type { Field, Row, User, View } from "@/lib/types";
 import { Modal, download } from "./ui";
@@ -42,16 +42,20 @@ const format = (n: number | null) =>
     : new Intl.NumberFormat(LOCALE_TAG, { maximumFractionDigits: 4 }).format(n);
 const short = (s: string, max = 22) =>
   s.length > max ? s.slice(0, max - 2) + "…" : s;
-// The graphics' widths (#346): at least a fixed width where there is room,
-// as before; in a narrower box (a phone) the box's width, so a few groups
-// fit without scrolling – many still scroll, with narrower slots.
+// The graphics' widths (#346, #1813): 85 px a group and at least a fixed
+// width where there is room, otherwise the box's width.
 const COLUMN_MIN = 650,
   BAR_WIDTH = 720;
-function columnWidth(room: number | undefined, groups: number, step: number) {
-  return room && room < COLUMN_MIN
-    ? Math.max(room, groups * Math.min(step, 60) + 105)
-    : Math.max(COLUMN_MIN, groups * step + 110);
-}
+const columnWidth = (room: number | undefined, groups: number, step: number, least: number, left: number) =>
+  fittedWidth(room, Math.max(COLUMN_MIN, groups * step + 110), groups, least, left + 35);
+// Labels at 30°: this much space from one to the next.
+const LABEL_STEP = 28;
+// Labels left out for want of space: those between, and one at the right
+// edge that would be cut to a few letters.
+const labelShown = (i: number, every: number, text: string, room: number) =>
+  i % every === 0 && (every === 1 || room / 0.87 >= Math.min(60, chartTextWidth(short(text))));
+// The dots of a line: smaller where they are close together.
+const dotSize = (slot: number, most: number) => Math.max(1.5, Math.min(most, slot * 0.28));
 // `values`: the numbers written behind the bars, `title`: an axis title
 // left of the labels.
 function barLayout(room: number | undefined, values: string[] = [], title = false) {
@@ -289,15 +293,17 @@ export function ChartGraphic({
       </svg>
     );
   }
-  const width = columnWidth(room, available.length, 85),
+  const left = axisRoom(ticks, config.valueAxisLabel),
+    width = columnWidth(room, available.length, 85, config.kind === "line" ? 0 : 8, left),
     height = 365,
-    left = axisRoom(ticks, config.valueAxisLabel),
     plot = 235,
     bottom = 265;
   const y = (v: number) => bottom - scale(v) * plot,
     step = (width - left - 35) / available.length;
   const x = (i: number) => left + step * (i + 0.5),
     zero = y(0);
+  const everyLabel = labelEvery(step, LABEL_STEP),
+    everyValue = config.showValues ? labelEvery(step, widestText(available.map((p) => format(p.value))) + 6) : 1;
   return (
     <svg
       width={width}
@@ -361,7 +367,7 @@ export function ChartGraphic({
           />
           {p.value !== null &&
             (config.kind === "line" ? (
-              <circle cx={x(i)} cy={y(p.value)} r="6" fill={colors[0]} />
+              <circle cx={x(i)} cy={y(p.value)} r={dotSize(step, 6)} fill={colors[0]} />
             ) : (
               <rect
                 x={x(i) - Math.min(44, step * 0.6) / 2}
@@ -372,7 +378,7 @@ export function ChartGraphic({
                 fill={colors[i % colors.length]}
               />
             ))}
-          {config.showValues && (
+          {config.showValues && i % everyValue === 0 && (
             <text
               x={x(i)}
               y={y(p.value ?? 0) + ((p.value ?? 0) < 0 ? 17 : -10)}
@@ -381,12 +387,11 @@ export function ChartGraphic({
               {format(p.value)}
             </text>
           )}
-          <text
-            transform={`translate(${x(i)},288) rotate(30)`}
-            textAnchor="start"
-          >
-            {slanted(p.label, width - x(i) - 4)}
-          </text>
+          {labelShown(i, everyLabel, p.label, width - x(i) - 4) && (
+            <text transform={`translate(${x(i)},288) rotate(30)`} textAnchor="start">
+              {slanted(p.label, width - x(i) - 4)}
+            </text>
+          )}
         </g>
       ))}
     </svg>
@@ -528,9 +533,9 @@ function SeriesGraphic({
     stacked || config.kind === "line"
       ? 85
       : Math.max(85, series.length * 18 + 20);
-  const width = columnWidth(room, available.length, step),
+  const left = axisRoom(ticks, config.valueAxisLabel),
+    width = columnWidth(room, available.length, step, config.kind === "line" ? 0 : stacked ? 8 : series.length * 5 + 3, left),
     height = 365,
-    left = axisRoom(ticks, config.valueAxisLabel),
     plot = 235,
     bottom = 265;
   const y = (v: number) => bottom - scale(v) * plot,
@@ -538,6 +543,8 @@ function SeriesGraphic({
   const svgWidth = width;
   const x = (i: number) => left + slot * (i + 0.5),
     zero = y(0);
+  const everyLabel = labelEvery(slot, LABEL_STEP),
+    everyValue = config.showValues ? labelEvery(slot, widestText(available.map((p) => format(p.value))) + 6) : 1;
   return (
     <svg
       width={width}
@@ -609,7 +616,9 @@ function SeriesGraphic({
               v === null ? null : config.kind === "line" ? (
                 <g key={s.key} {...interaction(p, s)}>
                   <title>{label(p, s)}</title>
-                  <circle cx={x(i)} cy={y(v)} r="5" fill={color(si)} />
+                  <circle cx={x(i)} cy={y(v)} r={dotSize(slot, 5)} fill={color(si)} />
+                  {/* Small dots stay easy to hit. */}
+                  <circle cx={x(i)} cy={y(v)} r="6" fill="transparent" />
                 </g>
               ) : (
                 <g key={s.key} {...interaction(p, s)}>
@@ -617,7 +626,7 @@ function SeriesGraphic({
                   <rect
                     x={stacked ? start : start + si * width}
                     y={Math.min(y(from), y(to))}
-                    width={Math.max(2, width - (stacked ? 0 : 2))}
+                    width={Math.max(2, width - (stacked ? 0 : Math.min(2, width / 4)))}
                     height={Math.max(1, Math.abs(y(to) - y(from)))}
                     rx="2"
                     fill={color(si)}
@@ -625,17 +634,16 @@ function SeriesGraphic({
                 </g>
               ),
             )}
-            {config.showValues && stacked && (
+            {config.showValues && stacked && i % everyValue === 0 && (
               <text x={x(i)} y={y(p.value ?? 0) - 8} textAnchor="middle">
                 {format(p.value)}
               </text>
             )}
-            <text
-              transform={`translate(${x(i)},288) rotate(30)`}
-              textAnchor="start"
-            >
-              {slanted(p.label, svgWidth - x(i) - 4)}
-            </text>
+            {labelShown(i, everyLabel, p.label, svgWidth - x(i) - 4) && (
+              <text transform={`translate(${x(i)},288) rotate(30)`} textAnchor="start">
+                {slanted(p.label, svgWidth - x(i) - 4)}
+              </text>
+            )}
           </g>
         );
       })}
@@ -1056,6 +1064,7 @@ export default function DatabaseChart({
   related,
   members,
   editable,
+  valuesFolded = false,
   onSave,
   onOpenRow,
 }: {
@@ -1066,6 +1075,8 @@ export default function DatabaseChart({
   related: Record<string, Row[]>;
   members: User[];
   editable: boolean;
+  // The value table starts folded (a dashboard's tile, #1814).
+  valuesFolded?: boolean;
   onSave: (c: ChartConfig, version: number) => Promise<unknown>;
   onOpenRow: (id: string) => void;
 }) {
@@ -1074,6 +1085,7 @@ export default function DatabaseChart({
     [selected, setSelected] = useState<string | null>(null),
     [tablePage, setTablePage] = useState(0),
     [entryPage, setEntryPage] = useState(0),
+    [valuesOpen, setValuesOpen] = useState(!valuesFolded),
     [room, setRoom] = useState<number>();
   // The chart's box, measured: a phone's chart fits its width (#346).
   const [box, setBox] = useState<HTMLDivElement | null>(null);
@@ -1227,74 +1239,77 @@ export default function DatabaseChart({
               {t("Donutdiagramme zeigen keine Datenreihen; die Wertetabelle enthält die Aufschlüsselung.", "Donut charts show no series; the value table contains the breakdown.")}
             </p>
           )}
-          <p className="chart-note muted">
-            {t("Datenpunkt oder Gruppe auswählen, um Einträge zu öffnen. Mehrfachzuordnungen zählen in jeder Gruppe. Leere oder nicht numerische Messwerte werden ausgelassen; „–“ bedeutet kein berechenbarer Wert.", "Select a data point or group to open its records. Records in several groups count in each. Empty or non-numeric measures are left out; “–” means no computable value.")}
-          </p>
-          <div className="chart-table-scroll">
-            <table className="chart-data">
-              <caption>{t("Wertetabelle ·", "Value table ·")}{" "}{title}</caption>
-              <thead>
-                <tr>
-                  <th>{flow ? t("Fluss", "Flow") : t("Gruppe", "Group")}</th>
-                  {series.map((x) => (
-                    <th key={x.key}>{x.label}</th>
-                  ))}
-                  {!measured && <th>{series.length ? t("Gesamt", "Total") : t("Wert", "Value")}</th>}
-                  <th>{t("Einträge", "Records")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.slice(page * 50, page * 50 + 50).map((p, i) => (
-                  <tr key={p.key}>
-                    <td>
-                      <button onClick={() => select(p.key)}>
-                        <span
-                          className="chart-swatch"
-                          style={{
-                            background: colors[(page * 50 + i) % colors.length],
-                          }}
-                        />
-                        {p.label}
-                      </button>
-                    </td>
+          <details className="chart-values" open={valuesOpen} onToggle={(e) => setValuesOpen(e.currentTarget.open)}>
+            <summary>{valuesOpen ? t("Werte ausblenden", "Hide values") : t("Werte anzeigen", "Show values")}</summary>
+            <p className="chart-note muted">
+              {t("Datenpunkt oder Gruppe auswählen, um Einträge zu öffnen. Mehrfachzuordnungen zählen in jeder Gruppe. Leere oder nicht numerische Messwerte werden ausgelassen; „–“ bedeutet kein berechenbarer Wert.", "Select a data point or group to open its records. Records in several groups count in each. Empty or non-numeric measures are left out; “–” means no computable value.")}
+            </p>
+            <div className="chart-table-scroll">
+              <table className="chart-data">
+                <caption>{t("Wertetabelle ·", "Value table ·")}{" "}{title}</caption>
+                <thead>
+                  <tr>
+                    <th>{flow ? t("Fluss", "Flow") : t("Gruppe", "Group")}</th>
                     {series.map((x) => (
-                      <td key={x.key}>
-                        <button
-                          aria-label={t(`${p.label} · ${x.label}: Einträge anzeigen`, `${p.label} · ${x.label}: show records`)}
-                          onClick={() => select(p.key + SEP + x.key)}
-                        >
-                          {format(values.get(p.key)?.get(x.key)?.value ?? null)}
+                      <th key={x.key}>{x.label}</th>
+                    ))}
+                    {!measured && <th>{series.length ? t("Gesamt", "Total") : t("Wert", "Value")}</th>}
+                    <th>{t("Einträge", "Records")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {points.slice(page * 50, page * 50 + 50).map((p, i) => (
+                    <tr key={p.key}>
+                      <td>
+                        <button onClick={() => select(p.key)}>
+                          <span
+                            className="chart-swatch"
+                            style={{
+                              background: colors[(page * 50 + i) % colors.length],
+                            }}
+                          />
+                          {p.label}
                         </button>
                       </td>
-                    ))}
-                    {!measured && <td>{format(p.value)}</td>}
-                    <td>{p.rows.length}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {points.length > 50 && (
-            <div className="chart-pagination">
-              <button
-                className="button compact"
-                disabled={!page}
-                onClick={() => setTablePage(page - 1)}
-              >
-                {t("Vorherige Gruppen", "Previous groups")}
-              </button>
-              <span>
-                {page + 1} / {Math.ceil(points.length / 50)}
-              </span>
-              <button
-                className="button compact"
-                disabled={(page + 1) * 50 >= points.length}
-                onClick={() => setTablePage(page + 1)}
-              >
-                {t("Weitere Gruppen", "More groups")}
-              </button>
+                      {series.map((x) => (
+                        <td key={x.key}>
+                          <button
+                            aria-label={t(`${p.label} · ${x.label}: Einträge anzeigen`, `${p.label} · ${x.label}: show records`)}
+                            onClick={() => select(p.key + SEP + x.key)}
+                          >
+                            {format(values.get(p.key)?.get(x.key)?.value ?? null)}
+                          </button>
+                        </td>
+                      ))}
+                      {!measured && <td>{format(p.value)}</td>}
+                      <td>{p.rows.length}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
+            {points.length > 50 && (
+              <div className="chart-pagination">
+                <button
+                  className="button compact"
+                  disabled={!page}
+                  onClick={() => setTablePage(page - 1)}
+                >
+                  {t("Vorherige Gruppen", "Previous groups")}
+                </button>
+                <span>
+                  {page + 1} / {Math.ceil(points.length / 50)}
+                </span>
+                <button
+                  className="button compact"
+                  disabled={(page + 1) * 50 >= points.length}
+                  onClick={() => setTablePage(page + 1)}
+                >
+                  {t("Weitere Gruppen", "More groups")}
+                </button>
+              </div>
+            )}
+          </details>
         </>
       )}
       {settings && editable && (

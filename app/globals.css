@@ -12619,6 +12619,13 @@ tr.order-drop-after > td {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+.chart-values > summary {
+  width: fit-content;
+  margin-top: var(--space-3);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
 .chart-note {
   font-size: var(--text-sm);
   line-height: 1.6;
@@ -12657,6 +12664,10 @@ tr.order-drop-after > td {
   overflow-wrap: anywhere;
   color: var(--text);
   padding: 4px 0;
+}
+.chart-data td:not(:first-child) button {
+  justify-content: flex-end;
+  text-align: right;
 }
 .chart-data button:hover {
   color: var(--blue);

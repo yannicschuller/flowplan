@@ -4622,7 +4622,7 @@
     "Kachel Was du wählst",
     "Datenbankansicht Die Datenbank und eine ihrer Ansichten (ohne Formulare; leer heißt die erste Ansicht) und ob Einträge hier bearbeitbar sind. Die Ansicht behält ihre eigenen Filter, Sortierung und Darstellung.",
     "Kennzahl Die Datenbank, die Ansicht, deren Filter zählen (oder Alle Einträge), den Wert – Anzahl Einträge, Summe, Mittelwert, Minimum oder Maximum – mit der Zahl-Eigenschaft, aus der er berechnet wird, und ein optionales Ziel.",
-    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende. Außer beim Donut vergleicht das Diagramm auch mehrere Reihen, mit Legende: Weitere Werte stellt bis zu vier Zahl-Eigenschaften mit eigener Berechnung daneben (etwa Einnahmen und Ausgaben als zwei Linien), Datenreihen teilt jede Gruppe nach einer Eigenschaft auf. {since=0.17.0}",
+    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende. Außer beim Donut vergleicht das Diagramm auch mehrere Reihen, mit Legende: Weitere Werte stellt bis zu vier Zahl-Eigenschaften mit eigener Berechnung daneben (etwa Einnahmen und Ausgaben als zwei Linien), Datenreihen teilt jede Gruppe nach einer Eigenschaft auf. Darunter öffnet Werte anzeigen die Tabelle mit den Zahlen. {since=0.17.0}",
     "Journal-Serie Das Journal. Ein Tag zählt, sobald darin etwas geschrieben oder erfasst ist.",
     "Zuletzt geändert Die Anzahl Seiten (1 bis 20, sechs von sich aus). Das Dashboard selbst und Seiten, die du nicht lesen darfst, fehlen.",
     "Text Den Text (Markdown).",
@@ -20908,9 +20908,10 @@
    "anchor": "diagramm",
    "paragraphs": [
     "Diagramm konfigurieren (nur mit Bearbeitungsrechten) wählt Säulen, Balken, Linie oder Donut, die Gruppierung und die Berechnung – Anzahl, Summe, Mittelwert, Minimum, Maximum. Datumswerte lassen sich nach Tag, Woche, Monat oder Jahr zusammenfassen. Ein Klick auf einen Datenpunkt zeigt die zugehörigen Einträge; Auswertung als CSV exportiert alle Werte – auch für Leser, mit den Einträgen, die sie lesen dürfen.",
+    "Säulen und Linien passen sich der Breite an, notfalls mit weniger Beschriftungen. {since=0.17.0}",
     "– Datenreihen teilen jede Gruppe nach einer weiteren Eigenschaft auf, nebeneinander oder gestapelt.",
     "– Weitere Werte stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert, etwa „Summe von Kosten“ neben „Summe von Umsatz“ je Monat. Jeder Wert wird eine eigene Reihe mit Legende; beides zusammen – Datenreihen und weitere Werte – geht nicht.",
-    "Sankey-Diagramm (Flüsse) ist eine weitere Diagrammart: Jeder Eintrag fließt vom Wert seiner Quelle zum Wert seines Ziels – zwei Eigenschaften, etwa Von und Nach – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit Einheit wie €. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument gibt es Flussdiagramme auch, siehe Flussdiagramme."
+    "Sankey-Diagramm (Flüsse) lässt jeden Eintrag vom Wert seiner Quelle zum Wert seines Ziels fließen – zwei Eigenschaften, etwa Von und Nach – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit Einheit wie €. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument: Flussdiagramme."
    ]
   },
   {
@@ -27098,7 +27099,7 @@
     "Tile What you choose",
     "Database view The Database and one of its Views (forms are left out; empty means the first view), and whether Records editable here. The view keeps its own filters, sorting and layout.",
     "Metric The database, the view whose filters count (or All records), the Value – number of records, sum, average, minimum or maximum – with the Number property it is calculated from, and an optional Target.",
-    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend. Except as a donut, the chart also compares several series, with a legend: More values puts up to four number properties with their own calculation next to it (such as income and expenses as two lines), Series splits every group by a property. {since=0.17.0}",
+    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend. Except as a donut, the chart also compares several series, with a legend: More values puts up to four number properties with their own calculation next to it (such as income and expenses as two lines), Series splits every group by a property. Below it, Show values opens the table with the numbers. {since=0.17.0}",
     "Journal streak The Journal. A day counts once something is written or tracked in it.",
     "Recently changed The Number of pages (1 to 20, six by default). The dashboard itself and pages you may not read are left out.",
     "Text The Text (Markdown).",
@@ -43381,9 +43382,10 @@
    "anchor": "chart",
    "paragraphs": [
     "Configure chart (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; Results as CSV exports the values you may read.",
+    "Columns and lines adapt to the width, if need be with fewer labels. {since=0.17.0}",
     "– Series split every group by another property, side by side or stacked.",
     "– More values put up to four additional calculations next to the main value, such as \"sum of costs\" next to \"sum of revenue\" per month. Every value becomes a series of its own with a legend; series and more values cannot be combined.",
-    "Sankey diagram (flows) is one more chart type: every record flows from the value of its source to the value of its target – two properties such as From and To – with one per record (count) or the sum of a number property as the amount; optionally with a unit such as €. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. Flow diagrams also exist as a block in documents, see flow diagrams."
+    "Sankey diagram (flows) lets every record flow from the value of its source to the value of its target – two properties such as From and To – with one per record (count) or the sum of a number property as the amount; optionally with a unit such as €. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. As a block in documents: flow diagrams."
    ]
   },
   {
