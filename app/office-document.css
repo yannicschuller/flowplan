@@ -223,13 +223,16 @@
   background: var(--doc-desk);
 }
 .office-doc-host {
-  --sd-layout-page-shadow: var(--shadow-sm, none);
+  --sd-layout-page-shadow: none;
   position: relative;
   min-height: 100%;
   padding: var(--space-6) 0;
 }
 .office-doc-view :is(.superdoc__layers, .presentation-editor__viewport) {
   margin: 0 auto;
+}
+.office-doc-view .superdoc__layers {
+  width: 100%;
 }
 /* The library's own buttons and window for comments: document/review.tsx. */
 .office-doc-view :is(.superdoc__tools, .superdoc__compact-comment-popover) {

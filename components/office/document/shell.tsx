@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { Minus, Plus } from "@phosphor-icons/react";
 import type { SuperDocUIState } from "superdoc/ui";
 import { useT } from "../../i18n";
+import { caretLine, caretScroll, coveredBelow, visibleBand } from "@/lib/keyboard-caret";
 import { useMedia } from "../../use-media";
 import { IconButton } from "../../ui-kit";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
@@ -56,6 +57,30 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
       stops.forEach((stop) => stop());
     };
   }, [view]);
+
+  // An on-screen keyboard: the pages end above it (iOS only makes the visible
+  // part smaller, not the layout), and the line being written stays in view.
+  useEffect(() => {
+    const el = stage.current,
+      port = window.visualViewport;
+    if (!view || !el || !port || readOnly) return;
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const covered = port.scale > 1.01 ? 0 : coveredBelow(el.parentElement!.getBoundingClientRect().bottom, port);
+        el.style.setProperty("margin-bottom", covered ? `${covered}px` : "0");
+        const caret = view.element.querySelector(".presentation-editor__selection-caret")?.getBoundingClientRect();
+        const line = caret && caretLine(caret);
+        if (line && inText(document.activeElement)) el.scrollBy(0, caretScroll(line, visibleBand(el.getBoundingClientRect(), port)));
+      });
+    };
+    port.addEventListener("resize", fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      port.removeEventListener("resize", fit);
+    };
+  }, [view, readOnly]);
 
   // A command of the toolbar: the person's own change, and the caret goes on
   // where it was.

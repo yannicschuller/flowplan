@@ -18,6 +18,7 @@ import { contrast } from "../lib/workspace-theme";
 const RUNTIME: [string, string[], string][] = [
   ["components/office/sheet/toolbar.tsx", ["--sheet-swatch"], "a colour of the spreadsheet's cells and tabs, from the file"],
   ["components/office/sheet/overlay.tsx", ["--peer"], "the colour of somebody else in an office file"],
+  ["components/office/document/toolbar.tsx", ["--picked"], "the text or highlight colour at the caret, from the file"],
   ["components/rich-text-editor.tsx", ["--bar-shift"], "the format bar moved sideways to stay inside the window"],
   ["components/scheduling/scheduling-grid.tsx", ["--sg-hour"], "the width of an hour in the scheduling grid, from the visible width"],
   ["components/document-preview.tsx", ["--preview-room"], "the room above a document's text as its editor last had it"],
