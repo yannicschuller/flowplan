@@ -100,3 +100,73 @@ test("a presentation: made in a folder, written by two people, presented", async
   expect(outside).toEqual([]);
   await command({ action: "page.delete", pageId: id });
 });
+
+// A presentation of its own, open in the editor.
+async function made(page: Page, name: string) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `${name} ${Date.now()}` });
+  const file = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "slides", name } });
+  expect(file.ok(), await file.text()).toBe(true);
+  await page.goto(`/#office/${(await file.json()).id}`);
+  await ready(page);
+  return () => command({ action: "page.delete", pageId: id });
+}
+async function twoSlides(tab: Page) {
+  await write(tab, title(tab), "Erste Folie");
+  await tab.getByLabel("Notizen zu dieser Folie").fill("Alle begrüßen");
+  await tab.getByRole("button", { name: "Neue Folie" }).click();
+  await tab.getByRole("menuitem", { name: "Titel und Inhalt" }).click();
+  await write(tab, title(tab), "Zweite Folie");
+  await tab.locator(".os-slide-button").first().click();
+  await expect(room(tab)).toContainText("Erste Folie");
+}
+
+test("presenting with the notes: a second window on a computer, below the slide on a phone", async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  const tidy = await made(page, "Referentenansicht");
+  await twoSlides(page);
+  const show = page.locator(".os-present"),
+    count = show.locator(".os-present-bar > span");
+  const beside = page.getByRole("button", { name: "Mit Referentenansicht präsentieren" });
+  if (isMobile) {
+    await expect(beside).toHaveCount(0);
+    await page.getByRole("button", { name: "Präsentieren" }).click();
+    await expect(show).not.toContainText("Alle begrüßen");
+    await show.getByRole("button", { name: "Notizen" }).click();
+    await expect(show.getByRole("region", { name: "Notizen" })).toContainText("Alle begrüßen");
+    await show.getByRole("button", { name: "Präsentation beenden" }).click();
+    return void (await tidy());
+  }
+  const [view] = await Promise.all([page.context().waitForEvent("page"), beside.click()]);
+  await expect(view.getByRole("region", { name: "Aktuelle Folie" })).toContainText("Erste Folie", { timeout: 20_000 });
+  await expect(view.getByRole("region", { name: "Nächste Folie" })).toContainText("Zweite Folie");
+  await expect(view.getByRole("region", { name: "Notizen" })).toContainText("Alle begrüßen");
+  await expect(show).not.toContainText("Alle begrüßen");
+  // Both ways.
+  await view.getByRole("button", { name: "Weiter" }).click();
+  await expect(count).toHaveText("2 / 2");
+  await page.keyboard.press("ArrowLeft");
+  await expect(view.getByText("Folie 1 von 2")).toBeVisible();
+  await view.getByRole("button", { name: "Zeit zurücksetzen" }).click();
+  await expect(view.getByRole("timer")).toHaveText(/^00:0\d$/);
+  await Promise.all([view.waitForEvent("close"), view.getByRole("button", { name: "Beenden" }).click()]);
+  await expect(show).toHaveCount(0);
+
+  // No second window: it says so, and the presentation runs.
+  await page.evaluate(() => void (window.open = () => null));
+  await beside.click();
+  await expect(show.getByRole("alert")).toContainText("Erlaube Pop-ups", { timeout: 10_000 });
+  await show.getByRole("button", { name: "Ohne weitermachen" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(count).toHaveText("2 / 2");
+  await page.keyboard.press("Escape");
+  await expect(show).toHaveCount(0);
+  await tidy();
+});

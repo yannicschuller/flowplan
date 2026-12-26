@@ -1,24 +1,35 @@
 "use client";
 // The slides over the whole screen: arrow keys, a click or a tap goes on, a
-// swipe turns the page, Escape ends it. Notes stay out of sight.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// swipe turns the page, Escape ends it. The notes are in the presenter's
+// window (presenter-link.ts), or below the slide where there can be no second
+// window, once somebody asks for them.
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CaretLeft, CaretRight, X } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight, CornersOut, Notepad, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { enterFullscreen, fullscreenElement, leaveFullscreen } from "@/lib/fullscreen";
 import type { Deck } from "./model";
 import { slideText } from "./model";
-import { type Frame, SlideView, css } from "./view";
+import { type Ask, type Face, type Shown, picturesOf, usePresenterLink } from "./presenter-link";
+import { type Frame, Pictures, SlideView, css } from "./view";
 
-export default function Present({ deck, start, frame, onClose }: { deck: Deck; start: string; frame: Omit<Frame, "number">; onClose: (slide: string) => void }) {
+// `presenter`: started together with the presenter's window. `second`:
+// whether this device can have a second window at all.
+export type Presenting = { presenter: { id: string; opened: boolean } | null };
+
+export default function Present({ deck, start, frame, fonts, presenter, second, onClose }: Presenting & { deck: Deck; start: string; frame: Omit<Frame, "number">; fonts: Face[]; second: boolean; onClose: (slide: string) => void }) {
   const t = useT();
-  const stage = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null),
+    view = useRef<HTMLDivElement>(null);
   const shown = deck.slides.filter((s) => !s.hidden || s.id === start),
     [id, setId] = useState(start);
   const at = Math.max(0, shown.findIndex((s) => s.id === id)),
     [ended, setEnded] = useState(false),
     [size, setSize] = useState({ w: 0, h: 0 }),
-    [quiet, setQuiet] = useState(false);
+    [quiet, setQuiet] = useState(false),
+    [full, setFull] = useState(false),
+    [spoken, setSpoken] = useState(false),
+    [startedAt, setStartedAt] = useState(() => Date.now());
   const slide = shown[at],
     number = deck.slides.indexOf(slide) + 1;
   const own = useMemo((): Frame => ({ ...frame, mode: "view", number }), [frame, number]);
@@ -34,35 +45,64 @@ export default function Present({ deck, start, frame, onClose }: { deck: Deck; s
     },
     [at, ended, onClose, shown, slide],
   );
-  const now = useRef({ go, close: () => onClose(slide.id), shown });
+  const jump = (to: number) => {
+    setEnded(false);
+    setId(shown[to].id);
+  };
+  // ---- The presenter's window ----
+  const picture = useContext(Pictures);
+  const state = useMemo((): Shown => {
+    const page = (s: (typeof shown)[number] | undefined) => (s ? { slide: s, layout: deck.layouts.find((l) => l.id === s.layout), number: deck.slides.indexOf(s) + 1 } : null);
+    const pages = [page(slide)!, page(shown[at + 1])] as const;
+    return { deck: { w: deck.w, h: deck.h }, pt: frame.pt, at, count: shown.length, now: pages[0], next: pages[1], ended, full, startedAt, pictures: picturesOf([...pages], picture) };
+    // The slides that are shown follow from the deck.
+  }, [deck, slide, at, ended, full, startedAt, frame.pt, picture]);
+  const link = usePresenterLink(presenter, state, fonts, (ask: Ask) => {
+    if (ask === "next") go(1);
+    else if (ask === "back") go(-1);
+    else if (ask === "first" || ask === "last") jump(ask === "first" ? 0 : shown.length - 1);
+    else if (ask === "reset") setStartedAt(Date.now());
+    else onClose(slide.id);
+  });
+  const beside = link.state === "open" || link.state === "opening";
+  const now = useRef({ go, close: () => onClose(slide.id), jump, last: shown.length - 1, beside });
   useLayoutEffect(() => {
-    now.current = { go, close: () => onClose(slide.id), shown };
+    now.current = { go, close: () => onClose(slide.id), jump, last: shown.length - 1, beside };
   });
   useEffect(() => {
     const el = stage.current!,
       before = document.activeElement as HTMLElement | null;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const area = view.current!;
+    const measure = () => setSize({ w: area.clientWidth, h: area.clientHeight });
     measure();
     const watch = new ResizeObserver(measure);
-    watch.observe(el);
+    watch.observe(area);
     el.focus();
-    enterFullscreen(el);
+    // With the presenter's window this one first goes to the other screen.
+    if (!presenter) enterFullscreen(el);
     let was = false;
-    // Escape in full screen only ends that; the presentation ends with it.
+    // Escape in full screen only ends that; the presentation ends with it,
+    // unless the presenter's window is there: opening it takes the full
+    // screen away.
     const screen = () => {
-      if (fullscreenElement()) was = true;
-      else if (was) now.current.close();
+      const is = !!fullscreenElement();
+      setFull(is);
+      if (!is && was && !now.current.beside) now.current.close();
+      was = is;
     };
     const key = (event: KeyboardEvent) => {
-      const { go, close, shown } = now.current;
+      const { go, close, jump, last } = now.current;
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) {
         if (event.key === "Enter" || event.key === " ") if ((event.target as HTMLElement).closest?.("button")) return;
         go(1);
       } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(event.key)) go(-1);
       else if (event.key === "Home" || event.key === "End") {
-        setEnded(false);
-        setId(shown[event.key === "Home" ? 0 : shown.length - 1].id);
+        jump(event.key === "Home" ? 0 : last);
       } else if (event.key === "Escape") close();
+      else if (event.key.toLowerCase() === "f" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        if (fullscreenElement()) leaveFullscreen();
+        else enterFullscreen(el);
+      }
       else if (event.key !== "Tab") return;
       else {
         // The focus stays here.
@@ -96,6 +136,9 @@ export default function Present({ deck, start, frame, onClose }: { deck: Deck; s
   }, [stir]);
   const press = useRef<{ x: number; y: number } | null>(null);
   const scale = Math.min(size.w / deck.w, size.h / deck.h) || 0.01;
+  const notes = slide.notes.trim(),
+    noted = !second && shown.some((s) => s.notes.trim());
+  const bigger = !full && second && typeof document !== "undefined" && !!document.fullscreenEnabled;
   return createPortal(
     <div
       ref={stage}
@@ -113,20 +156,38 @@ export default function Present({ deck, start, frame, onClose }: { deck: Deck; s
       onPointerUp={(event) => {
         const from = press.current;
         press.current = null;
-        if (!from || event.button || (event.target as HTMLElement).closest("button")) return;
+        if (!from || event.button || (event.target as HTMLElement).closest("button, .os-spoken, .os-told")) return;
         const dx = event.clientX - from.x,
           dy = event.clientY - from.y;
         if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
         else if (Math.hypot(dx, dy) < 12) go(1);
       }}
     >
-      {ended ? (
-        <p className="os-end">{t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.")}</p>
-      ) : (
-        <div className="os-screen" aria-hidden ref={css({ width: deck.w * scale, height: deck.h * scale })}>
-          <div className="os-scaled" ref={css({ transform: `scale(${scale})` })}>
-            <SlideView slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout)} frame={own} />
+      <div className="os-view" ref={view}>
+        {ended ? (
+          <p className="os-end">{t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.")}</p>
+        ) : (
+          <div className="os-screen" aria-hidden ref={css({ width: deck.w * scale, height: deck.h * scale })}>
+            <div className="os-scaled" ref={css({ transform: `scale(${scale})` })}>
+              <SlideView slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout)} frame={own} />
+            </div>
           </div>
+        )}
+      </div>
+      {spoken && noted && !ended && (
+        <section className="os-spoken" aria-label={t("Notizen", "Speaker notes")} tabIndex={0}>
+          <p data-empty={!notes || undefined}>{notes || t("Zu dieser Folie gibt es keine Notizen.", "This slide has no speaker notes.")}</p>
+        </section>
+      )}
+      {link.state === "refused" && (
+        <div className="os-told" role="alert">
+          <p>{t("Der Browser hat das zweite Fenster nicht geöffnet. Erlaube Pop-ups für diese Seite und versuch es noch einmal. Die Präsentation läuft weiter.", "The browser did not open the second window. Allow pop-ups for this site and try again. The presentation goes on.")}</p>
+          <button type="button" onClick={link.open}>
+            {t("Noch einmal", "Try again")}
+          </button>
+          <button type="button" onClick={link.dismiss}>
+            {t("Ohne weitermachen", "Go on without it")}
+          </button>
         </div>
       )}
       <p className="sr-only" aria-live="polite">
@@ -142,6 +203,21 @@ export default function Present({ deck, start, frame, onClose }: { deck: Deck; s
         <button type="button" onClick={() => go(1)} aria-label={t("Nächste Folie", "Next slide")} title={t("Nächste Folie", "Next slide")}>
           <CaretRight size={20} aria-hidden />
         </button>
+        {second && link.state !== "open" && (
+          <button type="button" onClick={link.open} aria-label={t("Referentenansicht", "Presenter view")} title={t("Referentenansicht in einem zweiten Fenster", "Presenter view in a second window")}>
+            <Notepad size={20} aria-hidden />
+          </button>
+        )}
+        {noted && (
+          <button type="button" onClick={() => setSpoken(!spoken)} aria-pressed={spoken} aria-label={t("Notizen", "Speaker notes")} title={t("Notizen", "Speaker notes")}>
+            <Notepad size={20} weight={spoken ? "fill" : "regular"} aria-hidden />
+          </button>
+        )}
+        {bigger && (
+          <button type="button" onClick={() => enterFullscreen(stage.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild (F)", "Full screen (F)")}>
+            <CornersOut size={20} aria-hidden />
+          </button>
+        )}
         <button type="button" onClick={() => onClose(slide.id)} aria-label={t("Präsentation beenden", "End the presentation")} title={t("Präsentation beenden", "End the presentation")}>
           <X size={20} aria-hidden />
         </button>

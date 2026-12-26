@@ -25,6 +25,7 @@ import {
   ListBullets,
   ListNumbers,
   Minus,
+  Notepad,
   PaintBucket,
   PaintRoller,
   PencilSimpleLine,
@@ -164,7 +165,7 @@ export type Insert = {
   line: (kind: "line" | "arrow" | "both") => void;
   table: (rows: number, cols: number) => void;
 };
-export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, onZoom, onPresent, readOnly, back }: { insert: Insert; layouts: Layout[]; frame: Omit<Frame, "number">; undo: (() => void) | null; redo: (() => void) | null; zoom: number | "fit"; percent: number; onZoom: (zoom: number | "fit") => void; onPresent: () => void; readOnly: boolean; back: () => void }) {
+export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, onZoom, onPresent, onPresenter, readOnly, back }: { insert: Insert; layouts: Layout[]; frame: Omit<Frame, "number">; undo: (() => void) | null; redo: (() => void) | null; zoom: number | "fit"; percent: number; onZoom: (zoom: number | "fit") => void; onPresent: () => void; onPresenter: (() => void) | null; readOnly: boolean; back: () => void }) {
   const t = useT();
   const nameOf = useLayoutName();
   const preview = useMemo(() => ({ ...frame, mode: "edit" as const }), [frame]);
@@ -266,6 +267,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
         <Button variant="primary" icon={<Play weight="fill" />} onClick={onPresent} className="os-present-button" title={t("Präsentieren", "Present")} aria-label={t("Präsentieren", "Present")}>
           {t("Präsentieren", "Present")}
         </Button>
+        {onPresenter && <IconButton label={t("Mit Referentenansicht präsentieren", "Present with presenter view")} icon={<Notepad />} onClick={onPresenter} />}
       </div>
     </div>
   );
