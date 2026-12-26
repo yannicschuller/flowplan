@@ -50,6 +50,10 @@ test("a workbook is made, written, saved and shared with a second person", async
   await write(page, "A2", "2,5");
   await write(page, "A3", "=SUMME(A1:A2)");
   await reads(page, "A3", "=SUMME(A1:A2)");
+  // One place per row to change its height (sheet/handles.ts).
+  const places = await page.locator(".sheet-grid .row-resize-handle").evaluateAll((all) => all.map((el) => (el as HTMLElement).style.top));
+  expect(places.length).toBeGreaterThan(8);
+  expect(new Set(places).size).toBe(places.length);
   await saved(page);
   await page.reload();
   await ready(page);

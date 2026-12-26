@@ -24,6 +24,7 @@ import { Overlay } from "./sheet/overlay";
 import type { Loss, Unseen } from "./sheet/read";
 import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
+import { gatherHandles } from "./sheet/handles";
 import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
@@ -162,6 +163,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     view.redraw = () => {
       const root = host.querySelector(".ic-workbook-container");
       if (!root || view.still) return;
+      gatherHandles(host);
       view.still = true;
       root.dispatchEvent(new window.KeyboardEvent("keydown", { key: "PageUp", bubbles: true, cancelable: true }));
       view.still = false;
