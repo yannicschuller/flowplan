@@ -34,7 +34,7 @@ import { aiUsable } from "@/lib/ai/client";
 import { moduleShownIn, PAGE_KIND_MODULE } from "@/lib/feature-modules";
 import { useFeatureModules, useHiddenModules } from "@/lib/feature-modules-client";
 import { settingsHash } from "@/lib/settings-sections";
-import type { OfficeKind } from "@/lib/office-edit";
+import type { OfficeKind, OfficeStart } from "@/lib/office-edit";
 import type { TemplatePropertyField } from "@/lib/page-properties";
 import type { Bootstrap, Field, PageKind, User } from "@/lib/types";
 import { CellInput } from "./cell-input";
@@ -85,6 +85,9 @@ export function NewPageDialog({
   officeKinds = [],
   office = null,
   onOffice,
+  officeStarts = [],
+  officeStart = null,
+  onOfficeStart,
   onNotebookPdf,
   onUploadFiles,
   spaceId,
@@ -125,6 +128,10 @@ export function NewPageDialog({
   officeKinds?: OfficeKind[];
   office?: OfficeKind | null;
   onOffice?: (kind: OfficeKind) => void;
+  // What the chosen kind can start with, the empty file (null) first.
+  officeStarts?: { id: OfficeStart | null; name: string }[];
+  officeStart?: OfficeStart | null;
+  onOfficeStart?: (start: OfficeStart | null) => void;
   onNotebookPdf: (file: File | null) => void;
   // "Datei hochladen …" (#569): every file a page of its own in the chosen
   // space (below the page the dialog was opened for) – with the kind
@@ -305,6 +312,23 @@ export function NewPageDialog({
               {t("Weitere Funktionen …", "More features …")}
             </a>
           </p>
+        )}
+        {office && officeStarts.length > 0 && (
+          <div className="np-options">
+            <div className="np-row np-start">
+              <span className="np-row-label" aria-hidden="true">
+                {t("Beginnen mit", "Start with")}
+              </span>
+              <div className="segmented np-segmented" role="radiogroup" aria-label={t("Beginnen mit", "Start with")}>
+                {officeStarts.map((start) => (
+                  <label key={start.id ?? "blank"} data-active={officeStart === start.id}>
+                    <input type="radio" name="np-office-start" checked={officeStart === start.id} onChange={() => onOfficeStart?.(start.id)} />
+                    {start.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
         {chosen === "template" && templateValues && templateValues.fields.length > 0 && <TemplatePropertyValues {...templateValues} />}
         {database && (

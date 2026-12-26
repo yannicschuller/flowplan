@@ -1,10 +1,15 @@
 // Presenting and transitions of the presentation editor, and what new office
 // files start with, without a page.
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { deck as filled } from "./helpers/office-deck";
 import { writePptx } from "../components/office/slides/export";
 import { openPptx } from "../components/office/slides/import";
+import init, { Model } from "@ironcalc/wasm";
+import { openFile } from "../components/office/sheet/file";
+import { startedOfficeFile } from "../lib/office-start";
+import { OFFICE_START_IDS, OFFICE_STARTS } from "../lib/office-edit";
 import { DeckStore, type Deck, type Layout, type Slide } from "../components/office/slides/model";
 import { played, readTransition, transitionOf } from "../components/office/slides/transition";
 import { parseXml } from "../components/office/slides/xml";
@@ -74,4 +79,39 @@ test("one transition for all slides is taken back in one step", async () => {
   assert.deepEqual(store.view.slides.map((s) => s.tr?.k), ["fade", "fade", "fade"]);
   store.undo();
   assert.deepEqual(store.view.slides.map((s) => s.tr), deck.slides.map((s) => s.tr));
+});
+
+const DAY = new Date("2027-02-10T00:00:00Z");
+test("the files to start from open without a formula whose value is wrong", async () => {
+  await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
+  for (const german of [true, false])
+    for (const id of OFFICE_STARTS.sheet) {
+      const file = new Uint8Array(startedOfficeFile(id, german, DAY));
+      const { bytes } = await openFile(file);
+      const model = Model.fromBytes(bytes, "en");
+      const xml = (await Zip.read(file).text("xl/worksheets/sheet1.xml"))!;
+      let formulas = 0;
+      for (const [, letter, row, text, value] of xml.matchAll(/<c r="([A-Z])(\d+)"[^>]*?( t="str")?><f>[^<]*<\/f><v>([^<]*)<\/v>/g)) {
+        formulas++;
+        model.setSelectedSheet(0);
+        const [r, c] = [Number(row), letter.charCodeAt(0) - 64];
+        model.updateRangeStyle({ sheet: 0, row: r, column: c, width: 1, height: 1 }, "num_fmt", "general");
+        const calculated = model.getFormattedCellValue(0, r, c);
+        if (text) assert.equal(calculated, value, `${id} ${letter}${row}`);
+        else assert.ok(Math.abs(Number(calculated) - Number(value)) < 1e-6, `${id} ${letter}${row}: ${calculated} is not ${value}`);
+      }
+      assert.ok(formulas > 20, id);
+      model.free();
+    }
+});
+
+test("the slides to start from sit in the places of their layouts, in the person's language", async () => {
+  for (const id of OFFICE_STARTS.slides) {
+    const [de, en] = await Promise.all([true, false].map(async (german) => (await openPptx(new Uint8Array(startedOfficeFile(id, german, DAY)))).deck));
+    assert.equal(de.slides.length, en.slides.length);
+    assert.notDeepEqual(JSON.stringify(de.slides), JSON.stringify(en.slides));
+    for (const slide of de.slides) assert.ok(slide.els.some((el) => el.kind === "shape" && el.ph && /title/i.test(el.ph.type ?? "")), `${id}: a slide without a title`);
+  }
+  // Every id makes a file, and the same one twice is the same.
+  for (const id of OFFICE_START_IDS) assert.ok(startedOfficeFile(id, true, DAY).equals(startedOfficeFile(id, true, DAY)));
 });

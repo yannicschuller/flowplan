@@ -55,6 +55,13 @@ export const newOfficeExtension = (format: OfficeFormat, kind: OfficeKind) => NE
 // What can be made new: only what the office server can also edit.
 export const newOfficeKinds = (offer: OfficeOffer | null | undefined) => (offer ? OFFICE_KINDS.filter((kind) => offer.edit.includes(newOfficeExtension(offer.newFormat, kind))) : []);
 
+// What a new file starts with instead of nothing (lib/office-start/), made
+// as Microsoft's formats. The first ones are the most common.
+export const OFFICE_STARTS = { document: ["letter", "minutes", "quote"], sheet: ["budget", "timesheet", "invoice"], slides: ["pitch", "status"] } as const satisfies Record<OfficeKind, readonly string[]>;
+export type OfficeStart = (typeof OFFICE_STARTS)[OfficeKind][number];
+export const OFFICE_START_IDS = Object.values(OFFICE_STARTS).flat() as [OfficeStart, ...OfficeStart[]];
+export const officeStarts = (kind: OfficeKind): readonly OfficeStart[] => OFFICE_STARTS[kind];
+
 // Flowplan's own editors: Microsoft's formats without macros.
 const OWN: Partial<Record<OfficeExtension, OfficeKind>> = { docx: "document", xlsx: "sheet", pptx: "slides" };
 export const OWN_OFFICE_OFFER: OfficeOffer = { edit: Object.keys(OWN) as OfficeExtension[], view: [], newFormat: "ooxml", own: true };

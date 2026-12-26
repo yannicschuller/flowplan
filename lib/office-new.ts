@@ -1,4 +1,5 @@
-// A new, empty text document, spreadsheet or presentation in a folder
+// A new text document, spreadsheet or presentation in a folder, empty or
+// with something to start from (`start`, lib/office-start/)
 // (#1664, POST /api/office/new), stored like an upload: the folder's rights,
 // names, quota and storage (lib/page-upload.ts). Only while there is an
 // office server that can edit it.
@@ -8,12 +9,13 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { all, id, one, run } from "./db";
 import { HttpError } from "./auth";
+import { contentLocale } from "./content-locale";
 import { sanitizeFileName } from "./file-name";
 import { requireFolder } from "./folders";
 import { requireModuleIn } from "./workspace-modules";
 import { incomingDir } from "./multipart-stream";
 import { blankOfficeFile, type BlankExtension } from "./office-blank";
-import { newOfficeExtension, newOfficeKinds, OFFICE_KINDS, OFFICE_MIMES } from "./office-edit";
+import { newOfficeExtension, newOfficeKinds, OFFICE_KINDS, OFFICE_MIMES, OFFICE_START_IDS, officeStarts } from "./office-edit";
 import { NEW_FILE_SESSION } from "./office-locks";
 import { OFFICE_TEXTS, officeOffer } from "./office-server";
 import { storeUploadFile } from "./page-upload";
@@ -21,9 +23,10 @@ import { uploadsDir } from "./storage";
 import { pagesChanged } from "./workspace-live";
 import type { Identity } from "./types";
 
-const input = z.object({ pageId: z.uuid().optional(), spaceId: z.uuid().optional(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190) });
+const input = z.object({ pageId: z.uuid().optional(), spaceId: z.uuid().optional(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190), start: z.enum(OFFICE_START_IDS).optional() });
 export async function newOfficeFile(user: Identity, raw: unknown) {
-  const { pageId: into, spaceId, kind, name } = input.parse(raw);
+  const { pageId: into, spaceId, kind, name, start } = input.parse(raw);
+  if (start && !officeStarts(kind).includes(start)) throw new HttpError(400, "Ungültige Eingabe.");
   const pageId = into ?? (await officeFolder(user, z.uuid().parse(spaceId)));
   const page = await requireFolder(user, pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
@@ -31,7 +34,9 @@ export async function newOfficeFile(user: Identity, raw: unknown) {
   const offer = await officeOffer(5000);
   if (!offer || !newOfficeKinds(offer).includes(kind)) throw new HttpError(409, OFFICE_TEXTS.off);
   const extension = newOfficeExtension(offer.newFormat, kind) as BlankExtension;
-  const content = blankOfficeFile(extension);
+  // Another office server may want OpenDocument: those are only made empty.
+  if (start && !["docx", "xlsx", "pptx"].includes(extension)) throw new HttpError(400, "Ungültige Eingabe.");
+  const content = start ? (await import("./office-start")).startedOfficeFile(start, contentLocale() === "de") : blankOfficeFile(extension);
   const file = { id: id(), name: sanitizeFileName(`${name.replace(new RegExp(`\\.${extension}$`, "i"), "")}.${extension}`), mime: OFFICE_MIMES[extension], size: content.length };
   mkdirSync(incomingDir(uploadsDir()), { recursive: true });
   const path = resolve(incomingDir(uploadsDir()), `office-${randomBytes(12).toString("hex")}`);

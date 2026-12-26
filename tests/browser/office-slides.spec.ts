@@ -116,7 +116,7 @@ async function made(page: Page, name: string) {
   expect(file.ok(), await file.text()).toBe(true);
   await page.goto(`/#office/${(await file.json()).id}`);
   await ready(page);
-  return () => command({ action: "page.delete", pageId: id });
+  return { tidy: () => command({ action: "page.delete", pageId: id }), folder: id as string };
 }
 async function twoSlides(tab: Page) {
   await write(tab, title(tab), "Erste Folie");
@@ -130,7 +130,7 @@ async function twoSlides(tab: Page) {
 
 test("presenting with the notes: a second window on a computer, below the slide on a phone", async ({ page, isMobile }) => {
   test.setTimeout(90_000);
-  const tidy = await made(page, "Referentenansicht");
+  const { tidy } = await made(page, "Referentenansicht");
   await twoSlides(page);
   const show = page.locator(".os-present"),
     count = show.locator(".os-present-bar > span");
@@ -174,7 +174,7 @@ test("presenting with the notes: a second window on a computer, below the slide 
 test("transitions: chosen for a slide, for all of them, taken back and played", async ({ page }) => {
   test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const tidy = await made(page, "Übergänge");
+  const { tidy } = await made(page, "Übergänge");
   await twoSlides(page);
   const menu = page.getByRole("button", { name: "Übergang zu dieser Folie" });
   const entry = (name: string) => page.getByRole("menuitem", { name });
@@ -210,5 +210,24 @@ test("transitions: chosen for a slide, for all of them, taken back and played", 
   await menu.click();
   await expect(entry("Für alle Folien übernehmen")).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
+  await tidy();
+});
+
+test("a new presentation starts with a status report, chosen where it is named", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { tidy, folder } = await made(page, "Bericht");
+  await page.goto(`/#page=${folder}`);
+  await page.getByRole("button", { name: "Neue Office-Datei" }).click();
+  await page.getByRole("menuitem", { name: "Präsentation" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio", { name: "Leer" })).toBeChecked();
+  await dialog.getByText("Statusbericht", { exact: true }).click();
+  // The name goes along as long as nobody typed one.
+  await expect(dialog.getByRole("textbox")).toHaveValue("Statusbericht");
+  await dialog.getByRole("button", { name: "Erstellen" }).click();
+  await expect(page).toHaveURL(/#office\//);
+  await ready(page);
+  await expect(page.locator(".os-slide-button")).toHaveCount(6);
+  await expect(room(page)).toContainText("Statusbericht");
   await tidy();
 });

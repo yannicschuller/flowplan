@@ -1,0 +1,21 @@
+// What a new office file can start with, by name (lib/office-start/).
+"use client";
+import { useT } from "@/components/i18n";
+import { type OfficeKind, type OfficeOffer, type OfficeStart, officeStarts } from "@/lib/office-edit";
+
+// The empty file comes first and is the default; nothing to choose where
+// another office server makes its files in OpenDocument's formats.
+export function useOfficeStarts(offer: OfficeOffer | null | undefined) {
+  const t = useT();
+  const names: Record<OfficeStart, string> = {
+    letter: t("Brief", "Letter"),
+    minutes: t("Protokoll", "Minutes"),
+    quote: t("Angebot", "Quote"),
+    budget: t("Budget", "Budget"),
+    timesheet: t("Zeiterfassung", "Timesheet"),
+    invoice: t("Rechnung", "Invoice"),
+    pitch: t("Pitch", "Pitch"),
+    status: t("Statusbericht", "Status report"),
+  };
+  return (kind: OfficeKind): { id: OfficeStart | null; name: string }[] => (offer?.newFormat === "ooxml" ? [{ id: null, name: t("Leer", "Blank") }, ...officeStarts(kind).map((id) => ({ id, name: names[id] }))] : []);
+}
