@@ -123,7 +123,7 @@ test("conditional formatting: a rule is made, changed, undone and there after a 
   await goTo(page, "A1:A2");
   await data(page, /^Bedingte Formatierung/);
   await page.getByRole("button", { name: "Neue Regel" }).click();
-  await expect(page.getByRole("textbox", { name: "Bereich", exact: true })).toHaveValue("A1:A2");
+  await expect(page.getByRole("textbox", { name: "Zellbereich", exact: true })).toHaveValue("A1:A2");
   // Without a value it says so and stays.
   await page.getByRole("button", { name: "Regel speichern" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Hier fehlt noch ein Wert." })).toBeVisible();
@@ -199,7 +199,7 @@ test("a dropdown list is made, chosen from with the keyboard and refuses other v
   await goTo(page, "B1:B3");
   await data(page, /^Auswahlliste/);
   const panel = page.getByRole("complementary", { name: "Auswahlliste" });
-  await expect(panel.getByRole("textbox", { name: "Bereich", exact: true })).toHaveValue("B1:B3");
+  await expect(panel.getByRole("textbox", { name: "Zellbereich", exact: true })).toHaveValue("B1:B3");
   await panel.getByRole("textbox", { name: "Werte", exact: true }).fill("offen\ngeprüft");
   await panel.getByRole("button", { name: "Liste speichern" }).click();
   await expect(panel).toHaveCount(0);

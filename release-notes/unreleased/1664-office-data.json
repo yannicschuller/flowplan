@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Tabellen: bedingte Formatierung, Sortieren, Suchen und Ersetzen, Auswahllisten in Zellen und das Einfügen einer Flowplan-Datenbank. Regeln und Listen aus Excel-Dateien lassen sich ändern",
+  "en": "Spreadsheets: conditional formatting, sorting, find and replace, dropdown lists in cells and inserting a Flowplan database. Rules and lists from Excel files can be changed",
+  "fr": "Classeurs : mise en forme conditionnelle, tri, recherche et remplacement, listes déroulantes dans les cellules et insertion d’une base de données Flowplan. Les règles et listes des fichiers Excel sont modifiables",
+  "zh": "表格：条件格式、排序、查找和替换、单元格下拉列表，以及插入 Flowplan 数据库。Excel 文件中的规则和列表也可以修改",
+  "issues": [
+    1664
+  ]
+}

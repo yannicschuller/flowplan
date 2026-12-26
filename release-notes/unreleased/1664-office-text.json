@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Textdokumente: Inhaltsverzeichnis, Fußnoten, Seite einrichten (Format, Ränder, Hoch- und Querformat, Seitenzahlen) und eine Gliederung zum Springen. Alles steht auch in der Word-Datei",
+  "en": "Text documents: table of contents, footnotes, page setup (size, margins, orientation, page numbers) and an outline to jump with. It is all in the Word file too",
+  "fr": "Documents texte : table des matières, notes de bas de page, mise en page (format, marges, orientation, numéros de page) et un plan pour naviguer. Tout se retrouve aussi dans le fichier Word",
+  "zh": "文本文档：目录、脚注、页面设置（纸张、页边距、方向、页码）以及用于跳转的大纲。所有内容也会保存在 Word 文件中",
+  "issues": [
+    1664
+  ]
+}

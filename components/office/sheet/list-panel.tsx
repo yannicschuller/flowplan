@@ -87,7 +87,7 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
           save();
         }}
       >
-        <Field label={t("Bereich", "Range")} hint={old ? undefined : t("Wähle die Zellen in der Tabelle aus.", "Select the cells in the sheet.")} wrong={tried && !places && t("Das ist kein Bereich, z. B. B2:B20.", "This is not a range, e.g. B2:B20.")}>
+        <Field label={t("Zellbereich", "Cell range")} hint={old ? undefined : t("Wähle die Zellen in der Tabelle aus.", "Select the cells in the sheet.")} wrong={tried && !places && t("Das ist kein Bereich, z. B. B2:B20.", "This is not a range, e.g. B2:B20.")}>
           <input type="text" value={range.text} spellCheck={false} autoCapitalize="characters" onChange={(event) => range.setText(event.target.value)} />
         </Field>
         <Field label={t("Zur Auswahl stehen", "Choose from")}>

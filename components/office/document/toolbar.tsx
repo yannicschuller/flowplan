@@ -7,11 +7,8 @@ import {
   ArrowCounterClockwise,
   ArrowClockwise,
   ArrowsInLineVertical,
-  CaretDown,
   ChatCircle,
   Chats,
-  Check,
-  FilePlus,
   HighlighterCircle,
   Image as ImageIcon,
   LinkSimple,
@@ -20,6 +17,7 @@ import {
   MagnifyingGlass,
   PencilLine,
   Plus,
+  Ruler,
   Table,
   TextAlignCenter,
   TextAlignJustify,
@@ -34,22 +32,23 @@ import {
   TextTSlash,
   TextUnderline,
   Trash,
+  TreeStructure,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
-import { MenuContent } from "../../menu-sheet";
 import { Select } from "../../select";
-import { safeCollisionPadding } from "../../safe-area";
 import { Button, IconButton } from "../../ui-kit";
 import { showNotice } from "../../ui";
 import { FONT_SIZES, FONTS, HIGHLIGHTS, LINE_SPACINGS, orderedStyles, styleName, TEXT_COLORS } from "@/lib/office-doc-format";
 import type { Commands } from "./shell";
+import { InsertMenu } from "./insert-menu";
 import { linkAround } from "./link";
+import { Item, keepCaret, Menu, type Run } from "./menu";
 import type { DocView } from "./view";
 import { shortcutLabel } from "./keys";
+import { PageDialog } from "./page-dialog";
 import { pictureFor } from "./picture";
 
 export type ToolbarAsk = "link";
-type Run = (act: (view: DocView) => unknown, focus?: boolean) => void;
 type Id = Parameters<DocView["ui"]["toolbar"]["execute"]>[0];
 const execute = (view: DocView, id: Id, payload?: unknown) => (view.ui.toolbar.execute as (id: Id, payload?: unknown) => boolean)(id, payload);
 const COLS = 8,
@@ -62,6 +61,7 @@ export function Toolbar({
   run,
   asked,
   review,
+  outline,
   find,
   comment,
 }: {
@@ -71,10 +71,12 @@ export function Toolbar({
   run: Run;
   asked: { what: ToolbarAsk; at: number } | null;
   review: { open: boolean; total: number; toggle: () => void };
+  outline: { open: boolean; toggle: () => void };
   find: () => void;
   comment: () => void;
 }) {
   const t = useT();
+  const [paging, setPaging] = useState(false);
   const ctrl = t("Strg", "Ctrl");
   const keyed = (name: string, key: string) => shortcutLabel(name, key, ctrl);
   const off = (id: Id) => !view || !!commands[id]?.disabled;
@@ -83,6 +85,7 @@ export function Toolbar({
   );
   const end = (
     <div className="office-doc-group office-doc-tools-end">
+      <IconButton icon={<TreeStructure />} label={t("Gliederung", "Outline")} disabled={!view} pressed={outline.open} onClick={outline.toggle} />
       <IconButton icon={<MagnifyingGlass />} label={keyed(readOnly ? t("Suchen", "Find") : t("Suchen und ersetzen", "Find and replace"), "F")} disabled={!view} onClick={find} />
       <span className="office-doc-review-toggle" data-count={review.total || undefined}>
         <IconButton icon={<Chats />} label={t("Kommentare und Änderungen", "Comments and changes")} disabled={!view} pressed={review.open} onClick={review.toggle} />
@@ -129,7 +132,8 @@ export function Toolbar({
           <Link view={view} href={commands.link?.value} disabled={off("link")} run={run} asked={asked?.what === "link" ? asked.at : 0} label={keyed(t("Link", "Link"), "K")} />
           <Picture view={view} disabled={off("image")} run={run} />
           <Tables commands={commands} disabled={off("table-insert") && off("table-delete")} run={run} />
-          <IconButton icon={<FilePlus />} label={keyed(t("Seitenumbruch", "Page break"), "↵")} disabled={!view} onMouseDown={keepCaret} onClick={() => run((v) => v.core().commands.insertPageBreak())} />
+          <InsertMenu view={view} run={run} breakLabel={keyed(t("Seitenumbruch", "Page break"), "↵")} />
+          <IconButton icon={<Ruler />} label={t("Seite einrichten", "Page setup")} disabled={!view} onMouseDown={keepCaret} onClick={() => setPaging(true)} />
         </div>
         <div className="office-doc-group">
           <IconButton icon={<ChatCircle />} label={t("Auswahl kommentieren", "Comment on the selection")} disabled={!view} onMouseDown={keepCaret} onClick={comment} />
@@ -147,38 +151,10 @@ export function Toolbar({
         </div>
       </div>
       {end}
+      {view && paging && <PageDialog view={view} run={run} onClose={() => setPaging(false)} />}
     </div>
   );
 }
-
-// The caret (and on phones the keyboard) stays where it is.
-const keepCaret = (event: { preventDefault: () => void }) => event.preventDefault();
-
-function Menu({ label, icon, disabled, active, children, wide, open, onOpenChange }: { label: string; icon: ReactNode; disabled: boolean; active?: boolean; children: ReactNode; wide?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
-  return (
-    <Dropdown.Root modal={false} open={open} onOpenChange={onOpenChange}>
-      <Dropdown.Trigger asChild disabled={disabled}>
-        <button type="button" className="ui-icon-button ui-size-md office-doc-menu" aria-label={label} title={label} data-active={active || undefined}>
-          {icon}
-          <CaretDown className="office-doc-caret" aria-hidden />
-        </button>
-      </Dropdown.Trigger>
-      <Dropdown.Portal>
-        {/* The focus goes back to the text, not to the button (run()). */}
-        <MenuContent className={`dropdown office-doc-dropdown${wide ? " office-doc-dropdown-wide" : ""}`} aria-label={label} align="start" sideOffset={4} collisionPadding={safeCollisionPadding()} onCloseAutoFocus={(event) => event.preventDefault()}>
-          {children}
-        </MenuContent>
-      </Dropdown.Portal>
-    </Dropdown.Root>
-  );
-}
-const Item = ({ icon, children, checked, disabled, danger, onSelect }: { icon?: ReactNode; children: ReactNode; checked?: boolean; disabled?: boolean; danger?: boolean; onSelect: () => void }) => (
-  <Dropdown.Item className={`dropdown-item${danger ? " danger" : ""}`} disabled={disabled} onSelect={onSelect}>
-    {icon}
-    <span>{children}</span>
-    {checked && <Check className="office-doc-check" aria-hidden />}
-  </Dropdown.Item>
-);
 
 function StyleSelect({ view, value, disabled, run }: { view: DocView | null; value: unknown; disabled: boolean; run: Run }) {
   const t = useT();

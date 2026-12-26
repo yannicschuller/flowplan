@@ -1195,6 +1195,7 @@ const ownSheet = [
   "components/office/sheet/toolbar.tsx",
   "components/office/sheet/tabs.tsx",
   "components/office/sheet/overlay.tsx",
+  "components/office/sheet/list-arrow.tsx",
   "app/office-sheet.css",
 ];
 const ownSlides = [
@@ -1272,7 +1273,7 @@ async function ownSlidesScene(page: Page, ctx: SceneContext, title: string) {
 const ownDocument = [
   ...ownOffice,
   "components/office/document-editor.tsx",
-  ...["find-bar", "pointer-menu", "review", "shell", "toolbar"].map(
+  ...["find-bar", "insert-menu", "menu", "pointer-menu", "review", "shell", "toolbar"].map(
     (name) => `components/office/document/${name}.tsx`,
   ),
   "app/office-document.css",
@@ -1327,6 +1328,89 @@ const officeScenes: Scene[] = [
       await page.locator(".office-screen[data-shown] .superdoc-line").first().waitFor();
       await button(page, /^Comments and changes/).first().click();
       await page.locator(".office-doc-review").getByText("Mara Jensen").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-document-outline",
+    group: "Pages",
+    title: "Flowplan's own text document editor: outline and inserting",
+    covers: ["components/office/document/outline.tsx", "components/office/document/insert-menu.tsx", "app/office-document.css"],
+    steps: async (page, ctx) => {
+      await ownDocumentScene(page, ctx, "Renovation (own outline)");
+      await button(page, "Outline").first().click();
+      await page.locator(".office-doc-outline").getByText("The kitchen").first().waitFor();
+      if (page.viewportSize()!.width > 768) {
+        await button(page, "Insert").first().click();
+        await page.getByRole("menuitem", { name: "Table of contents" }).waitFor();
+      }
+    },
+  },
+  {
+    id: "office-own-document-page",
+    group: "Dialogs",
+    title: "Flowplan's own text document editor: page setup",
+    covers: ["components/office/document/page-dialog.tsx", "app/office-document.css"],
+    steps: async (page, ctx) => {
+      await ownDocumentScene(page, ctx, "Renovation (own page setup)");
+      await button(page, "Page setup").first().click();
+      await waitDialog(page, "Page setup");
+    },
+  },
+  {
+    id: "office-own-sheet-rules",
+    group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
+    title: "Flowplan's own spreadsheet editor: conditional formatting",
+    covers: ["components/office/sheet/panel.tsx", "components/office/sheet/rules-panel.tsx", "app/office-sheet.css"],
+    steps: async (page, ctx) => {
+      await ownSheetScene(page, ctx, "Renovation (own rules)");
+      await button(page, "Data").first().click();
+      await page.getByRole("menuitem", { name: /^Conditional formatting/ }).click();
+      await button(page, "New rule").first().click();
+      await button(page, "Save rule").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-sheet-list",
+    group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
+    title: "Flowplan's own spreadsheet editor: a dropdown list",
+    covers: ["components/office/sheet/list-panel.tsx", "app/office-sheet.css"],
+    steps: async (page, ctx) => {
+      await ownSheetScene(page, ctx, "Renovation (own list)");
+      await button(page, "Data").first().click();
+      await page.getByRole("menuitem", { name: /^Dropdown list/ }).click();
+      await page.getByText("Other values").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-sheet-database",
+    group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
+    title: "Flowplan's own spreadsheet editor: inserting a database",
+    covers: ["components/office/sheet/database-panel.tsx", "app/office-sheet.css"],
+    steps: async (page, ctx) => {
+      await ownSheetScene(page, ctx, "Renovation (own database)");
+      await button(page, "Data").first().click();
+      await page.getByRole("menuitem", { name: /^Insert Flowplan database/ }).click();
+      await page.getByRole("heading", { name: "Insert Flowplan database" }).waitFor();
+    },
+  },
+  {
+    id: "office-own-sheet-find",
+    group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
+    title: "Flowplan's own spreadsheet editor: find and replace",
+    covers: ["components/office/sheet/find-bar.tsx", "app/office-sheet.css"],
+    steps: async (page, ctx) => {
+      await ownSheetScene(page, ctx, "Renovation (own find)");
+      await button(page, /^Find and replace/).first().click();
+      await page.keyboard.type("paint");
+      await page.getByText(/^1( of 1)?$/).last().waitFor();
     },
   },
   {

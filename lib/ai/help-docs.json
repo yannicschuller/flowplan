@@ -14945,7 +14945,7 @@
    "anchor": "",
    "paragraphs": [
     "Word-, Excel- und PowerPoint-Dateien bearbeitest du direkt in Flowplan, auch zu mehreren. Dafür hat Flowplan eigene Editoren für Textdokumente, Tabellen und Präsentationen. Es bleiben gewöhnliche .docx-, .xlsx- und .pptx-Dateien, die sich auch in anderen Programmen öffnen lassen.",
-    "Betreibt die Administration einen eigenen Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office), öffnet dieser die Dateien. Dann gehen auch OpenDocument und ältere Formate."
+    "Betreibt die Administration einen eigenen Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office), öffnet dieser die Dateien. Wie das geht, steht unter Office-Server einrichten."
    ]
   },
   {
@@ -15019,6 +15019,10 @@
    "anchor": "textdokumente",
    "paragraphs": [
     "Seiten wie auf Papier, mit Absatzformaten, Schriften, Listen, Tabellen, Bildern, Links, Kopf- und Fußzeilen. Im Dokument suchen ersetzt auch.",
+    "– Einfügen → Inhaltsverzeichnis sammelt die Überschriften der Ebenen 1 bis 3 und stellt sie vor den Absatz mit der Schreibmarke. Ein Klick springt zur Stelle. Nach Änderungen wählst du Einfügen → Inhaltsverzeichnis aktualisieren. In der Datei ist es ein echtes Verzeichnis von Word.",
+    "– Einfügen → Fußnote setzt eine Fußnote an die Schreibmarke. Ihr Text steht unten auf der Seite; klick ihn dort an, um ihn zu ändern.",
+    "– Seite einrichten stellt Papierformat, Hoch- oder Querformat, Ränder und Seitenzahlen ein, für das ganze Dokument oder nur den aktuellen Abschnitt.",
+    "– Gliederung zeigt alle Überschriften neben den Seiten, zum Springen.",
     "– Kommentare: Text auswählen und Auswahl kommentieren. Rechts stehen alle Kommentare mit Antworten.",
     "– Änderungen verfolgen markiert, was du schreibst und löschst. Andere nehmen es unter Kommentare und Änderungen an oder lehnen es ab, auch später in Word.",
     "– Rückgängig nimmt nur deine eigenen Änderungen zurück.",
@@ -15032,7 +15036,13 @@
    "anchor": "tabellen",
    "paragraphs": [
     "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht.",
-    "– Diagramme, Pivot-Tabellen, Kommentare, Auswahllisten, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.",
+    "Im Menü Daten stehen:",
+    "– Aufsteigend sortieren und Absteigend sortieren: Ganze Zeilen ordnen sich nach der Spalte der gewählten Zelle. Mit Erste Zeile ist Überschrift bleibt die Kopfzeile oben.",
+    "– Bedingte Formatierung …: Regeln färben Zellen, zum Beispiel ab einem Wert, bei Duplikaten, als Farbskala oder Datenbalken. Regeln aus Excel-Dateien stehen in derselben Liste.",
+    "– Auswahlliste …: Zellen bekommen eine Liste, aus eigenen Werten oder aus anderen Zellen. Der Pfeil an der Zelle oder Alt+↓ öffnet sie. Unter Andere Werte legst du fest, was mit anderen Eingaben geschieht. Eingefügtes wird wie in Excel nicht geprüft.",
+    "– Flowplan-Datenbank einfügen …: Die Spalten und Datensätze einer Ansicht landen ab der gewählten Zelle in der Tabelle, höchstens 10.000. Spätere Änderungen in der Datenbank kommen nicht nach, und alle, die die Datei öffnen dürfen, sehen die Werte.",
+    "Suchen und ersetzen (Strg/Cmd+F) durchsucht dieses Blatt oder alle Blätter.",
+    "– Diagramme, Pivot-Tabellen, Kommentare, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.",
     "– Bei sehr großen Tabellen (über 100.000 Zellen) dauert es einige Sekunden, das Löschen einer Zeile rückgängig zu machen."
    ]
   },
@@ -15081,15 +15091,23 @@
     "– Geschützte Seiten und Journale mit PIN: Ihre Dateien öffnen sich nicht im Editor.",
     "– Freigabelinks und veröffentlichte Seiten: Besucher ohne Konto sehen nur die Vorschau.",
     "– Dateien aus dem Chat: Lege sie zuerst in einem Ordner ab.",
-    "– Umbenennen und „Speichern unter“ im Editor: Beides machst du in Flowplan.",
-    "Nur mit einem Office-Server: Er bestimmt, welche Dateien sich bearbeiten und welche sich nur ansehen lassen, und er braucht immer eine Verbindung. Meldest du dich in Flowplan ab, endet auch das Bearbeiten; schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen."
+    "– Umbenennen und „Speichern unter“ im Editor: Beides machst du in Flowplan."
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
-   "heading": "Einen Office-Server einrichten",
-   "anchor": "einen-office-server-einrichten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "Word-, Excel- und PowerPoint-Dateien bearbeitest du in Flowplan auch ohne eigenen Server. Mit einem Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office) öffnet dieser die Dateien, in einem neuen Tab. Dann gehen auch OpenDocument und ältere Formate, und du hast den vollen Umfang dieser Programme."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
+   "heading": "Was du brauchst",
+   "anchor": "was-du-brauchst",
    "paragraphs": [
     "Du brauchst",
     "– einen Server mit genug Arbeitsspeicher. OnlyOffice nennt mindestens 4 GB RAM, zwei Kerne und 2 GB Swap. Bei Collabora Online hängt es von der Zahl der offenen Dokumente ab.",
@@ -15099,8 +15117,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Collabora Online",
    "anchor": "collabora-online",
    "paragraphs": [
@@ -15131,8 +15149,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "OnlyOffice",
    "anchor": "onlyoffice",
    "paragraphs": [
@@ -15162,8 +15180,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Euro-Office",
    "anchor": "euro-office",
    "paragraphs": [
@@ -15194,8 +15212,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "In Flowplan eintragen",
    "anchor": "in-flowplan-eintragen",
    "paragraphs": [
@@ -15207,8 +15225,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Umgebungsvariablen",
    "anchor": "umgebungsvariablen",
    "paragraphs": [
@@ -15223,8 +15241,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Sicherheit",
    "anchor": "sicherheit",
    "paragraphs": [
@@ -15238,8 +15256,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Wenn es nicht klappt",
    "anchor": "wenn-es-nicht-klappt",
    "paragraphs": [
@@ -15250,6 +15268,15 @@
     "Der Editor meldet, dass er nicht zugelassen ist Flowplan fehlt in aliasgroup1 oder IP_FILTER_RULES.",
     "Der Editor kann die Datei nicht laden Der Office-Server erreicht APP_URL nicht. Steht vor Flowplan eine eigene Anmeldung (Cloudflare Access, Pangolin oder ein anderer Proxy), nimm /api/wopi/ davon aus.",
     "In der Sicherheitszentrale steht „Office-Anfrage ohne gültige Signatur abgewiesen“ Die Uhren der beiden Server gehen auseinander, oder der Office-Server erreicht Flowplan unter einer anderen Adresse als APP_URL. Setz dann OFFICE_WOPI_URL."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
+   "heading": "Gut zu wissen",
+   "anchor": "gut-zu-wissen",
+   "paragraphs": [
+    "Der Office-Server bestimmt, welche Dateien sich bearbeiten und welche sich nur ansehen lassen, und er braucht immer eine Verbindung. Meldest du dich in Flowplan ab, endet auch das Bearbeiten; schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen."
    ]
   },
   {
@@ -37283,7 +37310,7 @@
    "anchor": "",
    "paragraphs": [
     "You edit Word, Excel and PowerPoint files right in Flowplan, several people at once too. Flowplan has editors of its own for text documents, spreadsheets and presentations. The files stay ordinary .docx, .xlsx and .pptx files that other programs open as well.",
-    "If the administrators run an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that opens the files instead. Then OpenDocument and older formats work too."
+    "If the administrators run an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that opens the files instead. Setting up an office server explains how."
    ]
   },
   {
@@ -37346,7 +37373,7 @@
     "Download at the top right opens a menu. Word, Excel or PowerPoint downloads the file itself. The other formats are made in the browser from what is open right now, even if it isn't saved yet.",
     "– PDF opens the print dialog, where you choose \"Save as PDF\". The text stays selectable. Spreadsheets are fitted to the page width, very wide ones are spread over several pages, and frozen rows repeat on every page. Hidden sheets and slides are left out, and so are charts and pictures in spreadsheets.",
     "– Text document: Markdown, Web page (HTML) and Plain text keep headings, lists, tables and footnotes, Markdown and the web page the pictures too. Tracked changes count as accepted. Comments, headers and footers are left out.",
-    "– Spreadsheet: CSV, this sheet only holds the open sheet, in English with commas and decimal points. OpenDocument holds all sheets with formulas, colors and borders; if something is missing, a notice says so.",
+    "– Spreadsheet: CSV, this sheet only holds the open sheet, in English with commas and decimal points. OpenDocument holds all sheets with formulas, colours and borders; if something is missing, a notice says so.",
     "– Presentation: Pictures of the slides makes a PNG of every slide, in a ZIP file if there are several."
    ]
   },
@@ -37357,6 +37384,10 @@
    "anchor": "text-documents",
    "paragraphs": [
     "Pages as on paper, with paragraph styles, fonts, lists, tables, pictures, links, headers and footers. Find in the document replaces, too.",
+    "– Insert → Table of contents collects the headings of levels 1 to 3 and puts them before the paragraph with the caret. A click jumps to the place. After changes, choose Insert → Update table of contents. In the file it is a real Word table of contents.",
+    "– Insert → Footnote puts a footnote at the caret. Its text is at the foot of the page; click it there to change it.",
+    "– Page setup sets paper size, portrait or landscape, margins and page numbers, for the whole document or only the current section.",
+    "– Outline shows all headings beside the pages, to jump with.",
     "– Comments: select text and choose Comment on the selection. All comments and their replies are on the right.",
     "– Track changes marks what you write and delete. Others accept or reject it under Comments and changes, or later in Word.",
     "– Undo takes back only your own changes.",
@@ -37370,7 +37401,13 @@
    "anchor": "spreadsheets",
    "paragraphs": [
     "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language.",
-    "– Charts, pivot tables, comments, dropdown lists, pictures and table filters aren't shown here. They stay in the file.",
+    "The Data menu holds:",
+    "– Sort ascending and Sort descending: whole rows are ordered by the column of the chosen cell. With First row is a heading, that row stays on top.",
+    "– Conditional formatting …: rules colour cells, for example from a value on, for duplicates, as a colour scale or data bars. Rules from Excel files are in the same list.",
+    "– Dropdown list …: gives cells a list, from your own values or from other cells. The arrow at the cell or Alt+↓ opens it. Other values decides what happens to anything else that is typed. As in Excel, pasted values aren't checked.",
+    "– Insert Flowplan database …: the columns and records of a view go into the sheet from the chosen cell on, 10,000 at most. Later changes in the database don't follow, and everyone who may open the file sees the values.",
+    "Find and replace (Ctrl/Cmd+F) searches this sheet or all sheets.",
+    "– Charts, pivot tables, comments, pictures and table filters aren't shown here. They stay in the file.",
     "– In very large spreadsheets (more than 100,000 cells), undoing a deleted row takes a few seconds."
    ]
   },
@@ -37419,15 +37456,23 @@
     "– Protected pages and journals with a PIN: their files don't open in the editor.",
     "– Share links and published pages: visitors without an account only see the preview.",
     "– Files from the chat: put them in a folder first.",
-    "– Renaming and \"Save as\" in the editor: do both in Flowplan.",
-    "Only with an office server: it decides which files can be edited and which only be viewed, and it always needs a connection. When you sign out of Flowplan, editing ends as well, so close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload."
+    "– Renaming and \"Save as\" in the editor: do both in Flowplan."
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
-   "heading": "Setting up an office server",
-   "anchor": "setting-up-an-office-server",
+   "slug": "office-server",
+   "page": "Setting up an office server",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "You edit Word, Excel and PowerPoint files in Flowplan without a server of your own too. With an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that server opens the files, in a new tab. Then OpenDocument and older formats work as well, and you have everything these programs can do."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Setting up an office server",
+   "heading": "What you need",
+   "anchor": "what-you-need",
    "paragraphs": [
     "You need",
     "– a server with enough memory. OnlyOffice asks for at least 4 GB of RAM, two cores and 2 GB of swap. With Collabora Online it depends on the number of open documents.",
@@ -37437,8 +37482,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Collabora Online",
    "anchor": "collabora-online",
    "paragraphs": [
@@ -37469,8 +37514,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "OnlyOffice",
    "anchor": "onlyoffice",
    "paragraphs": [
@@ -37500,8 +37545,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Euro-Office",
    "anchor": "euro-office",
    "paragraphs": [
@@ -37532,8 +37577,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Entering it in Flowplan",
    "anchor": "entering-it-in-flowplan",
    "paragraphs": [
@@ -37545,8 +37590,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Environment variables",
    "anchor": "environment-variables",
    "paragraphs": [
@@ -37561,8 +37606,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Security",
    "anchor": "security",
    "paragraphs": [
@@ -37576,8 +37621,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "When it doesn't work",
    "anchor": "when-it-doesn-t-work",
    "paragraphs": [
@@ -37588,6 +37633,15 @@
     "The editor says it isn't allowed Flowplan is missing in aliasgroup1 or IP_FILTER_RULES.",
     "The editor can't load the file The office server doesn't reach APP_URL. If there is a sign-in of its own in front of Flowplan (Cloudflare Access, Pangolin or another proxy), exclude /api/wopi/ from it.",
     "The security center says \"Office request without a valid signature refused\" The clocks of the two servers differ, or the office server reaches Flowplan at another address than APP_URL. Then set OFFICE_WOPI_URL."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Setting up an office server",
+   "heading": "Good to know",
+   "anchor": "good-to-know",
+   "paragraphs": [
+    "The office server decides which files can be edited and which only be viewed, and it always needs a connection. When you sign out of Flowplan, editing ends as well, so close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload."
    ]
   },
   {
