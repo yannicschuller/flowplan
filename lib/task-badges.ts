@@ -22,12 +22,12 @@ import { serverToday } from "./person-day";
 export { serverToday };
 
 // What the badge counts, as My tasks lists it.
-export async function dueTasksAndRecords(user: Identity, workspaceId: string, today = serverToday()) {
+export async function dueTasksAndRecords(user: Identity, workspaceId: string, today = serverToday(), zone?: string | null) {
   const f = BADGE_FILTERS;
   const tasks = await myTasks(user, workspaceId, f.done);
   return {
     tasks: tasks.filter((task) => docTaskShown(task, f, today)),
-    records: wantsRecords(f) ? (await crossRecords(user, workspaceId, recordsFilter(f, today), undefined, { listDatabases: false })).records : [],
+    records: wantsRecords(f) ? (await crossRecords(user, workspaceId, recordsFilter(f, today, { zone }), undefined, { listDatabases: false })).records : [],
     // "Neu" (#208): given to the person by others since they last opened My tasks.
     fresh: tasks.filter((task) => task.fresh).length,
   };
@@ -35,8 +35,8 @@ export async function dueTasksAndRecords(user: Identity, workspaceId: string, to
 
 // The numbers of the sidebar entry at once: due (today or earlier), of
 // them overdue (before today), and new.
-export async function taskBadges(user: Identity, workspaceId: string, today = serverToday()) {
-  const { tasks, records, fresh } = await dueTasksAndRecords(user, workspaceId, today);
+export async function taskBadges(user: Identity, workspaceId: string, today = serverToday(), zone?: string | null) {
+  const { tasks, records, fresh } = await dueTasksAndRecords(user, workspaceId, today, zone);
   const before = (due: string | null | undefined) => !!due && due.slice(0, 10) < today;
   const overdue = tasks.filter((task) => before(task.due)).length + records.filter((record) => before(record.due)).length;
   return { due: tasks.length + records.length, overdue, fresh };
@@ -48,10 +48,10 @@ export async function taskBadges(user: Identity, workspaceId: string, today = se
 // tasks from documents, so the records of a task database given to the
 // person – a new account's usual tasks – never showed there.
 // #1029: the widget passes all of its filters (lib/home-task-filters.ts).
-export async function myTaskLists(user: Identity, workspaceId: string, range: DueRange | MyTasksFilters, today = serverToday()) {
+export async function myTaskLists(user: Identity, workspaceId: string, range: DueRange | MyTasksFilters, today = serverToday(), zone?: string | null) {
   const f: MyTasksFilters = typeof range === "string" ? { ...MY_TASKS_DEFAULTS, range } : range;
   return {
     tasks: (await myTasks(user, workspaceId, f.done)).filter((task) => docTaskShown(task, f, today)),
-    records: wantsRecords(f) ? (await crossRecords(user, workspaceId, recordsFilter(f, today), undefined, { listDatabases: false })).records : [],
+    records: wantsRecords(f) ? (await crossRecords(user, workspaceId, recordsFilter(f, today, { zone }), undefined, { listDatabases: false })).records : [],
   };
 }

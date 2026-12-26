@@ -213,6 +213,9 @@ export function postponeValue(target: PostponeTarget, item: PostponeItem, zone: 
   if (item.dueAt && hasOffset(item.dueAt)) return wallInstant(target.day, target.time, zone).toString();
   return `${target.day}T${target.time}`;
 }
+// The value for `day` with the task's own time of day in `zone`, as "Heute"
+// keeps it: dragging to another due group, the day buttons of a selection.
+export const valueOnDay = (day: string, item: PostponeItem, zone: string) => postponeValue({ day, time: itemTime(item, zone) }, item, zone);
 // Whether `target` is where the task is already.
 function unchanged(target: PostponeTarget, item: PostponeItem, zone: string) {
   if (!item.due) return false;

@@ -69,6 +69,8 @@ In every text field, **{}** (or typing `{{`) inserts values of earlier nodes, su
 
 Built-in values: `$today`, `$now`, `$run`, `$workflow`, `$runner`, and inside “For each” `$item` and `$index`. Placeholder values are always inserted as text, never as HTML.
 
+**Conditions** (If, Switch, Find records) also compare with several values (“is any of”), a range (“is between”) or a period. A date counts for the day in the workflow's time zone. {since=0.17.0}
+
 **Pointing to nothing:** When a placeholder names a node that does not exist, or a value the node does not give, the check warns on the canvas and when activating – also through the [API](/api-and-webhooks#workflows) and MCP. You can activate the workflow anyway; the placeholder then stays empty. In the API and MCP it starts with the node's id (`{{n_start01.page.id}}`), not its name. Values only a run knows, such as the content of a webhook, are not reported. {since=0.16.1}
 
 ## Testing

@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Import: Ein Markdown-Export aus Flowplan kommt in jeder Sprache mit Seitenbaum und allen Einträgen zurück, und gleichnamige Einträge aus Notion behalten ihren eigenen Inhalt",
+  "en": "Import: a Markdown export from Flowplan comes back with its page tree and all records in every language, and records of the same name from Notion keep their own content",
+  "fr": "Import : un export Markdown de Flowplan revient avec son arborescence et toutes ses entrées dans toutes les langues, et les entrées Notion de même nom gardent leur propre contenu",
+  "zh": "导入：任何语言的 Flowplan Markdown 导出都能还原页面树和所有条目，来自 Notion 的同名条目也会保留各自的内容"
+}

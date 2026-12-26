@@ -8,6 +8,7 @@ import { parentPort } from "node:worker_threads";
 import { workerJobs } from "../worker-jobs";
 import { collectingAudits, noteUnknownWrite } from "../db";
 import { withContentLocale } from "../content-locale";
+import { ensureCatalog } from "../i18n-catalogs-server";
 import { withReadMemo } from "../read-memo";
 import { serializeError, transferables, type JobMessage, type ResultMessage } from "../worker-pool";
 import type { Locale } from "../i18n";
@@ -24,6 +25,8 @@ port.on("message", async (message: JobMessage) => {
     noteUnknownWrite();
     const job = workerJobs[message.name] as (...args: unknown[]) => Promise<unknown>;
     if (!job) throw new Error(`Unknown worker job: ${message.name}`);
+    // This thread has catalogues of its own: loaded before the first text.
+    await ensureCatalog(message.locale);
     const { value, audits } = await collectingAudits(() => withContentLocale(message.locale as Locale, () => withReadMemo(() => job(...message.args))));
     answer = { id: message.id, value, audits };
   } catch (error) {

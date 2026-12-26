@@ -31,6 +31,8 @@ import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { currentStreak, localDay } from "./journal-view";
 import { localToday } from "@/lib/task-due";
+import { dueDay } from "@/lib/task-order";
+import { deviceZone } from "@/lib/person-day";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { chartGroupField, chartNumberField } from "@/lib/database-chart";
 import { tileTypes, tileSizes, type Tile, type TileSize, type TileType } from "@/lib/dashboard-schema";
@@ -70,7 +72,7 @@ type TileData =
       related: Record<string, Row[]>;
       journalId: string;
       days: { id: string; date: string; written: boolean; excerpt: string }[];
-      tasks: { pageId: string; rowId: string | null; index: number; text: string; due: string | null; title: string; icon: string }[];
+      tasks: { pageId: string; rowId: string | null; index: number; text: string; due: string | null; dueAt?: string | null; title: string; icon: string }[];
       pages: { id: string; title: string; icon: string; kind: string; updated_at: string }[];
       unread: number;
       html: string;
@@ -452,7 +454,9 @@ function TileBody({
       return <JournalTile tile={tile} data={data} />;
     case "tasks": {
       const today = localToday();
-      const due = (data.tasks || []).filter((task) => task.due && task.due <= today);
+      // A date with a time: the day it falls on here.
+      const zone = deviceZone() ?? "UTC";
+      const due = (data.tasks || []).map((task) => (task.dueAt ? { ...task, due: dueDay(task.dueAt, zone) } : task)).filter((task) => task.due && task.due <= today);
       if (!due.length) return <p className="dashboard-muted">{t("Nichts fällig – alles erledigt.", "Nothing due – all done.")}</p>;
       return (
         <ul className="dashboard-list">

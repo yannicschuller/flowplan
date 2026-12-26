@@ -85,11 +85,22 @@ export function allowedAggregates(field?: Field): RollupAggregate[] {
   );
 }
 export const emptyRollupValue = (v: unknown) => isEmptyValue(v);
+const emptyAggregates = new Set<RollupAggregate>([
+  "count_empty",
+  "count_not_empty",
+  "percent_empty",
+  "percent_not_empty",
+]);
+// `fieldType`: the type of the property the values come from. Unchecked
+// boxes count as empty, like in filters; the values themselves (shown,
+// unique) keep them.
 export function aggregateRollup(
   values: unknown[],
   aggregate: RollupAggregate,
+  fieldType?: string,
 ): unknown {
-  const filled = values.filter((v) => !emptyRollupValue(v));
+  const type = emptyAggregates.has(aggregate) ? fieldType : undefined;
+  const filled = values.filter((v) => !isEmptyValue(v, type));
   const flat = filled.flat();
   const unique = [...new Map(flat.map((v) => [JSON.stringify(v), v])).values()];
   const ratio = (n: number) => (values.length ? n / values.length : 0);

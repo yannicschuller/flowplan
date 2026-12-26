@@ -62,7 +62,7 @@ import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "./format";
 import { moveFocus } from "@/lib/date-grid";
 import { dayComplete, monthOfDay, shownDay, stepMonth } from "@/lib/home-month";
-import { monthGrid, weekdayOrder } from "@/lib/sidebar-month";
+import { entryTime, monthGrid, weekdayOrder } from "@/lib/sidebar-month";
 import "@/app/home-month-row.css";
 
 // ---- What the widgets get from the start page ----
@@ -1139,10 +1139,15 @@ function AgendaEntry({ item: i }: { item: AgendaItem }) {
   const t = useT();
   const env = useEnv();
   const open = useOpen();
+  // An entry over midnight shows its end on the day it ends, as in the
+  // sidebar's calendar.
+  const at = i.timed ? entryTime({ start: Date.parse(i.start), end: Date.parse(i.end || i.start) }, String(i.day)) : null;
+  const clock = at && clockTime(new Date(at.ms).toISOString());
+  const time = !i.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}`) : clock;
   return (
     <li>
       <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) }))}>
-        {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
+        {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{time}</span>}
         <span>{i.title}</span>
         {/* A device calendar's own colour (#1737) as a dot by its name. */}
         <small className={i.color ? "home-agenda-calendar" : undefined} style={i.color ? ({ "--swatch": i.color } as CSSProperties) : undefined}>
