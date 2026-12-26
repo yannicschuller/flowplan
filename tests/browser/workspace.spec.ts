@@ -2928,7 +2928,11 @@ test("grouped tables and lists collapse independently, select visible rows and m
   // The page itself, also with the app's ?rows=… (components/page-rows.ts).
   const pageAnswer = (url: URL) => url.pathname === `/api/pages/${p.id}`;
   await page.route(pageAnswer, async (route) => {
-    const response = await route.fetch();
+    // Always the whole answer: a page the app still has asks with its tag
+    // and gets an empty 304.
+    const headers = await route.request().allHeaders();
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
     const data = await response.json();
     await route.fulfill({ response, json: { ...data, role: "viewer" } });
   });

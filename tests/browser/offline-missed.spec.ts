@@ -7,7 +7,12 @@ test("offline settings: an update without one page counts, and names the page", 
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const broken = boot.pages.find((p: { kind: string; title: string }) => p.kind === "document" && p.title);
+  // A page of its own: the bootstrap also names pages in the trash, which
+  // the offline copy leaves out.
+  const broken = { id: "", title: `Offline fehlt ${Date.now()}` };
+  const made = await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: broken.title } });
+  expect(made.ok(), await made.text()).toBe(true);
+  broken.id = (await made.json()).id;
   await page.goto("/#settings/devices");
   await page.getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" }).click();
   const status = page.getByTestId("offline-sync");
@@ -34,4 +39,5 @@ test("offline settings: an update without one page counts, and names the page", 
   await page.getByRole("button", { name: "Jetzt aktualisieren" }).click();
   await expect(status).toHaveText("Offline-Kopie ist auf dem neuesten Stand.", { timeout: 180_000 });
   await expect(missed).toHaveCount(0);
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "page.delete", pageId: broken.id } });
 });
