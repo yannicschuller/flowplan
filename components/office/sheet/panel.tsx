@@ -8,7 +8,7 @@ import { IconButton } from "../../ui-kit";
 import { areaName, areaOf, LAST_COLUMN, LAST_ROW, type Area } from "./ops";
 import type { SheetView } from "./view";
 
-export type Shown = "rules" | "list" | "database";
+export type Shown = "rules" | "list" | "database" | "chart";
 
 export function Panel({ title, back, close, children, foot }: { title: string; back?: () => void; close: () => void; children: ReactNode; foot?: ReactNode }) {
   const t = useT(),

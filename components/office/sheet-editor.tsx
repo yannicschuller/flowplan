@@ -37,6 +37,8 @@ import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
 const DatabasePanel = lazy(() => import("./sheet/database-panel").then((m) => ({ default: m.DatabasePanel })));
+const Charts = lazy(() => import("./sheet/chart-layer").then((m) => ({ default: m.Charts })));
+const ChartPanel = lazy(() => import("./sheet/chart-panel").then((m) => ({ default: m.ChartPanel })));
 
 type Open = { view: SheetView; unseen: Unseen[] };
 const LIBRARY: Record<string, string> = { en: "en-US", de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };
@@ -133,8 +135,27 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   const [finding, setFinding] = useState<"find" | "replace" | null>(null);
   const close = () => {
     setShown(null);
-    grid.focus();
+    const chart = view.chart && host?.closest(".sheet-body")?.querySelector<HTMLElement>(`[data-chart="${CSS.escape(view.chart)}"][tabindex]`);
+    if (chart) chart.focus({ preventScroll: true });
+    else grid.focus();
   };
+  const show = (what: Shown) => {
+    if (what !== "chart") return setShown(what);
+    // Made from the cells that are chosen, then changed in its panel.
+    void import("./sheet/chart-form").then(({ guess, newChart }) => {
+      const from = guess(view);
+      if (!from) return showNotice(t("Markiere zuerst Zellen mit Zahlen.", "Select cells with numbers first."));
+      const { id, at, spec } = newChart(view, from);
+      view.run([{ k: "chart", s: view.sheet, id, at, spec }]);
+      view.pick(id);
+      setShown("chart");
+    });
+  };
+  const charted = useSyncExternalStore(
+    view.subscribe,
+    () => !!view.book.info.charts?.[view.sheet]?.length,
+    () => false,
+  );
   const last = useRef<Clipping | null>(null);
   view.readOnly = readOnly;
   view.offered = ({ strict, more }) => showNotice(more?.error || (strict === "stop" ? t("Diese Zelle nimmt nur Werte aus ihrer Liste.", "This cell only takes values from its list.") : t("Der Wert steht nicht in der Liste dieser Zelle.", "The value is not in the list of this cell.")));
@@ -411,7 +432,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           spares elements of this class. */}
       {!readOnly && (
         <div className="ic-border-picker sheet-part">
-          <Toolbar view={view} grid={grid} show={setShown} find={() => setFinding("find")} />
+          <Toolbar view={view} grid={grid} show={show} find={() => setFinding("find")} />
         </div>
       )}
       {unseen.length > 0 && !noted && (
@@ -463,6 +484,13 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
             {/* It waits a moment while its language is set. */}
             <Suspense fallback={null}>{component}</Suspense>
           </div>
+          {charted && (
+            <div className="ic-border-picker sheet-part">
+              <Suspense>
+                <Charts view={view} readOnly={readOnly} editing={shown === "chart"} edit={() => setShown("chart")} leave={() => grid.focus()} />
+              </Suspense>
+            </div>
+          )}
           <Overlay view={view} peers={peers} />
           {!readOnly && (
             <div className="ic-border-picker sheet-part">
@@ -474,6 +502,11 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           <div className="ic-border-picker sheet-part">
             {shown === "rules" && <RulesPanel view={view} close={close} />}
             {shown === "list" && <ListPanel view={view} close={close} />}
+            {shown === "chart" && (
+              <Suspense>
+                <ChartPanel view={view} close={close} />
+              </Suspense>
+            )}
             {shown === "database" && (
               <Suspense>
                 <DatabasePanel view={view} close={close} />

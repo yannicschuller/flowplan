@@ -642,6 +642,136 @@
   scrollbar-color: var(--border) transparent;
 }
 
+/* ---- Charts over their cells ---- */
+
+.sheet-charts {
+  position: absolute;
+  inset: 37px 0 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sheet-charts-pane {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+.sheet-charts-pane > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.sheet-charts-pane > [data-x] {
+  left: var(--sheet-x, 0);
+}
+.sheet-charts-pane > [data-y] {
+  top: var(--sheet-y, 0);
+}
+.sheet-chart {
+  position: absolute;
+  box-sizing: border-box;
+  outline: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: default;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sheet-chart[data-paper="none"] {
+  outline: none;
+  background: none;
+}
+.sheet-chart > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-family: inherit;
+}
+.sheet-chart[data-on] {
+  z-index: 1;
+  outline: 2px solid var(--blue);
+  cursor: move;
+}
+.sheet-chart:focus-visible {
+  outline: 2px solid var(--blue);
+  box-shadow: 0 0 0 4px var(--blue-light);
+}
+.sheet-chart > i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border: 2px solid var(--blue);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+}
+/* A finger needs more than what is seen. */
+.sheet-chart > i::after {
+  position: absolute;
+  inset: -8px;
+  content: "";
+}
+.sheet-chart > i:is([data-pull="n"], [data-pull="s"]) {
+  left: 50%;
+  cursor: ns-resize;
+}
+.sheet-chart > i:is([data-pull="e"], [data-pull="w"]) {
+  top: 50%;
+  cursor: ew-resize;
+}
+.sheet-chart > i:is([data-pull="nw"], [data-pull="se"]) {
+  cursor: nwse-resize;
+}
+.sheet-chart > i:is([data-pull="ne"], [data-pull="sw"]) {
+  cursor: nesw-resize;
+}
+.sheet-chart > i[data-pull^="n"] {
+  top: 0;
+}
+.sheet-chart > i[data-pull^="s"] {
+  top: 100%;
+}
+.sheet-chart > i:is([data-pull="w"], [data-pull$="w"]) {
+  left: 0;
+}
+.sheet-chart > i:is([data-pull="e"], [data-pull$="e"]) {
+  left: 100%;
+}
+.sheet-chart-tools {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+}
+.sheet-chart-colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.sheet-chart-colours .sheet-color {
+  max-width: 100%;
+}
+.sheet-color > span + span {
+  overflow: hidden;
+  width: auto;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---- Others, and what was cut ---- */
 
 .sheet-overlay {
@@ -852,7 +982,8 @@
   .sheet-grid .ic-formula-bar-root {
     padding-left: calc(76px + var(--space-1));
   }
-  .sheet-overlay {
+  .sheet-overlay,
+  .sheet-charts {
     top: 45px;
   }
   .sheet-find,

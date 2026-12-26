@@ -268,6 +268,47 @@ test("a Flowplan database is written into the sheet from the chosen cell on", as
   await end();
 });
 
+test("a chart is made from cells, changed in its panel, moved with the keys and there after a reload", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  for (const [cell, text] of [["A1", "Monat"], ["B1", "Nord"], ["C1", "Süd"], ["A2", "Januar"], ["B2", "10"], ["C2", "20"], ["A3", "Februar"], ["B3", "15"], ["C3", "12"]]) await write(page, cell, text);
+  await goTo(page, "B2");
+  await data(page, /^Diagramm einfügen/);
+  // Named for people who do not see it: its kind and what it shows.
+  await expect(page.getByRole("group", { name: "Säulendiagramm: Nord, Süd" })).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Diagramm" });
+  await expect(panel.getByRole("textbox", { name: "Bereich" })).toHaveValue("A1:C3");
+  await panel.getByRole("combobox", { name: "Art" }).selectOption({ label: "Liniendiagramm" });
+  const title = panel.getByRole("textbox", { name: "Titel", exact: true });
+  await title.fill("Umsatz");
+  await title.press("Enter");
+  await panel.getByRole("button", { name: "Fertig" }).click();
+  const chart = page.getByRole("group", { name: "Liniendiagramm: Umsatz. Nord, Süd" });
+  await expect(chart).toBeFocused();
+  // Moved with the keys, and back.
+  const left = () => chart.evaluate((el) => (el as HTMLElement).style.left);
+  const before = await left();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(left).not.toBe(before);
+  await page.keyboard.press("Control+z");
+  await expect.poll(left).toBe(before);
+  // Its axis follows the cells.
+  await expect(chart.locator("svg").first()).not.toContainText("400");
+  await write(page, "B2", "400");
+  await expect(chart.locator("svg").first()).toContainText("400");
+  await saved(page);
+  await page.reload();
+  await ready(page);
+  await expect(chart).toBeVisible();
+  await chart.click({ position: { x: 30, y: 30 } });
+  await page.keyboard.press("Delete");
+  await expect(chart).toHaveCount(0);
+  await saved(page);
+  await end();
+});
+
 test("a workbook downloads as CSV, OpenDocument and pages for a PDF", async ({ page }, info) => {
   test.setTimeout(120_000);
   page.context().setDefaultTimeout(15_000);

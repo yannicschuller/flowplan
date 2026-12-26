@@ -3,11 +3,16 @@
 // as the page – upright if it fits, else on its side – and, when that would be
 // too small to read, side by side in parts with the frozen columns in each.
 // Frozen rows repeat on every page. Numbers, colors, borders, merged cells,
-// data bars and symbols are as in the grid (IronCalc draws it on a canvas,
+// data bars, symbols and charts are as in the grid (IronCalc draws it on a canvas,
 // which would only give a picture).
 import type { CellStyle, Color, ExtendedCellStyle, Icon } from "@ironcalc/wasm";
 import { TooLarge } from "../types";
 import { escapeHtml, fontFaces, PLAIN_LINKS, printDocumentOf } from "../print-view";
+import { chartsData } from "./chart-data";
+import { drawChart, inkOn, written } from "./chart-draw";
+import { describe, foreignText } from "./chart-names";
+import { placeAt, rectOf } from "./charts";
+import { tr } from "@/lib/locale-tag";
 import { measure, POINT, type SheetView } from "./view";
 
 const MOST = 100_000;
@@ -49,7 +54,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
 .book-sheet { break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .book-sheet:last-child { break-after: auto; }
 table { border-collapse: collapse; table-layout: fixed; font-family: ${view.font}; color: #000; }
-tr { break-inside: avoid; }
+tr, .book-whole { break-inside: avoid; }
 td { padding: 0; box-sizing: border-box; line-height: ${LINE}; vertical-align: bottom; text-align: left; position: relative; }
 td > div { overflow: hidden; white-space: pre; }
 td > div.book-wrap { white-space: pre-wrap; overflow-wrap: break-word; }
@@ -70,8 +75,19 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
     return found;
   };
   const merges = m.getMergedCells(i);
-  const area = extent(view, i, cell, takes);
-  if (!area) return null;
+  // Charts lie over their cells, which have to be there for that.
+  const sizes = { row: (n: number) => m.getRowHeight(i, n), column: (n: number) => m.getColumnWidth(i, n) };
+  const charts = (view.book.info.charts?.[view.book.info.ids[i]] ?? []).flatMap((chart) => {
+    const rect = rectOf(chart.at, sizes);
+    return rect.w >= 1 && rect.h >= 1 ? [{ chart, rect, ...(placeAt(rect, sizes) as { from: number[]; to: number[] }) }] : [];
+  });
+  const used = extent(view, i, cell, takes);
+  if (!used && !charts.length) return null;
+  const area: [number, number] = used ?? [1, 1];
+  for (const { to } of charts) {
+    area[0] = Math.max(area[0], to[0]);
+    area[1] = Math.max(area[1], to[1]);
+  }
   for (const one of merges)
     if (one.row <= area[0] && one.column <= area[1]) {
       area[0] = Math.max(area[0], one.row + one.height - 1);
@@ -104,9 +120,18 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
       wide = 0;
     for (const c of columns.filter((c) => !again.includes(c))) {
       if (part.length && wide + widths[c] > space) {
+        // A chart that would be cut goes to the next part as a whole.
+        const whole = charts.filter(({ from, to, rect }) => from[1] < c && to[1] >= c && rect.w <= space).map(({ from }) => from[1]),
+          cut = part.findIndex((one) => one >= Math.min(...whole)),
+          rest = cut > 0 ? part.splice(cut) : [];
         parts.push([...again, ...part]);
-        part = [];
-        wide = 0;
+        part = rest;
+        wide = sum(rest);
+        if (part.length && wide + widths[c] > space) {
+          parts.push([...again, ...part]);
+          part = [];
+          wide = 0;
+        }
       }
       part.push(c);
       wide += widths[c];
@@ -134,6 +159,26 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
     return grid && !spilled && !fill(r, c) && !fill(other[0], other[1]) ? "0.5px solid #d9d9d9" : "";
   };
   const empty = (r: number, c: number) => !covered.has(`${r}:${c}`) && (c > area[1] || cell(r, c).text === "");
+
+  // In the cell each begins in, so it goes along to that one's page.
+  const pictures = new Map<string, string>();
+  if (charts.length) {
+    const data = chartsData(
+        view.book,
+        charts.map(({ chart }) => chart),
+      ),
+      before = (list: number[], n: number) => list.slice(0, n).reduce((all, one) => all + one, 0);
+    for (const { chart, rect, from } of charts) {
+      let [r, c] = [rows.find((n) => n >= from[0]) ?? rows.at(-1)!, columns.find((n) => n >= from[1]) ?? columns.at(-1)!];
+      const merge = covered.get(`${r}:${c}`);
+      if (merge) [r, c] = [rows.find((n) => n >= merge.r)!, columns.find((n) => n >= merge.c)!];
+      const { spec } = chart,
+        paper = spec.paper && spec.paper !== "none" ? spec.paper.slice(0, 7) : "#ffffff",
+        css = `left: ${px(rect.x - before(widths, c))}; top: ${px(rect.y - before(heights, r))}; width: ${px(rect.w)}; height: ${px(rect.h)}; z-index: 1; color: ${inkOn(spec.paper) || "#1b1c20"}${spec.paper === "none" ? "" : `; background: ${paper}; outline: 0.5px solid #d9d9d9; outline-offset: -0.5px`}`;
+      const inside = written(drawChart(spec, data.get(chart)!, { width: rect.w, height: rect.h, language: view.language, paper, ink: "", point: POINT, foreign: foreignText(spec, tr), hints: false }));
+      pictures.set(`${r}:${c}`, `${pictures.get(`${r}:${c}`) ?? ""}<svg class="${look(css)}" viewBox="0 0 ${+rect.w.toFixed(2)} ${+rect.h.toFixed(2)}" role="img" aria-label="${escapeHtml(describe(spec, data.get(chart)!, tr))}">${inside}</svg>`);
+    }
+  }
 
   const row = (r: number, part: number[], from: number, to: number): string => {
     let html = "";
@@ -233,20 +278,41 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
         return line && `border-${side}: ${line}; `;
       });
       const name = look((css + lines.join("")).trim());
-      html += `<td${name ? ` class="${name}"` : ""}${w > 1 ? ` colspan="${w}"` : ""}${h > 1 ? ` rowspan="${h}"` : ""}>${inside}</td>`;
+      html += `<td${name ? ` class="${name}"` : ""}${w > 1 ? ` colspan="${w}"` : ""}${h > 1 ? ` rowspan="${h}"` : ""}>${inside}${pictures.get(`${r}:${c}`) ?? ""}</td>`;
     }
     return `<tr class="${look(`height: ${px(heights[r])}`)}">${html}</tr>`;
   };
   // Frozen rows on every page, unless they would fill most of it.
   const top = rows.filter((r) => r <= m.getFrozenRowsCount(i)),
-    repeat = top.reduce((all, r) => all + heights[r], 0) * scale < 300 ? top : [],
+    repeat = top.reduce((all, r) => all + heights[r], 0) * scale < 300 && !charts.some(({ from }) => from[0] <= m.getFrozenRowsCount(i)) ? top : [],
     rest = rows.filter((r) => !repeat.includes(r));
   const body = (list: number[], part: number[]) => list.map((r) => row(r, part, list[0], list.at(-1)!)).join("");
+  // The rows under a chart stay on one page, if they fit on one.
+  const most = (across ? 660 : 960) / scale;
+  const blocks = (list: number[], part: number[]) => {
+    const kept: [number, number][] = [];
+    for (const { from, to } of [...charts].filter(({ from }) => part.includes(columns.find((c) => c >= from[1]) ?? columns.at(-1)!)).sort((a, b) => a.from[0] - b.from[0])) {
+      const last = kept.at(-1),
+        end = Math.max(last?.[1] ?? 0, to[0]);
+      const tall = list.filter((r) => last && r >= last[0] && r <= end).reduce((all, r) => all + heights[r], 0);
+      if (last && from[0] <= last[1] && tall <= most) last[1] = end;
+      else kept.push([Math.max(from[0], (last?.[1] ?? 0) + 1), to[0]]);
+    }
+    const out: { keep: boolean; list: number[] }[] = [];
+    let of: unknown = null;
+    for (const r of list) {
+      const keep = kept.find(([a, b]) => r >= a && r <= b) ?? null;
+      if (!out.length || keep !== of) out.push({ keep: !!keep, list: [] });
+      of = keep;
+      out.at(-1)!.list.push(r);
+    }
+    return out.map(({ keep, list: some }) => `<tbody${keep ? ' class="book-whole"' : ""}>${some.map((r) => row(r, part, list[0], list.at(-1)!)).join("")}</tbody>`).join("");
+  };
   return {
     across,
     parts: parts.map(
       (part) =>
-        `<table class="${look(`width: ${px(sum(part))}`)}"><colgroup>${part.map((c) => `<col class="${look(`width: ${px(widths[c])}`)}">`).join("")}</colgroup>${repeat.length && rest.length ? `<thead>${body(repeat, part)}</thead>` : ""}<tbody>${body(rest.length ? rest : repeat, part)}</tbody></table>`,
+        `<table class="${look(`width: ${px(sum(part))}`)}"><colgroup>${part.map((c) => `<col class="${look(`width: ${px(widths[c])}`)}">`).join("")}</colgroup>${repeat.length && rest.length ? `<thead>${body(repeat, part)}</thead>` : ""}${blocks(rest.length ? rest : repeat, part)}</table>`,
     ),
   };
 }

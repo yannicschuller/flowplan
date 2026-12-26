@@ -12,7 +12,7 @@ import { Field, Panel, shortNames, showWrong, Tick, useAreas } from "./panel";
 import { BARS, draftOf, fresh, LOOKS, ruleOfDraft, scaled, SCALES, TEXTS, VALUES, type Draft, type Kind, type Limit } from "./rule-form";
 import { ICONS } from "./rules";
 import { Terms } from "./terms";
-import { Colours, Menu, swatch } from "./toolbar";
+import { ColourButton, swatch } from "./toolbar";
 import type { SheetView } from "./view";
 
 type T = ReturnType<typeof useT>;
@@ -228,23 +228,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
   };
   const wrong = (typed: string) => tried && (!typed.trim() ? t("Hier fehlt noch ein Wert.", "A value is missing here.") : kind in TEXTS || terms.english(kind === "formula" ? typed.trim().replace(/^(?!=)/, "=") : typed) !== null ? false : t("Diese Formel stimmt nicht.", "This formula is not right."));
   const bad = tried && (!range.areas || !ruleOfDraft(draft, (typed) => terms.english(typed)));
-  const none = { settle: () => {}, focus: () => {}, write: () => {} };
-  const color = (label: string, value: string, empty: string, pick: (color: string) => void) => (
-    <Menu
-      grid={none}
-      className="sheet-menu-colours"
-      label={label}
-      trigger={
-        <button type="button" className="sheet-color" aria-label={label}>
-          <span ref={swatch(value)} data-none={!value || undefined} aria-hidden />
-          {label}
-          <CaretDown className="sheet-caret" aria-hidden />
-        </button>
-      }
-    >
-      <Colours t={t} value={value} none={empty} onPick={pick} />
-    </Menu>
-  );
+  const color = (label: string, value: string, empty: string, pick: (color: string) => void) => <ColourButton label={label} value={value} empty={empty} pick={pick} />;
   const { look } = draft;
   const letters = (change: Dxf["font"]) => set({ look: { ...look, font: { ...look.font, ...change } } });
   const limits: [Limit["by"], string][] = [

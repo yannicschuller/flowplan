@@ -11,6 +11,7 @@ import {
   ArrowCounterClockwise,
   ArrowsMerge,
   CaretDown,
+  ChartBar,
   Check,
   Columns,
   CurrencyEur,
@@ -76,10 +77,10 @@ const COLOURS = [
 
 export const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
 
-export function Menu({ label, trigger, children, className = "", grid, align: side = "start", open, onOpen, title }: { label: string; title?: string; trigger: ReactNode; children: ReactNode; className?: string; grid: Grid; align?: "start" | "end"; open?: boolean; onOpen?: (open: boolean) => void }) {
+export function Menu({ label, trigger, children, className = "", grid, align: side = "start", open, onOpen, title }: { label: string; title?: string; trigger: ReactNode; children: ReactNode; className?: string; grid?: Grid; align?: "start" | "end"; open?: boolean; onOpen?: (open: boolean) => void }) {
   return (
     <Dropdown.Root modal={false} open={open} onOpenChange={onOpen}>
-      <Dropdown.Trigger asChild onPointerDown={grid.settle}>
+      <Dropdown.Trigger asChild onPointerDown={grid?.settle}>
         {trigger}
       </Dropdown.Trigger>
       <Dropdown.Portal container={menuHost()}>
@@ -91,6 +92,8 @@ export function Menu({ label, trigger, children, className = "", grid, align: si
           aria-label={label}
           sheetTitle={title}
           onCloseAutoFocus={(event) => {
+            // In a panel the focus goes back to what opened it.
+            if (!grid) return;
             event.preventDefault();
             grid.focus();
           }}
@@ -160,6 +163,26 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
         {t("Eigene Farbe …", "Other colour …")}
       </Item>
     </>
+  );
+}
+
+// In a panel: a colour with its name, which opens them.
+export function ColourButton({ label, value, empty, pick }: { label: string; value: string; empty: string; pick: (colour: string) => void }) {
+  const t = useT();
+  return (
+    <Menu
+      className="sheet-menu-colours"
+      label={label}
+      trigger={
+        <button type="button" className="sheet-color" aria-label={label}>
+          <span ref={swatch(value)} data-none={!value || undefined} aria-hidden />
+          <span>{label}</span>
+          <CaretDown className="sheet-caret" aria-hidden />
+        </button>
+      }
+    >
+      <Colours t={t} value={value} none={empty} onPick={pick} />
+    </Menu>
   );
 }
 
@@ -429,6 +452,9 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           {t("Auswahlliste …", "Dropdown list …")}
         </Item>
         <Line />
+        <Item icon={<ChartBar />} onSelect={() => show("chart")}>
+          {t("Diagramm einfügen …", "Insert chart …")}
+        </Item>
         <Item icon={<Database />} onSelect={() => show("database")}>
           {t("Flowplan-Datenbank einfügen …", "Insert Flowplan database …")}
         </Item>
