@@ -214,15 +214,26 @@ export async function setUserLimits(userId: string, input: unknown) {
   return { limits: clean, effective: await effectiveUserLimits(userId) };
 }
 
-export const userBytes = async (userId: string) =>
-  Number((await one<{ n: number | null }>("SELECT SUM(size) n FROM files WHERE created_by=?", userId))?.n || 0) +
+// Everything stored that belongs to a person: whose it is, its size, where
+// from. One list for userBytes (what the limit and the person's settings
+// count) and usersUsage (the administration), so both show the same sum.
+const STORED: [person: string, size: string, from: string][] = [
+  ["created_by", "size", "files"],
   // Earlier versions of files (#1659) belong to who uploaded each.
-  Number((await one<{ n: number | null }>("SELECT SUM(size) n FROM file_versions WHERE created_by=?", userId))?.n || 0) +
+  ["created_by", "size", "file_versions"],
+  // The files kept with saved page templates (lib/template-files.ts).
+  ["t.created_by", "length(f.data)", "template_files f JOIN templates t ON t.id=f.template_id"],
   // Own stickers and paper templates of notebooks (lib/notebook-library.ts).
-  Number((await one<{ n: number | null }>("SELECT SUM(COALESCE(length(data),0)) n FROM notebook_stickers WHERE user_id=?", userId))?.n || 0) +
-  Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM notebook_templates WHERE created_by=?", userId))?.n || 0) +
+  ["user_id", "COALESCE(length(data),0)", "notebook_stickers"],
+  ["created_by", "length(data)", "notebook_templates"],
   // Faces uploaded for a workspace's look (lib/workspace-fonts.ts).
-  Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM workspace_fonts WHERE created_by=?", userId))?.n || 0);
+  ["created_by", "length(data)", "workspace_fonts"],
+];
+export async function userBytes(userId: string) {
+  let bytes = 0;
+  for (const [person, size, from] of STORED) bytes += Number((await one<{ n: number | null }>(`SELECT SUM(${size}) n FROM ${from} WHERE ${person}=?`, userId))?.n || 0);
+  return bytes;
+}
 export const ownedWorkspaces = async (userId: string) => Number((await one<{ n: number }>("SELECT count(*) n FROM members WHERE user_id=? AND role='owner'", userId))?.n || 0);
 // German, as the message: lib/i18n-errors.ts writes the numbers again in the
 // reader's notation (#769).
@@ -271,7 +282,9 @@ export async function assertMayCreateWorkspace(user: Pick<Identity, "id" | "isAd
 }
 // For the administration: usage and limits of every account.
 export async function usersUsage() {
-  const bytes = new Map((await all<{ id: string; n: number }>("SELECT created_by id, SUM(size) n FROM (SELECT created_by,size FROM files UNION ALL SELECT created_by,size FROM file_versions) f WHERE created_by IS NOT NULL GROUP BY created_by")).map((r) => [r.id, Number(r.n)]));
+  const bytes = new Map<string, number>();
+  for (const [person, size, from] of STORED)
+    for (const r of await all<{ id: string; n: number | null }>(`SELECT ${person} id, SUM(${size}) n FROM ${from} WHERE ${person} IS NOT NULL GROUP BY ${person}`)) bytes.set(r.id, (bytes.get(r.id) || 0) + Number(r.n || 0));
   const owned = new Map((await all<{ id: string; n: number }>("SELECT user_id id, count(*) n FROM members WHERE role='owner' GROUP BY user_id")).map((r) => [r.id, Number(r.n)]));
   // Every workspace the person belongs to, in any role (the list shows the
   // count, the account's panel the names).

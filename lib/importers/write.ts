@@ -708,7 +708,6 @@ export async function writeImport(
     } else {
       const placeholders = new Map([...pageIds].map(([key, pid]) => [pageRef(key), pid]));
       const dayBodies = new Map<string, { title: string; body: string }[]>();
-      const boardBytes = { bytes: preview.bytes };
       const meta: MetaContext = { spaces, manage: new Map(), hints: tree.propertyTypes };
       // Records of the imported databases, written after the pages in
       // batches of their own (a database may have thousands).
@@ -716,7 +715,7 @@ export async function writeImport(
       await batches.each(ordered, async ({ page }) => {
         const pid = pageIds.get(page.key)!;
         if (page.kind === "whiteboard" && page.board) {
-          const urls = await storeBoardImages(user, pid, workspaceId, page.board, boardBytes);
+          const urls = await storeBoardImages(user, pid, workspaceId, page.board);
           // Cards of documents that are records' content show the record.
           const recordOf = new Map([...records].map(([key, record]) => [pageRef(key), record]));
           const board = recordOf.size

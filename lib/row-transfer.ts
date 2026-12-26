@@ -30,6 +30,7 @@ import type { Field, Identity, Page, Row } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 import { colorOptions, hasOwnOptions, optionColor } from "./option-colors";
 import { localUpload, publishUpload } from "./storage";
+import { quotaCheckpoint } from "./instance-ops";
 
 const input = z.object({
   rowIds: z.array(z.uuid()).min(1).max(ROWS_BULK_MAX),
@@ -193,6 +194,9 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
     await assertRowAccess(user, source, row, b.mode === "move");
     return row;
   });
+  // Copied files count against the workspace's quota, like a page copy's (the
+  // person's storage: with the command, lib/api.ts).
+  const quota = b.mode === "copy" ? await quotaCheckpoint(target.workspace_id) : null;
   const results: string[] = [];
   await lockFor(`row-positions:${target.id}`);
   let position = ((await one<{ p: number }>("SELECT COALESCE(MAX(position),0) p FROM rows WHERE page_id=?", target.id))?.p || 0) + 1;
@@ -257,6 +261,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
       results.push(row.id);
     }
   }
+  await quota?.();
   if (created.length || optionsAdded) colorOptions(targetFields, targetBefore);
   if (created.length || optionsAdded)
     await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(targetFields), target.id);
