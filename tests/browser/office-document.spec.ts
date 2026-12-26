@@ -179,3 +179,34 @@ test("a text document: page setup for everybody and in the file", async ({ page:
   expect(await file("word/footer1.xml")).toMatch(/PAGE[^]*NUMPAGES/);
   await done();
 });
+
+test("a text document: footnotes written, changed and deleted", async ({ page: tab, browser }, info) => {
+  test.setTimeout(180_000);
+  const { file, done } = await fresh(tab, info, "Fußnoten");
+  await tab.keyboard.type("Eine Behauptung");
+  const other = await visitor(browser, tab);
+  await other.goto(tab.url());
+  await ready(other);
+  await insert(tab, "Fußnote");
+  const dialog = tab.getByRole("dialog", { name: "Fußnote" });
+  await dialog.getByRole("textbox").fill("Eigene Rechnung");
+  await dialog.getByRole("button", { name: "Einfügen" }).click();
+  await expect(dialog).toHaveCount(0);
+  for (const window of [tab, other]) await expect(pages(window)).toContainText("Eigene Rechnung");
+
+  // It is changed where it is shown, the others get it after a pause.
+  await pages(other).locator(".superdoc-line", { hasText: "Eigene Rechnung" }).click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" vom Mai");
+  await expect(pages(tab)).toContainText("Eigene Rechnung vom Mai");
+  await other.context().close();
+  await expect.poll(() => file("word/footnotes.xml"), saved).toMatch(/Eigene Rechnung vom Mai/);
+  expect(await file("word/document.xml")).toMatch(/<w:footnoteReference /);
+
+  await pages(tab).locator(".superdoc-line", { hasText: "Eine Behauptung" }).click();
+  await tab.keyboard.press("End");
+  await insert(tab, "Fußnote löschen");
+  await expect(pages(tab)).not.toContainText("Eigene Rechnung");
+  await expect(pages(tab)).toContainText("Eine Behauptung");
+  await done();
+});

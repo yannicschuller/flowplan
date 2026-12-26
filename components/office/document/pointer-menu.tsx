@@ -5,18 +5,20 @@
 // browser's.
 import { useEffect, useRef, useState, type RefObject } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ChatCircle, Check, ClipboardText, Copy, LinkSimple, Scissors, X } from "@phosphor-icons/react";
+import { ChatCircle, Check, ClipboardText, Copy, LinkSimple, Scissors, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { MenuContent } from "../../menu-sheet";
 import { showNotice } from "../../ui";
 import { safeCollisionPadding } from "../../safe-area";
 import type { Commands } from "./shell";
-import type { DocView } from "./view";
+import { noteAt, removeNote } from "./notes";
+import { inText, type DocView } from "./view";
 
 export function PointerMenu({ view, stage, commands, run, comment, link }: { view: DocView; stage: RefObject<HTMLDivElement | null>; commands: Commands; run: (act: (view: DocView) => unknown, focus?: boolean) => void; comment: () => void; link: () => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [empty, setEmpty] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = stage.current;
@@ -27,6 +29,7 @@ export function PointerMenu({ view, stage, commands, run, comment, link }: { vie
       anchor.current?.style.setProperty("left", `${event.clientX}px`);
       anchor.current?.style.setProperty("top", `${event.clientY}px`);
       setEmpty(view.core().state.selection.empty);
+      setNote(noteAt(view.core()));
       setOpen(true);
     };
     el.addEventListener("contextmenu", show);
@@ -63,7 +66,7 @@ export function PointerMenu({ view, stage, commands, run, comment, link }: { vie
         <span ref={anchor} className="office-doc-pointer" aria-hidden />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <MenuContent className="dropdown office-doc-dropdown" aria-label={t("Text", "Text")} align="start" sideOffset={2} collisionPadding={safeCollisionPadding()} onCloseAutoFocus={(event) => event.preventDefault()}>
+        <MenuContent className="dropdown office-doc-dropdown" aria-label={t("Text", "Text")} align="start" sideOffset={2} collisionPadding={safeCollisionPadding()} onCloseAutoFocus={(event) => event.preventDefault()} onFocusOutside={(event) => inText(event.target) && event.preventDefault()}>
           <Dropdown.Item className="dropdown-item" disabled={empty} onSelect={() => clipboard("cut")}>
             <Scissors /> {t("Ausschneiden", "Cut")}
           </Dropdown.Item>
@@ -80,6 +83,11 @@ export function PointerMenu({ view, stage, commands, run, comment, link }: { vie
           <Dropdown.Item className="dropdown-item" onSelect={() => setTimeout(link)}>
             <LinkSimple /> {t("Link", "Link")}
           </Dropdown.Item>
+          {note && (
+            <Dropdown.Item className="dropdown-item danger" onSelect={() => run((v) => removeNote(v, note))}>
+              <Trash /> {t("Fußnote löschen", "Delete footnote")}
+            </Dropdown.Item>
+          )}
           {changed && (
             <>
               <Dropdown.Separator className="office-doc-line" />
