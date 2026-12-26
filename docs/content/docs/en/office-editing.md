@@ -1,5 +1,5 @@
 ---
-keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp, edit office files, Collabora Online, OnlyOffice, Euro-Office, WOPI, office server, edit together, new file
+keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp, edit office files, Collabora Online, OnlyOffice, Euro-Office, WOPI, office server, edit together, new file, PDF, CSV, presenter view, transition, invoice, minutes
 ---
 
 # Editing office files
@@ -21,8 +21,18 @@ Others can open the same file at the same time; you see each other by name. Whoe
 
 ### New files
 
-- **In a folder**, **New office file** creates an empty text document, spreadsheet or presentation and opens it.
+- **In a folder**, **New office file** creates a text document, spreadsheet or presentation and opens it.
 - **New page → Office** asks for a name and a space. The file goes into the folder **Office** of that space, which is created if it isn't there yet.
+
+At **Start with**, **Blank** is the default. Or the file starts with a structure:
+
+| Kind | To choose from |
+| --- | --- |
+| Text document | **Letter**, **Minutes**, **Quote** |
+| Spreadsheet | **Budget**, **Timesheet**, **Invoice** (with working formulas) |
+| Presentation | **Pitch**, **Status report** |
+
+Replace what is in [brackets]. Which details and which tax rate belong on your invoice is for you to check. If an office server creates new files as OpenDocument, they are always blank.
 
 ### Saving and versions
 
@@ -36,7 +46,16 @@ If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor say
 
 The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.
 
-At the top you see whether everything is saved and who else is in the file. **Download a copy** gives you the file as it is right now.
+At the top you see whether everything is saved and who else is in the file.
+
+### Downloading
+
+**Download** at the top right opens a menu. **Word**, **Excel** or **PowerPoint** downloads the file itself. The other formats are made in the browser from what is open right now, even if it isn't saved yet.
+
+- **PDF** opens the print dialog, where you choose "Save as PDF". The text stays selectable. Spreadsheets are fitted to the page width, very wide ones are spread over several pages, and frozen rows repeat on every page. Hidden sheets and slides are left out, and so are charts and pictures in spreadsheets.
+- **Text document**: **Markdown**, **Web page (HTML)** and **Plain text** keep headings, lists, tables and footnotes, Markdown and the web page the pictures too. Tracked changes count as accepted. Comments, headers and footers are left out.
+- **Spreadsheet**: **CSV, this sheet only** holds the open sheet, in English with commas and decimal points. **OpenDocument** holds all sheets with formulas, colors and borders; if something is missing, a notice says so.
+- **Presentation**: **Pictures of the slides** makes a PNG of every slide, in a ZIP file if there are several.
 
 ### Text documents
 
@@ -58,8 +77,11 @@ Several sheets, formulas, number formats, fonts, colours, borders, merged cells,
 
 Slides with layouts, text, shapes, pictures, tables and speaker notes. **Present** shows the slides on the full screen.
 
+- **Present with presenter view** opens a second window with the current and the next slide, your notes and the time. Drag the window with the slides to your audience's screen and press **F** there for full screen. On a phone, **Notes** shows your notes below the slide while presenting.
+- **Transition** sets how a slide appears: **Fade**, **Push** or **Wipe**. **Apply to all slides** sets it everywhere. It is in the PowerPoint file too. If your device is set to reduce motion, it is skipped. Transitions Flowplan doesn't know stay in the file and appear here as a fade.
+
 - You see charts but can't change them here. The same goes for text in groups and in SmartArt.
-- Animations and transitions don't play here. They stay in the file.
+- Animations don't play here. They stay in the file.
 - If two people change the same table at the same time, the last change counts.
 
 ### Limits

@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Neue Office-Dateien beginnen auf Wunsch mit einem Aufbau: Brief, Protokoll, Angebot, Budget, Zeiterfassung, Rechnung, Pitch oder Statusbericht",
+  "en": "New office files can start with a structure: a letter, minutes, a quote, a budget, a timesheet, an invoice, a pitch or a status report",
+  "fr": "Les nouveaux fichiers Office peuvent partir d’une structure : lettre, compte rendu, devis, budget, relevé d’heures, facture, pitch ou rapport d’avancement",
+  "zh": "新建 Office 文件时可以从现成的结构开始：信函、会议纪要、报价、预算、工时表、发票、路演或状态报告",
+  "issues": [
+    1664
+  ]
+}

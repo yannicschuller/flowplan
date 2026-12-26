@@ -1,5 +1,5 @@
 ---
-keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp, Office-Dateien bearbeiten, Collabora Online, OnlyOffice, Euro-Office, WOPI, Office-Server, gemeinsam bearbeiten, neue Datei
+keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp, Office-Dateien bearbeiten, Collabora Online, OnlyOffice, Euro-Office, WOPI, Office-Server, gemeinsam bearbeiten, neue Datei, PDF, CSV, Referentenansicht, Übergang, Rechnung, Protokoll
 ---
 
 # Office-Dateien bearbeiten
@@ -21,8 +21,18 @@ Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen.
 
 ### Neue Dateien
 
-- **Im Ordner** legt **Neue Office-Datei** ein leeres Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie.
+- **Im Ordner** legt **Neue Office-Datei** ein Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie.
 - **Neue Seite → Office** fragt nach Name und Bereich. Die Datei landet im Ordner **Office** dieses Bereichs; gibt es ihn noch nicht, entsteht er dabei.
+
+Bei **Beginnen mit** ist **Leer** voreingestellt. Oder die Datei startet schon mit einem Aufbau:
+
+| Art | Zur Auswahl |
+| --- | --- |
+| Textdokument | **Brief**, **Protokoll**, **Angebot** |
+| Tabelle | **Budget**, **Zeiterfassung**, **Rechnung** (mit fertigen Formeln) |
+| Präsentation | **Pitch**, **Statusbericht** |
+
+Ersetze, was in [Klammern] steht. Welche Angaben und welcher Steuersatz auf deine Rechnung gehören, prüfst du selbst. Legt ein Office-Server neue Dateien als OpenDocument an, sind sie immer leer.
 
 ### Speichern und Versionen
 
@@ -36,7 +46,16 @@ Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flo
 
 Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.
 
-Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. **Kopie herunterladen** gibt dir den Stand von jetzt.
+Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist.
+
+### Herunterladen
+
+**Herunterladen** oben rechts öffnet ein Menü. **Word**, **Excel** oder **PowerPoint** lädt die Datei selbst. Die anderen Formate entstehen im Browser aus dem, was gerade offen ist, auch wenn es noch nicht gespeichert ist.
+
+- **PDF** öffnet den Druckdialog; dort wählst du „Als PDF speichern“. Der Text bleibt auswählbar. Tabellen passen sich der Seitenbreite an, sehr breite verteilen sich auf mehrere Seiten, und fixierte Zeilen stehen auf jeder Seite. Es fehlen ausgeblendete Blätter und Folien sowie Diagramme und Bilder in Tabellen.
+- **Textdokument**: **Markdown**, **Webseite (HTML)** und **Nur Text** übernehmen Überschriften, Listen, Tabellen und Fußnoten, Markdown und Webseite auch die Bilder. Verfolgte Änderungen gelten als angenommen. Kommentare, Kopf- und Fußzeilen fehlen.
+- **Tabelle**: **CSV, nur dieses Blatt** enthält das offene Blatt, auf Deutsch mit Semikolon und Dezimalkomma. **OpenDocument** enthält alle Blätter mit Formeln, Farben und Rahmen; fehlt etwas, sagt es ein Hinweis.
+- **Präsentation**: **Bilder der Folien** macht aus jeder Folie ein PNG, bei mehreren in einer ZIP-Datei.
 
 ### Textdokumente
 
@@ -58,8 +77,11 @@ Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Ze
 
 Folien mit Layouts, Texte, Formen, Bilder, Tabellen und Notizen für dich. **Präsentieren** zeigt die Folien auf dem ganzen Bildschirm.
 
+- **Mit Referentenansicht präsentieren** öffnet ein zweites Fenster mit der aktuellen und der nächsten Folie, deinen Notizen und der Zeit. Zieh das Fenster mit den Folien auf den Bildschirm für dein Publikum und drück dort **F** für Vollbild. Auf dem Handy zeigt **Notizen** beim Präsentieren deine Notizen unter der Folie.
+- **Übergang** legt fest, wie eine Folie erscheint: **Überblenden**, **Schieben** oder **Wischen**. **Für alle Folien übernehmen** setzt ihn überall. Er steht auch in der PowerPoint-Datei. Hast du auf deinem Gerät Bewegungen reduziert, entfällt er. Übergänge, die Flowplan nicht kennt, bleiben in der Datei und erscheinen hier als Überblenden.
+
 - Diagramme siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.
-- Animationen und Übergänge laufen hier nicht ab. Sie bleiben in der Datei.
+- Animationen laufen hier nicht ab. Sie bleiben in der Datei.
 - Ändern zwei Personen gleichzeitig dieselbe Tabelle, gilt die letzte Änderung.
 
 ### Grenzen

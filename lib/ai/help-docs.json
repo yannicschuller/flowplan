@@ -14968,8 +14968,14 @@
    "heading": "Neue Dateien",
    "anchor": "neue-dateien",
    "paragraphs": [
-    "– Im Ordner legt Neue Office-Datei ein leeres Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie.",
-    "– Neue Seite → Office fragt nach Name und Bereich. Die Datei landet im Ordner Office dieses Bereichs; gibt es ihn noch nicht, entsteht er dabei."
+    "– Im Ordner legt Neue Office-Datei ein Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie.",
+    "– Neue Seite → Office fragt nach Name und Bereich. Die Datei landet im Ordner Office dieses Bereichs; gibt es ihn noch nicht, entsteht er dabei.",
+    "Bei Beginnen mit ist Leer voreingestellt. Oder die Datei startet schon mit einem Aufbau:",
+    "Art Zur Auswahl",
+    "Textdokument Brief, Protokoll, Angebot",
+    "Tabelle Budget, Zeiterfassung, Rechnung (mit fertigen Formeln)",
+    "Präsentation Pitch, Statusbericht",
+    "Ersetze, was in [Klammern] steht. Welche Angaben und welcher Steuersatz auf deine Rechnung gehören, prüfst du selbst. Legt ein Office-Server neue Dateien als OpenDocument an, sind sie immer leer."
    ]
   },
   {
@@ -14990,7 +14996,20 @@
    "anchor": "flowplans-eigene-editoren-beta",
    "paragraphs": [
     "Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.",
-    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. Kopie herunterladen gibt dir den Stand von jetzt."
+    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
+   "heading": "Herunterladen",
+   "anchor": "herunterladen",
+   "paragraphs": [
+    "Herunterladen oben rechts öffnet ein Menü. Word, Excel oder PowerPoint lädt die Datei selbst. Die anderen Formate entstehen im Browser aus dem, was gerade offen ist, auch wenn es noch nicht gespeichert ist.",
+    "– PDF öffnet den Druckdialog; dort wählst du „Als PDF speichern“. Der Text bleibt auswählbar. Tabellen passen sich der Seitenbreite an, sehr breite verteilen sich auf mehrere Seiten, und fixierte Zeilen stehen auf jeder Seite. Es fehlen ausgeblendete Blätter und Folien sowie Diagramme und Bilder in Tabellen.",
+    "– Textdokument: Markdown, Webseite (HTML) und Nur Text übernehmen Überschriften, Listen, Tabellen und Fußnoten, Markdown und Webseite auch die Bilder. Verfolgte Änderungen gelten als angenommen. Kommentare, Kopf- und Fußzeilen fehlen.",
+    "– Tabelle: CSV, nur dieses Blatt enthält das offene Blatt, auf Deutsch mit Semikolon und Dezimalkomma. OpenDocument enthält alle Blätter mit Formeln, Farben und Rahmen; fehlt etwas, sagt es ein Hinweis.",
+    "– Präsentation: Bilder der Folien macht aus jeder Folie ein PNG, bei mehreren in einer ZIP-Datei."
    ]
   },
   {
@@ -15024,8 +15043,10 @@
    "anchor": "praesentationen",
    "paragraphs": [
     "Folien mit Layouts, Texte, Formen, Bilder, Tabellen und Notizen für dich. Präsentieren zeigt die Folien auf dem ganzen Bildschirm.",
+    "– Mit Referentenansicht präsentieren öffnet ein zweites Fenster mit der aktuellen und der nächsten Folie, deinen Notizen und der Zeit. Zieh das Fenster mit den Folien auf den Bildschirm für dein Publikum und drück dort F für Vollbild. Auf dem Handy zeigt Notizen beim Präsentieren deine Notizen unter der Folie.",
+    "– Übergang legt fest, wie eine Folie erscheint: Überblenden, Schieben oder Wischen. Für alle Folien übernehmen setzt ihn überall. Er steht auch in der PowerPoint-Datei. Hast du auf deinem Gerät Bewegungen reduziert, entfällt er. Übergänge, die Flowplan nicht kennt, bleiben in der Datei und erscheinen hier als Überblenden.",
     "– Diagramme siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.",
-    "– Animationen und Übergänge laufen hier nicht ab. Sie bleiben in der Datei.",
+    "– Animationen laufen hier nicht ab. Sie bleiben in der Datei.",
     "– Ändern zwei Personen gleichzeitig dieselbe Tabelle, gilt die letzte Änderung."
    ]
   },
@@ -37285,8 +37306,14 @@
    "heading": "New files",
    "anchor": "new-files",
    "paragraphs": [
-    "– In a folder, New office file creates an empty text document, spreadsheet or presentation and opens it.",
-    "– New page → Office asks for a name and a space. The file goes into the folder Office of that space, which is created if it isn't there yet."
+    "– In a folder, New office file creates a text document, spreadsheet or presentation and opens it.",
+    "– New page → Office asks for a name and a space. The file goes into the folder Office of that space, which is created if it isn't there yet.",
+    "At Start with, Blank is the default. Or the file starts with a structure:",
+    "Kind To choose from",
+    "Text document Letter, Minutes, Quote",
+    "Spreadsheet Budget, Timesheet, Invoice (with working formulas)",
+    "Presentation Pitch, Status report",
+    "Replace what is in [brackets]. Which details and which tax rate belong on your invoice is for you to check. If an office server creates new files as OpenDocument, they are always blank."
    ]
   },
   {
@@ -37307,7 +37334,20 @@
    "anchor": "flowplan-s-own-editors-beta",
    "paragraphs": [
     "The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.",
-    "At the top you see whether everything is saved and who else is in the file. Download a copy gives you the file as it is right now."
+    "At the top you see whether everything is saved and who else is in the file."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Downloading",
+   "anchor": "downloading",
+   "paragraphs": [
+    "Download at the top right opens a menu. Word, Excel or PowerPoint downloads the file itself. The other formats are made in the browser from what is open right now, even if it isn't saved yet.",
+    "– PDF opens the print dialog, where you choose \"Save as PDF\". The text stays selectable. Spreadsheets are fitted to the page width, very wide ones are spread over several pages, and frozen rows repeat on every page. Hidden sheets and slides are left out, and so are charts and pictures in spreadsheets.",
+    "– Text document: Markdown, Web page (HTML) and Plain text keep headings, lists, tables and footnotes, Markdown and the web page the pictures too. Tracked changes count as accepted. Comments, headers and footers are left out.",
+    "– Spreadsheet: CSV, this sheet only holds the open sheet, in English with commas and decimal points. OpenDocument holds all sheets with formulas, colors and borders; if something is missing, a notice says so.",
+    "– Presentation: Pictures of the slides makes a PNG of every slide, in a ZIP file if there are several."
    ]
   },
   {
@@ -37341,8 +37381,10 @@
    "anchor": "presentations",
    "paragraphs": [
     "Slides with layouts, text, shapes, pictures, tables and speaker notes. Present shows the slides on the full screen.",
+    "– Present with presenter view opens a second window with the current and the next slide, your notes and the time. Drag the window with the slides to your audience's screen and press F there for full screen. On a phone, Notes shows your notes below the slide while presenting.",
+    "– Transition sets how a slide appears: Fade, Push or Wipe. Apply to all slides sets it everywhere. It is in the PowerPoint file too. If your device is set to reduce motion, it is skipped. Transitions Flowplan doesn't know stay in the file and appear here as a fade.",
     "– You see charts but can't change them here. The same goes for text in groups and in SmartArt.",
-    "– Animations and transitions don't play here. They stay in the file.",
+    "– Animations don't play here. They stay in the file.",
     "– If two people change the same table at the same time, the last change counts."
    ]
   },
