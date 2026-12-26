@@ -190,7 +190,13 @@ function tableOf(html: string, view: SheetView): Table | null {
   if (!table) return null;
   // Excel's looks are classes in a style sheet of their own.
   const classes = new Map<string, string>();
-  for (const sheet of doc.querySelectorAll("style")) for (const m of (sheet.textContent ?? "").replace(/<!--|-->/g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const name of m[1].split(",")) classes.set(name.trim(), (classes.get(name.trim()) ?? "") + m[2] + ";");
+  for (const sheet of doc.querySelectorAll("style"))
+    for (const m of (sheet.textContent ?? "").matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      for (const part of m[1].split(",")) {
+        // Excel puts its rules in a comment: "<!--" stands before the first.
+        const name = part.trim().replace(/^[^\w.#@*]+/, "");
+        classes.set(name, (classes.get(name) ?? "") + m[2] + ";");
+      }
   const { s } = view.selection(),
     blank = view.look(LAST_ROW, LAST_COLUMN, s);
   const out: Table = { rows: [], styles: [], merged: [] };
