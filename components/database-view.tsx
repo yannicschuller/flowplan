@@ -5323,9 +5323,10 @@ function DatabaseViewBody({
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </span>
-          <span>
-            {/* Compact: up to three properties with a value (#130). */}
-            {cardFields(visibleFields, r.cells, [fields[0].id], 3).map((f) => (
+          <span className="record-list-properties">
+            {/* Every visible property with a value: as many as fit into the
+                line (#1825), three on phones (app/globals.css). */}
+            {cardFields(visibleFields, r.cells, [fields[0].id], { unticked: false }).map((f) => (
               <span key={f.id}>{display(r, f, "button")}</span>
             ))}
           </span>

@@ -25,6 +25,13 @@ const HEAD_RANGE = ["--sticky-head-start", "--sticky-head-end", "--sticky-head-l
 // #1013 – while they are not slid away). A formatting toolbar resting while
 // one works in a linked database (#1347) is out of sight: not counted.
 const TOP_BARS = ".editor-toolbar:not(.editor-toolbar-resting), .modal-heading, .sheet-handle, .record-page-bar, .phone-tools";
+// The bar of the selected records above this table (#1829): it sticks below
+// those bars, the header below it.
+function selectionBar(scroll: HTMLElement): HTMLElement | null {
+  for (let el = scroll.previousElementSibling; el; el = el.previousElementSibling)
+    if (el instanceof HTMLElement && el.matches(".bulk-toolbar")) return getComputedStyle(el).position === "sticky" ? el : null;
+  return null;
+}
 const SCROLLS = /^(auto|scroll|overlay)$/;
 
 /** The nearest ancestor that really scrolls vertically, or null for the window. */
@@ -109,12 +116,21 @@ export function useStickyTableHead() {
         const r = bar.getBoundingClientRect();
         if (r.height && r.right > box.left && r.left < box.right) list.push({ top: r.top, bottom: r.bottom });
       }
+      let line = stickLine(top, list);
+      const selection = selectionBar(scroll);
+      if (selection) {
+        const under = `${Math.max(0, Math.round(line - top))}px`;
+        if (selection.style.getPropertyValue("--bulk-top") !== under) selection.style.setProperty("--bulk-top", under);
+        // It is above the header, so it already sticks when the header
+        // gets there: the line holds before that, too.
+        line += selection.offsetHeight;
+      }
       const foot = el.tFoot;
       const measured = {
         headTop,
         headHeight: head.offsetHeight,
         bodyEnd: foot ? foot.getBoundingClientRect().top : box.bottom,
-        line: stickLine(top, list),
+        line,
       };
       const scrollDriven = canScrollDrive();
       if (scrollDriven) {
@@ -144,12 +160,16 @@ export function useStickyTableHead() {
     const sizes = new ResizeObserver(schedule);
     sizes.observe(el);
     sizes.observe(scroll);
+    // The selection's bar comes and goes without a scroll.
+    const siblings = new MutationObserver(schedule);
+    if (scroll.parentElement) siblings.observe(scroll.parentElement, { childList: true });
     schedule();
     return () => {
       document.removeEventListener("scroll", schedule, { capture: true });
       document.removeEventListener("transitionend", schedule, { capture: true });
       window.removeEventListener("resize", schedule);
       sizes.disconnect();
+      siblings.disconnect();
       if (frame) cancelAnimationFrame(frame);
       follow(null);
       if (el.tHead) writeRange(el.tHead, HEAD_RANGE, null);

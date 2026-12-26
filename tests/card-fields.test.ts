@@ -16,19 +16,18 @@ test("empty properties and the footer date take no slot", () => {
   );
 });
 
-// #1823: a checkbox the view shows is on every card, ticked or not; the
-// list's short line leaves out what is not ticked.
-test("an unticked checkbox shows on cards, not in the compact list", () => {
+// #1823: a checkbox the view shows is on every card, ticked or not; a
+// list's line leaves out what is not ticked.
+test("an unticked checkbox shows on cards, not in a list", () => {
   const list = [f("done", "checkbox"), f("note")];
   assert.deepEqual(cardFields(list, { note: "N" }).map((x) => x.id), ["done", "note"]);
-  assert.deepEqual(cardFields(list, { note: "N", done: false }, [], 3).map((x) => x.id), ["note"]);
-  assert.deepEqual(cardFields(list, { note: "N", done: true }, [], 3).map((x) => x.id), ["done", "note"]);
+  assert.deepEqual(cardFields(list, { note: "N", done: false }, [], { unticked: false }).map((x) => x.id), ["note"]);
+  assert.deepEqual(cardFields(list, { note: "N", done: true }, [], { unticked: false }).map((x) => x.id), ["done", "note"]);
 });
 
-test("cards show every property with a value; a limit keeps lists compact", () => {
+test("cards show every property with a value", () => {
   const cells = { title: "Card", empty: "x", due: "2026-11-06", a: "A", b: "B", count: 3, done: true, tags: ["x"], c: "C" };
   assert.equal(cardFields(fields, cells, ["title"]).length, 8);
-  assert.deepEqual(cardFields(fields, cells, ["title", "due"], 3).map((x) => x.id), ["empty", "a", "b"]);
   assert.deepEqual(cardFields(fields, cells, [undefined]).map((x) => x.id)[0], "title");
 });
 

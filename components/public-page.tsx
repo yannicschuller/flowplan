@@ -722,10 +722,8 @@ async function renderPublishedPage({
               href={rowHref(r.id)}
             >
               <span>{cellText(r.cells[d.fields[0]?.id]) || t("Ohne Titel", "Untitled")}</span>
-              <span>
-                {(visible || [])
-                  .filter((f) => f.id !== d.fields[0]?.id)
-                  .slice(0, 3)
+              <span className="record-list-properties">
+                {cardFields(visible || [], r.cells, [d.fields[0]?.id], { unticked: false })
                   .map((f) => (
                     <span key={f.id}>
                       {publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}

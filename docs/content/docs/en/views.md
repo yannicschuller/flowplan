@@ -133,7 +133,7 @@ The [timeline](/timeline) shows records with a date range as bars on a time axis
 
 ## Gallery
 
-Cards with a preview image and all ticked, filled-in properties (as on the board). The image comes from content, cover or a files property, filling the card or fitted in.
+Cards with a preview image and all ticked, filled-in properties. The image comes from content, cover or a files property, filling the card or fitted in.
 
 {since=0.14.0} New galleries start with **Cover, else first image**.
 
@@ -141,9 +141,9 @@ Cards with a preview image and all ticked, filled-in properties (as on the board
 
 ## List
 
-Compact rows with the title and up to three filled-in properties, good for long collections.
+Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}
 
-Drag the titles' right edge to set their width, so the properties follow right after them; double-click it for automatic. {since=0.13.3}
+Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}
 
 ## Feed
 
