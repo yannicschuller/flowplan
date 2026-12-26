@@ -106000,6 +106000,69 @@
         "modules/nextcloud/nextcloud.ts"
       ],
       "note": "Exported for modules/publishing/share-nextcloud.ts; otherwise upstream's."
+    },
+    {
+      "from": "modules/meetings/results.ts",
+      "names": [
+        "day",
+        "Resolved",
+        "cut",
+        "seriesOf",
+        "guardPage",
+        "TRANSCRIPT_OFF",
+        "resolveSource",
+        "TYPE_LINES",
+        "answerSchema",
+        "str",
+        "loose",
+        "sourceRef",
+        "Catalog",
+        "Member",
+        "normalizeItem",
+        "CatalogDb",
+        "validTarget",
+        "databaseDefault",
+        "defaultTargets",
+        "allowedTypes",
+        "markDone",
+        "targetSchema"
+      ],
+      "to": [
+        "modules/meetings/results-proposal.ts"
+      ],
+      "note": "Reading the source, asking the model and the default targets are in results-proposal.ts, which takes the meeting reader as an argument."
+    },
+    {
+      "from": "modules/meetings/results.ts",
+      "names": [
+        "resultSettings",
+        "failure",
+        "runResults"
+      ],
+      "to": [
+        "modules/meetings/results.ts"
+      ],
+      "note": "Typed errors and inputs; the meetings are handed to the proposal."
+    },
+    {
+      "from": "modules/flowlets/ui/plugin-block.ts",
+      "names": [
+        "pinnedPlugin"
+      ],
+      "to": [
+        "modules/flowlets/ui/plugin-block.ts"
+      ],
+      "note": "The answer is checked with pluginInfo (zod) like pagePlugins."
+    },
+    {
+      "from": "modules/calls/recording.ts",
+      "names": [
+        "storeAndTranscribe"
+      ],
+      "to": [
+        "modules/calls/recording.ts"
+      ],
+      "note": "Drizzle: the updates of call_recordings use the query builder; error texts through errorMessage."
     }
   ]
 }
