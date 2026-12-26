@@ -1,8 +1,8 @@
 "use client";
 // Mind maps on the board (docs/specs/mind-maps.md): the view with its laid
 // out topics and lines, the keyboard, the text editing of topics, the fold
-// and "+" controls on the topics, the context menu, the map's bar, the
-// shortcut help, the hint for new maps and the announcements. The tree, the
+// and "+" controls on the topics, dragging topics to another place in
+// their map, the context menu, the map's bar, the shortcut help, the hint for new maps and the announcements. The tree, the
 // layout and every operation are pure functions (modules/whiteboards/whiteboard-mindmap.ts);
 // this file applies their changes, one transaction and one undo step each.
 //
@@ -14,7 +14,7 @@
 // (storableProps).
 import { isCellText } from "@/modules/database-model/empty-value";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { useCallback, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffectEvent, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type * as Y from "yjs";
 import {
   ArrowClockwise,
@@ -35,7 +35,9 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { BlockMenu, type BlockMenuItem } from "@/modules/ui/ui/block-menu";
+import { prefersReducedMotion } from "@/modules/ui/motion";
 import { showUndo } from "@/modules/ui/ui/toast";
+import { WhiteboardItemView } from "./render";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { formatCombo } from "@/modules/ui/keymap";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
@@ -51,6 +53,9 @@ import {
   mindAddSibling,
   mindBranchIds,
   mindDemote,
+  mindDrop,
+  mindDropAt,
+  mindDropPreview,
   mindFolded,
   mindMove,
   mindNeighbor,
@@ -62,6 +67,7 @@ import {
   mindTrees,
   type FoldOverride,
   type MindChange,
+  type MindDrop,
   type MindKey,
   type MindTree,
 } from "@/modules/whiteboards/whiteboard-mindmap";
@@ -82,6 +88,12 @@ const TOUCH = 44;
 const DOCK_HEIGHT = 176;
 // The same on a phone held sideways (one row of icons).
 const DOCK_HEIGHT_LOW = 124;
+// Dragging a topic (§4.6), in screen pixels: how far the pointer moves before
+// a press is a drag, and how near an edge the board pans along.
+const DRAG_START = 5;
+const DRAG_EDGE = 36;
+// How long the map takes to make room (app/whiteboard-board.css .wb-mind-glide).
+const GLIDE_MS = 160;
 const OPPOSITE = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" } as const;
 const isArrow = (key: string): key is MindKey => key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown";
 
@@ -109,9 +121,19 @@ const topicName = (t: T, item: WhiteboardItem | undefined) => (item?.text || "")
 
 // ---- The view ----
 
+// A topic being dragged: where it would go now (null: nowhere). `released`:
+// let go, its new place is written but not yet read back; the board's items
+// as they were then.
+type MindDrag = { id: string; to: MindDrop | null; released?: WhiteboardItem[] };
+
 export type MindView = {
-  // The board's items with laid-out topics and lines, folded branches left out.
+  // The board's items with laid-out topics and lines, folded branches left
+  // out; while a topic is dragged, as they are after the drop.
   items: WhiteboardItem[];
+  // The same without the drag.
+  laidOut: WhiteboardItem[];
+  drag: MindDrag | null;
+  setDrag: Dispatch<SetStateAction<MindDrag | null>>;
   // This viewer's own folding (people who may not edit, revealed topics).
   own: FoldOverride;
   setOwn: Dispatch<SetStateAction<ReadonlyMap<string, boolean>>>;
@@ -122,7 +144,13 @@ export type MindView = {
 
 export function useMindView(stored: WhiteboardItem[]): MindView {
   const [own, setOwn] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  const items = useMemo(() => applyMindLayout(stored, own.size ? own : undefined), [stored, own]);
+  const [held, setDrag] = useState<MindDrag | null>(null);
+  // Written changes arrive with the next frame: the preview stays until then.
+  const drag = held?.released && held.released !== stored ? null : held;
+  const laidOut = useMemo(() => applyMindLayout(stored, own.size ? own : undefined), [stored, own]);
+  // Only on this screen: nothing is written before the drop, and what others
+  // change meanwhile is in it.
+  const items = useMemo(() => (drag ? mindDropPreview(stored, drag.id, drag.to, own) : laidOut), [stored, own, drag, laidOut]);
   const reveal = useCallback((id: string) => {
     const topic = stored.find((i) => i.id === id);
     if (!topic || !isMindTopic(topic)) return false;
@@ -142,7 +170,7 @@ export function useMindView(stored: WhiteboardItem[]): MindView {
     });
     return true;
   }, [stored, own]);
-  return { items, own, setOwn, reveal };
+  return { items, laidOut, drag, setDrag, own, setOwn, reveal };
 }
 
 // ---- The interaction ----
@@ -613,6 +641,161 @@ export function useMindMap(api: MindMapApi) {
     },
   };
 
+  // The topics' ids in the document (dragging below, the tree of §8).
+  const uid = useId();
+  const topicDomId = (id: string) => `${uid}-${id}`;
+
+  // ---- Dragging a topic to another place in its map (spec §4.6) ----
+  // The press on a topic; `on` once it moved far enough to be a drag.
+  const press = useRef<{
+    id: string;
+    from: Point;
+    client: Point;
+    // Where on the topic it was taken, in board units.
+    grab: Point;
+    // Topics a collapsed frame hides: no places to go to.
+    hidden: Set<string>;
+    to: MindDrop | null;
+    on: boolean;
+  } | null>(null);
+  const ghost = useRef<SVGGElement>(null);
+  const drag = mv.drag;
+  const dragging = !!drag && !drag.released;
+  // Where the topics were before the map made room, for the movement there.
+  const places = useRef<ReadonlyMap<string, Point>>(new Map());
+  const [glide, setGlide] = useState(false);
+  const boardPoint = (client: Point, view: View): Point => {
+    const { container } = ref.current;
+    const r = container.current?.querySelector("svg.wb-canvas")?.getBoundingClientRect();
+    return { x: (client.x - (r?.left ?? 0)) / view.zoom + view.x, y: (client.y - (r?.top ?? 0)) / view.zoom + view.y };
+  };
+  // A press on a topic that can be dragged: mouse and pen, editors only. A
+  // finger pans the board (§4.9), the central topic moves the whole map.
+  function pressTopic(e: React.PointerEvent, item: WhiteboardItem): boolean {
+    const { editable, editing, items, mv, view } = ref.current;
+    if (!editable || e.button !== 0 || e.pointerType === "touch" || editing === item.id || !isMindTopic(item) || isMindRoot(item)) return false;
+    const tree = treeOf(item.id);
+    if (!tree || mindBranchIds(tree, item.id).some((id) => storedById.get(id)?.locked)) return false;
+    const client = { x: e.clientX, y: e.clientY };
+    const at = boardPoint(client, view);
+    const shown = new Set(items.map((i) => i.id));
+    press.current = {
+      id: item.id,
+      from: client,
+      client,
+      grab: { x: at.x - item.x, y: at.y - item.y },
+      hidden: new Set(mv.laidOut.filter((i) => isMindTopic(i) && !shown.has(i.id)).map((i) => i.id)),
+      to: null,
+      on: false,
+    };
+    return true;
+  }
+  // The dragged topic under the pointer, and the place it would go to.
+  const follow = (view: View, laidOut: WhiteboardItem[]) => {
+    const p = press.current;
+    if (!p?.on) return;
+    const { mv, stored } = ref.current;
+    const at = boardPoint(p.client, view);
+    ghost.current?.setAttribute("transform", `translate(${at.x - p.grab.x} ${at.y - p.grab.y})`);
+    const shown = new Map(laidOut.filter((i) => isMindTopic(i) && !p.hidden.has(i.id)).map((i) => [i.id, i]));
+    const to = mindDropAt(stored, shown, p.id, at);
+    const was = p.to;
+    if (mv.drag && was?.parentId === to?.parentId && was?.index === to?.index && was?.side === to?.side) return;
+    p.to = to;
+    mv.setDrag({ id: p.id, to });
+  };
+  function dragTo(client: Point) {
+    const p = press.current;
+    if (!p) return;
+    p.client = client;
+    if (!p.on) {
+      if (Math.hypot(client.x - p.from.x, client.y - p.from.y) < DRAG_START) return;
+      p.on = true;
+      places.current = new Map(ref.current.items.filter(isMindTopic).map((i) => [i.id, { x: i.x, y: i.y }]));
+      setGlide(true);
+    }
+    follow(ref.current.view, ref.current.mv.laidOut);
+  }
+  // Let go (`drop`) or given up: Escape, a cancelled pointer, a second finger.
+  function endDrag(drop: boolean) {
+    const p = press.current;
+    press.current = null;
+    if (!p?.on) return;
+    const { mv } = ref.current;
+    const now = storedNow();
+    // A board locked meanwhile takes no drop (apply would still unfold the
+    // target on this screen).
+    if (drop && ref.current.editable && p.to && apply(mindDrop(now, p.id, p.to))) {
+      mv.setDrag({ id: p.id, to: p.to, released: ref.current.stored });
+      const name = topicName(t, now.find((i) => i.id === p.to!.parentId));
+      say(t(`Verschoben, jetzt unter „${name}“`, `Moved, now under “${name}”`));
+    } else mv.setDrag(null);
+  }
+  // The board panned or zoomed, or someone changed the map: the place under
+  // the resting pointer may be another one.
+  const followOn = useEffectEvent((view: View, laidOut: WhiteboardItem[]) => follow(view, laidOut));
+  const { laidOut } = mv;
+  useLayoutSync(() => {
+    if (dragging && press.current?.on) followOn(view, laidOut);
+  }, [view, laidOut, dragging]);
+  // The board is locked or no longer this person's to edit: the drag is given up.
+  const giveUp = useEffectEvent(() => endDrag(false));
+  useLayoutSync(() => {
+    if (!editable && press.current) giveUp();
+  }, [editable]);
+  // Near an edge the board pans along.
+  useSubscription(() => {
+    if (!dragging) return () => {};
+    let last = performance.now(),
+      frame = 0;
+    const step = (now: number) => {
+      const ms = Math.min(50, now - last);
+      last = now;
+      const p = press.current;
+      const r = ref.current.container.current?.getBoundingClientRect();
+      if (p && r) {
+        // From 0 at DRAG_EDGE to 1 at the edge and past it.
+        const pull = (at: number, low: number, high: number) =>
+          Math.max(0, Math.min(1, 1 - (high - at) / DRAG_EDGE)) - Math.max(0, Math.min(1, 1 - (at - low) / DRAG_EDGE));
+        const dx = pull(p.client.x, r.left, r.right) * ms,
+          dy = pull(p.client.y, r.top, r.bottom) * ms;
+        if (dx || dy) ref.current.setView((v) => ({ ...v, x: v.x + dx / v.zoom, y: v.y + dy / v.zoom }));
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [dragging]);
+  // Topics move to their new place from where they are on screen; their
+  // lines follow in CSS with the same time and easing.
+  useLayoutSync(() => {
+    if (!glide) return;
+    const before = places.current;
+    const now = new Map(items.filter(isMindTopic).map((i) => [i.id, { x: i.x, y: i.y }]));
+    places.current = now;
+    if (prefersReducedMotion()) return;
+    for (const [id, to] of now) {
+      const from = before.get(id);
+      if (!from || (from.x === to.x && from.y === to.y)) continue;
+      const el = document.getElementById(`${uid}-${id}`);
+      if (!el) continue;
+      const on = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+      for (const a of el.getAnimations()) a.cancel();
+      el.animate([{ transform: `translate(${from.x + on.e - to.x}px, ${from.y + on.f - to.y}px)` }, { transform: "translate(0px, 0px)" }], { duration: GLIDE_MS, easing: "ease-out" });
+    }
+  }, [glide, items, uid]);
+  useSubscription(() => {
+    if (!glide || drag) return () => {};
+    const timer = setTimeout(() => setGlide(false), GLIDE_MS + 60);
+    return () => clearTimeout(timer);
+  }, [glide, drag]);
+  const itemClass = (item: WhiteboardItem) => {
+    if (!glide) return "";
+    if (isMindLine(item)) return ` wb-mind-glide${dragging && item.to?.id === drag.id ? " wb-mind-held-line" : ""}`;
+    if (!dragging || item.id !== drag.id) return "";
+    return drag.to ? " wb-mind-held" : " wb-mind-away";
+  };
+
   // A new map at `at` (the middle of the view): its central topic selected
   // and in edit mode with its text selected (spec §3).
   const insert = (at = ref.current.center()) => {
@@ -625,6 +808,12 @@ export function useMindMap(api: MindMapApi) {
   const menuByKey = useRef(0);
   function onKeyDown(e: React.KeyboardEvent): boolean {
     if (e.nativeEvent.isComposing) return false;
+    // While a topic is dragged only Escape counts: it gives up the drag.
+    if (press.current?.on) {
+      e.preventDefault();
+      if (e.key === "Escape") endDrag(false);
+      return true;
+    }
     const mod = (e.ctrlKey || e.metaKey) && !e.getModifierState?.("AltGraph");
     const { editRef, editable } = ref.current;
     // The editor of a topic is opening: its keys; typing goes on below.
@@ -864,7 +1053,7 @@ export function useMindMap(api: MindMapApi) {
   // In board units: the same while the board pans; worked out again when the
   // zoom, the maps, the folding or the selected topic change.
   const zoom = view.zoom;
-  const world: ReactNode = useMemo(
+  const controls: ReactNode = useMemo(
     () =>
     shownTopics.length && zoom >= 0.3 ? (
       <g className="wb-mind-controls" data-ui>
@@ -926,12 +1115,44 @@ export function useMindMap(api: MindMapApi) {
     [shownTopics, zoom, index, mv.own, topic, editing, editable, api.phone, t, hints.visible, hints.mac],
   );
 
+  // ---- The dragged topic, and where it goes (spec §4.6) ----
+  const dragWorld = (): ReactNode => {
+    const item = drag && byId.get(drag.id);
+    if (!item) return null;
+    const parent = drag.to ? byId.get(drag.to.parentId) : undefined;
+    const pad = 4 / zoom,
+      s = CONTROL / zoom;
+    const more = index.below.get(item.id) ?? 0;
+    const w = more > 9 ? s * 1.7 : s * 1.35;
+    return (
+      <g className="wb-mind-drag" data-ui aria-hidden>
+        {parent && (
+          <>
+            <rect className="wb-mind-hole" x={item.x} y={item.y} width={item.w} height={item.h} rx={12} />
+            <rect className="wb-mind-target" x={parent.x - pad} y={parent.y - pad} width={parent.w + 2 * pad} height={parent.h + 2 * pad} rx={12 + pad} />
+          </>
+        )}
+        {/* follow() places it under the pointer. */}
+        <g ref={ghost} className="wb-mind-ghost">
+          <WhiteboardItemView item={{ ...(storedById.get(item.id) ?? item), x: 0, y: 0 }} items={byId} pages={[]} />
+          {more > 0 && (
+            <g className="wb-mind-count">
+              <rect x={item.w - w / 2} y={-s / 2} width={w} height={s} rx={s / 2} />
+              <text x={item.w} y={0} fontSize={s * 0.54} textAnchor="middle" dominantBaseline="central">
+                +{more}
+              </text>
+            </g>
+          )}
+        </g>
+      </g>
+    );
+  };
+  const world = dragging ? dragWorld() : controls;
+
   // ---- Accessibility of the topics (spec §8) ----
   // Each map is a tree that owns its topics (aria-owns in the chrome below);
   // the focused board points at the selected one. "application": screen
   // readers hand Tab, Enter and the arrows to the map.
-  const uid = useId();
-  const topicDomId = (id: string) => `${uid}-${id}`;
   const boardProps = topic && !editing ? { role: "application", "aria-activedescendant": topicDomId(topic) } : {};
   const itemProps = (item: WhiteboardItem) => {
     if (isMindLine(item)) return { "aria-hidden": true };
@@ -1019,7 +1240,7 @@ export function useMindMap(api: MindMapApi) {
     );
   };
   // Phones: the board's style bar of a topic only for its format.
-  const hidesBar = () => api.phone && !!topic && (!formatOpen || !!editing);
+  const hidesBar = () => dragging || (api.phone && !!topic && (!formatOpen || !!editing));
   const hidesStyle = (selected: WhiteboardItem[]) => onlyTopics(selected) && !formatOpen;
   // What the bar keeps clear of: the shown topics of the selected maps.
   const barBox = (selected: WhiteboardItem[]) => {
@@ -1139,6 +1360,7 @@ export function useMindMap(api: MindMapApi) {
     [t("Tippen", "Typing"), t("Ersetzt den Text", "Replaces the text"), false],
     [k("Escape"), t("Eingabe verwerfen", "Discard the typing")],
     [k("Mod+Z"), t("Rückgängig", "Undo")],
+    [t("Ziehen", "Drag"), t("Unter ein anderes Thema oder an eine andere Stelle", "Under another topic or to another place"), false],
     [t("Rechtsklick", "Right click"), t("Menü mit allen Aktionen", "Menu with every action"), false],
   ];
   const chrome = (
@@ -1223,9 +1445,14 @@ export function useMindMap(api: MindMapApi) {
 
   return {
     hasTopics,
-    // Topics other than the central one are placed by the layout (phase 1):
-    // no drag, no handles.
+    // Topics other than the central one are placed by the layout: the board
+    // does not move or size them, a drag gives them another place in the map.
     pinned: (item: WhiteboardItem | undefined) => isMindTopic(item) && !isMindRoot(item),
+    dragging,
+    pressTopic,
+    dragTo,
+    endDrag,
+    itemClass,
     onKeyDown,
     onKeyUp,
     onEditorKey,

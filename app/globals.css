@@ -1067,6 +1067,9 @@ a.icon-button {
 }
 /* Tabs in the sidebar (#1082, modules/app-shell/ui/sidebar-tabs.tsx): below the
    navigation, which then stays put above the list; icons with names, a badge of unread chat messages on the Chat tab. */
+.sidebar-tab-strip {
+  display: contents;
+}
 .sidebar-tabs {
   display: flex;
   align-items: center;
@@ -2886,6 +2889,8 @@ a.icon-button {
 }
 .document-editor ul[data-type="taskList"] > li > div {
   flex: 1;
+  /* A long link breaks within the line instead of widening the task. */
+  min-width: 0;
 }
 /* Only the done task's own text: its subtasks show their own state. An open
    task has no strike-through at all – not even a transparent one: Chrome and
@@ -4668,7 +4673,7 @@ tr:hover .row-open,
   gap: 8px;
 }
 /* In the row with the selects ("Weekends"), without a form field's space below. */
-.calendar-controls > .checkbox-label {
+.calendar-options > .checkbox-label {
   margin-bottom: 0;
 }
 .calendar-controls input,
@@ -6481,6 +6486,31 @@ kbd.shortcut-badge {
 .calendar-chip.occurrence .calendar-event {
   opacity: 0.75;
   border-style: dashed;
+}
+/* Entries in their calendar's colour (--swatch, #1737): a tint of it and a
+   bar beside the normal text colour – readable in light and dark whatever
+   the colour is (tests/calendar-color.test.ts). The bar takes a little of
+   the text colour, so white in light and black in dark stay visible. */
+.calendar-tinted {
+  --calendar-bar: color-mix(in srgb, var(--swatch) 80%, var(--text));
+  background: color-mix(in srgb, var(--swatch) 18%, var(--bg));
+  border-left: 3px solid var(--calendar-bar);
+}
+.calendar-tinted .calendar-event {
+  background: none;
+  color: var(--text);
+}
+.calendar-tinted .calendar-event-time,
+.calendar-tinted .calendar-time-body span,
+.calendar-tinted .calendar-edit {
+  color: inherit;
+}
+.calendar-time-event.calendar-tinted {
+  border-color: color-mix(in srgb, var(--calendar-bar) 45%, transparent);
+  border-left-color: var(--calendar-bar);
+}
+.calendar-grid.compact .calendar-tinted {
+  border-left-width: 2px;
 }
 .relation-links a {
   color: var(--blue);
@@ -24023,7 +24053,7 @@ h3 .block-reactions {
   background: var(--signal);
 }
 .record-time {
-  container-type: inline-size;
+  container: record-time / inline-size;
 }
 .record-time-add {
   display: grid;
@@ -27711,6 +27741,15 @@ td.ai-filled {
   text-align: left;
   transform-origin: top left;
   animation: menu-in var(--motion-menu) var(--ease-standard) both;
+}
+/* In the browser's top layer, placed against the window (#1735). */
+.chip-popover.chip-popover-layer {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  overflow: visible;
+  color: var(--text);
 }
 .chip-popover:focus {
   outline: none;
@@ -32786,6 +32825,15 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: var(--text-sm);
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
+}
+.home-agenda-calendar::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--swatch) 80%, var(--text));
 }
 .home-excerpt {
   -webkit-line-clamp: 4;

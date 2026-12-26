@@ -76,7 +76,6 @@ export function SidebarTabBar({
   onMove,
   onStacked,
   meetings,
-  strip,
   onIntent,
   after,
   list,
@@ -106,13 +105,11 @@ export function SidebarTabBar({
   onStacked: () => void;
   // Scheduled meetings on: the Calendar tab's dot.
   meetings: boolean;
-  // The phone's compact drawer: the row as a slim strip, with `after`
-  // beside it (the Chat tab's magnifier).
-  strip?: boolean;
   // A tab is about to be chosen – hovered, pressed or reached with the
   // keyboard: its panel's code and data load ahead
   // (modules/app-shell/ui/sidebar-tab-preload.ts).
   onIntent?: (tab: string) => void;
+  // Beside the row in the phone's compact drawer (the Chat tab's magnifier).
   after?: ReactNode;
   // The list below the row: it follows a swipe on the row (phones).
   list?: RefObject<HTMLElement | null>;
@@ -390,14 +387,14 @@ export function SidebarTabBar({
   );
   return (
     <>
-      {strip || after ? (
-        <div className="sidebar-tab-strip">
-          {tablist}
-          {after}
-        </div>
-      ) : (
-        tablist
-      )}
+      {/* Always in the strip (without a box of its own outside the phone's
+          compact drawer, app/globals.css): put around the row only once
+          `after` came, it made a new row, which lost the focus and what a
+          swipe or a drag held (#1742). */}
+      <div className="sidebar-tab-strip">
+        {tablist}
+        {after}
+      </div>
       {menu && (
         <ContextMenu
           x={menu.x}

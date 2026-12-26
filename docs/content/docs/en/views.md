@@ -100,6 +100,8 @@ Contacts databases can be subscribed to as a read-only address book in the same 
 
 :::
 
+No database yet? Choose “Create a new database” in **Connect a calendar** under **Where**. {since=0.17.0}
+
 What is synced:
 
 - **Title** ↔ event title.

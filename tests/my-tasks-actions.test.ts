@@ -97,7 +97,7 @@ async function mount(t: TestContext, target: Personal["target"] = { kind: "page"
       workspaceId: "work", onOpen() {}, onError: (message) => errors.push(message), onChanged: () => { changes++; },
     }),
   })));
-  await answer("/api/tasks", { tasks: [task], personal: { pageId: "notes", canAdd: true, target } });
+  await answer("/api/tasks", { tasks: [task], personal: { pageId: "notes", pageTitle: "Tasks", canAdd: true, target } });
   return { host, errors, changes: () => changes };
 }
 

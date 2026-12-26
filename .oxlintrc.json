@@ -307,7 +307,7 @@
 // the hooks of specs, scripts, code and the kept rules (call-panel, call-full, call-frame and its
 // stage/small/grid/screen/pinned/spotlit, call-tile with has-video and me (built in call-stage.tsx, OWN_TILE: the lint reads an allowed "me" as the margin group), call-stage, call-screen
 // with can-mark, call-view*, call-badge with hand, call-connecting, call-toolbar, call-popover,
-// call-react-menu, call-settings, call-effects, call-chat*, call-poll*, call-feature-tools,
+// call-react-menu, call-settings-preview, call-effects, call-chat*, call-poll*, call-feature-tools,
 // call-share-banner, call-network, call-talking, call-strokes, call-audio, call-promoted,
 // call-log*, call-running*, call-start, call-pip-picture, dc-video, dc-toggle, dc-meter,
 // dc-devices, dc-row, pre-join, waiting-banner, topbar-phone-hidden).
@@ -710,6 +710,7 @@
               "icon-button",
               "text-button",
               "checkbox-label",
+              "survey-to-form",
               "field-group",
               "sr-only",
               "rich-text-input",
@@ -794,7 +795,7 @@
               "notification-text", "notif-matrix", "notif-kind", "webhook-actions", "webhook-editor-head", "webhook-editor-actions",
               "push-test-summary", "push-test-results", "push-test-diagnostics",
               "inbox", "notification-item", "notification-row", "unread", "inbox-cluster", "inbox-count", "inbox-detail", "inbox-dot",
-              "inbox-face-badge", "inbox-line", "inbox-more", "inbox-stack", "avatar"
+              "inbox-caret", "inbox-face-badge", "inbox-line", "inbox-more", "inbox-stack", "inbox-tools", "avatar"
             ]
           }
         ],
@@ -1016,7 +1017,7 @@
               "button", "compact", "primary", "icon-button", "link-button", "muted", "input", "sr-only", "no-select", "side-panel-icon", "topbar-phone-hidden",
               "call-panel", "call-full", "call-frame", "stage", "small", "grid", "screen", "pinned", "spotlit", "call-tile", "has-video",
               "call-stage", "call-screen", "can-mark", "call-view", "call-view-stage", "call-view-strip", "call-view-grid", "call-view-why",
-              "call-badge", "hand", "call-connecting", "call-stalled", "call-toolbar", "call-popover", "call-react-menu", "call-settings", "call-effects",
+              "call-badge", "hand", "call-connecting", "call-stalled", "call-toolbar", "call-popover", "call-react-menu", "call-settings-preview", "call-effects",
               "call-chat", "call-chat-list", "call-chat-form", "call-poll", "call-poll-form", "call-feature-tools", "call-share-banner",
               "call-network", "call-talking", "call-strokes", "call-audio", "call-promoted", "call-log", "call-log-button",
               "call-running", "mine", "call-running-dot", "call-start", "call-pip-picture", "call-bar", "call-tabpanel",
@@ -1374,7 +1375,7 @@
               "mw-summary", "mw-card", "mw-card-title", "mw-note",
               "meetings-screen", "meetings-list", "meetings-empty", "meetings-item-open", "meeting-detail", "meeting-dialog", "meeting-wizard",
               "mv", "mv-top", "mv-footer", "mv-link-field", "mv-guest", "meet-join", "meet-name", "meet-pulse", "meet-share-frame", "meet-error",
-              "text-button", "favorite-nav", "collection-nav-heading", "sidebar-empty", "sidebar-calendar", "sidebar-month-name", "sidebar-month-grid",
+              "text-button", "favorite-nav", "collection-nav-heading", "sidebar-empty", "sidebar-calendar", "sidebar-month-name", "sidebar-month-grid", "sidebar-agenda-bar",
               "sg-hour", "sg-row", "hidden-times", "sg-status", "clash"
             ]
           }
@@ -2480,6 +2481,16 @@
         "shadcn/no-unknown-classes": ["error", { "allow": ["button", "compact", "muted", "small", "calendar-subscribe-actions", "primary", "copy-field", "error", "calendar-sync-current"] }],
         "shadcn/no-raw-colors": "error",
         "shadcn/no-arbitrary-values": ["error", { "allow": ["text-[0.8125rem]", "text-[0.75rem]", "text-[0.9375rem]", "rounded-[0.5rem]"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": "error"
+      }
+    },
+    {
+      "files": ["modules/calendar/ui/calendar-list.tsx", "modules/calendar/ui/device-calendars-settings.tsx", "modules/screens/ui/all-calendars.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": ["error", { "allow": ["all-calendars", "utility-content", "utility-title", "text-button", "icon-button", "calendar-list", "calendar-list-row", "calendar-list-color"] }],
+        "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["max-w-[90rem]", "text-[1.75rem]", "leading-[1.2]", "phone-sheet:text-[1.5rem]", "@min-[62.5rem]/main:grid-cols-[*", "[&_.calendar-hours-scroll.week_.calendar-hours]:*", "[background:color-mix(*"] }],
         "shadcn/require-static-classes": "error",
         "shadcn/no-restyle": "error"
       }

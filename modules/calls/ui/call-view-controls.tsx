@@ -22,7 +22,8 @@ import { callKeyAction, CALL_SHORTCUTS, focusContext } from "@/modules/calls/sho
 import { showError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
-import { CHECK, hint, MEDIA_SETTINGS, SETTINGS_TITLE } from "./call-parts";
+import { SettingsBlock, SettingsGroup, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
+import { hint } from "./call-parts";
 import type { CallSession, SessionView } from "./call-session";
 import { callViewState, fullscreenSupported, resetCallView, setAutoPip, setCallFull, setCallLayout, toggleFullscreen, useCallViewState } from "./call-view-state";
 import { pipSupported, usePipControls } from "./call-pip";
@@ -153,6 +154,8 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
         full: callViewState().full,
       });
       if (!action) return;
+      // Full screen shows the panel alone and would hide an open dialog (the settings).
+      if (action === "fullscreen" && document.querySelector(".modal")) return;
       // A global shortcut set to the same combination wins.
       if ((action === "mic" || action === "cam") && matchAction(e, where.typing, mac)) return;
       if (action === "talk") {
@@ -269,23 +272,22 @@ export function CallViewSettings({ view, session }: { view: SessionView; session
   const prefs = useCallViewState();
   const mac = !!globalThis.navigator && isMacPlatform();
   return (
-    <section className={MEDIA_SETTINGS} aria-label={t("Ansicht und Verbindung", "View and connection")}>
-      <p className={SETTINGS_TITLE}>{t("Ansicht und Verbindung", "View and connection")}</p>
-      <label className={CHECK}>
-        <input type="checkbox" checked={view.audioOnly} onChange={(e) => session.setAudioOnly(e.target.checked).catch(() => showError("unknown"))} /> {t("Nur Ton", "Audio only")}
-      </label>
-      <p className={hint("subtle")}>{t("Kein Video senden oder empfangen – für eine schwache Verbindung.", "Send and receive no video – for a weak connection.")}</p>
-      {pipSupported() && (
-        <label className={CHECK}>
-          <input type="checkbox" checked={prefs.autoPip} onChange={(e) => setAutoPip(e.target.checked)} /> {t("Bild im Bild, wenn du den Tab wechselst", "Picture-in-picture when you switch tabs")}
-        </label>
-      )}
-      <p className={hint("subtle")}>
-        {t(
-          `${formatCombo(CALL_SHORTCUTS.mic, mac)} Mikrofon, ${formatCombo(CALL_SHORTCUTS.cam, mac)} Kamera, Leertaste halten: sprechen, solange du stumm bist.`,
-          `${formatCombo(CALL_SHORTCUTS.mic, mac)} microphone, ${formatCombo(CALL_SHORTCUTS.cam, mac)} camera, hold Space: talk while muted.`,
-        )}
-      </p>
-    </section>
+    <SettingsGroup title={t("Ansicht und Verbindung", "View and connection")}>
+      <SettingsToggle
+        label={t("Nur Ton", "Audio only")}
+        hint={t("Kein Video senden oder empfangen – für eine schwache Verbindung.", "Send and receive no video – for a weak connection.")}
+        checked={view.audioOnly}
+        onChange={(on) => session.setAudioOnly(on).catch(() => showError("unknown"))}
+      />
+      {pipSupported() && <SettingsToggle label={t("Bild im Bild, wenn du den Tab wechselst", "Picture-in-picture when you switch tabs")} checked={prefs.autoPip} onChange={setAutoPip} />}
+      <SettingsBlock>
+        <p className={hint()}>
+          {t(
+            `${formatCombo(CALL_SHORTCUTS.mic, mac)} Mikrofon, ${formatCombo(CALL_SHORTCUTS.cam, mac)} Kamera, Leertaste halten: sprechen, solange du stumm bist.`,
+            `${formatCombo(CALL_SHORTCUTS.mic, mac)} microphone, ${formatCombo(CALL_SHORTCUTS.cam, mac)} camera, hold Space: talk while muted.`,
+          )}
+        </p>
+      </SettingsBlock>
+    </SettingsGroup>
   );
 }

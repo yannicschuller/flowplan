@@ -8,7 +8,7 @@ import { SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { type PlaceLook } from "../frame-tabs";
 import { type ShortcutAction } from "@/modules/ui/keymap";
 import { LIBRARY_HOME, parseLibraryHash } from "@/modules/document-model/library";
-import { Tag as TagIcon, Cards, CheckSquare, House, Bell, Trash, GearSix, ImageSquare, Graph, CalendarCheck, FolderSimple, Books, ChatsCircle, EnvelopeSimple } from "@phosphor-icons/react";
+import { Tag as TagIcon, Cards, CheckSquare, House, Bell, Trash, GearSix, ImageSquare, Graph, CalendarCheck, CalendarDots, FolderSimple, Books, ChatsCircle, EnvelopeSimple } from "@phosphor-icons/react";
 import { aiUsable } from "@/modules/ai/client";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { PageIcon } from "@/modules/ui/ui/ui";
@@ -210,6 +210,8 @@ export function useShortcuts({ core, dialogs, docListPlace, env, frames, journal
         return screenLook(t("Medien", "Media"), ImageSquare);
       case "study":
         return screenLook(t("Lernen", "Study"), Cards);
+      case "calendars":
+        return screenLook(t("Alle Kalender", "All calendars"), CalendarDots);
       case "trash":
         return screenLook(t("Papierkorb", "Trash"), Trash);
       default:

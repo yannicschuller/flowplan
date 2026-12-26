@@ -376,12 +376,19 @@ export function fitDetails(data: { title?: string; total?: number; overdue?: num
 const sortEvents = (a: WidgetEvent, b: WidgetEvent) =>
   a.day.localeCompare(b.day) || Number(a.timed) - Number(b.timed) || (a.startMs ?? 0) - (b.startMs ?? 0) || a.title.localeCompare(b.title);
 
+// `{ color }` of a device calendar's entry, when the caller wants colours.
+export const colorOf = (ctx: Context, pageId: string) => {
+  const color = ctx.colors?.get(pageId);
+  return color ? { color } : {};
+};
+
 async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const days = Array.from({ length }, (_, i) => shift(ctx.today, i));
   const events = await flatMapAsync(await chosenSources(ctx.user, config.sources), async (s) => await sourceEvents(ctx.user, s, days, ctx.zone, s.label, config.after));
   const seen = new Set<string>();
   type CalendarItem = Pick<WidgetEvent, "title" | "timed" | "calendar" | "url"> & {
+    color?: string;
     type: "event" | "task";
     day: string | null;
     start: string | null;
@@ -396,7 +403,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
       return true;
     })
     .sort(sortEvents)
-    .map<CalendarItem>((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+    .map<CalendarItem>((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url, ...colorOf(ctx, e.pageId) }));
   if (config.tasks) {
     const last = days[days.length - 1];
     for (const t of (await openTasksEverywhere(ctx.user)).filter((t) => t.due && t.due >= ctx.today && t.due <= last && (t.assigned || t.journal || t.due)))

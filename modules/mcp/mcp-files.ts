@@ -20,13 +20,11 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { changeablePage } from "./mcp-page-access";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { mimeOf } from "@/modules/import-export/importers/html";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
-import { markdownLink, markdownText } from "@/modules/import-export/markdown";
 import { HEAD_BYTES, incomingDir, sweepIncoming } from "@/modules/files/multipart-stream";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { safeFetch } from "@/modules/platform/safe-fetch";
@@ -39,6 +37,8 @@ import { listCollectLinks } from "@/modules/collect/collect-links";
 import { FOLDER_SORTS, listFolder } from "@/modules/folders/folders";
 import { acceptUpload, uploadTooLarge, type UploadFields } from "@/modules/databases/upload-request";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
+import { uploadAnswer } from "./mcp-upload-answer";
+import { createUploadLink, UPLOAD_LINK_DESCRIPTION, uploadLinkInput } from "./mcp-upload-links";
 
 // The body limit of the MCP endpoint (app/api/mcp/handler.ts).
 export const MCP_MAX_BODY = 2_000_000;
@@ -144,7 +144,7 @@ const folderFilesInput = z.object({
 export const UPLOAD_FILE_DESCRIPTION =
   "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in K-Note, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
   "Give the file as base64 `content` with its `name`, or as a public https `url` to download (no internal addresses, at most three redirects). " +
-  `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones. ` +
+  `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones, or create_upload_link for a file on the computer you run commands on. ` +
   "The same limits as in K-Note apply: your largest upload, your storage and the workspace's quota. The type is checked against the content: SVG, HTML and other types a browser could run are stored as a plain download (not shown as a picture); photos lose their location. " +
   "The file belongs to the page (`pageId`, needs edit rights; not locked or encrypted pages): whoever can read that page can open it, so put the snippet into that page. With a folder as `pageId` (create_page kind folder) the file lies in the folder, under a free name; see list_folder. With asFilePage the file becomes a page of its own (in spaceId and/or below parentId), as when uploading into the sidebar; PDFs, videos and Office files show as a card there.";
 
@@ -257,27 +257,7 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
   if (args.content && !args.name) throw new HttpError(400, "Mit content braucht die Datei einen Namen mit Endung (name).");
   const fields = await target(user, args);
   const { stored, claimed, size } = await storeUpload(user, fields, args, !!options.allowPrivate);
-  if (stored.mime === null || stored.name === null) throw new TypeError("Missing upload metadata");
-  const page = "page" in stored ? stored.page : undefined;
-  const picture = stored.mime.startsWith("image/");
-  const alt = args.alt || stored.name.replace(/\.[a-z0-9]{1,8}$/i, "");
-  const base = appUrl().replace(/\/$/, "");
-  return {
-    id: stored.id,
-    url: stored.url,
-    absoluteUrl: `${base}${stored.url}`,
-    name: stored.name,
-    mime: stored.mime,
-    // After the location was removed from a photo.
-    size,
-    pageId: page?.id ?? fields.get("pageId"),
-    markdown: picture ? `![${markdownText(alt)}](${stored.url})` : markdownLink(stored.name, stored.url),
-    ...(!!page && { page: { id: page.id, title: page.title, url: `${base}/#page=${page.id}` } }),
-    // The type was not kept (SVG, HTML, or not what the content is).
-    ...(stored.mime === "application/octet-stream" && claimed !== stored.mime && {
-      note: "Stored as a plain download: its type is not shown in the browser (SVG, HTML and other types that could run code) or did not match the content.",
-    }),
-  };
+  return uploadAnswer(stored, { claimed, size, pageId: fields.get("pageId"), alt: args.alt });
 }
 
 export type FileTool<Result = unknown> = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; destructive?: boolean; run: (user: Identity, args: never) => Result };
@@ -307,6 +287,15 @@ export const fileTools: FileTool[] = [
     // A url is downloaded from outside Flowplan.
     openWorld: true,
     run: (async (user: Identity, args: UploadFileArgs) => await uploadFile(user, args)),
+  },
+  // A link that takes one file from the assistant's computer (#1751).
+  {
+    name: "create_upload_link",
+    title: "Make a link to upload a local file",
+    description: UPLOAD_LINK_DESCRIPTION,
+    input: uploadLinkInput,
+    write: true,
+    run: async (user: Identity, args: z.infer<typeof uploadLinkInput>) => await createUploadLink(user, args),
   },
   // A new stored name, the extension kept (#1138, modules/databases/file-rename-server.ts).
   {

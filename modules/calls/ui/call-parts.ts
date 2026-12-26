@@ -33,9 +33,6 @@ export const TOOL = cn(
   "[&>legend]:inline-flex [&>legend]:items-center [&>legend]:gap-1 [&>legend]:px-1 [&>legend]:py-0 [&>legend]:text-sm [&>legend]:font-semibold",
 );
 export const TOOLS = cn("flex flex-col gap-2.5");
-// A part of the call's settings below the devices, and its title.
-export const MEDIA_SETTINGS = cn("flex flex-col gap-1.5 border-t border-t-border pt-2");
-export const SETTINGS_TITLE = cn("m-0 text-sm font-semibold");
 // A muted part of a line.
 export const SUBTLE = cn("text-muted-foreground");
 

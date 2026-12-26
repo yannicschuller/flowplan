@@ -13,11 +13,12 @@
 // once more. A day of the strip scrolls the agenda to it; a day outside
 // the agenda (or one without entries) shows on its own.
 import { z } from "zod";
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CalendarBlank, CalendarCheck, CaretDown, CaretLeft, CaretRight, LinkSimple, PhoneCall } from "@phosphor-icons/react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { CalendarBlank, CalendarCheck, CalendarDots, CaretDown, CaretLeft, CaretRight, LinkSimple, PhoneCall } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
@@ -29,6 +30,7 @@ import type { MeetingListItem } from "@/modules/calls/meetings";
 import { meetingHash } from "@/modules/shared/meeting-rules";
 import { AGENDA_DAYS, agendaEvents, weekMeetings, type DayEvent, type WidgetAnswer } from "./sidebar-calendar-data";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
+import { CALENDAR_CHANGED_EVENT } from "@/modules/calendar/ui/calendar-wizard-event";
 
 const DAY_MS = 86_400_000;
 // Shown again after this long: fresh data.
@@ -79,6 +81,10 @@ const MONTH_GRID = [
 ].join(" ");
 const MARK_DOT = "after:absolute after:left-1/2 after:-ml-0.5 after:size-1 after:rounded-full after:bg-primary after:content-['']";
 const MARKED = `${MARK_DOT} after:bottom-0`;
+// A device calendar's own colour (#1737) instead of the tone: a little of the
+// text colour in it, so white in light and black in dark stay visible.
+const OWN_COLOR = "[background:color-mix(in_srgb,var(--swatch)_80%,var(--text))]";
+const swatchStyle = (color: string): CSSProperties & { "--swatch": string } => ({ "--swatch": color });
 // The week strip: seven days, the weekday's letter above the number.
 const WEEK = "display-grid grid-cols-7 text-center text-sm";
 const WEEK_DAY = "relative pt-px pb-1.5 text-secondary-text tabular-nums";
@@ -160,6 +166,11 @@ export default function SidebarCalendar({
     if (visible && Date.now() - loaded.current > STALE_MS) await load();
   }, [visible, load]);
   useAbortableTask(loadWhenStale, { onError: reportError });
+  // A calendar connected, or its colour changed (#1737) in the settings.
+  useWindowListener(CALENDAR_CHANGED_EVENT, () => {
+    if (visible) load().catch(reportError);
+    else loaded.current = 0;
+  });
   // A meeting's call started or ended (#1126): asked again while the tab
   // shows – a meeting whose call runs past its end stays with "Beitreten".
   useSubscription(() => {
@@ -349,7 +360,7 @@ export default function SidebarCalendar({
     const running = !m && e.start !== null && e.end !== null && e.start <= now && now < e.end;
     const inner = (
       <>
-        <span className={`min-h-4 w-0.75 flex-none self-stretch rounded-full ${TONE[e.tone]}`} aria-hidden />
+        <span className={`sidebar-agenda-bar min-h-4 w-0.75 flex-none self-stretch rounded-full ${e.color ? OWN_COLOR : TONE[e.tone]}`} style={e.color ? swatchStyle(e.color) : undefined} aria-hidden />
         <span className={`${EVENT_TIME} ${live || running ? "font-semibold text-ok" : "text-muted-foreground"}`}>
           {e.timed && e.start !== null ? time(e.start) : t("Ganztägig", "All day")}
         </span>
@@ -538,6 +549,17 @@ export default function SidebarCalendar({
       )}
 
       <div className="mx-5.5 mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 border-t border-border pt-2">
+        <a
+          href="#calendars"
+          className={FOOT_LINK}
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate("calendars");
+          }}
+        >
+          <CalendarDots size={14} aria-hidden />
+          {t("Alle Kalender", "All calendars")}
+        </a>
         {meetings && (
           <a
             href="#meetings"

@@ -8,7 +8,9 @@
 // collaborator typed in front of the selection in the same paragraph, the
 // selection was set back to its old offset in that paragraph – onto other
 // text ("pha B" instead of "Bravo") – and the cursor shown to the others
-// moved with it.
+// moved with it. Since 3.3.3 y-tiptap recognises the paragraph itself when
+// its attributes or text are unique; with several alike (the same text
+// twice, table cells) the selection still jumps to another one.
 //
 // A relative position resolves exactly as long as the paragraph (the Yjs
 // type) it points into still exists – also when the text at it was

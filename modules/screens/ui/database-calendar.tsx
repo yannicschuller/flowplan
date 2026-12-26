@@ -70,6 +70,9 @@ import type { Field, Row, View } from "@/modules/shared/types";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { cn } from "@/modules/ui/cn";
 
+// An entry in its calendar's colour (.calendar-tinted, #1737) keeps it on the
+// month's and all-day row's white cards, whose own background outranks it.
+const TINTED_CARD = "[background:color-mix(in_srgb,var(--swatch)_18%,var(--bg))]";
 const PX = 1; // One elapsed minute per pixel; DST days have 23/24/25 real hours.
 type Drag = {
   row: Row;
@@ -118,12 +121,20 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
   readOnlyFields,
   editDateRequest,
   openSetting,
+  colorOf,
+  overview,
 }: {
   // "Termin bearbeiten" from the record's context menu: the date dialog of
   // that record opens (a new object each time it is asked for).
   editDateRequest?: { rowId: string };
   // "Einträge öffnen als" of the view, shown among the calendar's options.
   openSetting?: ReactNode;
+  // "Alle Kalender" (#1738, modules/screens/ui/all-calendars.tsx): month and week
+  // only, without the options of one database's view. The screen holds the
+  // chosen day, whose month or week shows (it loads those days).
+  overview?: { day: string; onDay: (day: string) => void };
+  // An entry's own colour (a device calendar's, #1737); else the usual look.
+  colorOf?: (row: Row) => string | undefined;
   // The title as text (a person or date title by name or formatted, #529).
   titleText?: (row: Row) => string;
   // Properties this person may not change (field-level permissions, #488).
@@ -155,7 +166,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
     ? defaultZone
     : view.calendar?.timeZone || defaultZone;
   const [local, setLocal] = useState<CalendarConfig>(),
-    [anchor, setAnchor] = useState(() => dateInZone(calendarZone)),
+    [ownAnchor, setOwnAnchor] = useState(() => dateInZone(calendarZone)),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [zoneDraft, setZoneDraft] = useState(calendarZone),
@@ -168,6 +179,8 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
       zone: string;
     } | null>(null),
     zoneId = useId();
+  const anchor = overview?.day ?? ownAnchor,
+    setAnchor = overview?.onDay ?? setOwnAnchor;
   const config = local ||
       view.calendar || { mode: "month", timeZone: calendarZone },
     zone = displayZoneManaged ? defaultZone : config.timeZone || defaultZone,
@@ -271,6 +284,11 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
   // all-day rows carry data-day).
   const [touchTarget, setTouchTarget] = useState<string | null>(null);
   const startDrag = usePointerDrag();
+  const tinted = (row: Row) => (colorOf?.(row) ? " calendar-tinted" : "");
+  const tint = (row: Row): (CSSProperties & { "--swatch": string }) | undefined => {
+    const color = colorOf?.(row);
+    return color ? { "--swatch": color } : undefined;
+  };
   const dayAt = (x: number, y: number) =>
     document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-day]")?.dataset
       .day || null;
@@ -303,7 +321,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
   if (previousZone !== zone) {
     setPreviousZone(zone);
     setZoneDraft(zone);
-    if (anchor === dateInZone(previousZone)) setAnchor(today);
+    if (ownAnchor === dateInZone(previousZone)) setOwnAnchor(today);
   }
   useLayoutSync(() => {
     if (config.mode !== "month" && scroller.current) scroller.current.scrollTop = 8 * 60 * PX;
@@ -597,10 +615,10 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
     const range = ranges.get(row.id),
       tools = variant !== "mini" && canEdit && !occurrence(row.id),
       spans = variant === "grid" && !!join && (join.before || join.after);
-    const style: CSSProperties & { "--calendar-span"?: number } | undefined = spans && !join.rowBefore ? { "--calendar-span": join.span } : undefined;
+    const style: CSSProperties & { "--calendar-span"?: number } = { ...tint(row), ...(spans && !join.rowBefore && { "--calendar-span": join.span }) };
     return (
       <div
-        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${spans ? " calendar-span" : ""}${spans && join.before ? " joins-before" : ""}${spans && join.after ? " joins-after" : ""}${spans && join.rowBefore ? " continues" : ""}${spans && join.rowAfter ? " goes-on" : ""}${wrapTitles && !spans ? " wrap" : ""}`}
+        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${spans ? " calendar-span" : ""}${spans && join.before ? " joins-before" : ""}${spans && join.after ? " joins-after" : ""}${spans && join.rowBefore ? " continues" : ""}${spans && join.rowAfter ? " goes-on" : ""}${wrapTitles && !spans ? " wrap" : ""}${tinted(row)}${tint(row) && variant === "grid" ? ` ${TINTED_CARD}${spans && join.before ? " border-l-0" : ""}` : ""}`}
         key={row.id}
         // The record's context menu (database-view.tsx) finds it by this.
         data-row-id={row.id.split(OCCURRENCE_SEPARATOR)[0]}
@@ -728,6 +746,21 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
     "--calendar-columns": days.length,
     "--calendar-minutes": Math.max(...days.map((d) => d.minutes)),
   };
+  const modeSelect = (
+    <Select
+      aria-label={t("Kalender: Ansicht", "Calendar: view")}
+      disabled={busy}
+      value={config.mode}
+      onChange={(e) => {
+        const mode = e.target.value;
+        if (mode === "month" || mode === "week" || mode === "day") configure({ ...config, mode }).catch(reportDatabaseError);
+      }}
+    >
+      <option value="month">{t("Monat", "Month")}</option>
+      <option value="week">{t("Woche", "Week")}</option>
+      {!overview && <option value="day">{t("Tag", "Day")}</option>}
+    </Select>
+  );
   return (
     <section className="calendar-view" aria-label={t("Kalender", "Calendar")}>
       {/* One row on every width: the period at the left; subscribing,
@@ -741,7 +774,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
             year: "numeric",
           })}
         </h3>
-        {!phone && <CalendarSubscribe pageId={pageId} viewId={view.id} />}
+        {!phone && !overview && <CalendarSubscribe pageId={pageId} viewId={view.id} />}
         <div className="calendar-nav flex items-center gap-fixed-4">
           <button
             className="icon-button"
@@ -767,8 +800,9 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
         {/* Everything else behind one settings button: what the calendar
             shows (view, date property, weekends, icons, titles), how
             records open, week start, jump to a date, the time zone,
-            planning and subscribing. */}
-        <ChipPopover
+            planning and subscribing. "Alle Kalender" has the view alone,
+            on wider screens in the row itself. */}
+        {overview && !phone ? modeSelect : <ChipPopover
           iconOnly
           icon={<SlidersHorizontal />}
           label={t("Kalenderoptionen", "Calendar options")}
@@ -779,20 +813,9 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
             <div className="calendar-options open">
               <label className="calendar-setting">
                 <span>{t("Kalender anzeigen als", "Show calendar as")}</span>
-                <Select
-                  aria-label={t("Kalender: Ansicht", "Calendar: view")}
-                  disabled={busy}
-                  value={config.mode}
-                  onChange={(e) => {
-                    const mode = e.target.value;
-                    if (mode === "month" || mode === "week" || mode === "day") configure({ ...config, mode }).catch(reportDatabaseError);
-                  }}
-                >
-                  <option value="month">{t("Monat", "Month")}</option>
-                  <option value="week">{t("Woche", "Week")}</option>
-                  <option value="day">{t("Tag", "Day")}</option>
-                </Select>
+                {modeSelect}
               </label>
+              {!overview && <>
               <label className="calendar-setting">
                 <span>{t("Kalender nach", "Show calendar by")}</span>
                 <Select
@@ -914,13 +937,14 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                 {/* Phones have no room for it in the header row. */}
                 {phone && <CalendarSubscribe pageId={pageId} viewId={view.id} />}
               </div>
+              </>}
             </div>
           )}
-        </ChipPopover>
+        </ChipPopover>}
       </div>
       {/* The time zone matters when it is not the device's own: then its
           row stays; otherwise it opens from "Zeitzone" in the options. */}
-      {!displayZoneManaged && foreignZone && (
+      {!overview && !displayZoneManaged && foreignZone && (
         <form
           className="calendar-zone flex [align-items:end] flex-wrap gap-fixed-8 mb-fixed-12"
           onSubmit={(e) => {
@@ -1094,12 +1118,12 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
             </>
           ) : (
             <>
-              <details className="calendar-help m-[theme(--spacing-fixed-8)_0_theme(--spacing-fixed-12)] [font-size:var(--text-sm)] text-secondary-text">
+              {!overview && <details className="calendar-help m-[theme(--spacing-fixed-8)_0_theme(--spacing-fixed-12)] [font-size:var(--text-sm)] text-secondary-text">
                 <summary>{t("Kalenderhilfe", "Calendar help")}</summary>
                 <p className="timeline-help">
                   {t("Ziehen verschiebt Termine in 15-Minuten-Schritten, Randgriffe ändern Beginn und Ende. Alt + ↑/↓ verschiebt per Tastatur, Alt + ←/→ um einen Tag; zusätzlich Umschalt ändert das Ende. Ohne Enddatum wird eine Stunde angezeigt. Zeitumstellungen erscheinen mit ihrer tatsächlichen Tageslänge.", "Dragging moves events in 15-minute steps, the edge handles change start and end. Alt + ↑/↓ moves with the keyboard, Alt + ←/→ by one day; adding Shift changes the end. Without an end date one hour is shown. Clock changes appear with their real day length.")}
                 </p>
-              </details>
+              </details>}
               <div
                 className={`calendar-hours-scroll overflow-auto overscroll-contain ${config.mode}`}
                 ref={scroller}
@@ -1173,8 +1197,9 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                                   })
                                 }
                               >
+                                {/* "8 AM", not "8:00 AM": events start 40px in. */}
                                 <span>
-                                  {text}
+                                  {text.replace(/:00(?= [AP]M$)/, "")}
                                   {day.minutes !== 1440 && (
                                     <small>{label.offset}</small>
                                   )}
@@ -1232,10 +1257,11 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                             return (
                               <div
                                 key={actual.id}
-                                className={`calendar-time-event${size} absolute [background:var(--blue-light)] text-foreground ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
+                                className={`calendar-time-event${size} absolute${tint(actual) ? "" : " [background:var(--blue-light)]"} text-foreground ${drag?.row.id === actual.id ? "is-dragging" : ""}${tinted(actual)}`}
                                 data-row-id={actual.id.split(OCCURRENCE_SEPARATOR)[0]}
                                 data-occurrence={occurrence(actual.id) ? "" : undefined}
                                 style={{
+                                  ...tint(actual),
                                   top:
                                     ((segment.start - day.start) / 60000) * PX +
                                     shiftY,

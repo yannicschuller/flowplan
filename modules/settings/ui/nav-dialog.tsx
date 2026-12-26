@@ -12,6 +12,7 @@ import { Avatar } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
+import { openMobileSettings, useMobileSettings } from "@/modules/ui/native-app";
 import { OVERVIEW_HASH, settingsHash, type Text } from "@/modules/settings-kit/settings-sections";
 import { searchSettings } from "@/modules/settings/settings-search";
 import { dialogNavGroups, type DialogNavGroupId } from "@/modules/settings/settings-nav-groups";
@@ -48,7 +49,8 @@ export function SettingsDialogNav({
   const t = useT();
   const [query, setQuery] = useState("");
   const desktop = useDesktopSettings();
-  const results = useMemo(() => (query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null), [query, searchable, tx, desktop]);
+  const mobile = useMobileSettings();
+  const results = useMemo(() => (query.trim() ? searchSettings(searchable, query, tx, { desktop, mobile }) : null), [query, searchable, tx, desktop, mobile]);
   const list = useRef<HTMLDivElement>(null);
   const activeKey = current ? `${current.area}-${current.id}` : home;
   // The open section stays in sight in a long list.
@@ -108,8 +110,8 @@ export function SettingsDialogNav({
                   data-area={r.section.area}
                   className={cn(ROW, "h-auto min-h-7 items-start py-1")}
                   onClick={(e) => {
-                    // A setting of the desktop app itself: its own settings window.
-                    if (r.entry?.desktop && openDesktopSettings(r.entry.desktop)) e.preventDefault();
+                    // A setting of the desktop or phone app itself: its own settings.
+                    if ((r.entry?.desktop && openDesktopSettings(r.entry.desktop)) || (r.entry?.mobile && openMobileSettings())) e.preventDefault();
                     setQuery("");
                   }}
                 >
@@ -120,7 +122,7 @@ export function SettingsDialogNav({
                     </span>
                     <small className="truncate text-[0.75rem] text-muted-foreground">
                       {r.section.area === "admin" ? `${t("Instanz", "Instance")} › ` : ""}
-                      {r.entry?.desktop ? t("Desktop-App", "Desktop app") : r.entry ? tx(r.section.title) : tx(r.section.description)}
+                      {r.entry?.desktop ? t("Desktop-App", "Desktop app") : r.entry?.mobile ? t("App-Einstellungen", "App settings") : r.entry ? tx(r.section.title) : tx(r.section.description)}
                     </small>
                   </span>
                 </a>

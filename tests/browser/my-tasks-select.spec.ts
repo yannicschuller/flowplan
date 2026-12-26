@@ -56,3 +56,26 @@ test("Shift-select three tasks, drag them to tomorrow, undo all at once", async 
   for (const text of texts) await expect(row(page, "Heute", text)).toBeVisible({ timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+// #1772: with a long list the bar stays in sight while scrolling.
+test("the selection bar stays at the bottom edge of a long list", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse selection");
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const workspaceId = boot.workspace.id as string;
+  await command(page, { action: "task.target", workspaceId, databaseId: null });
+  const today = new Date().toISOString().slice(0, 10);
+  const stamp = `${Date.now()}`;
+  await Promise.all(Array.from({ length: 25 }, (_, i) => command(page, { action: "task.add", workspaceId, text: `Lange Liste ${i} ${stamp}`, due: today, today, locale: "de" })));
+  await page.goto("/#tasks");
+  const first = row(page, "Heute", `Lange Liste 0 ${stamp}`);
+  await expect(first).toBeVisible();
+  await first.locator(".my-task-text").click({ modifiers: ["ControlOrMeta"] });
+  const bar = page.locator(".my-tasks-bulk");
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  await row(page, "Heute", `Lange Liste 12 ${stamp}`).scrollIntoViewIfNeeded();
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  await page.locator(".main-scroll").first().evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(bar).toBeInViewport({ ratio: 1 });
+});

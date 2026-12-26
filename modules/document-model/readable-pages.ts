@@ -15,11 +15,12 @@ import { clip, untitled } from "./widget-page-access";
 export const workspaceIds = async (user: Identity) =>
   (await orm.select({ workspace_id: membersTable.workspace_id }).from(membersTable).where(eq(membersTable.user_id, user.id))).map((m) => m.workspace_id);
 
-// Readable pages across the person's workspaces (for option lists).
+// Readable pages across the person's workspaces, or in one (for option lists).
 type Listed = Page & { space_name: string; workspace_name: string; encrypted: number };
-export async function readablePages(user: Identity, kinds: Page["kind"][], limit = 300) {
+export async function readablePages(user: Identity, kinds: Page["kind"][], limit = 300, workspaceId?: string) {
   const out: (Listed & { pinLocked: boolean })[] = [];
   for (const wid of await workspaceIds(user)) {
+    if (workspaceId && wid !== workspaceId) continue;
     const locked = await lockedPageIds(user, wid);
     // Raw: the whole page row (p.*) is read as a Page for pageRole().
     const pages = await all<Listed>(

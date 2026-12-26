@@ -100,6 +100,8 @@ Mit dem **Kalender-Sync** hältst du eine Ansicht mit Datum und einen Kalender i
 
 :::
 
+Noch keine Datenbank? Wähle in **Kalender verbinden** unter **Wo** „Neue Datenbank anlegen“. {since=0.17.0}
+
 Was synchronisiert wird:
 
 - **Titel** ↔ Titel des Termins.

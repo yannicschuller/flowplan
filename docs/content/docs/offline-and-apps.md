@@ -46,6 +46,8 @@ Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn
 
 Unter **Einstellungen → Offline & Geräte** steht der Stand, etwa „Offline-Kopie aktualisiert vor 2 Std. · 312 Seiten · 85 MB“. **Jetzt aktualisieren** lädt alle Seiten neu. Während eines Abgleichs steht dort stattdessen, wie weit er ist („Offline-Kopie wird erstellt … 2 von 3“), und die Zeile bleibt oben sichtbar; die Einstellungen, die von der Kopie abhängen, sind bis dahin ausgegraut. {since=0.12.3}
 
+Lassen sich einzelne Inhalte nicht speichern, bleibt der Rest der Kopie aktuell; darunter stehen Anzahl und Seiten, der nächste Abgleich holt sie nach. Fehlt zu viel (Verbindung abgebrochen), bleibt das alte Datum bis dahin. {since=0.17.0}
+
 **Auch Eintragsinhalte und Dateien speichern** legt zusätzlich die Dokumente aller Datenbank-Einträge und die Dateien der Seiten ab, auch wenn du sie noch nie geöffnet hast – bis zum [Speicherbudget](/what-works-offline#speicherbudget) und nur, solange das Gerät genug Platz hat. Ohne Haken bleiben nur Einträge und Dateien, die du schon einmal geöffnet hast oder [offline behältst](/what-works-offline#offline-behalten). Ausschalten entfernt die zusätzlich gespeicherten Einträge und Dateien – außer denen, die du offline behältst. {since=0.11.1}
 
 Ohne Verbindung zeigt Flowplan außerdem das Datum der Kopie, wenn sie älter als 7 Tage ist („Offline-Kopie vom 12. Okt.“).

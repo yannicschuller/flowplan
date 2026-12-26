@@ -201,7 +201,7 @@ test("the wizard keeps the chosen account's calendar when the previous list fini
     return win.Response.json({ calendars: [{ id: "personal", name: "Personal" }] });
   };
   await mount(t, h(CalendarWizard, {
-    journals: [], databases: [{ id: "page", title: "Tasks" }], demo: false,
+    journals: [], databases: [{ id: "page", title: "Tasks" }], spaces: [], demo: false,
     initial: { pageId: "page", viewId: "view" }, onClose: assert.fail,
   }));
   const home = document.querySelector<HTMLInputElement>('input[value="account:Home"]');

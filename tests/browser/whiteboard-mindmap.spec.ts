@@ -1,11 +1,12 @@
 import { createdResult } from "../helpers/created-result";
 import { test, expect, type Page } from "@playwright/test";
+import * as Y from "yjs";
 import { boardInsert } from "./whiteboard-ui";
 
 // Mind maps on the whiteboard (docs/specs/mind-maps.md,
 // modules/whiteboards/ui/mindmap.tsx): inserting one, the keys (Tab, Enter,
 // Shift+Tab, Alt+arrows, Space), panning with Space held on a topic, Delete
-// and Ctrl+Z, the right-click menu, the phone's bar and two people on one map.
+// and Ctrl+Z, dragging topics, the right-click menu, the phone's bar and two people on one map.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -34,6 +35,15 @@ async function write(page: Page, text: string) {
   await expect(topic(page, text)).toBeVisible();
 }
 const level = (page: Page, name: string) => topic(page, name).getAttribute("aria-level");
+// Whether the server has `first` before `second`.
+async function storedOrder(page: Page, id: string, first: string, second: string) {
+  const data = await (await page.request.get(`/api/pages/${id}`)).json();
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  const items = Object.values(doc.getMap("items").toJSON()) as { text?: string; mindOrder?: number }[];
+  const order = (text: string) => items.find((i) => i.text === text)?.mindOrder ?? NaN;
+  return order(first) < order(second);
+}
 const toast = (page: Page) => page.locator(".toast", { hasText: "Ast gelöscht" });
 const center = async (page: Page, name: string) => {
   const box = (await topic(page, name).boundingBox())!;
@@ -159,6 +169,92 @@ test("mind map: keys, folding, Space to pan, delete and undo, the menu", async (
   expect(errors).toEqual([]);
 });
 
+test("mind map: dragging topics to another place", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "A finger pans the board");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const id = await newBoard(page, `Mindmap ziehen ${Date.now()}`);
+  await page.goto(`/#page=${id}`);
+  await expect(board(page).locator("svg.wb-canvas")).toBeVisible();
+  await keyboardMap(page);
+  const ghost = board(page).locator(".wb-mind-ghost");
+  const take = async (name: string) => {
+    const at = await center(page, name);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+  };
+
+  // Beta onto Alpha: the map shows the result while the button is held, the
+  // branch as one topic; Escape gives it up.
+  const alpha = await center(page, "Alpha");
+  await take("Beta");
+  await page.mouse.move(alpha.x, alpha.y, { steps: 8 });
+  await expect(ghost).toBeVisible();
+  await expect(ghost).toContainText("+1");
+  await expect(board(page).locator(".wb-mind-hole")).toHaveCount(1);
+  await expect(topic(page, "B1")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(ghost).toHaveCount(0);
+  await page.mouse.up();
+  await expect(topic(page, "B1")).toBeVisible();
+  expect(await level(page, "Beta")).toBe("2");
+
+  // The same, let go: Beta below Alpha, B1 along with it.
+  await expect.poll(async () => Math.round((await center(page, "Alpha")).y - alpha.y)).toBe(0);
+  await take("Beta");
+  await page.mouse.move(alpha.x, alpha.y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => level(page, "Beta")).toBe("3");
+  await expect(ghost).toHaveCount(0);
+  await expect(topic(page, "B1")).toBeVisible();
+  expect(await level(page, "B1")).toBe("4");
+  await expect(topic(page, "Beta")).toHaveAttribute("aria-selected", "true");
+
+  // It is one undo step.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => level(page, "Beta")).toBe("2");
+  expect(await level(page, "B1")).toBe("3");
+
+  // The order: Gamma below Alpha, dragged above it.
+  await topic(page, "Alpha").click();
+  await page.keyboard.press("Enter");
+  await write(page, "Gamma");
+  await expect.poll(async () => (await center(page, "Gamma")).y > (await center(page, "Alpha")).y).toBe(true);
+  const box = (await topic(page, "Alpha").boundingBox())!;
+  await take("Gamma");
+  await page.mouse.move(box.x + box.width / 2, box.y - 4, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await center(page, "Gamma")).y < (await center(page, "Alpha")).y).toBe(true);
+  expect(await level(page, "Gamma")).toBe("2");
+  // A click is still a click.
+  await topic(page, "Alpha").click();
+  await expect(topic(page, "Alpha")).toHaveAttribute("aria-selected", "true");
+
+  // Locked while a topic is dragged: the drag is given up. The order is on the
+  // server first: a locked page takes no more changes.
+  await expect.poll(() => storedOrder(page, id, "Gamma", "Alpha"), { timeout: 15_000 }).toBe(true);
+  const onto = await center(page, "Alpha");
+  await take("Gamma");
+  await page.mouse.move(onto.x, onto.y, { steps: 8 });
+  await expect(ghost).toBeVisible();
+  const lock = await page.request.post("/api/command", { headers: { origin }, data: { action: "page.update", pageId: id, patch: { locked: true } } });
+  expect(lock.ok(), await lock.text()).toBe(true);
+  await expect(ghost).toHaveCount(0, { timeout: 15_000 });
+  await page.mouse.up();
+  expect(await level(page, "Gamma")).toBe("2");
+
+  // On a locked board topics stay where they are.
+  await page.reload();
+  await expect(topic(page, "Gamma")).toBeVisible();
+  const goal = await center(page, "Alpha");
+  await take("Gamma");
+  await page.mouse.move(goal.x, goal.y, { steps: 8 });
+  await expect(ghost).toHaveCount(0);
+  await page.mouse.up();
+  expect(await level(page, "Gamma")).toBe("2");
+  expect(errors).toEqual([]);
+});
+
 test("mind map on a phone: the bar of a tapped topic", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Phones only");
   const errors: string[] = [];
@@ -241,5 +337,76 @@ test("two people on one mind map: a subtopic one adds is laid out on the other's
   await topic(page, "Beta").click();
   await page.keyboard.press(" ");
   await expect(topic(other, "B1")).toHaveCount(0, { timeout: 15_000 });
+  await context.close();
+});
+
+test("two people on one mind map: one changes it while the other drags a topic", async ({ page, browser }, info) => {
+  test.skip(info.project.name === "mobile", "A finger pans the board");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const id = await newBoard(page, `Mindmap ziehen zu zweit ${Date.now()}`);
+  await page.goto(`/#page=${id}`);
+  await expect(board(page).locator("svg.wb-canvas")).toBeVisible();
+  await keyboardMap(page);
+  await topic(page, "Alpha").click();
+  await page.keyboard.press("Tab");
+  await write(page, "A1");
+  const context = await browser.newContext({ viewport: page.viewportSize(), locale: "de-DE" });
+  const other = await context.newPage();
+  await signIn(other);
+  await other.goto(`${origin}/#page=${id}`);
+  await expect(topic(other, "A1")).toBeVisible({ timeout: 15_000 });
+  const ghost = board(page).locator(".wb-mind-ghost");
+  // `name` held over the middle of `over`, the button still down.
+  const hold = async (name: string, over: string) => {
+    const from = await center(page, name);
+    const to = await center(page, over);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await expect(ghost).toBeVisible();
+  };
+
+  // The dragged topic moves (the other drags A1 below B1, where Beta keeps its
+  // place): the drop still counts.
+  await hold("A1", "Beta");
+  const [a1, b1] = [await center(other, "A1"), await center(other, "B1")];
+  await other.mouse.move(a1.x, a1.y);
+  await other.mouse.down();
+  await other.mouse.move(b1.x, b1.y, { steps: 8 });
+  await other.mouse.up();
+  await expect.poll(() => level(other, "A1")).toBe("4");
+  await other.keyboard.press("Tab");
+  await write(other, "A2");
+  await expect(ghost).toContainText("+1", { timeout: 15_000 });
+  await page.mouse.up();
+  await expect.poll(() => level(page, "A1")).toBe("3");
+  await expect.poll(() => level(other, "A1"), { timeout: 15_000 }).toBe("3");
+  expect(await level(page, "A2")).toBe("4");
+
+  // New topics moved the other's view: the whole map into it again.
+  await other.getByRole("button", { name: "Mindmap zentrieren", exact: true }).click();
+
+  // The target is deleted: the dragged topic stays in the map.
+  await hold("A1", "Alpha");
+  await topic(other, "Alpha").click();
+  await other.keyboard.press("Delete");
+  await expect(topic(page, "Alpha")).toHaveCount(0, { timeout: 15_000 });
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(topic(page, "A1")).toBeVisible();
+  await expect(topic(page, "A2")).toBeVisible();
+
+  // The dragged topic is deleted: the drag ends with nothing, the rest stays.
+  await expect.poll(async () => (await level(other, "A1")) === (await level(page, "A1")), { timeout: 15_000 }).toBe(true);
+  await hold("A1", "Plan");
+  await topic(other, "A1").click();
+  await other.keyboard.press("Delete");
+  await expect(ghost).toHaveCount(0, { timeout: 15_000 });
+  await page.mouse.up();
+  await expect(topic(page, "A1")).toHaveCount(0);
+  await expect(topic(page, "Beta")).toBeVisible();
+  await expect(topic(page, "B1")).toBeVisible();
+  expect(errors).toEqual([]);
   await context.close();
 });

@@ -319,6 +319,11 @@ Code: `modules/mail/mail-app/compose.ts` (pure), `modules/mail/ui/mail-compose.t
 and picker, the contacts, the settings' editors). Tests:
 `tests/mail-threads.test.ts`, `tests/browser/mail.spec.ts`.
 
+- **Sender addresses** per account: the account's own (`email`) and its
+  aliases (`aliases`, at most 30, lower case), all sent with the account's
+  sign-in. "Von" is always shown; an answer takes the address the mail was
+  sent to (`addressedTo`, modules/mail/mail-app/accounts.ts), and all of them count as
+  one's own in "reply all".
 - **Signature** per account: text, or HTML (`signatureHtml`, sanitized with
   `sanitizeMailHtml` when saved and again when sent; its text, from the DOM,
   in `signature`). In new mail at the end; in replies and forwards right

@@ -3053,6 +3053,8 @@ function DatabaseViewBody({
   const fieldLocked = (r: Row, f: Field) => lockedFields.has(f.id) || contactLocked(data.contacts, r.id, f.id) || deviceLocked(data.deviceCalendar, r.id, f.id);
   // The calendar and the timeline move whole records: there the device's
   // properties are locked for every record.
+  // Its entries show in the device calendar's colour (#1737).
+  const deviceColor = data.deviceCalendar?.color;
   const scheduleLocked = data.deviceCalendar ? [...(data.readOnlyFields || []), ...data.deviceCalendar.fields] : data.readOnlyFields;
   // The database's version once this person's last change of the schema
   // is saved (see updateSchema).
@@ -8888,6 +8890,7 @@ function DatabaseViewBody({
               </Select>
             </label>
           }
+          colorOf={deviceColor ? () => deviceColor : undefined}
         />
       )}
       {view.type === "timeline" && (

@@ -11,6 +11,7 @@ import { showUndo } from "@/modules/ui/ui/toast";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/modules/ui/motion";
 import { isClosedStatus, type TaskStatus } from "@/modules/document-model/task-status";
 import { formatTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
+import { dueCells } from "@/modules/tasks/due-move";
 import { optimistic } from "@/modules/tasks/optimistic";
 import { recordRuleOf } from "@/modules/tasks/my-task-repeat";
 import type { RemovedTask } from "@/modules/tasks/doc-task-remove";
@@ -205,13 +206,14 @@ export function useTaskActions({
   // through row.update, with the record's version – the same checks as
   // editing the cell in its database (field rights, private records).
   const moveRecord = async (record: TaskRecord, due: string | null) => {
-    if (!record.dueField) return;
+    const { dueField } = record;
+    if (!dueField) return;
     await send(recordKey(record), {
       // A date with a time of day (#1031): its day groups it, the time orders it.
       apply: () => putRecord(record, { due: due ? due.slice(0, 10) : null, dueAt: due && due.includes("T") ? due : null }),
       undo: () => putRecord(record, { due: record.due, dueAt: record.dueAt }),
       commit: () =>
-        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: { [record.dueField!]: due ?? "" } }),
+        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: dueCells(dueField, record.dueAt ?? record.due, due, record.dueRange) }),
       reload: reloadRecords,
     });
   };

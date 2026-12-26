@@ -4423,12 +4423,14 @@ const CALL_STATES = [
   callState("call-settings", async (p, c, n) => {
     await startCall(p, c, n);
     await callMenu(p, "More", "Devices and settings");
-    await visible(p.locator(".call-settings .call-effects"));
+    await p.getByRole("tab", { name: "Video and background" }).click();
+    await visible(p.locator(".call-effects"));
   }),
   callState("call-settings-dark", async (p, c, n) => {
     await startCall(p, c, n);
     await callMenu(p, "More", "Devices and settings");
-    await visible(p.locator(".call-settings .call-effects"));
+    await p.getByRole("tab", { name: "Video and background" }).click();
+    await visible(p.locator(".call-effects"));
   }, { dark: true }),
   callState("call-audio-only", async (p, c, n) => {
     await startCall(p, c, n);

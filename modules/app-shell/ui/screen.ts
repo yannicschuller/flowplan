@@ -25,6 +25,8 @@ export type Screen =
   | "meetings"
   // The mail client (docs/specs/mail.md, modules/mail/ui/): #mail, #mail/<account>/<folder>[/<uid>].
   | "mail"
+  // All calendars of the workspace in one (#1738, modules/screens/ui/all-calendars.tsx): #calendars.
+  | "calendars"
   // Every page a level at a time (modules/app-shell/ui/browse/browse-screen.tsx):
   // #browse, #browse/<tab>, #browse/all/<space>.
   | "browse";

@@ -50,7 +50,10 @@ export type Task = {
 // database, which shows the database symbol without an icon of its own.
 export const taskSourceIcon = (task: Task) => (task.rowId ? shownPageIcon(task.icon, "database") : task.icon);
 export type Others = { workspaceId: string; name: string; tasks: Task[] }[];
-export type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
+export type Personal = { pageId: string | null; pageTitle?: string; pageIcon?: string; canAdd: boolean; target?: TaskTarget };
+// The own page as it is called now (#1771); before it exists "Aufgaben".
+export const personalPageName = (t: (de: string, en: string) => string, personal: Personal) =>
+  personal.pageId ? personal.pageTitle || t("Ohne Titel", "Untitled") : t("Aufgaben", "Tasks");
 // One line of the list: a task in a document or a record of a database.
 // `time` (#1028): when on its day it starts, in minutes (records only).
 export type Entry =

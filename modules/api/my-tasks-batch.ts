@@ -26,6 +26,8 @@ import { ct } from "@/modules/platform/content-locale";
 import { requireRow } from "@/modules/record-access/require-row";
 import { doneRule, dueDates, recordDueField, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { isClosedStatus, TASK_STATUSES } from "@/modules/document-model/task-status";
+import { dueCells, rangeOther } from "@/modules/tasks/due-move";
+import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { TASK_TEXT_MAX } from "@/modules/tasks/task-text-max";
 import { ISO_DAY } from "@/modules/shared/due-range";
 import type { CommandRunner } from "@/modules/platform/command-runner";
@@ -233,11 +235,16 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     // The property My tasks shows the date from (a range's end, or its
     // start while the end is empty, #1295).
     const { fields, settings, views } = await recordFields(page.id);
-    const field = recordDueField(dueDates(fields, settings, views), cells);
+    const dates = dueDates(fields, settings, views);
+    const field = recordDueField(dates, cells);
     if (!field) throw new HttpError(400, ct("Eigenschaft fehlt.", "Property missing."));
     const due = record.due !== undefined ? record.due : (op.due ?? null);
-    await command(user, { action: "row.update", pageId: page.id, rowId: row.id, version, cells: { [field.id]: due ?? "" } }, true);
-    return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: { [field.id]: cells[field.id] ?? "" } }];
+    // The range's other end comes along (#1776), if the person may write it.
+    const range = rangeOther(views, field, fields, dates?.start);
+    const other = range && !(await unwritableFieldIds(user, page, fields)).has(range.id) ? { field: range.id, value: cells[range.id] } : null;
+    const next = dueCells(field.id, cells[field.id], due, other);
+    await command(user, { action: "row.update", pageId: page.id, rowId: row.id, version, cells: next }, true);
+    return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: Object.fromEntries(Object.keys(next).map((id) => [id, cells[id] ?? ""])) }];
   }
   if (op.kind === "done") {
     const { fields, settings } = await recordFields(page.id);

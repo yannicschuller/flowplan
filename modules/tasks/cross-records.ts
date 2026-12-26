@@ -18,6 +18,7 @@ import { visibleRows } from "@/modules/record-access/row-access";
 import { hiddenFieldsFor, unwritableFieldIds } from "@/modules/record-access/field-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
+import { rangeOther } from "./due-move";
 import { doneRule, dueDates, isDone, recordDueField, shownDue } from "@/modules/database-model/database-settings-schema";
 import { ticketId } from "@/modules/database-model/ticket-ids";
 import { priorityField, priorityRank } from "@/modules/database-model/task-order";
@@ -120,6 +121,9 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
     // date property it is read from and the record's version, as row.update
     // takes them. Null without a due date property the reader sees.
     dueField: string | null;
+    // #1776: the other end of the range that date belongs to, with its
+    // value – moved along with it. Null without one the person may write.
+    dueRange: { field: string; value: string } | null;
     // #1031 (My tasks' postpone options): whether that property takes a
     // time of day ("Mit Uhrzeit" not switched off).
     dueTimes: boolean;
@@ -260,6 +264,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
       const done = isDone(rule, r.cells);
       if (filter.open && done) continue;
       const dueOf = recordDueField(due, r.cells);
+      const other = dueOf && rangeOther(views, dueOf, fields, due?.start);
+      const otherValue = other && shown(other) && !unwritable.has(other.id) ? r.cells[other.id] : null;
       const dueCell = dueOf && r.cells[dueOf.id];
       const dueValue = isText(dueCell) && dueCell ? dueCell : null;
       const date = dueValue ? dueValue.slice(0, 10) : null;
@@ -296,6 +302,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
           return (Array.isArray(v) ? v : [v]).filter((x): x is string => isText(x) && !!x);
         }))],
         dueField: dueOf?.id ?? null,
+        dueRange: other && isText(otherValue) && otherValue ? { field: other.id, value: otherValue } : null,
         dueTimes: !!dueOf && !dueOf.noTime,
         version: Number(r.version),
         editable: writer(r.role),

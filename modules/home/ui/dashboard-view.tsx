@@ -28,6 +28,8 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { useMasonry } from "./use-masonry";
 import { Modal, PageIcon, api, friendlyError, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
+import { FlowletMenu } from "@/modules/flowlets/ui/flowlet-menu";
+import type { FlowletMenuState } from "@/modules/flowlets/ui/flowlet-block";
 import { FlowletSelect, newPlacement, useSurfaceBlocks } from "@/modules/flowlets/ui/flowlet-picker";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { useAiAvailability, useAiBlockedHint } from "@/modules/ui/ui/ai-context";
@@ -106,7 +108,9 @@ export default function DashboardView({
     [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null),
     [dragged, setDragged] = useState<string | null>(null),
     [saving, setSaving] = useState(false),
-    [aiOpen, setAiOpen] = useState(false);
+    [aiOpen, setAiOpen] = useState(false),
+    // The actions of the Flowlets that run, by tile (#1730).
+    [flowletMenus, setFlowletMenus] = useState<Record<string, FlowletMenuState | null>>({});
   // "Mit KI erstellen" (#1277): only where the feature "dashboards" is on
   // for this person; disabled with a hint when the AI may not read the page.
   const ai = useAiAvailability("dashboards", pageId);
@@ -253,6 +257,7 @@ export default function DashboardView({
             <header className="dashboard-tile-header flex items-center gap-fixed-6 min-h-fixed-28">
               {canEdit && <DotsSixVertical size={16} className="dashboard-grip" aria-hidden="true" />}
               <h2>{tile.title || defaultTitle(tile, dashboard.data[tile.id], typeNames)}</h2>
+              {tile.type === "flowlet" && !canEdit && <FlowletMenu menu={flowletMenus[tile.id] ?? null} />}
               {canEdit && (
                 <button
                   type="button"
@@ -279,6 +284,7 @@ export default function DashboardView({
                   members={members}
                   pages={pages}
                   onError={onError}
+                  onFlowletMenu={(menu) => setFlowletMenus((all) => ({ ...all, [tile.id]: menu }))}
                 />
               </ViewBoundary>
             </div>
@@ -366,6 +372,7 @@ function TileBody({
   members,
   pages,
   onError,
+  onFlowletMenu,
 }: {
   pageId: string;
   editable: boolean;
@@ -375,6 +382,7 @@ function TileBody({
   members: MemberProfile[];
   pages: Page[];
   onError: (message: string) => void;
+  onFlowletMenu: (menu: FlowletMenuState | null) => void;
 }) {
   const t = useT();
   if (!data || !data.available) return <Unavailable />;
@@ -388,6 +396,7 @@ function TileBody({
           blockId={tile.id}
           placement={tile}
           surface="dashboard"
+          onMenu={onFlowletMenu}
           editable={editable}
           onSave={async (patch) => {
             try {

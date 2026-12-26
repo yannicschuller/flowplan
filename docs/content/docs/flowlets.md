@@ -59,6 +59,7 @@ Ein Flowlet nennt für jeden seiner Blöcke die Orte, für die er gemacht ist; n
 | Datenbank | **Ansicht hinzufügen → Flowlet**. Die Ansicht selbst ist die erste Datenquelle: Ihr Filter und ihre Sortierung, deine eigenen Filter und die Suche gelten, bevor das Flowlet die Einträge bekommt. Welche Eigenschaft welche ist, stellst du unter **Datenquellen** ein. |
 | [Whiteboard](/whiteboards) | **+ → Flowlet** (am Handy unter **Weitere Werkzeuge**). |
 
+- **In einer Karte** der Startseite oder eines Dashboards gehören Rahmen und Titel der Karte. Zeigt dein Flowlet selbst eine Überschrift, blende sie dort aus: `flowlet.context()` nennt den Ort als `surface` (`home`, `dashboard`). {since=0.17.0}
 - **Auf einem Whiteboard** zeigt das Flowlet nur an, bis du **Bedienen** drückst oder es doppelt anklickst: Verschieben, Zoomen, Auswählen und der Pencil gehören dem Board. **Esc**, ein Klick daneben oder ein anderes Werkzeug beendet es. Flowlets außerhalb des Bildes werden nach ein paar Sekunden entladen, und höchstens 12 laufen gleichzeitig.
 - **Der Zustand** ist höchstens 16 KB groß je Kachel, Ansicht oder Element. Ihn zu ändern braucht Bearbeitungsrechte an der Seite; auf einem Whiteboard ist er kein Schritt von „Rückgängig“.
 - **Ohne Konto** gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen; [Standbilder](/flowlet-still-pictures) gibt es nur für Blöcke in Dokumenten und Einträgen. [Bildschirme](/displays) lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.

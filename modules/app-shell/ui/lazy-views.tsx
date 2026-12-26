@@ -189,6 +189,9 @@ export const ChatNewDialogs = dynamic(() => import("@/modules/chat/ui/chat-dialo
 // Scheduled meetings (#953, modules/scheduling/ui/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
 export const MeetingScreen = dynamic(() => loadView(() => import("@/modules/scheduling/ui/meeting-view")), { ssr: false, loading: () => <MeetingsLoading /> });
+// "Alle Kalender" (#1738, modules/screens/ui/all-calendars.tsx): #calendars, from
+// the sidebar's Calendar tab.
+export const AllCalendars = dynamic(() => loadView(() => import("@/modules/screens/ui/all-calendars")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 export const MeetingWizard = dynamic(() => import("@/modules/scheduling/ui/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
 // "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx): settings, the
 // database's calendar sync, the command palette.

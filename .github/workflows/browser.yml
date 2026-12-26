@@ -218,8 +218,9 @@ jobs:
             tail -n 300 "$log"
             echo "::endgroup::"
           done
+      # Nightly also when only a retry passed: the flake's trace.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: ${{ failure() || (!cancelled() && env.NIGHTLY == 'true') }}
         with:
           name: browser-results-${{ matrix.shard }}
           path: test-results
@@ -275,8 +276,9 @@ jobs:
             tail -n 300 "$log"
             echo "::endgroup::"
           done
+      # Nightly also when only a retry passed: the flake's trace.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: ${{ failure() || (!cancelled() && env.NIGHTLY == 'true') }}
         with:
           name: browser-results-e2ee
           path: test-results

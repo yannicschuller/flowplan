@@ -12,6 +12,7 @@ import { setMailAvailable, setMailClient } from "@/modules/mail/mail-known";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { isPhoneLayout } from "@/modules/ui/phone-media";
+import type { Space } from "@/modules/shared/types";
 import type { PageDataState } from "../shell-data/use-page-data";
 import type { ShellDialogs } from "../dialogs/use-shell-dialogs";
 import type { ShellEnvironment } from "../use-shell-environment";
@@ -82,8 +83,13 @@ export function useSidebarPlaces({ core, dialogs, env, frames, navigation, place
   const calendarTargets = useMemo(() => {
     const writable = (p: (typeof activePages)[number]) => boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(p.space_id));
     const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
-    return { journals: list("journal"), databases: list("database") };
-  }, [activePages, writableSpaces, boot.workspace.role, t]);
+    // For a new database (#1752): the own private space first.
+    const own = (s: Space) => Number(s.visibility === "private" && s.owner_id === boot.user.id && !s.parent_id);
+    const spaces = boot.spaces
+      .filter((s) => !s.deleted_at && !s.encrypted && boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(s.id)))
+      .sort((a, b) => own(b) - own(a));
+    return { journals: list("journal"), databases: list("database"), spaces };
+  }, [activePages, writableSpaces, boot.workspace.role, boot.spaces, boot.user.id, t]);
   // What the mail client gets from the workspace (modules/mail/ui/use-mail.ts):
   // who is signed in, the people for address suggestions, where a mail can
   // become a page, task or record, and how to go somewhere.

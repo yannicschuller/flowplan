@@ -16,6 +16,7 @@ import { ArrowsInLineVertical, ArrowsOutLineVertical, CaretDown, CaretRight, Mag
 import { settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
 import { searchSettings } from "@/modules/settings/settings-search";
 import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
+import { openMobileSettings, useMobileSettings } from "@/modules/ui/native-app";
 import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/modules/settings/settings-nav-groups";
 import { SETTINGS_OVERVIEW } from "@/modules/settings-kit/settings-back";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -116,7 +117,8 @@ export function SettingsNav({
   const t = useT();
   const [query, setQuery] = useState("");
   const desktop = useDesktopSettings();
-  const results = useMemo(() => searchOn && query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null, [searchOn, query, searchable, tx, desktop]);
+  const mobile = useMobileSettings();
+  const results = useMemo(() => searchOn && query.trim() ? searchSettings(searchable, query, tx, { desktop, mobile }) : null, [searchOn, query, searchable, tx, desktop, mobile]);
   const nav = useRef<HTMLDivElement>(null);
   const activeArea = current?.area;
   const activeId = current?.id;
@@ -171,8 +173,8 @@ export function SettingsNav({
                   href={settingsHash({ area: r.section.area, section: r.section.id, anchor: r.anchor })}
                   className={LINK}
                   onClick={(e) => {
-                    // A setting of the desktop app itself: its own settings window.
-                    if (r.entry?.desktop && openDesktopSettings(r.entry.desktop)) e.preventDefault();
+                    // A setting of the desktop or phone app itself: its own settings.
+                    if ((r.entry?.desktop && openDesktopSettings(r.entry.desktop)) || (r.entry?.mobile && openMobileSettings())) e.preventDefault();
                     setQuery("");
                   }}
                 >
@@ -181,7 +183,7 @@ export function SettingsNav({
                     <span title={tx(r.entry?.title ?? r.section.title)}>{tx(r.entry?.title ?? r.section.title)}</span>
                     <small className="block">
                       {r.section.area === "admin" ? `${t("Instanz", "Instance")} › ` : ""}
-                      {r.entry?.desktop ? t("Desktop-App", "Desktop app") : r.entry ? tx(r.section.title) : tx(r.section.description)}
+                      {r.entry?.desktop ? t("Desktop-App", "Desktop app") : r.entry?.mobile ? t("App-Einstellungen", "App settings") : r.entry ? tx(r.section.title) : tx(r.section.description)}
                     </small>
                   </span>
                 </a>

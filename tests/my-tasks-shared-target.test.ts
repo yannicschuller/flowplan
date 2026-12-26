@@ -61,7 +61,7 @@ function picker(id: string) {
       setTarget(next);
     };
     return h("section", { id }, h(MyTasksAdd, {
-      workspaceId, compact: true, personal: { pageId: "notes", canAdd: true, target }, entries: [],
+      workspaceId, compact: true, personal: { pageId: "notes", pageTitle: "Tasks", canAdd: true, target }, entries: [],
       uid, onTarget, onError, onShow() {}, async onAdded() {},
     }));
   }

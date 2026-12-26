@@ -170,8 +170,11 @@ for (const [locale, dir] of [
       sections(f.replace(/\.md$/, ""), readFileSync(join(dir, f), "utf8")),
     );
 }
+// One paragraph per line: two branches that change different pages merge
+// without a conflict in this file.
+const text = JSON.stringify(result, null, 1) + "\n";
 if (check) {
-  if (readFileSync(out, "utf8") === JSON.stringify(result) + "\n") {
+  if (readFileSync(out, "utf8") === text) {
     console.log("help-docs: modules/ai/help-docs.json matches docs/content/docs.");
     process.exit(0);
   }
@@ -180,7 +183,7 @@ if (check) {
   );
   process.exit(1);
 }
-writeFileSync(out, JSON.stringify(result) + "\n");
+writeFileSync(out, text);
 console.log(
   `help-docs: ${result.de.length} sections (de), ${result.en.length} (en) → modules/ai/help-docs.json`,
 );

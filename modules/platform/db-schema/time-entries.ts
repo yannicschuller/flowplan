@@ -14,4 +14,5 @@ export const timeEntriesTable = pgTable("time_entries", {
   billing: text().notNull().default(sql`'open'`),
   billed_at: bigint({ mode: "number" }),
   billed_by: text(),
+  added_by: text(),
 });

@@ -96,6 +96,7 @@ Clients that speak Streamable HTTP and accept their own headers use this configu
 | `add_whiteboard_items`, `update_whiteboard_items`, `remove_whiteboard_items` | Add, change and remove sticky notes, text, shapes, connectors, frames and link cards on a [whiteboard](/mcp-blocks#whiteboards) {since=0.13.3} | Write |
 | `append_to_page` | Appends Markdown to the end of a document | Write |
 | `update_page` | Changes a document's title and emoji, replaces its text or one section, or appends to it {since=0.9.8} | Write |
+| `set_page_properties` | Sets a page's [tags and properties](/mcp-tools#tags-and-properties-of-a-page) {since=0.17.0} | Write |
 | `move_page` | Moves a page below another page or record, to the top of a space or next to a page {since=0.9.8} | Write |
 | `duplicate_page` | Copies a page with its sub-pages and records, right after the original {since=0.16.0} | Write |
 | `trash_page` | Moves a page and the pages below it to the trash {since=0.9.8} | Write |
@@ -108,6 +109,7 @@ Clients that speak Streamable HTTP and accept their own headers use this configu
 | `create_space`, `update_space` | Create a space, change its name, icon and library setting {since=0.13.3} | Write |
 | `duplicate_space` | Copies a space with all its pages and its sub-spaces, for example from a template {since=0.16.0} | Write |
 | `upload_file` | Uploads a picture or file to a page and returns Markdown to insert it {since=0.13.3} | Write |
+| `create_upload_link` | Returns a link through which an assistant uploads a file from your computer {since=0.17.0} | Write |
 | `save_collection` | Creates a collection or changes its name, query, emoji and sharing | Write |
 | `delete_collection` | Moves a collection to the trash | Write |
 | `list_chat_channels`, `read_chat`, `read_chat_thread`, `search_chat` | [Chat](/mcp-tools#chat): list channels and direct messages, read messages and threads and search them {since=0.14.0} | Read |

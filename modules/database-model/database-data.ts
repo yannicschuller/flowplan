@@ -15,7 +15,7 @@ import type { RowWindowInfo } from "./ui/page-rows";
 
 export type ContactsData = { ldapFields: string[]; synced: Record<string, { missing: boolean }>; lastSync: number | null };
 // A database a calendar on a phone or Mac fills (modules/calendar/ui/device-calendar-notice.tsx).
-export type DeviceCalendarData = { title: string; deviceName: string; platform: string; fields: string[]; rows: string[]; lastSync: number | null };
+export type DeviceCalendarData = { title: string; deviceName: string; platform: string; fields: string[]; rows: string[]; lastSync: number | null; color?: string | null };
 // The card of a mentioned contact (modules/contacts/contacts-io.ts contactCard),
 // shown on hover by modules/documents/ui/link-preview.tsx.
 export type ContactCardData = {

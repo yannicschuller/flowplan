@@ -60,7 +60,7 @@ Auf Touch-Geräten startet **Mehrere auswählen** im Blockmenü den **Auswahlmod
 Ohne Maus und ohne Tastatur geht es so:
 
 - **Griff antippen:** Jeder Block zeigt links einen blassen Griff. Ein Tipp wählt den Block und öffnet das Blockmenü, ohne dass die Tastatur aufgeht. **Nach oben** und **Nach unten** lassen das Menü offen, du kannst also mehrmals tippen; der Block bleibt dabei im Bild.
-- **Griff halten und ziehen:** Nach einem kurzen Halten hebt sich der Block, die Seite scrollt am oberen und unteren Rand mit – je näher am Rand, desto schneller. Tableiste und Tastatur zählen nicht als Rand. In der iPhone- und iPad-App nimmt die Zurück-Wischgeste vom linken Rand einen gehaltenen Griff nicht mehr weg (mit einer aktuellen App).
+- **Griff halten und ziehen:** Nach einem kurzen Halten hebt sich der Block, die Seite scrollt am oberen und unteren Rand mit – je näher am Rand, desto schneller. Tableiste und Tastatur zählen nicht als Rand. In der iPhone- und iPad-App nimmt die Zurück-Wischgeste vom linken Rand einen gehaltenen Griff nicht mehr weg (mit einer aktuellen App). Spalten legst du am Handy über **Nebeneinander** im Blockmenü an. {since=0.17.0}
 - **Verschieben nach …** im Blockmenü listet jede Stelle der Seite: **An den Anfang**, unter jedem Block (Überschriften mit ihrer Ebene) und **Ans Ende**.
 - **Blöcke anordnen** (im Blockmenü und im Menü **⋯** der Seite) zeigt alle Blöcke der Seite als kompakte Zeilen mit Art und einer Zeile Text. Halte den Griff rechts kurz und zieh die Zeile an ihren Platz, oder tippe auf ++↑++/++↓++. **Fertig** schließt die Ansicht.
 

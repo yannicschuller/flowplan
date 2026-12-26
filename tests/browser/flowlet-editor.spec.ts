@@ -155,7 +155,7 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
 test("Flowlet editor: a change from a description lands in the draft and can be taken back", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   const mobile = info.project.name === "mobile";
-  const { workspace } = await start(page);
+  const { workspace, space } = await start(page);
   const made = await post(page, "/api/flowlets/drafts/new", { workspaceId: workspace, name: "Karten" });
   // AI on in this browser only; the "model" writes a card list into the draft.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -172,9 +172,16 @@ test("Flowlet editor: a change from a description lands in the draft and can be 
     await route.fulfill({ json: { state, explanation: "Karten statt Liste.", changed: ["app.js"], removed: [], skipped: [], network: ["network:https://api.example.org"] } });
   });
   await page.goto("/#tasks");
-  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => {
-    location.hash = "home";
-  })]);
+  await expect(page.getByRole("heading", { name: "Meine Aufgaben" })).toBeVisible({ timeout: 30_000 });
+  // The first page brings its workspace data along; a change elsewhere makes
+  // it ask again at once (without one it does so every minute). Repeated in
+  // case the page does not listen yet.
+  await expect(async () => {
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/bootstrap?"), { timeout: 5_000 }),
+      post(page, "/api/command", { action: "page.create", workspaceId: workspace, spaceId: space, title: "Anderswo", kind: "document" }),
+    ]);
+  }).toPass({ timeout: 40_000 });
   await page.evaluate((pluginId) => window.dispatchEvent(new CustomEvent("flowplan:flowlet-editor", { detail: { pluginId } })), made.pluginId);
   const editor = editorOf(page);
   const code = editor.getByRole("textbox", { name: "Code von app.js" });

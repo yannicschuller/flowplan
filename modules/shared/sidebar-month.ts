@@ -41,7 +41,7 @@ export const meetingListed = (m: ListedMeeting, now: number) => m.status === "sc
 // first, then by their start. A meeting whose call runs on (#1126) stays
 // on today. `tone` picks the colour bar: the meetings' own, or one of the
 // chart colours by the calendar's name (the same calendar, the same colour).
-export type AgendaEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string };
+export type AgendaEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string; color?: string };
 export type AgendaMeeting = ListedMeeting & { id: string; title: string };
 export type AgendaEntry = {
   key: string;
@@ -51,6 +51,8 @@ export type AgendaEntry = {
   end: number | null;
   source: string;
   tone: "meeting" | 1 | 2 | 3 | 4 | 5;
+  // A device calendar's own colour (#1737), instead of the tone.
+  color?: string;
   url?: string;
   meeting?: AgendaMeeting;
 };
@@ -69,7 +71,7 @@ export function agendaDays(input: { days: string[]; events: AgendaEvent[]; meeti
   const byDay = new Map<string, AgendaEntry[]>(days.map((d) => [d, []]));
   events.forEach((e, n) => {
     const timed = e.timed && Number.isFinite(Date.parse(e.start));
-    byDay.get(e.day)?.push({
+    const entry: AgendaEntry = {
       key: `e:${e.url ?? ""}:${e.day}:${n}`,
       title: e.title,
       timed,
@@ -78,7 +80,9 @@ export function agendaDays(input: { days: string[]; events: AgendaEvent[]; meeti
       source: e.calendar ?? "",
       tone: sourceTone(e.calendar ?? ""),
       url: e.url,
-    });
+    };
+    if (e.color) entry.color = e.color;
+    byDay.get(e.day)?.push(entry);
   });
   for (const m of meetings) {
     if (!meetingListed(m, now)) continue;

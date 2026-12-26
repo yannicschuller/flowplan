@@ -106,8 +106,9 @@ function matchRank(titles: string[], keywords: string[], query: string) {
 // in the order of the list.
 export type SettingsSearchResult<S extends SectionMeta = SectionMeta> = { section: S; entry?: SettingsEntry; anchor?: string; level?: SettingsLevel };
 // `desktop`: the page runs in the desktop app with its settings
-// (modules/ui/desktop-settings.ts) – only then are its entries found.
-export function searchSettings<S extends SectionMeta>(sections: S[], query: string, pick: (text: Text) => string, options: { desktop?: boolean } = {}): SettingsSearchResult<S>[] {
+// (modules/ui/desktop-settings.ts) – only then are its entries found; `mobile`:
+// the same for the iPhone and Android app (modules/ui/native-app.ts).
+export function searchSettings<S extends SectionMeta>(sections: S[], query: string, pick: (text: Text) => string, options: { desktop?: boolean; mobile?: boolean } = {}): SettingsSearchResult<S>[] {
   if (!query.trim()) return [];
   const out: { rank: number; result: SettingsSearchResult<S> }[] = [];
   const all = (text?: Text) => (text ? [pick(text), text.de, text.en] : []);
@@ -118,6 +119,7 @@ export function searchSettings<S extends SectionMeta>(sections: S[], query: stri
       out.push({ rank: matchRank(all(s.title), keywords, query), result: { section: s, level: levelled ? sectionMinLevel(s) : undefined } });
     for (const e of s.entries || []) {
       if ((e.desktop || e.desktopOnly) && !options.desktop) continue;
+      if ((e.mobile || e.mobileOnly) && !options.mobile) continue;
       const words = [...all(e.keywords), ...all(SEARCH_WORDS.get(`${s.area}/${s.id}/${e.title.en}`))];
       if (matchesQuery([...all(e.title), ...words], query))
         out.push({ rank: matchRank(all(e.title), words, query), result: { section: s, entry: e, anchor: e.anchor, level: levelled ? entryLevel(s, e) : undefined } });

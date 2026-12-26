@@ -202,6 +202,9 @@ test("the page opened comes into view in the sidebar; one already visible does n
     const row = (i: number) => page.locator(`.page-nav[data-page-id="${ids[i]}"]`);
     await expect(row(39)).toBeAttached({ timeout: LOAD });
     await expect(row(39)).not.toBeInViewport();
+    // The server already draws the list: an address changed before the page has
+    // started is lost.
+    await page.waitForFunction(() => (window.__flowplanWorkspaceRenders ?? 0) > 0, undefined, { timeout: LOAD });
     const open = async (i: number) => {
       await page.evaluate((id) => (location.hash = `page=${id}`), ids[i]);
       await expect(row(i)).toHaveClass(/selected/);

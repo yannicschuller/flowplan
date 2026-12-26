@@ -143,6 +143,8 @@ const userReferences = {
   // The apps' call tokens, answer tickets and rings (#955): short-lived.
   "call_app_tokens.user_id": "drop",
   "call_answer_tickets.user_id": "drop",
+  // Links for one file (#1751): ten minutes, and they go with their API token.
+  "mcp_upload_links.user_id": "drop",
   "call_rings.user_id": "drop",
   "call_devices.user_id": "drop",
   // The media server's features (#954): answers to recording requests and
@@ -371,6 +373,7 @@ const userReferences = {
   "page_reminders.user_id": "move",
   "time_entries.user_id": "move",
   "time_entries.billed_by": "move",
+  "time_entries.added_by": "move",
   "user_avatars.user_id": "move",
   "user_shortcuts.user_id": "move",
   "capture_targets.user_id": "move",

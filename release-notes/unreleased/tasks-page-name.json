@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Meine Aufgaben: Das Ziel für neue Aufgaben heißt wie die Seite, auch wenn du sie umbenannt hast",
+  "en": "My tasks: the destination for new tasks has the name of the page, also after you renamed it",
+  "fr": "Mes tâches : la destination des nouvelles tâches porte le nom de la page, même après l’avoir renommée",
+  "zh": "我的任务：新任务的目标位置显示页面的实际名称，重命名后也是如此",
+  "issues": [1771]
+}

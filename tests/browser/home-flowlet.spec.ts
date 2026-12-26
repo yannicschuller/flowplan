@@ -97,6 +97,22 @@ test("a Flowlet as a start page widget: approved there, records in its frame, a 
   const frame = widget.locator("iframe.plugin-block-frame");
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
   await expect(page.frameLocator('[data-widget-id="tasks"] iframe.plugin-block-frame').getByText("Record the demo video")).toBeVisible({ timeout: 20_000 });
+  // The widget is the frame (#1730): no caption, its actions in the heading.
+  await expect(widget.locator(".flowlet-caption")).toHaveCount(0);
+  await expect(widget.locator(".plugin-block-body")).toHaveCSS("border-top-width", "0px");
+  await widget.hover();
+  const more = widget.getByRole("button", { name: "Flowlet-Menü" });
+  await expect(more).toHaveCSS("opacity", "1");
+  await more.click();
+  const menu = page.getByRole("menu", { name: "Flowlet-Menü" });
+  await expect(menu.getByRole("menuitem", { name: /Task list/ })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Datenquellen" }).click();
+  const sources = widget.getByRole("group", { name: "Datenquellen verknüpfen" });
+  await expect(sources).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await sources.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(frame).toBeVisible();
+  await expect(more).toHaveCount(1);
   // The one whose Flowlet is gone: a note, and the layout keeps it.
   const gone = page.locator('[data-widget-id="gone"]');
   await expect(gone.getByRole("heading", { name: "Team poll" })).toBeVisible();

@@ -160,6 +160,7 @@ export function BreadcrumbBar({
               chat: t("Chat", "Chat"),
               mail: t("Mail", "Mail"),
               meetings: t("Meetings", "Meetings"),
+              calendars: t("Alle Kalender", "All calendars"),
               tags: t("Tags", "Tags"),
               collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
               library: t("Bibliothek", "Library"),

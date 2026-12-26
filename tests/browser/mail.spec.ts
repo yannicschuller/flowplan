@@ -669,3 +669,64 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
     mailClientOff();
   }
 });
+
+test("mail: an alias as the sender – always visible, chosen when writing, answered from", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The account menu is in the desktop's sidebar here.");
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-alias.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    // One address: "Von" shows it as text.
+    await page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" }).click();
+    const compose = page.getByTestId("mail-compose");
+    await expect(compose.locator(".mail-compose-from")).toContainText(`anna@${host}`);
+    await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
+    await expect(compose).toBeHidden();
+
+    // The alias, added to the account (tested and saved in the vault).
+    await page.getByRole("tab", { name: "Mail" }).click();
+    await page.getByRole("navigation", { name: "Mail" }).getByRole("button", { name: `Aktionen für anna@${host}` }).click();
+    await page.getByRole("menuitem", { name: "Konto bearbeiten" }).click();
+    const dialog = page.getByRole("dialog", { name: "Konto bearbeiten" });
+    const aliases = dialog.getByLabel("Weitere Absenderadressen (Aliase)");
+    await aliases.fill("kein Alias");
+    await dialog.getByRole("button", { name: "Verbindung testen und speichern" }).click();
+    await expect(dialog.getByText("Das ist keine Mailadresse: kein, alias")).toBeVisible();
+    await aliases.fill(`info@${host}`);
+    await dialog.getByRole("button", { name: "Verbindung testen und speichern" }).click();
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+
+    // Chosen under "Von": it goes out from the alias, header and envelope.
+    await page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" }).click();
+    const from = compose.getByLabel("Von", { exact: true });
+    await expect(from.locator("option:checked")).toHaveText(`anna@${host}`);
+    await from.selectOption({ label: `info@${host}` });
+    await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
+    await compose.getByLabel("Betreff", { exact: true }).fill("Vom Alias");
+    await compose.getByLabel("Text der Mail").press("Control+Enter");
+    await expect(compose).toBeHidden();
+    await fake.untilSent(1);
+    expect(fake.sent[0].from).toBe(`info@${host}`);
+    expect(fake.sent[0].data).toMatch(new RegExp(`^From: .*<info@${host.replaceAll(".", "\\.")}>`, "m"));
+
+    // A mail to the alias is answered from it, without writing to oneself.
+    fake.deliver("INBOX", `From: Mia Klein <mia@team.test>\nTo: info@${host}, jonas@team.test\nSubject: Anfrage\nDate: ${new Date().toUTCString()}\nMessage-ID: <alias-1@fake.test>\n\nHabt ihr Zeit?\n`);
+    await list.locator(".mail-row", { hasText: "Anfrage" }).locator("a").click({ timeout: 60_000 });
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Anfrage");
+    await page.getByRole("button", { name: "Allen antworten" }).first().click();
+    await expect(from.locator("option:checked")).toHaveText(`info@${host}`);
+    await expect(compose.getByLabel("An", { exact: true })).toHaveValue("Mia Klein <mia@team.test>, jonas@team.test");
+    expect(errors).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

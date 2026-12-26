@@ -17,6 +17,25 @@ export const FILE_KEY = new RegExp(`^/api/files/(${UUID})(?:[/?]|$)`, "i");
 export const FILE_REF = new RegExp(`/api/files/(${UUID})`, "gi");
 export const STUDY_KEY = new RegExp(`^/api/pages/(${UUID})/study\\?offline=1$`, "i");
 
+// What a refresh could not store (#1741): remembered in the marker
+// (modules/ui/offline-marker.ts), asked for again by the next refresh and
+// named in Settings → Offline & devices. One such item no longer holds up the
+// whole copy: the position in the change log moves on, because the item is in
+// this list instead.
+export type OfflineFailed = {
+  // Its key in the copy; APP_FILES (modules/offline/offline-plan.ts) for the
+  // app's own files.
+  url: string;
+  //   server  – answered with an error (`status`)
+  //   failed  – no usable answer (the connection went, a time-out)
+  //   storage – the device had no room for it
+  //   size    – larger than the iPhone and iPad app keeps of one answer
+  reason: "server" | "failed" | "storage" | "size";
+  status?: number;
+  // The page a file belongs to.
+  page?: string;
+};
+
 // Ids in lower case, or null when the key names no such entry.
 export const pageOfKey = (key: string) => PAGE_KEY.exec(key)?.[1]?.toLowerCase() ?? null;
 export const fileOfKey = (key: string) => FILE_KEY.exec(key)?.[1]?.toLowerCase() ?? null;

@@ -38,6 +38,12 @@ test("sidebar tabs: a skeleton at once while loading, data asked for ahead on ho
   const sidebar = page.locator("aside.sidebar");
   const tab = sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name: /^Meetings/ });
   await expect(tab).toBeVisible();
+  // The tabs are rendered on the server: before the workspace has hydrated a
+  // pointer resting on one reaches no handler. It counts its renders in the
+  // specs' build (modules/app-shell/ui/workspace-app.tsx) from hydration on.
+  await expect
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
 
   // Hovered: its data is asked for before the click.
   await tab.hover();

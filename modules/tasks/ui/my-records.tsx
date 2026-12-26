@@ -44,6 +44,8 @@ export type TaskRecord = {
   people: { id: string; name: string }[];
   // For the board's moves (#564); older servers send neither.
   dueField?: string | null;
+  // The other end of its range, moved along (#1776); older servers send none.
+  dueRange?: { field: string; value: string } | null;
   // Whether it takes a time of day (#1031); older servers send none.
   dueTimes?: boolean;
   version?: number;

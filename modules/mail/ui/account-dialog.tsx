@@ -5,10 +5,10 @@
 // password (or app password) or OAuth with Google/Microsoft where the
 // administrators set a client id. "Verbindung testen" signs in to IMAP and
 // SMTP through the relay before anything is saved into the vault.
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { MicrosoftOutlookLogo, CheckCircle, Info } from "@phosphor-icons/react";
 import { discoverSettings, ISPDB_ORIGIN, splitAddress, type MailSettings as Discovered } from "@/modules/mail/autoconfig";
-import { newAccountId, SIGNATURE_HTML_MAX, SIGNATURE_MAX, validEmail, validHost, type MailAccount } from "@/modules/mail/mail-app/accounts";
+import { newAccountId, parseAliases, SIGNATURE_HTML_MAX, SIGNATURE_MAX, validEmail, validHost, type MailAccount } from "@/modules/mail/mail-app/accounts";
 import { htmlToText } from "@/modules/mail/mail-app/compose";
 import { frameDocument } from "@/modules/mail/mail-app/content";
 import { sanitizeMailHtml } from "@/modules/mail/sanitize";
@@ -40,6 +40,8 @@ async function fetchIspdb(url: string): Promise<string | null> {
 type Form = {
   email: string;
   name: string;
+  // One address per line.
+  aliases: string;
   label: string;
   imapHost: string;
   imapUser: string;
@@ -60,6 +62,7 @@ const formOf = (account: MailAccount | null, userName: string): Form =>
     ? {
         email: account.email,
         name: account.name,
+        aliases: account.aliases.join("\n"),
         label: account.label,
         imapHost: account.imap.host,
         imapUser: account.imap.user,
@@ -76,6 +79,7 @@ const formOf = (account: MailAccount | null, userName: string): Form =>
     : {
         email: "",
         name: userName,
+        aliases: "",
         label: "",
         imapHost: "",
         imapUser: "",
@@ -115,6 +119,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
   const t = useT();
   const ctx = useMailContext();
   const { runtime } = useMail();
+  const aliasHint = useId();
   const [form, setForm] = useState<Form>(() => formOf(account, ctx.userName));
   const [step, setStep] = useState<"address" | "details">(account ? "details" : "address");
   const [found, setFound] = useState<Discovered | null>(null);
@@ -173,6 +178,11 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
       setError(t("Bitte die Servernamen für IMAP und SMTP angeben.", "Please enter the server names for IMAP and SMTP."));
       return null;
     }
+    const { aliases, invalid } = parseAliases(form.aliases, form.email);
+    if (invalid.length) {
+      setError(t(`Das ist keine Mailadresse: ${invalid.join(", ")}`, `This is not an e-mail address: ${invalid.join(", ")}`));
+      return null;
+    }
     let auth: MailAccount["auth"];
     if (oauth) auth = { kind: "oauth", provider: oauth.provider, refreshToken: oauth.tokens.refreshToken! };
     else if (form.password) auth = { kind: "password", password: form.password };
@@ -185,6 +195,7 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
       id: account?.id ?? newAccountId(),
       email: form.email.trim(),
       name: form.name.trim(),
+      aliases,
       label: form.label.trim(),
       imap: { host: form.imapHost.trim().toLowerCase(), port: 993, user: form.imapUser.trim() || form.email.trim() },
       smtp: { host: form.smtpHost.trim().toLowerCase(), port: form.smtpPort, user: form.smtpUser.trim() || form.email.trim() },
@@ -378,6 +389,13 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
                   {t("Eigener Name des Kontos", "Account label")}
                   <input value={form.label} onChange={(e) => set({ label: e.target.value })} maxLength={100} placeholder={form.email} />
                 </label>
+                <label>
+                  {t("Weitere Absenderadressen (Aliase)", "More sender addresses (aliases)")}
+                  <textarea value={form.aliases} onChange={(e) => set({ aliases: e.target.value })} rows={2} spellCheck={false} autoCapitalize="off" inputMode="email" placeholder={t("info@beispiel.de", "info@example.com")} aria-describedby={aliasHint} />
+                </label>
+                <p className="muted" id={aliasHint}>
+                  {t("Eine pro Zeile. Sie müssen bei deinem Anbieter schon als Alias dieses Postfachs eingerichtet sein.", "One per line. Your provider must already have them as aliases of this mailbox.")}
+                </p>
                 <div className="mail-form-pair">
                   <label>
                     {t("Signatur als", "Signature as")}

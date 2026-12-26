@@ -32,6 +32,9 @@ export { MappingStatus, syncedAt } from "./calendar-mapping-status";
 export { CalendarListRow, RowMenu, useDocsLink, useSynced } from "./calendar-list";
 import { CalendarListRow, RowMenu, useDocsLink, useSynced } from "./calendar-list";
 
+const VIEWS = "calendar-list-views mt-1 mb-0 display-grid list-none gap-0.5 p-0 text-sm text-secondary-text";
+const ADMIN_NOTE = "calendar-list-note muted small m-0 flex items-center gap-1.5 border-t border-t-border px-5.5 pt-2.5 pb-3.5";
+
 const providerIcon = (provider: string) =>
   provider === "google" ? <GoogleLogo size={18} /> : provider === "microsoft" ? <MicrosoftOutlookLogo size={18} /> : <CalendarBlank size={18} />;
 
@@ -106,8 +109,8 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
         </div>
       )}
       {!empty && (
-        <div className="setting-row wide calendar-list-wrap">
-          <ul className="calendar-list" aria-label={t("Verbundene Kalender", "Connected calendars")}>
+        <div className="setting-row wide py-1">
+          <ul className="calendar-list m-0 display-grid min-w-0 list-none p-0" aria-label={t("Verbundene Kalender", "Connected calendars")}>
             {status.connections.map((c) => {
               const mappings = status.mappings.filter((m) => m.connectionId === c.id);
               const failing = !!c.lastError || mappings.some((m) => mappingState(m) !== "ok");
@@ -159,7 +162,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                   menu={<RowMenu label={t(`Aktionen für ${name}`, `Actions for ${name}`)} items={items} disabled={busy} />}
                 >
                   {!!mappings.length && (
-                    <ul className="calendar-list-views">
+                    <ul className={VIEWS}>
                       {mappings.map((m) => (
                         <li key={m.id} className="block">
                           <Plugs size={12} aria-hidden /> {m.pageTitle}
@@ -178,7 +181,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
         </div>
       )}
       {!configured.length && !status.connections.length && (
-        <p className="calendar-list-note muted small">
+        <p className={ADMIN_NOTE}>
           <CloudSlash size={14} aria-hidden />{" "}
           {t(
             "Google und Microsoft richtet die Administration ein (GOOGLE_CALENDAR_CLIENT_ID oder MS_CALENDAR_CLIENT_ID).",

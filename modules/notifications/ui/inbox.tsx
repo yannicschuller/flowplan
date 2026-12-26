@@ -88,22 +88,27 @@ const categoryIcon = {
 } satisfies Record<NotificationCategory, Icon>;
 // The styles of the inbox (Tailwind, unit U4+; formerly app/inbox.css).
 // A row (li, `group`): hover and focus show its tools in place of the time;
-// by touch (hover-none) the ⋯ menu instead. Its text takes the full width
+// by touch (hover-none) the ⋯ menu instead. With a mouse nothing moves under
+// the pointer (#1765): the time keeps its room while the tools stand over it,
+// and a row with a control at its end (ASIDE) keeps the room of the tools
+// free all the time. Its text takes the full width
 // (the panel is 390px wide); the action stands below the text.
 const ITEM =
   "group relative flex flex-wrap border-b border-border last:border-b-0 hover:bg-hover focus-within:bg-hover touch-hover:bg-transparent touch-hover:bg-position-[0_0]";
 const ROW =
   "flex basis-full min-w-0 items-start gap-2.5 pt-3 pr-3 pb-3 pl-3 border-none text-left [font-size:inherit] hover-none:pr-10 pointer-coarse:pr-14";
 const TIME =
-  "flex-none pt-0.5 text-muted-foreground text-xs whitespace-nowrap tabular-nums group-hover:hidden hover-hover:group-focus-within:hidden";
+  "flex-none pt-0.5 text-muted-foreground text-xs whitespace-nowrap tabular-nums group-hover:invisible hover-hover:group-focus-within:invisible";
+const ASIDE = "hover-hover:pr-28";
+const TIME_ASIDE = "hover-hover:absolute hover-hover:top-3 hover-hover:right-3";
 const TEXT = "flex-1 min-w-0 flex flex-col gap-0.5";
 const LINE =
   "inbox-line text-md-plus text-secondary-text line-clamp-2 leading-[1.4] [&_strong]:text-foreground";
 const PLACE = "text-muted-foreground";
 const DETAIL = "inbox-detail text-sm-plus text-muted-foreground line-clamp-2";
-const CARET = "text-muted-foreground flex-none";
+const CARET = "inbox-caret text-muted-foreground flex-none";
 const TOOLS =
-  "absolute top-1.5 right-2 hidden gap-0.5 rounded-control bg-hover group-hover:flex hover-hover:group-focus-within:flex";
+  "inbox-tools absolute top-1.5 right-2 hidden gap-0.5 rounded-control bg-hover group-hover:flex hover-hover:group-focus-within:flex";
 // The face: the person (an avatar of a fixed size, #639) or the type, tinted by its group.
 const FACE =
   "relative flex-none inline-flex size-6 items-center justify-center rounded-[50%] [&_.avatar]:size-6 [&_.avatar]:text-[0.625rem]";
@@ -315,7 +320,7 @@ export function Inbox(props: InboxProps) {
       </span>
     );
     const time = (
-      <time className={TIME} dateTime={i.date.toISOString()} title={formatDateTime(i.date, undefined)}>
+      <time className={cn(TIME, !!i.n.markup && TIME_ASIDE)} dateTime={i.date.toISOString()} title={formatDateTime(i.date, undefined)}>
         {relativeTime(i.n.created_at, now, props.locale)}
       </time>
     );
@@ -355,8 +360,7 @@ export function Inbox(props: InboxProps) {
           // no controls inside a button: the row opens on a click beside
           // them, the arrow is the button.
           <div
-            // Room for the tools that show at the top-right on hover, so the arrow stays clickable.
-            className={cn("notification-row", ROW, "cursor-pointer group-hover:pr-28 hover-hover:group-focus-within:pr-28")}
+            className={cn("notification-row", ROW, ASIDE, "cursor-pointer")}
             data-notification-formatted
             onClick={(e) => {
               if (!(e.target instanceof Element) || e.target.closest("a, button, [data-mention], .math-inline") || window.getSelection()?.toString()) return;
@@ -480,7 +484,7 @@ export function Inbox(props: InboxProps) {
     return (
       <Fragment key={key}>
         <li className={cn("notification-item inbox-cluster", ITEM, unread && "unread")}>
-          <button type="button" className={cn("notification-row", ROW)} aria-expanded={isOpen} onClick={toggle}>
+          <button type="button" className={cn("notification-row", ROW, ASIDE)} aria-expanded={isOpen} onClick={toggle}>
             {unread > 0 && <span className="sr-only">{t(`${unread} ungelesen`, `${unread} unread`)}</span>}
             <span className={cn(FACE, toneOf(first.line.category, severity))} data-category={first.line.category} data-severity={severity}>
               <Glyph size={14} weight="bold" aria-hidden />
@@ -506,7 +510,7 @@ export function Inbox(props: InboxProps) {
                   .join(" · ")}
               </span>
             </span>
-            <time className={TIME} dateTime={first.date.toISOString()}>{relativeTime(first.n.created_at, now, props.locale)}</time>
+            <time className={cn(TIME, TIME_ASIDE)} dateTime={first.date.toISOString()}>{relativeTime(first.n.created_at, now, props.locale)}</time>
             {isOpen ? <CaretDown className={CARET} aria-hidden /> : <CaretRight className={CARET} aria-hidden />}
           </button>
           <span className={TOOLS}>

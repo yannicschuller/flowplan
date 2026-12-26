@@ -886,6 +886,130 @@ export function mindMove(items: readonly WhiteboardItem[], id: string, by: -1 | 
   d.select = id;
   return finish(items, ix, tree, d);
 }
+// ---- Dragging (spec §4.6) ----
+
+// Where a dragged branch goes: under `parentId`, at `index` among its
+// children (of the central topic in "both": those on `side`), the dragged
+// topic itself not counted.
+export type MindDrop = { parentId: string; index: number; side: Side };
+
+// Moves `id` with its branch to `to`; a folded parent unfolds. null for the
+// central topic, a parent in the branch itself or in another map, a locked
+// topic in the branch, and when nothing would change.
+export function mindDrop(items: readonly WhiteboardItem[], id: string, to: MindDrop): MindChange | null {
+  const ix = indexOf(items);
+  const tree = ix.treeOf.get(id);
+  if (!tree || id === tree.rootId || ix.treeOf.get(to.parentId) !== tree) return null;
+  if (mindBranchIds(tree, id).includes(to.parentId) || branchLocked(ix, tree, id)) return null;
+  const was = tree.children.get(to.parentId)!;
+  const list = was.filter((k) => k !== id);
+  const main = to.parentId === tree.rootId;
+  const twoSided = main && tree.layout === "both";
+  const peers = twoSided ? list.filter((k) => tree.side.get(k) === to.side) : [...list];
+  const index = Math.max(0, Math.min(peers.length, to.index));
+  if (index < peers.length) list.splice(list.indexOf(peers[index]), 0, id);
+  else if (peers.length) list.splice(list.indexOf(peers[peers.length - 1]) + 1, 0, id);
+  else list.push(id);
+  const oldParent = tree.parent.get(id)!;
+  if (oldParent === to.parentId && (!twoSided || tree.side.get(id) === to.side)) {
+    const order = twoSided ? was.filter((k) => tree.side.get(k) === to.side) : was;
+    if (order.indexOf(id) === index) return null;
+  }
+  const d = draft();
+  reparent(ix, tree, d, id, to.parentId, list);
+  // The one-sided layouts keep the side a main branch has in "both".
+  if (main) patch(d, id, { mindSide: twoSided ? to.side : oldParent === tree.rootId ? storedSide(ix.byId.get(id)) : lighterSide(ix, tree) });
+  if (ix.byId.get(to.parentId)!.mindFolded) patch(d, to.parentId, { mindFolded: false });
+  if (oldParent !== to.parentId) restyleBranch(ix, tree, d, id, tree.depth.get(to.parentId)! + 1, branchColorsFor(ix, tree, to.parentId));
+  d.select = id;
+  return finish(items, ix, tree, d);
+}
+
+// The view (applyMindLayout) while `id` is dragged: the map as it is after
+// the drop at `to` (null: as it is), of the dragged branch only its topic.
+export function mindDropPreview(items: WhiteboardItem[], id: string, to: MindDrop | null, own?: FoldOverride): WhiteboardItem[] {
+  const change = to && mindDrop(items, id, to);
+  const folds = new Map(own);
+  if (change) for (const [t, props] of change.set) if ("mindFolded" in props) folds.delete(t);
+  folds.set(id, true);
+  return applyMindLayout(change ? applied(items, change) : items, folds);
+}
+
+// How far from a free place the pointer may be, in board units.
+const MIND_DROP_REACH = 130;
+// The part of a topic at either edge that means "beside it", not "onto it".
+const MIND_DROP_EDGE = 0.25;
+
+// Every place `id` can go to, next to the topics as `shown`, with the line
+// that marks it (across the direction of growth).
+function dropPlaces(tree: MindTree, shown: ReadonlyMap<string, Box>, branch: ReadonlySet<string>): (MindDrop & { line: Box })[] {
+  const down = tree.layout === "down";
+  const start = (b: Box) => (down ? b.x : b.y);
+  const end = (b: Box) => (down ? b.x + b.w : b.y + b.h);
+  const out: (MindDrop & { line: Box })[] = [];
+  for (const parentId of tree.order) {
+    const p = shown.get(parentId);
+    if (!p || branch.has(parentId)) continue;
+    const root = parentId === tree.rootId;
+    const twoSided = root && tree.layout === "both";
+    const level = root ? MIND_GAP.rootLevel : MIND_GAP.level;
+    const gap = root || down ? MIND_GAP.branch : MIND_GAP.sibling;
+    const all = tree.children.get(parentId)!.filter((k) => !branch.has(k));
+    for (const side of twoSided ? (["right", "left"] as const) : [root ? "right" : tree.side.get(parentId)!]) {
+      const peers = twoSided ? all.filter((k) => tree.side.get(k) === side) : all;
+      const seen = peers.filter((k) => shown.has(k));
+      const boxes = seen.map((k) => shown.get(k)!);
+      const len = down ? mindTopicHeight(mindFontSize(2)) : MIND_TOPIC_WIDTH[2];
+      const add = (index: number, across: number) =>
+        out.push({
+          parentId,
+          index,
+          side,
+          line: down ? { x: across, y: p.y + p.h + level, w: 0, h: len } : { x: side === "left" ? p.x - level - len : p.x + p.w + level, y: across, w: len, h: 0 },
+        });
+      if (!boxes.length) {
+        add(peers.length, (start(p) + end(p)) / 2);
+        continue;
+      }
+      boxes.forEach((b, i) => add(peers.indexOf(seen[i]), i ? (end(boxes[i - 1]) + start(b)) / 2 : start(b) - gap / 2));
+      add(peers.length, end(boxes[boxes.length - 1]) + gap / 2);
+    }
+  }
+  return out;
+}
+
+// Where `id` goes when it is let go at `at`: on the middle of a topic its
+// last subtopic, else the nearest place within reach. null: nowhere, it
+// stays. `shown` are the laid-out topics without the preview, so the answer
+// depends on the pointer alone and does not flicker while the map makes room.
+export function mindDropAt(items: readonly WhiteboardItem[], shown: ReadonlyMap<string, Box>, id: string, at: { x: number; y: number }): MindDrop | null {
+  const tree = mindTreeOf(items, id);
+  if (!tree || id === tree.rootId) return null;
+  const branch = new Set(mindBranchIds(tree, id));
+  const places = dropPlaces(tree, shown, branch);
+  for (const t of tree.order) {
+    const b = shown.get(t);
+    if (!b || branch.has(t) || at.x < b.x || at.x > b.x + b.w || at.y < b.y || at.y > b.y + b.h) continue;
+    const across = tree.layout === "down" ? (at.x - b.x) / b.w : (at.y - b.y) / b.h;
+    if (t !== tree.rootId && (across < MIND_DROP_EDGE || across > 1 - MIND_DROP_EDGE)) break;
+    const side = t === tree.rootId && tree.layout === "both" ? (at.x < b.x + b.w / 2 ? "left" : "right") : undefined;
+    const last = places.filter((p) => p.parentId === t && (!side || p.side === side)).pop()!;
+    return { parentId: t, index: last.index, side: last.side };
+  }
+  let best: MindDrop | null = null;
+  let reach = MIND_DROP_REACH;
+  for (const { line, parentId, index, side } of places) {
+    const dx = Math.max(line.x - at.x, 0, at.x - line.x - line.w),
+      dy = Math.max(line.y - at.y, 0, at.y - line.y - line.h);
+    const far = Math.hypot(dx, dy);
+    if (far < reach) {
+      best = { parentId, index, side };
+      reach = far;
+    }
+  }
+  return best;
+}
+
 // Folds or unfolds a topic that has children (stored state; locked topics
 // too). null without children. Selects the topic.
 export function mindSetFolded(items: readonly WhiteboardItem[], id: string, folded: boolean): MindChange | null {

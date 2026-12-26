@@ -4,15 +4,20 @@
 import { z } from "zod";
 import { OFFLINE_MARKER, SETTINGS_CACHE, appOfflineBridge, offlineStore, type OfflineStore } from "@/modules/ui/offline-store";
 import type { KeepItem, SpaceUsage } from "@/modules/shared/offline-keep";
+import type { OfflineFailed } from "@/modules/shared/offline-keys";
 
 export type OfflineMarker = {
   user: string;
   // When offline use was switched on.
   since?: number;
   workspace?: string;
-  // Last complete refresh (device time) and the server time to ask from.
+  // Last refresh that brought the copy up to date (device time; a few items
+  // may have failed) and the server time to ask from.
   lastRefresh?: number;
   cursor?: string;
+  // What the last refresh could not store (#1741): asked for again by the
+  // next one, named in Settings → Offline & devices.
+  failed?: OfflineFailed[];
   pages?: number;
   bytes?: number;
   includeRecords?: boolean;
@@ -64,9 +69,11 @@ export function store(): OfflineStore {
   return available;
 }
 const keepItems = z.array(z.object({ kind: z.custom<KeepItem["kind"]>((value) => z.string().safeParse(value).success), id: z.string() }));
+// A reason this version does not know is asked for again like the others.
+const failedItems = z.array(z.object({ url: z.string(), reason: z.enum(["server", "failed", "storage", "size"]).catch("failed"), status: z.number().optional(), page: z.string().optional() }));
 const markerData = z.looseObject({
   user: z.union([z.string().min(1), z.number().refine((id) => id !== 0)]).transform(String), since: z.number().optional(),
-  workspace: z.string().optional(), lastRefresh: z.number().optional(), cursor: z.string().optional(), pages: z.number().optional(),
+  workspace: z.string().optional(), lastRefresh: z.number().optional(), cursor: z.string().optional(), failed: failedItems.optional(), pages: z.number().optional(),
   bytes: z.number().optional(), includeRecords: z.boolean().optional(),
   app: z.object({ build: z.string(), version: z.string(), stored: z.number(), total: z.number(), bytes: z.number(), complete: z.boolean(), shell: z.boolean().optional(), space: z.boolean().optional() }).optional(),
   budget: z.number().optional(), keep: keepItems.optional(), released: keepItems.optional(), budgetUsed: z.number().optional(),

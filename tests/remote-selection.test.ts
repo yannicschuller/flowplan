@@ -101,11 +101,15 @@ test("a paragraph replaced by someone else (another block type) is left to y-tip
   assert.deepEqual(selections[1], selections[0]);
 });
 
-test("without the plugin y-tiptap leaves the selection at its old offset (the bug this works around)", async () => {
-  const { a, b } = await pair('<p data-block-id="b1">Alpha Bravo Charlie Delta</p>', false);
-  b.commands.setTextSelection({ from: 7, to: 12 });
-  a.commands.setTextSelection(1);
-  a.commands.insertContent("New ");
-  // If this fails, y-tiptap fixed it: modules/editor-kit/remote-selection.ts can go.
-  assert.equal(selectedText(b), "pha B");
+test("without the plugin y-tiptap moves the selection to another paragraph with the same text (the bug this works around)", async () => {
+  const same = "<p>Alpha Bravo Charlie</p>".repeat(3);
+  for (const withPlugin of [false, true]) {
+    const { a, b } = await pair(same, withPlugin);
+    b.commands.setTextSelection({ from: 7, to: 12 });
+    a.commands.setTextSelection(1);
+    a.commands.insertContent("New ");
+    assert.equal(selectedText(b), "Bravo");
+    // If the first one fails, y-tiptap fixed it: modules/editor-kit/remote-selection.ts can go.
+    assert.equal(b.state.selection.$from.index(0) === 0, withPlugin);
+  }
 });

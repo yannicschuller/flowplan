@@ -296,7 +296,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
         location.replace(`#${lastPlace.current || "home"}`);
         if (!keepNav) setMobile(false);
       } else if (
-        ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study"].includes(
+        ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study", "calendars"].includes(
           fragment,
         ) ||
         /^tags\/[0-9a-f-]{36}$/.test(fragment) ||
@@ -309,7 +309,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
         // instance's part of the settings now: replaced, no new step.
         const moved = redirectedSettingsHash(fragment);
         if (moved && fragment.startsWith("admin")) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${moved}`);
-        const base = z.enum(["collection", "home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study"]).parse(parseSettingsHash(fragment) ? "settings" : fragment.split("/")[0]);
+        const base = z.enum(["collection", "home", "inbox", "tasks", "graph", "trash", "media", "settings", "tags", "study", "calendars"]).parse(parseSettingsHash(fragment) ? "settings" : fragment.split("/")[0]);
         if (base === "collection") setCollectionId(fragment.split("/")[1]);
         if (screenRef.current !== base) {
           screenRef.current = base;

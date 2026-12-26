@@ -21,6 +21,14 @@
   opacity: 0;
   pointer-events: none;
 }
+/* iPhone and iPad draw the page's scrollbar below a sticky box: the bar
+   ends beside it, in the page's margin, where nothing scrolls past (#1736). */
+@supports (-webkit-touch-callout: none) {
+  .phone-tools {
+    margin-right: -8px;
+    padding-right: 8px;
+  }
+}
 [data-motion="reduced"] .phone-tools {
   transition: none;
 }

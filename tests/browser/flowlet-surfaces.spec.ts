@@ -127,7 +127,15 @@ test("dashboard: add a Flowlet as a tile, approve it there; its state survives, 
   const frame = page.frameLocator(".type-flowlet iframe.plugin-block-frame");
   await expect(frame.getByText("surface dashboard")).toBeVisible({ timeout: 20_000 });
   // "Fertig": a dashboard being arranged keeps the pointer from its frames.
+  await expect(tile.getByRole("button", { name: "Flowlet-Menü" }), "one menu while arranging").toHaveCount(0);
   await page.getByRole("button", { name: "Fertig" }).click();
+  // The tile is the frame (#1730): the actions are in its heading.
+  await expect(tile.locator(".flowlet-caption")).toHaveCount(0);
+  await tile.hover();
+  await tile.getByRole("button", { name: "Flowlet-Menü" }).click();
+  await expect(page.getByRole("menuitem", { name: "Bearbeiten" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: "Bearbeiten" })).toHaveCount(0);
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/command") && (r.request().postData() || "").includes("dashboard.flowlet"));
   // The browser gives the frame its pointer back a moment after "Fertig".
   await expect(async () => {

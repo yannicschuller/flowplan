@@ -228,7 +228,7 @@ test("vCard export hides non-error rejections and preserves the API explanation 
 
 test("a saved mapping with a rejected first sync shows a failure and the automatic retry", async (t) => {
   await mount(t, h(CalendarWizard, {
-    journals: [], databases: [{ id: "page", title: "Tasks" }], demo: false,
+    journals: [], databases: [{ id: "page", title: "Tasks" }], spaces: [], demo: false,
     initial: { pageId: "page", viewId: "view" }, onClose: assert.fail,
   }));
   for (const label of ["Next", "Next", "Next", "Connect"]) {
@@ -246,7 +246,7 @@ test("a saved mapping with a rejected first sync shows a failure and the automat
 
 test("a failed iCal check unlocks the wizard and saves only after a successful retry", async (t) => {
   await mount(t, h(CalendarWizard, {
-    journals: [{ id: "journal", title: "Journal" }], databases: [], demo: false, onClose: assert.fail,
+    journals: [{ id: "journal", title: "Journal" }], databases: [], spaces: [], demo: false, onClose: assert.fail,
   }));
   const input = document.querySelector<HTMLInputElement>('input[type="url"]');
   const connect = document.querySelector<HTMLButtonElement>(".step-dialog-actions .primary");

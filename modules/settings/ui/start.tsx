@@ -53,6 +53,7 @@ import type { QuotaStatus } from "@/modules/shared/quota-shared";
 import { settingsHash, type Text } from "@/modules/settings-kit/settings-sections";
 import { searchSettings, type SettingsSearchResult } from "@/modules/settings/settings-search";
 import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
+import { openMobileSettings, useMobileSettings } from "@/modules/ui/native-app";
 import { sectionVisible, withinLevel, type SettingsLevel } from "@/modules/settings-kit/settings-level";
 import type { ThemeChoice } from "@/modules/appearance/theme";
 import type { Bootstrap } from "@/modules/shared/types";
@@ -124,9 +125,10 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   const [query, setQuery] = useState("");
   const levelName = useLevelName();
   const desktop = useDesktopSettings();
+  const mobile = useMobileSettings();
   // The longer hint is cut off on a phone.
   const phone = useMedia(PHONE_MEDIA);
-  const results = query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null;
+  const results = query.trim() ? searchSettings(searchable, query, tx, { desktop, mobile }) : null;
   // #settings/instance (the old #admin): the instance's overview, a page of
   // its own (the sidebar's "Übersicht" under "Instanz", #832).
   if (atInstance && admin)
@@ -153,6 +155,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   const resultSummary = (r: SettingsSearchResult<SectionDef>): TileSummary | undefined => {
     // A setting of the desktop app itself (flowplan#1191): opens its own settings window.
     if (r.entry?.desktop) return { line: t("Desktop-App", "Desktop app") };
+    if (r.entry?.mobile) return { line: t("App-Einstellungen", "App settings") };
     if (r.section.area === "admin")
       return { line: r.entry ? t(`Instanz › ${tx(r.section.title)}`, `Instance › ${tx(r.section.title)}`) : t("Instanz", "Instance"), badge: t("Instanz", "Instance"), tone: "off" };
     const high = above(r.level);
@@ -182,6 +185,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           onKeyDown={(e) => {
             if (e.key === "Enter" && results?.[0]) {
               if (results[0].entry?.desktop && openDesktopSettings(results[0].entry.desktop)) return;
+              if (results[0].entry?.mobile && openMobileSettings()) return;
               location.hash = settingsHash({ area: results[0].section.area, section: results[0].section.id, anchor: results[0].anchor });
             }
           }}
@@ -202,7 +206,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
                   title={r.entry ? tx(r.entry.title) : tx(r.section.title)}
                   anchor={r.anchor}
                   level={r.section.area === "settings" ? above(r.level) : undefined}
-                  onOpen={r.entry?.desktop ? (e) => openDesktopSettings(r.entry?.desktop) && e.preventDefault() : undefined}
+                  onOpen={r.entry?.desktop ? (e) => openDesktopSettings(r.entry?.desktop) && e.preventDefault() : r.entry?.mobile ? (e) => openMobileSettings() && e.preventDefault() : undefined}
                 />
               </li>
             ))}

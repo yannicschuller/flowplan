@@ -154,11 +154,11 @@ Eine Ansicht vom Typ **Sprints (Backlog und Planung)** plant Arbeit in Zeitabsch
 
 Eine Eigenschaft vom Typ **Zeiterfassung** summiert die Zeit, die an einem Eintrag gearbeitet wurde. Optional zeigt sie daneben eine Schätzung aus einer Zahl-Eigenschaft in Stunden.
 
-- **Im Eintrag**: **Start** und **Stopp** – jede Person hat höchstens einen laufenden Timer, ein neuer stoppt den alten.
+- **Im Eintrag**: **Start** und **Stopp** – ein laufender Timer pro Person, ein neuer stoppt den alten.
 - **In der Ansicht**: **Ansicht konfigurieren → Zeiterfassung-Knopf zeigen** (Tabelle, Liste, Board, Galerie; standardmäßig aus) setzt auf jeden Eintrag ▶️. Ein Klick startet deinen Timer dort, der laufende Eintrag zeigt ⏹️ mit der vergangenen Zeit. Den Knopf sieht nur, wer an diesem Eintrag Zeit erfassen darf. {since=0.14.0}
-- **Nachtragen**: Dauer als `45m`, `1h 30m` oder `1,5h`, mit Datum und Notiz.
-- **Korrigieren**: Eigene Einträge löschst du selbst; Verantwortliche können alle korrigieren.
-- **… → Zeiten auswerten**: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe [Zeitberichte und Abrechnung](#zeitberichte-und-abrechnung)). Den Bericht über alle Datenbanken gibt es auch unter **Einstellungen → Zeiten**.
+- **Nachtragen**: Dauer als `45m`, `1h 30m` oder `1,5h`, mit Datum und Notiz. Verantwortliche wählen auch andere Mitglieder; es zählt als deren Zeit. {since=0.17.0}
+- **Korrigieren**: Du löschst eigene Einträge, Verantwortliche alle.
+- **… → Zeiten auswerten**: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe [Zeitberichte und Abrechnung](#zeitberichte-und-abrechnung)). Den über alle Datenbanken gibt es auch unter **Einstellungen → Zeiten**.
 
 Timer am falschen Eintrag gestartet? **Rückgängig** im kurzen Hinweis **Timer gestartet: …** (oder ⌘Z / Strg+Z) stoppt ihn, löscht seinen Zeiteintrag und lässt den Timer weiterlaufen, den der Start gestoppt hatte. {since=0.14.2}
 

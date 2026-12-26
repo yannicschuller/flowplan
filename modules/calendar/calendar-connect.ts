@@ -15,7 +15,7 @@ import type { CalendarSyncProvider, CalendarSyncStatus } from "./calendar-sync-v
 //               once), synced both ways with a database view every ten
 //               minutes (calendarSync.map, modules/calendar/calendar-sync.ts)
 
-export type CalendarKind = "ics" | CalendarSyncProvider | "account";
+export type CalendarKind = "ics" | CalendarSyncProvider | "account" | "device";
 export type CalendarDraft = {
   kind: CalendarKind;
   icsUrl: string;
@@ -29,16 +29,22 @@ export type CalendarDraft = {
   connectionId: string;
   calendarId: string;
   calendarName: string;
+  // The database, or NEW_DATABASE: one made with the sync (#1752), with
+  // this title (null: the calendar's name) in this space.
   pageId: string;
   viewId: string;
+  newTitle: string | null;
+  newSpaceId: string;
 };
+export const NEW_DATABASE = "new";
+export const newDatabaseTitle = (draft: CalendarDraft) => (draft.newTitle ?? draft.calendarName).trim().slice(0, 300);
 
 // How often each way fetches (modules/journal/journal-extras.ts icsCache,
 // modules/calendar/calendar-sync.ts SYNC_INTERVAL_MS) – shown, not chosen.
 export const ICS_REFRESH_MIN = 30;
 export const SYNC_INTERVAL_MIN = 10;
 
-export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string; pageId?: string; viewId?: string } = {}): CalendarDraft {
+export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string; pageId?: string; viewId?: string; newSpaceId?: string } = {}): CalendarDraft {
   return {
     kind: o.kind ?? "ics",
     icsUrl: "",
@@ -51,6 +57,8 @@ export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string;
     calendarName: "",
     pageId: o.pageId ?? "",
     viewId: o.viewId ?? "",
+    newTitle: null,
+    newSpaceId: o.newSpaceId ?? "",
   };
 }
 
@@ -89,10 +97,12 @@ export function caldavAddress(raw: string): CalendarAddress {
 
 // The tiles of the first step: an iCal link always (it needs a journal),
 // the providers the instance has set up, and the accounts already
-// connected (to sync another calendar of one).
+// connected (to sync another calendar of one); in the phone app also the
+// device's own calendars (#1756), which are chosen in the app's settings.
 export type KindTile = { kind: CalendarKind; connectionId?: string; provider?: CalendarSyncProvider; account?: string; disabled?: boolean };
-export function kindTiles(status: CalendarSyncStatus | null, o: { journals: number; demo: boolean }): KindTile[] {
+export function kindTiles(status: CalendarSyncStatus | null, o: { journals: number; demo: boolean; device?: boolean }): KindTile[] {
   const tiles: KindTile[] = [{ kind: "ics", disabled: o.journals === 0 || o.demo }];
+  if (o.device && !o.demo) tiles.push({ kind: "device" });
   if (!status || o.demo) return tiles;
   for (const p of ["caldav", "google", "microsoft"] as const) if (status.providers.some((x) => x.id === p && x.configured)) tiles.push({ kind: p });
   for (const c of status.connections) if (c.sync !== false) tiles.push({ kind: "account", connectionId: c.id, provider: c.provider, account: c.account });
@@ -102,12 +112,13 @@ export function kindTiles(status: CalendarSyncStatus | null, o: { journals: numb
 // The steps of each kind (their ids; the wizard names them).
 export type CalendarStep = "kind" | "address" | "signin" | "sync" | "place" | "summary";
 export function calendarSteps(kind: CalendarKind): CalendarStep[] {
+  if (kind === "device") return ["kind"];
   if (kind === "google" || kind === "microsoft") return ["kind", "signin"];
   if (kind === "account") return ["kind", "sync", "place", "summary"];
   return ["kind", "address", "sync", "place", "summary"];
 }
 
-export type CalendarProblem = "url" | "journal" | "server" | "username" | "password" | "connect" | "calendar" | "database" | "view";
+export type CalendarProblem = "url" | "journal" | "server" | "username" | "password" | "connect" | "calendar" | "database" | "view" | "title" | "space";
 // What is still missing before a step can be left (the address step of
 // CalDAV also needs the connection made with "Verbinden und prüfen").
 export function stepProblems(draft: CalendarDraft, step: CalendarStep): CalendarProblem[] {
@@ -128,6 +139,10 @@ export function stepProblems(draft: CalendarDraft, step: CalendarStep): Calendar
   if (step === "sync" && !draft.calendarId) out.push("calendar");
   if (step === "place") {
     if (!draft.pageId) out.push("database");
+    else if (draft.pageId === NEW_DATABASE) {
+      if (!newDatabaseTitle(draft)) out.push("title");
+      if (!draft.newSpaceId) out.push("space");
+    }
     else if (!draft.viewId) out.push("view");
   }
   return out;
@@ -147,8 +162,7 @@ export function mappingPayload(draft: CalendarDraft, o: { move?: boolean } = {})
   return {
     action: "calendarSync.map",
     connectionId: draft.connectionId,
-    pageId: draft.pageId,
-    viewId: draft.viewId,
+    ...(draft.pageId === NEW_DATABASE ? { newDatabase: { spaceId: draft.newSpaceId, title: newDatabaseTitle(draft) } } : { pageId: draft.pageId, viewId: draft.viewId }),
     calendarId: draft.calendarId,
     calendarName: draft.calendarName.slice(0, 300),
     ...(!!o.move && { move: true }),

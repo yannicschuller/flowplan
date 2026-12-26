@@ -61,7 +61,8 @@ function Segmented<V extends string>({
 }
 
 // The names and hints of the filters' choices.
-function filterTexts(t: (de: string, en: string) => string) {
+// `pageName`: the own page as it is called now (#1771).
+function filterTexts(t: (de: string, en: string) => string, pageName: string) {
   const rangeNames = {
     any: [t("Beliebig", "Any date"), t("Mit und ohne Datum", "With or without a date")],
     overdue: [t("Überfällig", "Overdue"), t("Fällig vor heute und noch offen", "Due before today and still open")],
@@ -72,13 +73,13 @@ function filterTexts(t: (de: string, en: string) => string) {
   } satisfies Record<DueRange, [string, string]>;
   const sourceOptions: [TaskSource, string, string][] = [
     ["all", t("Alle", "All"), t("Aufgaben aus Dokumenten und Einträge aus Datenbanken", "Tasks from documents and records from databases")],
-    ["documents", t("Dokumente", "Documents"), t("Aufgaben mit Kästchen in Dokumenten, Journalen und deiner Seite „Aufgaben“", "Tasks with a checkbox in documents, journals and your page “Tasks”")],
+    ["documents", t("Dokumente", "Documents"), t(`Aufgaben mit Kästchen in Dokumenten, Journalen und deiner Seite „${pageName}“`, `Tasks with a checkbox in documents, journals and your page “${pageName}”`)],
     ["databases", t("Datenbanken", "Databases"), t("Einträge aus Datenbanken mit Status oder Erledigt-Häkchen", "Records from databases with a status or a done checkbox")],
   ];
   const personOptions: [TaskPerson, string, string][] = [
     ["mine", t("Mir zugewiesen", "Assigned to me"), t("Dir mit @ gegebene, eigene und Journal-Aufgaben; Einträge, in denen du in einer Personen-Eigenschaft stehst", "Tasks given to you with @, your own and journal tasks; records that list you in a person property")],
     ["all", t("Alle", "All"), t("Dazu alle Einträge aus Datenbanken, die du sehen kannst", "Plus every record from databases you can see")],
-    ["own", t("Eigene", "My own||tasks"), t("Nur deine Seite „Aufgaben“", "Only your page “Tasks”")],
+    ["own", t("Eigene", "My own||tasks"), t(`Nur deine Seite „${pageName}“`, `Only your page “${pageName}”`)],
   ];
   return { rangeNames, sourceOptions, personOptions };
 }
@@ -87,6 +88,7 @@ export function MyTasksFilterRow({
   phone,
   everywhere,
   workspaceCount,
+  pageName,
   filters,
   onFilters,
   onScope,
@@ -110,6 +112,7 @@ export function MyTasksFilterRow({
   everywhere: boolean;
   // "Dieser / Alle Arbeitsbereiche" only with more than one (#564).
   workspaceCount: number;
+  pageName: string;
   filters: MyTasksFilters;
   onFilters: (patch: Partial<MyTasksFilters>) => void;
   onScope: (scope: Scope) => void;
@@ -139,7 +142,7 @@ export function MyTasksFilterRow({
   // The row with "Filter" and the chips of the filters set, for the focus
   // after a chip is removed.
   const filterRow = useRef<HTMLDivElement>(null);
-  const { rangeNames, sourceOptions, personOptions } = filterTexts(t);
+  const { rangeNames, sourceOptions, personOptions } = filterTexts(t, pageName);
   const nameOf = <V extends string>(options: [V, string, string][], value: V) => options.find(([option]) => option === value)?.[1] ?? value;
   // In the sheet (phones) 44px high, elsewhere 40px on touch screens.
   const checkHeight = phone ? "min-h-11" : "tasks-touch:min-h-10";
@@ -362,11 +365,13 @@ export function MyTasksFilterRow({
 // the widget's settings.
 export function MyTasksWidgetFilter({
   phone,
+  pageName,
   filters,
   onFilters,
   uid,
 }: {
   phone: boolean;
+  pageName: string;
   filters: MyTasksFilters;
   onFilters: (patch: Partial<MyTasksFilters>) => void;
   // Ids and radio groups of their own: a start page may hold two widgets.
@@ -375,7 +380,7 @@ export function MyTasksWidgetFilter({
   const t = useT();
   const { source, person, range, done } = filters;
   const [open, setOpen] = useState(false);
-  const { rangeNames, sourceOptions, personOptions } = filterTexts(t);
+  const { rangeNames, sourceOptions, personOptions } = filterTexts(t, pageName);
   const more = otherWidgetFilters(filters);
   const label = more ? `${rangeNames[range][0]} +${more}` : rangeNames[range][0];
   const name = t(`Filter: ${label}`, `Filters: ${label}`);

@@ -8,7 +8,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
-import { FolderTargetDialog, Inbox, TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks } from "../lazy-views";
+import { AllCalendars, FolderTargetDialog, Inbox, TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
 import { useDescribeStep } from "@/modules/settings-kit/ui/history-buttons";
@@ -87,7 +87,7 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
   const describePlace = useDescribeStep() ?? describeStep;
   const { openAddedWorkspace, openNotification, unreadNotifications } = sidebarModel;
   const { chatCtx, mailCtx, meetingCtx, meetingDatabases } = sidebarPlaces;
-  const { chatShown, meetingsShown } = sidebarTabState;
+  const { calendarShown, chatShown, meetingsShown } = sidebarTabState;
   const { openSubspace } = spaceTree;
   const { activePages, canCreate, librarySpace, manageableSpaces } = view;
   return (
@@ -281,6 +281,20 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
       {screen === "meetings" && !meetingsShown && !meetingId && (
         <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
       )}
+      {screen === "calendars" &&
+        (calendarShown ? (
+          <AllCalendars
+            key={boot.workspace.id}
+            workspaceId={boot.workspace.id}
+            userId={boot.user.id}
+            meetings={meetingsShown}
+            navigate={(hash) => {
+              location.hash = hash;
+            }}
+          />
+        ) : (
+          <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}</div>
+        ))}
       {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
         <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>
       )}

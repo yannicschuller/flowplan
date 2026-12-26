@@ -424,6 +424,31 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         keywords: { de: "display fernseher tv apple tv tablet bildschirm playlist zeitplan zuhause koppeln code qr verbinden", en: "display television tv apple tv tablet screen playlist schedule home pair code qr connect" },
         anchor: "displays",
       },
+      // The iPhone and Android app (#1756): its row, and its own settings.
+      {
+        title: { de: "App-Einstellungen", en: "App settings" },
+        keywords: { de: "app handy iphone ipad android einstellungen profile", en: "app phone iphone ipad android settings profiles" },
+        anchor: "mobile-app",
+        mobileOnly: true,
+      },
+      {
+        title: { de: "Gerätekalender", en: "Device calendars" },
+        keywords: { de: "kalender iphone ipad android icloud termine übernehmen handy", en: "calendar iphone ipad android icloud events bring phone" },
+        anchor: "mobile-app",
+        mobile: true,
+      },
+      {
+        title: { de: "App-Sperre", en: "App lock" },
+        keywords: { de: "sperre face id touch id fingerabdruck code entsperren", en: "lock face id touch id fingerprint passcode unlock" },
+        anchor: "mobile-app",
+        mobile: true,
+      },
+      {
+        title: { de: "Widgets und Uhr", en: "Widgets and watch" },
+        keywords: { de: "widget startbildschirm sperrbildschirm watch uhr apple watch wear os", en: "widget home screen lock screen watch apple watch wear os" },
+        anchor: "mobile-app",
+        mobile: true,
+      },
       // The desktop app (flowplan#1191): its card, and its own settings,
       // which open in the app's settings window (modules/ui/desktop-settings.ts).
       {

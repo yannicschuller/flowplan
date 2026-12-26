@@ -127,7 +127,6 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
             onReset={resetTab}
             namesHidden={tabNamesHidden}
             onNamesHidden={setTabNamesHidden}
-            strip={chipNav}
             // The pages filter is always shown; the magnifier is the
             // conversations filter's.
             after={

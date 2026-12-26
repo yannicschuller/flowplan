@@ -9,7 +9,7 @@ import { mailHash, parseMailHash } from "@/modules/shared/mail-app-route";
 export const SETTINGS_OVERVIEW = "settings/overview";
 export const isSettingsOverview = (hash: string) => hash.replace(/^#/, "") === SETTINGS_OVERVIEW;
 
-const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "study"];
+const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "study", "calendars"];
 
 // The place a fragment stands for in the list of places visited: a page
 // (records and threads belong to it), the settings (with the instance's

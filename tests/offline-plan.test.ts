@@ -78,7 +78,7 @@ test("files with a new version (#1659): the stored ones again, what was made fro
 });
 
 function workerPlan() {
-  type WorkerPlan = Pick<typeof plan, "planPages" | "planRecords" | "planFiles" | "fileRefs" | "planStudy" | "planReplaced">;
+  type WorkerPlan = Pick<typeof plan, "planPages" | "planRecords" | "planFiles" | "fileRefs" | "planStudy" | "planReplaced" | "withFailed" | "recoveredRows" | "countsAsUpdate">;
   const self: EventTarget & { location: { origin: string }; offlinePlan?: WorkerPlan } =
     Object.assign(new EventTarget(), { location: { origin: "https://example.test" } });
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlinePlan = offlinePlan;`, { self });
@@ -97,6 +97,12 @@ test("the service worker plans the same way", () => {
   same(worker.fileRefs(`/api/files/${f1} /api/files/${f1}`), plan.fileRefs(`/api/files/${f1} /api/files/${f1}`));
   same(worker.planStudy(studyInput), plan.planStudy(studyInput));
   same(worker.planReplaced(replacedInput), plan.planReplaced(replacedInput));
+  // What a refresh could not store (#1741).
+  const failed: plan.OfflineFailed[] = [`/api/pages/${a}`, `/api/pages/${c}/rows/${r2}`, `/api/files/${f3}`, "/"].map((url) => ({ url, reason: "failed" }));
+  const changes = { changed: [c], rows: { [c]: [r1] }, files: [f1] };
+  same(worker.withFailed(changes, failed), plan.withFailed(changes, failed));
+  same(worker.recoveredRows({}, { [a]: [r1] }, failed, []), plan.recoveredRows({}, { [a]: [r1] }, failed, []));
+  for (const pages of [1, 2, 60]) same(worker.countsAsUpdate({ pages, others: 3, failed }), plan.countsAsUpdate({ pages, others: 3, failed }));
 });
 
 test("study: recent decks fetched every time, others dropped", () => {

@@ -19,7 +19,7 @@ export function workspaceFragment(pathname: string, search: string): string | nu
 // Setup codes, workspace switches and search text stay in fragments.
 function workspaceSection(pathname: string) {
   if (
-    /^\/w\/(?:home|inbox|tasks|graph|trash|media|tags|study|library|chat|meetings|search|new|capture|(?:admin|settings)(?:\/[a-z0-9-]{1,64}){0,3})$/.test(
+    /^\/w\/(?:home|inbox|tasks|graph|trash|media|tags|study|library|calendars|chat|meetings|search|new|capture|(?:admin|settings)(?:\/[a-z0-9-]{1,64}){0,3})$/.test(
       pathname,
     )
   )

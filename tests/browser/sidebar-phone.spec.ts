@@ -105,7 +105,10 @@ function finger(cdp: CDPSession) {
     cancel: () => send("touchCancel"),
   };
 }
+// Where a row rests: after a drop the rows still glide to their places
+// (modules/ui/motion.ts glide), and measured on the way one seems to be higher.
 const center = async (page: Page, selector: string) => {
+  await page.waitForFunction(() => !document.getAnimations().some((animation) => animation.id === "fp-glide"));
   const box = (await page.locator(selector).boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y, height: box.height };
 };

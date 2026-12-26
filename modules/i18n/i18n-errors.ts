@@ -27,6 +27,9 @@ const exact = {
   "Die Datenbank liegt in einem verschlüsselten Bereich.": "The database is in an encrypted space.",
   "Dieser Kalender ist in K-Note nicht mehr verbunden. Verbinde ihn in der App erneut.": "This calendar is no longer connected in K-Note. Connect it again in the app.",
   "Dieser Kalender wird schon in einen anderen Arbeitsbereich übernommen.": "This calendar is already brought into another workspace.",
+  "Diese Kalender sind schon zusammengeführt.": "These calendars are already merged.",
+  "Die Kalender liegen in verschiedenen Arbeitsbereichen.": "The calendars are in different workspaces.",
+  "Der Kalender wurde gerade geändert. Bitte erneut versuchen.": "The calendar was just changed. Please try again.",
   "Dieser Termin kommt aus einem Gerätekalender und kann nur dort geändert werden.": "This event comes from a device calendar and can only be changed there.",
   // The kept scheduled backups: check and restore (#1390, modules/admin/backup-catalog.ts).
   "Ungültiger Name einer Sicherung.": "Invalid backup name.",
@@ -556,6 +559,11 @@ const exact = {
   "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",
   "Der Inhalt ist kein gültiges Base64.": "The content is not valid base64.",
   "Die Datei ist leer.": "The file is empty.",
+  // Upload links of the MCP server (#1751, modules/mcp/mcp-upload-links.ts).
+  "Dieser Upload-Link gilt nicht (mehr). Erstelle mit create_upload_link einen neuen.": "This upload link is not valid (any more). Make a new one with create_upload_link.",
+  "Upload-Links gibt es nur mit einem API-Token zum Lesen und Schreiben.": "Upload links need an API token that may read and write.",
+  "Zu viele offene Upload-Links. Nutze die vorhandenen oder warte, bis sie ablaufen.": "Too many open upload links. Use the ones you have or wait until they expire.",
+  "Sende die Datei selbst als Inhalt der Anfrage (PUT), nicht als Formular.": "Send the file itself as the body of the request (PUT), not as a form.",
   "Gib die Seite (pageId) an, zu der die Datei gehört – oder asFilePage für eine eigene Seite.": "Give the page (pageId) the file belongs to – or asFilePage for a page of its own.",
   "Mit asFilePage gib den Bereich (spaceId) und/oder die übergeordnete Seite (parentId) an, nicht pageId.": "With asFilePage, give the space (spaceId) and/or the parent page (parentId), not pageId.",
   // Views, spaces and record documents through MCP (#921, #922, #925; modules/mcp/mcp-structure.ts, modules/mcp/mcp.ts).
@@ -1327,6 +1335,8 @@ const exact = {
   "Unbekannte Aktion.": "Unknown action.",
   "Keine Eigenschaft für Zeiterfassung.": "No time tracking property.",
   "Zeiteintrag nicht gefunden.": "Time entry not found.",
+  "Nur Verantwortliche der Datenbank tragen Zeit für andere nach.": "Only owners of the database add time for others.",
+  "Diese Person kann den Eintrag nicht öffnen. Gib ihn zuerst für sie frei.": "This person cannot open the record. Share it with them first.",
   "Nur eigene Zeiteinträge löschen.": "Only delete your own time entries.",
   // #1030: time.undoStart.
   "Der Timer läuft nicht mehr – lösch den Zeiteintrag bei Bedarf im Eintrag.": "The timer is no longer running – delete the time entry in the record if needed.",

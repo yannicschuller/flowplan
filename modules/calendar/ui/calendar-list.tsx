@@ -10,6 +10,7 @@ import { docsLanguage } from "@/modules/i18n/i18n";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { ContextMenu } from "@/modules/ui/ui/context-menu";
 import type { ContextMenuItem } from "@/modules/ui/ui/context-menu-item";
+import { cn } from "@/modules/ui/cn";
 import { ago } from "@/modules/ui/ui/format";
 
 // A docs page in the reader's language (docs.flowplan.org), with the
@@ -34,7 +35,7 @@ export function RowMenu({ label, items, disabled }: { label: string; items: Cont
     <>
       <button
         type="button"
-        className="icon-button calendar-list-menu"
+        className="icon-button flex-none"
         aria-label={label}
         title={label}
         aria-haspopup="menu"
@@ -51,6 +52,8 @@ export function RowMenu({ label, items, disabled }: { label: string; items: Cont
     </>
   );
 }
+
+const ROW = "calendar-list-row flex min-w-0 items-start gap-3 border-t border-t-border py-2.5 first:border-t-0";
 
 // One calendar of the list: its kind's icon, name, account or source, where
 // it stands, what else belongs to it (the synced views) and its ⋯ menu.
@@ -72,14 +75,14 @@ export function CalendarListRow({
   children?: ReactNode;
 }) {
   return (
-    <li className={`calendar-list-row${error ? " failing" : ""}`}>
-      <span className="calendar-list-icon" aria-hidden>
+    <li className={ROW}>
+      <span className={cn("inline-flex size-8 flex-none items-center justify-center rounded-md bg-surface", error ? "text-danger" : "text-secondary-text")} aria-hidden>
         {icon}
       </span>
-      <div className="calendar-list-text">
-        <span className="calendar-list-name">{name}</span>
-        {source && <small className="calendar-list-source">{source}</small>}
-        {status && <small className={`calendar-list-status${error ? " error-text" : ""}`}>{status}</small>}
+      <div className="display-grid min-w-0 flex-1 gap-px wrap-anywhere">
+        <span className="font-medium">{name}</span>
+        {source && <small className="text-sm text-muted-foreground">{source}</small>}
+        {status && <small className={cn("text-sm", error ? "text-danger" : "text-muted-foreground")}>{status}</small>}
         {children}
       </div>
       {menu}

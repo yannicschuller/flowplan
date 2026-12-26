@@ -5,6 +5,8 @@
 // GET    /api/device-calendars         the person's links
 // DELETE /api/device-calendars         { deviceId, calendarId }: disconnect (the database stays)
 // POST   /api/device-calendars/unlink  the same, for the browser's settings
+// POST   /api/device-calendars/color   { deviceId, calendarId, color: "#rrggbb" | null }
+// POST   /api/device-calendars/merge   { deviceId, calendarId, into: { deviceId, calendarId } }
 // Signed in with the app's device token (Bearer fpd_…), a personal API
 // token with write access (Bearer fp_…) or the browser session (the
 // desktop app's web view).
@@ -18,7 +20,7 @@ import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { withDevice } from "@/modules/mobile/mobile-device-route";
 import { writerOf } from "@/modules/mobile/mobile-widgets";
 import { readTextLimited } from "@/modules/platform/request-body";
-import { DEVICE_CALENDAR_MAX_BODY, deviceCalendarLinks, limitDeviceCalendars, syncDeviceCalendar, syncInput, unlinkDeviceCalendar, unlinkInput } from "@/modules/calendar/device-calendars";
+import { DEVICE_CALENDAR_MAX_BODY, colorInput, deviceCalendarLinks, limitDeviceCalendars, mergeDeviceCalendars, mergeInput, setDeviceCalendarColor, syncDeviceCalendar, syncInput, unlinkDeviceCalendar, unlinkInput } from "@/modules/calendar/device-calendars";
 import type { Identity } from "@/modules/shared/types";
 
 const headers = { "Cache-Control": "no-store" };
@@ -63,6 +65,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ path?: 
     if (path === "sync") {
       limitDeviceCalendars(user);
       return Response.json(await syncDeviceCalendar(user, syncInput.parse(await json(req, DEVICE_CALENDAR_MAX_BODY))), { headers });
+    }
+    if (path === "color") {
+      limitDeviceCalendars(user);
+      return Response.json(await setDeviceCalendarColor(user, colorInput.parse(await json(req))), { headers });
+    }
+    if (path === "merge") {
+      limitDeviceCalendars(user);
+      return Response.json(await mergeDeviceCalendars(user, mergeInput.parse(await json(req))), { headers });
     }
     if (path === "unlink") return Response.json(await unlinkDeviceCalendar(user, unlinkInput.parse(await json(req))), { headers });
     throw new HttpError(404, "Nicht gefunden.");

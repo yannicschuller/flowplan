@@ -75,6 +75,7 @@ async function startSave(t: TestContext, withDrafts = false) {
     pageTitle: "Survey", version: 7, editable: true, rows: [],
     fields: [{ id: "existing", name: opening.title, type: "text" }],
     form: { token: "survey", enabled: 1, internal: 1, anonymous: 0, config },
+    onForm() {},
     act(body) {
       const request = saveCommand.parse(body);
       requests.push(request);

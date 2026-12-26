@@ -185,7 +185,7 @@ export default function DatabaseForm({
   const suggest = (suggestToken !== undefined && Object.keys(config.suggestions || {}).length ? formSuggestSource(suggestToken) : undefined);
   const builderModal = (
     <Modal sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="above-sheet:w-[min(70rem,calc(100vw-2rem))] above-sheet:max-w-[calc(100vw-var(--safe-left)-var(--safe-right)-2*var(--modal-margin))]">
-      {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} />}
+      {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} onForm={() => setBuilder(false)} />}
     </Modal>
   );
   if (survey)

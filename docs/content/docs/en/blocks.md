@@ -59,8 +59,8 @@ On touch devices **Select several** in the block menu starts the **selection mod
 
 Without a mouse or a keyboard:
 
-- **Tap a handle:** every block shows a faint handle on its left. A tap selects the block and opens the block menu without bringing up the keyboard. **Move up** and **Move down** keep the menu open, so you can tap several times; the block stays in view.
-- **Hold a handle and drag:** after a short hold the block lifts, and the page scrolls along at its top and bottom edge – the closer to the edge, the faster. The tab bar and the keyboard don't count as part of the page. In the iPhone and iPad app the back swipe from the left edge no longer takes a held handle away (with an up-to-date app).
+- **Tap a handle:** every block shows a faint handle on its left. A tap opens the block menu without the keyboard. **Move up** and **Move down** keep the menu open, so you can tap several times; the block stays in view.
+- **Hold a handle and drag:** after a short hold the block lifts, and the page scrolls along at its top and bottom edge – the closer, the faster. Tab bar and keyboard don't count as part of the page. In the iPhone and iPad app the back swipe no longer takes a held handle away (with an up-to-date app). For columns use **Side by side** in the block menu. {since=0.17.0}
 - **Move to …** in the block menu lists every place on the page: **To the top**, below every block (headings with their level) and **To the end**.
 - **Arrange blocks** (in the block menu and in the page's **⋯** menu) shows every block of the page as a compact row with its kind and one line of text. Hold the grip on the right for a moment and drag the row into place, or tap ++↑++/++↓++. **Done** closes the view.
 

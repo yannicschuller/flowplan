@@ -954,6 +954,46 @@
 .wb-mind-line {
   pointer-events: none;
 }
+/* A topic being dragged: the map makes room for it (mindmap.tsx GLIDE_MS). */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .wb-mind-glide path {
+    transition: d 160ms ease-out;
+  }
+}
+.wb-mind-held {
+  opacity: 0;
+}
+.wb-mind-away,
+.wb-mind-held-line {
+  opacity: 0.35;
+}
+.wb-mind-drag {
+  pointer-events: none;
+}
+.wb-mind-hole {
+  fill: var(--blue-light);
+  stroke: var(--blue);
+  stroke-width: 2px;
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+}
+.wb-mind-target {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+.wb-mind-ghost {
+  opacity: 0.88;
+}
+.wb-mind-count rect {
+  fill: var(--blue);
+}
+.wb-mind-count text {
+  fill: var(--on-accent);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
 .wb-mind-control {
   cursor: pointer;
 }

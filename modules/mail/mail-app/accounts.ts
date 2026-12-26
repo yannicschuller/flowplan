@@ -24,6 +24,9 @@ export type MailAccount = {
   // The address mail is sent from, and the name shown with it.
   email: string;
   name: string;
+  // More addresses of the same mailbox to send from (aliases, lower case);
+  // the sign-in stays the account's.
+  aliases: string[];
   // A label of one's own ("Arbeit"); empty: the address.
   label: string;
   imap: MailServer & { port: 993 };
@@ -85,6 +88,7 @@ export type MailVaultContents = {
 export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null };
 export const UNDO_CHOICES = [0, 5, 10, 20, 30] as const;
 export const MAX_ACCOUNTS = 20;
+export const MAX_ALIASES = 30;
 export const MAX_RECENTS = 300;
 export const MAX_REMOTE_SENDERS = 500;
 export const SIGNATURE_MAX = 2000;
@@ -111,6 +115,15 @@ const text = (max: number) => z.string().catch("").transform((value) => value.sl
 const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
 export const validHost = (host: string) => HOST.test(host.trim());
 export const validEmail = (email: string) => /^[^\s@<>()",;]{1,64}@[^\s@<>()",;]{1,253}$/.test(email.trim()) && validHost(email.trim().split("@")[1] ?? "");
+
+// The aliases typed in the account dialog (one per line, or with commas):
+// lower case, without doubles and the main address; what isn't an address
+// comes back as `invalid`.
+export function parseAliases(input: string, email: string) {
+  const main = email.trim().toLowerCase();
+  const entries = [...new Set(input.split(/[\s,;]+/).filter(Boolean).map((x) => x.toLowerCase()))].filter((x) => x !== main);
+  return { aliases: entries.filter(validEmail).slice(0, MAX_ALIASES), invalid: entries.filter((x) => !validEmail(x)) };
+}
 
 // The entries of a list that parse; anything else is left out (a list that
 // is no list: none).
@@ -143,6 +156,7 @@ const mailAccount = z
     auth: mailAuth,
     email: text(320),
     name: text(200),
+    aliases: kept(z.string()),
     label: text(100),
     signature: text(SIGNATURE_MAX),
     signatureHtml: text(SIGNATURE_HTML_MAX),
@@ -154,6 +168,7 @@ const mailAccount = z
       id: a.id,
       email: a.email,
       name: a.name,
+      aliases: parseAliases(a.aliases.join("\n"), a.email).aliases,
       label: a.label,
       imap: { host: a.imap.host, port: 993, user: a.imap.user },
       smtp: { host: a.smtp.host, port: a.smtp.port, user: a.smtp.user },
@@ -225,4 +240,29 @@ export function normalizeContents(raw: JsonValue): MailVaultContents {
 export const accountLabel = (a: Pick<MailAccount, "label" | "email">) => a.label.trim() || a.email;
 
 // The addresses that are "me" (reply to all leaves them out).
-export const ownAddresses = (accounts: Pick<MailAccount, "email">[]) => accounts.map((a) => a.email.toLowerCase());
+export const ownAddresses = (accounts: Pick<MailAccount, "email" | "aliases">[]) => accounts.flatMap((a) => senderAddresses(a).map((x) => x.toLowerCase()));
+
+// The addresses an account sends from: its own first, then the aliases.
+export const senderAddresses = (a: Pick<MailAccount, "email" | "aliases">) => [a.email, ...a.aliases];
+
+// The sender for `wanted`: that address when the account (still) has it,
+// else its own.
+export const senderAddress = (a: Pick<MailAccount, "email" | "aliases">, wanted?: string | null) =>
+  senderAddresses(a).find((x) => x.toLowerCase() === wanted?.toLowerCase()) ?? a.email;
+
+// The address of the account a mail was sent to (or, one's own mail, from):
+// an answer goes out from it. Nothing of the account in it (Bcc, a mailing
+// list): the account's own.
+export function addressedTo(a: Pick<MailAccount, "email" | "aliases">, mail: { from: { address: string } | null; to: { address: string }[]; cc: { address: string }[] }): string {
+  const own = senderAddresses(a).map((x) => x.toLowerCase());
+  const hit = [...(mail.from ? [mail.from] : []), ...mail.to, ...mail.cc].find((x) => own.includes(x.address.toLowerCase()));
+  return senderAddress(a, hit?.address);
+}
+
+// "Von" with every sender of every account: value and text of the options
+// (modules/mail/ui/mail-compose.tsx, serial-mail-dialog.tsx).
+export function senderOptions(accounts: Pick<MailAccount, "id" | "label" | "email" | "aliases">[]): { value: string; accountId: string; address: string; text: string }[] {
+  return accounts.flatMap((a) =>
+    senderAddresses(a).map((address) => ({ value: `${a.id} ${address}`, accountId: a.id, address, text: a.label.trim() && a.label.trim() !== address ? `${a.label.trim()} <${address}>` : address })),
+  );
+}

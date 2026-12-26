@@ -4,7 +4,7 @@
 // Background Sync (tests/offline-plan.test.ts checks both agree).
 
 import { z } from "zod";
-import { FILE_KEY, FILE_REF, PAGE_EXACT, ROW_EXACT, STUDY_KEY, fileOfKey, pageOfKey, rowOfKey } from "@/modules/shared/offline-keys";
+import { FILE_KEY, FILE_REF, PAGE_EXACT, ROW_EXACT, STUDY_KEY, fileOfKey, pageOfKey, rowOfKey, type OfflineFailed } from "@/modules/shared/offline-keys";
 
 export const pageUrl = (id: string) => `/api/pages/${id}`;
 export const rowUrl = (pageId: string, rowId: string) => `/api/pages/${pageId}/rows/${rowId}`;
@@ -156,6 +156,48 @@ export function planStudy({ keys, decks }: StudyPlanInput) {
     return !!deck && !wanted.has(deck);
   });
   return { fetch: decks.map(studyUrl), drop };
+}
+
+// What a refresh could not store (#1741); its type is with the marker's, below
+// this module (modules/shared/offline-keys.ts).
+export type { OfflineFailed } from "@/modules/shared/offline-keys";
+export const APP_FILES = "/api/offline/assets";
+
+// The changes since the last refresh plus what that refresh could not store.
+type Changed = { changed: string[]; rows: Record<string, string[]>; files?: string[] };
+export function withFailed<T extends Changed>(changes: T, failed: readonly { url: string }[]): T {
+  const changed = new Set(changes.changed);
+  const rows = { ...changes.rows };
+  const files = new Set(changes.files ?? []);
+  for (const { url } of failed) {
+    const page = PAGE_EXACT.exec(url);
+    const row = ROW_EXACT.exec(url);
+    const file = FILE_KEY.exec(url);
+    if (page) changed.add(page[1]);
+    else if (row) rows[row[1]] = [...new Set([...(rows[row[1]] || []), row[2]])];
+    else if (file) files.add(file[1]);
+  }
+  return { ...changes, changed: [...changed], rows, files: [...files] };
+}
+// A database that failed before and is stored now: its records may have
+// changed while it was missing, so all stored ones are fetched again.
+export function recoveredRows(changedRows: Record<string, string[]>, rows: Record<string, string[]>, before: readonly { url: string }[], now: readonly { url: string }[]) {
+  const still = new Set(now.map((item) => item.url.toLowerCase()));
+  const result = { ...changedRows };
+  for (const { url } of before) {
+    const page = PAGE_EXACT.exec(url)?.[1];
+    if (page && rows[page] && !still.has(url.toLowerCase())) result[page] = rows[page];
+  }
+  return result;
+}
+// Whether a refresh brought the copy up to date although some items failed:
+// at most a tenth of what it holds and asked for (three in a small one), and
+// not every page. Items too large for the app never count – they fail each
+// time – nor do files the server cannot deliver: their pages are current.
+export function countsAsUpdate({ pages, others, failed }: { pages: number; others: number; failed: readonly OfflineFailed[] }) {
+  if (pages > 0 && failed.filter((item) => PAGE_EXACT.test(item.url)).length >= pages) return false;
+  const missed = failed.filter((item) => item.reason !== "size" && !(item.reason === "server" && FILE_KEY.test(item.url)));
+  return missed.length <= Math.max(3, Math.floor((pages + others) / 10));
 }
 
 // Visible record ids of a stored page answer (databases only).

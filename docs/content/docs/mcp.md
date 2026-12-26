@@ -96,6 +96,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `add_whiteboard_items`, `update_whiteboard_items`, `remove_whiteboard_items` | Haftnotizen, Text, Formen, Verbinder, Rahmen und Linkkarten auf einem [Whiteboard](/mcp-blocks#whiteboards) hinzufügen, ändern und entfernen {since=0.13.3} | Schreiben |
 | `append_to_page` | Hängt Markdown ans Ende eines Dokuments an | Schreiben |
 | `update_page` | Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} | Schreiben |
+| `set_page_properties` | Setzt [Tags und Eigenschaften einer Seite](/mcp-tools#tags-und-eigenschaften-einer-seite) {since=0.17.0} | Schreiben |
 | `move_page` | Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} | Schreiben |
 | `duplicate_page` | Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} | Schreiben |
 | `trash_page` | Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} | Schreiben |
@@ -108,6 +109,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `create_space`, `update_space` | Einen Bereich anlegen, Name, Symbol und Bibliothek ändern {since=0.13.3} | Schreiben |
 | `duplicate_space` | Kopiert einen Bereich mit allen Seiten und seinen Unterbereichen, etwa aus einer Vorlage {since=0.16.0} | Schreiben |
 | `upload_file` | Lädt ein Bild oder eine Datei zu einer Seite hoch und liefert Markdown zum Einfügen {since=0.13.3} | Schreiben |
+| `create_upload_link` | Liefert einen Link, über den ein Assistent eine Datei vom eigenen Rechner hochlädt {since=0.17.0} | Schreiben |
 | `save_collection` | Neue Sammlung anlegen oder Name, Abfrage, Emoji und Teilen ändern | Schreiben |
 | `delete_collection` | Sammlung in den Papierkorb legen | Schreiben |
 | `list_chat_channels`, `read_chat`, `read_chat_thread`, `search_chat` | [Chat](/mcp-tools#chat): Kanäle und Direktnachrichten auflisten, Nachrichten und Threads lesen und durchsuchen {since=0.14.0} | Lesen |

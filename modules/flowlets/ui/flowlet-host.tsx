@@ -12,7 +12,7 @@ import { WarningCircle } from "@phosphor-icons/react";
 import { MAX_SURFACE_DATA, type FlowletSurface } from "@/modules/shared/flowlet-manifest";
 import { viewBindings, type FlowletPlacement } from "@/modules/shared/flowlet-surfaces";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { mountFlowlet, type FlowletViewState } from "./flowlet-block";
+import { mountFlowlet, type FlowletMenuState, type FlowletViewState } from "./flowlet-block";
 import { forgetPagePlugins, pagePlugins } from "@/modules/editor-kit/ui/plugin-block";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { PluginInfo } from "@/modules/shared/plugin-info";
@@ -80,6 +80,7 @@ export function FlowletHost({
   view,
   revision,
   onSave,
+  onMenu,
 }: {
   pageId: string;
   // The tile, view or element: people with the same one open hear each
@@ -95,6 +96,8 @@ export function FlowletHost({
   // The records or the reader's search changed: subscriptions ask again.
   revision?: string;
   onSave: (patch: { data?: string; bindings?: string }) => Promise<void> | void;
+  // The host's card is the frame and its heading has the actions.
+  onMenu?: (menu: FlowletMenuState | null) => void;
 }) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null),
@@ -154,6 +157,7 @@ export function FlowletHost({
 
   const { pluginId, blockType } = placement;
   const viewState = useEffectEvent(() => view?.state() ?? {});
+  const showMenu = useEffectEvent((menu: FlowletMenuState | null) => onMenu?.(menu));
   const mount = useEffectEvent((element: HTMLElement, plugin: PluginInfo) => {
     const source = plugin.blocks.find((b) => b.type === blockType)?.dataSources?.[0];
     const newer = saved.get(key);
@@ -168,6 +172,7 @@ export function FlowletHost({
       pageId,
       surface,
       fill,
+      ...(!!onMenu && { onMenu: (menu: FlowletMenuState | null) => showMenu(menu) }),
       block: () => blockId,
       maxData: MAX_SURFACE_DATA,
       ...(!!view && !!source && { viewSource: { source, state: () => viewState() } }),

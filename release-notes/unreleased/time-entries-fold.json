@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Zeiterfassung im Eintrag: Lange Listen zeigen die neuesten fünf Zeiten, der Rest öffnet sich mit einem Klick",
+  "en": "Time tracking in a record: long lists show the five newest entries, one click opens the rest",
+  "fr": "Suivi du temps dans une entrée : les longues listes affichent les cinq temps les plus récents, un clic ouvre le reste",
+  "zh": "记录中的时间跟踪：较长的列表只显示最新的五条，点击即可展开其余内容",
+  "issues": [1773]
+}

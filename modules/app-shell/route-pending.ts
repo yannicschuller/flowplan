@@ -26,7 +26,7 @@ export type RoutePending = "page" | "settings" | "list";
 export function routePendingFor(fragment: string): RoutePending | null {
   if (fragment.startsWith("page=")) return "page";
   if (/^(settings|admin)(\/|$)/.test(fragment)) return "settings";
-  if (/^(inbox|tasks|graph|trash|media|tags|collection|library)(\/|$)/.test(fragment)) return "list";
+  if (/^(inbox|tasks|graph|trash|media|tags|collection|library|calendars)(\/|$)/.test(fragment)) return "list";
   return null;
 }
 
@@ -68,7 +68,7 @@ export function routeVariantFor(fragment: string, store: Pick<Storage, "getItem"
 // the attribute names and the storage key as literals, so the script is one
 // fixed string (tests/route-pending.test.ts runs it and checks it agrees
 // with these functions and constants).
-export const ROUTE_PENDING_SCRIPT = `(function(){try{var f=location.hash.slice(1),k=/^page=/.test(f)?"page":/^(settings|admin)(\\/|$)/.test(f)?"settings":/^(inbox|tasks|graph|trash|media|tags|collection|library)(\\/|$)/.test(f)?"list":null;if(!k){
+export const ROUTE_PENDING_SCRIPT = `(function(){try{var f=location.hash.slice(1),k=/^page=/.test(f)?"page":/^(settings|admin)(\\/|$)/.test(f)?"settings":/^(inbox|tasks|graph|trash|media|tags|collection|library|calendars)(\\/|$)/.test(f)?"list":null;if(!k){
 ${EARLY_HOME_SCRIPT}
 return;}var d=document.documentElement;d.setAttribute("data-route-pending",k);var m=/^page=([^&]+)/.exec(f),s=m&&JSON.parse(sessionStorage.getItem("flowplan:page-shape")||"{}")[decodeURIComponent(m[1])];if(typeof s==="string"&&/^(database|whiteboard|canvas|list)$/.test(s))d.setAttribute("data-route-shape",s)}catch(e){}})()`;
 

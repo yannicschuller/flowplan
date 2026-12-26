@@ -31,6 +31,13 @@
   translate: none;
   animation: none;
 }
+/* Dialogs opened from the full view lie above it. */
+.call-full-open .modal-overlay {
+  z-index: var(--z-viewer);
+}
+.call-full-open .modal {
+  z-index: calc(var(--z-viewer) + 1);
+}
 .side-panel-call.call-full > .sheet-handle,
 .side-panel-call.call-full .sidebar-resize {
   display: none;

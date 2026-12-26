@@ -225,7 +225,7 @@ import { MyTaskRepeatDialog } from "./my-task-repeat-dialog";
 import { MyTaskAssignDialog, type AssignItem } from "./my-task-assign-dialog";
 import { MyReminders, usePageReminders } from "./my-reminders";
 import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
-import { recordKey, searchTexts, taskKey, taskSourceIcon, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
+import { personalPageName, recordKey, searchTexts, taskKey, taskSourceIcon, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
 import { useDeviceChoices, type Scope } from "./my-tasks-prefs";
 import { useTaskActions } from "./my-tasks-actions";
 import { MyTasksAdd, intoTarget, targetLinkName, targetName, type AddResult } from "./my-tasks-add";
@@ -490,6 +490,7 @@ export function MyTasks({
     const shift = el.getBoundingClientRect().top - was.top;
     if (Math.abs(shift) >= 1) scrollerOf(el).scrollBy({ top: shift, behavior: "instant" });
   }, [dragging]);
+  const pageName = personalPageName(t, personal);
   const onTarget = (target: TaskTarget) => setPersonal((p) => ({ ...p, target }));
   // A new task: the filters must let it through, then the list loads again.
   const added = async (result: AddResult, text: string) => {
@@ -505,7 +506,7 @@ export function MyTasks({
       if (result.target === "journal" && person === "own") setFilters({ person: "mine" }, true);
     }
     await reloadTasks();
-    if (result.pageId) setJustAdded({ pageId: result.pageId, rowId: result.rowId ?? null, before, text, where: result.title || targetName(t, undefined), asked: false });
+    if (result.pageId) setJustAdded({ pageId: result.pageId, rowId: result.rowId ?? null, before, text, where: result.title || targetName(t, undefined, pageName), asked: false });
     onChanged();
   };
   // The switch for unassigned tasks from my pages (#511): kept on the
@@ -1258,7 +1259,7 @@ export function MyTasks({
         <EmptyState
           icon={<CheckSquare />}
           title={t("Keine eigenen Aufgaben offen", "No tasks of your own are open")}
-          text={t("Schreib oben eine – sie landet auf deiner Seite „Aufgaben“.", "Write one above – it goes to your page “Tasks”.")}
+          text={t(`Schreib oben eine – sie landet auf deiner Seite „${pageName}“.`, `Write one above – it goes to your page “${pageName}”.`)}
         />
       );
     if (filtered || done || (everywhere && chosenShown.length))
@@ -1274,7 +1275,7 @@ export function MyTasks({
   };
 
   const target = personal.target;
-  const linkName = targetLinkName(t, target);
+  const linkName = targetLinkName(t, target, pageName);
   const pageLinkClass = `text-button [justify-self:start] m-0 text-sm-plus ${phone ? " min-h-11" : ""}`;
   const into = intoTarget(target);
   const pageLink = into ? (
@@ -1284,7 +1285,7 @@ export function MyTasks({
   ) : (
     personal.pageId && (
       <button type="button" className={pageLinkClass} onClick={() => onOpen(personal.pageId!, null)}>
-        {t("Seite „Aufgaben“ öffnen", "Open the page “Tasks”")}
+        {t(`Seite „${pageName}“ öffnen`, `Open the page “${pageName}”`)}
       </button>
     )
   );
@@ -1365,7 +1366,7 @@ export function MyTasks({
           : t("Keine offenen Aufgaben.", "No open tasks.");
     return (
       <div className="my-tasks my-tasks-compact min-w-0" ref={list}>
-        {widget.heading(<MyTasksWidgetFilter phone={phone} filters={filters} onFilters={(patch) => setFilters(patch)} uid={uid} />, loading ? null : open)}
+        {widget.heading(<MyTasksWidgetFilter phone={phone} pageName={pageName} filters={filters} onFilters={(patch) => setFilters(patch)} uid={uid} />, loading ? null : open)}
         {add}
         {loading ? (
           widget.placeholder
@@ -1399,6 +1400,7 @@ export function MyTasks({
         phone={phone}
         everywhere={everywhere}
         workspaceCount={workspaces.length}
+        pageName={pageName}
         filters={filters}
         onFilters={(patch) => setFilters(patch)}
         onScope={setScope}
@@ -1448,7 +1450,6 @@ export function MyTasks({
         </div>
       )}
       {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
-      {selected.size > 0 && <MyTasksBulk count={selected.size} busy={batchBusy} day={day} onBatch={(op) => batchAll(op)} onAssign={assignPicked} onMove={() => setBatchMove(true)} onClear={clearSelection} />}
       {batchMove && (
         <MyTaskMoveDialog
           source={null}
@@ -1577,6 +1578,8 @@ export function MyTasks({
           ))}
         </section>
       )}
+      {/* Last, so that it stays at the bottom edge while the list scrolls (#1772). */}
+      {selected.size > 0 && <MyTasksBulk count={selected.size} busy={batchBusy} day={day} onBatch={(op) => batchAll(op)} onAssign={assignPicked} onMove={() => setBatchMove(true)} onClear={clearSelection} />}
     </div>
   );
 }

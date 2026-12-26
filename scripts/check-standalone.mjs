@@ -25,7 +25,8 @@ const work = mkdtempSync(join(tmpdir(), "flowplan-standalone-"));
 const app = join(work, "app");
 copyStandalone(app);
 const metricsToken = randomBytes(24).toString("hex");
-const port = 3200 + Math.floor(Math.random() * 500);
+// Below 3659: fetch refuses that port ("bad port"), whoever listens there.
+const port = 3200 + Math.floor(Math.random() * 400);
 const origin = `http://127.0.0.1:${port}`;
 let failures = 0;
 const check = (name, ok, detail = "") => {

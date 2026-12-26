@@ -21,7 +21,7 @@ import { cpus, loadavg, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { randomBytes as randomKey } from "node:crypto";
 
 const { values: opt } = parseArgs({

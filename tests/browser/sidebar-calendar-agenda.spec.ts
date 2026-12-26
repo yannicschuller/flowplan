@@ -46,7 +46,7 @@ async function answer(page: Page, empty = false) {
   const items = empty
     ? []
     : [
-        { type: "event", title: "Zahnarzt", day: "2031-03-12", start: "2031-03-12T14:00:00Z", end: "2031-03-12T15:00:00Z", timed: true, calendar: "Privat", url: "#home" },
+        { type: "event", title: "Zahnarzt", day: "2031-03-12", start: "2031-03-12T14:00:00Z", end: "2031-03-12T15:00:00Z", timed: true, calendar: "Privat", color: "#ff9500", url: "#home" },
         { type: "event", title: "Feiertag planen", day: "2031-03-12", start: "2031-03-12", end: "2031-03-12", timed: false, calendar: "Team" },
         { type: "event", title: "Mittagessen mit Sam", day: "2031-03-13", start: "2031-03-13T11:30:00Z", end: "2031-03-13T12:30:00Z", timed: true, calendar: "Privat", url: "#home" },
         { type: "event", title: "Workshop", day: "2031-03-17", start: "2031-03-17T08:00:00Z", end: "2031-03-17T11:00:00Z", timed: true, calendar: "Team", url: "#home" },
@@ -102,6 +102,8 @@ test("calendar tab: week strip, one agenda, a running meeting, a day on its own,
   const todayList = agenda.getByRole("list").first();
   await expect(todayList.getByRole("listitem")).toHaveText([/Ganztägig.*Feiertag planen/, /Design-Review.*Läuft/, /Zahnarzt/]);
   await expect(agenda.getByRole("button", { name: "Jetzt beitreten" })).toHaveCount(1);
+  // A device calendar's own colour (#1737); the others keep their tone.
+  await expect(todayList.getByRole("listitem").filter({ hasText: "Zahnarzt" }).locator(".sidebar-agenda-bar")).toHaveAttribute("style", /#ff9500/);
   await expect(agenda.getByText("Sprintplanung")).toBeVisible();
   await expect(agenda.getByText("Workshop")).toBeVisible();
   // The old separate list and its sentence are gone.

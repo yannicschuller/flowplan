@@ -36,6 +36,10 @@ import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
 import { openFlowletEditor } from "@/modules/ui/ui/flowlet-editor-open";
 import type { PluginInfo } from "@/modules/shared/plugin-info";
 
+// What the caption under the frame offers, for a host that shows it in its
+// own heading instead (modules/flowlets/ui/flowlet-menu.tsx).
+export type FlowletMenuState = { name: string; actions: { id: "sources" | "edit"; label: string; run: () => void }[] };
+
 export type FlowletMount = {
   plugin: PluginInfo;
   blockType: string;
@@ -64,6 +68,10 @@ export type FlowletMount = {
   // A database view (surface "database"): this data source is always the
   // view itself; `state` is what the reader searches and filters by.
   viewSource?: { source: string; state: () => FlowletViewState };
+  // A card of its own around the block (start page, dashboard, #1730): no
+  // border and no caption; its actions go to the host instead. Null while
+  // the frame does not run (an approval, the data sources).
+  onMenu?: (menu: FlowletMenuState | null) => void;
   // The page asks for a fresh list of plugins (after an approval).
   reload?: () => void;
   // The version the block is pinned to and loads (`plugin` is that one);
@@ -200,7 +208,10 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       if (mine && !gone) print.innerHTML = mine.html;
     }).catch(console.error);
   };
-  const show = (node: HTMLElement) => element.replaceChildren(node, ...(print ? [print] : []));
+  const show = (node: HTMLElement) => {
+    options.onMenu?.(null);
+    element.replaceChildren(node, ...(print ? [print] : []));
+  };
   // One request at a time; the frame answers with "snapshot.set".
   let frameReady = false;
   let asked: { resolve: (snapshot: FlowletSnapshot | null) => void; reject: (e: Error) => void } | null = null;
@@ -228,8 +239,6 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       ? { pageId: options.pageId, rowId: options.rowId, blockId: () => options.blockId?.(true) || "", pluginId: plugin.id, version: options.pinned, blockType: block.type, name: options.label || block.label, take, changed: fillPrint }
       : null;
 
-  // On a page the block carries its name; a tile, a view and a board element
-  // have theirs above it already, and the editor's preview its own choice.
   // The block's actions: icons that show on hover, focus and touch screens
   // (app/flowlets.css). In the preview the hint above names the button.
   const action = (name: string, symbol: string, run: () => void) => {
@@ -243,13 +252,22 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     button.addEventListener("click", run);
     return button;
   };
+  const sourcesAction = (): FlowletMenuState["actions"][number] | null =>
+    options.editable && sources.length && consent.approved ? { id: "sources", label: tr("Datenquellen", "Data sources"), run: () => showBindings() } : null;
+  const editAction = (): FlowletMenuState["actions"][number] | null =>
+    options.editable && !options.preview && plugin.canEdit ? { id: "edit", label: tr("Bearbeiten", "Edit"), run: () => openFlowletEditor({ pluginId: plugin.id }) } : null;
+  const menuState = (): FlowletMenuState => ({
+    name: `${block.icon ? block.icon + " " : ""}${block.label === plugin.name ? plugin.name : `${block.label} · ${plugin.name}`}`,
+    actions: [sourcesAction(), editAction()].filter((entry) => entry !== null),
+  });
+  // On a page the block carries its name; a view and a board element have
+  // theirs above it already, the editor's preview its own choice, and a card
+  // (onMenu) has no caption at all.
   const caption = () => {
     const row = el("div", cn("plugin-block-caption flowlet-caption text-sm text-muted-foreground"));
-    if (surface === "page" && !options.preview) {
-      const name = block.label === plugin.name ? plugin.name : `${block.label} · ${plugin.name}`;
-      row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${name}`));
-    }
-    if (options.editable && sources.length && consent.approved) row.append(action(tr("Datenquellen", "Data sources"), ICONS.sources, () => showBindings()));
+    if (surface === "page" && !options.preview) row.append(el("span", undefined, menuState().name));
+    const bind = sourcesAction();
+    if (bind) row.append(action(bind.label, ICONS.sources, bind.run));
     if (taker) {
       const still = action(tr("Standbild aktualisieren", "Refresh still picture"), ICONS.picture, () => {
         openSnapshotDialog([taker]).catch(console.error);
@@ -264,8 +282,9 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         pin.addEventListener("click", () => showVersions());
         row.append(pin);
       } else if (options.onVersion) row.append(action(tr("Version", "Version"), ICONS.version, () => showVersions()));
-      if (plugin.canEdit) row.append(action(tr("Bearbeiten", "Edit"), ICONS.edit, () => openFlowletEditor({ pluginId: plugin.id })));
     }
+    const edit = editAction();
+    if (edit) row.append(action(edit.label, ICONS.edit, edit.run));
     return row.childElementCount ? row : null;
   };
 
@@ -712,9 +731,10 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       hint.append(bind);
       wrapper.prepend(hint);
     }
-    const footer = caption();
+    const footer = options.onMenu ? null : caption();
     if (footer) wrapper.append(footer);
     show(wrapper);
+    options.onMenu?.(menuState());
   };
   const stop = () => {
     if (listener) window.removeEventListener("message", listener);
@@ -729,6 +749,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     asked?.reject(new Error("stopped"));
   };
   if (options.fill) element.classList.add("flowlet-fill");
+  if (options.onMenu) element.classList.add("flowlet-bare");
   fillPrint();
   start();
   return {
@@ -744,6 +765,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     },
     destroy() {
       gone = true;
+      options.onMenu?.(null);
       stop();
       element.replaceChildren();
     },

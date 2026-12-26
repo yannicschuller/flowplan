@@ -26,6 +26,9 @@ const FOCUSABLE =
 // room below its chip scrolls inside (#694): its content is one scroll area
 // (.chip-popover-body), with the room as --chip-popover-room; the lists of
 // selects, rendered into the panel itself, are not cut off by it.
+// In the sidebar, whose list scrolls and would cut the panel off at its
+// edge, the panel goes above the whole window (the browser's top layer,
+// .chip-popover-layer): it may reach over the page beside it (#1735).
 export function ChipPopover({
   icon,
   label,
@@ -70,6 +73,8 @@ export function ChipPopover({
   const panel = useRef<HTMLDivElement>(null),
     wrap = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(0);
+  // In the top layer: where the panel is in the window.
+  const [spot, setSpot] = useState<{ top: number; left: number } | null>(null);
   const autoId = useId();
   const id = panelId ?? autoId;
   // Opening: the focus moves into the panel.
@@ -118,7 +123,13 @@ export function ChipPopover({
   useLayoutSync(() => {
     if (!open) {
       setShift(0);
+      setSpot(null);
       return;
+    }
+    const layer = !!wrap.current?.closest(".sidebar") && "showPopover" in HTMLElement.prototype;
+    if (layer && panel.current && !panel.current.matches(":popover-open")) {
+      panel.current.popover = "manual";
+      panel.current.showPopover();
     }
     const place = () => {
       const el = panel.current,
@@ -135,6 +146,11 @@ export function ChipPopover({
       const room = window.innerWidth - 8 - safe.right;
       let next = Math.min(0, room - (left + width));
       if (left + next < 8 + safe.left) next = 8 + safe.left - left;
+      if (layer) {
+        const at = { top: Math.round(box.bottom + 6), left: Math.round(left + next) };
+        setSpot((current) => (current && current.top === at.top && current.left === at.left ? current : at));
+        return;
+      }
       setShift((current) => (Math.abs(current - next) > 1 ? next : current));
     };
     place();
@@ -171,13 +187,13 @@ export function ChipPopover({
           role="dialog"
           aria-label={panelLabel}
           tabIndex={-1}
-          className={`chip-popover ${panelClassName}`}
+          className={`chip-popover${spot ? " chip-popover-layer" : ""} ${panelClassName}`}
           // data-layer: inside a dialog (the quick search), Escape closes the panel, not the dialog.
           data-layer=""
           // An open layer for back on phones and in the apps (modules/settings-kit/app-back.ts
           // LAYERS): back closes the panel first, as Escape does.
           data-state="open"
-          style={shift ? { left: shift } : undefined}
+          style={spot ?? (shift ? { left: shift } : undefined)}
           onKeyDown={(e) => {
             // A select that only closed its own list keeps the panel open;
             // a dialog around it left the key to this panel.

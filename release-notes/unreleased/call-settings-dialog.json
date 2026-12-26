@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Anrufe: Geräte und Einstellungen öffnen sich in einem eigenen Dialog mit Audio, Video und Hintergrund und Allgemein, statt die Spalte des Anrufs zu verschieben. Pfeile neben Mikrofon und Kamera führen direkt hin",
+  "en": "Calls: devices and settings open in a dialog of their own with Audio, Video and background and General, instead of pushing the call's column down. Arrows beside the microphone and the camera lead straight there",
+  "issues": [1703]
+}

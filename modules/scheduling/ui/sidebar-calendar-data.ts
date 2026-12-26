@@ -8,7 +8,7 @@ import { localDay, localZone } from "@/modules/ui/ui/format";
 import { prefetchedOr, tabPrefetch } from "@/modules/ui/tab-prefetch";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 
-export type DayEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string };
+export type DayEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string; color?: string };
 export type WidgetAnswer = { widgets: { id: string; ok: boolean; data?: { items?: DayEvent[]; calendars?: number; total?: number } }[] };
 
 const DAY_MS = 86_400_000;

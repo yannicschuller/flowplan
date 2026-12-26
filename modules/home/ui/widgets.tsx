@@ -9,7 +9,7 @@ import { oneDayPerJournal } from "@/modules/shared/journal-nav";
 import { useDocumentListener, useInterval } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, createContext, createElement, lazy, Suspense, useContext, useEffectEvent, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, createContext, createElement, lazy, Suspense, useContext, useEffectEvent, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { isNumber } from "@tiptap/core";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { elementOf } from "@/modules/ui/dom-target";
@@ -64,7 +64,8 @@ import type { ActivityFigure, MyActivity } from "@/modules/home/my-activity";
 import { taskTicked } from "@/modules/notifications/task-done-sound-client";
 import type { TimeTarget } from "@/modules/home/time-targets";
 import type { PluginInfo } from "@/modules/shared/plugin-info";
-import type { mountFlowlet as mountFlowletBlock } from "@/modules/flowlets/ui/flowlet-block";
+import { FlowletMenu } from "@/modules/flowlets/ui/flowlet-menu";
+import type { FlowletMenuState, mountFlowlet as mountFlowletBlock } from "@/modules/flowlets/ui/flowlet-block";
 import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "@/modules/ui/ui/format";
 import { moveFocus } from "@/modules/shared/date-grid";
@@ -86,7 +87,7 @@ type WidgetData = {
     calendars: number;
     // The "month" display (modules/home/home-month.ts).
     month?: string; total?: number; counts?: Record<string, number>;
-    items: { type: "event" | "task"; day: string | null; title: string; calendar: string; timed: boolean; start: string | null; url?: string; pageId?: string; rowId?: string | null }[];
+    items: { type: "event" | "task"; day: string | null; title: string; calendar: string; timed: boolean; start: string | null; url?: string; pageId?: string; rowId?: string | null; color?: string }[];
   };
   database: WidgetAccess & { view?: string; total?: number; properties?: string[]; items?: { id: string; title: string; values: string[]; url: string }[] };
   pinned: { unconfigured: true } | (WidgetAccess & {
@@ -859,6 +860,7 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
   const env = useEnv();
   const box = useRef<HTMLDivElement>(null);
   const [found, setFound] = useState<FoundFlowlet | "missing" | null>(null);
+  const [menu, setMenu] = useState<FlowletMenuState | null>(null);
   const [round, setRound] = useState(0);
   const workspaceId = env.boot.workspace.id;
   // Like a document someone may edit: editors of the workspace – and not
@@ -900,6 +902,8 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
       editable,
       workspaceId,
       maxData: MAX_FLOWLET_WIDGET_DATA,
+      // The widget is the frame and has the title (#1730).
+      onMenu: setMenu,
       onData: (data) => {
         pending.current = data;
         clearTimeout(timer);
@@ -927,7 +931,7 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
   }, [config.data]);
   return (
     <>
-      <Heading widget={widget} />
+      <Heading widget={widget} action={<FlowletMenu menu={menu} />} />
       {chosen && !found && <Loading />}
       {(!chosen || found === "missing") &&
         (pluginId ? (
@@ -1202,7 +1206,10 @@ function AgendaEntry({ item: i }: { item: AgendaItem }) {
       <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(!!i.rowId && { rowId: i.rowId }) }))}>
         {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed && i.start ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
         <span>{i.title}</span>
-        <small>{i.calendar}</small>
+        {/* A device calendar's own colour (#1737) as a dot by its name. */}
+        <small className={i.color ? "home-agenda-calendar" : undefined} style={i.color ? ({ "--swatch": i.color } satisfies CSSProperties & { "--swatch": string }) : undefined}>
+          {i.calendar}
+        </small>
       </button>
     </li>
   );

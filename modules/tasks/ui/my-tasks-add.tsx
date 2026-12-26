@@ -33,7 +33,7 @@ import { quickReminder, reminderLocalDate } from "@/modules/tasks/task-reminder-
 import type { TaskTarget, TaskTargetProblem } from "@/modules/tasks/my-task-target";
 import { DRAFT_CHIP } from "./task-classes";
 import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "@/modules/databases/ui/field-type-icon";
-import { deviceZone, searchTexts, taskSourceIcon, today, type Entry, type Personal } from "./my-tasks-data";
+import { deviceZone, personalPageName, searchTexts, taskSourceIcon, today, type Entry, type Personal } from "./my-tasks-data";
 
 type T = (de: string, en: string) => string;
 type TargetDatabase = { id: string; title: string; icon: string; space: string };
@@ -58,20 +58,20 @@ const NOTICE = "my-tasks-notice mt-[-0.25rem] mx-0 mb-3 text-md text-secondary-t
 const NOTICE_COMPACT = "my-tasks-notice mt-0 mx-0 mb-2 text-sm text-secondary-text";
 
 const journalName = (t: T, title: string) => title || t("Journal", "Journal");
-export const targetName = (t: T, target: TaskTarget | undefined) =>
+export const targetName = (t: T, target: TaskTarget | undefined, pageName: string) =>
   target?.kind === "journal"
     ? t(`${journalName(t, target.title)} · heute`, `${journalName(t, target.title)} · today`)
     : target?.kind === "database"
       ? target.title || t("Ohne Titel", "Untitled")
-      : t("Aufgaben", "Tasks");
+      : pageName;
 // The target's name in "„…“ öffnen" and the hint: a journal without "· heute".
-export const targetLinkName = (t: T, target: TaskTarget | undefined) => (target?.kind === "journal" ? journalName(t, target.title) : targetName(t, target));
+export const targetLinkName = (t: T, target: TaskTarget | undefined, pageName: string) => (target?.kind === "journal" ? journalName(t, target.title) : targetName(t, target, pageName));
 // The database or journal new tasks go to, when it takes tasks now.
 export const intoTarget = (target: TaskTarget | undefined) => (target && target.kind !== "page" && !target.problem ? target : null);
 
 // Why a chosen database or journal takes no tasks now.
-function fallbackText(t: T, problem: TaskTargetProblem, target: TaskTarget | undefined) {
-  const name = targetLinkName(t, target);
+function fallbackText(t: T, problem: TaskTargetProblem, target: TaskTarget | undefined, pageName: string) {
+  const name = targetLinkName(t, target, pageName);
   const why =
     target?.kind === "journal"
       ? problem === "locked"
@@ -86,14 +86,14 @@ function fallbackText(t: T, problem: TaskTargetProblem, target: TaskTarget | und
         : problem === "readonly"
           ? t(`In „${name}“ darfst du keine Einträge mehr erstellen`, `You can no longer add records to “${name}”`)
           : t(`„${name}“ hat keinen Status und kein Erledigt-Häkchen mehr`, `“${name}” no longer has a status or a done checkbox`);
-  return t(`${why} – neue Aufgaben landen auf deiner Seite „Aufgaben“.`, `${why} – new tasks go to your page “Tasks”.`);
+  return t(`${why} – neue Aufgaben landen auf deiner Seite „${pageName}“.`, `${why} – new tasks go to your page “${pageName}”.`);
 }
-function unassignedText(t: T, result: AddResult) {
+function unassignedText(t: T, result: AddResult, pageName: string) {
   const who = result.unassigned!;
   if (result.target !== "database" && result.target !== "journal")
     return t(
-      `${who} kann deine Seite „Aufgaben“ nicht öffnen, der Name bleibt im Text. Aufgaben für andere schreibst du in ein Dokument, das ihr beide seht.`,
-      `${who} cannot open your page “Tasks”, so the name stays in the text. Write tasks for others in a document you both can see.`,
+      `${who} kann deine Seite „${pageName}“ nicht öffnen, der Name bleibt im Text. Aufgaben für andere schreibst du in ein Dokument, das ihr beide seht.`,
+      `${who} cannot open your page “${pageName}”, so the name stays in the text. Write tasks for others in a document you both can see.`,
     );
   const name = result.title || t("Ohne Titel", "Untitled");
   return result.unassignedReason === "property"
@@ -190,6 +190,7 @@ export function MyTasksAdd({
   const [similarActive, setSimilarActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const target = personal.target;
+  const pageName = personalPageName(t, personal);
   const { targets, readForShortcut, currentField } = useTaskTargets(workspaceId, targetOpen, personal, onTarget, onError);
   const targetDatabases = targets.data?.databases;
   const targetJournals = targets.data?.journals ?? [];
@@ -223,7 +224,7 @@ export function MyTasksAdd({
   const journalChoice = (title: string, count: number) =>
     count > 1 ? t(`${journalName(t, title)} · heute`, `${journalName(t, title)} · today`) : t("Journal · heute", "Journal · today");
   const targetChoices = (databases: TargetDatabase[], journals: TargetDatabase[]): TargetChoice[] => [
-    { key: "page", databaseId: null, journalId: null, name: t("Meine Seite „Aufgaben“", "My page “Tasks”"), detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: null },
+    { key: "page", databaseId: null, journalId: null, name: pageName, detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: (personal.pageId && personal.pageIcon) || null },
     ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: shownPageIcon(d.icon, "database") })),
     ...journals.map((j) => ({
       key: `journal:${j.id}`,
@@ -295,9 +296,9 @@ export function MyTasksAdd({
       setDraft("");
       const lines: string[] = [];
       // The chosen database could not take it: on the own page instead.
-      if (result.fallback) lines.push(fallbackText(t, result.fallback, target));
+      if (result.fallback) lines.push(fallbackText(t, result.fallback, target, pageName));
       // "@name" who cannot open the page or database: not given to them.
-      if (result.unassigned) lines.push(unassignedText(t, result));
+      if (result.unassigned) lines.push(unassignedText(t, result, pageName));
       // #973: the reminder "!" asked for – or why there is none.
       if (result.reminder) window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
       else if (result.reminder === null) lines.push(t("Der Zeitpunkt der Erinnerung ist schon vorbei – sie wurde nicht gestellt.", "The reminder's time has already passed – it was not set."));
@@ -318,7 +319,7 @@ export function MyTasksAdd({
   const similar = addFocused && !targetOpen && !compact ? similarTasks(draft, entries.filter((entry) => !entry.checked), (entry) => searchTexts(entry)[0] || "") : [];
   const intoDatabase = target?.kind === "database" && !target.problem;
   const intoJournal = target?.kind === "journal" && !target.problem;
-  const linkName = targetLinkName(t, target);
+  const linkName = targetLinkName(t, target, pageName);
   // Where "Aufgabe hinzufügen" writes: the own page or a task database. #1023:
   // a search above the choices, as in quick capture – it has the focus when
   // the panel opens (Tab in the field opens it); typing filters, ↑/↓ move the
@@ -341,8 +342,8 @@ export function MyTasksAdd({
     return (
       <ChipPopover
         icon={<Tray size={15} />}
-        label={targetName(t, target)}
-        name={t(`Ziel: ${targetName(t, target)}`, `Goes to: ${targetName(t, target)}`)}
+        label={targetName(t, target, pageName)}
+        name={t(`Ziel: ${targetName(t, target, pageName)}`, `Goes to: ${targetName(t, target, pageName)}`)}
         active={!!target && target.kind !== "page"}
         panelLabel={t("Neue Aufgaben landen in", "New tasks go to")}
         className={`my-tasks-target [&>button>span]:overflow-hidden [&>button>span]:text-ellipsis [&>button>span]:whitespace-nowrap ${compact ? "[&>button]:max-w-32" : "[&>button]:max-w-[12.5rem]"}`}
@@ -400,7 +401,7 @@ export function MyTasksAdd({
             <label data-active={!target || target.kind === "page"}>
               <input type="radio" name={uid("my-tasks-target")} checked={!target || target.kind === "page"} onChange={() => chooseTarget(null).catch(reportError)} />
               <span>
-                {t("Meine Seite „Aufgaben“", "My page “Tasks”")}
+                {pageName}
                 <small>{t("Ein Dokument in deinem privaten Bereich", "A document in your private space")}</small>
               </span>
             </label>
@@ -409,7 +410,7 @@ export function MyTasksAdd({
             <label data-active="true">
               <input type="radio" name={uid("my-tasks-target")} checked readOnly />
               <span>
-                {targetName(t, target)}
+                {targetName(t, target, pageName)}
                 <small>
                   {target.problem
                     ? t("Nimmt gerade keine Aufgaben an", "Takes no tasks right now")
@@ -567,10 +568,10 @@ export function MyTasksAdd({
                 )
               : intoDatabase
                 ? t(
-                    `Enter erstellt sie als Eintrag in „${targetName(t, target)}“ – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
-                    `Enter adds it as a record to “${targetName(t, target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
+                    `Enter erstellt sie als Eintrag in „${targetName(t, target, pageName)}“ – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
+                    `Enter adds it as a record to “${targetName(t, target, pageName)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
-                : t("Enter erstellt sie auf deiner Seite „Aufgaben“ – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}{" "}
+                : t(`Enter erstellt sie auf deiner Seite „${pageName}“ – „morgen“ oder „Freitag“ setzen das Datum.`, `Enter adds it to your page “${pageName}” – “tomorrow” or “Friday” set the date.`)}{" "}
             {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
             {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
           </small>
@@ -609,7 +610,7 @@ export function MyTasksAdd({
       )}
       {personal.canAdd && target && target.kind !== "page" && target.problem && !notice && (
         <p className={`${compact ? NOTICE_COMPACT : NOTICE} my-tasks-target-problem`} role="status">
-          {fallbackText(t, target.problem, target)}
+          {fallbackText(t, target.problem, target, pageName)}
         </p>
       )}
       {notice && (

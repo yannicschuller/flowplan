@@ -156,11 +156,11 @@ A property of the type **Time tracking** adds up the time worked on a record. Op
 
 - **In the record**: **Start** and **Stop** – one running timer per person; a new one stops the old one.
 - **In the view**: **Configure view → Show time tracking button** (table, list, board, gallery; off by default) puts ▶️ on every record to start your timer; the running one shows ⏹️ and the time. {since=0.14.0}
-- **Add time**: a duration as `45m`, `1h 30m` or `1.5h`, with a date and a note.
-- **Correcting**: you delete your own entries; owners can correct everyone's.
-- **… → Time report**: the time report of this database, switchable to the whole workspace (see [Time reports and billing](#time-reports-and-billing)). The report across all databases is also under **Settings → Time**.
+- **Add time**: a duration as `45m`, `1h 30m` or `1.5h`, with a date and a note. Owners can also add another member's time. {since=0.17.0}
+- **Correcting**: you delete your own entries, owners everyone's.
+- **… → Time report**: the time report of this database, switchable to the whole workspace (see [Time reports and billing](#time-reports-and-billing)). All databases: **Settings → Time**.
 
-Wrong record? **Undo** in the brief **Timer started: …** notice (or ⌘Z / Ctrl+Z) stops the timer, deletes its entry and resumes the one it had stopped. {since=0.14.2}
+Wrong record? **Undo** in the **Timer started: …** notice (or ⌘Z / Ctrl+Z) stops the timer, deletes its entry and resumes the one it had stopped. {since=0.14.2}
 
 ### Time reports and billing
 

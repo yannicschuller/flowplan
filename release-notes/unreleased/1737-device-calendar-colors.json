@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Gerätekalender zeigen ihre Termine in der Farbe, die der Kalender auf dem Gerät hat; eine andere wählst du in den Einstellungen unter Kalender & Issues",
+  "en": "Device calendars show their events in the colour the calendar has on the device; choose another one in the settings under Calendars & issues",
+  "fr": "Les calendriers de l'appareil affichent leurs événements dans la couleur qu'ils ont sur l'appareil ; vous pouvez en choisir une autre dans les paramètres, sous Calendriers et tickets",
+  "zh": "设备日历的日程以该日历在设备上的颜色显示；可在设置的“日历与问题”中选择其他颜色",
+  "issues": [1737]
+}

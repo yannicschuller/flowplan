@@ -31,6 +31,7 @@ import * as chatPath from "../chat/[...path]/handler";
 import * as chatWebhooksToken from "../chat/webhooks/[token]/handler";
 import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
+import * as mcpUploadToken from "../mcp/upload/[token]/handler";
 import * as officeAction from "../office/[action]/handler";
 import * as webdavPath from "../webdav/[[...path]]/handler";
 import * as wopiFilesPath from "../wopi/files/[id]/[[...path]]/handler";
@@ -206,6 +207,7 @@ const routes = apiRoutes([
   ["mail/unsubscribe", mailUnsubscribe],
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
+  ["mcp/upload/[token]", mcpUploadToken],
   ["mcp", mcp],
   ["me/[action]", meAction],
   ["book/[...path]", bookPath],

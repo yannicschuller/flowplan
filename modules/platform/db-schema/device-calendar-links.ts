@@ -17,4 +17,6 @@ export const deviceCalendarLinksTable = pgTable("device_calendar_links", {
   created_at: bigint({ mode: "number" }).notNull(),
   last_sync_at: bigint({ mode: "number" }),
   unlinked_at: bigint({ mode: "number" }),
+  custom_color: text(),
+  standby_of: text(),
 });

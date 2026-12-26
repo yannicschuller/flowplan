@@ -1902,10 +1902,13 @@
 @source "../../calendar/ui/caldav-profile.tsx";
 @source "../../calendar/ui/calendar-connections.tsx";
 @source "../../calendar/ui/calendar-event-settings.tsx";
+@source "../../calendar/ui/calendar-list.tsx";
 @source "../../calendar/ui/calendar-mapping-status.tsx";
 @source "../../calendar/ui/calendar-subscribe.tsx";
 @source "../../calendar/ui/calendar-sync-dialog.tsx";
 @source "../../calendar/ui/calendar-wizard.tsx";
+@source "../../calendar/ui/device-calendars-settings.tsx";
+@source "../../screens/ui/all-calendars.tsx";
 /* Capture (unit U4+): every UI file of modules/capture/ui. */
 @source "../../capture/ui";
 /* The start gate (modules/app-shell/ui/start-gate.tsx): the splash and the choice between capture and workspace; the rest of app-shell is not converted yet. */
@@ -2142,8 +2145,9 @@
 /* Partial JSX migrations outside the scanned files. */
 @source inline("-bottom-fixed-7 -left-fixed-10 -left-fixed-10000 -ml-fixed-7 -ml-fixed-8 -mt-fixed-12 -mt-fixed-2");
 @source inline("-mt-fixed-26 -mx-fixed-4 -right-fixed-11 -right-fixed-7 -top-fixed-10 -top-fixed-11 -top-fixed-12");
-@source inline("@container-size @max-[760px]/calendar-month:hidden [align-self:end]");
-@source inline("[background:color-mix(in_srgb,_#d9a400_10%,_var(--bg))]");
+@source inline("@container-size @max-[760px]/calendar-month:hidden [&>*]:min-w-0");
+@source inline("[@container_record-time_(width<=300px)]:grid-cols-1 [@container_record-time_(width<=600px)]:grid-cols-2");
+@source inline("[align-self:end] [background:color-mix(in_srgb,_#d9a400_10%,_var(--bg))]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_14%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_5.098%,_transparent)]");
 @source inline("[background:color-mix(in_srgb,_var(--blue)_55%,_transparent)]");
@@ -2268,9 +2272,10 @@
 @source inline("gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-14)]");
 @source inline("gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-16)] gap-fixed-1 gap-fixed-11 gap-fixed-20");
 @source inline("gap-fixed-24 gap-fixed-28 gap-fixed-9 gap-x-fixed-20 gap-x-fixed-6 gap-y-fixed-3");
-@source inline("grid-cols-[auto_minmax(0,_1fr)] grid-cols-[auto_minmax(0,_1fr)_auto]");
-@source inline("grid-cols-[max-content_minmax(0,_1fr)] grid-cols-[minmax(0,_1fr)] grid-cols-[minmax(0,_1fr)_auto]");
-@source inline("grid-cols-[minmax(0,_1fr)_auto_auto] grid-cols-[minmax(0,_1fr)_minmax(0,_1.4fr)_auto]");
+@source inline("grid-cols-[140px_150px_minmax(0,1fr)_minmax(0,150px)_auto] grid-cols-[auto_minmax(0,_1fr)]");
+@source inline("grid-cols-[auto_minmax(0,_1fr)_auto] grid-cols-[max-content_minmax(0,_1fr)] grid-cols-[minmax(0,_1fr)]");
+@source inline("grid-cols-[minmax(0,_1fr)_auto] grid-cols-[minmax(0,_1fr)_auto_auto]");
+@source inline("grid-cols-[minmax(0,_1fr)_minmax(0,_1.4fr)_auto]");
 @source inline("grid-cols-[minmax(0,_1fr)_theme(--spacing-fixed-72)_auto]");
 @source inline("grid-cols-[minmax(theme(--spacing-fixed-80),_theme(--spacing-fixed-160))_1fr]");
 @source inline("grid-cols-[minmax(theme(--spacing-fixed-80),_theme(--spacing-fixed-180))_1fr_auto]");

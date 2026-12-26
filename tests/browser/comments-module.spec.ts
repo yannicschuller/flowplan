@@ -96,15 +96,21 @@ async function commented(browser: Browser, info: TestInfo) {
     await page.goto(`${origin}/#page=${doc.id}`);
     const editor = page.locator(".tiptap.document-editor");
     await expect(editor).toContainText("Alpha Bravo", { timeout: LOAD });
-    await editor.evaluate((el) => {
-      const { editor: tiptap }: Element & { editor?: Editor } = el;
-      if (!tiptap) throw new Error("Missing ProseMirror editor");
-      tiptap.commands.focus();
-      tiptap.commands.setTextSelection({ from: 7, to: 12 });
-    });
-    await expect(editor).toBeFocused();
-    await page.keyboard.press("ControlOrMeta+Alt+m");
-    await page.getByLabel("Kommentar zur Textstelle", { exact: true }).fill("Offene Textstelle");
+    const passage = page.getByLabel("Kommentar zur Textstelle", { exact: true });
+    // Right after opening, the document may still be connecting or the editor
+    // not focused yet: again until the form is there.
+    await expect(async () => {
+      await editor.evaluate((el) => {
+        const { editor: tiptap }: Element & { editor?: Editor } = el;
+        if (!tiptap) throw new Error("Missing ProseMirror editor");
+        tiptap.commands.focus();
+        tiptap.commands.setTextSelection({ from: 7, to: 12 });
+      });
+      await expect(editor).toBeFocused({ timeout: 2_000 });
+      await page.keyboard.press("ControlOrMeta+Alt+m");
+      await expect(passage).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: LOAD });
+    await passage.fill("Offene Textstelle");
     await page.getByRole("button", { name: "Kommentar senden", exact: true }).click();
     await expect(page.locator(".inline-comment-message")).toContainText("Offene Textstelle");
     return { mobile, ownerContext, page, boot, doc, db, row };

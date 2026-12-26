@@ -66,6 +66,7 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
         <CalendarWizard
           journals={calendarTargets.journals}
           databases={calendarTargets.databases}
+          spaces={calendarTargets.spaces}
           demo={!!boot.user.demo}
           initial={connectingCalendar}
           onClose={() => setConnectingCalendar(null)}

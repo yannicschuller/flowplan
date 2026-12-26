@@ -42,7 +42,11 @@ import { refreshProblem, storageText } from "./offline-messages";
 import { offlineUnsupportedReason } from "@/modules/ui/native-app";
 import { appOfflineBridge, isStorageRefusal } from "@/modules/ui/offline-store";
 import { defaultBudget, isKept, shownBudgetChoices, type KeepItem, type SpaceUsage } from "@/modules/shared/offline-keep";
+import { missedItems, type Missed } from "@/modules/offline/offline-missed";
 import type { Page, Space } from "@/modules/shared/types";
+
+// Pages named in the line about what is missing (#1741); the rest is a number.
+const MISSED_NAMES = 5;
 
 // Settings → Offline & Geräte. Opt-in per device: the copies contain the
 // workspace's private content.
@@ -107,6 +111,31 @@ export function OfflineSettings({
   }, [marker]);
 
   const pagesText = (n: number) => (n === 1 ? t("1 Seite", "1 page") : t(`${n} Seiten`, `${n} pages`));
+  // With items missing the line below names them (missedText).
+  const updatedText = (result: { failed?: unknown[] }) =>
+    result.failed?.length
+      ? t("Offline-Kopie aktualisiert.", "Offline copy updated.")
+      : t("Offline-Kopie ist auf dem neuesten Stand.", "Offline copy is up to date.");
+  // What the last sync could not store, with the pages it belongs to (#1741).
+  const missedNames = (missed: Missed) => {
+    const names = missed.pages.slice(0, MISSED_NAMES).map((item) => {
+      const page = item.page === null ? null : pages.find((p) => p.id.toLowerCase() === item.page);
+      const name = item.page === null ? t("die App selbst", "the app itself") : page?.title || t("Ohne Titel", "Untitled");
+      return item.status ? `${name} (${t(`Fehler ${item.status}`, `error ${item.status}`)})` : name;
+    });
+    const more = missed.pages.length - names.length;
+    return names.join(", ") + (more > 0 ? ` ${t(`und ${more} weitere`, `and ${more} more`)}` : "");
+  };
+  const openText = (missed: Missed) =>
+    (missed.count === 1
+      ? t("1 Inhalt konnte nicht gespeichert werden:", "1 item could not be stored:")
+      : t(`${missed.count} Inhalte konnten nicht gespeichert werden:`, `${missed.count} items could not be stored:`)) +
+    ` ${missedNames(missed)}. ` +
+    t("Die nächste Aktualisierung versucht es erneut.", "The next update tries again.");
+  const largeText = (missed: Missed) =>
+    (missed.count === 1
+      ? t("1 Inhalt ist größer als 25 MB und braucht in der App eine Verbindung:", "1 item is larger than 25 MB and needs a connection in the app:")
+      : t(`${missed.count} Inhalte sind größer als 25 MB und brauchen in der App eine Verbindung:`, `${missed.count} items are larger than 25 MB and need a connection in the app:`)) + ` ${missedNames(missed)}.`;
   async function enable() {
     setBusy(true);
     setMessage("");
@@ -136,7 +165,7 @@ export function OfflineSettings({
         again,
         onProgress: (done, total) => setProgress([done, total]),
       });
-      setMessage(refreshProblem(t, result.status) ?? t("Offline-Kopie ist auf dem neuesten Stand.", "Offline copy is up to date."));
+      setMessage(refreshProblem(t, result.status) ?? updatedText(result));
     } catch (error) {
       setMessage(isStorageRefusal(error) ? storageText(t) : friendlyError(error));
     } finally {
@@ -182,7 +211,7 @@ export function OfflineSettings({
     setMessage("");
     try {
       const result = await refreshOffline({ again: true, onProgress: (done, total) => setProgress([done, total]) });
-      setMessage(refreshProblem(t, result.status) ?? t("Offline-Kopie ist auf dem neuesten Stand.", "Offline copy is up to date."));
+      setMessage(refreshProblem(t, result.status) ?? updatedText(result));
     } catch (error) {
       setMessage(isStorageRefusal(error) ? storageText(t) : friendlyError(error));
     } finally {
@@ -276,6 +305,7 @@ export function OfflineSettings({
     }
   }
   const updated = marker?.lastRefresh;
+  const missed = missedItems(marker?.failed);
   // The sync status (#644), in one place: the first line of "Offline copy"
   // – while a sync runs, what it does and how far it is instead of when the
   // copy was updated, afterwards the result of the run.
@@ -419,6 +449,8 @@ export function OfflineSettings({
                     </span>
                   )}
                   {syncStatus}
+                  {!syncing && missed.open.count > 0 && <span className="block" data-testid="offline-missed">{openText(missed.open)}</span>}
+                  {!syncing && missed.large.count > 0 && <span className="block" data-testid="offline-too-large">{largeText(missed.large)}</span>}
                   <span className="block" data-testid="offline-app">
                     {appState(marker)}
                   </span>

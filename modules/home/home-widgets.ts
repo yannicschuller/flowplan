@@ -42,6 +42,7 @@ import { myActivity as myActivityData } from "./my-activity";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { pagePreview } from "@/modules/documents/page-preview";
 import { pageRole, requireMember, requirePage } from "@/modules/workspaces/permissions";
+import { deviceCalendarColors } from "@/modules/record-access/device-calendar-records";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { htmlText } from "@/modules/search/search-index";
 import { dueMinutes, sortTasks, type OrderedTask } from "@/modules/database-model/task-order";
@@ -49,6 +50,7 @@ import { myTaskLists } from "@/modules/tasks/task-badges";
 import { widgetTaskFilters } from "@/modules/tasks/home-task-filters";
 import {
   calendarSourceList,
+  colorOf,
   habitDatabases,
   sourceEvents,
   pageAccess,
@@ -210,10 +212,12 @@ const tasks = async (ctx: Context, scope: Scope, config: WidgetConfig<"tasks">) 
   };
 };
 
-const calendar = async (ctx: Context, scope: Scope, config: WidgetConfig<"calendar">) => {
-  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(ctx.user, 60), (s) => scope.inside(s.pageId)))
+const calendar = async (context: Context, scope: Scope, config: WidgetConfig<"calendar">) => {
+  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(context.user, 60), (s) => scope.inside(s.pageId)))
     .slice(0, 10)
     .map((s) => ({ pageId: s.pageId, ...(!!s.viewId && { viewId: s.viewId }) }));
+  // Entries of a device calendar in its colour (#1737).
+  const ctx: Context = { ...context, colors: await deviceCalendarColors(sources.map((s) => s.pageId)) };
   if (config.display === "month") return await calendarMonth(ctx, scope, config, sources);
   const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
   const last = Temporal.PlainDate.from(ctx.today).add({ days: length - 1 }).toString();
@@ -257,7 +261,7 @@ async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"c
     last = days[days.length - 1];
   const events = await flatMapAsync(sources, async (s) => await sourceEvents(ctx.user, s, days, ctx.zone));
   const seen = new Set<string>();
-  type MonthItem = { type: "event" | "task"; title: string; day: string; start: string; end: string; timed: boolean; calendar: string; url?: string; pageId?: string; rowId?: string | null };
+  type MonthItem = { type: "event" | "task"; title: string; day: string; start: string; end: string; timed: boolean; calendar: string; color?: string; url?: string; pageId?: string; rowId?: string | null };
   const items: MonthItem[] = events
     .filter((e) => {
       const key = `${e.rowId}:${e.day}:${e.start}`;
@@ -265,7 +269,7 @@ async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"c
       seen.add(key);
       return true;
     })
-    .map((e) => ({ type: "event" as const, title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url }));
+    .map((e) => ({ type: "event" as const, title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url, ...colorOf(ctx, e.pageId) }));
   if (config.tasks) {
     const lists = await scope.taskLists("dated", ctx.today);
     const inside = (due: string | null): due is string => !!due && due >= first && due <= last;

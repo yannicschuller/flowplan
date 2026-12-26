@@ -36,7 +36,9 @@ export const isWidgetNumber = (value: Row["cells"][string]): value is number => 
 
 export const shift = (date: string, days: number) => Temporal.PlainDate.from(date).add({ days }).toString();
 
-export type Context = { user: Identity; today: string; zone: string; now: number };
+// `colors`: the colours of device calendars by database (#1737), for the
+// start page and the sidebar; the phone's widgets go without.
+export type Context = { user: Identity; today: string; zone: string; now: number; colors?: Map<string, string> };
 
 // A database's stored properties, views and settings.
 export async function databaseOf(pageId: string) {
@@ -100,7 +102,7 @@ type CalendarSource = { pageId: string; viewId: string; name: string; database: 
 
 // Calendar and timeline views of readable databases, and the views synced
 // with a Google or Microsoft 365 calendar.
-export async function calendarSourceList(user: Identity, limit = 60): Promise<CalendarSource[]> {
+export async function calendarSourceList(user: Identity, limit = 60, workspaceId?: string): Promise<CalendarSource[]> {
   const synced = new Map(
     (
       await orm
@@ -110,7 +112,7 @@ export async function calendarSourceList(user: Identity, limit = 60): Promise<Ca
     ).map((m) => [`${m.page_id}:${m.view_id}`, m.calendar_name]),
   );
   const out: CalendarSource[] = [];
-  for (const page of await readablePages(user, ["database"], 400)) {
+  for (const page of await readablePages(user, ["database"], 400, workspaceId)) {
     if (page.pinLocked || page.encrypted) continue;
     const raw = await databaseOf(page.id);
     const fields = parse<Field[]>(raw?.fields, []);
@@ -141,10 +143,10 @@ export type WidgetEvent = {
 
 export const zonedDay = (ms: number, zone: string) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone).toPlainDate().toString();
 
-// Entries of one calendar source on the given days (repeating ones too);
-// `after` (epoch ms): timed ones that ended by then are left out before
-// they count toward the 200.
-export async function sourceEvents(user: Identity, src: { pageId: string; viewId?: string }, days: string[], zone: string, label?: string, after?: number): Promise<WidgetEvent[]> {
+// Entries of one calendar source on the given days (repeating ones too), at
+// most about `max`; `after` (epoch ms): timed ones that ended by then are
+// left out before they count toward it.
+export async function sourceEvents(user: Identity, src: { pageId: string; viewId?: string }, days: string[], zone: string, label?: string, after?: number, max = 200): Promise<WidgetEvent[]> {
   const access = await pageAccess(user, src.pageId);
   if (!access || access.locked || access.encrypted || access.page.kind !== "database") return [];
   let loaded: Loaded;
@@ -200,7 +202,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
         break;
       }
     }
-    if (events.length >= 200) break;
+    if (events.length >= max) break;
   }
   return events;
 }

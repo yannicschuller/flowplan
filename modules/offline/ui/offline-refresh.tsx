@@ -14,7 +14,7 @@ import { OLD_COPY, offlineCopyHint, type OfflineCopyHint, type OfflineRunStatus 
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { BUILD_META } from "@/modules/platform/stale-copy";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { persistOffline, refreshOffline, registerPeriodicSync, warnRefreshFailure } from "./offline";
+import { OFFLINE_SYNC, offlineLastRun, persistOffline, refreshOffline, registerPeriodicSync, warnRefreshFailure } from "./offline";
 import { useOfflineMarker } from "./use-offline-keep";
 import { offlineMarker, offlineSupported } from "@/modules/ui/offline-marker";
 
@@ -40,24 +40,22 @@ export function useOfflineRefresh(userId: string, online: boolean) {
       if (stopped || current?.user !== userId || !navigator.onLine) return;
       if (Date.now() - (current.lastRefresh || 0) < minAge || Date.now() - lastAttempt.current < MINUTE) return;
       lastAttempt.current = Date.now();
-      let result: OfflineRunStatus = "failed";
+      // How it ended comes with OFFLINE_SYNC below.
       try {
-        result = (await refreshOffline()).status;
+        await refreshOffline();
       } catch (error) {
         // An unexpected failure (the expected ones are a status): the next run tries again.
         // A fixed text: the error's message can quote the server's answer.
         warnRefreshFailure(error);
-      } finally {
-        if (!stopped) {
-          // Another tab's run says nothing about this one.
-          if (result !== "busy") setStatus(result);
-          load();
-        }
       }
+      if (!stopped) load();
     };
     const run = (minAge: number) => {
       refresh(minAge).catch(() => console.warn("Offline refresh check failed"));
     };
+    // Every run of this tab counts, "Update now" in the settings too (#1741).
+    const ended = () => setStatus(offlineLastRun());
+    ended();
     // After the first render, so the start stays fast – right away when the
     // copy belongs to another build than this page (an update, #61): its
     // page and files are stored again before they are needed offline.
@@ -88,6 +86,7 @@ export function useOfflineRefresh(userId: string, online: boolean) {
     const app = () => run(5 * MINUTE);
     window.addEventListener(APP_REFRESH, app);
     window.addEventListener("online", back);
+    window.addEventListener(OFFLINE_SYNC, ended);
     document.addEventListener("visibilitychange", visible);
     navigator.serviceWorker?.addEventListener("message", message);
     return () => {
@@ -96,6 +95,7 @@ export function useOfflineRefresh(userId: string, online: boolean) {
       clearInterval(timer);
       window.removeEventListener(APP_REFRESH, app);
       window.removeEventListener("online", back);
+      window.removeEventListener(OFFLINE_SYNC, ended);
       document.removeEventListener("visibilitychange", visible);
       navigator.serviceWorker?.removeEventListener("message", message);
     };

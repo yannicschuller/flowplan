@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LEGACY_SECTIONS, SETTINGS_GROUPS, SETTINGS_SECTIONS, findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "../modules/settings-kit/settings-sections";
 import { matchesQuery, searchSettings } from "../modules/settings/settings-search";
+import { openMobileSettings } from "../modules/ui/native-app";
 import { DESKTOP_SETTINGS_SECTIONS, desktopSettingsOpener, openDesktopSettings, type DesktopSettingsSection } from "../modules/ui/desktop-settings";
 
 test("section ids are unique per area and belong to a group of that area", () => {
@@ -185,4 +186,18 @@ test("desktop app settings: only through the app's own function (#1191)", () => 
   assert.equal(openDesktopSettings("rail", {}), false, "outside the app");
   const throwing = { FlowplanDesktop: { openAppSettings: () => { throw new Error("x"); } } };
   assert.equal(openDesktopSettings("rail", throwing), false);
+});
+
+test("phone app settings: found only inside the app, each leads to its row (#1756)", () => {
+  const titles = (mobile: boolean, query: string) => searchSettings(SETTINGS_SECTIONS, query, (text) => text.en, { mobile }).flatMap((r) => (r.anchor === "mobile-app" ? [r.entry!.title.en] : []));
+  for (const [query, title] of [["Gerätekalender", "Device calendars"], ["Face ID", "App lock"], ["Widgets", "Widgets and watch"], ["App settings", "App settings"]]) {
+    assert.ok(titles(true, query).includes(title), query);
+    assert.deepEqual(titles(false, query), [], query);
+  }
+  for (const e of SETTINGS_SECTIONS.flatMap((s) => s.entries || [])) if (e.mobile || e.mobileOnly) assert.equal(e.anchor, "mobile-app");
+  let opened = 0;
+  assert.equal(openMobileSettings({ platform: "ios", version: "1.6.1", openSettings: () => { opened++; } }), true);
+  assert.equal(opened, 1);
+  assert.equal(openMobileSettings({ platform: "ios", version: "1.6.1" }), false);
+  assert.equal(openMobileSettings(undefined), false);
 });

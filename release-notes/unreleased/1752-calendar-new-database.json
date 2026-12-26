@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Beim Verbinden eines Kalenders kannst du gleich eine neue Datenbank für ihn anlegen, ohne den Assistenten zu verlassen.",
+  "en": "When you connect a calendar, you can create a new database for it right there, without leaving the setup.",
+  "issues": [
+    1752
+  ]
+}

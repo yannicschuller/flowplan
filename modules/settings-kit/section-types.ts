@@ -14,8 +14,10 @@ export type Text = { de: string; en: string };
 // `desktopOnly` entries are found only there (their anchor exists only
 // there), and `desktop` entries are settings of the app itself – the
 // result opens the app's own settings window at that section instead of a
-// section here.
-export type SettingsEntry = { title: Text; keywords?: Text; anchor?: string; level?: SettingsLevel; desktopOnly?: boolean; desktop?: DesktopSettingsSection };
+// section here. `mobileOnly` and `mobile` are the same for the iPhone and
+// Android app (#1756, modules/ui/native-app.ts openMobileSettings), whose
+// settings open as one list.
+export type SettingsEntry = { title: Text; keywords?: Text; anchor?: string; level?: SettingsLevel; desktopOnly?: boolean; desktop?: DesktopSettingsSection; mobileOnly?: boolean; mobile?: boolean };
 
 export type SectionMeta = {
   id: string;
