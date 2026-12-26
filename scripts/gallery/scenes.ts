@@ -5286,7 +5286,7 @@ const databaseScenes: Scene[] = [
     id: "database-gallery-grouped",
     group: "Databases",
     title: "Grouped gallery",
-    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts"],
+    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts", "components/card-check.tsx", "lib/card-fields.ts"],
     steps: async (page, ctx) => {
       const { db } = await packingList(ctx, {
         type: "gallery",

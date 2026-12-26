@@ -20753,7 +20753,7 @@
     "– Gruppe hinzufügen rechts neben den Spalten legt einen eigenen Status an, etwa „Warten auf Kunde“, als neue Option der gruppierenden Auswahl-Eigenschaft und eigene Spalte.",
     "– Ohne Auswahl-Eigenschaft legt Gruppe hinzufügen eine Eigenschaft „Status“ mit deiner Gruppe als erster Option an und gruppiert das Board danach; die Einträge bleiben in „Ohne Gruppe“. Ein Hinweis über dem Board öffnet Gruppieren nach. {since=0.13.3}",
     "– Spalten und Swimlanes: Der Chip Gruppieren in der Werkzeugleiste öffnet Gruppieren nach: Automatisch – die Voreinstellung – nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige Eigenschaft. Ist eine Eigenschaft gewählt, teilt Swimlanes nach das Board nach einer zweiten in Zeilen (Keine Swimlanes entfernt sie); darunter folgen Leere Gruppen ausblenden und Gruppen sortieren.",
-    "– {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen (grau mit Symbol oder Punkt), Personen, Datum, Rest. Spalten einfärben unter Ansicht konfigurieren (voreingestellt an) tönt jede Spalte in der Farbe ihrer Option.",
+    "– {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen, Personen, Datum, Rest. {since=0.17.0} Kästchen auch leer. Spalten einfärben unter Ansicht konfigurieren (voreingestellt an) tönt die Spalten.",
     "– Bei Mehrfachauswahl und Relationen kann eine Karte in mehreren Spalten erscheinen; Verschieben ersetzt nur die jeweilige Zuordnung.",
     "– Griff und Öffnen-Symbol erscheinen mit der Maus beim Darüberfahren oder Fokus. Auf Touchgeräten bleiben sie stehen: Karten am Griff ziehen (Wischen scrollt), Spalten am Griff ⋮⋮ ihrer Überschrift, mit der Maus an der Überschrift. Esc bricht ab. {since=0.14.1}"
    ]
@@ -43227,7 +43227,7 @@
     "– Add group to the right of the columns creates your own status, such as \"Waiting for customer\", as a new option of the grouping select property and a column of its own.",
     "– Without a select property, Add group creates a \"Status\" property with your group as its option and groups the board by it; records stay in \"No group\". {since=0.13.3}",
     "– Columns and swimlanes: the Group chip in the toolbar opens Group by: Automatic – the default – takes the first select property, or pick any property. Once a property is picked, Swimlanes by splits the board into rows by a second one (No swimlanes removes them); Hide empty groups and Sort groups follow below.",
-    "– {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest. Tint columns under Configure view (on by default) tints each column in its option's colour.",
+    "– {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations, people, date, the rest. {since=0.17.0} Checkboxes unticked too. Tint columns under Configure view (on by default) tints the columns.",
     "– With multi-select and relations, a card can appear in several columns; moving it only replaces the respective assignment.",
     "– With a mouse, handle and open icon appear on hover or focus. On touch devices they stay: drag cards by their handle (swiping scrolls) and columns by the ⋮⋮ handle in their header; with the mouse, by their header. Esc cancels. {since=0.14.1}"
    ]

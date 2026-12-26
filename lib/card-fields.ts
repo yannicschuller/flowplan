@@ -5,7 +5,8 @@ import type { Field } from "./types";
 // visible properties in their order, without the title, the ones shown
 // elsewhere on the card (its footer date, the board's group) and those
 // without a value. Empty properties take no slot (issue #130); cards show
-// every remaining property unless a limit is given.
+// every remaining property unless a limit is given. An unticked checkbox is
+// a value on a card (#1823), but takes no slot in a list's short line.
 export function cardFields(
   visible: readonly Field[],
   cells: Record<string, unknown>,
@@ -14,7 +15,7 @@ export function cardFields(
 ): Field[] {
   const skipped = new Set(skip.filter(Boolean));
   return visible
-    .filter((f) => !skipped.has(f.id) && !isEmptyValue(cells[f.id], f.type))
+    .filter((f) => !skipped.has(f.id) && ((f.type === "checkbox" && limit === Infinity) || !isEmptyValue(cells[f.id], f.type)))
     .slice(0, limit);
 }
 

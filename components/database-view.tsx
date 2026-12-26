@@ -135,6 +135,7 @@ import {
 } from "@/lib/date-values";
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/lib/database-gallery";
 import { cardFields, cardRows } from "@/lib/card-fields";
+import { CardCheck } from "./card-check";
 import { GalleryCover } from "./gallery-cover";
 import { fileImageProps, isViewableImage } from "./file-image-viewer";
 import { FileThumbnails } from "./file-thumbnails";
@@ -4278,21 +4279,25 @@ function DatabaseViewBody({
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </strong>
-          {/* Every visible property with a value (#130) – and the view's
-              date, shown even when hidden – in fixed lines (#1014):
-              related records, people, dates, the rest. */}
+          {/* Every visible property with a value (#130) in fixed lines
+              (#1014): related records, people, dates, the rest; a checkbox
+              ticked or not (#1823). A hidden date stays hidden like any
+              other property (#1822). */}
           {(() => {
-            const rows = cardRows([
-              ...(dateField && !isEmptyValue(r.cells[dateField.id], dateField.type) ? [dateField] : []),
-              ...cardFields(visibleFields, r.cells, [fields[0].id, dateField?.id]),
-            ]);
+            const rows = cardRows(cardFields(visibleFields, r.cells, [fields[0].id]));
             return (
               rows.length > 0 && (
                 <div className="card-properties">
                   {rows.map((row) => (
                     <div key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
-                        <span key={f.id}>{display(r, f, "button")}</span>
+                        <span key={f.id}>
+                          {f.type === "checkbox" ? (
+                            <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />
+                          ) : (
+                            display(r, f, "button")
+                          )}
+                        </span>
                       ))}
                     </div>
                   ))}

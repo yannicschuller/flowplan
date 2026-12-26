@@ -21504,6 +21504,15 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 .card-row-date .date-cell {
   color: var(--muted);
 }
+.card-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.card-check .check-display {
+  flex: none;
+}
 /* Related records: grey text with the record's icon or a small dot, not
    accent links; still links (focusable, Ctrl/⌘-click). */
 .record-card .relation-links a {

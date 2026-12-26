@@ -1,5 +1,5 @@
 // Issue #130: board and gallery cards show every visible property that has a
-// value; empty ones and the footer date take no slot.
+// value; empty ones and skipped ones take no slot.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardFields, cardRows } from "../lib/card-fields";
@@ -12,8 +12,17 @@ test("empty properties and the footer date take no slot", () => {
   const cells = { title: "Card", empty: " ", due: "2026-11-06", a: "A", b: "B", count: 0, done: false, tags: [], c: "C" };
   assert.deepEqual(
     cardFields(fields, cells, ["title", "due"]).map((x) => x.id),
-    ["a", "b", "count", "c"],
+    ["a", "b", "count", "done", "c"],
   );
+});
+
+// #1823: a checkbox the view shows is on every card, ticked or not; the
+// list's short line leaves out what is not ticked.
+test("an unticked checkbox shows on cards, not in the compact list", () => {
+  const list = [f("done", "checkbox"), f("note")];
+  assert.deepEqual(cardFields(list, { note: "N" }).map((x) => x.id), ["done", "note"]);
+  assert.deepEqual(cardFields(list, { note: "N", done: false }, [], 3).map((x) => x.id), ["note"]);
+  assert.deepEqual(cardFields(list, { note: "N", done: true }, [], 3).map((x) => x.id), ["done", "note"]);
 });
 
 test("cards show every property with a value; a limit keeps lists compact", () => {
