@@ -51,14 +51,27 @@ export function followUndo(doc: Doc, core: DocCore) {
   undo?.addToScope([doc.getMap("parts"), doc.getMap("meta")] as never);
   undo?.clear();
 }
-// Everything `act` does is one step back.
+// Everything `act` does is one step back, also when it takes a while.
 export function oneStep<T>(core: DocCore, act: () => T): T {
-  const undo = undoOf(core);
-  undo?.stopCapturing();
+  const undo = undoOf(core) as (UndoManager & { captureTimeout: number }) | undefined;
+  // Part of a step that is not over yet.
+  if (!undo || Object.hasOwn(undo, "stopCapturing")) return act();
+  const usual = undo.captureTimeout;
+  const end = () => {
+    undo.captureTimeout = usual;
+    delete (undo as Partial<UndoManager>).stopCapturing;
+    undo.stopCapturing();
+  };
+  undo.stopCapturing();
+  undo.captureTimeout = Infinity;
+  // The library begins a new step with some of its commands.
+  undo.stopCapturing = () => {};
+  let made: T | undefined;
   try {
-    return act();
+    return (made = act());
   } finally {
-    undo?.stopCapturing();
+    if (made instanceof Promise) void made.then(end, end);
+    else end();
   }
 }
 const originOf = (core: DocCore) => [...(undoOf(core)?.trackedOrigins ?? [])].find((origin) => origin && !(origin instanceof UndoManager)) ?? null;

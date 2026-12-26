@@ -17,6 +17,7 @@ import {
   MagnifyingGlass,
   PencilLine,
   Plus,
+  Ruler,
   Table,
   TextAlignCenter,
   TextAlignJustify,
@@ -43,6 +44,7 @@ import { linkAround } from "./link";
 import { Item, keepCaret, Menu, type Run } from "./menu";
 import type { DocView } from "./view";
 import { shortcutLabel } from "./keys";
+import { PageDialog } from "./page-dialog";
 import { pictureFor } from "./picture";
 
 export type ToolbarAsk = "link";
@@ -71,6 +73,7 @@ export function Toolbar({
   comment: () => void;
 }) {
   const t = useT();
+  const [paging, setPaging] = useState(false);
   const ctrl = t("Strg", "Ctrl");
   const keyed = (name: string, key: string) => shortcutLabel(name, key, ctrl);
   const off = (id: Id) => !view || !!commands[id]?.disabled;
@@ -126,6 +129,7 @@ export function Toolbar({
           <Picture view={view} disabled={off("image")} run={run} />
           <Tables commands={commands} disabled={off("table-insert") && off("table-delete")} run={run} />
           <InsertMenu view={view} run={run} breakLabel={keyed(t("Seitenumbruch", "Page break"), "↵")} />
+          <IconButton icon={<Ruler />} label={t("Seite einrichten", "Page setup")} disabled={!view} onMouseDown={keepCaret} onClick={() => setPaging(true)} />
         </div>
         <div className="office-doc-group">
           <IconButton icon={<ChatCircle />} label={t("Auswahl kommentieren", "Comment on the selection")} disabled={!view} onMouseDown={keepCaret} onClick={comment} />
@@ -143,6 +147,7 @@ export function Toolbar({
         </div>
       </div>
       {end}
+      {view && paging && <PageDialog view={view} run={run} onClose={() => setPaging(false)} />}
     </div>
   );
 }

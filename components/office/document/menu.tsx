@@ -12,6 +12,12 @@ export type Run = (act: (view: DocView) => unknown, focus?: boolean) => void;
 // The caret (and on phones the keyboard) stays where it is.
 export const keepCaret = (event: { preventDefault: () => void }) => event.preventDefault();
 
+// After a dialog; not on a phone, where it would bring up the keyboard.
+export const backToText = (view: DocView) => (event: Event) => {
+  event.preventDefault();
+  if (!window.matchMedia("(pointer: coarse)").matches) view.core().view.focus();
+};
+
 export function Menu({ label, icon, disabled, active, children, wide, open, onOpenChange }: { label: string; icon: ReactNode; disabled: boolean; active?: boolean; children: ReactNode; wide?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   return (
     <Dropdown.Root modal={false} open={open} onOpenChange={onOpenChange}>

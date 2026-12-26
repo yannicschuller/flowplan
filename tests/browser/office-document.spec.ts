@@ -148,3 +148,34 @@ test("a text document: table of contents", async ({ page: tab }, info) => {
   await expect(pages(tab)).toContainText("Text zu Lage");
   await done();
 });
+
+test("a text document: page setup for everybody and in the file", async ({ page: tab, browser }, info) => {
+  test.setTimeout(180_000);
+  const { file, done } = await fresh(tab, info, "Querformat");
+  await tab.keyboard.type("Breite Tabelle");
+  const other = await visitor(browser, tab);
+  await other.goto(tab.url());
+  await ready(other);
+  await expect(pages(other)).toContainText("Breite Tabelle");
+
+  await tab.getByRole("button", { name: "Seite einrichten" }).click();
+  const dialog = tab.getByRole("dialog", { name: "Seite einrichten" });
+  await dialog.getByRole("combobox", { name: "Format", exact: true }).selectOption("a5");
+  await dialog.getByText("Querformat", { exact: true }).click();
+  // Nothing left to write on is refused.
+  await dialog.getByRole("textbox", { name: "Links (cm)" }).fill("30");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Übernehmen" })).toBeDisabled();
+  await dialog.getByRole("textbox", { name: "Links (cm)" }).fill("2");
+  await dialog.getByRole("combobox", { name: "Position" }).selectOption("center");
+  await dialog.getByRole("checkbox", { name: "Mit Gesamtzahl" }).check();
+  await dialog.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  for (const window of [tab, other]) await expect(pages(window)).toContainText(/Seite\s*1\s*von\s*1/);
+  await other.context().close();
+  await expect.poll(() => file("word/document.xml"), saved).toMatch(/<w:pgSz(?=[^>]*w:w="11906")(?=[^>]*w:h="8391")(?=[^>]*w:orient="landscape")/);
+  expect(await file("word/document.xml")).toMatch(/<w:sectPr[^>]*>\s*<w:footerReference/);
+  expect(await file("word/footer1.xml")).toMatch(/PAGE[^]*NUMPAGES/);
+  await done();
+});

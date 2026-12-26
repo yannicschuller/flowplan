@@ -102,10 +102,13 @@ export async function insertContents(view: DocView) {
       return false;
     }
   };
-  const made = oneStep(core, () => withHeadings(view, () => (!!nodeId && (["paragraph", "heading", "listItem"] as const).some(before)) || make({ kind: "documentStart" })));
-  if (made) await updateContents(view);
+  await oneStep(core, async () => {
+    const made = withHeadings(view, () => (!!nodeId && (["paragraph", "heading", "listItem"] as const).some(before)) || make({ kind: "documentStart" }));
+    if (made) await update(view);
+  });
 }
-export async function updateContents(view: DocView) {
+export const updateContents = (view: DocView) => oneStep(view.core(), () => update(view));
+async function update(view: DocView) {
   const core = view.core();
   const all = () => core.doc.toc.list().items.map(({ address }) => address);
   await laidOut(core);
@@ -117,5 +120,5 @@ export async function updateContents(view: DocView) {
 }
 export const removeContents = (view: DocView) => {
   const core = view.core();
-  withHeadings(view, () => core.doc.toc.list().items.forEach(({ address }) => core.doc.toc.remove({ target: address })));
+  oneStep(core, () => withHeadings(view, () => core.doc.toc.list().items.forEach(({ address }) => core.doc.toc.remove({ target: address }))));
 };
