@@ -2223,8 +2223,8 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
     .selectOption("month");
   await apply();
   await expect(chart.locator("tbody tr")).toHaveText([
-    "2026-0952",
-    "2026-1071",
+    "Sept. 202652",
+    "Okt. 202671",
     "Ohne Wert01",
   ]);
   await expect(chart.locator('svg[aria-label="Liniendiagramm"]')).toBeVisible();
