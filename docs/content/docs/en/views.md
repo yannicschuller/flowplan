@@ -51,7 +51,7 @@ The kanban view groups cards into columns, for example by status, select, person
 - **Add group** to the right of the columns creates your own status, such as "Waiting for customer", as a new option of the grouping select property and a column of its own.
 - Without a select property, **Add group** creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
 - **Columns and swimlanes:** the **Group** chip in the toolbar opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups** and **Sort groups** follow below.
-- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest. **Tint columns** under **Configure view** (on by default) tints each column in its option's colour.
+- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations, people, date, the rest. {since=0.17.0} Checkboxes unticked too. **Tint columns** under **Configure view** (on by default) tints the columns.
 - With multi-select and relations, a card can appear in several columns; moving it only replaces the respective assignment.
 - With a mouse, handle and open icon appear on hover or focus. On touch devices they stay: drag cards by their handle (swiping scrolls) and columns by the ⋮⋮ handle in their header; with the mouse, by their header. <kbd>Esc</kbd> cancels. {since=0.14.1}
 
@@ -133,7 +133,7 @@ The [timeline](/timeline) shows records with a date range as bars on a time axis
 
 ## Gallery
 
-Cards with a preview image and all ticked, filled-in properties (as on the board). The image comes from content, cover or a files property, filling the card or fitted in.
+Cards with a preview image and all ticked, filled-in properties. The image comes from content, cover or a files property, filling the card or fitted in.
 
 {since=0.14.0} New galleries start with **Cover, else first image**.
 
@@ -141,9 +141,9 @@ Cards with a preview image and all ticked, filled-in properties (as on the board
 
 ## List
 
-Compact rows with the title and up to three filled-in properties, good for long collections.
+Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}
 
-Drag the titles' right edge to set their width, so the properties follow right after them; double-click it for automatic. {since=0.13.3}
+Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}
 
 ## Feed
 

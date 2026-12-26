@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "In langen Tabellen bleibt die Leiste für ausgewählte Einträge beim Scrollen über dem Tabellenkopf stehen.",
+  "en": "In long tables the bar for selected records stays above the table header while you scroll.",
+  "issues": [
+    1829
+  ]
+}

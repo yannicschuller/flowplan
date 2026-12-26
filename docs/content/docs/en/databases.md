@@ -93,7 +93,7 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: **Open**, **Duplicate**, **Copy to …**, **Move to …**, **Turn into page …** and **Delete**. With several records selected, it applies to all.
+A **right-click** on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: **Open**, **Duplicate**, **Copy to …**, **Move to …**, **Turn into page …** and **Delete**. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.
 
 **Copying records:** select records and choose **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.
 

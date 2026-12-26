@@ -5267,7 +5267,7 @@ const databaseScenes: Scene[] = [
     id: "database-group-totals",
     group: "Databases",
     title: "Grouped table: totals and selection",
-    covers: ["components/database-view.tsx", "components/virtual-rows.tsx"],
+    covers: ["components/database-view.tsx", "components/virtual-rows.tsx", "components/sticky-table-head.ts"],
     // Phones open a database as cards.
     devices: ["desktop"],
     steps: async (page, ctx) => {
@@ -5280,13 +5280,34 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // Scrolled down with a record selected: the selection's bar above the
+  // header row (#1829).
+  {
+    id: "database-selection-bar",
+    group: "Databases",
+    title: "Selected records while scrolling",
+    covers: ["components/sticky-table-head.ts"],
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx);
+      await page.setViewportSize({ width: 1440, height: 620 });
+      await ctx.open(`#page=${db}`);
+      const row = page.locator(".data-table tbody tr[data-row-id]").first();
+      await row.waitFor({ timeout: 20_000 });
+      await loaded(page);
+      await row.getByRole("checkbox").first().check();
+      await page.locator(".bulk-toolbar").waitFor();
+      await page.evaluate(() => document.querySelector(".main-scroll")?.scrollTo(0, 420));
+      await ctx.settle();
+    },
+  },
   // A grouped gallery (#1438): each group a header with its option's chip,
   // the count and the packed total above its cards; one group is folded.
   {
     id: "database-gallery-grouped",
     group: "Databases",
     title: "Grouped gallery",
-    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts"],
+    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts", "components/card-check.tsx", "lib/card-fields.ts"],
     steps: async (page, ctx) => {
       const { db } = await packingList(ctx, {
         type: "gallery",
@@ -5360,6 +5381,8 @@ const databaseScenes: Scene[] = [
       id: `database-${id}`,
       group: "Databases",
       title: `View: ${name}`,
+      // What cards and list lines show (#1823, #1825).
+      ...(id === "list" || id === "gallery" ? { covers: ["lib/card-fields.ts"] } : {}),
       path: dbPath,
       steps: async (page) => {
         await openView(page, name);

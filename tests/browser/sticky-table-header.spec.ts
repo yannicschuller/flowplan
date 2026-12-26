@@ -295,3 +295,36 @@ test("record dialog: the header of a database in the record sticks below the dia
   if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-record.png` });
   expect(errors).toEqual([]);
 });
+
+// #1829: with records selected, their bar stays too: at the top of the pane,
+// the header right below it. Phones let it scroll away.
+test("the bar of selected records stays above the header", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Phones show cards.");
+  test.setTimeout(150_000);
+  const { database } = await fixture(page);
+  const db = await database(60);
+  await page.goto(`/#page=${db}`);
+  const table = page.locator("table.configurable-table").first();
+  await expect(table.locator("tbody tr[data-row-id]").first()).toBeVisible({ timeout: 30_000 });
+  const places = async (y: number) => {
+    await page.evaluate((y) => document.querySelector<HTMLElement>(".main-scroll")!.scrollTo(0, y), y);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+    return page.evaluate(() => {
+      const main = document.querySelector<HTMLElement>(".main-scroll")!.getBoundingClientRect();
+      const bar = document.querySelector<HTMLElement>(".bulk-toolbar")?.getBoundingClientRect();
+      const head = document.querySelector<HTMLElement>('table.configurable-table thead th[data-field-id="title"]')!.getBoundingClientRect();
+      return { pane: main.top, bar: bar ? { top: bar.top, bottom: bar.bottom } : null, head: head.top };
+    });
+  };
+  await table.locator("tbody tr[data-row-id]").first().getByRole("checkbox").first().check();
+  const bar = page.locator(".bulk-toolbar");
+  await expect(bar).toBeVisible();
+  const down = await places(1200);
+  expect(Math.abs(down.bar!.top - down.pane)).toBeLessThan(2);
+  expect(Math.abs(down.head - down.bar!.bottom)).toBeLessThan(2);
+  // Cleared down there: the bar goes, the header moves up to the top.
+  await bar.getByRole("button", { name: "Auswahl aufheben", exact: true }).click();
+  await expect(bar).toHaveCount(0);
+  const after = await places(1210);
+  expect(Math.abs(after.head - after.pane)).toBeLessThan(2);
+});
