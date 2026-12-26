@@ -9,6 +9,7 @@ import { caretLine, caretScroll, coveredBelow, visibleBand } from "@/lib/keyboar
 import { useMedia } from "../../use-media";
 import { IconButton } from "../../ui-kit";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { inText, isComment, type DocView } from "./view";
 import { Toolbar, type ToolbarAsk } from "./toolbar";
 import { FindBar } from "./find-bar";
@@ -38,9 +39,9 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
   const [finding, setFinding] = useState<{ replace: boolean; text: string } | null>(null);
   // Not enough room for both columns: one at a time.
   const narrow = useMedia("(max-width: 1179.98px)");
-  const sheet = useMedia("(max-width: 767.98px)");
+  const sheet = useMedia(PHONE_MEDIA);
   const [review, setReview] = useState(false);
-  const [outline, setOutline] = useState(() => !window.matchMedia("(max-width: 767.98px)").matches && remembered());
+  const [outline, setOutline] = useState(() => !window.matchMedia(PHONE_MEDIA).matches && remembered());
   const outlined = outline && !(narrow && review);
   const showOutline = (open: boolean) => {
     setOutline(open);
