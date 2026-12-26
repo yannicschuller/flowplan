@@ -257,7 +257,7 @@ function conditional(frame: Frame, rules: Rule[], looks: Looks) {
   });
   for (const { raw } of known.values()) {
     const name = id(raw);
-    if (name && ends) ends.raw = ends.raw.replace(new RegExp(`<(\\w+:)?cfRule\\b[^>]*\\sid="${name.replace(/[{}]/g, "\\$&")}"[^>]*(?:/>|>[\\s\\S]*?</\\1cfRule>)`), "").replace(/<(\w+:)?conditionalFormatting\b[^>]*>\s*(?:<\w+:sqref>[^<]*<\/\w+:sqref>)?\s*<\/\1conditionalFormatting>/g, "");
+    if (name && ends) ends.raw = ends.raw.replace(new RegExp(`<(\\w+:)?cfRule\\b[^>]*\\sid="${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*(?:/>|>[\\s\\S]*?</\\1cfRule>)`), "").replace(/<(\w+:)?conditionalFormatting\b[^>]*>\s*(?:<\w+:sqref>[^<]*<\/\w+:sqref>)?\s*<\/\1conditionalFormatting>/g, "");
   }
   if (ends) {
     ends.raw = ends.raw.replace(/<ext\b[^>]*>\s*<(\w+:)?conditionalFormattings\b[^>]*>\s*<\/\1conditionalFormattings>\s*<\/ext>/g, "");
