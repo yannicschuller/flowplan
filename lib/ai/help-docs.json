@@ -20908,10 +20908,10 @@
    "anchor": "diagramm",
    "paragraphs": [
     "Diagramm konfigurieren (nur mit Bearbeitungsrechten) wählt Säulen, Balken, Linie oder Donut, die Gruppierung und die Berechnung – Anzahl, Summe, Mittelwert, Minimum, Maximum. Datumswerte lassen sich nach Tag, Woche, Monat oder Jahr zusammenfassen. Ein Klick auf einen Datenpunkt zeigt die zugehörigen Einträge; Auswertung als CSV exportiert alle Werte – auch für Leser, mit den Einträgen, die sie lesen dürfen.",
-    "Säulen und Linien passen sich der Breite an, notfalls mit weniger Beschriftungen. {since=0.17.0}",
+    "Diagramme passen in die Breite; Datum und Zahlen folgen dem Format ihrer Eigenschaft. {since=0.17.0}",
     "– Datenreihen teilen jede Gruppe nach einer weiteren Eigenschaft auf, nebeneinander oder gestapelt.",
     "– Weitere Werte stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert, etwa „Summe von Kosten“ neben „Summe von Umsatz“ je Monat. Jeder Wert wird eine eigene Reihe mit Legende; beides zusammen – Datenreihen und weitere Werte – geht nicht.",
-    "Sankey-Diagramm (Flüsse) lässt jeden Eintrag vom Wert seiner Quelle zum Wert seines Ziels fließen – zwei Eigenschaften, etwa Von und Nach – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit Einheit wie €. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument: Flussdiagramme."
+    "Sankey-Diagramm (Flüsse) lässt jeden Eintrag vom Wert seiner Quelle zum Wert seines Ziels fließen – etwa Von und Nach – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit Einheit wie €. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument: Flussdiagramme."
    ]
   },
   {
@@ -43382,10 +43382,10 @@
    "anchor": "chart",
    "paragraphs": [
     "Configure chart (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; Results as CSV exports the values you may read.",
-    "Columns and lines adapt to the width. {since=0.17.0}",
+    "Charts fit the width; dates and numbers follow their property's format. {since=0.17.0}",
     "– Series split every group by another property, side by side or stacked.",
     "– More values put up to four additional calculations next to the main value, such as \"sum of costs\" next to \"sum of revenue\" per month. Every value becomes a series of its own with a legend; series and more values cannot be combined.",
-    "Sankey diagram (flows) lets every record flow from the value of its source to the value of its target – two properties such as From and To – with one per record (count) or the sum of a number property as the amount; optionally with a unit such as €. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. As a block in documents: flow diagrams."
+    "Sankey diagram (flows) lets every record flow from the value of its source to the value of its target – such as From and To – with one per record (count) or the sum of a number property as the amount; optionally with a unit (€). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in the table and the CSV. In documents: flow diagrams."
    ]
   },
   {

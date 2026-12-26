@@ -9075,7 +9075,7 @@ const dialogScenes: Scene[] = [
         fields: [
           { id: "title", name: "Name", type: "text" },
           { id: "month", name: "Month", type: "date" },
-          { id: "amount", name: "Amount", type: "number" },
+          { id: "amount", name: "Amount", type: "number", format: "eur" },
         ],
         views: [{ id: "all", name: "All", type: "table", filters: [], sorts: [] }],
       });

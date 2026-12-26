@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { cellText } from "./cell-text";
+import { calculatedNumberText, formatFieldDate } from "./field-format";
+import { LOCALE_TAG } from "./locale-tag";
 import { MAX_FLOW_UNIT, cleanFlowUnit, flowGraph, type FlowGraph } from "./flow-diagram";
 import type { Field, Row, User } from "./types";
 
@@ -259,6 +261,25 @@ function numeric(value: unknown): number | null {
 // "Summe von …", #1804); German where no reader is known.
 export type ChartTexts = (de: string, en: string) => string;
 const german: ChartTexts = (de) => de;
+// How a chart writes a value: a sum, average … in the terms of the property
+// it comes from (#1813: "2.254,40 €"), counts and anything else plainly.
+// `whole` drops the decimals of a currency (an axis of whole steps).
+export function chartNumberText(value: number | null, aggregate: ChartConfig["aggregate"], fieldId: string | undefined, fields: Field[], whole = false, tag: string = LOCALE_TAG) {
+  if (value === null) return "–";
+  const field = aggregate === "count" ? undefined : fields.find((f) => f.id === fieldId);
+  return calculatedNumberText(value, field && whole ? { ...field, decimals: 0 } : field, tag, 4);
+}
+// A date group in the property's date format and the reader's language;
+// `label` ("2024-01", "Woche ab …") is what the groups are sorted by and what
+// the CSV holds.
+export function chartDateLabel(key: string, label: string, field: Field | undefined, bucket: ChartConfig["dateBucket"], t: ChartTexts = german, tag: string = LOCALE_TAG) {
+  if (!chartDateField(field) || field?.format === "iso") return label;
+  const [, year, month, day] = /^"(\d{4})-(\d{2})(?:-(\d{2}))?"$/.exec(key) || [];
+  if (!month) return label;
+  if (!day) return new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${year}-${month}-01T00:00:00Z`));
+  const text = formatFieldDate(`${year}-${month}-${day}`, field);
+  return bucket === "week" ? t(`Woche ab ${text}`, `Week of ${text}`) : text;
+}
 type Group = { key: string; label: string; rows: Row[] };
 // Groups rows by a property; multi-value cells count once in each group.
 function chartGroups(

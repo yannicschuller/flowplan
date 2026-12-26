@@ -558,3 +558,23 @@ test("an axis that counts records has whole steps and ends on one", async () => 
   // Sums and averages keep their quarters.
   assert.deepEqual(ticks([7], { ...count, aggregate: "sum" }), [0, 1.75, 3.5, 5.25, 7]);
 });
+
+// #1813: dates and numbers as the property and the reader's language write them.
+test("a chart writes dates and numbers in the property's format", async () => {
+  const { chartDateLabel, chartNumberText } = await import("../lib/database-chart");
+  const day: Field = { id: "date", name: "Termin", type: "date" };
+  const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
+  assert.equal(chartDateLabel('"2024-01"', "2024-01", day, "month"), "Jan. 2024");
+  assert.equal(chartDateLabel('"2024-01"', "2024-01", day, "month", undefined, "en-US"), "Jan 2024");
+  assert.equal(chartDateLabel('"2024"', "2024", day, "year"), "2024");
+  assert.equal(chartDateLabel('"2024-01-08"', "Woche ab 2024-01-08", { ...day, format: "eu" }, "week"), "Woche ab 08.01.2024");
+  assert.equal(chartDateLabel('"2024-01-08"', "2024-01-08", { ...day, format: "iso" }, "day"), "2024-01-08");
+  assert.equal(chartDateLabel("empty", "Ohne Wert", day, "month"), "Ohne Wert");
+  assert.equal(chartDateLabel('"2024-01"', "2024-01", { id: "t", name: "T", type: "text" }, "month"), "2024-01");
+  const money: Field[] = [{ id: "a", name: "A", type: "number", format: "eur" }, { id: "n", name: "N", type: "number" }];
+  assert.equal(plain(chartNumberText(2254.4, "sum", "a", money)), "2.254,40 €");
+  assert.equal(plain(chartNumberText(3000, "sum", "a", money, true)), "3.000 €");
+  assert.equal(chartNumberText(2254.4, "sum", "n", money), "2.254,4");
+  assert.equal(chartNumberText(3, "count", "a", money), "3");
+  assert.equal(chartNumberText(null, "sum", "a", money), "–");
+});
