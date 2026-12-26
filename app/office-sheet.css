@@ -482,7 +482,12 @@
     top: 45px;
   }
   .sheet-swatches {
-    gap: var(--space-2);
+    gap: 2px;
+  }
+  .sheet-swatches .sheet-swatch {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
   }
   .sheet-menu-colours {
     width: auto;

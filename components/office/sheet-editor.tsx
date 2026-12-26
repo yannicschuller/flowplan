@@ -4,7 +4,7 @@
 // record (sheet/ops.ts) that goes through the server's order
 // (sheet/session.ts), so several people can write at once; xlsx files are
 // read and written here in the browser (sheet/read.ts, sheet/write.ts).
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { init, IronCalc, type IronCalcHandle } from "@ironcalc/workbook";
 import "@ironcalc/workbook/style.css";
 import "@/app/office-sheet.css";
@@ -306,21 +306,48 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   };
 
   const context = (event: MouseEvent) => {
+    release();
+    // In a field the browser's own menu, never the library's.
+    if (inCell(event.target)) return event.stopPropagation();
+    if (menuAt(event.target, event.clientX, event.clientY)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const menuAt = (target: EventTarget, x: number, y: number) => {
     const area = host?.querySelector(".ic-worksheet-wrapper")?.getBoundingClientRect();
-    if (!area || inCell(event.target) || !(event.target as HTMLElement).closest(".ic-worksheet-wrapper")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const { r, c } = view.cellAt(event.clientX - area.left, event.clientY - area.top),
-      { s, a } = view.selection();
-    if (!r && !c) return;
+    if (!area || inCell(target) || !(target as HTMLElement).closest(".ic-worksheet-wrapper")) return false;
+    const { r, c } = view.cellAt(x - area.left, y - area.top),
+      { a } = view.selection();
+    if (!r && !c) return true;
     const inside = !r ? columnsOnly(a) && c >= a[1] && c <= a[3] : !c ? rowsOnly(a) && r >= a[0] && r <= a[2] : r >= a[0] && r <= a[2] && c >= a[1] && c <= a[3];
     if (!inside) {
       view.live.setSelectedCell(r || 1, c || 1);
       view.live.setSelectedRange(r || 1, c || 1, r || LAST_ROW, c || LAST_COLUMN);
-      if (view.book.index(s) >= 0) view.redraw();
+      view.redraw();
       view.tell();
     }
-    setMenu({ x: event.clientX, y: event.clientY });
+    setMenu({ x, y });
+    return true;
+  };
+  // Not every touch screen says when it is pressed long.
+  const press = useRef<{ since: number; x: number; y: number } | null>(null);
+  const release = () => {
+    press.current = null;
+  };
+  const pressed = (event: PointerEvent) => {
+    release();
+    if (event.pointerType !== "touch" || !event.isPrimary) return;
+    press.current = { x: event.clientX, y: event.clientY, since: event.timeStamp };
+  };
+  const lifted = (event: PointerEvent) => {
+    const long = press.current && event.timeStamp - press.current.since > 500 ? press.current : null;
+    release();
+    // After the click that follows, which would close it again.
+    if (long && host) setTimeout(() => menuAt(host.querySelector(".ic-worksheet-sheet-canvas") ?? host, long.x, long.y), 60);
+  };
+  const dragged = (event: PointerEvent) => {
+    if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) release();
   };
 
   const names: Record<Unseen, string> = {
@@ -355,12 +382,25 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
         <div className="ic-border-picker sheet-part">
           <NameBox view={view} grid={grid} />
         </div>
-        <div className="sheet-grid" ref={setHost} data-dark={dark || undefined} onCopyCapture={(e) => copy(e, false)} onCutCapture={(e) => copy(e, true)} onPasteCapture={(e) => {
-            if (inCell(e.target)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            paste({ get: (type) => e.clipboardData.getData(type) });
-          }} onKeyDownCapture={keys} onContextMenuCapture={context}>
+        <div
+          className="sheet-grid"
+          ref={setHost}
+          onCopyCapture={(event) => copy(event, false)}
+          onCutCapture={(event) => copy(event, true)}
+          onPasteCapture={(event) => {
+            if (inCell(event.target)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            paste({ get: (type) => event.clipboardData.getData(type) });
+          }}
+          onKeyDownCapture={keys}
+          onContextMenuCapture={context}
+          onPointerDownCapture={pressed}
+          onPointerMoveCapture={dragged}
+          onPointerUpCapture={lifted}
+          onPointerCancelCapture={release}
+          onScrollCapture={release}
+        >
           {/* It waits a moment while its language is set. */}
           <Suspense fallback={null}>{component}</Suspense>
         </div>
@@ -376,7 +416,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           </Dropdown.Trigger>
           <Dropdown.Portal>
             <MenuContent
-              className="dropdown sheet-menu ic-border-picker-menu"
+              className="dropdown sheet-menu"
               align="start"
               sideOffset={2}
               collisionPadding={safeCollisionPadding()}
