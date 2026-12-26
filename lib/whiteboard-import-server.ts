@@ -45,7 +45,6 @@ export async function storeBoardImages(
   pageId: string,
   workspaceId: string,
   board: ImportedBoard,
-  added = { bytes: 0 },
 ) {
   const urls = new Map<string, string>();
   if (!board.images.length) return urls;
@@ -55,9 +54,9 @@ export async function storeBoardImages(
   for (const image of board.images) {
     const data = Buffer.from(image.data);
     if (data.length > maxFile || verifiedMime(image.mime, data) !== image.mime) continue;
-    await enforceQuota(workspaceId, added.bytes + data.length);
-    await enforceUserStorage(user, added.bytes + data.length);
-    added.bytes += data.length;
+    // The pictures before it are recorded and counted already.
+    await enforceQuota(workspaceId, data.length);
+    await enforceUserStorage(user, data.length);
     const fid = id();
     writeFileSync(resolve(dir, fid), data);
     onTransactionRollback(() => unlinkSync(resolve(dir, fid)));
