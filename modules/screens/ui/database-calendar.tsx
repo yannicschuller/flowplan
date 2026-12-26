@@ -1275,7 +1275,11 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
                                 }}
                               >
                                 <button
-                                  className="calendar-time-body justify-start items-start w-full h-full text-left flex flex-col p-[theme(--spacing-fixed-9)_theme(--spacing-fixed-24)_theme(--spacing-fixed-6)_theme(--spacing-fixed-5)] gap-fixed-3 overflow-hidden"
+                                  className={cn(
+                                    "calendar-time-body justify-start w-full h-full text-left flex overflow-hidden",
+                                    // A short entry's one line is .calendar-time-event.short's (app/globals.css).
+                                    !size && "items-start flex-col p-[theme(--spacing-fixed-9)_theme(--spacing-fixed-24)_theme(--spacing-fixed-6)_theme(--spacing-fixed-5)] gap-fixed-3",
+                                  )}
                                   aria-label={label}
                                   aria-disabled={busy}
                                   title={label}

@@ -163,7 +163,7 @@ export function RecordTime({
       {data.entries.length > 0 && (
         <ul className="record-time-entries display-grid m-[0] p-[0] [list-style:none] [font-size:var(--text-md)]">
           {(showAll ? data.entries : data.entries.slice(0, SHOWN_ENTRIES)).map((e) => (
-            <li key={e.id} className="[@container_record-time_(width<=600px)]:grid-cols-[56px_minmax(0,1fr)_auto_32px] [@container_record-time_(width<=600px)]:gap-y-0">
+            <li key={e.id} className="grid-cols-[84px_minmax(0,1fr)_minmax(0,1.4fr)_auto_32px] [@container_record-time_(width<=600px)]:grid-cols-[96px_minmax(0,1fr)_auto_32px] [@container_record-time_(width<=600px)]:gap-y-0">
               <span>{day(e.start)}</span>
               <span>{e.name}</span>
               {/* Where it is narrow the note and who added it get a line of their own. */}
