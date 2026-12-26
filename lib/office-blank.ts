@@ -51,11 +51,23 @@ const xlsx = (): Parts => {
 const pptx = (): Parts => {
   const ns = `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${RELATION}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"`;
   const group = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`;
-  // The title and the subtitle of a first slide, 16:9.
-  const places = { ctrTitle: `<a:xfrm><a:off x="1524000" y="1122363"/><a:ext cx="9144000" cy="2387600"/></a:xfrm>`, subTitle: `<a:xfrm><a:off x="1524000" y="3602038"/><a:ext cx="9144000" cy="1655762"/></a:xfrm>` };
-  const box = (id: number, type: keyof typeof places, place: string) =>
-    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${type}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="${type}"${type === "subTitle" ? ' idx="1"' : ""}/></p:nvPr></p:nvSpPr><p:spPr>${place}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle>${place ? `<a:lvl1pPr marL="0" indent="0" algn="ctr"><a:buNone/><a:defRPr sz="${type === "ctrTitle" ? 6000 : 2400}"/></a:lvl1pPr>` : ""}</a:lstStyle><a:p/></p:txBody></p:sp>`;
-  const boxes = (placed: boolean) => box(2, "ctrTitle", placed ? places.ctrTitle : "") + box(3, "subTitle", placed ? places.subTitle : "");
+  // Titles and contents of a 16:9 slide by layout: type, index, place, and
+  // for texts that look different from the master's their size and anchor.
+  type Place = { type?: string; idx?: number; at?: [x: number, y: number, cx: number, cy: number]; size?: number; anchor?: "b" | "ctr"; centred?: boolean };
+  const box = (id: number, { type, idx, at, size, anchor, centred }: Place, empty = false) =>
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${type ?? "content"} ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph${type ? ` type="${type}"` : ""}${idx ? ` idx="${idx}"` : ""}/></p:nvPr></p:nvSpPr><p:spPr>${at && !empty ? `<a:xfrm><a:off x="${at[0]}" y="${at[1]}"/><a:ext cx="${at[2]}" cy="${at[3]}"/></a:xfrm>` : ""}</p:spPr><p:txBody><a:bodyPr${anchor && !empty ? ` anchor="${anchor}"` : ""}/><a:lstStyle>${size && !empty ? `<a:lvl1pPr marL="0" indent="0"${centred ? ' algn="ctr"' : ""}><a:buNone/><a:defRPr sz="${size}"/></a:lvl1pPr>` : ""}</a:lstStyle><a:p/></p:txBody></p:sp>`;
+  const title: Place = { type: "title" };
+  const layouts: { type: string; name: string; places: Place[] }[] = [
+    { type: "title", name: "Title", places: [{ type: "ctrTitle", at: [1524000, 1122363, 9144000, 2387600], size: 6000, anchor: "b", centred: true }, { type: "subTitle", idx: 1, at: [1524000, 3602038, 9144000, 1655762], size: 2400, centred: true }] },
+    { type: "obj", name: "Title and Content", places: [title, { idx: 1 }] },
+    { type: "twoObj", name: "Two Content", places: [title, { idx: 1, at: [838200, 1825625, 5181600, 4351338] }, { idx: 2, at: [6172200, 1825625, 5181600, 4351338] }] },
+    { type: "secHead", name: "Section Header", places: [{ type: "title", at: [831850, 1709738, 10515600, 2852737], size: 6000, anchor: "b" }, { type: "body", idx: 1, at: [831850, 4589463, 10515600, 1500187], size: 2400 }] },
+    { type: "blank", name: "Blank", places: [] },
+  ];
+  const boxes = (places: Place[], empty = false) => places.map((place, i) => box(i + 2, place, empty)).join("");
+  const master = box(2, { type: "title", at: [838200, 365125, 10515600, 1325563], anchor: "ctr" }) + box(3, { type: "body", idx: 1, at: [838200, 1825625, 10515600, 4351338] });
+  // Five levels with bullets, smaller step by step.
+  const outline = `<p:bodyStyle>${[2800, 2400, 2000, 1800, 1800].map((size, n) => `<a:lvl${n + 1}pPr marL="${228600 + 457200 * n}" indent="-228600"><a:lnSpc><a:spcPct val="90000"/></a:lnSpc><a:spcBef><a:spcPts val="${n ? 500 : 1000}"/></a:spcBef><a:buFont typeface="Arial"/><a:buChar char="•"/><a:defRPr sz="${size}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl${n + 1}pPr>`).join("")}</p:bodyStyle>`;
   const levels = (tag: string, size: number) => `<p:${tag}><a:lvl1pPr><a:defRPr sz="${size}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:${tag}>`;
   const colours: [string, string][] = [["dk1", "000000"], ["lt1", "FFFFFF"], ["dk2", "44546A"], ["lt2", "E7E6E6"], ["accent1", "4472C4"], ["accent2", "ED7D31"], ["accent3", "A5A5A5"], ["accent4", "FFC000"], ["accent5", "5B9BD5"], ["accent6", "70AD47"], ["hlink", "0563C1"], ["folHlink", "954F72"]];
   const face = `<a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/>`,
@@ -68,7 +80,7 @@ const pptx = (): Parts => {
       types([
         ["/ppt/presentation.xml", "presentationml.presentation.main"],
         ["/ppt/slideMasters/slideMaster1.xml", "presentationml.slideMaster"],
-        ["/ppt/slideLayouts/slideLayout1.xml", "presentationml.slideLayout"],
+        ...layouts.map((_, i): [string, string] => [`/ppt/slideLayouts/slideLayout${i + 1}.xml`, "presentationml.slideLayout"]),
         ["/ppt/slides/slide1.xml", "presentationml.slide"],
         ["/ppt/theme/theme1.xml", "theme"],
       ]),
@@ -76,15 +88,17 @@ const pptx = (): Parts => {
     ["_rels/.rels", relations([["rId1", "officeDocument", "ppt/presentation.xml"]])],
     ["ppt/_rels/presentation.xml.rels", relations([["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId2", "slide", "slides/slide1.xml"], ["rId3", "theme", "theme/theme1.xml"]])],
     ["ppt/presentation.xml", `<p:presentation ${ns}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`],
-    ["ppt/slideMasters/_rels/slideMaster1.xml.rels", relations([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId2", "theme", "../theme/theme1.xml"]])],
+    ["ppt/slideMasters/_rels/slideMaster1.xml.rels", relations([...layouts.map((_, i): [string, string, string] => [`rId${i + 1}`, "slideLayout", `../slideLayouts/slideLayout${i + 1}.xml`]), ["rIdTheme", "theme", "../theme/theme1.xml"]])],
     [
       "ppt/slideMasters/slideMaster1.xml",
-      `<p:sldMaster ${ns}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${group}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles>${levels("titleStyle", 4400)}${levels("bodyStyle", 2800)}${levels("otherStyle", 1800)}</p:txStyles></p:sldMaster>`,
+      `<p:sldMaster ${ns}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${group}${master}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst>${layouts.map((_, i) => `<p:sldLayoutId id="${2147483649 + i}" r:id="rId${i + 1}"/>`).join("")}</p:sldLayoutIdLst><p:txStyles>${levels("titleStyle", 4400)}${outline}${levels("otherStyle", 1800)}</p:txStyles></p:sldMaster>`,
     ],
-    ["ppt/slideLayouts/_rels/slideLayout1.xml.rels", relations([["rId1", "slideMaster", "../slideMasters/slideMaster1.xml"]])],
-    ["ppt/slideLayouts/slideLayout1.xml", `<p:sldLayout ${ns} type="title" preserve="1"><p:cSld name="Title"><p:spTree>${group}${boxes(true)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`],
+    ...layouts.flatMap(({ type, name, places }, i): Parts => [
+      [`ppt/slideLayouts/_rels/slideLayout${i + 1}.xml.rels`, relations([["rId1", "slideMaster", "../slideMasters/slideMaster1.xml"]])],
+      [`ppt/slideLayouts/slideLayout${i + 1}.xml`, `<p:sldLayout ${ns} type="${type}" preserve="1"><p:cSld name="${name}"><p:spTree>${group}${boxes(places)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`],
+    ]),
     ["ppt/slides/_rels/slide1.xml.rels", relations([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"]])],
-    ["ppt/slides/slide1.xml", `<p:sld ${ns}><p:cSld><p:spTree>${group}${boxes(false)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`],
+    ["ppt/slides/slide1.xml", `<p:sld ${ns}><p:cSld><p:spTree>${group}${boxes(layouts[0].places, true)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`],
     [
       "ppt/theme/theme1.xml",
       `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office"><a:themeElements><a:clrScheme name="Office">${colours.map(([name, value]) => `<a:${name}><a:srgbClr val="${value}"/></a:${name}>`).join("")}</a:clrScheme><a:fontScheme name="Office"><a:majorFont>${face}</a:majorFont><a:minorFont>${face}</a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${line.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${effect.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`,

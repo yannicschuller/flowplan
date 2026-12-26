@@ -282,7 +282,8 @@ export async function importMarkdownRecords(
     const rowIds = new Map(parsed.map((file) => [file.path, update(file)?.id || id()]));
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
     const uploaded = new Map<string, string>();
-    let bytesAdded = 0;
+    // The files being written now; those recorded count as stored.
+    let writing = 0;
     const resolver = (from: string) => async (href: string, kind: "link" | "image") => {
       if (/^(https?:|mailto:)/i.test(href)) return href;
       if (/^[a-z]+:/i.test(href) || href.startsWith("#")) return null;
@@ -299,9 +300,9 @@ export async function importMarkdownRecords(
       if (uploaded.has(target)) return uploaded.get(target)!;
       const fid = id(),
         ext = target.split(".").pop()!.toLowerCase();
-      bytesAdded += data.length;
-      await enforceQuota(page.workspace_id, bytesAdded);
-      await enforceUserStorage(user, bytesAdded);
+      writing += data.length;
+      await enforceQuota(page.workspace_id, writing);
+      await enforceUserStorage(user, writing);
       mkdirSync(dir, { recursive: true });
       writeFileSync(resolve(dir, fid), data);
       onTransactionRollback(() => unlinkSync(resolve(dir, fid)));
@@ -315,6 +316,7 @@ export async function importMarkdownRecords(
         data.length,
         user.id,
       );
+      writing -= data.length;
       const url = `/api/files/${fid}`;
       uploaded.set(target, url);
       return url;
