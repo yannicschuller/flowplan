@@ -24,7 +24,7 @@ import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { marketplaceConfig } from "./marketplace-config";
 import { readBundle, type Bundle } from "@/modules/flowlets/flowlet-bundle";
 import { isNetworkGrant, networkOrigin, widerGrants } from "@/modules/shared/flowlet-manifest";
-import type { FlowletPreview, InstallState } from "@/modules/flowlets/flowlet-preview";
+import type { FlowletPreview, InstallState } from "@/modules/shared/flowlet-preview";
 import { BLOCKED_KEY, blockedPackages } from "@/modules/flowlets/flowlet-blocked";
 import { SIGNATURE_PROBLEMS, flowletOrigin, verifyFlowlet, type FlowletOrigin } from "@/modules/flowlets/flowlet-signature";
 import {

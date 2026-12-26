@@ -17,7 +17,6 @@
 // The instance never contacts the marketplace: everything goes through
 // this browser.
 import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "@/modules/ui/ui/lazy-view";
 import { DownloadSimple, PaperPlaneTilt, PlugsConnected, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -56,9 +55,9 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 import type { Bootstrap } from "@/modules/shared/types";
 import type { ThemeFile } from "@/modules/appearance/ui-theme";
 import type { PreviewLabels } from "@/modules/appearance/ui-theme-preview";
-import type { FlowletPreview } from "@/modules/flowlets/ui/flowlet-import";
+import type { FlowletPreview } from "@/modules/shared/flowlet-preview";
 
-const FlowletImport = dynamic(() => import("@/modules/flowlets/ui/flowlet-import").then((m) => m.FlowletImport));
+type FlowletImportView = React.ComponentType<{ name: string; flowlet: FlowletPreview; workspaceId: string }>;
 
 // The dialogs' parts (unit U4+, Tailwind; they were modules/editor-kit/ui/marketplace.css).
 // A field's label above its input.
@@ -813,13 +812,17 @@ type Preview = {
 
 type ReceiverProps = {
   config: MarketplaceClientConfig | null | undefined;
-  // Signed in: the app's bootstrap (workspaces, spaces, pages of the open workspace).
-  boot?: Bootstrap;
   onSwitchWorkspace?: (id: string) => void | Promise<void>;
   onImported?: (result: { kind: string; pageId?: string }) => void | Promise<void>;
-};
+} & (
+  | { boot?: undefined; FlowletImport?: undefined }
+  // Signed in: the app's bootstrap (workspaces, spaces, pages of the open
+  // workspace) and what the import dialog shows of a Flowlet
+  // (modules/flowlets/ui/flowlet-import.tsx).
+  | { boot: Bootstrap; FlowletImport: FlowletImportView }
+);
 
-export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImported }: ReceiverProps) {
+export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImported, FlowletImport }: ReceiverProps) {
   const t = useT();
   const [selected, setSelected] = useState<{ item: Pending; id: number } | null>(null),
     [received, setReceived] = useState<string | null>(null),
@@ -956,6 +959,7 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
           pending={pending}
           boot={boot}
           onSwitchWorkspace={onSwitchWorkspace}
+          FlowletImport={FlowletImport}
           onClose={async (imported) => {
             await clearPending();
             setSelected((current) => current === selected ? null : current);
@@ -980,11 +984,13 @@ function ImportDialog({
   boot,
   onSwitchWorkspace,
   onClose,
+  FlowletImport,
 }: {
   pending: Pending;
   boot: Bootstrap;
   onSwitchWorkspace?: (id: string) => void | Promise<void>;
   onClose: (imported?: { kind: string; pageId?: string }) => void | Promise<void>;
+  FlowletImport: FlowletImportView;
 }) {
   const t = useT();
   const locale = useLocale();

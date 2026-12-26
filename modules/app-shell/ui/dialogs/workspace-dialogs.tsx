@@ -11,7 +11,7 @@ import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
 import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // Calls (#952): the call screen's place.
 import { CallHost } from "@/modules/calls/ui/call-host";
-import { CommandPalette, KeyboardShortcuts, SpacePublishDialog, SpaceExportDialog, SubspaceCreate, ContentManager, Onboarding, SetupLinkDialog, OfflineOfferPrompt, AskPanel, SpaceManager, ChatNewDialogs, MeetingWizard, CalendarWizard } from "../lazy-views";
+import { CommandPalette, KeyboardShortcuts, SpacePublishDialog, SpaceExportDialog, SubspaceCreate, ContentManager, Onboarding, SetupLinkDialog, OfflineOfferPrompt, AskPanel, SpaceManager, ChatNewDialogs, MeetingWizard, CalendarWizard, FlowletImport } from "../lazy-views";
 import { runWorkspaceAction, refreshFailed } from "../background-tasks";
 import { BulkMoveDialog } from "../page-selection/bulk-move-dialog";
 import type { ShellModel } from "../shell-model";
@@ -102,6 +102,7 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
         config={boot.instance?.marketplace}
         boot={boot}
         onSwitchWorkspace={(id) => switchWorkspace(id)}
+        FlowletImport={FlowletImport}
         onImported={async (result) => {
           await refresh().catch(refreshFailed);
           if (result.pageId) runWorkspaceAction(openPage(result.pageId));

@@ -105921,6 +105921,21 @@
         "app/globals.css"
       ],
       "note": "K-Note's calendar entries have no bar on the left (owner, 2026-12-26): only the tint, and in week and day an outline of the calendar's colour. The sidebar's agenda has a dot instead of its bar (modules/scheduling/ui/sidebar-calendar.tsx)."
+    },
+    {
+      "from": "modules/editor-kit/ui/marketplace.tsx",
+      "names": [
+        "FlowletImport",
+        "ReceiverProps",
+        "MarketplaceReceiver",
+        "ImportDialog"
+      ],
+      "to": [
+        "modules/editor-kit/ui/marketplace.tsx",
+        "modules/app-shell/ui/lazy-views.tsx",
+        "modules/app-shell/ui/dialogs/workspace-dialogs.tsx"
+      ],
+      "note": "The editor kit imports no feature: the shell hands MarketplaceReceiver the Flowlet part of the import dialog (FlowletImport) as a prop."
     }
   ]
 }

@@ -46,6 +46,8 @@ export const CollectionEditor = dynamic(() => loadView(() => import("@/modules/d
 export const WorkspaceWizard = dynamic(() => loadView(() => import("@/modules/settings/ui/workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
 // Only the online gallery needs saved templates. Built-in templates stay available offline.
 export const SavedTemplates = dynamic(() => loadView(() => import("@/modules/templates/ui/saved-templates")), { ssr: false, loading: () => <ListSkeleton rows={3} /> });
+// The import dialog of the Marketplace shows a Flowlet with it (dialogs/workspace-dialogs.tsx).
+export const FlowletImport = dynamic(() => import("@/modules/flowlets/ui/flowlet-import").then((m) => m.FlowletImport));
 // "Importieren" (the quick search, "Erste Schritte"): the import assistant
 // and the Anki import it hands packages over to, loaded when opened.
 export const PageExportDialog = dynamic(() => loadView(() => import("@/modules/import-export/ui/page-export").then((m) => ({ default: m.PageExportDialog }))), { ssr: false });

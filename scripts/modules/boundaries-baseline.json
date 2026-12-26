@@ -1,13 +1,5 @@
 {
-  "runtime": [
-    "modules/editor-kit/ui/marketplace.tsx -> modules/flowlets/ui/flowlet-import.tsx"
-  ],
+  "runtime": [],
   "type": [],
-  "moduleCycles": [
-    [
-      "databases",
-      "editor-kit",
-      "flowlets"
-    ]
-  ]
+  "moduleCycles": []
 }

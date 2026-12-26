@@ -6189,6 +6189,20 @@
         "openNextcloudForShare",
         "shareMayLoad"
       ]
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-import.tsx",
+      "to": "modules/shared/flowlet-preview.ts",
+      "names": [
+        "FlowletPreview"
+      ]
+    },
+    {
+      "from": "modules/marketplace/flowlet-marketplace.ts",
+      "to": "modules/shared/flowlet-preview.ts",
+      "names": [
+        "InstallState"
+      ]
     }
   ],
   "packages": [

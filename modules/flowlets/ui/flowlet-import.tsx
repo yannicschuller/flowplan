@@ -8,7 +8,7 @@ import { Check, Prohibit } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { grantLabel } from "./flowlet-block";
-import type { FlowletPreview } from "@/modules/flowlets/flowlet-preview";
+import type { FlowletPreview } from "@/modules/shared/flowlet-preview";
 
 // The paragraphs, notes and errors look like the import dialog's
 // (modules/editor-kit/ui/marketplace.tsx).
@@ -16,8 +16,6 @@ const TEXT = "m-0 mb-2";
 const ERROR = "m-0 mb-2 text-md text-marketplace-error dark:text-marketplace-error-dark marketplace-error";
 const GRANTS = "m-0 mb-2 p-0 list-none text-md display-grid gap-1";
 const GRANT = "flex items-start gap-2 min-w-0 wrap-anywhere [&>svg]:mt-0.5 [&>svg]:flex-none [&>svg]:text-muted-foreground";
-
-export type { FlowletPreview };
 
 export function FlowletImport({ name, flowlet, workspaceId }: { name: string; flowlet: FlowletPreview; workspaceId: string }) {
   const t = useT();

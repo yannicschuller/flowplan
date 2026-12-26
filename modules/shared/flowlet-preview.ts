@@ -1,6 +1,6 @@
 // What the import dialog shows of a Flowlet from the Marketplace: made by
 // flowletPreview (modules/marketplace/flowlet-marketplace.ts), shown by
-// ./ui/flowlet-import.tsx, which does not import the Marketplace for it.
+// modules/flowlets/ui/flowlet-import.tsx, which does not import the Marketplace for it.
 export type InstallState = "new" | "update" | "current" | "older" | "other-publisher" | "blocked";
 export type FlowletPreview = {
   version: string;

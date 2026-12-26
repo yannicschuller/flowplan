@@ -414,6 +414,7 @@ test("marketplace import discards an obsolete preview and releases failed switch
   await render(h(MarketplaceReceiver, {
     config: publish.config, boot, onSwitchWorkspace: failed,
     onImported: ({ kind }) => { imported.push(kind); },
+    FlowletImport: () => null,
   }));
   await act(async () => openTemplateFile(new File(["one"], "one")));
   await act(async () => openTemplateFile(new File(["two"], "two")));
