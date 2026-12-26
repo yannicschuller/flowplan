@@ -52,7 +52,7 @@
     "tests/ai-providers.test.ts": "5f560fbf81c035bfa41cd0ea010561c005f22e77",
     "tests/ai-quota.test.ts": "1a754506b92e89936190140f096c049dc388fb6f",
     "tests/ai-reasoning-effort-1048.test.ts": "cbefd3a84365a98e1add091d065080e211f62f86",
-    "tests/ai-results.test.ts": "eac9ad5058d5e9a08b46291ce71271000828e948",
+    "tests/ai-results.test.ts": "58cda4ce5427d9507564832a4a0abba2ac2f62a7",
     "tests/ai-rule-dashboard-leaks.test.ts": "da7c85f064c05d827d0a723c4cecc8956d0a2bd9",
     "tests/ai-table-data.test.ts": "4e0f590e52d39c664b74a1f270270334d5d7c9b0",
     "tests/ai-titles.test.ts": "c41dfb3aba929ef9c3d9cf33f66e6718c8185752",
@@ -2498,8 +2498,8 @@
       "fork": "aaf2e8adfe0355f4a70036f169a3137479f12ef2"
     },
     "tests/ai-results.test.ts": {
-      "upstream": "eac9ad5058d5e9a08b46291ce71271000828e948",
-      "fork": "0f59bba3f546c6f8c753fa1b64e379b81aed8257"
+      "upstream": "58cda4ce5427d9507564832a4a0abba2ac2f62a7",
+      "fork": "1e08946eeb56ada9814e85dad330eb59216c004c"
     },
     "tests/ai-rule-dashboard-leaks.test.ts": {
       "upstream": "da7c85f064c05d827d0a723c4cecc8956d0a2bd9",

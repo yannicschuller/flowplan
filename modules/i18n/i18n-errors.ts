@@ -2294,7 +2294,7 @@ const exact = {
   // AI actions, long recordings (modules/ai/actions.ts, modules/transcription/transcribe.ts)
   "Die KI hat eine ungültige Aktion vorgeschlagen.": "The AI proposed an invalid action.",
   "Die Aktion ist nicht möglich.": "The action is not possible.",
-  // Results from transcripts and texts (modules/ai/results.ts, #1317)
+  // Results from transcripts and texts (modules/meetings/results.ts, #1317)
   "Ergebnisse aus Transkripten sind in diesem Arbeitsbereich ausgeschaltet.": "Results from transcripts are switched off in this workspace.",
   "Hier steht noch nichts, woraus sich Ergebnisse ableiten lassen.": "There is nothing here yet to derive results from.",
   "Kein Termin genannt.": "No date was named.",

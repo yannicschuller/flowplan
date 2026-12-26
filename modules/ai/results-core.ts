@@ -1,11 +1,12 @@
 // Results ("Ergebnisse", #1317): what a transcript or a text leads to –
 // tasks, decisions, records, follow-up meetings, pages – as suggestions a
-// person reviews before anything is written (modules/ai/results.ts, the panel
+// person reviews before anything is written (modules/meetings/results.ts, the panel
 // in modules/ai/ui/ai-results.tsx). This part is shared by the server and the
 // browser: the shapes, the groups and the plain helpers (dates, field
 // guesses, timestamps). No imports of server code.
 import { z } from "zod";
 import type { JsonMembers } from "@/modules/shared/json-value";
+import type { ActionResult, actionCatalog } from "./actions";
 import type { DatabaseProposal } from "./database-fields";
 
 export const RESULT_TYPES = ["task", "decision", "record", "followup", "page", "database"] as const;
@@ -207,3 +208,35 @@ export const proposalAnswer = z.object({
   }),
   spaceId: text.nullable(), types: z.array(resultType), prepared: z.number().optional(),
 });
+
+// ---- What the panel sends and gets ----
+
+export const RESULT_LIMITS = {
+  items: 40,
+  text: 500,
+  context: 120_000,
+  // What of a long transcript or page goes into the prompt.
+  prompt: 100_000,
+  markdown: 60_000,
+  // New databases proposed per run (each is a call of its own).
+  databases: 1,
+} as const;
+export const resultSourceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("meeting"), meetingId: z.uuid() }),
+  // A page or record; with `text` only that (a selection, a voice note's
+  // transcript) and `date` the day it was said.
+  z.object({ kind: z.literal("page"), pageId: z.uuid(), rowId: z.uuid().nullish(), text: z.string().max(RESULT_LIMITS.context).optional(), date: z.string().regex(ISO).optional() }),
+]);
+export type ResultSourceInput = z.infer<typeof resultSourceSchema>;
+export type ResultsProposal = {
+  source: { key: string; kind: "meeting" | "recording" | "page"; title: string; date: string; pageId: string; meetingId?: string; summarized: boolean; pendingAssignees: boolean };
+  items: ResultItem[];
+  targets: ResultTargets;
+  remembered: { tasks: boolean; decisions: boolean };
+  catalog: Awaited<ReturnType<typeof actionCatalog>>;
+  spaceId: string | null;
+  types: ResultType[];
+  // When it was prepared after processing (automatic mode).
+  prepared?: number;
+};
+export type ResultRunItem = { id: string; type: ResultType; ok: boolean; error?: string; pageId?: string; rowId?: string; title?: string; undo?: ActionResult["undo"] };

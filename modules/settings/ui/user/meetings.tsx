@@ -4,7 +4,7 @@
 // after the transcript, whether recording needs everyone's consent and the
 // glossary the speech recognition gets (names, acronyms) and the languages
 // the meetings are held in (#778), and the results suggested from
-// transcripts (#1317, modules/ai/results.ts).
+// transcripts (#1317, modules/meetings/results.ts).
 // Members read, owners change.
 import { useState } from "react";
 import { Info } from "@phosphor-icons/react";

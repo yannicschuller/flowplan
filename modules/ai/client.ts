@@ -270,11 +270,10 @@ export async function runAiActions(workspaceId: string, actions: unknown[]) {
   return (await postJson(z.object({ results: z.array(actionResult) }), "/api/ai/actions/run", { workspaceId, actions })).results;
 }
 
-// ---- Results (POST /api/ai/results/{propose,run}, modules/ai/results.ts, #1317) ----
+// ---- Results (POST /api/ai/results/{propose,run}, modules/meetings/results.ts, #1317) ----
 
-export type { ResultsProposal, ResultRunItem, ResultSourceInput } from "./results";
-import type { ResultsProposal, ResultRunItem, ResultSourceInput } from "./results";
-import { RESULT_TYPES, proposalAnswer, type ResultItem } from "./results-core";
+export type { ResultsProposal, ResultRunItem, ResultSourceInput } from "./results-core";
+import { RESULT_TYPES, proposalAnswer, type ResultItem, type ResultRunItem, type ResultSourceInput, type ResultsProposal } from "./results-core";
 const resultType = z.enum(RESULT_TYPES);
 const resultsProposal = z.custom<ResultsProposal>((value) => proposalAnswer.safeParse(value).success);
 const resultRunItem: z.ZodType<ResultRunItem> = z.object({

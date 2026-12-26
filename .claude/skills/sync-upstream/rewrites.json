@@ -198,21 +198,17 @@
       "note": "Flowlet writes call the registered command runner instead of loading the API from a feature."
     },
     {
-      "from": "modules/ai/results.ts",
+      "from": "modules/meetings/results.ts",
       "names": [
-        "RESULT_LIMITS",
-        "resultSourceSchema",
-        "ResultSourceInput",
         "resultsSystem",
         "resultHash",
         "proposeResultsInput",
-        "ResultsProposal",
         "prepareResults",
         "proposeResults"
       ],
       "to": [
-        "modules/ai/results.ts",
-        "modules/ai/results-proposal.ts"
+        "modules/meetings/results.ts",
+        "modules/meetings/results-proposal.ts"
       ],
       "note": "The meeting reader is injected into proposal generation so meeting imports do not cycle through the results runner."
     },
@@ -99004,12 +99000,12 @@
       "note": "The prompt calls the app K-Note instead of Flowplan."
     },
     {
-      "from": "modules/ai/results-proposal.ts",
+      "from": "modules/meetings/results-proposal.ts",
       "names": [
         "resultsSystem"
       ],
       "to": [
-        "modules/ai/results-proposal.ts"
+        "modules/meetings/results-proposal.ts"
       ],
       "note": "The prompt calls the app K-Note instead of Flowplan."
     },

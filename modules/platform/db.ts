@@ -2016,7 +2016,7 @@ function migrate(d: DatabaseSync) {
   // An older version ignores the columns and shows the list and the panel
   // as before, so no new number.
   migratePageLayoutPrefs(d);
-  // Results from transcripts and texts (#1317, modules/ai/results.ts):
+  // Results from transcripts and texts (#1317, modules/meetings/results.ts):
   // ai_results (what was added from a source, so a re-run does not add it
   // twice), ai_result_mappings (where tasks and decisions of a meeting
   // series, a page or a person's recordings go) and ai_result_sets

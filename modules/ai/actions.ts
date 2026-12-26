@@ -519,7 +519,7 @@ export async function appendHtml(user: Identity, pageId: string, html: string, o
 }
 
 // Checks one action again from scratch and runs it as the person (also
-// for results, modules/ai/results.ts). Throws why it cannot run.
+// for results, modules/meetings/results.ts). Throws why it cannot run.
 export async function executeAction(user: Identity, workspaceId: string, raw: AiAction, names = nameLookup()): Promise<Omit<ActionResult, "index">> {
   const { action } = await checkAction(user, workspaceId, raw);
   const tool = action.tool;

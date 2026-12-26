@@ -1,4 +1,4 @@
-// Results from transcripts and texts (#1317, modules/ai/results.ts): the
+// Results from transcripts and texts (#1317, modules/meetings/results.ts): the
 // meeting summary's tasks and decisions offered as they are, the rest from
 // the (mock) model, relative dates against the meeting's day, unknown
 // people unassigned, nothing written before "Accept", every item checked
@@ -23,7 +23,7 @@ const { htmlState, jsonHtml } = await import("../modules/document-model/document
 const { meetingHtml } = await import("../modules/document-model/meeting-schema");
 const core = await import("../modules/meetings/meeting-core");
 const meetings = await import("../modules/meetings/meetings");
-const { proposeResults, runResults, prepareResults, resultHash } = await import("../modules/ai/results");
+const { proposeResults, runResults, prepareResults, resultHash } = await import("../modules/meetings/results");
 const { resolveRelativeDate, guessFieldMap, lineSeconds, timestampLabel } = await import("../modules/ai/results-core");
 const { indexPageTasks } = await import("../modules/tasks/doc-tasks");
 const { notificationUrl, parsePageLocation } = await import("../modules/ui/page-location");

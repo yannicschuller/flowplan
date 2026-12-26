@@ -537,7 +537,7 @@ export async function processRecording(rid: string, now = Date.now()) {
 
 // The file into its place, then transcript, summary and – with the
 // workspace's results set to "automatically" – suggested results for the
-// person who asked (#1317, modules/ai/results.ts; nothing is written).
+// person who asked (#1317, modules/meetings/results.ts; nothing is written).
 async function storeAndTranscribe(r: RecordingRow, user: Identity, mainPath: string, audioPath: string | null, now: number) {
   const rid = r.id;
   const target = targetFor(r.context_kind);
@@ -556,7 +556,7 @@ async function storeAndTranscribe(r: RecordingRow, user: Identity, mainPath: str
         const page = await target.results(user, r.context_id, { ...info, fileId: stored.fileId, ...results });
         if (page.pageId) {
           await orm.update(callRecordingsTable).set({ page_id: page.pageId }).where(eq(callRecordingsTable.id, rid));
-          const { resultSettings, prepareResults } = await import("@/modules/ai/results");
+          const { resultSettings, prepareResults } = await import("@/modules/meetings/results");
           if ((await resultSettings(r.workspace_id)).mode === "auto")
             await prepareResults(user, r.workspace_id, { kind: "page", pageId: page.pageId }).catch((error) => console.warn("Results of a recording skipped", error instanceof Error ? error.message : error));
         }

@@ -6,7 +6,7 @@
 // (the meeting's summary, this page, a database and its properties) can be
 // switched and remembered for the source. Nothing is written before
 // "Annehmen": the server checks every item again and writes it as the
-// person (modules/ai/results.ts). Created pages, records and meetings can be
+// person (modules/meetings/results.ts). Created pages, records and meetings can be
 // taken back here.
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useMemo, useRef, useState } from "react";

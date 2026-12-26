@@ -179,7 +179,7 @@ const meetingSettingsSchema = z.object({
     .max(MEETING_LANGUAGES.length * 2)
     .default([])
     .transform((list) => MEETING_LANGUAGES.filter((l) => list.includes(l))),
-  // Results from transcripts (#1317, modules/ai/results.ts): off by default;
+  // Results from transcripts (#1317, modules/meetings/results.ts): off by default;
   // "button" offers them on the block and on recordings, "auto" prepares
   // them after processing and tells the person in the inbox – it never
   // writes. The kinds of results offered, and where tasks go by default.
@@ -1122,7 +1122,7 @@ async function processMeeting(actor: Identity, meetingId: string, language: Meet
     // "Automatically after processing" (#1317): suggestions prepared for
     // the person who recorded – nothing is written.
     if (settings.results.mode === "auto" && !result.note) {
-      const { prepareWithMeetings } = await import("@/modules/ai/results-proposal");
+      const { prepareWithMeetings } = await import("@/modules/meetings/results-proposal");
       await prepareWithMeetings({ meetingSettings, meetingResultsSource }, actor, row.workspace_id, { kind: "meeting", meetingId: row.id }).catch((error) => console.warn("Results of a meeting skipped", error instanceof Error ? error.message : error));
     }
   } catch (error) {
@@ -1359,7 +1359,7 @@ export async function confirmMeetingAssignees(user: Identity, meetingId: string,
   return { ...(await meetingStatus(user, row.id)), told };
 }
 
-// ---- Results (#1317, modules/ai/results.ts) ----
+// ---- Results (#1317, modules/meetings/results.ts) ----
 
 type SummaryEntry = { text: string; assignee: string | null; due: string | null; reason: string | null; sid: string | null; start: number | null };
 const DECISION_HEADINGS = new Set(Object.values(MEETING_TEXT).map((labels) => labels.decisions.toLowerCase()));

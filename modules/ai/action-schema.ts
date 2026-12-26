@@ -40,7 +40,7 @@ export const actionSchema = z.discriminatedUnion("tool", [
   z.object({ tool: z.literal("append_text"), pageId: ref, markdown: z.string().trim().min(1).max(ACTION_LIMITS.markdown) }),
   z.object({ tool: z.literal("create_record"), databaseId: ref, cells: cellsSchema }),
   z.object({ tool: z.literal("update_record"), databaseId: ref, recordId: ref, cells: cellsSchema }),
-  // Results (#1317, modules/ai/results.ts): a new database from a reviewed
+  // Results (#1317, modules/meetings/results.ts): a new database from a reviewed
   // proposal (modules/ai/database.ts proposeDatabase) …
   z.object({
     tool: z.literal("create_database"),

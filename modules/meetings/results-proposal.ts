@@ -30,49 +30,35 @@ import { all, id as newId, one, run } from "@/modules/platform/db";
 import { requireMember, requirePage } from "@/modules/workspaces/permissions";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import type { Identity, Page } from "@/modules/shared/types";
-import { AI_BLOCKED_MESSAGE, aiMayRead } from "./access";
-import { aiJson } from "./json";
-import { requireAi } from "./run";
+import { AI_BLOCKED_MESSAGE, aiMayRead } from "@/modules/ai/access";
+import { aiJson } from "@/modules/ai/json";
+import { requireAi } from "@/modules/ai/run";
 import { fence } from "@/modules/shared/prompts";
-import { recordTitle } from "./sources";
-import { aiPageMarkdown } from "./content";
+import { recordTitle } from "@/modules/ai/sources";
+import { aiPageMarkdown } from "@/modules/ai/content";
 import { notificationFields, NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES } from "@/modules/platform/notification-fields";
-import { actionCatalog, cellPatch, databaseTarget } from "./actions";
+import { actionCatalog, cellPatch, databaseTarget } from "@/modules/ai/actions";
 import { matchMember, promptTranscript, type MeetingSegment } from "@/modules/meetings/meeting-core";
 import {
+  RESULT_LIMITS,
   RESULT_TYPES,
   guessFieldMap,
   isDay,
   lineSeconds,
   resolveRelativeDate,
   proposalAnswer,
+  resultSourceSchema,
   type ResultItem,
   type ResultSettings,
+  type ResultSourceInput,
   type ResultSourceRef,
   type ResultTarget,
   type ResultTargets,
   type ResultType,
-} from "./results-core";
-
-export const RESULT_LIMITS = {
-  items: 40,
-  text: 500,
-  context: 120_000,
-  // What of a long transcript or page goes into the prompt.
-  prompt: 100_000,
-  markdown: 60_000,
-  // New databases proposed per run (each is a call of its own).
-  databases: 1,
-} as const;
+  type ResultsProposal,
+} from "@/modules/ai/results-core";
 
 export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-export const resultSourceSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("meeting"), meetingId: z.uuid() }),
-  // A page or record; with `text` only that (a selection, a voice note's
-  // transcript) and `date` the day it was said.
-  z.object({ kind: z.literal("page"), pageId: z.uuid(), rowId: z.uuid().nullish(), text: z.string().max(RESULT_LIMITS.context).optional(), date: day.optional() }),
-]);
-export type ResultSourceInput = z.infer<typeof resultSourceSchema>;
 
 // ---- Settings ----
 
@@ -314,7 +300,7 @@ async function normalizeItem(user: Identity, raw: Parameters<typeof loose.parse>
       if (!text || ctx.databases.left <= 0) return null;
       ctx.databases.left--;
       try {
-        const { proposeDatabase } = await import("./database");
+        const { proposeDatabase } = await import("@/modules/ai/database");
         const proposal = await proposeDatabase(user, ctx.workspaceId, `${text}: ${r.description || ""}`.slice(0, 2000));
         return { type, text, proposal, source } satisfies Omit<ResultItem, "id">;
       } catch (error) {
@@ -386,17 +372,6 @@ export const proposeResultsInput = z.object({
   // A new proposal even when one was prepared after processing.
   fresh: z.boolean().optional(),
 });
-export type ResultsProposal = {
-  source: { key: string; kind: Resolved["kind"]; title: string; date: string; pageId: string; meetingId?: string; summarized: boolean; pendingAssignees: boolean };
-  items: ResultItem[];
-  targets: ResultTargets;
-  remembered: { tasks: boolean; decisions: boolean };
-  catalog: Catalog;
-  spaceId: string | null;
-  types: ResultType[];
-  // When it was prepared after processing (automatic mode).
-  prepared?: number;
-};
 
 export async function allowedTypes(workspaceId: string, settings: ResultSettings) {
   const { moduleOffIn } = await import("@/modules/feature-modules/workspace-modules");

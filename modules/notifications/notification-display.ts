@@ -144,7 +144,7 @@ export function notificationLine(
         detail: [p.meeting, whenDetail].filter(Boolean).join(" · ") || undefined,
         plain: false,
       };
-    // Results prepared after processing (#1317, modules/ai/results.ts).
+    // Results prepared after processing (#1317, modules/meetings/results.ts).
     case "results_ready": {
       const count = Number(p.count) || 0;
       return {

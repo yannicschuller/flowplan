@@ -4,11 +4,11 @@ import { all, audit, run } from "@/modules/platform/db";
 import { pageRole, requireMember } from "@/modules/workspaces/permissions";
 import { ct } from "@/modules/platform/content-locale";
 import type { Identity } from "@/modules/shared/types";
-import { requireAi } from "./run";
-import { actionCatalog, editable, executeAction, type AiAction, type ActionResult } from "./actions";
-import { RESULT_TYPES, type ResultType, type ResultSettings, type ResultTarget } from "./results-core";
-import { allowedTypes, day, prepareWithMeetings, proposeWithMeetings, proposeResultsInput, resolveSource, resultHash, resultSourceSchema, RESULT_LIMITS, targetSchema, validTarget, type ResultSourceInput } from "./results-proposal";
-export { proposeResultsInput, resultHash, resultSourceSchema, resultsSystem, RESULT_LIMITS, type ResultSourceInput, type ResultsProposal } from "./results-proposal";
+import { requireAi } from "@/modules/ai/run";
+import { actionCatalog, editable, executeAction, type AiAction } from "@/modules/ai/actions";
+import { RESULT_LIMITS, RESULT_TYPES, resultSourceSchema, type ResultRunItem, type ResultSettings, type ResultSourceInput, type ResultTarget } from "@/modules/ai/results-core";
+import { allowedTypes, day, prepareWithMeetings, proposeWithMeetings, proposeResultsInput, resolveSource, resultHash, targetSchema, validTarget } from "./results-proposal";
+export { proposeResultsInput, resultHash, resultsSystem } from "./results-proposal";
 
 export async function resultSettings(workspaceId: string): Promise<ResultSettings> {
   const { meetingSettings } = await import("@/modules/meetings/meetings");
@@ -56,7 +56,6 @@ export const runResultsInput = z.object({
   timeZone: z.string().min(1).max(100).default("UTC"),
   today: day.optional(),
 });
-export type ResultRunItem = { id: string; type: ResultType; ok: boolean; error?: string; pageId?: string; rowId?: string; title?: string; undo?: ActionResult["undo"] };
 
 const failure = (error: Parameters<typeof z.util.getParsedType>[0]) =>
   error instanceof HttpError ? error.message : error instanceof z.ZodError ? "Ungültige Eingabe." : "Die Aktion ist nicht möglich.";

@@ -6170,6 +6170,17 @@
       "names": [
         "heldOverWebdav"
       ]
+    },
+    {
+      "from": "modules/meetings/results.ts",
+      "to": "modules/ai/results-core.ts",
+      "names": [
+        "RESULT_LIMITS",
+        "resultSourceSchema",
+        "ResultSourceInput",
+        "ResultsProposal",
+        "ResultRunItem"
+      ]
     }
   ],
   "packages": [
