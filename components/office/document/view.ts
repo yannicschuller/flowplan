@@ -5,6 +5,7 @@
 import { Map as YMap, type Doc } from "yjs";
 import type { SuperDoc } from "superdoc";
 import type { SuperDocUI } from "superdoc/ui";
+import { keepEndnotes, repairDocument, type DocJson } from "@/lib/office-doc-repair";
 import type { OfficeAwareness } from "./awareness";
 
 export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -14,6 +15,7 @@ type CommentRow = { commentId?: string; importedId?: string; parentCommentId?: s
 // What is used of the editor behind it (its types are looser than this).
 type Step = { toJSON: () => unknown; constructor: { fromJSON: (schema: unknown, json: unknown) => unknown } };
 type Transaction = { docChanged: boolean; steps: Step[]; step: (step: unknown) => Transaction; setMeta: (key: string, value: unknown) => Transaction };
+type DocNode = { textContent: string; check: () => void };
 export type DocCore = {
   commands: {
     setSearchSession: (query: string, options: { caseSensitive?: boolean; ignoreDiacritics?: boolean; searchModel?: "visible" }) => SearchState;
@@ -30,9 +32,9 @@ export type DocCore = {
     setLinkedStyle: (style: LinkedStyle) => boolean;
     setTextSelection: (at: { from: number; to: number }) => boolean;
   } & Record<string, (...args: never[]) => unknown>;
-  converter?: { linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> } };
-  state: { tr: Transaction; doc: { textBetween: (from: number, to: number, block?: string) => string }; selection: { from: number; to: number; empty: boolean } };
-  schema: unknown;
+  converter?: { getSchema: (editor: unknown) => DocJson | null; exportToDocx: (json: DocJson, ...rest: unknown[]) => unknown; linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> } };
+  state: { tr: Transaction; doc: DocNode; plugins: { key: string; spec: { filterTransaction?: (...args: unknown[]) => boolean } }[]; selection: { from: number; to: number; empty: boolean } };
+  schema: Parameters<typeof repairDocument>[1] & { nodeFromJSON: (json: DocJson) => DocNode };
   view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void; state: DocCore["state"] };
   doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } };
   on: (event: string, listener: (payload: never) => void) => void;
@@ -71,6 +73,8 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
   const [{ SuperDoc }, { createSuperDocUI }] = await Promise.all([import("superdoc"), import("superdoc/ui")]);
   const element = host.appendChild(document.createElement("div"));
   element.className = "office-doc-view";
+  const gate = provider(room?.awareness);
+  let read = null as ReturnType<typeof careful> | null;
   const superdoc = await new Promise<SuperDoc>((done, failed) => {
     const made: SuperDoc = new SuperDoc({
       selector: element,
@@ -81,8 +85,8 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
       // The name alone: an address (or an account's id) would go into the file.
       user: { name: me.name, email: "", color },
       telemetry: { enabled: false },
-      // Its way of switching them off fails in a development build.
-      disablePiniaDevtools: false,
+      // Flowplan's own is pointer-menu.tsx; the one behind "/" goes with it.
+      disableContextMenu: true,
       uiDisplayFallbackFont: "var(--font-ui)",
       zoom: { mode: "fit-width", fitWidth: { min: 25, max: 100, padding: phone ? 16 : 48 } },
       modules: {
@@ -90,12 +94,21 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
         // for them are out of sight (office-document.css), review.tsx shows
         // them.
         comments: { displayMode: "inline" },
-        contextMenu: false,
         whiteboard: false,
         links: { popoverResolver: () => ({ type: "none" }) },
         trackChanges: { visible: true },
-        ...(room ? { collaboration: { ydoc: room.doc, provider: provider(room.awareness) as never } } : {}),
+        ...(room ? { collaboration: { ydoc: room.doc, provider: gate as never } } : {}),
       } as never,
+      onEditorCreate: ({ editor }) => {
+        if (read || !room) return;
+        read = careful(editor as unknown as DocCore);
+        try {
+          gate.open();
+        } catch (error) {
+          failed(error);
+        }
+      },
+      onContentError: ({ error }) => failed(error),
       onReady: () => done(made),
       onException: (problem) => {
         const error = "error" in problem ? problem.error : problem;
@@ -105,8 +118,20 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
     });
   });
   const core = () => superdoc.activeEditor as unknown as DocCore;
+  try {
+    read?.verify(core());
+  } catch (error) {
+    superdoc.destroy();
+    element.remove();
+    throw error;
+  }
   const ui = createSuperDocUI({ superdoc: superdoc as never });
   core().view.dom.setAttribute("aria-label", label);
+  const converter = core().converter;
+  if (converter) {
+    const write = converter.exportToDocx.bind(converter);
+    converter.exportToDocx = (json, ...rest) => write(keepEndnotes(json), ...rest);
+  }
   const unfollow = room && followComments(room.doc, core);
   // The library tells the others (and its own export) of new comments only.
   const change = (id: string, how: ((row: CommentRow) => CommentRow) | null) => {
@@ -149,8 +174,56 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
     },
   };
 }
-// The library asks its "provider" only whether the document is there.
-const provider = (awareness: OfficeAwareness) => ({ awareness, synced: true, isSynced: true, on() {}, off() {}, connect() {}, disconnect() {}, destroy() {} });
+// The library asks its "provider" only whether the document is there, and
+// does not take the file into it before `open`.
+function provider(awareness?: OfficeAwareness) {
+  const waiting = new Set<(synced: boolean) => void>();
+  return {
+    awareness,
+    synced: false,
+    isSynced: false,
+    on(event: string, listener: (synced: boolean) => void) {
+      if (event === "synced" && !this.synced) waiting.add(listener);
+    },
+    off(_event: string, listener: (synced: boolean) => void) {
+      waiting.delete(listener);
+    },
+    connect() {},
+    disconnect() {},
+    destroy() {},
+    open() {
+      this.synced = this.isSynced = true;
+      for (const listener of [...waiting]) listener(true);
+      waiting.clear();
+    },
+  };
+}
+// Taking a file into a shared document goes wrong in the library, without a
+// word, with a chart in it (it refuses the insertion as a change of the
+// chart) or with nodes that do not fit (lib/office-doc-repair.ts): the
+// document is empty then, and saving would write that into the file.
+function careful(editor: DocCore) {
+  const converter = editor.converter!;
+  const make = converter.getSchema.bind(converter);
+  let expected: DocNode | null = null;
+  const filters = editor.state.plugins.map(({ spec }) => [spec, spec.filterTransaction] as const).filter(([, filter]) => filter);
+  converter.getSchema = (from) => {
+    const json = make(from);
+    if (!json) return json;
+    const fitting = repairDocument(json, editor.schema);
+    expected = editor.schema.nodeFromJSON(fitting);
+    expected.check();
+    return fitting;
+  };
+  for (const [spec] of filters) spec.filterTransaction = () => true;
+  return {
+    verify(now: DocCore) {
+      converter.getSchema = make;
+      for (const [spec, filter] of filters) spec.filterTransaction = filter;
+      if (expected && now.state.doc.textContent.length < expected.textContent.length) throw new Error("The document was not read completely.");
+    },
+  };
+}
 
 // Comments go to the others through the shared document, but the list the
 // library answers with (`ui.comments`) knows only this window's and the

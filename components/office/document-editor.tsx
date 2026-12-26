@@ -125,12 +125,13 @@ export default function DocumentEditor(props: OfficeEditorProps) {
         },
         "state" in start ? start.state : null,
       ));
-      const bytes = (file ??= await fetch(`/api/files/${opened.file.id}?v=${opened.file.version}`, { credentials: "same-origin", cache: "no-store" }).then((r) => {
+      const bytes: ArrayBuffer = file ?? (await fetch(`/api/files/${opened.file.id}?v=${opened.file.version}`, { credentials: "same-origin", cache: "no-store" }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.arrayBuffer();
       }));
+      file = bytes;
       if (over) return;
-      if (!readOnly) onLosses(docxLosses(new Uint8Array(bytes), t));
+      if (!readOnly) void docxLosses(new Uint8Array(bytes), t).then((losses) => over || onLosses(losses));
       // Somebody has begun, but there is no state yet: it comes as updates.
       if (!room.seeded && opened.room.lastSeq > 0) return ready();
       await mount(room);

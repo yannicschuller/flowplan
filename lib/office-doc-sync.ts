@@ -190,9 +190,9 @@ export class DocSync {
   send() {
     clearTimeout(this.timer);
     this.timer = undefined;
-    if (!this.touched || !this.held.length || this.stopped || this.seeding) return;
+    if (!this.touched || !this.held.length || this.stopped) return;
     if (!this.seed) {
-      if (!this.ownSeed) return;
+      if (!this.ownSeed || this.seeding) return;
       this.seeding = true;
       return this.options.channel.push(this.packedSeed ?? packPlain({ seed: true, data: this.ownSeed }));
     }

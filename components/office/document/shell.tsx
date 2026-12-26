@@ -146,7 +146,7 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
         )}
       </div>
       <div className="office-doc-foot">
-        <span>{counts ? t(`${counts.words} Wörter`, `${counts.words} words`) : ""}</span>
+        <span>{counts ? (counts.words === 1 ? t("1 Wort", "1 word") : t(`${counts.words} Wörter`, `${counts.words} words`)) : ""}</span>
         {commands["document-mode"]?.value === "suggesting" && <span className="office-doc-suggesting">{t("Änderungen werden verfolgt", "Changes are tracked")}</span>}
         <span className="office-doc-zoom">
           <IconButton size="sm" icon={<Minus />} label={t("Verkleinern", "Zoom out")} disabled={!zoom || zoom.value <= 25} onClick={() => zoomTo(-10)} />

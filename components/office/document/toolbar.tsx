@@ -1,7 +1,7 @@
 "use client";
 // The toolbar of text documents, made of Flowplan's parts. Every button
 // shows what the library says about the caret's place (`commands`).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ArrowCounterClockwise,
@@ -43,6 +43,7 @@ import { Button, IconButton } from "../../ui-kit";
 import { showNotice } from "../../ui";
 import { FONT_SIZES, FONTS, HIGHLIGHTS, LINE_SPACINGS, orderedStyles, styleName, TEXT_COLORS } from "@/lib/office-doc-format";
 import type { Commands } from "./shell";
+import { linkAround } from "./link";
 import type { DocView } from "./view";
 import { shortcutLabel } from "./keys";
 import { pictureFor } from "./picture";
@@ -295,19 +296,31 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
   const t = useT();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const before = typeof href === "string" ? href : "";
+  const [found, setFound] = useState("");
+  const before = open ? found : typeof href === "string" ? href : "";
+  const look = useCallback(() => {
+    const link = (view && linkAround(view)?.href) || "";
+    setFound(link);
+    setText(link);
+  }, [view]);
+  // The whole link is meant when the caret only stands in it.
+  const change = (v: DocView, target: string | null) => {
+    const link = v.core().state.selection.empty ? linkAround(v) : null;
+    if (link) v.core().commands.setTextSelection({ from: link.from, to: link.to });
+    execute(v, "link", { href: target });
+  };
   const input = useRef<HTMLInputElement>(null);
   const show = (next: boolean) => {
-    if (next) setText(before);
+    if (next) look();
     setOpen(next);
   };
   const seen = useRef(asked);
   useEffect(() => {
     if (!asked || asked === seen.current) return;
     seen.current = asked;
-    setText(before);
+    look();
     setOpen(true);
-  }, [asked, before]);
+  }, [asked, look]);
   const apply = () => {
     const typed = text.trim();
     setOpen(false);
@@ -317,7 +330,7 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
       const { selection } = v.core().state;
       // Nothing selected: the address itself is the text.
       if (selection.empty && !before) v.core().commands.toggleLink({ href: target, text: typed });
-      else execute(v, "link", { href: target });
+      else change(v, target);
     });
   };
   return (
@@ -352,7 +365,7 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
                 variant="ghost"
                 onClick={() => {
                   setOpen(false);
-                  run((v) => execute(v, "link", { href: null }));
+                  run((v) => change(v, null));
                 }}
               >
                 {t("Link entfernen", "Remove link")}
