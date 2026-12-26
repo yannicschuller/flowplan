@@ -20,6 +20,7 @@ import { sameTransition, transitionOf } from "./slides/transition";
 import TextEditor, { type Change, type TextControl } from "./slides/text-editor";
 import { type Format, FormatBar, type Insert, InsertBar } from "./slides/tools";
 import { type EditSlot, type Frame, Pictures, css } from "./slides/view";
+import { pictureUrls, slidesFormats } from "./slides/formats";
 import "@/app/office-slides.css";
 
 type Session = { file: Uint8Array; opened: Opened; store: DeckStore; pictures: Map<string, Picture> };
@@ -223,6 +224,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
           file: async () => (await import("./slides/export")).writePptx(opened, at, (key) => added.get(key)),
         };
       },
+      formats: slidesFormats(() => ({ deck: store.view, emu: opened.emu, fonts: opened.fonts, picture: pictureUrls(opened.media, new Map(pictures)) })),
     });
     ready();
     return () => {

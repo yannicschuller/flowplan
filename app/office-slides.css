@@ -1102,3 +1102,12 @@
     display: none;
   }
 }
+
+/* All slides for the print dialog and as pictures (slides/pictures.tsx):
+   laid out, not seen. */
+.os-out-of-sight {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  pointer-events: none;
+}

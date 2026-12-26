@@ -15,7 +15,7 @@ const HEAD_X = 30,
   HEAD_Y = 28,
   FROZEN = 3;
 // How much larger the grid writes a point.
-const POINT = 1.2;
+export const POINT = 1.2;
 // What the grid asks for each cell, row and column, and how many answers are kept.
 const KEPT = ["getCellArrayStructure", "getColumnWidth", "getFrozenRowsCount", "getMergedCells", "getRowHeight"] as const;
 const SAID = 20_000;
