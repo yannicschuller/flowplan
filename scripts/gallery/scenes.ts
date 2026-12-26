@@ -189,6 +189,8 @@ async function metricLooks(ctx: SceneContext) {
       tile("purple", "Available", { icon: "icon:Star", color: "purple", hideSource: true }),
       tile("rule", "Open budget", { icon: "🎯", color: "green", rules: [{ op: "below", value: 1000, color: "red" }, { op: "from", value: 5000, color: "teal" }] }),
       tile("green", "Transfers", { icon: "icon:Star", color: "green" }),
+      // Page links (#1810).
+      { id: "links", type: "links", size: "full", title: "Go to", links: [source, ctx.ids.journalId, ctx.ids.whiteboardId, ctx.ids.notebookId].map((page, i) => ({ page, label: i === 1 ? "Today's diary" : "" })) },
     ],
   });
   return id;
@@ -9018,11 +9020,25 @@ const dialogScenes: Scene[] = [
     id: "dashboard-metric-looks",
     group: "Pages",
     title: "Dashboard: metric tiles with icons, colours and rules",
-    covers: ["components/tile-look-fields.tsx", "components/dashboard-view.tsx", "lib/tile-look.ts", "app/tile-look.css"],
+    covers: ["components/dashboard-view.tsx", "components/dashboard-links.tsx", "lib/tile-look.ts", "app/tile-look.css"],
     steps: async (page, ctx) => {
       const id = await metricLooks(ctx);
       await ctx.open(`#page=${id}`);
       await page.locator(".dashboard-tile.colored").first().waitFor();
+    },
+  },
+  {
+    id: "dashboard-links-settings",
+    group: "Dialogs",
+    title: "Dashboard: the pages of a links tile",
+    covers: ["components/dashboard-links.tsx"],
+    steps: async (page, ctx) => {
+      const id = await metricLooks(ctx);
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit").first().click();
+      await page.locator(".dashboard-tile").nth(4).getByRole("button", { name: "Tile menu" }).click();
+      await page.getByRole("menuitem", { name: "Configure" }).click();
+      await page.locator(".dashboard-link-row").first().waitFor();
     },
   },
   {

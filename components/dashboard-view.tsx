@@ -36,9 +36,10 @@ import { localToday } from "@/lib/task-due";
 import { dueDay } from "@/lib/task-order";
 import { deviceZone } from "@/lib/person-day";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { LinksFields, LinksTile } from "./dashboard-links";
 import { compactLook, tileColor } from "@/lib/tile-look";
 import { chartGroupField, chartNumberField } from "@/lib/database-chart";
-import { tileTypes, tileSizes, type Tile, type TileSize, type TileType } from "@/lib/dashboard-schema";
+import { tileTypes, tileSizes, type Tile, type TileLink, type TileSize, type TileType } from "@/lib/dashboard-schema";
 import type { DashboardSources } from "@/lib/dashboard";
 import type { DatabaseData } from "./database-view";
 import type { Field, Page, Role, Row, User, View } from "@/lib/types";
@@ -126,6 +127,7 @@ export default function DashboardView({
     tasks: t("Meine fälligen Aufgaben", "My due tasks"),
     recent: t("Zuletzt geändert", "Recently changed"),
     text: t("Text", "Text"),
+    links: t("Seitenlinks", "Page links"),
     flowlet: "Flowlet",
   };
   const sizeNames: Record<TileSize, string> = {
@@ -333,6 +335,7 @@ export default function DashboardView({
           initial={configuring}
           isNew={!tiles.some((x) => x.id === configuring.id)}
           sources={dashboard.sources || { databases: [], journals: [] }}
+          pages={pages}
           typeNames={typeNames}
           sizeNames={sizeNames}
           onClose={() => setConfiguring(null)}
@@ -510,6 +513,8 @@ function TileBody({
           </ul>
         </>
       );
+    case "links":
+      return <LinksTile links={tile.links} shown={data.pages || []} pages={pages} editing={editable} />;
     case "view":
       return <ViewTile tile={tile} data={data} userId={userId} members={members} pages={pages} onError={onError} />;
   }
@@ -621,12 +626,14 @@ function TileEditor({
   initial,
   isNew,
   sources,
+  pages,
   typeNames,
   sizeNames,
   onClose,
   onSave,
 }: {
   pageId: string;
+  pages: Page[];
   initial: Tile;
   isNew: boolean;
   sources: DashboardSources;
@@ -649,6 +656,7 @@ function TileEditor({
     interactive: false,
     limit: 6,
     text: "",
+    links: [{ page: "", label: "" }],
     pluginId: "",
     blockType: "",
     label: "",
@@ -667,6 +675,7 @@ function TileEditor({
     (type !== "flowlet" || !!draft.pluginId) &&
     (needsDatabase ? !!database : true) &&
     (type !== "journal" || sources.journals.some((j) => j.id === draft.source)) &&
+    (type !== "links" || (draft.links as TileLink[]).some((l) => l.page)) &&
     (type !== "number" || draft.aggregate === "count" || !!draft.field);
   function build(): Tile {
     const look = compactLook(lookFromDraft((draft.look as LookDraft | undefined) ?? {}));
@@ -704,6 +713,8 @@ function TileEditor({
         return { ...base, type, limit: Math.max(1, Math.min(20, Number(draft.limit) || 6)) };
       case "text":
         return { ...base, type, text: String(draft.text || "") };
+      case "links":
+        return { ...base, type, links: (draft.links as TileLink[]).filter((l) => l.page).map((l) => ({ page: l.page, label: l.label.trim() })) };
       case "flowlet":
         return { ...base, type, pluginId: String(draft.pluginId), blockType: String(draft.blockType), label: String(draft.label), bindings: String(draft.bindings), data: String(draft.data) };
     }
@@ -877,6 +888,7 @@ function TileEditor({
             <FlowletSelect blocks={flowlets || []} value={{ pluginId: String(draft.pluginId), blockType: String(draft.blockType), label: String(draft.label) }} onChange={(chosen) => set(newPlacement(chosen))} />
           </label>
         )}
+        {type === "links" && <LinksFields links={draft.links as TileLink[]} pages={pages.filter((p) => p.id !== pageId)} onChange={(links) => set({ links })} />}
         {type === "text" && (
           <label>
             {t("Text (Markdown)", "Text (Markdown)")}

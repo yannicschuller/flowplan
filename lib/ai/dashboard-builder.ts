@@ -171,7 +171,7 @@ const CHART_KINDS: Record<string, "bar" | "horizontal" | "line" | "donut"> = {
 };
 const TILE_TYPES = new Set<string>(["number", "chart", "view", "journal", "tasks", "recent", "text"]);
 const TYPE_ALIAS: Record<string, TileType> = { metric: "number", kpi: "number", counter: "number", table: "view", list: "view", note: "text", markdown: "text" };
-const DEFAULT_SIZE: Record<TileType, TileSize> = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full", flowlet: "medium" };
+const DEFAULT_SIZE: Record<TileType, TileSize> = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full", links: "medium", flowlet: "medium" };
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const newTileId = () => `ai${randomBytes(5).toString("hex")}`;
 
@@ -268,8 +268,8 @@ export function sanitizeDashboardProposal(
     else if (type === "recent") {
       const limit = Math.round(Number(raw.limit));
       tile = { ...base, type, limit: Number.isFinite(limit) ? Math.max(1, Math.min(20, limit)) : 6 };
-    } else if (type === "flowlet") {
-      // Flowlets are placed by hand only.
+    } else if (type === "flowlet" || type === "links") {
+      // Flowlets and page links are placed by hand only.
       dropped.push({ title, type, reason: "type" });
       used.delete(id);
       continue;
@@ -361,7 +361,7 @@ export async function proposeDashboard(user: Identity, raw: unknown, signal?: Ab
   });
   // A Flowlet's tile stays as it is too: its state and data sources are
   // nothing for the model.
-  const locked = current.filter((t) => t.type === "flowlet" || ("source" in t && !sources.has(t.source)));
+  const locked = current.filter((t) => t.type === "flowlet" || t.type === "links" || ("source" in t && !sources.has(t.source)));
   const answer = await aiJson(
     user,
     "dashboards",

@@ -41,6 +41,7 @@ A dashboard holds up to 48 tiles. Without a title of its own a tile is named aft
 | **My due tasks** | Your tasks from **My tasks** that are due today or overdue. |
 | **Recently changed** | The most recently changed pages and the number of unread notifications in the [inbox](/notifications#inbox). |
 | **Text** | Free text in Markdown – for headings, notes or links. |
+| **Page links** {since=0.17.0} | Up to twelve pages as compact buttons next to each other, with icon and title. This makes a dashboard the starting point for documents, databases and other dashboards. |
 | **Flowlet** {since=0.16.0} | A block of an installed [Flowlet](/flowlets#on-dashboards-in-databases-and-on-whiteboards), offered where one is made for dashboards. |
 
 ## Sources and settings
@@ -55,6 +56,7 @@ The settings of a tile offer only what you may read yourself: the databases and 
 | **Journal streak** | The **Journal**. A day counts once something is written or tracked in it. |
 | **Recently changed** | The **Number of pages** (1 to 20, six by default). The dashboard itself and pages you may not read are left out. |
 | **Text** | The **Text (Markdown)**. |
+| **Page links** {since=0.17.0} | The **pages** and, per link, an **own name**, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link. |
 
 ### Appearance of a metric {since=0.17.0}
 
@@ -65,7 +67,7 @@ To make important numbers stand out, a metric has the section **Appearance** in 
 - **Hide the line with the source**: leaves out the database, view and property below the value.
 - **Colour by value**: up to three rules such as **below** 0 in red or **at least** 1000 in green. The first rule that applies counts, otherwise the tile's colour.
 
-The number format comes from the property. On [displays](/displays) the tiles appear without icon and colour.
+The number format comes from the property. On [displays](/displays) the tiles appear without icon and colour, and page links are left out.
 
 **My due tasks** needs no source: it shows up to twelve of your own tasks due today or overdue, with a link to **All tasks**.
 

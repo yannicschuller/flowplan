@@ -14,7 +14,7 @@ const { htmlState } = await import("../lib/document-server");
 const { rollJournal } = await import("../lib/journal");
 const { tilesSchema, parseTiles, MAX_TILES } = await import("../lib/dashboard-schema");
 const { compactLook, tileColor } = await import("../lib/tile-look");
-const { dashboardData, dashboardSummary } = await import("../lib/dashboard");
+const { copyDashboard, dashboardData, dashboardSummary, dashboardTiles } = await import("../lib/dashboard");
 const { exportMarkdown } = await import("../lib/markdown-export");
 const { currentStreak } = await import("../components/journal-view");
 
@@ -87,6 +87,21 @@ test("a metric's look (#1809): checked, optional, the first rule that applies se
   // Nothing chosen: the tile is stored without a look.
   assert.equal(compactLook({ icon: "", hideSource: false, rules: [] }), undefined);
   assert.deepEqual(compactLook({ icon: "🎯", hideSource: false }), { icon: "🎯" });
+});
+
+test("page links (#1810): titles of readable pages only, renamed pages stay linked, copies point to copies", async () => {
+  const hub = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Start" })).id as string;
+  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Handbuch" })).id as string;
+  await act({ action: "dashboard.save", pageId: hub, tiles: [{ id: "l", type: "links", title: "Los", links: [{ page: doc }, { page: tickets, label: "Support" }, { page: secret }] }] });
+  await act({ action: "page.update", pageId: doc, patch: { title: "Handbuch 2" } });
+  const seen = async (who: Identity) => ((await dashboardData(who, await page(hub), "viewer")).data.l as { pages: { id: string; title: string }[] }).pages.map((p) => p.title);
+  assert.deepEqual(await seen(owner), ["Handbuch 2", "Tickets", "Geheime Gehälter"]);
+  assert.deepEqual(await seen(viewer), ["Handbuch 2", "Tickets"]);
+  assert.equal((await dashboardSummary(viewer, await page(hub)))[0].text, "- Handbuch 2\n- Support");
+  await copyDashboard(await dashboardTiles(hub), dashboard, new Map([[doc, tickets]]));
+  assert.equal((await dashboardTiles(dashboard) as { links?: { page: string }[] }[])[0].links![0].page, tickets);
+  await copyDashboard([], dashboard, new Map());
+  assert.throws(() => tilesSchema.parse([{ id: "l", type: "links", links: Array(13).fill({ page: doc }) }]));
 });
 
 test("a new dashboard page starts empty with the gauge icon", async () => {
