@@ -8,7 +8,8 @@ import { areaName, areaOf, cellName, columnName, LAST_COLUMN, LAST_ROW, movedAre
 import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, zip, type Parts } from "./package";
 import { borderName, BUILT_IN, colourOf, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
 import type { Book } from "./book";
-import { corner, type Rule } from "./own";
+import { listOf, listXml } from "./lists";
+import { corner, type List, type Rule } from "./own";
 import { areaList, areaNames, dxfXml, ruleOf, ruleXml } from "./rules";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
@@ -266,6 +267,28 @@ function conditional(frame: Frame, rules: Rule[], looks: Looks) {
   frame.parts.push(...out.map((raw) => ({ name: "conditionalFormatting", raw })));
 }
 
+// The dropdown lists of a sheet, all in one place; its other validations stay.
+function chosen(frame: Frame, lists: List[], all: boolean) {
+  const rest = (raw: string) => {
+    const { root, parts } = pieces(raw);
+    const kept = parts.filter((p) => !/(^|:)dataValidation$/.test(p.name) || (!(all && listOf(parse(p.raw))) && !/\ssqref="\s*"/.test(p.raw)));
+    return { root, kept: kept.map((p) => p.raw) };
+  };
+  const old = frame.parts.find((p) => p.name === "dataValidations"),
+    { root, kept } = old ? rest(old.raw) : { root: "<dataValidations>", kept: [] };
+  frame.parts = frame.parts.filter((p) => p !== old);
+  const own = [...kept, ...lists.map((list) => listXml(list, fileFormula))];
+  if (own.length) frame.parts.push({ name: "dataValidations", raw: `${root.replace(/\scount="\d*"/, "").replace(/>$/, ` count="${own.length}">`)}${own.join("")}</dataValidations>` });
+  const ends = frame.parts.find((p) => p.name === "extLst");
+  if (!ends || !all) return;
+  ends.raw = ends.raw.replace(/<ext\b[^>]*>\s*(<(\w+:)?dataValidations\b[\s\S]*?<\/\2dataValidations>)\s*<\/ext>/g, (ext, inner: string) => {
+    const { root, kept } = rest(inner);
+    if (!kept.length) return "";
+    return ext.replace(inner, () => `${root.replace(/\scount="\d*"/, ` count="${kept.length}"`)}${kept.join("")}${/<\/[^>]*>$/.exec(inner)![0]}`);
+  });
+  if (!/<ext\b/.test(ends.raw)) frame.parts = frame.parts.filter((p) => p !== ends);
+}
+
 type Frame = { path: string; root: string; parts: { name: string; raw: string }[]; rows: Record<number, string>; columns: Record<number, string>; relations: string };
 const renumber = (list: Record<number, string>, by: Structural, rows: boolean) => {
   if (by.k === "name" || (by.k === "ir" || by.k === "dr") !== rows) return list;
@@ -275,7 +298,9 @@ const renumber = (list: Record<number, string>, by: Structural, rows: boolean) =
   }));
 };
 
-export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<void> = async () => {}): Promise<Uint8Array[]> {
+// `readLists`: its dropdown lists were read, too (sessions from before that keep
+// what the file has).
+export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<void> = async () => {}, readLists = true): Promise<Uint8Array[]> {
   const m = book.model,
     parts: Parts = new Map(kept.parts);
   const text = (path: string) => read(parts, path),
@@ -363,6 +388,7 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
     for (let n = m.getConditionalFormattingList(i).length; n > 0; n--) m.deleteConditionalFormatting(i, 0);
     const frame = (frames[id] ??= { path: `${folder}worksheets/sheet${free++}.xml`, root: `<worksheet xmlns="${NS}">`, parts: [], rows: {}, columns: {}, relations: "" });
     conditional(frame, book.info.rules?.[id] ?? [], looks);
+    chosen(frame, book.info.lists?.[id] ?? [], readLists);
     const hiddenRows = new Set<number>(),
       hiddenColumns = new Set<number>();
     for (let c = 1; c <= columns; c++) if (m.getColumnWidth(i, c) === 0) hiddenColumns.add(c);

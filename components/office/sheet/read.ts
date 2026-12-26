@@ -9,6 +9,7 @@ import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, 
 import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Parts, type Tag } from "./package";
 import type { BookInfo } from "./book";
 import type { Rule } from "./own";
+import { listOf } from "./lists";
 import { addRules, areaList, ruleOf } from "./rules";
 
 // What a look has beyond the engine's: under a number in the font's family,
@@ -27,6 +28,7 @@ export type Kept = {
   names: { name: string; scope: string | null; raw: string; text: string }[];
 };
 export type Loss = "calculated" | "protected";
+// "dropdowns": only of sessions from before they were shown.
 export type Unseen = "charts" | "pictures" | "comments" | "pivots" | "dropdowns" | "sheets" | "tables";
 export type Read = { model: Model; info: BookInfo; kept: Kept; unseen: Unseen[]; losses: Loss[] };
 
@@ -184,7 +186,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
     return text;
   });
 
-  const info: BookInfo = { ids: [], dims: {}, trace: [], rules: {} };
+  const info: BookInfo = { ids: [], dims: {}, trace: [], rules: {}, lists: {} };
   const kept: Kept = { parts, sheets: {}, extras, rich, base, names: [] };
   const unseen = new Set<Unseen>(),
     losses = new Set<Loss>();
@@ -417,7 +419,8 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
       if (type === "table") unseen.add("tables");
       if (type === "drawing") for (const { type: inside } of relations(parts, [...ways.values()].find((w) => w.type === "drawing")!.target).values()) unseen.add(inside === "image" ? "pictures" : "charts");
     }
-    if (children(child(root, "dataValidations"), "dataValidation").some((t) => t.at.type === "list")) unseen.add("dropdowns");
+    const lists = [root, ...children(child(root, "extLst"), "ext")].flatMap((at) => children(child(at, "dataValidations"), "dataValidation")).flatMap((one) => listOf(one) ?? []);
+    if (lists.length) info.lists = { ...info.lists, [id]: lists };
     const state = tag.at.state;
     if (state === "hidden" || state === "veryHidden") after.push(() => attempt(() => model.hideSheet(i)));
   }

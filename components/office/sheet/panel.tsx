@@ -8,7 +8,7 @@ import { IconButton } from "../../ui-kit";
 import { areaName, areaOf, LAST_COLUMN, LAST_ROW, type Area } from "./ops";
 import type { SheetView } from "./view";
 
-export type Shown = "rules";
+export type Shown = "rules" | "list";
 
 export function Panel({ title, back, close, children, foot }: { title: string; back?: () => void; close: () => void; children: ReactNode; foot?: ReactNode }) {
   const t = useT(),
@@ -55,7 +55,11 @@ export function Field({ label, hint, wrong, children }: { label: string; hint?: 
   );
 }
 // After an attempt to save: to the first field that is not right.
-export const showWrong = (form: HTMLElement | null) => requestAnimationFrame(() => form?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+export const showWrong = (form: HTMLElement | null) =>
+  requestAnimationFrame(() => {
+    form?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    form?.querySelector("small[data-wrong]")?.scrollIntoView({ block: "nearest" });
+  });
 export function Tick({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
   return (
     <label className="sheet-tick">

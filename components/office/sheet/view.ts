@@ -6,6 +6,8 @@
 import type { BorderArea, CellStyle, Color, Model } from "@ironcalc/wasm";
 import { Session } from "./session";
 import { areaOf, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, shiftFormula, structural, type Area, type Op, type Structural } from "./ops";
+import { choices, matching } from "./lists";
+import { listAt, type List } from "./own";
 import { contrast } from "@/lib/workspace-theme";
 
 export type Selection = { s: string; r: number; c: number; a: Area };
@@ -166,6 +168,10 @@ export class SheetView {
     this.tell();
     return author;
   }
+  // Set by the component: something was typed that is not in the cell's list,
+  // and what opens that list.
+  offered: (list: List) => void = () => {};
+  openList: () => boolean = () => false;
   // Set by the component: whether somebody writes in a cell just now.
   writing: () => boolean = () => false;
 
@@ -428,6 +434,15 @@ export class SheetView {
     }
     if (this.book.index(s) < 0) return;
     if (text === this.typed(r, c) && s === this.sheet) return void this.tell();
+    const list = text && !text.startsWith("=") ? listAt(this.book.info, s, r, c) : null;
+    if (list && list.strict !== "none" && s === this.sheet) {
+      const from = choices(this, list, r, c),
+        right = from.length ? matching(this, from, text) : text;
+      if (right === null) {
+        this.offered(list);
+        if (list.strict === "stop") return void this.tell();
+      } else text = right;
+    }
     const ops: Op[] = [];
     const time = TIME.exec(text.trim());
     if (time) {

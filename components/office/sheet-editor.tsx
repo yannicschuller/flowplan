@@ -14,6 +14,7 @@ import type { OfficePeer } from "@/lib/office-channel";
 import { useLocale, useT } from "../i18n";
 import { MenuContent } from "../menu-sheet";
 import { safeCollisionPadding } from "../safe-area";
+import { showNotice } from "../ui";
 import type { OfficeEditorProps } from "./types";
 import { clear, freeze, frozen, hidden, hide, insert, remove, toggle } from "./sheet/actions";
 import { LANGUAGES } from "./sheet/book";
@@ -24,6 +25,8 @@ import { Overlay } from "./sheet/overlay";
 import type { Loss, Unseen } from "./sheet/read";
 import type { Shown } from "./sheet/panel";
 import { FindBar } from "./sheet/find-bar";
+import { ListArrow } from "./sheet/list-arrow";
+import { ListPanel } from "./sheet/list-panel";
 import { RulesPanel } from "./sheet/rules-panel";
 import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
@@ -130,6 +133,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   };
   const last = useRef<Clipping | null>(null);
   view.readOnly = readOnly;
+  view.offered = ({ strict, more }) => showNotice(more?.error || (strict === "stop" ? t("Diese Zelle nimmt nur Werte aus ihrer Liste.", "This cell only takes values from its list.") : t("Der Wert steht nicht in der Liste dieser Zelle.", "The value is not in the list of this cell.")));
   view.dark = dark;
 
   const grid = useMemo<Grid>(() => {
@@ -307,6 +311,8 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     else if (mod && !event.shiftKey && !event.altKey && key === "5") {
       mine();
       toggle(view, "strike");
+    } else if (event.altKey && !mod && event.key === "ArrowDown") {
+      if (view.openList()) mine();
     } else if (mod && event.shiftKey && key === "v") {
       mine();
       void pasteFromMenu(true);
@@ -454,12 +460,17 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
             <Suspense fallback={null}>{component}</Suspense>
           </div>
           <Overlay view={view} peers={peers} />
+          {!readOnly && (
+            <div className="ic-border-picker sheet-part">
+              <ListArrow view={view} grid={grid} />
+            </div>
+          )}
         </div>
         {shown && !readOnly && (
           <div className="ic-border-picker sheet-part">
-            <RulesPanel view={view} close={close} />
-        </div>
-      )}
+            {shown === "rules" ? <RulesPanel view={view} close={close} /> : <ListPanel view={view} close={close} />}
+          </div>
+        )}
       </div>
       <div className="ic-border-picker sheet-part">
         <Tabs view={view} grid={grid} readOnly={readOnly} />

@@ -6,7 +6,7 @@
 // Sheets go by an id of their own (`s`), never by position. Rows and columns
 // count from 1; an area is [first row, first column, last row, last column].
 import type { BorderArea, CellStyle } from "@ironcalc/wasm";
-import { shiftedRule, type RuleBody } from "./own";
+import { fitList, shiftedRule, type ListBody, type RuleBody } from "./own";
 
 export type Area = [number, number, number, number];
 export type ClipCell = { text: string; style: CellStyle; is_spill?: boolean };
@@ -41,6 +41,8 @@ export type Op =
   // A conditional format by its name (own.ts): made or changed, or gone.
   // `at`: its place among the sheet's; without it stays, or comes first.
   | { k: "rule"; s: string; id: string; rule: RuleBody | null; at?: number }
+  // What cells are chosen from (own.ts); null: anything goes.
+  | { k: "list"; s: string; a: Area; list: ListBody | null }
   | { k: "show"; s: string; on: boolean }
   | { k: "move"; s: string; to: number }
   | Rename
@@ -196,6 +198,7 @@ export function fit(op: Op, by: Structural, names: (s: string) => string): Op | 
     const rule = op.rule && shiftedRule(op.rule, own, by, op.s === by.s);
     return op.rule && !rule ? null : { ...op, rule };
   }
+  if (op.k === "list") return fitList(op, own, by);
   if (by.k === "name") {
     if (op.k === "in" || op.k === "array") return { ...op, t: fitText(op.t, own, by) };
     if (op.k === "cells") return { ...op, t: op.t.map((line) => line.map((t) => t && fitText(t, own, by))) };

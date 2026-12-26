@@ -6,12 +6,13 @@ import { readFileSync } from "node:fs";
 import init, { Model, type CfRuleInput } from "@ironcalc/wasm";
 import { openFile, writeFile, engine, type Workbook } from "@/components/office/sheet/file";
 import { bytesOf, read, unzip, zip } from "@/components/office/sheet/package";
-import { after, joined, restoring, without, type Own } from "@/components/office/sheet/own";
+import { after, joined, listAt, restoring, without, type Own } from "@/components/office/sheet/own";
 import { Session } from "@/components/office/sheet/session";
+import { choices, matching, typedList, typedValues } from "@/components/office/sheet/lists";
 import { heading, region, sort, sorting } from "@/components/office/sheet/sort";
 import { nextHit, replaceAll, search, type Search } from "@/components/office/sheet/find";
 import { SheetView } from "@/components/office/sheet/view";
-import { fit, spare, type Area, type Op, type Shift } from "@/components/office/sheet/ops";
+import { fit, relativeFormula, spare, type Area, type Op, type Shift } from "@/components/office/sheet/ops";
 
 await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
 const EMPTY = { past: [], behind: {} };
@@ -58,7 +59,12 @@ const all = (s: Session) => {
   });
   m.setLanguage(speaks);
   m.setLocale(speaks);
-  return [...out, JSON.stringify(s.live.info.rules)].join("\n");
+  // Which list each cell has, seen from it.
+  const lists = s.live.sheets().flatMap(({ id }) => Array.from({ length: 24 * 8 }, (_, n) => [1 + (n >> 3), 1 + (n & 7)]).flatMap(([r, c]) => {
+    const list = listAt(s.live.info, id, r, c);
+    return list ? [`${r}:${c} ${relativeFormula(list.formula, r - Math.min(...list.areas.map((a) => a[0])), c - Math.min(...list.areas.map((a) => a[1])))} ${list.strict} ${JSON.stringify(list.more)}`] : [];
+  }));
+  return [...out, ...lists, JSON.stringify(s.live.info.rules)].join("\n");
 };
 const RED = { fill: { color: "#FFC7CE" }, font: { b: true, color: "#9C0006" } };
 const above = (n: string, areas: Area[]) => ({ areas, rule: { type: "CellIs", operator: "GreaterThan", formula: n, formula2: null, format: RED, stop_if_true: false } as CfRuleInput });
@@ -362,6 +368,96 @@ test("search and replace: values, formulas, whole cells, all sheets, one step ba
   assert.equal(s.live.model.getFormattedCellValue(0, 1, 3), "Hof1");
 });
 
+// ---- Dropdown lists ----
+
+test("dropdown lists: values, what is typed, and cells that move", () => {
+  const { net, s, view, select } = sheetOf([
+    ["Art", "", "Birne", "", ""],
+    ["", "", "Apfel", "", ""],
+    ["", "", "1,5", "", ""],
+    ["", "", "Birne", "", ""],
+  ]);
+  const b = net.join("b");
+  const list = (a: Area, formula: string, strict: "stop" | "warning" = "stop") => view.run([{ k: "list", s: "s1", a, list: { formula, strict } }]);
+  assert.deepEqual(typedValues(typedList(['a "b"', "c"])), ['a "b"', "c"]);
+  list([1, 1, 3, 1], "$C$1:$C$4");
+  const from = choices(view, listAt(s.live.info, "s1", 2, 1)!, 2, 1);
+  assert.deepEqual(from.map((one) => one.shown), ["Birne", "Apfel", "1,5"]);
+  assert.equal(matching(view, from, " apfel"), "Apfel");
+  assert.equal(matching(view, from, "1,50"), "1,5");
+  assert.equal(matching(view, from, "Kiwi"), null);
+  // Calculated, and from the cell's own place.
+  list([1, 2, 4, 2], 'INDIRECT("C2:C4")');
+  assert.deepEqual(choices(view, listAt(s.live.info, "s1", 1, 2)!, 1, 2).map((one) => one.shown), ["Apfel", "1,5", "Birne"]);
+  list([1, 4, 4, 4], "C1:C2");
+  assert.deepEqual(choices(view, listAt(s.live.info, "s1", 2, 4)!, 2, 4).map((one) => one.shown), ["Apfel", "1,5"]);
+  // Typing: refused, written as in the list, or only told.
+  let told = 0;
+  view.offered = () => told++;
+  select([2, 1, 2, 1]);
+  view.model.setUserInput(0, 2, 1, "Kiwi");
+  assert.equal(s.live.model.getCellContent(0, 2, 1), "");
+  view.model.setUserInput(0, 2, 1, "birne");
+  assert.equal(s.live.model.getCellContent(0, 2, 1), "Birne");
+  list([3, 1, 3, 1], '"ja,nein"', "warning");
+  view.model.setUserInput(0, 3, 1, "vielleicht");
+  assert.deepEqual([s.live.model.getCellContent(0, 3, 1), told], ["vielleicht", 2]);
+  // Rows of others, and a rename.
+  net.all();
+  const before = all(s);
+  b.change([shift("ir", 1, 2), { k: "name", s: "s1", from: "Sheet1", to: "Neu" }]);
+  net.all();
+  assert.deepEqual(s.live.info.lists!.s1.map((one) => [one.areas, one.formula]), [
+    [[[3, 1, 4, 1]], "$C$3:$C$6"],
+    [[[3, 2, 6, 2]], 'INDIRECT("C2:C4")'],
+    [[[3, 4, 6, 4]], "C3:C4"],
+    [[[5, 1, 5, 1]], '"ja,nein"'],
+  ]);
+  assert.equal(all(s), all(b));
+  b.undo();
+  net.all();
+  assert.equal(all(s), before);
+  // Copied cells bring theirs, cleared contents keep them.
+  s.change([{ k: "paste", s: "s1", a: [3, 5, 3, 5], from: "s1", fa: [3, 1, 3, 1], cells: [], cut: false, l: "de" }]);
+  assert.equal(listAt(s.live.info, "s1", 3, 5)!.formula, '"ja,nein"');
+  s.undo();
+  assert.equal(listAt(s.live.info, "s1", 3, 5), null);
+  net.all();
+  // One somebody else has given the cells since stays.
+  view.run([{ k: "list", s: "s1", a: [1, 5, 4, 5], list: { formula: '"mein"', strict: "stop" } }]);
+  net.all();
+  b.change([{ k: "list", s: "s1", a: [2, 5, 2, 5], list: { formula: '"dein"', strict: "stop" } }]);
+  net.all();
+  s.undo();
+  net.all();
+  assert.deepEqual([1, 2, 3].map((r) => listAt(b.live.info, "s1", r, 5)?.formula), [undefined, '"dein"', undefined]);
+  assert.equal(all(s), all(b));
+});
+
+test("dropdown lists of a file: both kinds are read and written, other checks stay", async () => {
+  const sheet = `<dataValidations count="3"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Halt" error="Nur aus der Liste" sqref="A1:A3 A5"><formula1>"ja,nein &amp; ""so"""</formula1></dataValidation><dataValidation type="whole" operator="greaterThan" sqref="B1:B6"><formula1>5</formula1></dataValidation><dataValidation type="list" errorStyle="warning" showErrorMessage="1" sqref="C1"><formula1>$B$1:$B$3</formula1></dataValidation></dataValidations><extLst><ext uri="{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}" ${X14}><x14:dataValidations count="1"><x14:dataValidation type="list" allowBlank="1" showErrorMessage="1"><x14:formula1><xm:f>Listen!$A$1:$A$2</xm:f></x14:formula1><xm:sqref>D1:D6</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>`;
+  const opened = await openFile(await file(sheet, '<row r="1"><c r="A1"><v>7</v></c></row><row r="2"><c r="A2"><v>8</v></c></row>'));
+  assert.deepEqual(opened.unseen, []);
+  assert.deepEqual(opened.info.lists!.s1.map((one) => [one.formula, one.strict, one.areas.length]), [
+    ['"ja,nein & ""so"""', "stop", 2],
+    ["$B$1:$B$3", "warning", 1],
+    ["Listen!$A$1:$A$2", "stop", 1],
+  ]);
+  const { bytes, parts } = await changed(opened, (s) => {
+    s.change([{ k: "dr", s: "s1", at: 1, n: 1, name: "Kosten" }]);
+    s.change([{ k: "list", s: "s1", a: [1, 6, 4, 6], list: { formula: '"neu"', strict: "none" } }]);
+  });
+  const xml = read(parts, "xl/worksheets/sheet1.xml");
+  assert.match(xml, /<dataValidations count="4">/);
+  assert.match(xml, /<dataValidation type="whole" operator="greaterThan" sqref="B1:B5">/);
+  assert.match(xml, /errorTitle="Halt" error="Nur aus der Liste" showErrorMessage="1" sqref="A1:A2 A4"/);
+  assert.match(xml, /sqref="D1:D5"><formula1>Listen!\$A\$1:\$A\$2<\/formula1>/);
+  assert.doesNotMatch(xml, /x14:dataValidation|extLst|sqref=""/);
+  if (process.env.OUT) (await import("node:fs")).writeFileSync(`${process.env.OUT}/lists.xlsx`, bytes);
+  const again = await openFile(bytes);
+  assert.deepEqual(again.info.lists!.s1.map((one) => one.strict), ["stop", "stop", "none"]);
+});
+
 // ---- All at once ----
 
 const random = (seed: number) => () => {
@@ -379,8 +475,9 @@ test("three people with rules and sorting end with the same workbook, and undo e
       return [r, c, r + n(4) - 1, c + n(3) - 1];
     };
     const one = (s: Session): Op => {
-      const i = n(10),
+      const i = n(12),
         name = s.live.name("s1");
+      if (i > 10) return { k: "list", s: "s1", a: area(), list: rand() < 0.2 ? null : { formula: rand() < 0.5 ? '"x,y"' : `$A$${n(9)}:$A$12`, strict: "stop" } };
       if (i <= 2) return type(n(12), n(5), String(n(99)));
       if (i === 3) return { ...(shift(rand() < 0.5 ? "ir" : "dr", n(9), n(2)) as Shift), name };
       if (i === 4) return { ...(shift(rand() < 0.5 ? "ic" : "dc", n(4)) as Shift), name };
@@ -422,7 +519,7 @@ test("three people with rules and sorting end with the same workbook, and undo e
     for (let i = 0; i < 12; i++) {
       const r = n(6),
         order = Array.from({ length: 5 }, (_, y) => y).sort(() => rand() - 0.5);
-      s.change([[{ k: "sort", s: "s1", a: [r, 1, r + 4, 5], order } as Op, type(n(12), 1, "7"), shift(rand() < 0.5 ? "dr" : "ir", n(9)), { k: "rule", s: "s1", id: `r${n(3)}`, rule: above("3", [[r, 1, r + 3, 2]]) } as Op][n(4) - 1]]);
+      s.change([[{ k: "sort", s: "s1", a: [r, 1, r + 4, 5], order } as Op, type(n(12), 1, "7"), shift(rand() < 0.5 ? "dr" : "ir", n(9)), { k: "rule", s: "s1", id: `r${n(3)}`, rule: above("3", [[r, 1, r + 3, 2]]) } as Op, { k: "list", s: "s1", a: [r, 2, r + 2, n(4) + 1], list: { formula: rand() < 0.5 ? '"x,y"' : `A${n(5)}:A9`, strict: "stop" } } as Op, { k: "fill", s: "s1", a: [r, 1, r, 4], to: r + 4, by: "rows" } as Op, { k: "paste", s: "s1", a: [r, 6, r + 1, 7], from: "s1", fa: [n(9), 2, 0, 3], cells: [], cut: rand() < 0.4, l: "en" } as Op].map((op) => (op.k === "paste" ? { ...op, fa: [op.fa[0], 2, op.fa[0] + 1, 3] as Area } : op))[n(7) - 1]]);
     }
     while (s.canUndo) s.undo();
     assert.equal(all(s), before, `seed ${seed}`);

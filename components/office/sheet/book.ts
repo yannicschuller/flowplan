@@ -144,6 +144,7 @@ export class Book {
       }
       if (next !== this.info) {
         this.info.rules = next.rules;
+        this.info.lists = next.lists;
         this.ruled(op, rules);
       }
       this.grow(op);
@@ -485,7 +486,7 @@ export class Book {
   }
   private before(op: Op): Undo["parts"] | null {
     const cells = this.cellsBefore(op);
-    if (!cells || (op.k !== "rule" && op.k !== "paste" && op.k !== "fill")) return cells;
+    if (!cells || (op.k !== "rule" && op.k !== "list" && op.k !== "paste" && op.k !== "fill")) return cells;
     const own = restoring(op.s, this.info, after(this.info, op, this.name));
     return own.length ? [...cells, own] : cells;
   }
@@ -579,6 +580,7 @@ export class Book {
         return [[{ ...op, v: old ? m.resolveColor(old) : "" }]];
       }
       case "rule":
+      case "list":
         return [];
       case "show":
         return [[{ ...op, on: !op.on }]];

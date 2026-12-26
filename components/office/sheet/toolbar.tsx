@@ -19,6 +19,7 @@ import {
   PaintBucket,
   Percent,
   Rows,
+  ListChecks,
   MagnifyingGlass,
   Sigma,
   SortAscending,
@@ -83,9 +84,9 @@ export function menuHost() {
   host.className = "ic-border-picker sheet-menus";
   return document.body.appendChild(host);
 }
-export function Menu({ label, trigger, children, className = "", grid, align: side = "start" }: { label: string; trigger: ReactNode; children: ReactNode; className?: string; grid: Grid; align?: "start" | "end" }) {
+export function Menu({ label, trigger, children, className = "", grid, align: side = "start", open, onOpen, title }: { label: string; title?: string; trigger: ReactNode; children: ReactNode; className?: string; grid: Grid; align?: "start" | "end"; open?: boolean; onOpen?: (open: boolean) => void }) {
   return (
-    <Dropdown.Root modal={false}>
+    <Dropdown.Root modal={false} open={open} onOpenChange={onOpen}>
       <Dropdown.Trigger asChild onPointerDown={grid.settle}>
         {trigger}
       </Dropdown.Trigger>
@@ -96,6 +97,7 @@ export function Menu({ label, trigger, children, className = "", grid, align: si
           sideOffset={6}
           collisionPadding={safeCollisionPadding()}
           aria-label={label}
+          sheetTitle={title}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             grid.focus();
@@ -430,6 +432,9 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
         <Line />
         <Item icon={<PaintBrush />} onSelect={() => show("rules")}>
           {t("Bedingte Formatierung …", "Conditional formatting …")}
+        </Item>
+        <Item icon={<ListChecks />} onSelect={() => show("list")}>
+          {t("Auswahlliste …", "Dropdown list …")}
         </Item>
       </Menu>
       {tool(t("Formatierung entfernen", "Clear formatting"), <Eraser />, () => clear(view, "formatting"))}
