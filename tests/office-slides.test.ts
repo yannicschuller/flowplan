@@ -99,7 +99,7 @@ test("XML and ZIP come out as they went in", async () => {
   const xml = `<?xml version="1.0"?>\n<!-- a > b --><a:x b="1 &gt; &#x41;" c='>"'>t &amp; <a:y/><![CDATA[<z>]]></a:x>`;
   const { head, root } = parseXml(xml);
   assert.equal(head + writeXml(root), xml.replace(`'>"'`, '">&quot;"'));
-  for (const bad of ["<a><b></a>", "<a", "<a>", "no"]) assert.throws(() => parseXml(bad), undefined, bad);
+  for (const bad of ["<a><b></a>", "<a", "<a>", "no"]) assert.throws(() => parseXml(bad), /XML/, bad);
   const file = await realFile(),
     zip = Zip.read(file),
     again = Zip.read(await (await zip.write()).arrayBuffer());

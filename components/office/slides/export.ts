@@ -163,6 +163,9 @@ function textProps(node: XNode, el: ShapeEl, was: Partial<ShapeEl>, ctx: Ctx) {
   if (el.anchor !== was.anchor) setAttr(pr, "anchor", el.anchor);
   if (!same(el.ins, was.ins)) ["lIns", "tIns", "rIns", "bIns"].forEach((key, i) => setAttr(pr, key, el.ins && Math.round(el.ins[i] * ctx.emu)));
   if (el.nowrap !== was.nowrap) setAttr(pr, "wrap", el.nowrap ? "none" : "square");
+  // How much smaller the text is shown to fit; PowerPoint reckons anew when
+  // it is edited there.
+  if (el.scale !== was.scale) put(pr, make("a:normAutofit", { fontScale: el.scale && Math.round(el.scale * 100000) }), ["a:prstTxWarp", "a:normAutofit", "a:scene3d", "a:sp3d", "a:flatTx", "a:extLst"], ["a:noAutofit", "a:normAutofit", "a:spAutoFit"]);
 }
 const geometryXml = (el: { prst: string; adj?: Record<string, number> }) => make("a:prstGeom", { prst: el.prst }, make("a:avLst", {}, ...Object.entries(el.adj ?? {}).map(([name, val]) => make("a:gd", { name, fmla: `val ${Math.round(val)}` }))));
 
@@ -228,7 +231,7 @@ function change(raw: XNode, el: El, was: El, ctx: Ctx): XNode {
       if (differs("fill")) put(pr, fillXml(el.fill), SP, FILLS);
       if (differs("line")) put(pr, lineXml(el.line, emu, find(pr, "a:ln")), SP);
     }
-    if (differs("paras", "anchor", "ins", "nowrap")) textProps(node, el, was, ctx);
+    if (differs("paras", "anchor", "ins", "nowrap", "scale")) textProps(node, el, was, ctx);
   }
   if (el.kind === "line" && differs("line", "head", "tail")) {
     const pr = find(node, "p:spPr");
