@@ -6094,13 +6094,17 @@ export type CommandIssueSyncDisconnectResult = {
   ok: true;
 };
 
-/** Sync a database with the issues of a repository. Workspace owners and administrators with edit rights on the database. The sync acts as the person who set up the connection. `config` maps properties: `title`, `body` (a text property or `@document`), `status` ({ field, map: [{ value, state: open|closed, label }] }), `labels` (multi-select), `assignee` (person), `milestone` (date ↔ milestone due date), `number` and `url` (read-only), `direction` (both, pull, push), `comments` ({ pull, push }), `importExisting`. Statuses without an entry in `status.map` get the suggested one (done, closed or cancelled close the issue, the others keep it open). A repository already synced with another database answers 409; the answer names that database (`database: { id, title }`) only when the caller may open it. */
+/** Sync a database with the issues of one or more repositories. Workspace owners and administrators with edit rights on the database. The sync acts as the person who set up the connection. `config` maps properties: `title`, `body` (a text property or `@document`), `status` ({ field, map: [{ value, state: open|closed, label }] }), `labels` (multi-select), `assignee` (person), `milestone` (date ↔ milestone due date), `number` and `url` (read-only), `repository` (a select with the repositories; since 0.17.0), `direction` (both, pull, push), `comments` ({ pull, push }), `importExisting`. Statuses without an entry in `status.map` get the suggested one (done, closed or cancelled close the issue, the others keep it open). A repository already synced with another database answers 409; the answer names that database (`database: { id, title }`) only when the caller may open it, and with several repositories which one it is (`repo`).
+
+Since 0.17.0 `repos` syncs up to 20 repositories of the same connection with one mapping. With more than one, `config.repository` is required: it says where a record belongs, the sync fills it, and a new record becomes an issue only once one of the repositories is chosen there. `repos` replaces the list: repositories left out lose their links (records stay), the others keep theirs and their progress. With `repo` alone the database syncs with that one; if it already is one of several, the list stays. */
 export type CommandIssueSyncMap = {
   action: "issueSync.map";
   pageId: string;
   connectionId: string;
-  /** Default: the repository of the connection */
+  /** A single repository. Default: the repository of the connection */
   repo?: string;
+  /** All repositories of the database, instead of `repo` */
+  repos?: string[];
   config: {
     [key: string]: unknown;
   };
@@ -10109,12 +10113,12 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/inbound-mail/${encodeURIComponent(token)}`, { json: body }, options);
   }
 
-  /** GitHub/GitLab/Forgejo issue sync: connections, a database's mapping or a record's issue — `workspace` lists the connections (owners and administrators); `page` the mapping and status of a database; `page` with `row` the linked issue or null. (GET /api/issue-sync) */
+  /** GitHub/GitLab/Forgejo issue sync: connections, a database's mapping or a record's issue — `workspace` lists the connections (owners and administrators); `page` the mapping and status of a database (`map.repos` all of its repositories, `map.repo` the first; `map.state.repos` the last pull and error of each); `page` with `row` the linked issue or null. (GET /api/issue-sync) */
   async issueSync(query?: { workspace?: string; page?: string; row?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/issue-sync`, { query }, options);
   }
 
-  /** Test a GitHub/GitLab/Forgejo connection or sync a database now — `{ op: "test", workspaceId, provider, baseUrl, repo, token | id }` makes one API call with the token; `{ op: "run", pageId }` pulls and pushes now; `{ op: "labels", pageId, connectionId, repo? }` lists the repository's labels; `{ op: "createFields", pageId, connectionId?, repo?, fields: [title|body|status|labels|assignee|milestone|number|url], names?, states?: { open, closed } }` creates a property of the fitting type for each field (a status select with open and closed, a multi-select with the repository's labels, several people for assignees) through the same checks as `database.update`, maps them when the database is already mapped and returns `{ fields, status }`. Rate limits of the provider (403/429) pause the connection until `Retry-After`. (POST /api/issue-sync) */
+  /** Test a GitHub/GitLab/Forgejo connection or sync a database now — `{ op: "test", workspaceId, provider, baseUrl, repo, token | id }` makes one API call with the token; `{ op: "run", pageId }` pulls and pushes now; `{ op: "labels", pageId, connectionId, repo? | repos? }` lists the labels of the repositories; `{ op: "createFields", pageId, connectionId?, repo? | repos?, fields: [title|body|status|labels|assignee|milestone|number|url|repository], names?, states?: { open, closed } }` creates a property of the fitting type for each field (a status select with open and closed, a multi-select with the repository's labels, several people for assignees, a select with the repositories) through the same checks as `database.update`, maps them when the database is already mapped and returns `{ fields, status }`. Rate limits of the provider (403/429) pause the connection until `Retry-After`. (POST /api/issue-sync) */
   async issueSyncAction(body: {
     op: "test" | "run" | "labels" | "createFields";
     pageId?: string;

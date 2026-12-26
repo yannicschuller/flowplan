@@ -508,8 +508,9 @@ async function studyDeck(ctx: SceneContext, title: string, settings: Record<stri
 // The issue sync example (#1184): one connection to acme/web (no request
 // leaves the server until a sync runs) and one database mapped to it. A
 // repository feeds one database only, so every variant reuses the first.
-async function issueSyncExample(ctx: SceneContext): Promise<string> {
-  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string }[] }[] };
+// With several repositories (#1839) the "Repository" property is mapped.
+async function issueSyncExample(ctx: SceneContext, title = "Bug tracker", repos = ["acme/web"]): Promise<string> {
+  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string; repo: string }[] }[] };
   const overview = async () => (await (await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)).json()) as Overview;
   const find = async () => (await overview()).connections?.find((c) => c.provider === "github" && c.repo === "acme/web");
   let connection = await find();
@@ -518,8 +519,10 @@ async function issueSyncExample(ctx: SceneContext): Promise<string> {
     connection = await find();
   }
   if (!connection) throw new Error("issue sync: no connection");
-  if (connection.databases[0]) return connection.databases[0].pageId;
-  const db = await ctx.fixture({ kind: "database", title: "Bug tracker" });
+  const mapped = (from: Awaited<ReturnType<typeof find>>) => from?.databases.find((d) => d.repo === repos[0])?.pageId;
+  const known = mapped(connection);
+  if (known) return known;
+  const db = await ctx.fixture({ kind: "database", title });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
     action: "database.update",
@@ -529,15 +532,16 @@ async function issueSyncExample(ctx: SceneContext): Promise<string> {
       { id: "title", name: "Title", type: "text" },
       { id: "status", name: "Status", type: "select", options: ["Open", "In progress", "In review", "Done", "Closed"] },
       { id: "notes", name: "Notes", type: "text" },
+      ...(repos.length > 1 ? [{ id: "repository", name: "Repository", type: "select", options: repos }] : []),
     ],
     views: database.views,
   });
-  const config = { title: "title", body: "notes", status: { field: "status", map: [] }, comments: { pull: true, push: false } };
+  const config = { title: "title", body: "notes", status: { field: "status", map: [] }, repository: repos.length > 1 ? "repository" : "", comments: { pull: true, push: false } };
   try {
-    await ctx.command({ action: "issueSync.map", pageId: db, connectionId: connection.id, repo: "acme/web", config });
+    await ctx.command({ action: "issueSync.map", pageId: db, connectionId: connection.id, repos, config });
   } catch {
     // Another variant mapped the repository first: use its database.
-    const other = (await find())?.databases[0]?.pageId;
+    const other = mapped(await find());
     if (other) return other;
     throw new Error("issue sync: mapping failed");
   }
@@ -6027,8 +6031,8 @@ const databaseScenes: Scene[] = [
   },
   // A database's issue sync (#1184), opened by its address
   // ("&issueSync=1"): connected to a GitHub repository, a status whose
-  // open/closed is suggested, and five issue fields without a property
-  // ("Eigenschaft erstellen", "Alle fehlenden erstellen (5)").
+  // open/closed is suggested, and six issue fields without a property
+  // ("Eigenschaft erstellen", "Alle fehlenden erstellen (6)").
   {
     id: "database-issue-sync",
     group: "Databases",
@@ -6038,7 +6042,22 @@ const databaseScenes: Scene[] = [
       const db = await issueSyncExample(ctx);
       await ctx.open(`#page=${db}&issueSync=1`);
       await page.getByRole("dialog").last().waitFor();
-      await page.getByRole("dialog").last().getByText("Create all missing (5)").waitFor();
+      await page.getByRole("dialog").last().getByText("Create all missing (6)").waitFor();
+    },
+  },
+  // Three repositories in one database (#1839): the list with its remove
+  // buttons and "Add repository".
+  {
+    id: "database-issue-sync-repositories",
+    group: "Databases",
+    title: "Issue sync with several repositories",
+    covers: ["components/issue-sync-database.tsx", "lib/issue-sync-mapping.ts"],
+    steps: async (page, ctx) => {
+      const db = await issueSyncExample(ctx, "All issues", ["acme/api", "acme/app", "acme/docs"]);
+      await ctx.open(`#page=${db}&issueSync=1`);
+      const dialog = page.getByRole("dialog").last();
+      await dialog.getByText("GitHub · 3 repositories").waitFor();
+      await dialog.getByRole("button", { name: "Add repository" }).waitFor();
     },
   },
   // A calendar of a phone brought in by the app (lib/device-calendars.ts):

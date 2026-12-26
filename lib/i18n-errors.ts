@@ -2280,6 +2280,8 @@ const exact: Record<string, string> = {
   "Für einen anderen Server bitte das Token erneut eingeben.": "For another server, please enter the token again.",
   "Bitte ein Zugangstoken eingeben.": "Please enter an access token.",
   "Höchstens 20 Verbindungen je Arbeitsbereich.": "At most 20 connections per workspace.",
+  "Höchstens 20 Repositorys je Datenbank.": "At most 20 repositories per database.",
+  "Bei mehreren Repositorys bitte die Eigenschaft „Repository“ zuordnen.": "With several repositories, please map the “Repository” property.",
   "Die Zuordnung passt nicht zu den Eigenschaften der Datenbank.": "The mapping does not fit the database's properties.",
   "Jede Eigenschaft nur einmal zuordnen.": "Map each property only once.",
   "Dieses Repository ist schon mit einer anderen Datenbank verbunden.": "This repository is already connected to another database.",

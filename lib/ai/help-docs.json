@@ -8801,7 +8801,7 @@
     "– Optional Personen: je Zeile login = e-mail eines Mitglieds. Darüber werden Zuständige (Assignees) zugeordnet.",
     "– Für sofortige Übernahme die angezeigte Webhook-Adresse mit dem Secret im Repository eintragen – bei GitHub mit Content type JSON und den Ereignissen Issues und Issue comments, bei GitLab als Secret token mit Issues events und Comments, bei Forgejo/Gitea unter Einstellungen → Webhooks → Webhook hinzufügen → Forgejo (bzw. Gitea) mit POST, Content type application/json, dem Secret und den eigenen Ereignissen Issues und Issue-Kommentare. Ohne Webhook gleicht Flowplan alle 10 Minuten ab.",
     "Die Synchronisierung handelt als die Person, die die Verbindung eingerichtet hat: Sie braucht Bearbeitungsrechte an der Datenbank, und Einträge, die sie nicht lesen darf, werden übersprungen. Ist sie nicht mehr Eigentümer des Arbeitsbereichs, pausiert die Verbindung, bis jemand das Token neu speichert.",
-    "Datenbank zuordnen: … → Issues synchronisieren in der Datenbank. Der Dialog ist wie die Einstellungen in Karten gegliedert: Verbindung (Verbindung und Repository), Zuordnung, Synchronisierung (Richtung beide, nur Issues → Datenbank oder nur Datenbank → Issues, Kommentare) und, sobald verbunden, Status. {since=0.15.0}",
+    "Datenbank zuordnen: … → Issues synchronisieren in der Datenbank. Der Dialog ist wie die Einstellungen in Karten gegliedert: Verbindung (Verbindung und Repositorys), Zuordnung, Synchronisierung (Richtung beide, nur Issues → Datenbank oder nur Datenbank → Issues, Kommentare) und, sobald verbunden, Status. {since=0.15.0}",
     "Unter Zuordnung ordnest du Eigenschaften zu:",
     "Issue Eigenschaft",
     "Titel Titel",
@@ -8811,6 +8811,7 @@
     "Assignee eine Person (über die Personen-Liste der Verbindung)",
     "Fälligkeit des Meilensteins ein Datum (gesetzt wird ein vorhandener Meilenstein mit diesem Datum)",
     "Nummer und Adresse Zahl/Text bzw. URL – nur lesen",
+    "Repository eine Auswahl mit den Repositorys, nötig ab zwei",
     "Fehlende Eigenschaften erstellen: Hat ein Teil des Issues noch keine passende Eigenschaft, legt Eigenschaft erstellen sie mit dem richtigen Typ an und ordnet sie gleich zu; Alle fehlenden erstellen macht das für alle auf einmal. Es entstehen Text für Titel und Beschreibung, eine Auswahl Offen/Geschlossen (dazu die Status-Labels des Repositorys wie in progress oder wontfix), eine Mehrfachauswahl mit den übrigen Labels des Repositorys, eine Person mit Mehrere Personen für die Zuständigen, ein Datum für den Meilenstein, eine Zahl für die Nummer und eine URL für die Adresse. Dafür brauchst du das Recht, die Eigenschaften der Datenbank zu ändern. {since=0.15.0}",
     "offen/geschlossen vorausgefüllt: Status, die unter Statusregeln und Erledigt als erledigt gelten oder Erledigt, Geschlossen oder Abgebrochen heißen (auch Done, Closed, Cancelled), schließen das Issue; alle anderen lassen es offen. Weitere Status mit demselben Zustand bekommen das passende Label des Repositorys, wenn es eines gibt (z. B. In Arbeit → in progress, In Review → review). Du kannst alles ändern; einmal gespeicherte Einträge bleiben, wie sie sind. {since=0.15.0}",
     "Dazu kommen zwei Schalter für Kommentare: Issue-Kommentare erscheinen als Kommentare am Eintrag (mit Name und Link), und Kommentare am Eintrag gehen als Issue-Kommentare hinaus. Auch bestehende Issues übernehmen holt beim ersten Lauf alle vorhandenen Issues; sonst nur, was sich nach dem Speichern ändert. Neue Einträge werden zu Issues, sobald die Zuordnung gespeichert ist – ältere Einträge bleiben, wie sie sind.",
@@ -8818,6 +8819,22 @@
     "Status: Der Dialog zeigt den letzten Abruf und die letzte Übertragung, Konflikte, übersprungene Einträge und Fehler; Jetzt synchronisieren startet einen Lauf sofort. Meldet der Anbieter ein Ratenlimit, wartet Flowplan die angegebene Zeit ab. Ein Repository lässt sich nur mit einer Datenbank verbinden. Trennen beendet den Abgleich; Einträge und Issues bleiben.",
     "Schon verbunden: Ist das Repository schon mit einer anderen Datenbank verbunden, nennt der Dialog sie und verlinkt sie samt ihrer Synchronisierung, wenn du sie öffnen darfst. Sonst heißt es nur, dass es schon mit einer anderen Datenbank verbunden ist – Name und Ort einer Datenbank ohne Zugriff verrät Flowplan nicht. {since=0.15.0}",
     "Pull Requests übernimmt der Abgleich nicht. Eigene Server (GitHub Enterprise, selbst betriebenes GitLab, eigenes Forgejo oder Gitea) gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei."
+   ]
+  },
+  {
+   "slug": "git-and-issues",
+   "page": "Git und Issues",
+   "heading": "Mehrere Repositorys in einer Datenbank",
+   "anchor": "mehrere-repositorys-in-einer-datenbank",
+   "paragraphs": [
+    "Eine Datenbank kann die Issues mehrerer Repositorys zusammenführen. Im Dialog fügst du sie unter Verbindung → Repository hinzufügen einzeln hinzu, höchstens 20. Alle laufen über dieselbe Verbindung; ihr Token braucht Zugriff auf jedes davon.",
+    "– Eine Zuordnung für alle: Status, Labels und die übrigen Eigenschaften ordnest du einmal zu. Zur Auswahl stehen die Labels aller Repositorys.",
+    "– Eigenschaft „Repository“: Diese Auswahl sagt, wohin ein Eintrag gehört, und ist ab zwei Repositorys Pflicht. Eigenschaft erstellen legt sie mit den Repositorys als Optionen an; kommt später eines dazu, ergänzt Flowplan die Option. Bei Einträgen mit Issue füllt sie der Abgleich.",
+    "– Neue Einträge werden erst zu einem Issue, wenn du dort eines der Repositorys gewählt hast. Bis dahin bleiben sie nur in Flowplan.",
+    "– Kein Umzug: Ein Issue bleibt in seinem Repository. Änderst du die Eigenschaft bei einem verknüpften Eintrag, stellt sie der nächste Abgleich zurück.",
+    "– Hinzufügen und entfernen: Ein neues Repository holt nur seine eigenen Issues. Entfernst du eines, enden nur dessen Verknüpfungen; die Einträge bleiben, die anderen Repositorys laufen weiter.",
+    "– Fehler eines Repositorys (etwa ohne Zugriff) halten die anderen nicht auf. Unter Status siehst du, welches betroffen ist. Ein Ratenlimit gilt für die ganze Verbindung.",
+    "Den Webhook trägst du in jedem Repository ein, immer mit derselben Adresse und demselben Secret."
    ]
   },
   {
@@ -31278,7 +31295,7 @@
     "– Optional People: one login = e-mail of a member per line. Assignees are matched through it.",
     "– For immediate updates, add the shown webhook address with the secret in the repository – on GitHub with content type JSON and the events Issues and Issue comments, on GitLab as Secret token with Issues events and Comments, on Forgejo/Gitea under Settings → Webhooks → Add webhook → Forgejo (or Gitea) with POST, content type application/json, the secret and the custom events Issues and Issue comments. Without a webhook, Flowplan syncs every 10 minutes.",
     "The sync acts as the person who set up the connection: they need edit rights on the database, and records they may not read are skipped. If they are no longer an owner of the workspace, the connection pauses until someone saves the token again.",
-    "Mapping a database: … → Sync issues in the database. Like the settings, the dialog is split into cards: Connection (connection and repository), Mapping, Sync (direction both ways, only issues → database or only database → issues, comments) and, once connected, Status. {since=0.15.0}",
+    "Mapping a database: … → Sync issues in the database. Like the settings, the dialog is split into cards: Connection (connection and repositories), Mapping, Sync (direction both ways, only issues → database or only database → issues, comments) and, once connected, Status. {since=0.15.0}",
     "Under Mapping you map properties:",
     "Issue Property",
     "Title Title",
@@ -31288,6 +31305,7 @@
     "Assignee a person (through the connection's people list)",
     "Milestone due date a date (an existing milestone with that date is set)",
     "Number and address number/text or URL – read-only",
+    "Repository a select with the repositories, needed from two",
     "Creating missing properties: when a part of the issue has no fitting property yet, Create property creates one with the right type and maps it right away; Create all missing does this for all of them at once. You get text for title and description, a select Open/Closed (plus the repository's status labels such as in progress or wontfix), a multi-select with the repository's other labels, a person with Multiple people for the assignees, a date for the milestone, a number for the number and a URL for the address. This needs the right to change the database's properties. {since=0.15.0}",
     "Open/closed prefilled: statuses that count as done under Status rules and done, or are called Done, Closed or Cancelled (also Erledigt, Geschlossen, Abgebrochen), close the issue; all others keep it open. Further statuses with the same state get the repository's matching label when it has one (e.g. In progress → in progress, In review → review). You can change everything; entries once saved stay as they are. {since=0.15.0}",
     "Two switches handle comments: issue comments appear as record comments (with name and link), and record comments go out as issue comments. Also take over existing issues fetches all existing issues on the first run; otherwise only what changes after saving. New records become issues once the mapping is saved – older records stay as they are.",
@@ -31295,6 +31313,22 @@
     "Status: the dialog shows the last pull and push, conflicts, skipped records and errors; Sync now starts a run right away. When the provider reports a rate limit, Flowplan waits for the time it gives. A repository can only be connected to one database. Disconnect ends the sync; records and issues stay.",
     "Already connected: when the repository is already connected to another database, the dialog names it and links to it and its sync, if you may open it. Otherwise it only says that it is already connected to another database – Flowplan never reveals the name or place of a database you have no access to. {since=0.15.0}",
     "Pull requests are not synced. Administrators allow own servers (GitHub Enterprise, self-hosted GitLab, your own Forgejo or Gitea) with ISSUE_SYNC_ALLOWED_HOSTS."
+   ]
+  },
+  {
+   "slug": "git-and-issues",
+   "page": "Git and issues",
+   "heading": "Several repositories in one database",
+   "anchor": "several-repositories-in-one-database",
+   "paragraphs": [
+    "One database can bring together the issues of several repositories. In the dialog, add them one at a time under Connection → Add repository, at most 20. They all use the same connection; its token needs access to each of them.",
+    "– One mapping for all: you map the status, labels and other properties once. The labels of all repositories are offered.",
+    "– The “Repository” property: this select says where a record belongs and is required from two repositories. Create property makes it with the repositories as options; when you add one later, Flowplan adds its option. The sync fills it in for records with an issue.",
+    "– New records become an issue only once you have chosen one of the repositories there. Until then they stay in Flowplan only.",
+    "– No moving: an issue stays in its repository. If you change the property of a linked record, the next sync puts it back.",
+    "– Adding and removing: a new repository only fetches its own issues. If you remove one, only its links end; the records stay and the other repositories carry on.",
+    "– Errors of one repository (such as no access) do not hold up the others. Status shows which one is affected. A rate limit applies to the whole connection.",
+    "Add the webhook in each repository, always with the same address and secret."
    ]
   },
   {
