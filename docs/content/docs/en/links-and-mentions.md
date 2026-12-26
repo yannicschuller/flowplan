@@ -28,6 +28,8 @@ Instead of a piece of the text, a page link can show as a **card** across the fu
 
 A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's **⋯** menu, choose **Colour mentions by …** and pick a select property there; **No colour** switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the [properties](/database-properties)). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain.
 
+Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=0.17.0}
+
 ### Dates and times {since=0.14.0}
 
 Type a date in words after `@` and the list offers it at the top under **Insert date**: `@today`, `@tomorrow`, `@next friday 2pm`, `@in 3 days`, `@12/24` or `@2026-12-24` – and in German `@heute`, `@morgen`, `@übermorgen`, `@nächsten Freitag`, `@Freitag 14 Uhr` or `@in 3 Tagen`. They are the same words that set a date when you capture tasks quickly. A word you are still typing (`@tomor`) offers its date after the pages. <kbd>Enter</kbd> inserts the date into the text as one piece. Everyone sees it in their own format: in their language, with 12 or 24 hours depending on the language (such as "English (US)"), and in their time zone. Enter "friday 2pm" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.

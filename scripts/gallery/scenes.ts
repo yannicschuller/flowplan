@@ -100,6 +100,45 @@ async function documentReady(page: Page) {
   await loaded(page);
 }
 
+// A small glossary (#1799), a vocabulary with three terms: made once, every
+// variant and scene of a run uses it.
+let glossaryMade: Promise<string> | null = null;
+const glossary = (ctx: SceneContext) => (glossaryMade ??= makeGlossary(ctx));
+async function makeGlossary(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Glossary" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Term", type: "text" },
+      { id: "definition", name: "Definition", type: "text" },
+      { id: "area", name: "Area", type: "select", options: ["Quality", "Sales"], optionColors: { Quality: "blue", Sales: "orange" } },
+      { id: "aliases", name: "Aliases", type: "aliases" },
+    ],
+    views: database.views,
+  });
+  const terms: Record<string, unknown>[] = [
+    { title: "SLA", definition: "What we promise customers: an answer within **four hours**.", area: "Quality", aliases: ["Service Level Agreement", "Service Level"] },
+    { title: "Definition of Done", definition: "A change is done when it is:\n**tested**, documented in *both* languages and merged.\nReviewed by a second person.", area: "Quality", aliases: ["DoD"] },
+    { title: "Churn rate", definition: "The share of customers who leave within a quarter.", area: "Sales", aliases: ["Churn"] },
+  ];
+  for (const cells of terms) await ctx.command({ action: "row.create", pageId: db, cells });
+  await ctx.command({ action: "database.settings", pageId: db, settings: { vocabulary: { style: "dotted", colorField: "area" } } });
+  return db;
+}
+// Elements put on a whiteboard.
+async function boardItems(ctx: SceneContext, id: string, items: Record<string, Record<string, unknown>>) {
+  const Y = await import("yjs");
+  const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  const before = Y.encodeStateVector(doc);
+  for (const [key, props] of Object.entries(items)) doc.getMap("items").set(key, new Y.Map<unknown>(Object.entries(props)));
+  await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64") });
+}
+
 // The shares of "Partner handbook" (Settings → Freigaben, #1232), made once.
 async function sharingExample(ctx: SceneContext) {
   const title = "Partner handbook";
@@ -4306,6 +4345,39 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #1799: terms marked in the text, one with its explanation open.
+    id: "vocabulary-marks",
+    group: "Documents & editor",
+    title: "Vocabulary terms in a document, with the explanation",
+    covers: ["components/vocabulary-host.tsx", "components/vocabulary-plugin.ts", "components/vocabulary-store.ts", "app/vocabulary.css"],
+    steps: async (page, ctx) => {
+      await glossary(ctx);
+      await editorWith(
+        page,
+        ctx,
+        "<h2>How we ship</h2><p>Every change follows our Definition of Done. The churn rate of the last quarter shows why: whoever misses the SLA loses customers.</p><p>Before the launch we check the SLA with the hosting team.</p><p>End</p>",
+      );
+      const term = editor(page).locator("[data-vocabulary]", { hasText: "Definition of Done" });
+      await term.waitFor();
+      await (ctx.phone ? term.tap() : term.hover());
+      await page.locator(".vocabulary-preview").getByText("Reviewed by a second person").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "vocabulary-add",
+    group: "Dialogs",
+    title: "Add a selection to the vocabulary",
+    covers: ["components/vocabulary-add.tsx"],
+    steps: async (page, ctx) => {
+      await glossary(ctx);
+      await editorWith(page, ctx, "<p>We talk about the SLA and the burn rate every month.</p><p>End</p>");
+      await editor(page).locator("[data-vocabulary]").first().waitFor();
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:vocabulary-add", { detail: { text: "burn rate" } })));
+      await waitDialog(page, "Add to vocabulary");
+    },
+  },
+  {
     id: "page-icon-picker",
     group: "Documents & editor",
     title: "Page icon picker (emoji)",
@@ -5796,6 +5868,20 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // #1799: the switch, how terms are marked and by which property coloured.
+    id: "database-vocabulary",
+    group: "Databases",
+    title: "Vocabulary settings of a database",
+    covers: ["components/database-vocabulary.tsx"],
+    steps: async (page, ctx) => {
+      const id = await glossary(ctx);
+      await ctx.open(`#page=${id}`);
+      await button(page, "More tools").first().click();
+      await menu(page).getByRole("menuitem", { name: /^Vocabulary/ }).click();
+      await waitDialog(page, /^Vocabulary ·/);
+    },
+  },
+  {
     id: "database-automations",
     group: "Databases",
     title: "Automations dialog",
@@ -6498,6 +6584,29 @@ const databaseScenes: Scene[] = [
       await page.frameLocator(".wb-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
       await page.locator('[data-item="tasks"]').getByRole("button", { name: "Use" }).click();
       await page.locator(".wb-flowlet.is-active").waitFor();
+    },
+  },
+  {
+    // #1799: vocabulary terms marked on a board, the same card.
+    id: "vocabulary-whiteboard",
+    group: "Whiteboard",
+    title: "Vocabulary terms on a whiteboard",
+    covers: ["components/whiteboard/rich-text.tsx"],
+    steps: async (page, ctx) => {
+      await glossary(ctx);
+      const id = await ctx.fixture({ kind: "whiteboard", title: "Service quality" });
+      await boardItems(ctx, id, {
+        note: { type: "sticky", x: 0, y: 0, w: 200, h: 200, z: 1, text: "Who watches the SLA at night?" },
+        text: { type: "text", x: 240, y: 10, w: 280, h: 60, z: 2, text: "Definition of Done for incidents" },
+        shape: { type: "shape", shape: "rectangle", x: 240, y: 90, w: 220, h: 110, z: 3, text: "**Churn** rate\n- by month", color: "#d0ebff" },
+      });
+      await ctx.open(`#page=${id}`);
+      await loaded(page);
+      const term = page.locator('[data-item="note"] [data-vocabulary]');
+      await term.waitFor();
+      await (ctx.phone ? term.tap() : term.hover());
+      await page.locator(".vocabulary-preview").getByText("Service Level").first().waitFor();
+      await ctx.settle();
     },
   },
   {
