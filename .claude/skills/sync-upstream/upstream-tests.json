@@ -3347,7 +3347,7 @@
     },
     "tests/browser/demo.spec.ts": {
       "upstream": "f87dd4273728c51c2dfea5af3eab75a40a7eea63",
-      "fork": "7a190c494db84fc8ea02c9e9eefa2dfb05720836"
+      "fork": "7c54f1b721ab68c50bc524853c79e372fcf82d52"
     },
     "tests/browser/design-batch.spec.ts": {
       "upstream": "39612cfd85fa25690d6ae400445e5a5971b2f939",
@@ -3359,7 +3359,7 @@
     },
     "tests/browser/desktop-titlebar.spec.ts": {
       "upstream": "a33d7527dc6f4fca5d109df340fcdce6109671f3",
-      "fork": "a74e662711a3db4969924b2286001fc41a8a209e"
+      "fork": "2ae68e3fb8ac7d9ab92f842ef70949a5791bab70"
     },
     "tests/browser/device-ai.spec.ts": {
       "upstream": "3f9e86b015a23fd06e8f1a91b4fe363efb11f232",
@@ -4191,7 +4191,7 @@
     },
     "tests/browser/mobile-input.spec.ts": {
       "upstream": "ec516f5af87d3b4dedd61d9a60522643dad392f2",
-      "fork": "0496028e42d954c5b99336df8fffd895144d0195"
+      "fork": "e76342b40cada5f84819a97d5bf62c946175afce"
     },
     "tests/browser/mobile-native-feel.spec.ts": {
       "upstream": "c0eb589d96325220253006eb9223f04493ac884f",
@@ -4619,7 +4619,7 @@
     },
     "tests/browser/pages-to-records.spec.ts": {
       "upstream": "f2e85752d2e3660f9510fe8203f671523ba16998",
-      "fork": "70e0abc5f43bb56a2ef94f162ca0d2e1c11f30a8"
+      "fork": "55ed2dcbd537ce68ef672c8d14cdbdf82744af5c"
     },
     "tests/browser/pdf-annotate.spec.ts": {
       "upstream": "a63b9d004d8be8a0e8fbd6cf4a797b0d071abdec",

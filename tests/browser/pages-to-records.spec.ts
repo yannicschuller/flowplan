@@ -37,6 +37,8 @@ test("two selected pages dragged onto a database become two records", async ({ p
   const row = (id: string) => page.locator(`.page-nav[data-page-id="${id}"]`);
   await expect(row(second)).toBeVisible({ timeout: 20_000 });
   await hydrated(page);
+  // The sidebar scrolls to the open page once; a menu opened before would go with it.
+  await expect(row(database)).toBeInViewport();
   // The space's … menu starts a selection in the sidebar (Shift-click would take the
   // open database along, #1535), Ctrl/⌘-click adds to it (without a
   // selection it opens the page in a new tab, #279).

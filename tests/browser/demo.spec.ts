@@ -7,7 +7,7 @@ import { join } from "node:path";
 // its own (a CI shard where this spec runs first), the first-account heading,
 // since the development demo account doesn't count as an account
 // (modules/auth/local-auth.ts firstAccount). Both are the sign-in page.
-const SIGN_IN = /^(Willkommen zurück\.|Willkommen bei deinem Flowplan\.)$/;
+const SIGN_IN = /^(Willkommen zurück\.|Willkommen bei deinem K-Note\.)$/;
 
 test("the demo button opens a throwaway workspace that is deleted on leaving", async ({
   browser,

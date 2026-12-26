@@ -221,6 +221,8 @@ test("the start page's search hint is a small box that its × hides for good (#1
   await expect(hint).toContainText("zum schnellen Finden");
   // The slogan is gone.
   await expect(page.getByText("Weniger suchen. Mehr bewegen.")).toHaveCount(0);
+  // The server renders the hint: a click before hydration reaches nothing.
+  await expect.poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 }).toBeGreaterThan(0);
   await hint.getByRole("button", { name: "Hinweis ausblenden" }).click();
   await expect(hint).toHaveCount(0);
   await page.reload();

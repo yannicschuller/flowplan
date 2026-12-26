@@ -59,6 +59,8 @@ test("the desktop app's overlay title bar: drag area, room for the window button
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#home");
   await expect(page.locator(".topbar button:visible").first()).toBeVisible({ timeout: 60_000 });
+  // Hydration sets the theme of <html> once more.
+  await expect.poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 }).toBeGreaterThan(0);
 
   // A browser: nothing of the app's frame.
   await setFrame(page, { titlebar: null });

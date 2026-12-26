@@ -22035,7 +22035,7 @@
       "to": [
         "tests/browser/mobile-input.spec.ts"
       ],
-      "note": "Date fields use the ISO day in accessible labels before and after editing. Wait for the phone palette results. Since #1374 the Home footnote is only the search hint, shown with keyboard hints, so the app reload no longer waits for it (upstream dropped that wait too). The phone palette omits the shortcut row and key elements entirely. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the iOS bridge in the page’s init script with its existing platform and version. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Sync 2fbe7c77: Typed blur (fork) with upstream's remove click."
+      "note": "Date fields use the ISO day in accessible labels before and after editing. Wait for the phone palette results. Since #1374 the Home footnote is only the search hint, shown with keyboard hints, so the app reload no longer waits for it (upstream dropped that wait too). The phone palette omits the shortcut row and key elements entirely. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the iOS bridge in the page’s init script with its existing platform and version. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Sync 2fbe7c77: Typed blur (fork) with upstream's remove click. The search hint's × is clicked once the page has hydrated."
     },
     {
       "from": "tests/database-phone.test.ts",
@@ -86715,7 +86715,7 @@
       "to": [
         "tests/browser/demo.spec.ts"
       ],
-      "note": "The fork updates demo.spec to validate values before consuming them."
+      "note": "The fork updates demo.spec to validate values before consuming them. The first-account heading says K-Note."
     },
     {
       "from": "tests/browser/desktop-sign-in.spec.ts",
@@ -87571,7 +87571,7 @@
       "to": [
         "tests/browser/pages-to-records.spec.ts"
       ],
-      "note": "The fork updates pages-to-records.spec to validate values before consuming them."
+      "note": "The fork updates pages-to-records.spec to validate values before consuming them. The space's menu opens once the sidebar shows the open page."
     },
     {
       "from": "tests/browser/pdf-annotate.spec.ts",
@@ -93351,7 +93351,7 @@
       "to": [
         "tests/browser/desktop-titlebar.spec.ts"
       ],
-      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules. Strict lint: the app region is read with getPropertyValue (-webkit-app-region, app-region) instead of a cast to a widened CSSStyleDeclaration. #1543 looks for .sidebar-toolbar too. Sync f8bbb720: the viewers of #1543 are in; the viewers' bars are built with K-Note's classes and data-window-view / data-window-bar."
+      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules. Strict lint: the app region is read with getPropertyValue (-webkit-app-region, app-region) instead of a cast to a widened CSSStyleDeclaration. #1543 looks for .sidebar-toolbar too. Sync f8bbb720: the viewers of #1543 are in; the viewers' bars are built with K-Note's classes and data-window-view / data-window-bar. The frame is set once the page has hydrated."
     },
     {
       "from": "app/desktop-chrome.css",
