@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -38,4 +38,12 @@ test("Oxlint accepts only exact selector names from imported stylesheets until t
   check(["--config", "oxlint.strict.mjs"], invalid);
   writeFileSync(sheet, other);
   check([], [...invalid, "lint-known"]);
+
+  // Linting a file without classes must not parse even an imported sheet.
+  writeFileSync(sheet, ".unfinished {");
+  writeFileSync(join(cwd, "plain.ts"), "export const value = 1;");
+  execFileSync(process.execPath, ["node_modules/oxlint/bin/oxlint", "plain.ts"], { cwd });
+  const result = spawnSync(process.execPath, ["node_modules/oxlint/bin/oxlint", "--format=default", route], { cwd, encoding: "utf8" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout + result.stderr, /Unclosed block/);
 });

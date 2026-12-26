@@ -41,12 +41,37 @@ function stylesheetClasses(root) {
 }
 
 const unknown = tailwind.rules["no-unknown-classes"];
-const defaultOptions = [{ ...unknown.meta.defaultOptions[0], allowlist: stylesheetClasses(ROOT) }];
+const defaults = { ...unknown.meta.defaultOptions[0] };
+delete defaults.allowlist;
+let classes;
+
+// Oxlint reads rule metadata at startup. Defer the import graph and CSS
+// scan until the rule encounters a class, keeping per-file overrides.
+function createOnce(context) {
+  const options = new WeakMap();
+  const scoped = Object.create(context, {
+    options: {
+      get() {
+        const configured = context.options;
+        if (!options.has(configured)) {
+          options.set(configured, [{
+            get allowlist() {
+              return classes ??= stylesheetClasses(ROOT);
+            },
+            ...configured[0],
+          }]);
+        }
+        return options.get(configured);
+      },
+    },
+  });
+  return unknown.createOnce(scoped);
+}
 
 export default {
   ...tailwind,
   rules: {
     ...tailwind.rules,
-    "no-unknown-classes": { ...unknown, meta: { ...unknown.meta, defaultOptions } },
+    "no-unknown-classes": { ...unknown, createOnce, meta: { ...unknown.meta, defaultOptions: [defaults] } },
   },
 };
