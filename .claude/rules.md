@@ -46,6 +46,10 @@ When the maintainer decides something lasting, add it here in the same commit as
 - Releases (server, desktop, app), App Store submissions and anything published only with
   Yannic's explicit OK. `/release-all` prepares, he confirms.
 - flowplan-website `main`/`beta`: only with his OK.
+- Mac App Store (Yannic's decision of 2026-12-26): one App Store entry with the iPhone and Apple TV
+  app (`app.flowplan.mobile`). After server 0.17.0, a TestFlight build with flowplan-app's
+  `mac-store.yml` (he adds the macOS platform in App Store Connect first); then Mac screenshots,
+  and submission only with his OK. The download from flowplan.org stays the full version.
 - The server `:beta` image builds on request and automatically at 08:00, 13:00 and 21:00
   (Europe/Berlin), only when `main` changed since the last beta and all checks are green.
 
