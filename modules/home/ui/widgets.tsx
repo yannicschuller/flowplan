@@ -875,7 +875,7 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
   const chosen = !!pluginId && !!blockType;
   const load = useCallback(async (): Promise<FoundFlowlet | "missing"> => {
     if (!pluginId || !blockType) return "missing";
-    const [{ homePlugins, forgetHomePlugins }, { mountFlowlet }] = await Promise.all([import("@/modules/editor-kit/ui/plugin-block"), import("@/modules/flowlets/ui/flowlet-block")]);
+    const [{ homePlugins, forgetHomePlugins }, { mountFlowlet }] = await Promise.all([import("@/modules/flowlets/ui/plugin-block"), import("@/modules/flowlets/ui/flowlet-block")]);
     const plugin = (await homePlugins(workspaceId)).find((p) => p.id === pluginId && p.kind === "bundle" && p.blocks.some((b) => b.type === blockType));
     return plugin ? { plugin, blockType, mountFlowlet, forgetHomePlugins } : "missing";
   }, [workspaceId, pluginId, blockType]);

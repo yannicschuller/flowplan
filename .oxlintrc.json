@@ -1093,7 +1093,7 @@
       }
     },
     {
-      "files": ["modules/editor-kit/ui/slash-menu.tsx", "modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace-direct.tsx", "modules/editor-kit/ui/flow-diagram-view.ts", "modules/editor-kit/ui/metric-view.ts", "modules/editor-kit/ui/workflow-button.ts", "modules/editor-kit/ui/plugin-block.ts", "modules/flowlets/ui/flowlet-block.ts"],
+      "files": ["modules/editor-kit/ui/slash-menu.tsx", "modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace-direct.tsx", "modules/editor-kit/ui/flow-diagram-view.ts", "modules/editor-kit/ui/metric-view.ts", "modules/editor-kit/ui/workflow-button.ts", "modules/flowlets/ui/plugin-block.ts", "modules/flowlets/ui/flowlet-block.ts"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",

@@ -6121,7 +6121,7 @@ const databaseScenes: Scene[] = [
     id: "home-flowlet-widget",
     group: "Pages",
     title: "Start page: a Flowlet widget and one whose Flowlet is gone",
-    covers: ["modules/home/ui/widgets.tsx", "modules/home/ui/meta.ts", "modules/flowlets/ui/flowlet-menu.tsx", "modules/flowlets/ui/flowlet-block.ts", "modules/editor-kit/ui/plugin-block.ts", "app/flowlets.css"],
+    covers: ["modules/home/ui/widgets.tsx", "modules/home/ui/meta.ts", "modules/flowlets/ui/flowlet-menu.tsx", "modules/flowlets/ui/flowlet-block.ts", "modules/flowlets/ui/plugin-block.ts", "app/flowlets.css"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const bindings = await flowletTasks(ctx);
@@ -6323,7 +6323,7 @@ const databaseScenes: Scene[] = [
     id: "flowlet-block-version",
     group: "Documents & editor",
     title: "Flowlet – choose the block's version",
-    covers: ["modules/flowlets/ui/flowlet-block.ts", "modules/editor-kit/ui/plugin-block.ts"],
+    covers: ["modules/flowlets/ui/flowlet-block.ts", "modules/flowlets/ui/plugin-block.ts"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const id = await flowletPage(ctx, flowlet, true);

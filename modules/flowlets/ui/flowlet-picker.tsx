@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { FlowletSurface } from "@/modules/shared/flowlet-manifest";
 import type { FlowletPlacement } from "@/modules/shared/flowlet-surfaces";
-import type { surfaceBlocks } from "@/modules/editor-kit/ui/plugin-block";
+import type { surfaceBlocks } from "@/modules/flowlets/ui/plugin-block";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 
@@ -16,7 +16,7 @@ export function useSurfaceBlocks(pageId: string | undefined, surface: FlowletSur
   const load = useCallback(async () => {
     if (!enabled || !pageId) return null;
     // The block's own code (and the editor's with it) only when it is needed.
-    const { surfaceBlocks } = await import("@/modules/editor-kit/ui/plugin-block");
+    const { surfaceBlocks } = await import("@/modules/flowlets/ui/plugin-block");
     return await surfaceBlocks(pageId, surface);
   }, [pageId, surface, enabled]);
   useAbortableTask(load, {

@@ -9,14 +9,14 @@
 import { z } from "zod";
 import { newBlockId, validBlockId } from "@/modules/document-model/block-ids";
 import { PluginBlock } from "@/modules/document-model/plugin-node";
-import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
+import { onEditableChange, nodeViewStopsEvent } from "@/modules/editor-kit/ui/editor-editable";
 import { cn } from "@/modules/ui/cn";
 import { mountFlowlet } from "@/modules/flowlets/ui/flowlet-block";
 import { FLOWLETS_CHANGED } from "@/modules/ui/ui/flowlet-editor-open";
 import { pluginInfo, type PluginInfo } from "@/modules/shared/plugin-info";
 import type { FlowletSurface } from "@/modules/shared/flowlet-manifest";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
-import { checkEditorResponse, editorFailure } from "./editor-refusal";
+import { checkEditorResponse, editorFailure } from "@/modules/editor-kit/ui/editor-refusal";
 import {
   PROTOCOL,
   blockText,

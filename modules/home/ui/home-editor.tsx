@@ -572,7 +572,7 @@ function useHomeFlowlets(workspaceId: string, shown: boolean) {
   const [list, setList] = useState<PluginInfo[] | null>(null);
   const load = useCallback(async () => {
     if (!shown) return null;
-    const { homePlugins } = await import("@/modules/editor-kit/ui/plugin-block");
+    const { homePlugins } = await import("@/modules/flowlets/ui/plugin-block");
     return (await homePlugins(workspaceId)).filter((p) => p.kind === "bundle");
   }, [workspaceId, shown]);
   useAbortableTask(load, { onSuccess: setList, onError: () => setList([]) });

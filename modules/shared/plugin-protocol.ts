@@ -1,7 +1,7 @@
 // Block extensions ("Block-Erweiterungen"): the manifest a plugin publishes
 // as flowplan-plugin.json and the postMessage protocol between a plugin
 // block's sandboxed frame and the page around it. Shared by the server
-// (registration, modules/marketplace/plugins.ts) and the browser (modules/editor-kit/ui/plugin-block.ts),
+// (registration, modules/marketplace/plugins.ts) and the browser (modules/flowlets/ui/plugin-block.ts),
 // so it holds no server imports.
 import { z } from "zod";
 import type { JsonValue } from "@/modules/shared/json-value";

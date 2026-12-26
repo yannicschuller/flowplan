@@ -11235,7 +11235,7 @@
         "modules/editor-kit/ui/flow-diagram-view.ts",
         "modules/editor-kit/ui/metric-view.ts",
         "modules/editor-kit/ui/workflow-button.ts",
-        "modules/editor-kit/ui/plugin-block.ts",
+        "modules/flowlets/ui/plugin-block.ts",
         "modules/flowlets/ui/flowlet-block.ts"
       ],
       "note": "Tailwind (U4+): the \"/\" menu (both sets of .slash-menu rules, the second overriding the first, merged), the flow diagram's controls and text fields, the metric card's parts and settings, the workflow button's parts and the block extension's frame are utilities in modules/editor-kit/ui. The blocks themselves keep .flow-diagram, .metric-block, .workflow-button-block and .plugin-block here: exports and imports write them (renderHTML of modules/document-model/*-node.ts). New @utility: shadow-menu-pop, shadow-inset-border, animate-menu-in (keyframes menu-in stay here). Scale: 13.5px → text-md-plus, 13px → text-md, 12.5px → text-sm-plus, 12px → text-sm, 11.5px → text-xs-plus, 11px → text-xs, 14px → text-base; 40px → 2.5rem; radius 12px/8px/7px/6px → rem, var(--radius) → rounded-md; `font` shorthands as font-ui/font-display/font-code with leading-[normal]. Hooks kept: slash-menu, slash-menu-list (code and specs), slash-menu-heading, flow-toggle, flow-editor, metric-label, metric-value. The grouped rule `.text-menu-actions .text-menu-ai[aria-disabled=\"true\"], .slash-menu-list > button[aria-disabled=\"true\"], …` stays (other modules' selectors)."
@@ -18166,12 +18166,12 @@
       "note": "Editor-kit untangle: use the node views’ shared drag-handle event predicate."
     },
     {
-      "from": "modules/editor-kit/ui/plugin-block.ts",
+      "from": "modules/flowlets/ui/plugin-block.ts",
       "names": [
         "PluginBlockView"
       ],
       "to": [
-        "modules/editor-kit/ui/plugin-block.ts",
+        "modules/flowlets/ui/plugin-block.ts",
         "modules/editor-kit/ui/editor-editable.ts"
       ],
       "note": "Editor-kit untangle: use the node views’ shared drag-handle event predicate."
@@ -50095,14 +50095,14 @@
       "note": "Use synchronous subscription cleanup and invalidate queued and late app responses across public page transitions."
     },
     {
-      "from": "modules/editor-kit/ui/plugin-block.ts",
+      "from": "modules/flowlets/ui/plugin-block.ts",
       "names": [
         "pagePlugins",
         "mountPluginBlock",
         "PluginBlockView"
       ],
       "to": [
-        "modules/editor-kit/ui/plugin-block.ts"
+        "modules/flowlets/ui/plugin-block.ts"
       ],
       "note": "Retry failed listings and guard loading and query failures against invalid responses and disposed frames. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
@@ -84066,14 +84066,14 @@
       "note": "The fork updates page-link-icons-store to narrow DOM elements and event targets."
     },
     {
-      "from": "modules/editor-kit/ui/plugin-block.ts",
+      "from": "modules/flowlets/ui/plugin-block.ts",
       "names": [
         "pluginInfo",
         "pagePlugins",
         "sharedPlugin"
       ],
       "to": [
-        "modules/editor-kit/ui/plugin-block.ts"
+        "modules/flowlets/ui/plugin-block.ts"
       ],
       "note": "The fork updates plugin-block to validate values before consuming them."
     },
@@ -84108,10 +84108,10 @@
       "note": "The fork updates yjs-positions to use inferred types and checked values at the assertion sites."
     },
     {
-      "from": "modules/editor-kit/ui/plugin-block.ts",
+      "from": "modules/flowlets/ui/plugin-block.ts",
       "names": [],
       "to": [
-        "modules/editor-kit/ui/plugin-block.ts"
+        "modules/flowlets/ui/plugin-block.ts"
       ],
       "note": "The fork updates plugin-block to validate values before consuming them."
     },
@@ -94990,12 +94990,12 @@
       "note": "The live catch-up (state vector), the stored text until the view exists, LAZY_IMAGE and insertBelow live in TiptapSession; showStatus is the effect event for the channel's \"ready\"."
     },
     {
-      "from": "modules/editor-kit/ui/plugin-block.ts",
+      "from": "modules/flowlets/ui/plugin-block.ts",
       "names": [
         "homePlugins"
       ],
       "to": [
-        "modules/editor-kit/ui/plugin-block.ts"
+        "modules/flowlets/ui/plugin-block.ts"
       ],
       "note": "Checked with pluginInfo (zod) like pagePlugins; a failed answer is not kept."
     },

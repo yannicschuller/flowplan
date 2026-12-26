@@ -1749,7 +1749,7 @@
 @source "../../editor-kit/ui/flow-diagram-view.ts";
 @source "../../editor-kit/ui/metric-view.ts";
 @source "../../editor-kit/ui/workflow-button.ts";
-@source "../../editor-kit/ui/plugin-block.ts";
+@source "../../flowlets/ui/plugin-block.ts";
 /* A Flowlet's block: the frame shares the block extensions' look; the rest
  * of its classes is app/flowlets.css. */
 @source "../../flowlets/ui/flowlet-block.ts";

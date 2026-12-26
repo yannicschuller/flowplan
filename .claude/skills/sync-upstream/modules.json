@@ -547,7 +547,7 @@
   "components/placeholder-menu.tsx": "database-model",
   "components/placeholder-picker.tsx": "workflows",
   "components/plain-http-note.tsx": "auth",
-  "components/plugin-block.ts": "editor-kit",
+  "components/plugin-block.ts": "flowlets",
   "components/plugin-settings.tsx": "marketplace",
   "components/pointer-drag.ts": "ui",
   "components/prefetch.ts": "app-shell",

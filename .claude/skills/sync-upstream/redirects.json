@@ -5689,7 +5689,7 @@
         "PluginInfo"
       ],
       "to": "modules/shared/plugin-info.ts",
-      "from": "modules/editor-kit/ui/plugin-block.ts"
+      "from": "modules/flowlets/ui/plugin-block.ts"
     },
     {
       "names": [

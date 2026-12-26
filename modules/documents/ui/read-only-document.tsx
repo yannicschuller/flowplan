@@ -17,7 +17,7 @@ import { citedWorks, parseItemAttribute, referenceText } from "@/modules/documen
 import { tr } from "@/modules/i18n/locale-tag";
 import { emptyBibliography, renderReferences } from "./citation-views";
 import { finishDocumentHtml, wrapTables } from "@/modules/documents/document-html";
-import { mountPluginBlock } from "@/modules/editor-kit/ui/plugin-block";
+import { mountPluginBlock } from "@/modules/flowlets/ui/plugin-block";
 import { mountWorkflowButton } from "@/modules/editor-kit/ui/workflow-button";
 import { decorateLinkIcons, setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
 import { decorateIssueStates, issueStateLabel } from "@/modules/editor-kit/ui/issue-links-store";
@@ -250,7 +250,7 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
         }
       }
     })().catch(unavailable);
-  // Blocks of block extensions, read-only (modules/editor-kit/ui/plugin-block.ts).
+  // Blocks of block extensions, read-only (modules/flowlets/ui/plugin-block.ts).
   const pluginHandles = Array.from(root.querySelectorAll<HTMLElement>("[data-plugin]")).map((element) =>
     mountPluginBlock(element, {
       pluginId: element.dataset.plugin || "",

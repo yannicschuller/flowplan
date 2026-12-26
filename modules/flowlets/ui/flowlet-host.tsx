@@ -13,7 +13,7 @@ import { MAX_SURFACE_DATA, type FlowletSurface } from "@/modules/shared/flowlet-
 import { viewBindings, type FlowletPlacement } from "@/modules/shared/flowlet-surfaces";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { mountFlowlet, type FlowletMenuState, type FlowletViewState } from "./flowlet-block";
-import { forgetPagePlugins, pagePlugins } from "@/modules/editor-kit/ui/plugin-block";
+import { forgetPagePlugins, pagePlugins } from "@/modules/flowlets/ui/plugin-block";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { PluginInfo } from "@/modules/shared/plugin-info";
 

@@ -30084,7 +30084,7 @@ html.split-resizing.split-resizing-stacked * {
 }
 /* ===== End of presentation, split view and shortcuts. ===== */
 
-/* Block extensions (modules/editor-kit/ui/plugin-block.ts, modules/marketplace/ui/plugin-settings.tsx)
+/* Block extensions (modules/flowlets/ui/plugin-block.ts, modules/marketplace/ui/plugin-settings.tsx)
    and the look and custom domain of publications
    (modules/publishing/ui/publication-domain.tsx, modules/publishing/ui/public-page.tsx). */
 .plugin-block {

@@ -295,7 +295,7 @@ import { slot } from "@/modules/ui/host-slots";
 const useSoftKeyboard = slot("useSoftKeyboard");
 import { followKeyboard, keepCaretAboveKeyboard } from "@/modules/documents/ui/keep-caret";
 import type { PluginInfo } from "@/modules/shared/plugin-info";
-import { fitsSurface, PluginBlockView, pagePlugins } from "@/modules/editor-kit/ui/plugin-block";
+import { fitsSurface, PluginBlockView, pagePlugins } from "@/modules/flowlets/ui/plugin-block";
 import { WorkflowButtonView } from "@/modules/editor-kit/ui/workflow-button";
 import { api, ApiError, avatarPicture, conditionalGet, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, requireConnection, sessionEnded, showNotice } from "@/modules/ui/ui/ui";
 // The editor's check of its document (304: the answer it applied already).

@@ -1,7 +1,7 @@
 // Block extensions ("Block-Erweiterungen"): workspace owners register a
 // plugin by the address of its manifest (flowplan-plugin.json, see
 // modules/shared/plugin-protocol.ts). Its blocks render in sandboxed frames
-// (modules/editor-kit/ui/plugin-block.ts); the only door back into Flowplan is the
+// (modules/flowlets/ui/plugin-block.ts); the only door back into Flowplan is the
 // postMessage protocol, and the only data it can ask the server for is a
 // database query with the reader's own rights, for databases an owner
 // granted. Addresses must be HTTPS and on the instance's allow-list

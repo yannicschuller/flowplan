@@ -1,7 +1,6 @@
 {
   "runtime": [
-    "modules/editor-kit/ui/marketplace.tsx -> modules/flowlets/ui/flowlet-import.tsx",
-    "modules/editor-kit/ui/plugin-block.ts -> modules/flowlets/ui/flowlet-block.ts"
+    "modules/editor-kit/ui/marketplace.tsx -> modules/flowlets/ui/flowlet-import.tsx"
   ],
   "type": [],
   "moduleCycles": [
