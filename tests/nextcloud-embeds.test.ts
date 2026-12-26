@@ -24,6 +24,7 @@ const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames } = await import("../modules/api/openapi");
 const { nextcloudServerOf, nextcloudServersOf, nextcloudShareOf, storedNextcloudShare, nextcloudViewOf } = await import("../modules/shared/nextcloud-links");
 const nc = await import("../modules/nextcloud/nextcloud");
+const { openNextcloudForShare } = await import("../modules/publishing/share-nextcloud");
 const { nextcloudEmbedsAutoOf } = await import("../modules/nextcloud/nextcloud-embeds-pref");
 const { cleanHtml } = await import("../modules/document-model/document-server");
 const { instanceSettings, saveInstanceSettings } = await import("../modules/instance/instance-settings");
@@ -348,12 +349,12 @@ test("through a link: only embeds on the link's pages, the file only for that li
     hidden = shareOf("DocxToken1234").url;
   await run("INSERT INTO documents(page_id,html) VALUES(?,?)", page, `<div class="nextcloud-embed" data-nextcloud-embed="${shown}"></div>`);
   await run("INSERT INTO documents(page_id,html) VALUES(?,?)", other, `<div class="nextcloud-embed" data-nextcloud-embed="${hidden}"></div>`);
-  const opened = await nc.openNextcloudForShare(token, { url: shown }, deps);
+  const opened = await openNextcloudForShare(token, { url: shown }, deps);
   assert.match(opened.src!, new RegExp(`^/api/share/${token}/nextcloud/[0-9a-f]{32}$`));
   assert.ok(nc.keptNextcloudFile(`share:${token}`, opened.src!.split("/").pop()!));
   assert.throws(() => nc.keptNextcloudFile(`share:${id()}`, opened.src!.split("/").pop()!));
-  await assert.rejects(() => nc.openNextcloudForShare(token, { url: hidden }, deps), (e: { status?: number }) => e.status === 404);
-  await assert.rejects(() => nc.openNextcloudForShare(id(), { url: shown }, deps), (e: { status?: number }) => e.status === 404);
+  await assert.rejects(() => openNextcloudForShare(token, { url: hidden }, deps), (e: { status?: number }) => e.status === 404);
+  await assert.rejects(() => openNextcloudForShare(id(), { url: shown }, deps), (e: { status?: number }) => e.status === 404);
 });
 
 test("always-load is saved per person and comes with the bootstrap, with the listed servers", async () => {

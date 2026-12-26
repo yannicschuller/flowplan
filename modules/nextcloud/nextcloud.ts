@@ -34,7 +34,7 @@ import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
-import { all, one } from "@/modules/platform/db";
+import { one } from "@/modules/platform/db";
 import { ct } from "@/modules/platform/content-locale";
 import { allow } from "@/modules/platform/action-limits";
 import { pinnedLookup } from "@/modules/platform/safe-fetch";
@@ -49,7 +49,7 @@ export const NEXTCLOUD_MAX_BYTES = 50 * MB;
 const FILE_TTL = 15 * 60_000;
 const CACHE_BYTES = 256 * MB;
 const CACHE_ENTRIES = 64;
-const MINUTES_10 = 10 * 60_000;
+export const MINUTES_10 = 10 * 60_000;
 
 import { nextcloudAllowPrivate } from "@/modules/instance/nextcloud-servers";
 export { checkedNextcloudServers, nextcloudAllowPrivate } from "@/modules/instance/nextcloud-servers";
@@ -75,7 +75,7 @@ export function embedsIn(html: string) {
   for (const m of html.matchAll(/data-nextcloud-embed="([^"]{1,3000})"/g)) out.add(m[1].replace(/&amp;/g, "&"));
   return out;
 }
-const notOnPage = () => new HttpError(404, ct("Diese Einbettung steht auf keiner Seite, die du lesen darfst.", "This embed is not on a page you may read."));
+export const notOnPage = () => new HttpError(404, ct("Diese Einbettung steht auf keiner Seite, die du lesen darfst.", "This embed is not on a page you may read."));
 const canWrite = <T>(check: () => Promise<T>) => check().then(
   () => true,
   () => false,
@@ -98,26 +98,6 @@ async function userMayLoad(user: Identity, pageId: string, rowId: string | undef
   if (await canWrite(() => requirePage(user, pageId, true))) return;
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "";
   if (!embedsIn(html).has(url)) throw notOnPage();
-}
-// Through a link or a publication: a page of the link (its document or a
-// record that is not private), or the shared record, must show it.
-async function shareMayLoad(token: string, url: string) {
-  const { publicTree } = await import("@/modules/publishing/publication");
-  const { recordScope, recordSharePages } = await import("@/modules/publishing/record-share");
-  const record = await recordScope(token);
-  let pages: { id: string }[];
-  if (record) {
-    const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", record.row.id))?.html || "";
-    if (embedsIn(html).has(url)) return;
-    pages = await recordSharePages(record);
-  } else pages = (await publicTree(token)).pages;
-  for (const page of pages.slice(0, 500)) {
-    const own = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "";
-    if (embedsIn(own).has(url)) return;
-    const rows = await all<{ html: string }>("SELECT d.html FROM row_documents d JOIN rows r ON r.id=d.row_id WHERE r.page_id=? AND r.access!='private' AND d.html LIKE ?", page.id, "%data-nextcloud-embed%");
-    if (rows.some((r) => embedsIn(r.html).has(url))) return;
-  }
-  throw notOnPage();
 }
 
 // ---- The fetch -----------------------------------------------------------
@@ -319,7 +299,7 @@ export function nextcloudFileResponse(entry: Kept, method = "GET") {
 
 // ---- Loading -------------------------------------------------------------
 
-const inputSchema = z.object({
+export const inputSchema = z.object({
   url: z.string().min(10).max(3000),
   // Sent to Nextcloud for this fetch only; never stored.
   password: z.string().max(200).optional(),
@@ -328,7 +308,7 @@ const inputSchema = z.object({
 });
 export type NextcloudOpened = { src: string | null; name: string; size: number; mime: string; view: NextcloudView };
 
-async function load(owner: string, url: string, password: string, srcOf: (id: string) => string, deps: NextcloudDeps): Promise<NextcloudOpened> {
+export async function load(owner: string, url: string, password: string, srcOf: (id: string) => string, deps: NextcloudDeps): Promise<NextcloudOpened> {
   const share = nextcloudShareOf(url, (await instanceSettings()).nextcloudServers);
   if (!share || share.url !== url)
     throw new NextcloudError(400, "off", ct("Nextcloud-Einbettungen von diesem Server sind hier nicht freigegeben.", "Nextcloud embeds from this server are not allowed here."));
@@ -339,7 +319,7 @@ async function load(owner: string, url: string, password: string, srcOf: (id: st
   if (file.view === "other") return { src: null, ...info };
   return { src: srcOf(keep({ owner, name: file.name, mime: file.mime, data: file.data, at: Date.now() })), ...info };
 }
-const tooMany = () => new HttpError(429, ct("Zu viele Abrufe von Nextcloud in kurzer Zeit. Bitte warte ein paar Minuten.", "Too many Nextcloud loads in a short time. Please wait a few minutes."));
+export const tooMany = () => new HttpError(429, ct("Zu viele Abrufe von Nextcloud in kurzer Zeit. Bitte warte ein paar Minuten.", "Too many Nextcloud loads in a short time. Please wait a few minutes."));
 
 // POST /api/nextcloud { pageId, rowId?, url, password? }.
 export async function openNextcloudForUser(user: Identity, input: Parameters<typeof inputSchema.parse>[0], deps: NextcloudDeps = {}) {
@@ -349,12 +329,4 @@ export async function openNextcloudForUser(user: Identity, input: Parameters<typ
   await userMayLoad(user, pageId, rowId, url);
   if (!allow(`nextcloud-user:${user.id}`, 40, MINUTES_10)) throw tooMany();
   return await load(`user:${user.id}`, url, password, (id) => `/api/nextcloud/${id}`, deps);
-}
-// POST /api/share/<token>/nextcloud { url, password? } – inside
-// withShareRequest (a link's password, modules/publishing/share-access.ts).
-export async function openNextcloudForShare(token: string, input: Parameters<typeof inputSchema.parse>[0], deps: NextcloudDeps = {}) {
-  const { url, password = "" } = inputSchema.parse(input);
-  await shareMayLoad(token, url);
-  if (!allow(`nextcloud-share:${token}`, 60, MINUTES_10)) throw tooMany();
-  return await load(`share:${token}`, url, password, (id) => `/api/share/${token}/nextcloud/${id}`, deps);
 }

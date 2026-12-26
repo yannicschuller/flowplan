@@ -8183,7 +8183,7 @@
     },
     "tests/nextcloud-embeds.test.ts": {
       "upstream": "62c4031f3002b3025549005e8b908c0632aa8421",
-      "fork": "5236454f4d5f790ae4e638f7b96488cdf5f98e48"
+      "fork": "ed4de0a5a7d2e7545a22058584f6027e2eb0a43c"
     },
     "tests/no-sync-database.test.ts": {
       "upstream": "a3457a1b016cfb21d1999ae1a3534b74716cc57d",

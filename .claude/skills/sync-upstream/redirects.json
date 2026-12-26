@@ -6181,6 +6181,14 @@
         "ResultsProposal",
         "ResultRunItem"
       ]
+    },
+    {
+      "from": "modules/nextcloud/nextcloud.ts",
+      "to": "modules/publishing/share-nextcloud.ts",
+      "names": [
+        "openNextcloudForShare",
+        "shareMayLoad"
+      ]
     }
   ],
   "packages": [

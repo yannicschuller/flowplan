@@ -9,10 +9,11 @@ import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { withShareRequest } from "@/modules/publishing/share-access";
-import { keptNextcloudFile, nextcloudFileResponse, NextcloudError, openNextcloudForShare } from "@/modules/nextcloud/nextcloud";
+import { keptNextcloudFile, nextcloudFileResponse, NextcloudError } from "@/modules/nextcloud/nextcloud";
 import { officeImageResponse, officePreviewResponse } from "@/modules/viewers/office-preview";
 import { publicTree } from "@/modules/publishing/publication";
 import { recordScope } from "@/modules/publishing/record-share";
+import { openNextcloudForShare } from "@/modules/publishing/share-nextcloud";
 
 type Context = { params: Promise<{ token: string; path?: string[] }> };
 

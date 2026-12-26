@@ -1,44 +1,10 @@
 {
   "runtime": [
-    "modules/documents/ui/pdf-node.tsx -> modules/nextcloud/ui/nextcloud-embed-lazy.tsx",
-    "modules/documents/ui/read-only-document.tsx -> modules/nextcloud/ui/nextcloud-embed-lazy.tsx",
     "modules/editor-kit/ui/marketplace.tsx -> modules/flowlets/ui/flowlet-import.tsx",
-    "modules/editor-kit/ui/plugin-block.ts -> modules/flowlets/ui/flowlet-block.ts",
-    "modules/nextcloud/nextcloud.ts -> modules/publishing/publication.ts",
-    "modules/nextcloud/nextcloud.ts -> modules/publishing/record-share.ts",
-    "modules/publishing/publication-meta.ts -> modules/search/search-index.ts",
-    "modules/publishing/shared-content.ts -> modules/documents/page-aliases.ts",
-    "modules/publishing/shared-study.ts -> modules/study/study-content.ts",
-    "modules/publishing/shared-study.ts -> modules/study/study-deck.ts",
-    "modules/publishing/shared-study.ts -> modules/study/study-session.ts",
-    "modules/publishing/ui/public-page.tsx -> modules/documents/ui/document-outline.tsx",
-    "modules/publishing/ui/public-page.tsx -> modules/documents/ui/read-only-document.tsx",
-    "modules/publishing/ui/public-page.tsx -> modules/study/ui/public-study.tsx",
-    "modules/publishing/ui/public-record.tsx -> modules/documents/ui/document-outline.tsx",
-    "modules/publishing/ui/public-record.tsx -> modules/documents/ui/read-only-document.tsx",
-    "modules/publishing/ui/shared-canvas.tsx -> modules/documents/ui/page-card-lazy.ts",
-    "modules/publishing/ui/shared-editor.tsx -> modules/documents/block-indent.ts",
-    "modules/publishing/ui/shared-editor.tsx -> modules/documents/block-shortcuts.ts",
-    "modules/publishing/ui/shared-editor.tsx -> modules/documents/block-turn.ts",
-    "modules/publishing/ui/shared-editor.tsx -> modules/documents/document-blocks.ts",
-    "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/code-block.tsx",
-    "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/document-block-controls.tsx",
-    "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/format-menus.tsx",
-    "modules/search/collections.ts -> modules/documents/page-properties-server.ts",
-    "modules/search/index-maintenance.ts -> modules/documents/page-properties-server.ts",
-    "modules/search/search-index.ts -> modules/documents/page-properties-server.ts",
-    "modules/search/ui/collection-view.tsx -> modules/documents/ui/tag-picker.tsx",
-    "modules/study/ui/card-parts.tsx -> modules/documents/ui/read-only-document.tsx"
+    "modules/editor-kit/ui/plugin-block.ts -> modules/flowlets/ui/flowlet-block.ts"
   ],
   "type": [],
   "moduleCycles": [
-    [
-      "documents",
-      "nextcloud",
-      "publishing",
-      "search",
-      "study"
-    ],
     [
       "databases",
       "editor-kit",

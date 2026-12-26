@@ -89,7 +89,7 @@
       "to": [
         "tests/nextcloud-embeds.test.ts"
       ],
-      "note": "Validate response structures and check the network restriction across locales. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "Validate response structures and check the network restriction across locales. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. openNextcloudForShare comes from modules/publishing/share-nextcloud.ts."
     },
     {
       "from": "tests/caption-speed.test.ts",
