@@ -10,6 +10,7 @@ const { id, run } = await import("../lib/db");
 const { command, database, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { computeMetric, metricSchema, metricSources } = await import("../lib/dashboard-metric");
+const { withContentLocale } = await import("../lib/content-locale");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -28,6 +29,8 @@ const fields: Field[] = [
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
   { id: "hours", name: "Hours", type: "number" },
   { id: "double", name: "Double", type: "formula", formula: "{Hours} * 2" },
+  { id: "price", name: "Price", type: "number", format: "eur" },
+  { id: "gross", name: "Gross", type: "formula", formula: "{Price} * 2", format: "eur" },
 ];
 const views: View[] = [
   { id: "all", name: "All", type: "table", filters: [], sorts: [] },
@@ -67,7 +70,24 @@ test("only for people who can read the database", async () => {
   await assert.rejects(async () => await metric({}, stranger));
   const sources = await metricSources(owner, wid);
   const tickets = sources.find((s) => s.id === source)!;
-  assert.deepEqual(tickets.numbers.map((n) => n.id), ["hours", "double"]);
+  assert.deepEqual(tickets.numbers.map((n) => n.id), ["hours", "double", "price", "gross"]);
   assert.deepEqual(tickets.views.map((v) => v.id), ["all", "open"]);
   assert.equal((await metricSources(stranger, wid)).length, 0);
+});
+
+// #1802: a formula's currency was dropped, and number properties were always
+// written the German way.
+test("numbers keep the property's format, formulas too, in the reader's language", async () => {
+  const added = await act({ action: "row.create", pageId: source, cells: { title: "E", status: "Priced", price: 676.64 } });
+  assert.ok(added);
+  const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
+  const shown = async (locale: "de" | "en" | "fr", field: string) =>
+    plain(await withContentLocale(locale, async () => (await metric({ aggregate: "sum", field })).formatted));
+  assert.equal(await shown("fr", "price"), "676,64 €");
+  assert.equal(await shown("fr", "gross"), "1 353,28 €");
+  assert.equal(await shown("de", "gross"), "1.353,28 €");
+  assert.equal(await shown("en", "gross"), "€1,353.28");
+  // Without a format as before, and a count is never money.
+  assert.equal(await shown("fr", "double"), "33");
+  assert.equal((await metric({ aggregate: "count", field: "gross" })).formatted, "5");
 });

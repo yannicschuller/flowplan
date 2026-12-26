@@ -35,7 +35,7 @@ Ein Dashboard fasst bis zu 48 Kacheln. Ohne eigenen Titel heißt eine Kachel nac
 | Kachel | Zeigt |
 | --- | --- |
 | **Datenbankansicht** | Eine Ansicht einer Datenbank, wie sie die verknüpfte Datenbank im Dokument zeigt. Mit **Einträge hier bearbeitbar** lassen sich Einträge direkt im Dashboard ändern, sonst nur lesen. |
-| **Kennzahl** | Die Anzahl der Einträge einer Ansicht (mit ihren Filtern) oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Mit einem **Ziel** erscheint ein Fortschrittsbalken. |
+| **Kennzahl** | Die Anzahl der Einträge einer Ansicht (mit ihren Filtern) oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft oder einer Formel mit Zahl-Ergebnis, im **Format** der Eigenschaft (etwa Euro). Mit einem **Ziel** erscheint ein Fortschrittsbalken. |
 | **Diagramm** | Säulen, Balken, Linie oder Donut über eine Eigenschaft – gezeichnet wie die Diagrammansicht; ein Klick auf einen Eintrag öffnet ihn. **Auswertung als CSV** lädt die Werte je Gruppe herunter, berechnet aus den Einträgen, die du lesen darfst. Eingestellt wird die Kachel über **Einstellen …** im Kachel-Menü, nicht über „Diagramm konfigurieren“. {since=0.13.0} |
 | **Journal-Serie** | Wie viele Tage in Folge du in einem Journal geschrieben hast, dazu der heutige Eintrag oder **Heute schreiben**. |
 | **Meine fälligen Aufgaben** | Deine Aufgaben aus **Meine Aufgaben**, die heute fällig oder überfällig sind. |

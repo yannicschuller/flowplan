@@ -32,7 +32,7 @@ import { priorityField, priorityRank, sortTasks, type OrderedTask } from "./task
 import { rewriteStoredDocument } from "./document-rewrite";
 import { unwritableFieldIds, visibleFields } from "./field-access";
 import { assignedTo } from "./cross-records";
-import { formatFieldNumber } from "./field-format";
+import { calculatedNumberText, formatFieldNumber, formulaNumberText } from "./field-format";
 import { localizedMessage } from "./i18n-errors";
 import { isLocale, localeTag, pickLocale, type Locale } from "./i18n";
 import { hasEntryData, journalLocked, journalSettings, lockedPageIds, dayEntry } from "./journal-extras";
@@ -228,7 +228,9 @@ export async function valueText(field: Field, value: unknown): Promise<string> {
     case "checkbox":
       return value === true ? "✓" : "";
     case "number":
-      return typeof value === "number" ? formatFieldNumber(value, field) : cellText(value);
+      return typeof value === "number" ? formatFieldNumber(value, field, field.decimals, localeTag(contentLocale())) : cellText(value);
+    case "formula":
+      return formulaNumberText(field, value, localeTag(contentLocale())) ?? (typeof value === "object" && !Array.isArray(value) ? "" : cellText(value));
     case "time":
       return typeof value === "number" ? `${Math.round((value / 3600) * 10) / 10} h` : "";
     case "relation":
@@ -875,9 +877,7 @@ async function counterData(ctx: Context, config: WidgetConfig<"counter">) {
   const format = (v: number | null) =>
     v === null
       ? "–"
-      : field?.type === "number" && config.aggregate !== "count"
-        ? formatFieldNumber(v, field)
-        : v.toLocaleString(localeTag(contentLocale()), { maximumFractionDigits: 2 });
+      : calculatedNumberText(v, config.aggregate === "count" ? undefined : field, localeTag(contentLocale()));
   let history: { day: string; value: number | null; estimated?: true }[] | undefined;
   if (config.history) {
     const key = createHash("sha256")
