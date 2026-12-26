@@ -232,7 +232,7 @@ export async function savePageInk(user: Identity, pageId: string, surface: strin
   const { page, row: scope } = await inkScope(user, pageId, checkRow(row), true);
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
-  if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   return await writePageInk(page, surface, body, { id: user.id, user }, now, scope);
 }
 // Who saves: a person, or a guest of an edit link (lib/share-canvas.ts, #280:
@@ -252,7 +252,7 @@ export async function writePageInk(
   const base = Number(body.base);
   if (!Number.isInteger(base) || base < 0 || !body.doc || typeof body.doc !== "object") throw new HttpError(400, "Ungültige Eingabe.");
   checkSurface(surface);
-  if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   await requireSurface(page, surface);
   const ours = surfaceDoc(parseInk(body.doc), surface);
   return await transaction(async () => {
@@ -357,7 +357,7 @@ export async function savePageRecognized(user: Identity, pageId: string, surface
   const { page, row: scope } = await inkScope(user, pageId, checkRow(row), true);
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
-  if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   const text = cleanRecognizedText(body.recognized);
   const changed = await run("UPDATE page_ink SET recognized=? WHERE page_id=? AND surface=? AND version=? AND row_id=?", text, page.id, surface, version, scope);
   return { saved: Number(changed.changes) > 0 };

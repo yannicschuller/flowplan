@@ -2706,7 +2706,7 @@ function DatabaseViewBody({
               target.role === "viewer"
                 ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
                 : target.page.locked
-                  ? t("Die verknüpfte Datenbank ist gesperrt.", "The linked database is locked.")
+                  ? t("Die verknüpfte Datenbank ist schreibgeschützt.", "The linked database is read-only.")
                   : undefined,
           });
       })

@@ -29,13 +29,13 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
       case undefined:
         return online ? t("Wird gleich gesendet", "Will be sent in a moment") : t("Wird gesendet, sobald die Verbindung zurück ist", "Will be sent once the connection is back");
       case "locked":
-        return t("Die Seite ist gesperrt. Öffne und entsperre sie, dann wird gesendet.", "The page is locked. Open and unlock it, then the changes are sent.");
+        return t("Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, dann wird gesendet.", "The page is read-only. Switch that off in the page menu, then the changes are sent.");
       case "key":
         return t("Wartet, bis du den verschlüsselten Bereich entsperrst", "Waits until you unlock the encrypted space");
       case "gone":
         return t("Die Seite wurde gelöscht, oder du hast keinen Zugriff mehr.", "The page was deleted, or you no longer have access.");
       case "readonly":
-        return t("Du darfst hier nicht mehr schreiben, oder die Seite ist gesperrt.", "You may no longer write here, or the page is locked.");
+        return t("Du darfst hier nicht mehr schreiben, oder die Seite ist schreibgeschützt.", "You may no longer write here, or the page is read-only.");
       case "replaced":
         return t("Die Seite wurde inzwischen durch eine andere Version ersetzt.", "The page was replaced by another version in the meantime.");
       case "large":

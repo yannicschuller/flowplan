@@ -61,7 +61,7 @@ export async function captureTarget(user: Identity, pageId: string) {
   if (access.encrypted) throw new HttpError(409, ct("Für verschlüsselte Seiten nicht verfügbar.", "Not available for encrypted pages."));
   if (access.locked) throw new HttpError(423, ct("Dieses Journal ist gesperrt.", "This journal is locked."));
   if (rank[access.role] < 2) throw new HttpError(403, ct("Keine Berechtigung für diese Seite.", "No permission for this page."));
-  if (access.page.locked) throw new HttpError(409, ct("Diese Seite ist gesperrt.", "This page is locked."));
+  if (access.page.locked) throw new HttpError(409, ct("Diese Seite ist schreibgeschützt.", "This page is read-only."));
   await requireModule(pageModule(access.page));
   if (access.page.kind !== "database" && access.page.kind !== "document")
     throw new HttpError(400, ct("Hierhin kann nicht erfasst werden.", "Cannot capture here."));

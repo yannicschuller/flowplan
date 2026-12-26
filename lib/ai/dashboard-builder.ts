@@ -353,7 +353,7 @@ export async function proposeDashboard(user: Identity, raw: unknown, signal?: Ab
   const page = await requirePage(user, b.pageId, true);
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
   await requireUnlocked(user, page);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   // The dashboard's own tiles (titles, texts) may go into the prompt.
   await requireAi(user, "dashboards", { workspaceId: page.workspace_id, pageId: page.id });
   const meta = await dashboardMeta(user, page);

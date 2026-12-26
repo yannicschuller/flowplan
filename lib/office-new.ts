@@ -29,7 +29,7 @@ export async function newOfficeFile(user: Identity, raw: unknown) {
   if (start && !officeStarts(kind).includes(start)) throw new HttpError(400, "Ungültige Eingabe.");
   const pageId = into ?? (await officeFolder(user, z.uuid().parse(spaceId)));
   const page = await requireFolder(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireModuleIn("folders", page.workspace_id);
   const offer = await officeOffer(5000);
   if (!offer || !newOfficeKinds(offer).includes(kind)) throw new HttpError(409, OFFICE_TEXTS.off);

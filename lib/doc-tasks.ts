@@ -600,7 +600,7 @@ export async function undoDocTaskCompletion(user: Identity, input: { pageId: str
 // rights, not locked, a journal's PIN entered.
 export async function writableTaskDocument(user: Identity, pageId: string, rowId: string | null) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (await journalLocked(user, page)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
   if (rowId) await requireRow(user, page.id, rowId, true);
   else if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");

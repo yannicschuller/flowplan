@@ -1377,7 +1377,7 @@ async function runCommand(
       p.locked &&
       !["page.update", "page.delete", "page.snapshot"].includes(action)
     )
-      throw new HttpError(409, "Diese Seite ist gesperrt.");
+      throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     // A page whose kind is switched off for the instance (#386) is kept
     // read-only: renaming, moving, deleting and versions stay.
     if (!["page.update", "page.move", "page.delete", "page.snapshot"].includes(action)) await requireModule(pageModule(p));
@@ -2497,7 +2497,7 @@ async function runCommand(
           .parse(b.patch);
         if (data.cover !== undefined || data.cover_position !== undefined) {
           if (p.locked && data.locked !== false)
-            throw new HttpError(409, "Diese Seite ist gesperrt.");
+            throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
           if (
             b.coverBase &&
             JSON.stringify(appearanceSchema.parse(b.coverBase)) !==
@@ -2726,7 +2726,7 @@ async function runCommand(
         )
           throw new HttpError(400, "Ungültiges Verschieben.");
         if (destinationParent?.locked)
-          throw new HttpError(409, "Zielseite ist gesperrt.");
+          throw new HttpError(409, "Zielseite ist schreibgeschützt.");
         if (
           !destinationParent &&
           !["editor", "owner"].includes(await spaceRole(user, destination) || "")
@@ -3020,7 +3020,7 @@ async function runCommand(
         // Not write(): its own PIN is checked by setJournalLock (the
         // current one, or a reset by a workspace owner).
         const journal = await requirePage(user, pid(), true);
-        if (journal.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+        if (journal.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
         if (journal.kind !== "journal")
           throw new HttpError(400, "Diese Seite ist kein Journal.");
         // Setting a PIN revokes the journal's links and publications; the
@@ -5822,7 +5822,7 @@ async function runCommand(
           // be locked (as for every other write, see write() above).
           const dbPage = await requirePage(user, db, true);
           await requireUnlocked(user, dbPage);
-          if (dbPage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+          if (dbPage.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
           const saved = await addBookmarks(
             db,
             user.id,
@@ -5900,7 +5900,7 @@ async function runCommand(
         const db = await bookmarksDatabase(wid(), sid, user.id);
         const dbPage = await requirePage(user, db, true);
         await requireUnlocked(user, dbPage);
-        if (dbPage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+        if (dbPage.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
         const saved = await addBookmarks(db, user.id, items, await hiddenRowIds(user, dbPage));
         result = { id: db, added: saved.added, skipped: saved.skipped };
         break;

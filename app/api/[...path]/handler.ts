@@ -2258,7 +2258,7 @@ async function handlePOST(
         .object({ pageId: z.uuid(), url: z.string().max(2000), credit: z.string().max(500).optional(), gif: z.boolean().optional() })
         .parse(await req.json());
       const p = await requirePage(user, body.pageId, true);
-      if (p.locked) throw new HttpError(409, "Seite ist gesperrt");
+      if (p.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
       await requirePlaintext(p);
       const maxUpload = await maxUploadMbFor(user);
       const image = await downloadImage(body.url, Math.min(maxUpload * 1024 * 1024, body.gif ? GIF_MAX_BYTES : 15 * 1024 * 1024));
