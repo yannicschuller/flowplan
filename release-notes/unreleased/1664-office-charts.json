@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Tabellen zeigen die Diagramme aus Excel-Dateien und erstellen neue aus markierten Zellen: Säulen, Balken, Linien, Flächen, Kreis, Ring und Punkte. Sie stehen auch im PDF und bleiben in Excel bearbeitbar",
+  "en": "Spreadsheets show the charts of Excel files and create new ones from selected cells: column, bar, line, area, pie, doughnut and scatter. They are in the PDF too and stay editable in Excel",
+  "fr": "Les classeurs affichent les graphiques des fichiers Excel et en créent à partir des cellules sélectionnées : histogramme, barres, courbes, aires, secteurs, anneau et nuage de points. Ils figurent aussi dans le PDF et restent modifiables dans Excel",
+  "zh": "表格会显示 Excel 文件中的图表，并可用所选单元格创建新图表：柱形图、条形图、折线图、面积图、饼图、圆环图和散点图。图表也会出现在 PDF 中，并可在 Excel 中继续编辑",
+  "issues": [
+    1664
+  ]
+}

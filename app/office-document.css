@@ -208,6 +208,46 @@
   pointer-events: none;
 }
 
+/* ---------- Page setup and footnotes ---------- */
+.office-doc-page-form {
+  display: grid;
+  gap: var(--space-4);
+}
+.office-doc-page-form .sd-row-control > .fp-select {
+  max-width: 240px;
+}
+.office-doc-page-sides {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.office-doc-page-sides > label {
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.office-doc-page-sides input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.office-doc-footnote {
+  display: grid;
+  gap: var(--space-2);
+}
+.office-doc-footnote textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+}
+.office-doc-footnote > p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 /* ---------- The pages ---------- */
 .office-doc-main {
   position: relative;
@@ -234,6 +274,11 @@
 .office-doc-view .superdoc__layers {
   width: 100%;
 }
+/* Zoomed out it is higher than its pages; "hidden" it was what scrolled to a
+   place in the text, out of reach for the person. */
+.office-doc .office-doc-view .super-editor {
+  overflow: clip;
+}
 /* The library's own buttons and window for comments: document/review.tsx. */
 .office-doc-view :is(.superdoc__tools, .superdoc__compact-comment-popover) {
   display: none;
@@ -245,6 +290,82 @@
   visibility: hidden;
 }
 
+/* ---------- Outline ---------- */
+.office-doc-outline {
+  display: flex;
+  flex: 0 0 256px;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+}
+.office-doc-outline > header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+.office-doc-outline h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.office-doc-outline > p {
+  margin: var(--space-2) var(--space-4);
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.office-doc-outline > ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.office-doc-outline li > button {
+  --level: 0;
+  display: block;
+  width: 100%;
+  min-height: var(--control-sm);
+  padding: var(--space-1) var(--space-2) var(--space-1) calc(var(--space-2) + var(--level) * var(--space-4));
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+  font-size: var(--text-md);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.office-doc-outline button[data-level="1"] {
+  color: var(--text);
+  font-weight: 500;
+}
+.office-doc-outline button[data-level="2"] {
+  --level: 1;
+}
+.office-doc-outline button[data-level="3"] {
+  --level: 2;
+}
+.office-doc-outline button[data-level="4"] {
+  --level: 3;
+}
+.office-doc-outline button[data-level="5"] {
+  --level: 4;
+}
+@media (hover: hover) {
+  .office-doc-outline li > button:hover {
+    background: var(--hover);
+  }
+}
+.office-doc-outline li > button[aria-current] {
+  background: var(--blue-light);
+  color: var(--blue);
+}
 /* All pages for the print dialog (document/print.ts): laid out, not seen. */
 .office-doc-print {
   position: fixed;
@@ -517,9 +638,12 @@
   }
   .office-doc-foot :is(.ui-icon-button, .office-doc-zoom-value),
   .office-doc-find :is(.ui-icon-button, .office-doc-case, .ui-button),
-  .office-doc-review :is(.ui-icon-button, .ui-button) {
+  :is(.office-doc-review, .office-doc-outline) :is(.ui-icon-button, .ui-button) {
     min-width: 40px;
     height: 40px;
+  }
+  .office-doc-outline li > button {
+    min-height: var(--control-touch);
   }
   .office-doc-swatches {
     grid-template-columns: repeat(6, 40px);
@@ -542,12 +666,13 @@
   .office-doc-host {
     padding: var(--space-3) 0;
   }
-  .office-doc-review {
+  :is(.office-doc-review, .office-doc-outline) {
     position: absolute;
     inset: auto 0 0;
     z-index: 3;
     max-height: 60%;
     border-top: 1px solid var(--border);
+    border-right: 0;
     border-left: 0;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     box-shadow: var(--shadow);
@@ -559,5 +684,8 @@
   }
   .office-doc-link {
     width: auto;
+  }
+  .office-doc-page-sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

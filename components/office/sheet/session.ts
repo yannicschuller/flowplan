@@ -5,6 +5,8 @@
 // themselves shows at once: it is taken back and put on top again when
 // somebody else's change arrives before their own has its place.
 import { Book, Broken, type BookInfo, type Engine, type Undo } from "./book";
+import type { ChartOp } from "./charts";
+import { spareList } from "./own";
 import { cross, movedArea, movedSpan, spare, structural, touched, type Area, type Op, type Structural } from "./ops";
 
 type Message = { v: 1; w: string; b: number; o: Op[] };
@@ -17,7 +19,7 @@ export type SessionInfo = BookInfo & { order: Order };
 const PAST = 300;
 
 type Pending = { o: Op[] };
-type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area } })[]; shape: Structural[]; at: { s: string; a: Area } | null };
+type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area; sorted?: boolean } } | { rule: { s: string; id: string } } | { list: { s: string; a: Area } } | { chart: { s: string; id: string; at: boolean; spec: boolean } })[]; shape: Structural[]; at: { s: string; a: Area } | null };
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 export const decodeMessage = (data: Uint8Array) => JSON.parse(new TextDecoder().decode(data)) as Message;
 
@@ -92,7 +94,8 @@ export class Session {
       if (!ops.length) continue;
       const other = this.make(ops);
       if (other) to.push(other);
-      return ops.map(touched).find(Boolean) ?? step.at;
+      const chart = ops.find((op) => op.k === "chart");
+      return ops.map(touched).find(Boolean) ?? step.at ?? (chart ? { s: chart.s, a: null } : null);
     }
     return null;
   }
@@ -100,6 +103,9 @@ export class Session {
     let ops = step.parts.flatMap((part) => (typeof part === "function" ? part() : part));
     for (const later of step.after) {
       if ("ops" in later) ops = cross(ops, later.ops, this.live.name).ops;
+      else if ("rule" in later) ops = ops.filter((op) => op.k !== "rule" || op.s !== later.rule.s || op.id !== later.rule.id);
+      else if ("list" in later) ops = ops.flatMap((op) => (op.k === "list" && op.s === later.list.s ? spareList(op, later.list.a) : op));
+      else if ("chart" in later) ops = ops.flatMap((op) => (op.k === "chart" && op.s === later.chart.s && op.id === later.chart.id ? spareChart(op, later.chart) : op));
       else ops = ops.flatMap((op) => spare(op, later.area) ?? []);
     }
     return ops;
@@ -107,7 +113,15 @@ export class Session {
   // Somebody else's change under the own steps: they give way.
   private yield(ops: Op[], steps: Step[]) {
     let moves = ops.filter(structural);
-    const areas = ops.flatMap((op) => touched(op) ?? []);
+    const areas = ops.flatMap((op) => {
+      const at = touched(op);
+      return at ? [{ ...at, sorted: op.k === "sort" }] : [];
+    });
+    // A rule, a list or a chart somebody else has changed since stays as they made it.
+    for (const op of ops) {
+      const later = op.k === "rule" ? { rule: { s: op.s, id: op.id } } : op.k === "list" ? { list: { s: op.s, a: op.a } } : op.k === "chart" ? { chart: { s: op.s, id: op.id, at: !!(op.at || op.gone), spec: !!(op.spec || op.gone) } } : null;
+      if (later) for (const step of steps) step.after.push(later);
+    }
     for (let i = steps.length - 1; i >= 0 && (moves.length || areas.length); i--) {
       const step = steps[i];
       if (moves.length) {
@@ -269,6 +283,13 @@ export class Session {
     safely(() => this.live.free(), undefined);
     if (this.sure) safely(() => this.sure!.free(), undefined);
   }
+}
+
+// Of a chart only what nobody else has changed since goes back.
+function spareChart(op: ChartOp, later: { at: boolean; spec: boolean }): ChartOp[] {
+  const { at, spec, ...rest } = op,
+    left = { ...(at && !later.at ? { at } : {}), ...(spec && !later.spec ? { spec } : {}) };
+  return op.gone || !Object.keys(left).length ? [] : [{ ...rest, ...left }];
 }
 
 const safely = <T>(what: () => T, otherwise: T): T => {

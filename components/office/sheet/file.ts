@@ -63,10 +63,10 @@ function joined(list: Uint8Array[]): Uint8Array {
 
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 // The xlsx, with pauses, so that nobody waits while typing.
-export async function writeFile({ bytes, info, kept }: Workbook): Promise<Blob> {
+export async function writeFile({ bytes, info, kept, unseen }: Workbook): Promise<Blob> {
   const book = Book.open(engine, bytes, info, "en");
   try {
-    const parts = await writeXlsx(book, kept, () => new Promise((done) => setTimeout(done)));
+    const parts = await writeXlsx(book, kept, () => new Promise((done) => setTimeout(done)), !unseen.includes("dropdowns"));
     return new Blob(parts as Uint8Array<ArrayBuffer>[], { type: XLSX });
   } finally {
     book.free();

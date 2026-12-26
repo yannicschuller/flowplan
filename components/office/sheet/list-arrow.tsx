@@ -1,0 +1,96 @@
+"use client";
+// The arrow beside a chosen cell with a dropdown list, and the list itself.
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { CaretDown } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useT } from "../../i18n";
+import { choices, listHere, type Choice } from "./lists";
+import type { Op } from "./ops";
+import { Item, Menu, type Grid } from "./toolbar";
+import type { SheetView } from "./view";
+
+// More than this nobody reads through; typing finds them all the same.
+const SHOWN = 500;
+
+export function ListArrow({ view, grid }: { view: SheetView; grid: Grid }) {
+  const t = useT();
+  useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
+  const list = listHere(view),
+    // Files can hide the arrow.
+    arrow = list && list.more?.showDropDown !== "1";
+  return arrow ? <Arrow view={view} grid={grid} t={t} /> : null;
+}
+function Arrow({ view, grid, t }: { view: SheetView; grid: Grid; t: ReturnType<typeof useT> }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const place = () => {
+      const el = button.current;
+      if (!el) return;
+      const { r, c } = view.selection(),
+        merged = view.live.getMergedCells(view.index).find((m) => m.row === r && m.column === c),
+        box = view.box(merged ? [r, c, r + merged.height - 1, c + merged.width - 1] : [r, c, r, c]);
+      el.hidden = !box;
+      if (!box) return;
+      // Beside the cell; without room there, on its right end.
+      const wide = el.offsetWidth || 24,
+        left = box.left + box.width + 3 + wide > view.size.width ? box.left + box.width - wide - 2 : box.left + box.width + 3;
+      el.style.transform = `translate(${left}px, ${box.top + (box.height - (el.offsetHeight || 24)) / 2}px)`;
+    };
+    place();
+    return view.onPlace(place);
+  }, [view]);
+  useEffect(() => {
+    view.openList = () => {
+      grid.settle();
+      setOpen(true);
+      return true;
+    };
+    return () => {
+      view.openList = () => false;
+    };
+  }, [view, grid]);
+  return (
+    <div className="sheet-overlay">
+      <Menu
+        grid={grid}
+        open={open}
+        onOpen={setOpen}
+        label={t("Liste öffnen", "Open the list")}
+        title={t("Auswahlliste", "Dropdown list")}
+        className="sheet-choose"
+        align="end"
+        trigger={
+          <button type="button" ref={button} className="sheet-arrow" tabIndex={-1} aria-label={t("Liste öffnen", "Open the list")}>
+            <CaretDown aria-hidden />
+          </button>
+        }
+      >
+        <Choices view={view} t={t} />
+      </Menu>
+    </div>
+  );
+}
+function Choices({ view, t }: { view: SheetView; t: ReturnType<typeof useT> }) {
+  const [{ all, now }] = useState(() => {
+    const { r, c } = view.selection(),
+      list = listHere(view);
+    return { all: list ? choices(view, list, r, c) : [], now: view.live.getFormattedCellValue(view.index, r, c) };
+  });
+  const pick = ({ typed }: Choice) => {
+    const { s, r, c } = view.selection();
+    const op: Op = { k: "in", s, r, c, t: typed, l: view.language };
+    view.run([op]);
+  };
+  return (
+    <>
+      {all.slice(0, SHOWN).map((one) => (
+        <Item key={one.shown} checked={one.shown === now} onSelect={() => pick(one)}>
+          {one.shown}
+        </Item>
+      ))}
+      {!all.length && <Dropdown.Label className="menu-label">{t("Die Liste ist leer.", "The list is empty.")}</Dropdown.Label>}
+      {all.length > SHOWN && <Dropdown.Label className="menu-label">{t(`Und ${all.length - SHOWN} weitere. Tippe den Wert in die Zelle.`, `And ${all.length - SHOWN} more. Type the value into the cell.`)}</Dropdown.Label>}
+    </>
+  );
+}

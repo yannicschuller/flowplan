@@ -11,17 +11,25 @@ import {
   ArrowCounterClockwise,
   ArrowsMerge,
   CaretDown,
+  ChartBar,
   Check,
   Columns,
   CurrencyEur,
+  Database,
   Eraser,
   Eyedropper,
   PaintBucket,
   Percent,
   Rows,
+  ListChecks,
+  MagnifyingGlass,
   Sigma,
+  SortAscending,
+  SortDescending,
   Snowflake,
   Table,
+  Funnel,
+  PaintBrush,
   TextAlignCenter,
   TextAlignLeft,
   TextAlignRight,
@@ -39,8 +47,12 @@ import { useT } from "../../i18n";
 import { ColorPicker } from "../../ink/color-picker";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
+import { showNotice } from "../../ui";
 import { Button, IconButton } from "../../ui-kit";
 import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
+import { shortName, type Shown } from "./panel";
+import { columnName } from "./ops";
+import { sort, sorting, type Refusal, type Sorting } from "./sort";
 import type { SheetView } from "./view";
 import { menuHost } from "../menu-host";
 export { menuHost };
@@ -63,12 +75,12 @@ const COLOURS = [
   ["#5C1010", "#7F1D17", "#8A3407", "#7A5A00", "#476A0C", "#1B5427", "#075260", "#12468A", "#3B2580", "#7A1739"],
 ];
 
-const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
+export const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
 
-export function Menu({ label, trigger, children, className = "", grid, align: side = "start" }: { label: string; trigger: ReactNode; children: ReactNode; className?: string; grid: Grid; align?: "start" | "end" }) {
+export function Menu({ label, trigger, children, className = "", grid, align: side = "start", open, onOpen, title }: { label: string; title?: string; trigger: ReactNode; children: ReactNode; className?: string; grid?: Grid; align?: "start" | "end"; open?: boolean; onOpen?: (open: boolean) => void }) {
   return (
-    <Dropdown.Root modal={false}>
-      <Dropdown.Trigger asChild onPointerDown={grid.settle}>
+    <Dropdown.Root modal={false} open={open} onOpenChange={onOpen}>
+      <Dropdown.Trigger asChild onPointerDown={grid?.settle}>
         {trigger}
       </Dropdown.Trigger>
       <Dropdown.Portal container={menuHost()}>
@@ -78,7 +90,10 @@ export function Menu({ label, trigger, children, className = "", grid, align: si
           sideOffset={6}
           collisionPadding={safeCollisionPadding()}
           aria-label={label}
+          sheetTitle={title}
           onCloseAutoFocus={(event) => {
+            // In a panel the focus goes back to what opened it.
+            if (!grid) return;
             event.preventDefault();
             grid.focus();
           }}
@@ -151,7 +166,27 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
   );
 }
 
-export function Toolbar({ view, grid }: { view: SheetView; grid: Grid }) {
+// In a panel: a colour with its name, which opens them.
+export function ColourButton({ label, value, empty, pick }: { label: string; value: string; empty: string; pick: (colour: string) => void }) {
+  const t = useT();
+  return (
+    <Menu
+      className="sheet-menu-colours"
+      label={label}
+      trigger={
+        <button type="button" className="sheet-color" aria-label={label}>
+          <span ref={swatch(value)} data-none={!value || undefined} aria-hidden />
+          <span>{label}</span>
+          <CaretDown className="sheet-caret" aria-hidden />
+        </button>
+      }
+    >
+      <Colours t={t} value={value} none={empty} onPick={pick} />
+    </Menu>
+  );
+}
+
+export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Grid; show: (what: Shown) => void; find: () => void }) {
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const { r, c } = view.selection(),
@@ -407,10 +442,68 @@ export function Toolbar({ view, grid }: { view: SheetView; grid: Grid }) {
           </Item>
         ))}
       </Menu>
+      <Menu grid={grid} label={t("Daten", "Data")} trigger={opener(t("Daten", "Data"), <Funnel />)}>
+        <SortItems view={view} t={t} />
+        <Line />
+        <Item icon={<PaintBrush />} onSelect={() => show("rules")}>
+          {t("Bedingte Formatierung …", "Conditional formatting …")}
+        </Item>
+        <Item icon={<ListChecks />} onSelect={() => show("list")}>
+          {t("Auswahlliste …", "Dropdown list …")}
+        </Item>
+        <Line />
+        <Item icon={<ChartBar />} onSelect={() => show("chart")}>
+          {t("Diagramm einfügen …", "Insert chart …")}
+        </Item>
+        <Item icon={<Database />} onSelect={() => show("database")}>
+          {t("Flowplan-Datenbank einfügen …", "Insert Flowplan database …")}
+        </Item>
+      </Menu>
       {tool(t("Formatierung entfernen", "Clear formatting"), <Eraser />, () => clear(view, "formatting"))}
+      <IconButton
+        size="sm"
+        icon={<MagnifyingGlass />}
+        label={`${t("Suchen und ersetzen", "Find and replace")} (${modifier}F)`}
+        onClick={() => {
+          grid.settle();
+          find();
+        }}
+      />
     </div>
   );
 }
+// What would be sorted is worked out when the menu opens.
+function SortItems({ view, t }: { view: SheetView; t: T }) {
+  const [now, setNow] = useState<Sorting>(() => sorting(view));
+  const go = (down: boolean) => {
+    const refused = sort(view, now, down);
+    if (refused) showNotice(refusal(refused, t));
+  };
+  return (
+    <>
+      <Label>{t(`${shortName(now.a)} nach Spalte ${columnName(now.column)}`, `${shortName(now.a)} by column ${columnName(now.column)}`)}</Label>
+      <Item icon={<SortAscending />} onSelect={() => go(false)}>
+        {t("Aufsteigend sortieren", "Sort ascending")}
+      </Item>
+      <Item icon={<SortDescending />} onSelect={() => go(true)}>
+        {t("Absteigend sortieren", "Sort descending")}
+      </Item>
+      <Dropdown.CheckboxItem className="dropdown-item" checked={now.header} onCheckedChange={(header) => setNow({ ...now, header: header === true })} onSelect={(event) => event.preventDefault()}>
+        <Heading />
+        <span>{t("Erste Zeile ist Überschrift", "First row is a heading")}</span>
+        {now.header && <Check className="sheet-menu-check" aria-hidden />}
+      </Dropdown.CheckboxItem>
+    </>
+  );
+}
+const refusal = (why: Refusal, t: T) =>
+  why === "merged"
+    ? t("In diesem Bereich sind Zellen verbunden. Hebe die Verbindung auf, dann lässt er sich sortieren.", "This range has merged cells. Unmerge them to sort it.")
+    : why === "filled"
+      ? t("In diesem Bereich füllt eine Formel mehrere Zellen. So lässt er sich nicht sortieren.", "A formula in this range fills several cells, so it can't be sorted.")
+      : why === "large"
+        ? t("Das sind zu viele Zellen auf einmal. Wähle einen kleineren Bereich.", "These are too many cells at once. Choose a smaller range.")
+        : t("Hier gibt es nichts zu sortieren.", "There is nothing to sort here.");
 const example = (which: "short" | "long" | "time" | "both", language: string) => {
   const day = new Date(2027, 2, 14, 9, 30),
     p = (n: number) => String(n).padStart(2, "0");
@@ -425,6 +518,14 @@ function Digits({ text, way }: { text: string; way: "less" | "more" }) {
         <path d={way === "less" ? "M11 3H1M3 1 1 3l2 2" : "M1 3h10M9 1l2 2-2 2"} />
       </svg>
     </span>
+  );
+}
+function Heading() {
+  return (
+    <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" strokeWidth="16" strokeLinejoin="round" aria-hidden>
+      <path d="M32 48h192v160H32zM32 100h192" />
+      <path d="M32 48h192v52H32z" fill="currentColor" opacity="0.25" stroke="none" />
+    </svg>
   );
 }
 function WrapText() {

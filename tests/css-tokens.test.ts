@@ -17,6 +17,7 @@ import { contrast } from "../lib/workspace-theme";
 // Set from script (element.style.setProperty, CSSOM) or by a library.
 const RUNTIME: [string, string[], string][] = [
   ["components/office/sheet/toolbar.tsx", ["--sheet-swatch"], "a colour of the spreadsheet's cells and tabs, from the file"],
+  ["components/office/sheet/chart-layer.tsx", ["--sheet-x", "--sheet-y"], "how far a spreadsheet is scrolled, for the charts over its cells"],
   ["components/office/sheet/overlay.tsx", ["--peer"], "the colour of somebody else in an office file"],
   ["components/office/document/toolbar.tsx", ["--picked"], "the text or highlight colour at the caret, from the file"],
   ["components/rich-text-editor.tsx", ["--bar-shift"], "the format bar moved sideways to stay inside the window"],

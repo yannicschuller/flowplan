@@ -9,11 +9,23 @@ import { caretLine, caretScroll, coveredBelow, visibleBand } from "@/lib/keyboar
 import { useMedia } from "../../use-media";
 import { IconButton } from "../../ui-kit";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { inText, isComment, type DocView } from "./view";
 import { Toolbar, type ToolbarAsk } from "./toolbar";
 import { FindBar } from "./find-bar";
 import { Review, type NewComment } from "./review";
+import { Outline } from "./outline";
 import { PointerMenu } from "./pointer-menu";
+
+// Whether the outline is open, on this device.
+const OUTLINE_KEY = "flowplan-office-outline";
+const remembered = () => {
+  try {
+    return localStorage.getItem(OUTLINE_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 
 export type Commands = SuperDocUIState["toolbar"]["commands"];
 
@@ -25,7 +37,29 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
   const [counts, setCounts] = useState<{ words: number } | null>(null);
   const [notes, setNotes] = useState({ comments: 0, changes: 0 });
   const [finding, setFinding] = useState<{ replace: boolean; text: string } | null>(null);
+  // Not enough room for both columns: one at a time.
+  const narrow = useMedia("(max-width: 1179.98px)");
+  const sheet = useMedia(PHONE_MEDIA);
   const [review, setReview] = useState(false);
+  const [outline, setOutline] = useState(() => !window.matchMedia(PHONE_MEDIA).matches && remembered());
+  const outlined = outline && !(narrow && review);
+  const showOutline = (open: boolean) => {
+    setOutline(open);
+    if (open && narrow) setReview(false);
+    if (sheet) return;
+    try {
+      localStorage.setItem(OUTLINE_KEY, open ? "1" : "0");
+    } catch {
+      // Without storage it is closed again next time.
+    }
+  };
+  const showReview = useCallback(
+    (open: boolean) => {
+      setReview(open);
+      if (open && narrow) setOutline(false);
+    },
+    [narrow],
+  );
   const [draft, setDraft] = useState<NewComment | null>(null);
   const [asked, setAsked] = useState<{ what: ToolbarAsk; at: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -103,9 +137,9 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
   const comment = useCallback(() => {
     const capture = view?.ui.selection.capture();
     if (!capture || capture.empty || !capture.target) return;
-    setReview(true);
+    showReview(true);
     setDraft({ capture, text: capture.quotedText.trim() });
-  }, [view]);
+  }, [view, showReview]);
 
   useEffect(() => {
     if (!view) return;
@@ -139,11 +173,13 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
         readOnly={readOnly}
         run={run}
         asked={asked}
-        review={{ open: review, total, toggle: () => setReview((open) => !open) }}
+        review={{ open: review, total, toggle: () => showReview(!review) }}
+        outline={{ open: outlined, toggle: () => showOutline(!outlined) }}
         find={() => find()}
         comment={comment}
       />
       <div className="office-doc-main">
+        {view && outlined && <Outline key={sheet ? "sheet" : "column"} view={view} stage={stage} phone={sheet} close={() => showOutline(false)} />}
         <div className="office-doc-stage" ref={stage}>
           <div className="office-doc-host" ref={host} />
           {!view && (

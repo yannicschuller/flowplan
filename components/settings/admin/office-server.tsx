@@ -122,7 +122,7 @@ export function OfficeServerSettings() {
         ]}
       />
       <SettingRow label={t("Office-Server einrichten", "Set up an office server")} description={t("Beispiele für Collabora Online und OnlyOffice mit Docker Compose.", "Examples for Collabora Online and OnlyOffice with Docker Compose.")}>
-        <FixLink href={docs("office-editing")}>{t("Anleitung", "Guide")}</FixLink>
+        <FixLink href={docs("office-server")}>{t("Anleitung", "Guide")}</FixLink>
       </SettingRow>
     </SettingGroup>
   );
