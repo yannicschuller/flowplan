@@ -1,8 +1,168 @@
 "use client";
-import { useEffect } from "react";
+// Text documents (docx) in Flowplan's own editor: SuperDoc 1.x (AGPL) draws
+// and changes the pages, everything around them is Flowplan's (./document/).
+// Who begins, what is sent when and what later ones start from:
+// lib/office-doc-sync.ts. When somebody else's document counts instead of the
+// one shown, a second view opens behind it and takes its place once ready.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { OfficeEditorProps } from "./types";
+import { DocSync } from "@/lib/office-doc-sync";
+import { docxLosses } from "@/lib/office-doc-losses";
+import { cursorColor } from "@/lib/cursor-protocol";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { useT } from "../i18n";
+import { useMedia } from "../use-media";
+import { OfficeAwareness } from "./document/awareness";
+import { exportDocx, inText, openView, record, replay, type DocView, type Recorded } from "./document/view";
+import { DocumentShell } from "./document/shell";
+import "superdoc/style.css";
+import "@/app/office-document.css";
 
-export default function DocumentEditor({ ready }: OfficeEditorProps) {
-  useEffect(ready, [ready]);
-  return null;
+type Shown = DocView & { awareness: OfficeAwareness | null; stopRecording?: () => void };
+
+export default function DocumentEditor(props: OfficeEditorProps) {
+  const t = useT();
+  const { readOnly } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const phone = useMedia(SHEET_MEDIA);
+  const first = useRef({ ...props, t, phone });
+  const sync = useRef<DocSync | null>(null);
+  const [view, setView] = useState<DocView | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const touch = useCallback(() => sync.current?.touch(), []);
+
+  useLayoutEffect(() => {
+    const { opened, start, channel, me, readOnly, register, ready, onLosses, onError, t, phone } = first.current;
+    const color = cursorColor(me.id);
+    let shown: Shown | null = null,
+      file: ArrayBuffer | null = "file" in start ? start.file : null,
+      over = false,
+      work = Promise.resolve(),
+      saving: Promise<unknown> = Promise.resolve();
+    // Changes made while the shown document is not the one that counts.
+    const between: Recorded = [];
+    const drop = (old: Shown | null) => {
+      old?.stopRecording?.();
+      old?.awareness?.destroy();
+      old?.destroy();
+    };
+    const mount = async (room: DocSync | null) => {
+      const seeded = !!room?.seeded,
+        // The own changes were made on the bare file: they are made again
+        // there, what the others did since comes on top.
+        again = seeded && !!shown;
+      const doc = room?.document(again) ?? null;
+      const awareness = doc && new OfficeAwareness(doc, channel, !readOnly);
+      const next: Shown = {
+        ...(await openView({ host: host.current!, file: file!, room: doc && { doc, awareness: awareness! }, me, color, readOnly: readOnly || !!shown, phone, label: t("Text des Dokuments", "Text of the document") })),
+        awareness,
+      };
+      if (over) return drop(next);
+      const before = shown,
+        stage = host.current!.parentElement!,
+        top = stage.scrollTop;
+      if (before && !readOnly) {
+        const mode = before.ui.document.getSnapshot().mode;
+        before.ui.document.setMode("viewing");
+        next.ui.document.setMode(mode ?? "editing");
+      }
+      if (again && between.length) {
+        room?.touch();
+        replay(next, between.splice(0));
+      }
+      // The same document as the one before, up to here: the caret goes along
+      // with what the others add.
+      if (again) {
+        const { from, to } = before!.core().state.selection;
+        next.core().commands.setTextSelection({ from, to });
+      }
+      if (room && doc) {
+        room.join(doc);
+        room.send();
+        // Until the seed is settled the own changes may have to move.
+        if (!room.seeded && !readOnly) next.stopRecording = record(next, between, () => room.changed);
+      }
+      shown = next;
+      next.element.dataset.shown = "";
+      drop(before);
+      stage.scrollTop = top;
+      if (before) next.core().view.focus();
+      setView(next);
+      if (!readOnly)
+        register({
+          flush: () => room?.send(),
+          capture: () => {
+            const made = exportDocx(next);
+            saving = made.catch(() => {});
+            return { state: room!.state(), file: () => made };
+          },
+        });
+    };
+    // One after another: a view that is just opening is finished first.
+    const next = (task: () => Promise<void>) => {
+      work = work.then(() => (over ? undefined : task())).catch((error) => {
+        if (over) return;
+        console.error(error);
+        if (shown) onError(error instanceof Error ? error.message : String(error));
+        else setFailed(error instanceof Error ? error : new Error(String(error)));
+      });
+      return work;
+    };
+    void next(async () => {
+      if (!opened.room) {
+        await mount(null);
+        return ready();
+      }
+      const room = (sync.current = await DocSync.from(
+        {
+          channel,
+          onError: (error) => console.error(error),
+          onSeed: () => void next(() => mount(room)),
+          onOwnSeed: () => {
+            shown?.stopRecording?.();
+            between.length = 0;
+          },
+        },
+        "state" in start ? start.state : null,
+      ));
+      const bytes = (file ??= await fetch(`/api/files/${opened.file.id}?v=${opened.file.version}`, { credentials: "same-origin", cache: "no-store" }).then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.arrayBuffer();
+      }));
+      if (over) return;
+      if (!readOnly) onLosses(docxLosses(new Uint8Array(bytes), t));
+      // Somebody has begun, but there is no state yet: it comes as updates.
+      if (!room.seeded && opened.room.lastSeq > 0) return ready();
+      await mount(room);
+      ready();
+    });
+    return () => {
+      over = true;
+      sync.current?.send();
+      register(null);
+      sync.current?.stop();
+      sync.current = null;
+      const last = shown;
+      shown = null;
+      // A file that is just being made of it needs it a moment longer.
+      void saving.finally(() => drop(last));
+      setView(null);
+    };
+  }, []);
+
+  // Everything the person does to the document from here on is a change of
+  // theirs; what the library does by itself while opening it is not.
+  useEffect(() => {
+    if (readOnly) return;
+    const events = ["beforeinput", "paste", "cut", "drop", "compositionstart", "keydown"] as const;
+    const hear = (event: Event) => {
+      if (!inText(event.target) || (event instanceof KeyboardEvent && /^(Arrow|Page|Home|End|Shift|Control|Alt|Meta|Escape)/.test(event.key))) return;
+      touch();
+    };
+    events.forEach((name) => window.addEventListener(name, hear, true));
+    return () => events.forEach((name) => window.removeEventListener(name, hear, true));
+  }, [readOnly, touch]);
+
+  if (failed) throw failed;
+  return <DocumentShell view={view} host={host} readOnly={readOnly} me={props.me} touch={touch} />;
 }

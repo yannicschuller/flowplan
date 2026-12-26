@@ -1,0 +1,167 @@
+"use client";
+// What is around the pages of a text document: the toolbar, search, the
+// column with comments and changes, and the line with words and zoom.
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { Minus, Plus } from "@phosphor-icons/react";
+import type { SuperDocUIState } from "superdoc/ui";
+import { useT } from "../../i18n";
+import { useMedia } from "../../use-media";
+import { IconButton } from "../../ui-kit";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
+import { inText, type DocView } from "./view";
+import { Toolbar, type ToolbarAsk } from "./toolbar";
+import { FindBar } from "./find-bar";
+import { Review, type NewComment } from "./review";
+import { PointerMenu } from "./pointer-menu";
+
+export type Commands = SuperDocUIState["toolbar"]["commands"];
+
+export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocView | null; host: RefObject<HTMLDivElement | null>; readOnly: boolean; me: { name: string }; touch: () => void }) {
+  const t = useT();
+  const phone = useMedia(SHEET_MEDIA);
+  const [commands, setCommands] = useState<Commands>({});
+  const [zoom, setZoom] = useState<SuperDocUIState["zoom"] | null>(null);
+  const [counts, setCounts] = useState<{ words: number } | null>(null);
+  const [notes, setNotes] = useState({ comments: 0, changes: 0 });
+  const [finding, setFinding] = useState<{ replace: boolean; text: string } | null>(null);
+  const [review, setReview] = useState(false);
+  const [draft, setDraft] = useState<NewComment | null>(null);
+  const [asked, setAsked] = useState<{ what: ToolbarAsk; at: number } | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!view) return;
+    const { ui, core } = view;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const count = () => {
+      timer = undefined;
+      try {
+        setCounts({ words: core().doc.info({}).counts.words });
+      } catch {
+        setCounts(null);
+      }
+    };
+    const later = () => void (timer ??= setTimeout(count, 700));
+    count();
+    const editor = core();
+    editor.on("update", later);
+    const stops = [
+      ui.toolbar.observe((snapshot) => setCommands(snapshot.commands)),
+      ui.zoom.observe(setZoom),
+      ui.select((state) => ({ comments: state.comments.items.filter((c) => c.status === "open").length, changes: state.trackChanges.total }), (a, b) => a.comments === b.comments && a.changes === b.changes).subscribe(setNotes),
+    ];
+    return () => {
+      clearTimeout(timer);
+      editor.off("update", later);
+      stops.forEach((stop) => stop());
+    };
+  }, [view]);
+
+  // A command of the toolbar: the person's own change, and the caret goes on
+  // where it was.
+  const run = useCallback(
+    (act: (view: DocView) => unknown, focus = true) => {
+      if (!view) return;
+      touch();
+      act(view);
+      if (focus) view.core().view.focus();
+    },
+    [view, touch],
+  );
+  const find = useCallback(
+    (replace = false) => {
+      const text = view?.ui.selection.getSnapshot().quotedText.trim() ?? "";
+      setFinding({ replace, text: text && !text.includes("\n") && text.length < 80 ? text : "" });
+    },
+    [view],
+  );
+  const comment = useCallback(() => {
+    const capture = view?.ui.selection.capture();
+    if (!capture || capture.empty || !capture.target) return;
+    setReview(true);
+    setDraft({ capture, text: capture.quotedText.trim() });
+  }, [view]);
+
+  useEffect(() => {
+    if (!view) return;
+    const keys = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || (event.target as Element | null)?.closest?.("[role=dialog]")) return;
+      const key = event.key.toLowerCase();
+      let act: (() => void) | null = null;
+      if (key === "f" && !event.altKey && !event.shiftKey) act = () => find();
+      else if (key === "h" && !event.altKey && !event.shiftKey && !readOnly && event.ctrlKey) act = () => find(true);
+      else if (key === "k" && !event.altKey && !event.shiftKey && !readOnly && inText(document.activeElement)) act = () => setAsked({ what: "link", at: Date.now() });
+      else if (key === "m" && event.altKey && !readOnly) act = comment;
+      if (!act) return;
+      event.preventDefault();
+      event.stopPropagation();
+      act();
+    };
+    window.addEventListener("keydown", keys, true);
+    return () => window.removeEventListener("keydown", keys, true);
+  }, [view, readOnly, find, comment]);
+
+  const total = notes.comments + notes.changes;
+  const zoomTo = (step: number) => {
+    if (!view || !zoom) return;
+    view.ui.zoom.set(Math.min(300, Math.max(25, Math.round((zoom.value + step) / 10) * 10)));
+  };
+  return (
+    <div className="office-doc" data-phone={phone || undefined}>
+      <Toolbar
+        view={view}
+        commands={commands}
+        readOnly={readOnly}
+        run={run}
+        asked={asked}
+        review={{ open: review, total, toggle: () => setReview((open) => !open) }}
+        find={() => find()}
+        comment={comment}
+      />
+      <div className="office-doc-main">
+        <div className="office-doc-stage" ref={stage}>
+          <div className="office-doc-host" ref={host} />
+          {!view && (
+            <div className="office-loading" role="status">
+              <span className="office-loading-bar" aria-hidden />
+              <span>{t("Dokument wird geöffnet …", "Opening the document …")}</span>
+            </div>
+          )}
+        </div>
+        {view && !readOnly && <PointerMenu view={view} stage={stage} commands={commands} run={run} comment={comment} link={() => setAsked({ what: "link", at: Date.now() })} />}
+        {view && finding && <FindBar key={`${finding.replace}`} view={view} initial={finding.text} replace={finding.replace && !readOnly} readOnly={readOnly} run={run} close={() => setFinding(null)} />}
+        {view && review && (
+          <Review
+            view={view}
+            me={me}
+            readOnly={readOnly}
+            run={run}
+            draft={draft}
+            endDraft={() => setDraft(null)}
+            close={() => {
+              setReview(false);
+              setDraft(null);
+            }}
+          />
+        )}
+      </div>
+      <div className="office-doc-foot">
+        <span>{counts ? t(`${counts.words} Wörter`, `${counts.words} words`) : ""}</span>
+        {commands["document-mode"]?.value === "suggesting" && <span className="office-doc-suggesting">{t("Änderungen werden verfolgt", "Changes are tracked")}</span>}
+        <span className="office-doc-zoom">
+          <IconButton size="sm" icon={<Minus />} label={t("Verkleinern", "Zoom out")} disabled={!zoom || zoom.value <= 25} onClick={() => zoomTo(-10)} />
+          <button
+            type="button"
+            className="office-doc-zoom-value"
+            disabled={!view}
+            onClick={() => (zoom?.mode === "fit-width" ? view?.ui.zoom.set(100) : view?.ui.zoom.setMode("fit-width"))}
+            title={zoom?.mode === "fit-width" ? t("Originalgröße", "Actual size") : t("An die Breite anpassen", "Fit to width")}
+          >
+            {zoom ? `${Math.round(zoom.value)} %` : ""}
+          </button>
+          <IconButton size="sm" icon={<Plus />} label={t("Vergrößern", "Zoom in")} disabled={!zoom || zoom.value >= 300} onClick={() => zoomTo(10)} />
+        </span>
+      </div>
+    </div>
+  );
+}
