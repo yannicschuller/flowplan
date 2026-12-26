@@ -36,6 +36,7 @@ import { localToday } from "@/lib/task-due";
 import { dueDay } from "@/lib/task-order";
 import { deviceZone } from "@/lib/person-day";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { ChartMeasures, type ChartMeasure } from "./chart-measures";
 import { LinksFields, LinksTile } from "./dashboard-links";
 import { compactLook, tileColor } from "@/lib/tile-look";
 import { chartGroupField, chartNumberField } from "@/lib/database-chart";
@@ -677,6 +678,10 @@ function TileEditor({
     (type !== "journal" || sources.journals.some((j) => j.id === draft.source)) &&
     (type !== "links" || (draft.links as TileLink[]).some((l) => l.page)) &&
     (type !== "number" || draft.aggregate === "count" || !!draft.field);
+  // More than one series (#1812): further values or a property, not both.
+  const measures = (draft.measures as ChartMeasure[] | undefined) ?? [];
+  const seriesField = groupFields.some((f) => f.id === draft.seriesField && f.id !== draft.xField) ? String(draft.seriesField) : "";
+  const stacks = (draft.kind === "bar" || draft.kind === "horizontal") && (draft.aggregate === "count" || draft.aggregate === "sum");
   function build(): Tile {
     const look = compactLook(lookFromDraft((draft.look as LookDraft | undefined) ?? {}));
     const base = { id: String(draft.id), size: draft.size as TileSize, title: String(draft.title || "").slice(0, 120) };
@@ -704,6 +709,7 @@ function TileEditor({
           xField: String(draft.xField),
           aggregate: draft.aggregate as "count",
           yField: draft.aggregate === "count" ? "" : String(draft.yField),
+          ...(draft.kind === "donut" ? {} : measures.length ? { measures } : seriesField ? { seriesField, ...(stacks && draft.seriesMode === "stacked" ? { seriesMode: "stacked" as const } : {}) } : {}),
         };
       case "journal":
         return { ...base, type, source: String(draft.source) };
@@ -737,7 +743,7 @@ function TileEditor({
       >
         <label>
           {t("Art", "Type")}
-          <Select value={type} onChange={(e) => set({ type: e.target.value, source: "", view: "", field: "", xField: "", yField: "" })}>
+          <Select value={type} onChange={(e) => set({ type: e.target.value, source: "", view: "", field: "", xField: "", yField: "", measures: undefined, seriesField: undefined, seriesMode: undefined })}>
             {/* Flowlets only where one is made for dashboards. */}
             {tileTypes.filter((kind) => kind !== "flowlet" || type === "flowlet" || !!flowlets?.length).map((kind) => (
               <option key={kind} value={kind}>
@@ -764,7 +770,7 @@ function TileEditor({
           <>
             <label>
               {t("Datenbank", "Database")}
-              <Select value={String(draft.source)} onChange={(e) => set({ source: e.target.value, view: "", field: "", xField: "", yField: "" })}>
+              <Select value={String(draft.source)} onChange={(e) => set({ source: e.target.value, view: "", field: "", xField: "", yField: "", measures: undefined, seriesField: undefined, seriesMode: undefined })}>
                 <option value="">{t("Auswählen …", "Choose …")}</option>
                 {sources.databases.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -846,6 +852,36 @@ function TileEditor({
                       {f.name}
                     </option>
                   ))}
+                </Select>
+              </label>
+            )}
+            {type === "chart" && draft.kind !== "donut" && !seriesField && numberFields.length > 0 && (
+              <div className="tile-look-field" role="group" aria-label={t("Weitere Werte", "More values")}>
+                <span>{t("Weitere Werte", "More values")}</span>
+                <ChartMeasures measures={measures} fields={numberFields} onChange={(next) => set({ measures: next.length ? next : undefined })} />
+              </div>
+            )}
+            {type === "chart" && draft.kind !== "donut" && !measures.length && (
+              <label>
+                {t("Datenreihen", "Series")}
+                <Select value={seriesField} onChange={(e) => set({ seriesField: e.target.value || undefined })}>
+                  <option value="">{t("Keine (eine Reihe)", "None (one series)")}</option>
+                  {groupFields
+                    .filter((f) => f.id !== draft.xField)
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                </Select>
+              </label>
+            )}
+            {type === "chart" && seriesField && !measures.length && stacks && (
+              <label>
+                {t("Darstellung der Reihen", "Series layout")}
+                <Select value={String(draft.seriesMode || "grouped")} onChange={(e) => set({ seriesMode: e.target.value })}>
+                  <option value="grouped">{t("Nebeneinander", "Side by side")}</option>
+                  <option value="stacked">{t("Gestapelt", "Stacked")}</option>
                 </Select>
               </label>
             )}

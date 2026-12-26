@@ -3,6 +3,7 @@
 // again when they are read (older or hand-edited JSON never breaks a page).
 import { z } from "zod";
 import { flowletPlacement } from "./flowlet-surfaces";
+import { chartMeasuresSchema } from "./database-chart";
 import { tileLookSchema } from "./tile-look";
 
 export const tileSizes = ["small", "medium", "large", "full"] as const;
@@ -45,6 +46,11 @@ export const tileSchema = z.discriminatedUnion("type", [
     xField: fieldId,
     aggregate: z.enum(["count", "sum", "average", "min", "max"]).default("count"),
     yField: fieldId,
+    // More than one series (#1812), as in the chart view: further values, or
+    // the records of every group split by a property. Not both, no donuts.
+    measures: chartMeasuresSchema.optional(),
+    seriesField: z.string().min(1).max(500).optional(),
+    seriesMode: z.enum(["grouped", "stacked"]).optional(),
   }),
   // Writing streak of a journal and today's entry.
   z.object({ ...base, type: z.literal("journal"), source }),

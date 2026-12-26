@@ -4622,7 +4622,7 @@
     "Kachel Was du wählst",
     "Datenbankansicht Die Datenbank und eine ihrer Ansichten (ohne Formulare; leer heißt die erste Ansicht) und ob Einträge hier bearbeitbar sind. Die Ansicht behält ihre eigenen Filter, Sortierung und Darstellung.",
     "Kennzahl Die Datenbank, die Ansicht, deren Filter zählen (oder Alle Einträge), den Wert – Anzahl Einträge, Summe, Mittelwert, Minimum oder Maximum – mit der Zahl-Eigenschaft, aus der er berechnet wird, und ein optionales Ziel.",
-    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende.",
+    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende. Außer beim Donut vergleicht das Diagramm auch mehrere Reihen, mit Legende: Weitere Werte stellt bis zu vier Zahl-Eigenschaften mit eigener Berechnung daneben (etwa Einnahmen und Ausgaben als zwei Linien), Datenreihen teilt jede Gruppe nach einer Eigenschaft auf. {since=0.17.0}",
     "Journal-Serie Das Journal. Ein Tag zählt, sobald darin etwas geschrieben oder erfasst ist.",
     "Zuletzt geändert Die Anzahl Seiten (1 bis 20, sechs von sich aus). Das Dashboard selbst und Seiten, die du nicht lesen darfst, fehlen.",
     "Text Den Text (Markdown).",
@@ -4640,7 +4640,7 @@
     "– Farbe: färbt den Wert und tönt die Kachel leicht, in Hell und Dunkel lesbar.",
     "– Zeile mit der Quelle ausblenden: lässt Datenbank, Ansicht und Eigenschaft unter dem Wert weg.",
     "– Farbe nach Wert: bis zu drei Regeln wie unter 0 in Rot oder ab 1000 in Grün. Die erste passende Regel gilt, sonst die Farbe der Kachel.",
-    "Das Zahlenformat kommt von der Eigenschaft. Auf Displays erscheinen die Kacheln ohne Symbol und Farbe, Seitenlinks fehlen dort.",
+    "Das Zahlenformat kommt von der Eigenschaft. Auf Displays erscheinen die Kacheln ohne Symbol und Farbe, Seitenlinks fehlen dort und Diagramme zeigen nur ihren ersten Wert.",
     "Meine fälligen Aufgaben braucht keine Quelle: Die Kachel zeigt bis zu zwölf deiner eigenen Aufgaben, die heute fällig oder überfällig sind, mit einem Link zu Alle Aufgaben."
    ]
   },
@@ -27098,7 +27098,7 @@
     "Tile What you choose",
     "Database view The Database and one of its Views (forms are left out; empty means the first view), and whether Records editable here. The view keeps its own filters, sorting and layout.",
     "Metric The database, the view whose filters count (or All records), the Value – number of records, sum, average, minimum or maximum – with the Number property it is calculated from, and an optional Target.",
-    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend.",
+    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend. Except as a donut, the chart also compares several series, with a legend: More values puts up to four number properties with their own calculation next to it (such as income and expenses as two lines), Series splits every group by a property. {since=0.17.0}",
     "Journal streak The Journal. A day counts once something is written or tracked in it.",
     "Recently changed The Number of pages (1 to 20, six by default). The dashboard itself and pages you may not read are left out.",
     "Text The Text (Markdown).",
@@ -27116,7 +27116,7 @@
     "– Colour: colours the value and gives the tile a light tint, readable in light and dark.",
     "– Hide the line with the source: leaves out the database, view and property below the value.",
     "– Colour by value: up to three rules such as below 0 in red or at least 1000 in green. The first rule that applies counts, otherwise the tile's colour.",
-    "The number format comes from the property. On displays the tiles appear without icon and colour, and page links are left out.",
+    "The number format comes from the property. On displays the tiles appear without icon and colour, page links are left out and charts show only their first value.",
     "My due tasks needs no source: it shows up to twelve of your own tasks due today or overdue, with a link to All tasks."
    ]
   },

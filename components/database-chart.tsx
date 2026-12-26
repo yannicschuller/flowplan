@@ -1,5 +1,6 @@
 "use client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { ChartMeasures } from "./chart-measures";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
@@ -839,75 +840,7 @@ function ChartSettings({
               hint={!fields.some(chartNumberField) ? t("Braucht eine Zahl-, Formel- oder Rollup-Eigenschaft.", "Needs a number, formula or rollup property.") : undefined}
               wide={!!draft.measures?.length}
             >
-              {(draft.measures?.length || 0) > 0 && (
-                <div className="chart-measures">
-                  {(draft.measures || []).map((m, i) => (
-                    <div key={i} className="chart-measure">
-                      <Select
-                        aria-label={t(`Weiterer Wert ${i + 1}: Berechnung`, `Extra value ${i + 1}: calculation`)}
-                        value={m.aggregate}
-                        onChange={(e) =>
-                          patch({
-                            measures: (draft.measures || []).map((x, j) =>
-                              j === i ? { ...x, aggregate: e.target.value as typeof m.aggregate } : x,
-                            ),
-                          })
-                        }
-                      >
-                        {(["sum", "average", "min", "max"] as const).map((a) => (
-                          <option key={a} value={a}>
-                            {t(chartAggregates[a])}
-                          </option>
-                        ))}
-                      </Select>
-                      <Select
-                        aria-label={t(`Weiterer Wert ${i + 1}: Eigenschaft`, `Extra value ${i + 1}: property`)}
-                        value={m.field}
-                        onChange={(e) =>
-                          patch({
-                            measures: (draft.measures || []).map((x, j) =>
-                              j === i ? { ...x, field: e.target.value } : x,
-                            ),
-                          })
-                        }
-                      >
-                        {fields.filter(chartNumberField).map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                      </Select>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={t(`Weiteren Wert ${i + 1} entfernen`, `Remove extra value ${i + 1}`)}
-                        onClick={() => {
-                          const next = (draft.measures || []).filter((_, j) => j !== i);
-                          patch({ measures: next.length ? next : undefined });
-                        }}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {(draft.measures?.length || 0) < 4 && fields.some(chartNumberField) && (
-                <button
-                  type="button"
-                  className="button compact chart-measure-add"
-                  onClick={() =>
-                    patch({
-                      measures: [
-                        ...(draft.measures || []),
-                        { aggregate: "sum", field: fields.find(chartNumberField)!.id },
-                      ],
-                    })
-                  }
-                >
-                  {t("+ Wert hinzufügen", "+ Add value")}
-                </button>
-              )}
+              <ChartMeasures measures={draft.measures || []} fields={fields} onChange={(measures) => patch({ measures: measures.length ? measures : undefined })} />
             </SettingsRow>
           )}
           {!flow && draft.seriesField &&

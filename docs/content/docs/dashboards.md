@@ -52,7 +52,7 @@ Die Einstellungen einer Kachel bieten nur an, was du selbst lesen darfst: die Da
 | --- | --- |
 | **Datenbankansicht** | Die **Datenbank** und eine ihrer **Ansichten** (ohne Formulare; leer heißt die erste Ansicht) und ob **Einträge hier bearbeitbar** sind. Die Ansicht behält ihre eigenen Filter, Sortierung und Darstellung. |
 | **Kennzahl** | Die Datenbank, die Ansicht, deren **Filter** zählen (oder **Alle Einträge**), den **Wert** – Anzahl Einträge, Summe, Mittelwert, Minimum oder Maximum – mit der **Zahl-Eigenschaft**, aus der er berechnet wird, und ein optionales **Ziel**. |
-| **Diagramm** | Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die **Diagrammart** (Säulen, Balken, Linie, Donut), **Gruppieren nach** (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende. |
+| **Diagramm** | Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die **Diagrammart** (Säulen, Balken, Linie, Donut), **Gruppieren nach** (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende. Außer beim Donut vergleicht das Diagramm auch mehrere Reihen, mit Legende: **Weitere Werte** stellt bis zu vier Zahl-Eigenschaften mit eigener Berechnung daneben (etwa Einnahmen und Ausgaben als zwei Linien), **Datenreihen** teilt jede Gruppe nach einer Eigenschaft auf. {since=0.17.0} |
 | **Journal-Serie** | Das **Journal**. Ein Tag zählt, sobald darin etwas geschrieben oder erfasst ist. |
 | **Zuletzt geändert** | Die **Anzahl Seiten** (1 bis 20, sechs von sich aus). Das Dashboard selbst und Seiten, die du nicht lesen darfst, fehlen. |
 | **Text** | Den **Text (Markdown)**. |
@@ -67,7 +67,7 @@ Damit wichtige Zahlen auffallen, hat die Kennzahl in ihren Einstellungen den Ber
 - **Zeile mit der Quelle ausblenden**: lässt Datenbank, Ansicht und Eigenschaft unter dem Wert weg.
 - **Farbe nach Wert**: bis zu drei Regeln wie **unter** 0 in Rot oder **ab** 1000 in Grün. Die erste passende Regel gilt, sonst die Farbe der Kachel.
 
-Das Zahlenformat kommt von der Eigenschaft. Auf [Displays](/displays) erscheinen die Kacheln ohne Symbol und Farbe, Seitenlinks fehlen dort.
+Das Zahlenformat kommt von der Eigenschaft. Auf [Displays](/displays) erscheinen die Kacheln ohne Symbol und Farbe, Seitenlinks fehlen dort und Diagramme zeigen nur ihren ersten Wert.
 
 **Meine fälligen Aufgaben** braucht keine Quelle: Die Kachel zeigt bis zu zwölf deiner eigenen Aufgaben, die heute fällig oder überfällig sind, mit einem Link zu **Alle Aufgaben**.
 

@@ -191,6 +191,8 @@ export function sanitizeDashboardProposal(
   const used = new Set<string>();
   // A metric keeps the look the person gave it (#1809): the AI does not set it.
   const looks = new Map(current.tiles.flatMap((t) => (t.type === "number" && t.look ? [[t.id, t.look] as const] : [])));
+  // So does a chart its further values and series (#1812), over the same database.
+  const charts = new Map(current.tiles.flatMap((t) => (t.type === "chart" ? [[t.id, t] as const] : [])));
   const tiles: Tile[] = [];
   for (const raw of answer.tiles) {
     const rawId = typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
@@ -254,7 +256,13 @@ export function sanitizeDashboardProposal(
           fix("yField");
           aggregate = "count";
         }
-        tile = { ...base, type, source: db.id, view: view?.id || "", kind, xField: x?.id || "", aggregate, yField: y?.id || "" };
+        const before = charts.get(id);
+        const kept = before?.source === db.id && kind !== "donut" ? before : undefined;
+        tile = {
+          ...base, type, source: db.id, view: view?.id || "", kind, xField: x?.id || "", aggregate, yField: y?.id || "",
+          ...(kept?.measures ? { measures: kept.measures } : {}),
+          ...(kept?.seriesField ? { seriesField: kept.seriesField, ...(kept.seriesMode ? { seriesMode: kept.seriesMode } : {}) } : {}),
+        };
       }
     } else if (type === "journal") {
       const journal = pick(meta.journals, raw.source ?? raw.journal, (j) => j.title);

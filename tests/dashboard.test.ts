@@ -89,6 +89,24 @@ test("a metric's look (#1809): checked, optional, the first rule that applies se
   assert.deepEqual(compactLook({ icon: "🎯", hideSource: false }), { icon: "🎯" });
 });
 
+test("a chart tile with several series (#1812): further values or a property, hidden and donut ones left out", async () => {
+  const base = { type: "chart", source: tickets, xField: "status", aggregate: "count" };
+  const measures = [{ field: "hours", aggregate: "sum" }, { field: "gone", aggregate: "max" }];
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [
+    { ...base, id: "m", kind: "line", measures },
+    { ...base, id: "s", kind: "bar", xField: "title", seriesField: "status", seriesMode: "stacked" },
+    { ...base, id: "same", kind: "bar", seriesField: "status" },
+    { ...base, id: "d", kind: "donut", measures },
+  ] });
+  const { data } = await dashboardData(viewer, await page(dashboard), "viewer");
+  const chart = (tile: string) => (data[tile] as { view: View }).view.chart!;
+  assert.deepEqual([chart("m").measures, chart("m").showLegend], [[measures[0]], true]);
+  assert.deepEqual([chart("s").seriesField, chart("s").seriesMode, chart("s").showLegend], ["status", "stacked", true]);
+  assert.deepEqual([chart("same").seriesField, chart("same").showLegend], [undefined, false]);
+  assert.equal(chart("d").measures, undefined);
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
+});
+
 test("page links (#1810): titles of readable pages only, renamed pages stay linked, copies point to copies", async () => {
   const hub = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Start" })).id as string;
   const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Handbuch" })).id as string;

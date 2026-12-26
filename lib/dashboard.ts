@@ -138,13 +138,19 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       const fields = await visibleFields(user, page, db.fields);
       const readable = (id?: string) => (id && fields.some((f) => f.id === id) ? id : undefined);
       const base = defaultChart(fields);
+      const xField = readable(tile.xField) || base.xField;
+      // Further values or series over hidden properties are left out.
+      const measures = tile.kind === "donut" ? [] : (tile.measures ?? []).filter((m) => readable(m.field));
+      const seriesField = tile.kind === "donut" || measures.length || tile.seriesField === xField ? undefined : readable(tile.seriesField);
       const chart: ChartConfig = {
         ...base,
         kind: tile.kind,
-        xField: readable(tile.xField) || base.xField,
+        xField,
         aggregate: tile.aggregate,
         ...(tile.aggregate !== "count" && readable(tile.yField) ? { yField: tile.yField } : {}),
-        showLegend: tile.kind === "donut",
+        ...(measures.length ? { measures } : {}),
+        ...(seriesField ? { seriesField, seriesMode: tile.seriesMode } : {}),
+        showLegend: tile.kind === "donut" || measures.length > 0 || !!seriesField,
       };
       // The chart view draws these rows as they are; the database's own
       // records are in `rows`, related ones (relations, rollups) in `related`.
