@@ -228,3 +228,41 @@ test("a dropdown list is made, chosen from with the keyboard and refuses other v
   await expect(page.getByRole("button", { name: "Liste öffnen" })).toBeVisible();
   await end();
 });
+
+test("a Flowplan database is written into the sheet from the chosen cell on", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const { file, boot, command, end } = await workbook(page, info.project.name);
+  const title = `Rechnungen ${info.project.name}${Date.now()}`;
+  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, title, kind: "database", databaseKind: "empty" })) as { id: string };
+  const { database } = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "price", name: "Preis", type: "number", format: "eur" },
+      { id: "due", name: "Fällig", type: "date", format: "eu" },
+    ],
+    views: [{ id: "table", name: "Offene", type: "table", filters: [], sorts: [{ field: "price", direction: "desc" }] }],
+  });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Miete", price: 900, due: "2026-11-03" } });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Strom", price: 1200.5, due: "2026-11-04" } });
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await goTo(page, "B2");
+  await data(page, /^Flowplan-Datenbank einfügen/);
+  const panel = page.getByRole("complementary", { name: "Flowplan-Datenbank einfügen" });
+  await panel.getByRole("combobox", { name: "Datenbank" }).selectOption(db.id);
+  await expect(panel.getByRole("combobox", { name: "Ansicht" })).toHaveValue("table");
+  await panel.getByRole("button", { name: "Einfügen", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await reads(page, "B2", "Name");
+  await reads(page, "B3", "Strom");
+  await reads(page, "C3", "1200,5");
+  await reads(page, "D4", "03.11.2026");
+  await page.getByRole("button", { name: /^Rückgängig/ }).first().click();
+  await reads(page, "B3", "");
+  await command({ action: "page.delete", pageId: db.id });
+  await end();
+});

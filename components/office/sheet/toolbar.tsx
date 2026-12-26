@@ -14,6 +14,7 @@ import {
   Check,
   Columns,
   CurrencyEur,
+  Database,
   Eraser,
   Eyedropper,
   PaintBucket,
@@ -435,6 +436,10 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
         </Item>
         <Item icon={<ListChecks />} onSelect={() => show("list")}>
           {t("Auswahlliste …", "Dropdown list …")}
+        </Item>
+        <Line />
+        <Item icon={<Database />} onSelect={() => show("database")}>
+          {t("Flowplan-Datenbank einfügen …", "Insert Flowplan database …")}
         </Item>
       </Menu>
       {tool(t("Formatierung entfernen", "Clear formatting"), <Eraser />, () => clear(view, "formatting"))}

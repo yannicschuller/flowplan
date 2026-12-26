@@ -8,6 +8,9 @@ import { openFile, writeFile, engine, type Workbook } from "@/components/office/
 import { bytesOf, read, unzip, zip } from "@/components/office/sheet/package";
 import { after, joined, listAt, restoring, without, type Own } from "@/components/office/sheet/own";
 import { Session } from "@/components/office/sheet/session";
+import { columnsOf, insert as insertDatabase, occupied, placeFor, serial, table } from "@/components/office/sheet/database";
+import { databaseCsv } from "@/lib/database-csv";
+import type { Field, View } from "@/lib/types";
 import { choices, matching, typedList, typedValues } from "@/components/office/sheet/lists";
 import { heading, region, sort, sorting } from "@/components/office/sheet/sort";
 import { nextHit, replaceAll, search, type Search } from "@/components/office/sheet/find";
@@ -456,6 +459,50 @@ test("dropdown lists of a file: both kinds are read and written, other checks st
   if (process.env.OUT) (await import("node:fs")).writeFileSync(`${process.env.OUT}/lists.xlsx`, bytes);
   const again = await openFile(bytes);
   assert.deepEqual(again.info.lists!.s1.map((one) => one.strict), ["stop", "stop", "none"]);
+});
+
+// ---- A Flowplan database ----
+
+test("a database becomes cells: numbers, dates, texts that look like something else, one step to undo", () => {
+  const F = (id: string, type: Field["type"], more: Partial<Field> = {}): Field => ({ id, name: id, type, ...more });
+  const fields = [F("title", "text"), F("Preis", "number", { format: "eur" }), F("Anteil", "number", { format: "percent" }), F("Am", "date", { format: "eu" }), F("Um", "date"), F("Fertig", "checkbox"), F("2026", "select"), F("Zeit", "time"), F("Gewicht", "number", { unit: "kg" }), F("Summe", "formula"), F("Weg", "text")];
+  const view = { id: "v", name: "V", type: "table", filters: [], sorts: [], hiddenFields: ["Weg"], fieldOrder: ["title", "Preis"] } as unknown as View;
+  const columns = columnsOf(view, fields);
+  assert.deepEqual(columns.map((f) => f.id), ["title", "Preis", "Anteil", "Am", "Um", "Fertig", "2026", "Zeit", "Gewicht", "Summe"]);
+  const csv = databaseCsv(
+    columns,
+    fields,
+    [
+      { cells: { title: "=1+1", Preis: 1234.5, Anteil: 0.125, Am: "2026-02-03", Um: "2026-02-03T08:30:00Z", Fertig: true, "2026": "007", Zeit: 95400, Gewicht: 2.25, Summe: 3 } },
+      { cells: { title: "Zwei, \"und\"\nmehr", Preis: -2, Anteil: null, Am: "", Um: "2026-07-03", Fertig: false, "2026": "wahr", Zeit: 0, Gewicht: 1, Summe: 4.5 } },
+    ] as never,
+    { untitled: "", unavailable: "" } as never,
+  );
+  const data = table(csv, columns, "de", "Europe/Berlin");
+  assert.deepEqual([data.rows, data.total], [2, 2]);
+  const { s, view: v } = sheetOf([["", "alt"]]);
+  const before = all(s);
+  const a = placeFor(2, 2, columns.length, data.rows)!;
+  assert.deepEqual(a, [2, 2, 4, 11]);
+  assert.equal(occupied(v, "s1", a), false);
+  assert.equal(occupied(v, "s1", [1, 1, 2, 2]), true);
+  assert.equal(placeFor(1_048_576, 1, 2, 1), null);
+  insertDatabase(v, "s1", a, data.columns);
+  const shown = (r: number) => Array.from({ length: 10 }, (_, x) => s.live.model.getFormattedCellValue(0, r, 2 + x));
+  assert.deepEqual(shown(2), ["title", "Preis", "Anteil", "Am", "Um", "Fertig", "2026", "Zeit", "Gewicht", "Summe"]);
+  assert.deepEqual(shown(3), ["=1+1", "1.234,50 €", "12,5%", "03.02.2026", "03.02.2026 09:30", "WAHR", "007", "26:30", "2,25 kg", "3"]);
+  assert.deepEqual(shown(4), ['Zwei, "und"\nmehr', "-2,00 €", "", "", "03.07.2026 00:00", "FALSCH", "wahr", "0:00", "1,00 kg", "4,5"]);
+  // Numbers and dates calculate, texts stay texts.
+  assert.deepEqual([2, 3, 4, 5, 7, 8, 9].map((c) => s.live.model.getCellType(0, 3, c)), [2, 1, 1, 1, 4, 2, 1]);
+  assert.equal(s.live.model.getCellStyle(0, 2, 3).style.font.b, true);
+  s.undo();
+  assert.equal(all(s), before);
+  assert.equal(serial("1899-01-01", "UTC"), null);
+  // Too many: the first ones, and how many there are.
+  const many = table(`N\r\n${Array.from({ length: 10_050 }, (_, n) => n).join("\r\n")}`, [F("N", "number")], "de");
+  assert.deepEqual([many.rows, many.total, many.columns[0].cells.at(-1)], [10_000, 10_050, "9999"]);
+  // An empty title is a record all the same.
+  assert.equal(table("N\r\na\r\n\r\nb", [F("N", "text")], "de").total, 3);
 });
 
 // ---- All at once ----

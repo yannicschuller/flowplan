@@ -4,7 +4,7 @@
 // record (sheet/ops.ts) that goes through the server's order
 // (sheet/session.ts), so several people can write at once; xlsx files are
 // read and written here in the browser (sheet/read.ts, sheet/write.ts).
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { init, IronCalc, type IronCalcHandle } from "@ironcalc/workbook";
 import "@ironcalc/workbook/style.css";
 import "@/app/office-sheet.css";
@@ -34,6 +34,8 @@ import { gatherHandles } from "./sheet/handles";
 import { notePen } from "./sheet/pen";
 import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
+
+const DatabasePanel = lazy(() => import("./sheet/database-panel").then((m) => ({ default: m.DatabasePanel })));
 
 type Open = { view: SheetView; unseen: Unseen[] };
 const LIBRARY: Record<string, string> = { en: "en-US", de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };
@@ -468,7 +470,13 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
         </div>
         {shown && !readOnly && (
           <div className="ic-border-picker sheet-part">
-            {shown === "rules" ? <RulesPanel view={view} close={close} /> : <ListPanel view={view} close={close} />}
+            {shown === "rules" && <RulesPanel view={view} close={close} />}
+            {shown === "list" && <ListPanel view={view} close={close} />}
+            {shown === "database" && (
+              <Suspense>
+                <DatabasePanel view={view} close={close} />
+              </Suspense>
+            )}
           </div>
         )}
       </div>
