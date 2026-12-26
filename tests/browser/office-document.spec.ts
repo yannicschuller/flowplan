@@ -161,7 +161,7 @@ test("a text document: page setup for everybody and in the file", async ({ page:
 
   await tab.getByRole("button", { name: "Seite einrichten" }).click();
   const dialog = tab.getByRole("dialog", { name: "Seite einrichten" });
-  await dialog.getByRole("combobox", { name: "Format", exact: true }).selectOption("a5");
+  await dialog.getByRole("combobox", { name: "Papierformat", exact: true }).selectOption("a5");
   await dialog.getByText("Querformat", { exact: true }).click();
   // Nothing left to write on is refused.
   await dialog.getByRole("textbox", { name: "Links (cm)" }).fill("30");
