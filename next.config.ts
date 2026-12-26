@@ -89,6 +89,8 @@ const config: NextConfig = {
     : {}),
   turbopack: {
     root: process.cwd(),
+    // Live editing of text documents goes over Flowplan's own channel.
+    resolveAlias: { "@hocuspocus/provider": "./lib/no-hocuspocus.ts" },
     rules: {
       // Icons only in the weights the app draws (scripts/icon-weights-loader.cjs):
       // thin and light are never used, about a third of every icon's paths.
