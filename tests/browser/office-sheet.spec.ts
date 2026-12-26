@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 
 // Flowplan's own spreadsheet editor (components/office/sheet-editor.tsx),
@@ -265,4 +266,52 @@ test("a Flowplan database is written into the sheet from the chosen cell on", as
   await reads(page, "B3", "");
   await command({ action: "page.delete", pageId: db.id });
   await end();
+});
+
+test("a workbook downloads as CSV, OpenDocument and pages for a PDF", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  page.context().setDefaultTimeout(15_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Export ${info.project.name}${Date.now()}` });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "sheet", name: "Kosten" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  // Nothing goes to a printer.
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await page.goto(`/#office/${((await made.json()) as { id: string }).id}`);
+  await ready(page);
+  const pick = async (item: RegExp) => {
+    await page.getByRole("button", { name: "Herunterladen" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  const file = async (item: RegExp) => {
+    const download = page.waitForEvent("download", { timeout: 30_000 });
+    await pick(item);
+    const got = await download;
+    return { name: got.suggestedFilename(), data: readFileSync((await got.path())!) };
+  };
+
+  await write(page, "A1", "Holz; Nägel");
+  await write(page, "B1", "1234,5");
+  await write(page, "B2", "=B1*2");
+  await reads(page, "B2", "=B1*2");
+  const csv = await file(/^CSV/);
+  expect(csv.name).toBe("Kosten.csv");
+  expect(csv.data.toString()).toBe('\ufeff"Holz; Nägel";1234,5\r\n;2469\r\n');
+  const ods = await file(/^OpenDocument/);
+  expect(ods.name).toBe("Kosten.ods");
+  expect(ods.data.toString("latin1")).toContain("application/vnd.oasis.opendocument.spreadsheet");
+  await pick(/^PDF/);
+  const sheet = page.frameLocator("iframe.print-frame").locator(".book-sheet");
+  await expect(sheet).toHaveCount(1, { timeout: 30_000 });
+  await expect(sheet.locator("td")).toHaveText(["Holz; Nägel", "1234,5", "", "2469"]);
+  await command({ action: "page.delete", pageId: id });
 });

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 // The presentation editor (#1664): a presentation made in a folder opens in
@@ -87,7 +88,7 @@ test("a presentation: made in a folder, written by two people, presented", async
   await expect(room(tab)).toContainText("Unser Plan für alle");
   await other.context().close();
 
-  await tab.getByRole("button", { name: "Präsentieren" }).click();
+  await tab.getByRole("button", { name: "Präsentieren", exact: true }).click();
   const show = tab.locator(".os-present");
   await expect(show).toContainText("Unser Plan für alle");
   await tab.keyboard.press("ArrowRight");
@@ -98,5 +99,184 @@ test("a presentation: made in a folder, written by two people, presented", async
 
   expect(errors).toEqual([]);
   expect(outside).toEqual([]);
+  await command({ action: "page.delete", pageId: id });
+});
+
+// A presentation of its own, open in the editor.
+async function made(page: Page, name: string) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `${name} ${Date.now()}` });
+  const file = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "slides", name } });
+  expect(file.ok(), await file.text()).toBe(true);
+  await page.goto(`/#office/${(await file.json()).id}`);
+  await ready(page);
+  return { tidy: () => command({ action: "page.delete", pageId: id }), folder: id as string };
+}
+async function twoSlides(tab: Page) {
+  await write(tab, title(tab), "Erste Folie");
+  await tab.getByLabel("Notizen zu dieser Folie").fill("Alle begrüßen");
+  await tab.getByRole("button", { name: "Neue Folie" }).click();
+  await tab.getByRole("menuitem", { name: "Titel und Inhalt" }).click();
+  await write(tab, title(tab), "Zweite Folie");
+  await tab.locator(".os-slide-button").first().click();
+  await expect(room(tab)).toContainText("Erste Folie");
+}
+
+test("presenting with the notes: a second window on a computer, below the slide on a phone", async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  const { tidy } = await made(page, "Referentenansicht");
+  await twoSlides(page);
+  const show = page.locator(".os-present"),
+    count = show.locator(".os-present-bar > span");
+  const beside = page.getByRole("button", { name: "Mit Referentenansicht präsentieren" });
+  if (isMobile) {
+    await expect(beside).toHaveCount(0);
+    await page.getByRole("button", { name: "Präsentieren", exact: true }).click();
+    await expect(show).not.toContainText("Alle begrüßen");
+    await show.getByRole("button", { name: "Notizen" }).click();
+    await expect(show.getByRole("region", { name: "Notizen" })).toContainText("Alle begrüßen");
+    await show.getByRole("button", { name: "Präsentation beenden" }).click();
+    return void (await tidy());
+  }
+  const [view] = await Promise.all([page.context().waitForEvent("page"), beside.click()]);
+  await expect(view.getByRole("region", { name: "Aktuelle Folie" })).toContainText("Erste Folie", { timeout: 20_000 });
+  await expect(view.getByRole("region", { name: "Nächste Folie" })).toContainText("Zweite Folie");
+  await expect(view.getByRole("region", { name: "Notizen" })).toContainText("Alle begrüßen");
+  await expect(show).not.toContainText("Alle begrüßen");
+  // Both ways.
+  await view.getByRole("button", { name: "Weiter" }).click();
+  await expect(count).toHaveText("2 / 2");
+  await page.keyboard.press("ArrowLeft");
+  await expect(view.getByText("Folie 1 von 2")).toBeVisible();
+  await view.getByRole("button", { name: "Zeit zurücksetzen" }).click();
+  await expect(view.getByRole("timer")).toHaveText(/^00:0\d$/);
+  await Promise.all([view.waitForEvent("close"), view.getByRole("button", { name: "Beenden" }).click()]);
+  await expect(show).toHaveCount(0);
+
+  // No second window: it says so, and the presentation runs.
+  await page.evaluate(() => void (window.open = () => null));
+  await beside.click();
+  await expect(show.getByRole("alert")).toContainText("Erlaube Pop-ups", { timeout: 10_000 });
+  await show.getByRole("button", { name: "Ohne weitermachen" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(count).toHaveText("2 / 2");
+  await page.keyboard.press("Escape");
+  await expect(show).toHaveCount(0);
+  await tidy();
+});
+
+test("transitions: chosen for a slide, for all of them, taken back and played", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { tidy } = await made(page, "Übergänge");
+  await twoSlides(page);
+  const menu = page.getByRole("button", { name: "Übergang zu dieser Folie" });
+  const entry = (name: string) => page.getByRole("menuitem", { name });
+  // Nothing on the slide is chosen: the bar is the slide's.
+  await room(page).focus();
+  await page.keyboard.press("Escape");
+  await menu.click();
+  await entry("Schieben").click();
+  await menu.click();
+  await entry("Für alle Folien übernehmen").click();
+  await menu.click();
+  await expect(entry("Für alle Folien übernehmen")).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  const screen = page.locator(".os-present .os-screen");
+  const played = () =>
+    page.evaluate(() => {
+      const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
+      document.addEventListener("animationstart", (e) => seen.push(e.animationName));
+    });
+  await played();
+  await page.getByRole("button", { name: "Präsentieren", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(screen).toContainText("Zweite Folie");
+  await expect(screen.locator(".os-layer")).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toContain("os-push-in");
+  await page.keyboard.press("Escape");
+
+  // For all in one step back; the first slide still has its own.
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await page.locator(".os-slide-button").nth(1).click();
+  await menu.click();
+  await expect(entry("Für alle Folien übernehmen")).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await tidy();
+});
+
+test("a new presentation starts with a status report, chosen where it is named", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { tidy, folder } = await made(page, "Bericht");
+  await page.goto(`/#page=${folder}`);
+  await page.getByRole("button", { name: "Neue Office-Datei" }).click();
+  await page.getByRole("menuitem", { name: "Präsentation" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio", { name: "Leer" })).toBeChecked();
+  await dialog.getByText("Statusbericht", { exact: true }).click();
+  // The name goes along as long as nobody typed one.
+  await expect(dialog.getByRole("textbox")).toHaveValue("Statusbericht");
+  await dialog.getByRole("button", { name: "Erstellen" }).click();
+  await expect(page).toHaveURL(/#office\//);
+  await ready(page);
+  await expect(page.locator(".os-slide-button")).toHaveCount(6);
+  await expect(room(page)).toContainText("Statusbericht");
+  await tidy();
+});
+
+test("a presentation downloads as pictures and as pages for a PDF", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  page.context().setDefaultTimeout(15_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Export ${info.project.name}${Date.now()}` });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "slides", name: "Planung" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  // Nothing goes to a printer.
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await page.goto(`/#office/${((await made.json()) as { id: string }).id}`);
+  await ready(page);
+  const pick = async (item: RegExp) => {
+    await page.getByRole("button", { name: "Herunterladen" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  const file = async (item: RegExp) => {
+    const download = page.waitForEvent("download", { timeout: 30_000 });
+    await pick(item);
+    const got = await download;
+    return { name: got.suggestedFilename(), data: readFileSync((await got.path())!) };
+  };
+
+  await write(page, title(page), "Unser Plan");
+  const one = await file(/^Bilder der Folien/);
+  expect(one.name).toBe("Planung.png");
+  expect([one.data.readUInt32BE(16), one.data.readUInt32BE(20)]).toEqual([1920, 1080]);
+  await page.getByRole("button", { name: "Neue Folie" }).click();
+  await page.getByRole("menuitem", { name: "Titel und Inhalt" }).click();
+  await expect(page.locator(".os-slide-button")).toHaveCount(2);
+  const both = await file(/^Bilder der Folien/);
+  expect(both.name).toBe("Planung.zip");
+  for (const name of ["Folie 1.png", "Folie 2.png"]) expect(both.data.toString("latin1")).toContain(name);
+  await pick(/^PDF/);
+  const leaves = page.frameLocator("iframe.print-frame").locator(".print-leaf");
+  await expect(leaves).toHaveCount(2, { timeout: 30_000 });
+  await expect(leaves.first()).toContainText("Unser Plan");
   await command({ action: "page.delete", pageId: id });
 });

@@ -53,6 +53,8 @@ import { shortName, type Shown } from "./panel";
 import { columnName } from "./ops";
 import { sort, sorting, type Refusal, type Sorting } from "./sort";
 import type { SheetView } from "./view";
+import { menuHost } from "../menu-host";
+export { menuHost };
 
 type T = ReturnType<typeof useT>;
 export type Grid = {
@@ -74,17 +76,6 @@ const COLOURS = [
 
 export const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
 
-// Where the menus of the editor go. Whenever the grid draws itself again, it
-// takes the focus back unless that is in an element of this class – and a
-// menu without the focus closes, e.g. when somebody else types. The menus
-// themselves can't have it: it comes with looks of its own.
-export function menuHost() {
-  const there = document.querySelector<HTMLElement>("body > .sheet-menus");
-  if (there) return there;
-  const host = document.createElement("div");
-  host.className = "ic-border-picker sheet-menus";
-  return document.body.appendChild(host);
-}
 export function Menu({ label, trigger, children, className = "", grid, align: side = "start", open, onOpen, title }: { label: string; title?: string; trigger: ReactNode; children: ReactNode; className?: string; grid: Grid; align?: "start" | "end"; open?: boolean; onOpen?: (open: boolean) => void }) {
   return (
     <Dropdown.Root modal={false} open={open} onOpenChange={onOpen}>

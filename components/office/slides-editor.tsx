@@ -12,12 +12,15 @@ import Canvas, { type Editing, type Peer, boundsOf, writable } from "./slides/ca
 import { type Picture, packOps, packPicture, packState, unpack, unpackState } from "./slides/codec";
 import type { Opened } from "./slides/import";
 import { type Align, type Cell, type Deck, DeckStore, type El, type Fields, type Layout, type Level, type Op, type Para, type RunStyle, type ShapeEl, type Slide, type TableEl, copyEl, copySlide, isEmptyText, newId, same, stacked, textIn } from "./slides/model";
-import Present from "./slides/present";
+import Present, { type Presenting } from "./slides/present";
+import { openPresenter, presenterId } from "./slides/presenter-link";
 import Rail from "./slides/rail";
 import { type Span, indent, levelOf, setParas, styled, toggleList, whole } from "./slides/text";
+import { sameTransition, transitionOf } from "./slides/transition";
 import TextEditor, { type Change, type TextControl } from "./slides/text-editor";
 import { type Format, FormatBar, type Insert, InsertBar } from "./slides/tools";
 import { type EditSlot, type Frame, Pictures, css } from "./slides/view";
+import { pictureUrls, slidesFormats } from "./slides/formats";
 import "@/app/office-slides.css";
 
 type Session = { file: Uint8Array; opened: Opened; store: DeckStore; pictures: Map<string, Picture> };
@@ -118,6 +121,8 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
   const { store, opened, pictures, file } = session;
   const deck = useSyncExternalStore(store.subscribe, store.snapshot);
   const phone = useMedia("(max-width: 700px)");
+  // Where a second window makes sense: a computer with a mouse.
+  const second = useMedia("(min-width: 701px) and (hover: hover) and (pointer: fine)");
   const root = useRef<HTMLDivElement>(null);
   const { show, arrived } = usePictures(session);
   const [currentId, setCurrentId] = useState(deck.slides[0].id),
@@ -126,7 +131,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     [peers, setPeers] = useState<Peer[]>([]),
     [zoom, setZoom] = useState<number | "fit">("fit"),
     [scale, setScale] = useState(1),
-    [presenting, setPresenting] = useState(false),
+    [presenting, setPresenting] = useState<Presenting | null>(null),
     [notesOpen, setNotesOpen] = useState(true),
     [, setLook] = useState(0);
   const control = useRef<TextControl | null>(null);
@@ -219,6 +224,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
           file: async () => (await import("./slides/export")).writePptx(opened, at, (key) => added.get(key)),
         };
       },
+      formats: slidesFormats(() => ({ deck: store.view, emu: opened.emu, fonts: opened.fonts, picture: pictureUrls(opened.media, new Map(pictures)) })),
     });
     ready();
     return () => {
@@ -301,7 +307,15 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     }
     if (els.length) add(...els);
   };
-  const newSlide = (from: Layout): Slide => ({ id: newId(), layout: from.id, notes: "", els: from.places.map((p, i) => ({ ...p, id: newId(), z: i + 1 })) });
+  // The window first: the browser only lets the click itself open one.
+  const present = (beside: boolean) => {
+    const id = presenterId();
+    const presenter = beside ? { id, opened: openPresenter(id) } : null;
+    flush.current();
+    endEditing();
+    setPresenting({ presenter });
+  };
+  const newSlide = (from: Layout): Slide => ({ id: newId(), layout: from.id, notes: "", ...(slide.tr && slide.tr.k !== "other" ? { tr: slide.tr } : {}), els: from.places.map((p, i) => ({ ...p, id: newId(), z: i + 1 })) });
   const insert: Insert = {
     slide: (from) => {
       flush.current();
@@ -554,7 +568,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     const done = () => event.preventDefault();
     if (event.key === "F5") {
       done();
-      setPresenting(true);
+      present(false);
       return;
     }
     if (key === "pagedown" || key === "pageup" || (nudge && !picked.length && !mod)) {
@@ -662,11 +676,8 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
           zoom={zoom}
           percent={(scale * 100) / actual}
           onZoom={(to) => setZoom(to === "fit" ? to : (to / 100) * actual)}
-          onPresent={() => {
-            flush.current();
-            endEditing();
-            setPresenting(true);
-          }}
+          onPresent={() => present(false)}
+          onPresenter={second ? () => present(true) : null}
           readOnly={readOnly}
           back={back}
         />
@@ -680,6 +691,9 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
               setBackground: (bg) => commit([{ o: "slide=", id: slide.id, set: { bg } }], "bg"),
               hidden: !!slide.hidden,
               setHidden: (hidden) => commit([{ o: "slide=", id: slide.id, set: { hidden: hidden || null } }]),
+              transition: slide.tr,
+              setTransition: (k) => k !== (slide.tr?.k ?? "none") && commit([{ o: "slide=", id: slide.id, set: { tr: transitionOf(k) } }]),
+              transitionForAll: slide.tr?.k === "other" || deck.slides.every((s) => sameTransition(s.tr, slide.tr)) ? null : () => commit(deck.slides.filter((s) => !sameTransition(s.tr, slide.tr)).map((s) => ({ o: "slide=", id: s.id, set: { tr: slide.tr ?? transitionOf("none") } }))),
               duplicate: () => duplicateSlide(slide.id),
               remove: deck.slides.length > 1 ? () => deleteSlide(slide.id) : null,
             }}
@@ -713,7 +727,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
                 {notesOpen && (
                   <textarea
                     aria-label={t("Notizen zu dieser Folie", "Speaker notes for this slide")}
-                    placeholder={t("Was du dazu sagen willst. Beim Präsentieren sieht das niemand.", "What you want to say. Nobody sees this while you present.")}
+                    placeholder={t("Was du dazu sagen willst. Dein Publikum sieht das nicht.", "What you want to say. Your audience does not see this.")}
                     value={notes}
                     readOnly={readOnly}
                     onFocus={() => endEditing()}
@@ -734,8 +748,11 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
             deck={deck}
             start={slide.id}
             frame={base}
+            fonts={opened.fonts}
+            presenter={presenting.presenter}
+            second={second}
             onClose={(id) => {
-              setPresenting(false);
+              setPresenting(null);
               setCurrentId(id);
             }}
           />

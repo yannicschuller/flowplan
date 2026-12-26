@@ -29,7 +29,10 @@ type Kind = "danger" | "ask" | "prompt";
 // A prompt's `suffix`: fixed text after the field (a file's extension,
 // #1138); `check`: what is wrong with the text, shown under the field
 // (the confirming button waits until it is right).
-type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; value: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
+// `choices`: a few ways to make what is named, the first one chosen; each
+// with the name it suggests, taken over as long as nothing was typed.
+type Choices = { label: string; list: { name: string; value: string }[]; onChoose: (index: number) => void };
+type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; value: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; choices?: Choices; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
 // The safe button's label: the question's own, else "Abbrechen" – or
 // "Zurück" when the confirming button is already called "Abbrechen".
 export function dismissLabel(confirm: string, dismiss: string | undefined, t: (de: string, en: string) => string) {
@@ -87,7 +90,7 @@ function settle(ok: boolean, answer = "") {
   question.resolve(ok ? answer : null);
 }
 
-function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string, extra: Pick<Question, "suffix" | "check"> = {}): Promise<string | null> {
+function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string, extra: Pick<Question, "suffix" | "check" | "choices"> = {}): Promise<string | null> {
   // A newer question replaces an open one, which counts as cancelled.
   settle(false);
   return new Promise<string | null>((resolve) => {
@@ -118,13 +121,13 @@ export function confirmAsk(text: string, confirm: string, options: { dismiss?: s
 // cancelled or left empty. The field starts with `value`, selected.
 export function promptText(
   text: string,
-  options: { value?: string; confirm: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null },
+  options: { value?: string; confirm: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; choices?: Choices },
 ): Promise<string | null> {
   if (!hosts) {
     const answer = typeof window !== "undefined" ? window.prompt(text, options.value ?? "") : null;
     return Promise.resolve(answer?.trim() || null);
   }
-  return ask("prompt", text, options.confirm, options.value ?? "", options.maxLength, undefined, { suffix: options.suffix, check: options.check }).then(
+  return ask("prompt", text, options.confirm, options.value ?? "", options.maxLength, undefined, { suffix: options.suffix, check: options.check, choices: options.choices }).then(
     (answer) => answer?.trim() || null,
   );
 }
@@ -135,7 +138,8 @@ export function ConfirmHost() {
   const cancel = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // The prompt's text, started anew for every question.
-  const [draft, setDraft] = useState({ id: 0, value: "" });
+  const [draft, setDraft] = useState({ id: 0, value: "", choice: 0 });
+  const choice = question && draft.id === question.id ? draft.choice : 0;
   const value = question && draft.id === question.id ? draft.value : (question?.value ?? "");
   useEffect(() => {
     hosts++;
@@ -204,10 +208,31 @@ export function ConfirmHost() {
                     autoComplete="off"
                     aria-invalid={problem ? true : undefined}
                     aria-describedby={problem ? "confirm-prompt-problem" : undefined}
-                    onChange={(e) => question && setDraft({ id: question.id, value: e.target.value })}
+                    onChange={(e) => question && setDraft({ id: question.id, value: e.target.value, choice })}
                   />
                   {question?.suffix && <span className="confirm-prompt-suffix">{question.suffix}</span>}
                 </div>
+                {question?.choices && (
+                  <fieldset className="confirm-prompt-choices">
+                    <legend>{question.choices.label}</legend>
+                    <div className="segmented np-segmented">
+                      {question.choices.list.map(({ name, value: suggested }, i) => (
+                        <label key={name} data-active={i === choice}>
+                          <input
+                            type="radio"
+                            name="confirm-prompt-choice"
+                            checked={i === choice}
+                            onChange={() => {
+                              setDraft({ id: question.id, value: value === question.choices!.list[choice].value ? suggested : value, choice: i });
+                              question.choices!.onChoose(i);
+                            }}
+                          />
+                          {name}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
                 {problem && (
                   <p id="confirm-prompt-problem" className="field-error confirm-prompt-problem" role="alert">
                     {problem}

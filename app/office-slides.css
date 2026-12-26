@@ -702,8 +702,8 @@
   position: fixed;
   z-index: var(--z-presentation);
   inset: 0;
-  display: grid;
-  place-content: center;
+  display: flex;
+  flex-direction: column;
   outline: none;
   background: black;
   touch-action: none;
@@ -713,9 +713,120 @@
 .os-present[data-quiet] {
   cursor: none;
 }
+.os-view {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  place-content: center;
+}
 .os-screen {
   position: relative;
   overflow: hidden;
+}
+.os-layer {
+  position: absolute;
+  inset: 0;
+}
+/* From one slide to the next: where the movement goes, as steps. */
+.os-screen[data-way="l"] {
+  --os-x: -100%;
+  --os-cut: inset(0 0 0 100%);
+}
+.os-screen[data-way="r"] {
+  --os-x: 100%;
+  --os-cut: inset(0 100% 0 0);
+}
+.os-screen[data-way="u"] {
+  --os-y: -100%;
+  --os-cut: inset(100% 0 0 0);
+}
+.os-screen[data-way="d"] {
+  --os-y: 100%;
+  --os-cut: inset(0 0 100% 0);
+}
+.os-screen[data-play] .os-in {
+  animation: os-fade-in var(--os-ms) ease-in-out both;
+}
+.os-screen[data-play="push"] .os-in {
+  animation-name: os-push-in;
+}
+.os-screen[data-play="push"] .os-out {
+  animation: os-push-out var(--os-ms) ease-in-out both;
+}
+.os-screen[data-play="wipe"] .os-in {
+  animation-name: os-wipe-in;
+}
+@keyframes os-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes os-push-in {
+  from {
+    transform: translate(calc(-1 * var(--os-x, 0%)), calc(-1 * var(--os-y, 0%)));
+  }
+}
+@keyframes os-push-out {
+  to {
+    transform: translate(var(--os-x, 0%), var(--os-y, 0%));
+  }
+}
+@keyframes os-wipe-in {
+  from {
+    clip-path: var(--os-cut);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+/* The notes below the slide, on a phone. */
+.os-spoken {
+  flex-shrink: 0;
+  height: 42%;
+  padding: var(--space-4) var(--space-4) calc(var(--control-touch) + var(--space-6) + var(--safe-bottom, 0px));
+  overflow-y: auto;
+  outline: none;
+  background: color-mix(in srgb, white 10%, black);
+  color: white;
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  touch-action: pan-y;
+}
+.os-spoken p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+:is(.os-spoken, .osp-notes) p[data-empty] {
+  opacity: 0.65;
+}
+.os-told {
+  position: absolute;
+  top: calc(var(--space-4) + var(--safe-top, 0px));
+  right: var(--space-4);
+  left: var(--space-4);
+  display: flex;
+  max-width: 560px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, white 14%, black);
+  box-shadow: 0 0 0 1px color-mix(in srgb, white 20%, transparent);
+  color: white;
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.os-told p {
+  width: 100%;
+  margin: 0;
+}
+.os-told button {
+  min-height: var(--control-md);
+  padding: 0 var(--space-3);
+  border: 1px solid color-mix(in srgb, white 30%, transparent);
+  border-radius: var(--radius-sm);
+  color: inherit;
 }
 .os-end {
   margin: 0;
@@ -782,6 +893,118 @@
   }
   .os-frame > [data-handle="turn"] {
     top: -32px;
+  }
+}
+
+/* ---------- The presenter's window ---------- */
+.osp {
+  display: grid;
+  height: 100dvh;
+  padding: var(--space-4);
+  grid-template: "head head" auto "hint hint" auto "now next" minmax(0, 4fr) "now notes" minmax(0, 5fr) "steps notes" auto / minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3) var(--space-4);
+  background: var(--bg);
+  color: var(--text);
+}
+.osp-empty {
+  place-content: center;
+  grid-template: none;
+  color: var(--secondary);
+  text-align: center;
+}
+.osp-head {
+  display: flex;
+  grid-area: head;
+  align-items: center;
+  gap: var(--space-2);
+}
+.osp-time,
+.osp-clock {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+.osp-time {
+  font-weight: 600;
+}
+.osp-clock {
+  margin-inline: auto var(--space-4);
+  color: var(--secondary);
+}
+.osp-hint {
+  grid-area: hint;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--blue-light);
+  font-size: var(--text-md);
+}
+.osp-now {
+  display: flex;
+  min-height: 0;
+  grid-area: now;
+}
+.osp-room {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  place-content: center;
+  overflow: hidden;
+  color: var(--secondary);
+}
+.osp .os-screen {
+  box-shadow: 0 0 0 1px var(--border);
+}
+.osp-steps {
+  display: flex;
+  grid-area: steps;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+.osp-steps .button {
+  min-width: 120px;
+  min-height: var(--control-touch);
+}
+.osp-count {
+  min-width: 110px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.osp-next {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  grid-area: next;
+}
+.osp h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--secondary);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.osp-notes {
+  min-height: 0;
+  padding-top: var(--space-3);
+  grid-area: notes;
+  border-top: 1px solid var(--border);
+  overflow-y: auto;
+}
+.osp-notes:focus-visible {
+  outline: 2px solid var(--blue);
+}
+.osp-notes p {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 760px) {
+  .osp {
+    height: auto;
+    min-height: 100dvh;
+    grid-template: "head" auto "hint" auto "now" 40vh "steps" auto "notes" auto "next" 26vh / minmax(0, 1fr);
   }
 }
 
@@ -878,4 +1101,13 @@
   .slides[data-writing] :is(.os-rail, .os-notes) {
     display: none;
   }
+}
+
+/* All slides for the print dialog and as pictures (slides/pictures.tsx):
+   laid out, not seen. */
+.os-out-of-sight {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  pointer-events: none;
 }

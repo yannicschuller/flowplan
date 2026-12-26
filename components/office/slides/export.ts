@@ -6,6 +6,7 @@
 import { type XNode, attr, copyNode, deep, escapeXml, find, fragment, isNode, make, named, nodes, num, parseXml, put, setAttr, writeXml } from "./xml";
 import { type Rel, Zip, relsOf, resolveTarget } from "./zip";
 import { MEDIUM_STYLE, type Opened, type Theme, paraStyle, readRels, relKind, runStyle, writeRels } from "./import";
+import { writeTransition } from "./transition";
 import { type Cell, type Deck, type El, type Line, type Para, type ParaStyle, type Run, type RunStyle, type ShapeEl, type Slide, type TableEl, same, stacked } from "./model";
 
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -497,6 +498,8 @@ export async function writePptx(opened: Pick<Opened, "zip" | "deck" | "emu" | "t
       if (bg) await bring(bg, pattern, false);
     }
     if (!!slide.hidden !== !!model?.hidden) setAttr(root, "show", slide.hidden ? 0 : undefined);
+    // Nothing said (a deck from before Flowplan knew them, too): as it is.
+    if (slide.tr && !same(slide.tr, model?.tr)) writeTransition(root, slide.tr);
     // Links to slides that are gone.
     const dead = new Set(rels.filter((r) => relKind(r) === "slide" && goneParts.has(r.target)).map((r) => r.id));
     if (dead.size) {
