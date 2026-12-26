@@ -105323,7 +105323,7 @@
       "to": [
         "modules/calendar/ui/device-calendars-settings.tsx"
       ],
-      "note": "Sync cbe065cc: the colour field, the merge and the disconnect use the fork's row menu, confirm dialog and utilities."
+      "note": "Sync cbe065cc: the colour field, the merge and the disconnect use the fork's row menu, confirm dialog and utilities. The colour field compares a pick with the colour being saved, as upstream reads the latest value when its timer fires."
     },
     {
       "from": "modules/calls/ui/call-settings.tsx",

@@ -47,10 +47,18 @@ const COLOR = "calendar-list-color h-(--control-sm) w-9 flex-none cursor-pointer
 function ColorField({ label, value, onChoose }: { label: string; value: string; onChoose: (color: string) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const timer = useRef(0);
-  const save = async (color: string | null) => {
+  // The colour on its way to the server: the old one picked again meanwhile
+  // is a new choice, though the calendar still shows it.
+  const saving = useRef<string | null>(null);
+  const save = async (color: string | null, before: string) => {
     window.clearTimeout(timer.current);
-    if (color === null) return;
-    if (color !== value) await onChoose(color);
+    // On its way already: that save ends it.
+    if (color === null || color === saving.current) return;
+    if (color !== before) {
+      saving.current = color;
+      await onChoose(color);
+      if (saving.current === color) saving.current = null;
+    }
     // Saved or refused: the calendar's colour again (a newer pick stays).
     setDraft((d) => (d === color ? null : d));
   };
@@ -63,14 +71,15 @@ function ColorField({ label, value, onChoose }: { label: string; value: string; 
       value={draft ?? value}
       onChange={(e) => {
         const color = e.target.value;
+        const before = saving.current ?? value;
         setDraft(color);
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => {
-          save(color).catch(reportError);
+          save(color, before).catch(reportError);
         }, 600);
       }}
       onBlur={() => {
-        save(draft).catch(reportError);
+        save(draft, saving.current ?? value).catch(reportError);
       }}
     />
   );
