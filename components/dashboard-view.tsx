@@ -40,6 +40,7 @@ import { ChartMeasures, type ChartMeasure } from "./chart-measures";
 import { LinksFields, LinksTile } from "./dashboard-links";
 import { compactLook, tileColor } from "@/lib/tile-look";
 import { chartGroupField, chartNumberField } from "@/lib/database-chart";
+import { pageLocationHash } from "@/lib/page-location";
 import { tileTypes, tileSizes, type Tile, type TileLink, type TileSize, type TileType } from "@/lib/dashboard-schema";
 import type { DashboardSources } from "@/lib/dashboard";
 import type { DatabaseData } from "./database-view";
@@ -423,7 +424,8 @@ function TileBody({
     case "number":
       return (
         <div className="dashboard-number">
-          <a className="dashboard-value" href={`/#page=${tile.source}`}>
+          {/* The records that were counted: the tile's view with its filters (#1826). */}
+          <a className="dashboard-value" href={`/${pageLocationHash({ pageId: tile.source, viewId: data.view ? tile.view : undefined })}`}>
             {data.formatted}
           </a>
           {tile.target !== null && (
