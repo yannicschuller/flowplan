@@ -135,6 +135,13 @@ follows them; existing interface is changed only where he picked it.
 
 - Desktop and app pre-releases (betas) are never posted in Discord and get no @Release Ping.
 
+## Tests by the maintainer
+
+- Test prompts for his local session (`/changes`) cover local things only: a throwaway server in
+  Docker, browsers, the desktop app, iOS simulator and Android emulator with builds from source
+  (2026-12-26). No real instance, no TestFlight, no real devices or accounts; what needs them is
+  listed for him outside the prompt.
+
 ## Billing (flowplan-billing)
 
 - The referral programme stays off (`REFERRALS_ENABLED`) until Yannic switches it on; go-live
