@@ -713,6 +713,24 @@ test("Notion's export: a record beside several databases goes to the one whose r
   assert.equal(pages.filter((p) => p.title === "|||").length, 0);
 });
 
+test("Notion's export: a record whose file name is another row's title goes to the row of its heading", async () => {
+  const { rows } = await import("../modules/api/api");
+  const csv = "Name,Owner\nAB,Ann\nA|B,Ben\n";
+  // Only "A|B" has a page; Notion leaves the "|" out of its file name.
+  const alone = await notionImport("Notion-Heading-Alone", {
+    [`Tasks ${notionId(1)}_all.csv`]: csv,
+    [`Tasks/AB ${notionId(2)}.md`]: "# A|B\n\nOwner: Ben\n\nBody of the bar",
+  });
+  const text = async (pageId: string) => (await rows(pageId)).map((row) => (row.content || "").replace(/<[^>]+>/g, "").trim());
+  assert.deepEqual(await text(alone.page("Tasks").id), ["", "Body of the bar"]);
+  const both = await notionImport("Notion-Heading-Both", {
+    [`Tasks ${notionId(1)}_all.csv`]: csv,
+    [`Tasks/AB ${notionId(2)}.md`]: "# A|B\n\nOwner: Ben\n\nBody of the bar",
+    [`Tasks/AB ${notionId(3)}.md`]: "# AB\n\nOwner: Ann\n\nPlain body",
+  });
+  assert.deepEqual(await text(both.page("Tasks").id), ["Plain body", "Body of the bar"]);
+});
+
 test("Notion's export: thousands of nameless records beside thousands of databases find their rows at once", async () => {
   const { recordRows } = await import("../modules/import-export/zip-import");
   const count = 5000;

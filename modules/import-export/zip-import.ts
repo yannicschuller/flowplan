@@ -320,7 +320,9 @@ function rowBody(markdown: string) {
 
 // The record pages of databases and the rows of their CSVs. A page in a
 // database's folder takes the next free row of its name's title (the
-// pages in the folder of the database's full name first). A Notion record
+// pages in the folder of the database's full name first), unless its
+// heading is another row's title ("A|B" is written as "AB <id>.md", which
+// may be the name of a row of its own). A Notion record
 // (its name ends in its id) that no row takes so falls back to its
 // heading: its name lost what a file name cannot hold ("|||" becomes
 // " <id>.md", beside the CSV), or it is "Untitled" for an empty title.
@@ -377,8 +379,16 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
       if (fit && fit.length === list.length && fit.every((row) => row.table === fit[0].table)) list.forEach((page, i) => take(page, fit[i]));
     }
   };
+  const headingOf = (markdown: string) => /^#[ \t]+([^\n]*)/.exec(markdown)?.[1].trim();
+  // A heading that names another row of the database than the file name does.
+  const namesOther = (page: RecordPage) => {
+    if (!page.notion || page.name === "Untitled") return false;
+    const heading = headingOf(markdownOf(page));
+    return !!heading && heading !== page.name && inTable.has(`${page.database}\u0000${heading.normalize("NFC")}`);
+  };
   const named = new Map<string, RecordPage[]>();
-  for (const page of pages) if (page.database !== undefined && page.name) add(named, `${page.database}\u0000${page.name.normalize("NFC")}`, page);
+  for (const page of pages)
+    if (page.database !== undefined && page.name && !namesOther(page)) add(named, `${page.database}\u0000${page.name.normalize("NFC")}`, page);
   for (const [key, list] of named) {
     const rows = inTable.get(key);
     if (rows?.length === 1) take(list[0], rows[0]);
@@ -391,7 +401,7 @@ export function recordRows(tables: RecordTable[], pages: RecordPage[]) {
     for (const page of pages) {
       if (found.has(page.key) || !page.notion || (page.database !== undefined) !== inDatabase) continue;
       const markdown = markdownOf(page);
-      const heading = /^#[ \t]+([^\n]*)/.exec(markdown)?.[1].trim();
+      const heading = headingOf(markdown);
       const title = !page.name ? heading || "" : page.name === "Untitled" ? "" : heading !== undefined && heading !== page.name ? heading : null;
       if (title === null) continue;
       const at = `${page.database ?? page.folder}\u0000${title.normalize("NFC")}`;
