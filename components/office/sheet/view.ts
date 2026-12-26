@@ -13,7 +13,7 @@ import { contrast } from "@/lib/workspace-theme";
 export type Selection = { s: string; r: number; c: number; a: Area };
 export type Box = { left: number; top: number; width: number; height: number };
 // The grid's own measures.
-const HEAD_X = 30,
+export const HEAD_X = 30,
   HEAD_Y = 28,
   FROZEN = 3;
 // How much larger the grid writes a point.
@@ -43,6 +43,13 @@ export class SheetView {
   size = { width: 0, height: 0 };
   // What was cut, until it is pasted or its place has moved.
   cut: { id: string; s: string; a: Area } | null = null;
+  // The chart that is chosen instead of cells (charts.ts), by its name.
+  chart: string | null = null;
+  pick = (id: string | null) => {
+    if (this.chart === id) return;
+    this.chart = id;
+    this.tell();
+  };
   private version = 0;
   private listeners = new Set<() => void>();
   private places = new Set<() => void>();
@@ -147,7 +154,7 @@ export class SheetView {
       const at = this.session[way]();
       if (at && this.book.index(at.s) >= 0) {
         const a = at.a;
-        this.go(at.s, a[2] === LAST_ROW || a[3] === LAST_COLUMN || count(a) > 5000 ? null : a);
+        this.go(at.s, !a || a[2] === LAST_ROW || a[3] === LAST_COLUMN || count(a) > 5000 ? null : a);
       }
     } catch (error) {
       this.failed(error);
@@ -179,8 +186,12 @@ export class SheetView {
 
   go(s: string, a: Area | null) {
     if (this.book.index(s) < 0) return;
-    if (this.sheet !== s) this.live.setSelectedSheet(this.book.index(s));
+    if (this.sheet !== s) {
+      this.live.setSelectedSheet(this.book.index(s));
+      this.chart = null;
+    }
     if (a) {
+      this.chart = null;
       this.live.setSelectedCell(a[0], a[1]);
       this.live.setSelectedRange(...a);
       this.reveal(a[0], a[1]);
@@ -335,6 +346,7 @@ export class SheetView {
       (name: "setSelectedCell" | "setSelectedRange" | "setSelectedSheet" | "onAreaSelecting" | "onArrowDown" | "onArrowUp" | "onArrowLeft" | "onArrowRight" | "onExpandSelectedRange" | "onNavigateToEdgeInDirection" | "onPageDown" | "onPageUp") =>
       (...args: never[]) => {
         if (view.still) return;
+        view.chart = null;
         (view.live[name] as (...a: never[]) => void)(...args);
         view.tell();
       };

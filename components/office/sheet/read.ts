@@ -8,6 +8,8 @@ import type { CellStyle, Color, Dxf, Model } from "@ironcalc/wasm";
 import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./ops";
 import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Parts, type Tag } from "./package";
 import type { BookInfo } from "./book";
+import { rectOf } from "./charts";
+import { readCharts, themeOf } from "./chart-file";
 import type { Rule } from "./own";
 import { listOf } from "./lists";
 import { addRules, areaList, ruleOf } from "./rules";
@@ -186,7 +188,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
     return text;
   });
 
-  const info: BookInfo = { ids: [], dims: {}, trace: [], rules: {}, lists: {} };
+  const info: BookInfo = { ids: [], dims: {}, trace: [], rules: {}, lists: {}, charts: {}, drawn: true };
   const kept: Kept = { parts, sheets: {}, extras, rich, base, names: [] };
   const unseen = new Set<Unseen>(),
     losses = new Set<Loss>();
@@ -212,6 +214,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
     } catch {}
   }
 
+  const colors = themeOf(parts);
   const after: (() => void)[] = [];
   for (const [i, { tag, link }] of sheets.entries()) {
     const id = info.ids[i],
@@ -417,8 +420,11 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
       if (type === "comments" || type === "threadedComment") unseen.add("comments");
       if (type === "pivotTable") unseen.add("pivots");
       if (type === "table") unseen.add("tables");
-      if (type === "drawing") for (const { type: inside } of relations(parts, [...ways.values()].find((w) => w.type === "drawing")!.target).values()) unseen.add(inside === "image" ? "pictures" : "charts");
     }
+    const { charts, others, hidden: grouped } = readCharts(parts, path, colors);
+    if (others) unseen.add("pictures");
+    if (grouped) unseen.add("charts");
+    if (charts.length) info.charts = { ...info.charts, [id]: charts };
     const lists = [root, ...children(child(root, "extLst"), "ext")].flatMap((at) => children(child(at, "dataValidations"), "dataValidation")).flatMap((one) => listOf(one) ?? []);
     if (lists.length) info.lists = { ...info.lists, [id]: lists };
     const state = tag.at.state;
@@ -427,6 +433,14 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
   model.resumeEvaluation();
   model.evaluate();
   for (const step of after) step();
+  // How large charts between two cells are is known only now.
+  sheets.forEach((_, i) => {
+    for (const { at } of info.charts?.[info.ids[i]] ?? []) {
+      if (!at.to) continue;
+      const { w, h } = rectOf(at, { row: (n) => model.getRowHeight(i, n), column: (n) => model.getColumnWidth(i, n) });
+      at.size = [Math.round(w), Math.round(h)];
+    }
+  });
   const active = Math.min(sheets.length - 1, +(child(child(book, "bookViews"), "workbookView")?.at.activeTab ?? 0));
   const shown = sheets.findIndex(({ tag }, i) => i >= active && !/hidden/i.test(tag.at.state ?? ""));
   attempt(() => model.setSelectedSheet(Math.max(0, shown >= 0 ? shown : sheets.findIndex(({ tag }) => !/hidden/i.test(tag.at.state ?? "")))));

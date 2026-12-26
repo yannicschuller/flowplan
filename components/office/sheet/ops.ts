@@ -6,6 +6,7 @@
 // Sheets go by an id of their own (`s`), never by position. Rows and columns
 // count from 1; an area is [first row, first column, last row, last column].
 import type { BorderArea, CellStyle } from "@ironcalc/wasm";
+import { shiftedChart, type ChartOp } from "./charts";
 import { fitList, shiftedRule, type ListBody, type RuleBody } from "./own";
 
 export type Area = [number, number, number, number];
@@ -43,6 +44,9 @@ export type Op =
   | { k: "rule"; s: string; id: string; rule: RuleBody | null; at?: number }
   // What cells are chosen from (own.ts); null: anything goes.
   | { k: "list"; s: string; a: Area; list: ListBody | null }
+  // A chart by its name (charts.ts): made with its place and what it shows,
+  // later only what changed of the two.
+  | ChartOp
   | { k: "show"; s: string; on: boolean }
   | { k: "move"; s: string; to: number }
   | Rename
@@ -155,6 +159,19 @@ export function shiftFormula(text: string, own: string, by: Structural): string 
     return { ...f, from: put(f.from, from), to: f.to && put(f.to, to) };
   });
 }
+// What a formula says of the sheet `from` said of other cells instead: `go`
+// gives how far and which sheet, null: nowhere, undefined: it stays.
+export function retargeted(text: string, from: string, go: (a: Area) => { name: string; dr: number; dc: number } | null | undefined): string {
+  return references(text, (f) => {
+    if (!f.sheet || !same(plain(f.sheet), from)) return f;
+    const a = areaOf(`${f.from.join("")}${f.to ? `:${f.to.join("")}` : ""}`),
+      to = a ? go(a) : undefined;
+    if (to === undefined) return f;
+    if (!to) return null;
+    const put = ([c, r]: [string, string]): [string, string] => [c && dollar(c) + columnName(columnNumber(c.replace("$", "")) + to.dc), r && dollar(r) + (number(r) + to.dr)];
+    return { sheet: `${quoted(to.name)}!`, from: put(f.from), to: f.to && put(f.to) };
+  });
+}
 // Whether a range in it loses its first or last row or column, but not all.
 export function edged(text: string, own: string, by: Shift): boolean {
   const i = rows(by.k) ? 1 : 0,
@@ -199,6 +216,7 @@ export function fit(op: Op, by: Structural, names: (s: string) => string): Op | 
     return op.rule && !rule ? null : { ...op, rule };
   }
   if (op.k === "list") return fitList(op, own, by);
+  if (op.k === "chart") return shiftedChart(op, own, by, op.s === by.s);
   if (by.k === "name") {
     if (op.k === "in" || op.k === "array") return { ...op, t: fitText(op.t, own, by) };
     if (op.k === "cells") return { ...op, t: op.t.map((line) => line.map((t) => t && fitText(t, own, by))) };

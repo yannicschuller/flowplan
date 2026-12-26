@@ -8,6 +8,7 @@ import { areaName, areaOf, cellName, columnName, LAST_COLUMN, LAST_ROW, movedAre
 import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, zip, type Parts } from "./package";
 import { borderName, BUILT_IN, colourOf, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
 import type { Book } from "./book";
+import { prepareCharts, writeCharts } from "./chart-file";
 import { listOf, listXml } from "./lists";
 import { corner, type List, type Rule } from "./own";
 import { areaList, areaNames, dxfXml, ruleOf, ruleXml } from "./rules";
@@ -360,6 +361,9 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
     if (step.k === "name") names[step.s] = step.to;
   }
 
+  const added = new Map<string, string>();
+  writeCharts(book, parts, frames, prepareCharts(book), added);
+
   // The engine shows cells with their conditional formats, and dates as
   // dates: from here on it is asked for bare looks and bare numbers.
   const sheets = book.sheets();
@@ -591,6 +595,7 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
   const types = parse(text("[Content_Types].xml"));
   const overrides = new Map(children(types, "Override").map((t) => [t.at.PartName.replace(/^\//, ""), t.at.ContentType]));
   for (const { path } of Object.values(frames)) overrides.set(path, `${TYPES}worksheet+xml`);
+  for (const [path, type] of added) overrides.set(path, type);
   overrides.set(place("styles", "styles.xml"), `${TYPES}styles+xml`);
   overrides.set(stringsPath, `${TYPES}sharedStrings+xml`);
   overrides.set(`${folder}metadata.xml`, `${TYPES}sheetMetadata+xml`);

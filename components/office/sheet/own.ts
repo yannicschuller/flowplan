@@ -1,13 +1,14 @@
 // What a workbook has besides the engine's cells, kept in its info
 // (book.ts): conditional formats, as whole rules with a name of their own
 // (the engine only counts them, and takes them apart where they are pasted),
-// and dropdown lists, which the engine does not know at all.
+// and dropdown lists and charts (charts.ts), which it does not know at all.
 // The same records do the same to it for everybody. Pure functions, no
 // engine here.
 //
 // Formulas are kept as in files: in English, without "=", relative to the
 // first row and column of the areas.
 import type { CfRuleInput, Cfvo } from "@ironcalc/wasm";
+import { chartsAfter, restoredCharts, type Chart } from "./charts";
 import { isShift, LAST_COLUMN, LAST_ROW, movedArea, relativeFormula, shiftFormula, type Area, type Op, type Structural } from "./ops";
 
 // `src`: the rule of the file it was read from, as long as nobody changed
@@ -19,7 +20,9 @@ export type Rule = RuleBody & { id: string };
 // its other attributes in files. A cell is in one list at most.
 export type ListBody = { formula: string; strict: "stop" | "warning" | "information" | "none"; more?: Record<string, string> };
 export type List = ListBody & { areas: Area[] };
-export type Own = { rules?: Record<string, Rule[]>; lists?: Record<string, List[]> };
+// `drawn`: the charts of the file are among its own, too (sessions from
+// before that leave them in the file).
+export type Own = { rules?: Record<string, Rule[]>; lists?: Record<string, List[]>; charts?: Record<string, Chart[]>; drawn?: true };
 
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -149,6 +152,12 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 // Everything of the sheets after a record; the same object where nothing
 // changed. `name`: how a sheet is called (before the record).
 export function after(own: Own, op: Op, name: (s: string) => string): Own {
+  const old = own.charts ?? {},
+    charts = chartsAfter(old, op, name),
+    next = rulesAfter(own, op, name);
+  return charts === old ? next : { ...next, charts };
+}
+function rulesAfter(own: Own, op: Op, name: (s: string) => string): Own {
   const rules = { ...own.rules },
     lists = { ...own.lists };
   switch (op.k) {
@@ -267,7 +276,7 @@ function pasteLists(lists: Record<string, List[]>, from: string, fa: Area, s: st
 // ---- Back again ----
 
 // The records that make a sheet's own things `old` again where they are `now`.
-export const restoring = (s: string, old: Own, now: Own): Op[] => [...restoredLists(s, old.lists?.[s] ?? [], now.lists?.[s] ?? []), ...restoredRules(s, old, now)];
+export const restoring = (s: string, old: Own, now: Own): Op[] => [...restoredLists(s, old.lists?.[s] ?? [], now.lists?.[s] ?? []), ...restoredRules(s, old, now), ...restoredCharts(s, old.charts?.[s], now.charts?.[s])];
 function restoredLists(s: string, mine: List[], theirs: List[]): Op[] {
   if (mine === theirs || same(mine, theirs)) return [];
   const beyond = (list: List, others: List[]) =>

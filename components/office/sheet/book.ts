@@ -2,8 +2,9 @@
 // ops.ts: the same records in the same order give the same workbook for
 // everybody. Also works out what undoes a record. No interface here.
 import type { CellStyle, Model } from "@ironcalc/wasm";
-import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativeFormula, shiftFormula, touched, type Area, type Op, type Shift } from "./ops";
+import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativeFormula, retargeted, shiftFormula, touched, type Area, type Op, type Shift } from "./ops";
 import { after, holds, restoring, type Own, type Rule } from "./own";
+import { withFormulas } from "./charts";
 import { addRules, areaList } from "./rules";
 
 export type Engine = { fromBytes: (bytes: Uint8Array, language: string) => Model };
@@ -145,7 +146,13 @@ export class Book {
       if (next !== this.info) {
         this.info.rules = next.rules;
         this.info.lists = next.lists;
-        this.ruled(op, rules);
+        this.info.charts = next.charts;
+        if (this.info.rules !== rules) this.ruled(op, rules);
+      }
+      if (op.k === "copy" && this.info.charts?.[op.s]) {
+        // The charts of a copied sheet show the copy's cells.
+        const [from, to] = [this.name(op.of), this.name(op.s)];
+        this.info.charts = { ...this.info.charts, [op.s]: this.info.charts[op.s].map((chart) => ({ ...chart, spec: withFormulas(chart.spec, (f) => retargeted(f, from, () => ({ name: to, dr: 0, dc: 0 }))) })) };
       }
       this.grow(op);
       return true;
@@ -486,7 +493,7 @@ export class Book {
   }
   private before(op: Op): Undo["parts"] | null {
     const cells = this.cellsBefore(op);
-    if (!cells || (op.k !== "rule" && op.k !== "list" && op.k !== "paste" && op.k !== "fill")) return cells;
+    if (!cells || (op.k !== "rule" && op.k !== "list" && op.k !== "chart" && op.k !== "paste" && op.k !== "fill")) return cells;
     const own = restoring(op.s, this.info, after(this.info, op, this.name));
     return own.length ? [...cells, own] : cells;
   }
@@ -581,6 +588,7 @@ export class Book {
       }
       case "rule":
       case "list":
+      case "chart":
         return [];
       case "show":
         return [[{ ...op, on: !op.on }]];
