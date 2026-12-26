@@ -22,7 +22,7 @@ import { TypeEditor } from "./type-editor";
 export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string; me: string; workspaceId: string; onBack: () => void; onError: (message: string) => void }) {
   const t = useT();
   const [data, setData] = useState<TeamAppointments | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; fresh?: boolean } | null>(null);
   const [status, run] = useSaveState();
   const load = useCallback(async () => {
     try {
@@ -46,7 +46,7 @@ export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string;
         <p className="setting-note">{t("Lädt …", "Loading …")}</p>
       </>
     );
-  const open = data.types.find((x) => x.id === editing) ?? null;
+  const open = data.types.find((x) => x.id === editing?.id) ?? null;
   const remove = async () => {
     if (!(await confirmDanger(t(`Teamseite „${data.page.title}“ löschen? Ihre Terminarten und Links gehen mit. Was schon gebucht ist, bleibt bei den Mitgliedern.`, `Delete the team page “${data.page.title}”? Its types and links go with it. What is already booked stays with the members.`), t("Löschen", "Delete")))) return;
     const gone = await run(async () => {
@@ -60,7 +60,7 @@ export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string;
       {back}
       <PageSettings data={data} workspaceId={workspaceId} team={id} onSaved={load} />
       <TeamMembers data={data} me={me} onChanged={load} />
-      <TypeList types={data.types} calls={data.calls} workspaceId={workspaceId} team={id} onEdit={setEditing} onChanged={load} onError={onError} />
+      <TypeList types={data.types} calls={data.calls} workspaceId={workspaceId} team={id} onEdit={(id, fresh) => setEditing({ id, fresh })} onChanged={load} onError={onError} />
       <OneTimeLinks data={data} team onChanged={load} />
       <EmbedSettings data={data} workspaceId={workspaceId} team={id} onSaved={load} />
       {data.upcoming.length > 0 && (
@@ -92,7 +92,7 @@ export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string;
           </SettingRow>
         </DangerZone>
       )}
-      {open && <TypeEditor key={open.id} type={open} data={data} members={data.members} onClose={() => setEditing(null)} onSaved={load} />}
+      {open && <TypeEditor key={open.id} type={open} fresh={editing?.fresh} data={data} members={data.members} onClose={() => setEditing(null)} onSaved={load} />}
     </>
   );
 }

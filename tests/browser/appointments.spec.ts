@@ -105,6 +105,20 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await own.goto(`${origin}/#settings/appointments`);
     await own.getByRole("button", { name: "Terminart hinzufügen" }).click({ timeout: 30_000 });
     const dialog = own.getByRole("dialog"); // its title is the name being typed
+    // Closed without saving, a new type is gone again; typed text is asked about.
+    const typeCount = () => withDb((db) => (db.prepare("SELECT COUNT(*) n FROM appt_types t JOIN appt_pages p ON p.id=t.page_id JOIN users u ON u.id=p.user_id WHERE u.name='Mara Termin' AND t.enabled<>0").get() as { n: number }).n);
+    const bookable = typeCount();
+    await dialog.getByLabel("Name", { exact: true }).fill("Doch nicht");
+    expect(typeCount()).toBe(bookable);
+    await own.keyboard.press("Escape");
+    const question = own.getByRole("alertdialog");
+    await question.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Doch nicht");
+    await dialog.getByRole("button", { name: "Verwerfen", exact: true }).click();
+    await question.getByRole("button", { name: "Verwerfen" }).click();
+    await expect(own.getByRole("dialog")).toHaveCount(0);
+    await expect(own.getByText("Noch keine Terminart")).toBeVisible();
+    await own.getByRole("button", { name: "Terminart hinzufügen" }).click();
     await dialog.getByLabel("Name", { exact: true }).fill("Kennenlernen");
     await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(dialog).toContainText("Gespeichert");
@@ -146,6 +160,13 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await picture(guest, "3-times");
     await times.getByRole("button").last().click();
     await guest.getByLabel("Dein Name").fill("Eva Gast");
+    // "Back" returns to the times, and what was typed stays.
+    await guest.goBack();
+    await expect(times.getByRole("button").last()).toBeVisible({ timeout: 15_000 });
+    await times.getByRole("button").last().click();
+    await expect(guest.getByLabel("Dein Name")).toHaveValue("Eva Gast");
+    await guest.getByRole("button", { name: "Andere Zeit wählen" }).click();
+    await times.getByRole("button").last().click();
     const email = `eva-${randomBytes(4).toString("hex")}@example.test`;
     await guest.getByLabel("Deine E-Mail-Adresse").fill(email);
     await guest.getByLabel("Worum geht es?").fill("Ein Boot");
@@ -175,6 +196,9 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await own.getByRole("link", { name: "Eva Gast" }).click();
     await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });
     await expect(own.getByRole("link", { name: email })).toBeVisible();
+    // In person: the address as the place, no call.
+    await expect(own.getByText("Hauptstr. 1")).toHaveCount(1);
+    await expect(own.getByRole("button", { name: "Beitreten" })).toHaveCount(0);
     await picture(own, "7-meeting");
 
     // Moving, then cancelling with a reason.

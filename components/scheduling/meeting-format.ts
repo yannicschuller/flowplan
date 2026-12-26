@@ -1,7 +1,7 @@
 // Small helpers of the meetings' interface (#953): times in a zone, the
 // zones to choose from, the address of a meeting. No server imports.
 import type { Recurrence } from "@/lib/recurrence";
-import type { CalendarQuestion } from "@/lib/appointments/shared";
+import type { CalendarQuestion, PlaceKind } from "@/lib/appointments/shared";
 import type { BookingTeam } from "@/lib/scheduling/meetings";
 import { clockOptions } from "@/lib/clock";
 import type { EventRoom } from "@/lib/rooms/types";
@@ -40,7 +40,7 @@ export type MeetingDetail = {
   // Its meeting room (#1472).
   room?: EventRoom | null;
   // Booked on a booking page (#1655): for the member it was booked with.
-  booking?: { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam } | null;
+  booking?: { type: string; place: { kind: PlaceKind; value: string }; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam } | null;
 };
 
 export const MEETING_HASH = /^#?meetings?(?:\/([0-9a-f-]{36}))?$/i;

@@ -55,8 +55,11 @@ test("a tree is read with cleaned paths, without the system's files", async () =
 
 test("what cannot be read or lies too deep is named; too much is refused", async () => {
   const deep = await readTree(picked({ [`${Array(22).fill("t").join("/")}/a.txt`]: "a" }));
-  assert.equal(deep.folders.length, 20);
   assert.equal(deep.deep.length, 1);
+  // Nothing of it can be taken: no chain of empty folders either.
+  assert.deepEqual(deep.folders, []);
+  const partly = await readTree(picked({ "a/b/c/d/x.txt": "x", "a/y.txt": "y" }), { limits: { depth: 3, folders: 9, files: 9 } });
+  assert.deepEqual([partly.folders, partly.deep], [["a"], ["a/b/c/d"]]);
   const broken = await readTree([
     {
       folder: {

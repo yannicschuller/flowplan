@@ -16,7 +16,7 @@ Die Instanz muss E-Mails verschicken können ([E-Mail einrichten](/configuration
 
 Jedes Mitglied hat je Arbeitsbereich eine eigene Seite unter **Einstellungen → Arbeitsbereich → Terminbuchung**. Dorthin führt auch der Knopf **Terminbuchung** in **Meetings**.
 
-1. **Terminart hinzufügen** und festlegen, was man bei dir buchen kann.
+1. **Terminart hinzufügen** und festlegen, was man bei dir buchen kann. Buchbar ist sie erst, wenn du sie speicherst.
 2. **Buchungsseite einschalten**.
 3. Mit **Kopieren** die Adresse weitergeben, zum Beispiel `https://flowplan.example.com/book/anna`. Jede Terminart hat ihre eigene Adresse dahinter, zum Beispiel `/book/anna/kennenlernen`.
 

@@ -94,16 +94,16 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
 }
 const pick = ({ slug, title, intro }: { slug: string; title: string; intro: string }) => ({ slug, title, intro });
 
-// The types, and a new one: made at once, then opened.
-export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, onError }: { types: (OwnType | TeamType)[]; calls: boolean; workspaceId: string; team?: string; onEdit: (id: string) => void; onChanged: () => Promise<void>; onError: (message: string) => void }) {
+// The types, and a new one: made at once, still off, then opened.
+export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, onError }: { types: (OwnType | TeamType)[]; calls: boolean; workspaceId: string; team?: string; onEdit: (id: string, fresh?: boolean) => void; onChanged: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
     try {
-      const type = await api<OwnType>("/api/command", { action: "appointments.create", workspaceId, ...(team ? { teamId: team } : {}), name: t("Neuer Termin", "New appointment"), timeZone: browserZone() });
+      const type = await api<OwnType>("/api/command", { action: "appointments.create", workspaceId, ...(team ? { teamId: team } : {}), name: t("Neuer Termin", "New appointment"), enabled: false, timeZone: browserZone() });
       await onChanged();
-      onEdit(type.id);
+      onEdit(type.id, true);
     } catch (e) {
       onError((e as Error).message);
     } finally {

@@ -14,7 +14,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Node, Extension, isAndroid, isiOS } from "@tiptap/core";
 import { Plugin, Selection } from "@tiptap/pm/state";
@@ -149,6 +149,7 @@ export function CommentComposer({
   placeholder,
   send,
   onEscape,
+  onReady,
 }: {
   body: string;
   content?: CommentNode | null;
@@ -173,6 +174,8 @@ export function CommentComposer({
   // field that opened on request (#1332, the reply in a margin card).
   // ProseMirror marks every Escape as handled, so the form cannot tell.
   onEscape?: () => void;
+  // Once the editor is there and takes keys.
+  onReady?: (editor: Editor) => void;
 }) {
   const t = useT();
   const [formatting, setFormatting] = useState(false);
@@ -332,6 +335,7 @@ export function CommentComposer({
       // and all of an edited comment selected to type it anew became text
       // added at its end.
       const { view } = editor;
+      onReady?.(editor);
       if (!autoFocus || view.hasFocus()) return;
       view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
       // Phones need the focus right away for their keyboard (as in Tiptap).

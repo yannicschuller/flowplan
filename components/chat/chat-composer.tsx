@@ -19,6 +19,9 @@ import type { PersonPresence } from "@/lib/chat-presence";
 import { PresenceDot } from "./presence";
 import { shownPageIcon } from "@/lib/page-link-icons";
 
+// Files of one message, as the server takes them (lib/chat.ts).
+const MAX_FILES = 10;
+
 const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false });
 const ClipRecorder = dynamic(() => import("../clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
 
@@ -206,16 +209,23 @@ export function ChatComposer({
       field.current?.focus();
     }
   };
+  const tooMany = async () => {
+    const { reportError } = await import("../ui");
+    reportError(new Error(t(`Höchstens ${MAX_FILES} Dateien je Nachricht. Schick die übrigen in einer weiteren.`, `At most ${MAX_FILES} files per message. Send the others in another one.`)));
+  };
   const fromDevice = async (list: Iterable<File> | null) => {
     if (!list || !upload) return;
-    const picked = [...list].slice(0, 10);
+    const all = [...list];
+    const picked = all.slice(0, Math.max(0, MAX_FILES - files.length - uploading.length));
+    if (picked.length < all.length) await tooMany();
+    if (!picked.length) return;
     setUploading((now) => [...now, ...picked.map((file) => file.name)]);
     let done = 0;
     try {
       for (const file of picked) {
         const stored = await upload(file);
         done++;
-        setFiles((f) => [...f, stored].slice(0, 10));
+        setFiles((f) => [...f, stored].slice(0, MAX_FILES));
         setUploading((now) => without(now, [file.name]));
       }
     } catch (e) {
@@ -464,7 +474,7 @@ export function ChatComposer({
               const picked = await upload(clip.file);
               const { registerClip } = await import("../clip-client");
               if (await registerClip(picked.id, clip.seconds, clip.source)) setClipIds((ids) => new Set([...ids, picked.id]));
-              setFiles((f) => [...f, picked].slice(0, 10));
+              setFiles((f) => [...f, picked].slice(0, MAX_FILES));
               setRecording(false);
               requestAnimationFrame(() => field.current?.focus());
             } catch (e) {
@@ -481,7 +491,8 @@ export function ChatComposer({
           pageId=""
           choose={async (item) => ({ id: item.id, url: `/api/files/${item.id}`, name: item.name, mime: item.mime, size: item.size })}
           onPick={(file) => {
-            setFiles((f) => [...f.filter((x) => x.id !== file.id), file].slice(0, 10));
+            if (files.length >= MAX_FILES && !files.some((x) => x.id === file.id)) void tooMany();
+            setFiles((f) => [...f.filter((x) => x.id !== file.id), file].slice(0, MAX_FILES));
             setPicking(false);
           }}
           onClose={() => setPicking(false)}

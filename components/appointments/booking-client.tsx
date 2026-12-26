@@ -13,6 +13,7 @@ import { PHONE_QUESTION, type AfterBooking as After } from "@/lib/appointments/s
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { FormHoneypot, useFormProof } from "../form-proof";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { browserZone, formatWhen } from "../scheduling/meeting-format";
 import { AfterBooking } from "./after-booking";
 import { ask, AskError } from "./ask";
@@ -29,6 +30,9 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
   const spam = useFormProof(query, true, `/api/book/challenge?${query}`);
   const [zone, setZone] = useState<string | null>(null);
   const [start, setStart] = useState<number | null>(null);
+  // The time as the history's listener sees it.
+  const picked = useRef(start);
+  picked.current = start;
   const [step, setStep] = useState<"time" | "details" | "held" | "confirmed">("time");
   const [round, setRound] = useState(0);
   const [name, setName] = useState(""),
@@ -51,6 +55,24 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
     setAnswers((x) => ({ ...given.answers, ...x }));
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }, [offer]);
+  // The form is a step of its own in the browser's history: "Back" returns
+  // to the times instead of leaving the page. Next's own state of the entry
+  // is kept.
+  const inForm = useRef(false);
+  useEffect(() => {
+    const moved = (e: PopStateEvent) => {
+      inForm.current = !!(e.state as { bookingForm?: boolean } | null)?.bookingForm;
+      setStep((now) => (now === "held" || now === "confirmed" ? now : inForm.current && picked.current !== null ? "details" : "time"));
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, []);
+  const toForm = () => {
+    if (!inForm.current) window.history.pushState({ ...window.history.state, bookingForm: true }, "");
+    inForm.current = true;
+    setStep("details");
+  };
+  const toTimes = () => (inForm.current ? window.history.back() : setStep("time"));
   // A new step is read out from its heading.
   useEffect(() => {
     if (step !== "time") heading.current?.focus();
@@ -73,7 +95,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
       // Taken meanwhile: the times again, what was typed stays.
       if (x instanceof AskError && x.status === 409) {
         setStart(null);
-        setStep("time");
+        toTimes();
         setRound((n) => n + 1);
       }
     } finally {
@@ -141,7 +163,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
             onPick={(ms) => {
               setStart(ms);
               setError(null);
-              setStep("details");
+              toForm();
             }}
           />
         ) : (
@@ -152,7 +174,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
           <h2 ref={heading} tabIndex={-1}>
             {when}
           </h2>
-          <button type="button" className="text-button booking-change" onClick={() => setStep("time")}>
+          <button type="button" className="text-button booking-change" onClick={toTimes}>
             {t("Andere Zeit wählen", "Choose another time")}
           </button>
           <Field id={`${id}-name`} label={t("Dein Name", "Your name")} required>
@@ -203,14 +225,14 @@ function QuestionField({ id, question: q, value, onChange }: { id: string; quest
       {q.kind === "long" ? (
         <textarea {...common} rows={4} maxLength={2000} onChange={(e) => onChange(e.target.value)} />
       ) : q.kind === "choice" ? (
-        <select {...common} onChange={(e) => onChange(e.target.value)}>
+        <Select {...common} onChange={(e) => onChange(e.target.value)}>
           <option value="">{t("Bitte wählen", "Please choose")}</option>
           {q.options.map((o) => (
             <option key={o} value={o}>
               {o}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
         <input {...common} type={q.kind === "phone" ? "tel" : "text"} autoComplete={q.kind === "phone" ? "tel" : undefined} maxLength={q.kind === "phone" ? 40 : 300} onChange={(e) => onChange(e.target.value)} />
       )}

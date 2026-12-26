@@ -581,6 +581,8 @@ export type WidgetEvent = {
   timed: boolean;
   startMs: number | null;
   endMs: number | null;
+  // No end entered (or the view has no end property): an hour or the day.
+  openEnd: boolean;
   pageId: string;
   rowId: string;
   calendar: string;
@@ -636,6 +638,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
           timed: range.timed,
           startMs,
           endMs,
+          openEnd: range.implicitEnd,
           pageId: access.page.id,
           rowId: row.id,
           calendar: clip(label || access.page.title || untitled(), 40),

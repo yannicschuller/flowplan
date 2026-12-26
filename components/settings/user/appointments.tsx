@@ -39,7 +39,7 @@ function OwnPage() {
   const { boot, onError } = useUserSettings();
   const workspaceId = boot.workspace.id;
   const [data, setData] = useState<OwnAppointments | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; fresh?: boolean } | null>(null);
   const [team, setTeam] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
@@ -56,7 +56,7 @@ function OwnPage() {
   // A question to this person comes first.
   const teams = <TeamList data={data} workspaceId={workspaceId} onOpen={setTeam} onChanged={load} />;
   const asked = data.teams.some((x) => x.asked);
-  const open = data.types.find((x) => x.id === editing) ?? null;
+  const open = data.types.find((x) => x.id === editing?.id) ?? null;
   return (
     <>
       {!data.mail && (
@@ -66,7 +66,7 @@ function OwnPage() {
       )}
       {asked && teams}
       <PageSettings data={data} workspaceId={workspaceId} onSaved={load} />
-      <TypeList types={data.types} calls={data.calls} workspaceId={workspaceId} onEdit={setEditing} onChanged={load} onError={onError} />
+      <TypeList types={data.types} calls={data.calls} workspaceId={workspaceId} onEdit={(id, fresh) => setEditing({ id, fresh })} onChanged={load} onError={onError} />
       <OneTimeLinks data={data} onChanged={load} />
       <EmbedSettings data={data} workspaceId={workspaceId} onSaved={load} />
       {!asked && teams}
@@ -92,7 +92,7 @@ function OwnPage() {
       )}
       <PastBookings data={data} onChanged={load} />
       <BookingNumbers numbers={data.numbers} />
-      {open && <TypeEditor key={open.id} type={open} data={data} onClose={() => setEditing(null)} onSaved={load} />}
+      {open && <TypeEditor key={open.id} type={open} fresh={editing?.fresh} data={data} onClose={() => setEditing(null)} onSaved={load} />}
     </>
   );
 }

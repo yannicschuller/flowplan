@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Kommentare: Bei langsamer Verbindung gehen die ersten Buchstaben nicht mehr verloren",
+  "en": "Comments: on a slow connection the first letters are no longer lost"
+}

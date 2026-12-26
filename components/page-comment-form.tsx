@@ -11,6 +11,7 @@
 // `compact` (#1332, the page's comments above the text): the one-line
 // composer with the send button at its end; Enter sends.
 import { useState } from "react";
+import type { Editor } from "@tiptap/react";
 import { PaperPlaneRight } from "@phosphor-icons/react";
 import { CommentComposer } from "./comment-composer";
 import { useT } from "./i18n";
@@ -29,6 +30,8 @@ export default function PageCommentForm({
   extra,
   compact = false,
   placeholder,
+  unseen = false,
+  onReady,
 }: {
   pageId: string;
   rowId?: string;
@@ -43,6 +46,10 @@ export default function PageCommentForm({
   extra?: Record<string, unknown>;
   compact?: boolean;
   placeholder?: string;
+  // Still behind the plain field, which has the cursor, until `onReady`
+  // took its text and the cursor (components/page-comment-field.tsx).
+  unseen?: boolean;
+  onReady?: (editor: Editor) => void;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<{ body: string; content: CommentNode | null }>({ body: initialText, content: null });
@@ -50,7 +57,7 @@ export default function PageCommentForm({
   const sendLabel = submitLabel || t("Kommentieren", "Comment");
   return (
     <form
-      className={`page-comment-form${compact ? " compact" : ""}`}
+      className={`page-comment-form${compact ? " compact" : ""}${unseen ? " unseen" : ""}`}
       onSubmit={async (e) => {
         e.preventDefault();
         if (!ready) return;
@@ -75,7 +82,8 @@ export default function PageCommentForm({
         body={draft.body}
         content={draft.content}
         onChange={(body, content) => setDraft({ body, content })}
-        autoFocus
+        autoFocus={!unseen}
+        onReady={onReady}
         initialFiles={initialFiles}
         compact={compact}
         placeholder={placeholder}

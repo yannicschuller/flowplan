@@ -612,7 +612,13 @@ export default function DatabaseCalendar({
         >
           {range?.timed && variant !== "mini" && (
             <span className="calendar-event-time">
-              {calendarClock(range.start, zone, start?.timeFormat)}{" "}
+              {/* A later day of an entry over midnight: when it ends, not
+                  the start again. */}
+              {range.startMs >= day.start
+                ? calendarClock(range.start, zone, start?.timeFormat)
+                : range.endMs <= day.end
+                  ? t(`bis ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}`, `until ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}`)
+                  : "…"}{" "}
             </span>
           )}
           {parseRecurrence(row.recurrence) && (
@@ -652,11 +658,20 @@ export default function DatabaseCalendar({
       </div>
     );
   }
-  const onDay = (day: CalendarDay) =>
-    rows.filter((row) => {
+  const onDay = (day: CalendarDay) => {
+    const shown = rows.filter((row) => {
       const range = ranges.get(row.id);
       return range && rangeOnDay(range, day);
     });
+    // In "Alle Kalender" by time: what goes on from the day before after
+    // the whole days and before what starts that day.
+    if (!overview) return shown;
+    const at = (row: Row) => {
+      const range = ranges.get(row.id)!;
+      return range.timed ? Math.max(range.startMs, day.start) : 0;
+    };
+    return shown.sort((a, b) => at(a) - at(b));
+  };
   // The chosen day of a phone's month is the anchor (or the next day shown
   // when weekends are hidden).
   const shownDay = compact
