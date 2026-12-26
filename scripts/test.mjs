@@ -24,7 +24,7 @@ const args = process.argv.slice(2);
 // Node accepts both --option=value and --option value for these test options.
 const valueOptions = new Set([
   "--test-concurrency", "--test-name-pattern", "--test-skip-pattern", "--test-shard",
-  "--test-timeout", "--test-reporter", "--test-reporter-destination", "--test-isolation",
+  "--test-timeout", "--test-reporter", "--test-reporter-destination", "--test-isolation", "--experimental-test-isolation",
   "--test-coverage-include", "--test-coverage-exclude", "--test-coverage-branches",
   "--test-coverage-functions", "--test-coverage-lines",
 ]);
@@ -71,7 +71,7 @@ function run(loader, files) {
 
 // Sharding and shared test processes depend on how the runner groups
 // bundled and unbundled files. Keep those groups for both options.
-const grouped = flags.some((flag) => /^--test-(shard|isolation)(=|$)/.test(flag));
+const grouped = flags.some((flag) => /^--(test-shard|(?:experimental-)?test-isolation)(=|$)/.test(flag.replaceAll("_", "-")));
 if (tests.length < BUNDLE_FROM || (named.length && tests.length <= FOCUSED_LIMIT && !grouped)) process.exit(run(TSX, tests));
 
 let bundle;
