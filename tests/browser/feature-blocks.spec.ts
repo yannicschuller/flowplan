@@ -177,7 +177,7 @@ test("workspace: the owner switches a block off – the member can't create it, 
       await m.page.reload();
       await m.page.getByRole("button", { name: /Neue Seite/ }).first().click({ timeout: LOAD });
       const dialog = m.page.getByRole("dialog", { name: "Neue Seite", exact: true });
-      await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
+      await expect(dialog.getByRole("radio", { name: "Dokument", exact: true })).toBeVisible();
       await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toHaveCount(0);
       await dialog.getByRole("button", { name: "Abbrechen" }).click();
       // The server refuses it as well.
