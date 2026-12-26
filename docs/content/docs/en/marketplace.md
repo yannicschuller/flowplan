@@ -50,6 +50,22 @@ The permission is for new submissions only, for 90 days and only in this browser
 
 Submitting directly works from a Flowplan with an https address (http only on your own device or in a private network). If the marketplace doesn't accept it, Flowplan opens the submit page instead; in the apps you save the file.
 
+### Submitting from a GitHub repository
+
+If you maintain templates on GitHub, you don't have to upload every version by hand:
+
+::: steps
+
+1. Attach the `.flowplan-template` file to a release in your public repository.
+2. Sign in to the marketplace with your GitHub account, choose **Submit**, enter the repository as `name/repository` and choose **Fetch package**. The marketplace takes the file from the newest release; if there are several, you pick one.
+3. Check the details and submit.
+
+:::
+
+For a new version, create a new release and choose **Update from GitHub** on the template under **My submissions**. Every version is reviewed before it appears; the marketplace never submits anything by itself. The template's page names the repository and release as its **Source**.
+
+The repository has to belong to your own GitHub account, not to an organization. Pre-releases don't count.
+
 What is never included: a workflow's credentials, runs and webhook addresses, the address of your instance, names of people, pictures uploaded to a whiteboard (only pictures with an https address go along) and record cards. A workflow's references to pages and databases are matched by name on import or stay empty. For appearances with own typefaces: only publish typefaces whose licence allows passing them on.
 
 All templates also leave what concerns people here: mentions of people become the plain text “@Person”, so tasks in documents lose who they are assigned to (the due date stays), comments and their highlights are not included, and neither are the ids and e-mail addresses of members – not even in the text. Database templates also leave out who created or changed a record, values of person properties and page properties of the type person. People a workflow names (recipients, approvers) go along without their names and are chosen again on import or stay empty. Links to pages are kept. The dialog says how many details that is. {since=0.11.0}
