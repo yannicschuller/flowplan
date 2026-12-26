@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blankOfficeFile } from "../lib/office-blank";
+import { deck as filled } from "./helpers/office-deck";
 import { openPptx, readRels } from "../components/office/slides/import";
 import { writePptx } from "../components/office/slides/export";
 import { packOps, packPicture, packState, unpack, unpackState } from "../components/office/slides/codec";
@@ -345,4 +346,13 @@ test("undo takes back the own change and leaves the others'", async () => {
   store.commit([{ o: "el=", on, id: a.id, set: { y: 5 } }]);
   store.receive([{ o: "el=", on, id: a.id, set: { y: 900 } }], false);
   assert.equal(now(a.id)!.y, 5);
+});
+
+test("titles and lists of a file without own places stand where the layout puts them", async () => {
+  const { deck } = await openPptx(await filled([{ title: "Kitchen", text: "Our plan" }, { title: "Dates", body: ["Paint", "Tiles"] }, { title: "Costs", table: [["Item", "Amount"], ["Paint", "240"]] }]));
+  assert.equal(deck.slides.length, 3);
+  for (const slide of deck.slides) {
+    assert.equal(slide.els.length, 2);
+    for (const el of slide.els) assert.ok(el.w > 100 && el.h > 20, JSON.stringify(el).slice(0, 200));
+  }
 });

@@ -1247,28 +1247,17 @@ async function ownSheetScene(page: Page, ctx: SceneContext, title: string) {
     .waitFor({ state: "attached" });
 }
 async function ownSlidesScene(page: Page, ctx: SceneContext, title: string) {
-  const { pptx } = await import("../../tests/helpers/office-fixtures");
+  const { deck } = await import("../../tests/helpers/office-deck");
   const pageId = await ctx.fixture({ kind: "folder", title });
   const file = await officeUpload(
     ctx,
     pageId,
     "Kitchen.pptx",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    await pptx([
-      {
-        title: "The new kitchen",
-        body: ["Paint in January", "Tiles in February", "Worktop in March"],
-        notes: ["Ask about the budget"],
-      },
-      {
-        title: "Costs",
-        table: [
-          ["Item", "Amount"],
-          ["Paint", "240"],
-          ["Tiles", "1180"],
-        ],
-      },
-      { title: "Questions?" },
+    await deck([
+      { title: "The new kitchen", text: "Our plan for spring" },
+      { title: "What happens when", body: ["Paint in January", "Tiles in February", "Worktop in March"] },
+      { title: "Costs", table: [["Item", "Amount"], ["Paint", "240 €"], ["Tiles", "1,180 €"], ["Worktop", "860 €"]] },
     ]),
   );
   await ctx.open(`#office/${file.id}`);
@@ -1276,6 +1265,7 @@ async function ownSlidesScene(page: Page, ctx: SceneContext, title: string) {
     .locator(".office-screen[data-shown] .os-slide-button")
     .first()
     .waitFor();
+  await page.locator(".os-room").getByText("The new kitchen").first().waitFor();
 }
 const ownDocument = [
   ...ownOffice,
@@ -1340,6 +1330,8 @@ const officeScenes: Scene[] = [
   {
     id: "office-own-sheet",
     group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
     title: "Flowplan's own spreadsheet editor",
     covers: ownSheet,
     steps: async (page, ctx) =>
@@ -1348,6 +1340,8 @@ const officeScenes: Scene[] = [
   {
     id: "office-own-sheet-functions",
     group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
     title: "Flowplan's own spreadsheet editor: functions",
     covers: ownSheet,
     steps: async (page, ctx) => {
