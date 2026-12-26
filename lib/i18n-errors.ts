@@ -80,6 +80,8 @@ const exact: Record<string, string> = {
   "Das Manifest ist größer als 64 KB.": "The manifest is larger than 64 KB.",
   "Flowlets brauchen ein Manifest mit „manifestVersion“: 2.": "Flowlets need a manifest with “manifestVersion”: 2.",
   "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“.": "Owners and groups with the permission “Create Flowlets” may create Flowlets.",
+  "Begriff nicht gefunden.": "Term not found.",
+  "Begriffe lassen sich nur nach einer Auswahl-Eigenschaft färben.": "Terms can only be coloured by a select property.",
   "Flowlet nicht gefunden.": "Flowlet not found.",
   "Kachel nicht gefunden.": "Tile not found.",
   "Zu viele Personen haben dieses Flowlet offen.": "Too many people have this Flowlet open.",

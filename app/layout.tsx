@@ -14,6 +14,7 @@ import "./issue-links.css";
 import "./page-properties.css";
 import "./record-sections.css";
 import "./option-colors.css";
+import "./vocabulary.css";
 import "./timeline.css";
 import "./collections.css";
 import "./library.css";

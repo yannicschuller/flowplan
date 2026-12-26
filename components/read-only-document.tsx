@@ -17,6 +17,7 @@ import { finishDocumentHtml, wrapTables } from "@/lib/document-html";
 import { mountPluginBlock } from "./plugin-block";
 import { mountWorkflowButton } from "./workflow-button";
 import { decorateLinkIcons, setLinkTargetPages } from "./page-link-icons-store";
+import { markVocabulary } from "./vocabulary-store";
 import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
 import { decorateExpandImages } from "@/lib/expand-items";
@@ -66,6 +67,8 @@ export function ReadOnlyDocument({
     const undecorate = decorateLinkIcons(root);
     // Issue links (#654): their state once the app knows it (never on share links).
     const undecorateIssues = shareToken ? () => {} : decorateIssueStates(root, (state) => issueStateLabel(state, t));
+    // Vocabulary terms (#1799): in the app only, never on share links.
+    const unmarkVocabulary = shareToken ? () => {} : markVocabulary(root, rowId);
     const diagrams = Array.from(
       root.querySelectorAll<HTMLElement>("[data-mermaid]"),
     ).map((element) => mountDiagram(element, element.dataset.mermaid || ""));
@@ -290,6 +293,7 @@ export function ReadOnlyDocument({
       undecorateImages();
       unmountConsent();
       unmountNextcloud();
+      unmarkVocabulary();
       undecorateIssues();
       pluginHandles.forEach((handle) => handle.destroy());
       workflowHandles.forEach((handle) => handle.destroy());

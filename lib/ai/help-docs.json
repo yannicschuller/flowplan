@@ -10856,7 +10856,8 @@
    "heading": "Erwähnungen in Farbe",
    "anchor": "erwaehnungen-in-farbe",
    "paragraphs": [
-    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
+    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht.",
+    "Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: Vokabular. {since=0.17.0}"
    ]
   },
   {
@@ -20927,6 +20928,95 @@
     "– In einer Datensatzvorlage bleibt Dieser Eintrag ein Verweis auf den jeweiligen Eintrag: Jedes Projekt, das du aus der Vorlage anlegst, zeigt seine eigenen Aufgaben.",
     "– Beim Einfügen mit /db legt Nur Einträge zeigen, die mit diesem Eintrag verknüpft sind den Filter in einem Schritt an, mit der ersten Relation der gewählten Datenbank zu diesem Eintrag.",
     "– Du siehst nur Einträge, die du auch in der Quelle sehen darfst. Auf einer normalen Seite steht Dieser Eintrag für keinen Eintrag; ein Hinweis in der Einbettung sagt das."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "Ein Vokabular sammelt die Begriffe deines Teams und erklärt sie dort, wo sie stehen: Flowplan markiert sie in Dokumenten, Einträgen und Whiteboards und zeigt beim Überfahren die Erklärung."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Vokabular anlegen",
+   "anchor": "vokabular-anlegen",
+   "paragraphs": [
+    "Jede Datenbank kann ein Vokabular sein. Öffne in der Datenbank das Menü ⋯ → Vokabular und schalte Diese Datenbank ist ein Vokabular ein (Bearbeitungsrecht nötig). Jeder Eintrag ist dann ein Begriff:",
+    "– Titel: der Begriff.",
+    "– Aliasse: Synonyme, Abkürzungen und gebeugte Formen, etwa „Verträge“ zu „Vertrag“. Sie werden genauso markiert.",
+    "– Inhalt des Eintrags: die Erklärung, mit Formatierung, Links und Bildern. Ist er leer, erscheint die erste ausgefüllte Text-Eigenschaft.",
+    "Schneller geht es mit der Vorlage Glossar aus dem Marktplatz: Sie bringt Definition, Bereich und Aliasse mit und ist schon ein Vokabular. Ein Arbeitsbereich kann mehrere Vokabulare haben."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Aussehen der Markierung",
+   "anchor": "aussehen-der-markierung",
+   "paragraphs": [
+    "Im selben Dialog wählst du für jedes Vokabular:",
+    "– Markierung: gepunktete, gestrichelte, durchgezogene oder gewellte Linie oder ein farbiger Hintergrund. Voreingestellt ist eine dünne gepunktete Linie.",
+    "– Farbe: eine der Optionsfarben oder keine.",
+    "– Farbe je Begriff nach: eine Auswahl-Eigenschaft, etwa Bereich. Jeder Begriff nimmt dann die Farbe seiner Option; Begriffe ohne Wert behalten die Farbe des Vokabulars."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Erklärung ansehen",
+   "anchor": "erklaerung-ansehen",
+   "paragraphs": [
+    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken. Eintrag öffnen führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Begriff aus einem Text aufnehmen",
+   "anchor": "begriff-aus-einem-text-aufnehmen",
+   "paragraphs": [
+    "Markiere im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü Zum Vokabular hinzufügen. Du kannst die Erklärung gleich dazuschreiben oder mit Hinzufügen und öffnen im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag Im Vokabular öffnen. Du siehst ihn nur, wenn du in mindestens einem Vokabular Einträge anlegen darfst.",
+    "Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Hat das Vokabular keine, schreibst du sie im Eintrag."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Was markiert wird",
+   "anchor": "was-markiert-wird",
+   "paragraphs": [
+    "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
+    "– Der längste Begriff gewinnt: „Definition of Done“ geht vor „Definition“.",
+    "– Nicht markiert wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.",
+    "– Whiteboards: Haftnotizen, Textfelder und der Text von Formen.",
+    "Die Markierung ist nur Anzeige. Sie steht nie im Dokument oder im Whiteboard und fehlt deshalb im Verlauf, in Exporten, beim Drucken und auf veröffentlichten Seiten und Freigabelinks. In verschlüsselten Bereichen gibt es weder Vokabulare noch Markierungen."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Wer die Begriffe sieht",
+   "anchor": "wer-die-begriffe-sieht",
+   "paragraphs": [
+    "Alle, die die Datenbank lesen dürfen. Eingeschränkte Einträge und Eigenschaften gelten auch hier: Wer einen Begriff nicht lesen darf, sieht weder die Markierung noch den Namen. Gäste sehen nur Vokabulare, die mit ihnen geteilt sind.",
+    "Stören dich die Markierungen, schalte sie für dich ab: Einstellungen → Darstellung & Sprache → Vokabular markieren. Für andere ändert sich nichts."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Grenzen",
+   "anchor": "grenzen",
+   "paragraphs": [
+    "– 5.000 Begriffe je Arbeitsbereich, über alle Vokabulare.",
+    "– Begriffe und Aliasse von 2 bis 100 Zeichen.",
+    "– 5.000 Markierungen je Dokument.",
+    "– Die Karte zeigt die ersten 20 Blöcke der Erklärung; mehr steht im Eintrag.",
+    "Neue und geänderte Begriffe erscheinen in offenen Dokumenten nach einem Moment, ohne neu zu laden."
    ]
   },
   {
@@ -33222,7 +33312,8 @@
    "heading": "Coloured mentions",
    "anchor": "coloured-mentions",
    "paragraphs": [
-    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain."
+    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain.",
+    "Terms that explain themselves without a link: Vocabulary. {since=0.17.0}"
    ]
   },
   {
@@ -43293,6 +43384,95 @@
     "– In a record template, This record stays a reference to each record: every project you create from the template shows its own tasks.",
     "– When you insert the view with /db, Only show records related to this record sets up the filter in one step, using the first relation of the chosen database to this record.",
     "– You only see records you may see in the source. On a normal page, This record stands for no record; a note in the embed says so."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "A vocabulary collects your team's terms and explains them where they stand: Flowplan marks them in documents, records and whiteboards and shows the explanation on hover."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Create a vocabulary",
+   "anchor": "create-a-vocabulary",
+   "paragraphs": [
+    "Any database can be a vocabulary. In the database, open ⋯ → Vocabulary and switch on This database is a vocabulary (editing rights needed). Every record is then a term:",
+    "– Title: the term.",
+    "– Aliases: synonyms, abbreviations and inflected forms, such as “contracts” for “contract”. They are marked in the same way.",
+    "– The record's content: the explanation, with formatting, links and pictures. If it is empty, the first text property with something in it is shown.",
+    "The Glossary template from the marketplace is quicker: it brings a definition, an area and aliases and already is a vocabulary. A workspace can have several vocabularies."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Look of the marks",
+   "anchor": "look-of-the-marks",
+   "paragraphs": [
+    "In the same dialog you choose for each vocabulary:",
+    "– Mark: a dotted, dashed, solid or wavy line, or a coloured background. The default is a thin dotted line.",
+    "– Colour: one of the option colours, or none.",
+    "– Colour of each term by: a select property, such as Area. Each term then takes the colour of its option; terms without a value keep the vocabulary's colour."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "See an explanation",
+   "anchor": "see-an-explanation",
+   "paragraphs": [
+    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it. Open record takes you to the term. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Add a term from a text",
+   "anchor": "add-a-term-from-a-text",
+   "paragraphs": [
+    "Select a word or a short phrase in the document and choose Add to vocabulary in the text menu. You can write the explanation right there, or continue in the record with Add and open. With several vocabularies you pick one. If the term already exists, the entry reads Open in vocabulary. You only see it when you may add records to at least one vocabulary.",
+    "The explanation goes into the first text property that everyone may read. If the vocabulary has none, you write it in the record."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "What is marked",
+   "anchor": "what-is-marked",
+   "paragraphs": [
+    "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
+    "– The longest term wins: “Definition of Done” comes before “Definition”.",
+    "– Not marked are links, code, formulas and mentions, the term's own record, and presentations.",
+    "– Whiteboards: sticky notes, text elements and the text of shapes.",
+    "The marks are display only. They are never part of the document or the whiteboard, so they are missing from the history, from exports, in print and on published pages and share links. Encrypted spaces have neither vocabularies nor marks."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Who sees the terms",
+   "anchor": "who-sees-the-terms",
+   "paragraphs": [
+    "Everyone who may read the database. Restricted records and properties count here too: anyone who may not read a term sees neither the mark nor the name. Guests only see vocabularies shared with them.",
+    "If the marks distract you, switch them off for yourself: Settings → Appearance & language → Mark vocabulary. Nothing changes for others."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Limits",
+   "anchor": "limits",
+   "paragraphs": [
+    "– 5,000 terms per workspace, over all vocabularies.",
+    "– Terms and aliases of 2 to 100 characters.",
+    "– 5,000 marks per document.",
+    "– The card shows the first 20 blocks of the explanation; the record has the rest.",
+    "New and changed terms appear in open documents after a moment, without reloading."
    ]
   },
   {

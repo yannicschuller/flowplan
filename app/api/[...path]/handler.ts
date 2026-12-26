@@ -12,6 +12,7 @@ import { matchingRecords } from "@/lib/relation-matching";
 import { bootstrapResponse } from "@/lib/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/lib/kept-answers";
 import { linkTargets } from "@/lib/link-targets";
+import { vocabularyExplanation, workspaceVocabulary } from "@/lib/vocabulary-server";
 import { pageExcerpts } from "@/lib/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { notePresence } from "@/lib/page-presence";
@@ -1100,6 +1101,22 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { targets: await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean)) },
         { headers: { "Cache-Control": "no-store" } },
       );
+    // The terms marked in the workspace's texts (#1799, lib/vocabulary.ts),
+    // with an ETag: 304 right away while nothing they were read from
+    // changed; and what one term means.
+    if (path[0] === "vocabulary" && !path[1]) {
+      const wid = z.uuid().parse(url.searchParams.get("workspace"));
+      const key = `vocabulary\n${wid}\n${JSON.stringify(user)}`;
+      const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
+      if (unchanged) return unchanged;
+      const tracked = await trackedAnswer(async () => {
+        await requireMember(user, wid);
+        return await workspaceVocabulary(user, wid);
+      });
+      return keepAnswer(key, tracked, jsonWithTag(req, tracked.value));
+    }
+    if (path[0] === "vocabulary" && path[1] && path[2] && !path[3])
+      return NextResponse.json(await vocabularyExplanation(user, z.uuid().parse(path[1]), z.uuid().parse(path[2])), { headers: { "Cache-Control": "no-store" } });
     // The start of the text of documents in the document list (#1010):
     // pages one may read, outside encrypted spaces and locks.
     if (path[0] === "page-excerpts" && !path[1])

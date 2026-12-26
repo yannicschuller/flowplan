@@ -43,6 +43,7 @@ import { setTextMenuPrefLocal, textMenuPref, useTextMenuPref } from "@/lib/text-
 import type { PageIconPref } from "@/lib/page-icon-pref";
 import { pageIconPref, setPageIconPrefLocal, usePageIconPref } from "@/lib/page-icon-pref-client";
 import { externalLinkIcon, setExternalLinkIconLocal, useExternalLinkIcon } from "@/lib/external-link-icon-pref-client";
+import { setVocabularyMarksLocal, useVocabularyMarks } from "../../vocabulary-store";
 import type { QuoteShortcutPref } from "@/lib/quote-shortcut-pref";
 import { quoteShortcut, setQuoteShortcutLocal, useQuoteShortcut } from "@/lib/quote-shortcut-pref-client";
 import { embedConsentState, setEmbedConsent, useEmbedConsent } from "@/lib/embed-consent";
@@ -147,6 +148,20 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.externalLinkIcon", externalLinkIcon: on });
       } catch (e) {
         setExternalLinkIconLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Vokabular markieren" (#1799, lib/vocabulary.ts).
+  const vocabularyMarks = useVocabularyMarks();
+  const [vocabularyStatus, runVocabulary] = useSaveState();
+  const chooseVocabulary = (on: boolean) => {
+    setVocabularyMarksLocal(on);
+    void runVocabulary(async () => {
+      try {
+        await mutate({ action: "profile.vocabularyMarks", vocabularyMarks: on });
+      } catch (e) {
+        setVocabularyMarksLocal(!on);
         throw e;
       }
     });
@@ -963,6 +978,17 @@ export default function AppearanceSection() {
               >
                 <SaveState status={linkIconStatus} />
                 <Switch checked={linkIcon} label={t("Symbol bei externen Links", "Icon on external links")} onChange={chooseLinkIcon} />
+              </SettingRow>
+              <SettingRow
+                anchor="vocabulary-marks"
+                label={t("Vokabular markieren", "Mark vocabulary")}
+                description={t(
+                  "Begriffe aus den Vokabularen deines Arbeitsbereichs sind in Seiten, Einträgen und Whiteboards markiert und zeigen beim Überfahren oder Antippen ihre Erklärung. Aus: Du siehst keine Markierungen, andere schon. Gilt auf allen Geräten.",
+                  "Terms from your workspace's vocabularies are marked in pages, records and whiteboards and show their explanation when you hover or tap them. Off: you see no marks, others still do. Applies on all devices.",
+                )}
+              >
+                <SaveState status={vocabularyStatus} />
+                <Switch checked={vocabularyMarks} label={t("Vokabular markieren", "Mark vocabulary")} onChange={chooseVocabulary} />
               </SettingRow>
               {embedConsent.google && (
                 <SettingRow

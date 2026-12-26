@@ -507,6 +507,10 @@ export type Bootstrap = {
   pageIcon?: import("./page-icon-pref").PageIconPref;
   // "Symbol bei externen Links" (#217, lib/external-link-icon-pref.ts).
   externalLinkIcon?: boolean;
+  // Vocabularies (#1799, lib/vocabulary.ts): there is one to read, and the
+  // person's "Vokabular markieren".
+  vocabulary?: boolean;
+  vocabularyMarks?: boolean;
   // The panels below pages and records (#1015, lib/discovery-panels.ts).
   discoveryPanels?: import("./discovery-panels").DiscoveryPanelsBoot;
   // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, lib/discovery-folds.ts).

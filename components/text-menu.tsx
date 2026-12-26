@@ -58,6 +58,7 @@ import {
   Note,
   Sparkle,
   TextAa,
+  BookBookmark,
   BookOpen,
   CaretDown,
   CaretRight,
@@ -103,6 +104,7 @@ import { confirmDanger } from "./confirm-dialog";
 import { mathActionResult } from "@/lib/math-action";
 import type { MathAction } from "@/lib/math-solve";
 import { showToast } from "./toast";
+import { ADD_TERM_EVENT, knownTerm, termToAdd } from "./vocabulary-store";
 import { safeCollisionPadding, safeInsets } from "./safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/lib/text-menu-placement";
 import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type ClipboardCommand } from "@/lib/text-menu-clipboard";
@@ -597,6 +599,7 @@ export function TextMenu({
   }, [place, editor]);
   if (!editor || !place) return null;
   const { from, to, empty } = editor.state.selection;
+  const newTerm = empty ? null : termToAdd(editor.state.doc.textBetween(from, Math.min(to, from + 400), "\n"));
   const block = reactionBlockAt(editor.state.doc, from);
   const blockNode = block !== null ? editor.state.doc.nodeAt(block) : null;
   const mine = new Set(
@@ -1260,6 +1263,12 @@ export function TextMenu({
             onClick={run(() => editor.commands.openFootnote())}
           >
             <Note size={15} /> {t("Fußnote", "Footnote")}
+          </button>
+        )}
+        {/* The selected words as a vocabulary's term (#1799). */}
+        {editable && !empty && newTerm && (
+          <button type="button" role="menuitem" onClick={run(() => window.dispatchEvent(new CustomEvent(ADD_TERM_EVENT, { detail: { text: newTerm } })))}>
+            <BookBookmark size={15} /> {knownTerm(newTerm) ? t("Im Vokabular öffnen", "Open in vocabulary") : t("Zum Vokabular hinzufügen", "Add to vocabulary")}
           </button>
         )}
         {!empty && !clipboardRow && (

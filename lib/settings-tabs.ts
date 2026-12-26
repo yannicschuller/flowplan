@@ -88,6 +88,7 @@ export const SECTION_TABS = {
           "text-size",
           "page-icon",
           "external-link-icon",
+          "vocabulary-marks",
           "google-embeds",
           "nextcloud-embeds",
           "discovery",

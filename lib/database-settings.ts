@@ -8,6 +8,7 @@ import { requirePage } from "./permissions";
 import { validZone } from "./date-values";
 import { validateCellPatch } from "./database-operations";
 import { mentionColorField } from "./mention-colors";
+import { vocabularyColorField } from "./vocabulary";
 import type { Field, Identity, Page } from "./types";
 
 const TOKENS = new Set(["@today", "@now", "@actor", "@creator", "@clear"]);
@@ -51,6 +52,11 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
   if (next.mentionColor && !mentionColorField(fields, next)) {
     if ("mentionColor" in patch) throw new HttpError(400, "Erwähnungen lassen sich nur nach einer Auswahl-Eigenschaft färben.");
     delete next.mentionColor;
+  }
+  // A vocabulary's terms coloured by (#1799): the same rule.
+  if (next.vocabulary?.colorField && !vocabularyColorField(fields, next.vocabulary)) {
+    if ("vocabulary" in patch) throw new HttpError(400, "Begriffe lassen sich nur nach einer Auswahl-Eigenschaft färben.");
+    delete next.vocabulary.colorField;
   }
   // SLA tracking (#1264, lib/sla.ts): the properties it names are selects
   // of this database, the time zone is known; `since` is the server's – the

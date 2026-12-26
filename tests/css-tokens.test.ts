@@ -104,6 +104,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/whiteboard/board-export.ts", ["--wb-cell-fill", "--wb-cell-fill-text"], "a table cell's fill on a board"],
   ["components/whiteboard/render.tsx", ["--wb-cell-head", "--wb-cell-head-text", "--wb-cell-line", "--wb-cell-text"], "a board table's colours"],
   ["components/whiteboard/title-card.tsx", ["--wb-board-top", "--wb-head-h"], "where a whiteboard page's title card sits and the room it takes (#994)"],
+  ["components/vocabulary-host.tsx", ["--vocabulary-left", "--vocabulary-max", "--vocabulary-top"], "where a vocabulary term's card goes and how tall it may be (#1799)"],
 ];
 // Set by Radix on its menu content (@radix-ui/react-dropdown-menu).
 const LIBRARY_PREFIXES = ["--radix-"];

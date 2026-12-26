@@ -167,6 +167,7 @@ import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
 import { useSidebarFolds } from "./sidebar-folds-state";
 import { setLinkTargetPages } from "./page-link-icons-store";
+import { configureVocabulary } from "./vocabulary-store";
 import { setMentionTags } from "./tag-mention-store";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { indexById, structuralPath } from "@/lib/page-path";
@@ -490,6 +491,7 @@ import { OtherDeviceCall } from "./calls/other-device-call";
 import { isUndoSink } from "@/lib/system-undo";
 // The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
 // its own: loaded only when a theme other than Flowplan's is active.
+const VocabularyHost = dynamic(() => import("./vocabulary-host").then((m) => m.VocabularyHost), { ssr: false });
 const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
 // Shown while the parts load, in the shape of the part (#1354): the
 // editor's toolbar and text below the page's head, the board's canvas.
@@ -1129,6 +1131,10 @@ export default function WorkspaceApp({
   // puts a class on <html> that hides the arrow everywhere in the app;
   // gone again when the app is left (published pages keep the arrow).
   useEffect(() => setExternalLinkIconLocal(boot.externalLinkIcon), [boot.externalLinkIcon]);
+  // Vocabulary terms marked in texts (#1799, components/vocabulary-store.ts):
+  // nothing is loaded where there is no vocabulary to read.
+  const vocabularyOf = boot.vocabulary ? boot.workspace.id : null;
+  useEffect(() => configureVocabulary({ workspaceId: vocabularyOf, marks: boot.vocabularyMarks !== false }), [vocabularyOf, boot.vocabularyMarks]);
   // The panels below pages and records (#1015, lib/discovery-panels.ts):
   // from the first bootstrap before anything renders – a panel turned off
   // is never loaded – later ones in the effect.
@@ -10501,6 +10507,7 @@ export default function WorkspaceApp({
         )}
       </Modal>
       <LinkPreview members={boot.members} />
+      {boot.vocabulary && <VocabularyHost />}
       {versionChanges && data && (
         <VersionChanges
           pageId={data.page.id}

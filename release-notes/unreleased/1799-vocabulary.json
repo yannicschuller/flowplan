@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Vokabular: Eine Datenbank wird per Schalter zum Glossar. Ihre Begriffe und Aliasse sind in Dokumenten, Einträgen und Whiteboards markiert und zeigen beim Überfahren oder Antippen die Erklärung. Neue Begriffe nimmst du aus der Auswahl auf; Aussehen wählbar, für dich abschaltbar",
+  "en": "Vocabulary: a switch turns a database into a glossary. Its terms and aliases are marked in documents, records and whiteboards and show their explanation on hover or tap. Add new terms from a selection, choose how the marks look, or switch them off for yourself",
+  "fr": "Vocabulaire : un réglage transforme une base de données en glossaire. Ses termes et alias sont marqués dans les documents, enregistrements et tableaux blancs ; leur explication s’affiche au survol ou au toucher. Ajoutez des termes depuis une sélection ; apparence au choix, désactivable",
+  "zh": "词汇表：打开一个开关，即可将数据库变为术语表。其中的术语和别名会在文档、记录和白板中标出，悬停或点按即可查看解释。可从选中的文字添加新术语，标记样式可选，也可仅为自己关闭",
+  "issues": [
+    1799
+  ]
+}
