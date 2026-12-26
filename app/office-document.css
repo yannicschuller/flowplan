@@ -230,6 +230,10 @@
 .office-doc-view .superdoc__layers {
   margin: 0 auto;
 }
+/* The library's own buttons and window for comments: document/review.tsx. */
+.office-doc-view :is(.superdoc__tools, .superdoc__compact-comment-popover) {
+  display: none;
+}
 /* Behind the shown one until it is ready. */
 .office-doc-view:not([data-shown]) {
   position: absolute;
@@ -413,6 +417,7 @@
 }
 .office-doc-change {
   display: flex;
+  justify-content: flex-start;
   gap: var(--space-2);
   padding: 0;
   color: var(--secondary);

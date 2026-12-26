@@ -8,7 +8,7 @@ import type { CommentsSlice, SelectionCapture, TrackChangesSlice } from "superdo
 import { useLocale, useT } from "../../i18n";
 import { Avatar } from "../../ui";
 import { Button, IconButton } from "../../ui-kit";
-import type { DocView } from "./view";
+import { isComment, type DocView } from "./view";
 
 export type NewComment = { capture: SelectionCapture; text: string };
 type Comment = CommentsSlice["items"][number];
@@ -31,7 +31,7 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
     return () => stops.forEach((stop) => stop());
   }, [view]);
   const { threads, done } = useMemo(() => {
-    const own = comments.filter((c) => !c.trackedChange);
+    const own = comments.filter(isComment);
     const roots = own.filter((c) => !c.parentCommentId || !own.some((p) => p.id === c.parentCommentId || p.importedId === c.parentCommentId));
     const all = roots.map((root) => ({ root, replies: own.filter((c) => c !== root && c.parentCommentId && (c.parentCommentId === root.id || c.parentCommentId === root.importedId)).sort((a, b) => (a.createdTime ?? 0) - (b.createdTime ?? 0)) }));
     return { threads: all.filter((thread) => thread.root.status !== "resolved"), done: all.filter((thread) => thread.root.status === "resolved") };
@@ -40,13 +40,16 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
     const date = time ? new Date(time) : null;
     return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(locale, { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) : "";
   };
+  // Two people of one name get a code behind it in the file.
   const by = (name: string | undefined, time: number | string | undefined) => (
     <span className="office-doc-by">
       <Avatar name={name || "?"} small />
-      <b>{name || t("Unbekannt", "Unknown")}</b>
+      <b>{name?.replace(/ \[sd-[\da-f-]+\]$/, "") || t("Unbekannt", "Unknown")}</b>
       <time>{when(time)}</time>
     </span>
   );
+  // A space alone would look like nothing.
+  const said = (text: string) => (text.trim() ? text : t("Leerzeichen", "a space"));
   const show = (id: string, kind: "comments" | "trackChanges") => void Promise.resolve(view.ui[kind].scrollTo(id)).catch(() => {});
   const thread = ({ root, replies }: (typeof threads)[number]) => (
     <li key={root.id} className="office-doc-note" data-active={active.includes(root.id) || undefined}>
@@ -58,20 +61,20 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
           {by(c.creatorName, c.createdTime)}
           <p>{c.text}</p>
           {!readOnly && c.creatorName === me.name && !c.imported && (
-            <IconButton size="sm" className="office-doc-comment-remove" icon={<Trash />} label={t("Kommentar löschen", "Delete comment")} onClick={() => run((v) => v.ui.comments.delete(c.id), false)} />
+            <IconButton size="sm" className="office-doc-comment-remove" icon={<Trash />} label={t("Kommentar löschen", "Delete comment")} onClick={() => run((v) => v.removeComment(c.id), false)} />
           )}
         </div>
       ))}
       {!readOnly && (
         <div className="office-doc-note-tools">
           {root.status === "resolved" ? (
-            <Button size="sm" variant="ghost" icon={<ArrowUUpLeft />} onClick={() => run((v) => v.ui.comments.reopen(root.id), false)}>
+            <Button size="sm" variant="ghost" icon={<ArrowUUpLeft />} onClick={() => run((v) => v.settleComment(root.id, false), false)}>
               {t("Wieder öffnen", "Reopen")}
             </Button>
           ) : (
             <>
               <Reply send={(text) => run((v) => v.ui.comments.reply(root.id, { text }), false)} />
-              <Button size="sm" variant="ghost" icon={<CheckCircle />} onClick={() => run((v) => v.ui.comments.resolve(root.id), false)}>
+              <Button size="sm" variant="ghost" icon={<CheckCircle />} onClick={() => run((v) => v.settleComment(root.id, true), false)}>
                 {t("Erledigt", "Resolve")}
               </Button>
             </>
@@ -136,8 +139,8 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
                     <PencilLine aria-hidden />
                     <span>
                       {kind(change)}
-                      {change.deletedText && change.type !== "insert" && <del>{change.deletedText}</del>}
-                      {(change.insertedText || (!change.deletedText && change.excerpt)) && <ins>{change.insertedText || change.excerpt}</ins>}
+                      {change.deletedText && change.type !== "insert" && <del>{said(change.deletedText)}</del>}
+                      {(change.insertedText || (!change.deletedText && change.excerpt)) && <ins>{said(change.insertedText || change.excerpt || "")}</ins>}
                     </span>
                   </button>
                   {!readOnly && (

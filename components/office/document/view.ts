@@ -2,7 +2,7 @@
 // Of the library only the pages are used; its toolbar, comment column, link
 // window and menus stay off, Flowplan's own drive it through `ui` and the
 // editor's commands.
-import type { Doc } from "yjs";
+import { Map as YMap, type Doc } from "yjs";
 import type { SuperDoc } from "superdoc";
 import type { SuperDocUI } from "superdoc/ui";
 import type { OfficeAwareness } from "./awareness";
@@ -10,6 +10,7 @@ import type { OfficeAwareness } from "./awareness";
 export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export type SearchState = { matches: unknown[]; activeMatchIndex: number };
 type LinkedStyle = { id: string; type: string; definition?: { attrs?: { name?: string } } };
+type CommentRow = { commentId?: string; importedId?: string; parentCommentId?: string; trackedChange?: boolean; resolvedTime?: unknown; [field: string]: unknown };
 // What is used of the editor behind it (its types are looser than this).
 type Step = { toJSON: () => unknown; constructor: { fromJSON: (schema: unknown, json: unknown) => unknown } };
 type Transaction = { docChanged: boolean; steps: Step[]; step: (step: unknown) => Transaction; setMeta: (key: string, value: unknown) => Transaction };
@@ -28,15 +29,25 @@ export type DocCore = {
     setLinkedStyle: (style: LinkedStyle) => boolean;
     setTextSelection: (at: { from: number; to: number }) => boolean;
   } & Record<string, (...args: never[]) => unknown>;
-  converter?: { linkedStyles?: LinkedStyle[] };
+  converter?: { linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> } };
   state: { tr: Transaction; doc: { textBetween: (from: number, to: number, block?: string) => string }; selection: { from: number; to: number; empty: boolean } };
   schema: unknown;
   view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void; state: DocCore["state"] };
   doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } };
   on: (event: string, listener: (payload: never) => void) => void;
+  emit: (event: string, payload: object) => void;
   off: (event: string, listener: (payload: never) => void) => void;
 };
-export type DocView = { superdoc: SuperDoc; ui: SuperDocUI; core: () => DocCore; element: HTMLElement; destroy: () => void };
+export type DocView = {
+  superdoc: SuperDoc;
+  ui: SuperDocUI;
+  core: () => DocCore;
+  element: HTMLElement;
+  // A comment is resolved (or open again), or gone together with its answers.
+  settleComment: (id: string, resolved: boolean) => void;
+  removeComment: (id: string) => void;
+  destroy: () => void;
+};
 
 type ViewOptions = {
   host: HTMLElement;
@@ -74,7 +85,10 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
       uiDisplayFallbackFont: "var(--font-ui)",
       zoom: { mode: "fit-width", fitWidth: { min: 25, max: 100, padding: phone ? 16 : 48 } },
       modules: {
-        comments: false,
+        // Off they would not reach the others. Its own column and window
+        // for them are out of sight (office-document.css), review.tsx shows
+        // them.
+        comments: { displayMode: "inline" },
         contextMenu: false,
         whiteboard: false,
         links: { popoverResolver: () => ({ type: "none" }) },
@@ -92,15 +106,42 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
   const core = () => superdoc.activeEditor as unknown as DocCore;
   const ui = createSuperDocUI({ superdoc: superdoc as never });
   core().view.dom.setAttribute("aria-label", label);
+  const unfollow = room && followComments(room.doc, core);
+  // The library tells the others (and its own export) of new comments only.
+  const change = (id: string, how: ((row: CommentRow) => CommentRow) | null) => {
+    if (!room) return;
+    const shared = room.doc.getArray<YMap<unknown>>("comments");
+    room.doc.transact(() => {
+      const rows = shared.toJSON() as CommentRow[];
+      const root = rows.find((row) => row.commentId === id || row.importedId === id);
+      const names = [id, root?.commentId, root?.importedId];
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const own = rows[i] === root;
+        if (!own && (how || !rows[i].parentCommentId || !names.includes(rows[i].parentCommentId))) continue;
+        shared.delete(i, 1);
+        if (how) shared.insert(i, [new YMap(Object.entries(how(rows[i])))]);
+      }
+    });
+  };
   let over = false;
   return {
     superdoc,
     ui,
     core,
     element,
+    settleComment(id, resolved) {
+      if (resolved) ui.comments.resolve(id);
+      else ui.comments.reopen(id);
+      change(id, (row) => ({ ...row, resolvedTime: resolved ? Date.now() : null, resolvedByName: resolved ? me.name : null }));
+    },
+    removeComment(id) {
+      ui.comments.delete(id);
+      change(id, null);
+    },
     destroy() {
       if (over) return;
       over = true;
+      unfollow?.();
       ui.destroy();
       superdoc.destroy();
       element.remove();
@@ -110,8 +151,46 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
 // The library asks its "provider" only whether the document is there.
 const provider = (awareness: OfficeAwareness) => ({ awareness, synced: true, isSynced: true, on() {}, off() {}, connect() {}, disconnect() {}, destroy() {} });
 
+// Comments go to the others through the shared document, but the list the
+// library answers with (`ui.comments`) knows only this window's and the
+// file's. It is brought up to date here with every change.
+function followComments(doc: Doc, core: () => DocCore) {
+  const shared = doc.getArray<{ toJSON: () => CommentRow }>("comments");
+  const take = () => {
+    const converter = core().converter;
+    if (!converter) return;
+    const list = (converter.comments ??= []);
+    const rows = (shared.toJSON() as CommentRow[]).filter((row) => row.commentId && (!row.trackedChange || row.parentCommentId));
+    const same = (a: CommentRow, b: CommentRow) => a.commentId === b.commentId || (!!a.importedId && a.importedId === b.importedId);
+    for (let i = list.length - 1; i >= 0; i--) if ((!list[i].trackedChange || list[i].parentCommentId) && !rows.some((row) => same(row, list[i]))) list.splice(i, 1);
+    for (const row of rows) {
+      const known = list.find((entry) => same(row, entry));
+      const given = Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null && value !== undefined));
+      const entry = { ...given, commentId: row.commentId, isDone: !!row.resolvedTime, resolvedTime: row.resolvedTime ?? null };
+      if (known) Object.assign(known, entry);
+      else list.push(entry);
+    }
+    core().emit("commentsUpdate", {});
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(take, 50);
+  };
+  // Nothing there yet: the file's own are the ones that count.
+  if (shared.length) later();
+  shared.observeDeep(later);
+  return () => {
+    clearTimeout(timer);
+    shared.unobserveDeep(later);
+  };
+}
+
 // The document as docx.
-export async function exportDocx({ superdoc }: DocView): Promise<Blob> {
+export async function exportDocx({ superdoc, core }: DocView): Promise<Blob> {
+  // A name that is already in the file (one's own from yesterday) would get a
+  // number behind it.
+  core().converter?.commentAuthorSource?.names?.clear();
   const made = (await superdoc.export({ exportType: ["docx"], triggerDownload: false })) as Blob | undefined;
   if (!made?.size) throw new Error("export");
   return made.type === DOCX ? made : new Blob([made], { type: DOCX });
@@ -141,3 +220,7 @@ export function replay(view: DocView, steps: Recorded) {
 // Whether something happens in the text: the library shows the pages in the
 // view, but what is typed goes to a hidden editor at the end of the body.
 export const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest('.office-doc-view, [class*="presentation-editor__hidden"]');
+
+// What Flowplan lists as comments: the library also keeps one for every
+// tracked change.
+export const isComment = (comment: { trackedChange?: boolean; parentCommentId?: string }) => !comment.trackedChange || !!comment.parentCommentId;

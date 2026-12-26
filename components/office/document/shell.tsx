@@ -8,7 +8,7 @@ import { useT } from "../../i18n";
 import { useMedia } from "../../use-media";
 import { IconButton } from "../../ui-kit";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
-import { inText, type DocView } from "./view";
+import { inText, isComment, type DocView } from "./view";
 import { Toolbar, type ToolbarAsk } from "./toolbar";
 import { FindBar } from "./find-bar";
 import { Review, type NewComment } from "./review";
@@ -48,7 +48,7 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
     const stops = [
       ui.toolbar.observe((snapshot) => setCommands(snapshot.commands)),
       ui.zoom.observe(setZoom),
-      ui.select((state) => ({ comments: state.comments.items.filter((c) => c.status === "open").length, changes: state.trackChanges.total }), (a, b) => a.comments === b.comments && a.changes === b.changes).subscribe(setNotes),
+      ui.select((state) => ({ comments: state.comments.items.filter((c) => c.status === "open" && isComment(c) && !c.parentCommentId).length, changes: state.trackChanges.total }), (a, b) => a.comments === b.comments && a.changes === b.changes).subscribe(setNotes),
     ];
     return () => {
       clearTimeout(timer);
