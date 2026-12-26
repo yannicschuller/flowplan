@@ -25,10 +25,13 @@ const HEAD_RANGE = ["--sticky-head-start", "--sticky-head-end", "--sticky-head-l
 // #1013 – while they are not slid away). A formatting toolbar resting while
 // one works in a linked database (#1347) is out of sight: not counted.
 const TOP_BARS = ".editor-toolbar:not(.editor-toolbar-resting), .modal-heading, .sheet-handle, .record-page-bar, .phone-tools";
+// What stands beside the bar: the table's scroller, or the frame around it
+// (components/scroll-fade.tsx).
+const tableBlock = (scroll: HTMLElement) => scroll.closest<HTMLElement>(".scroll-fade") ?? scroll;
 // The bar of the selected records above this table (#1829): it sticks below
 // those bars, the header below it.
 function selectionBar(scroll: HTMLElement): HTMLElement | null {
-  for (let el = scroll.previousElementSibling; el; el = el.previousElementSibling)
+  for (let el = tableBlock(scroll).previousElementSibling; el; el = el.previousElementSibling)
     if (el instanceof HTMLElement && el.matches(".bulk-toolbar")) return getComputedStyle(el).position === "sticky" ? el : null;
   return null;
 }
@@ -162,7 +165,8 @@ export function useStickyTableHead() {
     sizes.observe(scroll);
     // The selection's bar comes and goes without a scroll.
     const siblings = new MutationObserver(schedule);
-    if (scroll.parentElement) siblings.observe(scroll.parentElement, { childList: true });
+    const beside = tableBlock(scroll).parentElement;
+    if (beside) siblings.observe(beside, { childList: true });
     schedule();
     return () => {
       document.removeEventListener("scroll", schedule, { capture: true });

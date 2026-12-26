@@ -30,7 +30,7 @@ test("the property pickers follow the database", async ({ page }, info) => {
     });
   };
   await fields(["Rabatt"]);
-  const trigger = { id: "n_changed01", type: "trigger.record.changed", typeVersion: 1, label: "", note: "", position: { x: 0, y: 0 }, disabled: false, config: { database: db, fields: [] } };
+  const trigger = { id: "n_changed01", type: "trigger.record.changed", typeVersion: 1, label: "Geändert", note: "", position: { x: 0, y: 0 }, disabled: false, config: { database: db, fields: [] } };
   await command({ action: "workflow.draft", pageId: workflow, graph: { nodes: [trigger], edges: [] } });
 
   await page.goto(`/#page=${workflow}`);
