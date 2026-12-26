@@ -67,7 +67,13 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--swatch) 80%, var(--text));
+  background: var(--swatch);
+}
+/* Without color-mix() (Android WebView before 111) the colour itself. */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .all-calendars-dot {
+    background: color-mix(in srgb, var(--swatch) 80%, var(--text));
+  }
 }
 .all-calendars-name {
   min-width: 0;

@@ -191,6 +191,10 @@ export function validateImportedCells(fields: Field[], cells: Record<string, unk
 // already has a time may keep it).
 export function assertNoNewTimes(fields: Field[], cells: Record<string, unknown>, before: Record<string, unknown> = {}) {
   for (const f of fields)
+    // An object such as { start, end } is no date: it was kept as it came
+    // and shown as "[object Object]".
+    if (f.type === "date" && cells[f.id] !== null && typeof cells[f.id] === "object") throw new HttpError(400, `${f.name}: Ungültiges Datum.`);
+  for (const f of fields)
     if (f.id in cells && newTimeRefused(f, cells[f.id], before[f.id]))
       throw new HttpError(400, `${f.name}: ${NO_TIME_MESSAGE}`);
 }

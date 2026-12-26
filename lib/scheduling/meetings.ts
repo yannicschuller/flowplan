@@ -34,6 +34,7 @@ import type { ClockHours } from "../clock-pref";
 import { meetingWhen, meetingWhenParams } from "./when-text";
 import { recurrenceSchema, recurrenceText, type Recurrence } from "../recurrence";
 import { treeChanged } from "../workspace-live";
+import type { Place } from "../appointments/config";
 import type { CalendarQuestion } from "../appointments/shared";
 import type { Identity, Space } from "../types";
 import { leaveRoom, meetingRoom, meetingRoomName, roomInput, setMeetingRoom } from "../rooms/book";
@@ -859,16 +860,17 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
     booking: await bookingInfo(user, m.id),
   };
 }
-export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam };
+// `place`: where it takes place (lib/appointments/config.ts).
+export type BookingInfo = { type: string; place: Place; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam };
 // A team's booking (#1656): who has it, and whom it could be handed to.
 export type BookingTeam = { name: string; hosts: { id: string; name: string }[]; others: { id: string; name: string }[] };
 async function bookingInfo(user: Identity, meetingId: string): Promise<BookingInfo | null> {
-  const { answersOf, bookingOfMeeting, hostsOf } = await import("../appointments/store");
+  const { answersOf, bookingOfMeeting, hostsOf, placeOf } = await import("../appointments/store");
   const b = await bookingOfMeeting(meetingId);
   if (!b || !(await hostsOf(b)).includes(user.id)) return null;
   // Its event in the member's calendar was deleted or moved there (#1666).
   const { questionOf } = await import("../appointments/calendar-events");
-  return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question: await questionOf(b.id, user.id), ...(b.team_id ? { team: (await (await import("../appointments/hosts")).teamOf(b))! } : {}) };
+  return { type: b.type_name, place: placeOf(b), name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question: await questionOf(b.id, user.id), ...(b.team_id ? { team: (await (await import("../appointments/hosts")).teamOf(b))! } : {}) };
 }
 
 // `people`: who takes part – the organiser and everyone invited who did

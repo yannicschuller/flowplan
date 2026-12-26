@@ -81,6 +81,23 @@ test("a month: every calendar's entries in its range, each once, nothing outside
   for (const e of march.events) assert.ok(calendarRange({ cells: { title: e.title, start: e.start, end: e.end } } as unknown as Row, fields, view, "Europe/Berlin"), e.title);
 });
 
+test("two views, only one of them with the end: one entry, with its end", async () => {
+  const space = (await bootstrap(anna, second)).spaces[0].id;
+  for (const [name, order] of [["Open first", ["open", "ends"]], ["End first", ["ends", "open"]]] as const) {
+    const pageId = await calendar(second, space, name);
+    const view = (viewId: string) => ({ id: viewId, name: viewId, type: "calendar", filters: [], sorts: [], dateField: "when", ...(viewId === "ends" ? { endDateField: "until" } : {}) });
+    await command(anna, { action: "database.update", pageId, version: (await database(pageId)).version, fields: FIELDS, views: order.map(view) });
+    // Shorter than the hour an entry without an end gets.
+    await add(pageId, name, "2031-05-07T09:00:00Z", "2031-05-07T09:30:00Z");
+    const found = (await allCalendars(anna, { ...MARCH, workspaceId: second, from: "2031-05-05", to: "2031-05-11" })).events.filter((e) => e.pageId === pageId);
+    assert.deepEqual(found.map((e) => e.end), ["2031-05-07T09:30:00.000Z"], name);
+  }
+});
+
+test("a date is a text: an object is refused, not kept as [object Object]", async () => {
+  await assert.rejects(async () => await command(anna, { action: "row.create", pageId: team, cells: { title: "Span", when: { start: "2031-05-07", end: "2031-05-08" } } }), (e: { status?: number }) => e.status === 400);
+});
+
 test("the range: the days of the calendar's grid, at most six weeks", async () => {
   const grid = calendarDays("2031-03-12", "month", "Europe/Berlin", "monday");
   assert.deepEqual([grid[0].date, grid[grid.length - 1].date], [MARCH.from, MARCH.to]);

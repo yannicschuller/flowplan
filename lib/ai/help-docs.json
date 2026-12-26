@@ -1478,7 +1478,7 @@
    "anchor": "deine-seite-einrichten",
    "paragraphs": [
     "Jedes Mitglied hat je Arbeitsbereich eine eigene Seite unter Einstellungen → Arbeitsbereich → Terminbuchung. Dorthin führt auch der Knopf Terminbuchung in Meetings.",
-    "– Terminart hinzufügen und festlegen, was man bei dir buchen kann.",
+    "– Terminart hinzufügen und festlegen, was man bei dir buchen kann. Buchbar ist sie erst, wenn du sie speicherst.",
     "– Buchungsseite einschalten.",
     "– Mit Kopieren die Adresse weitergeben, zum Beispiel https://flowplan.example.com/book/anna. Jede Terminart hat ihre eigene Adresse dahinter, zum Beispiel /book/anna/kennenlernen.",
     "Das Ende der Adresse, der Name auf der Seite und eine Begrüßung lassen sich ändern. Änderst du die Adresse, gelten Links mit der alten nicht mehr. Suchmaschinen nehmen die Seiten nicht auf. Gibt es eine zweite Adresse für öffentliche Seiten, liegen die Buchungsseiten dort (Öffentliche Seiten)."
@@ -6743,7 +6743,7 @@
     "Auf einer ganz neuen Instanz legst du das erste Konto an – es verwaltet die Instanz. Ziehst du um oder installierst neu, wählst du dort stattdessen Aus Sicherung wiederherstellen (Beim Einrichten wiederherstellen).",
     "Beim ersten Anmelden legt Flowplan einen privaten Arbeitsbereich mit Beispielseiten an. Bei Single Sign-on kommen Name, E-Mail-Adresse und – falls vorhanden – das Profilbild vom Login-Anbieter. Mit E-Mail und Passwort lädst du ein eigenes Profilbild unter Einstellungen → Konto & Sicherheit hoch (PNG, JPEG, WebP oder GIF, höchstens 2 MB) oder entfernst es wieder. {since=0.12.0}",
     "> Bietet die Instanz eine Demo an, kannst du Flowplan ohne Konto ausprobieren. Die Demo bekommt einen eigenen Beispiel-Arbeitsbereich und wird beim Beenden, beim Abmelden oder nach 45 Minuten ohne Aktivität vollständig gelöscht.",
-    "Sprache: Flowplan folgt der Sprache deines Browsers. Unter Einstellungen → Darstellung & Sprache → Sprache wählst du aus der Liste Deutsch 🇩🇪, Englisch 🇬🇧, English (US) 🇺🇸, Spanisch 🇪🇸, Französisch 🇫🇷, Hindi 🇮🇳, Polnisch 🇵🇱, Portugiesisch 🇵🇹, Chinesisch 🇨🇳 oder Russisch 🇷🇺 – dann gilt sie auf allen Geräten, auch für E-Mails und Push-Hinweise. Weitere Sprachen lassen sich hinzufügen: Sprachen und Übersetzungen."
+    "Sprache: Flowplan folgt der Sprache deines Browsers. Unter Einstellungen → Darstellung & Sprache → Sprache wählst du aus der Liste Deutsch 🇩🇪, Englisch 🇬🇧, English (US) 🇺🇸, Spanisch 🇪🇸, Französisch 🇫🇷, Hindi 🇮🇳, Polnisch 🇵🇱, Portugiesisch 🇵🇹, vereinfachtes Chinesisch 🇨🇳, traditionelles Chinesisch 🇹🇼 oder Russisch 🇷🇺 – dann gilt sie auf allen Geräten, auch für E-Mails und Push-Hinweise. Weitere Sprachen lassen sich hinzufügen: Sprachen und Übersetzungen."
    ]
   },
   {
@@ -23728,7 +23728,7 @@
    "anchor": "setting-up-your-page",
    "paragraphs": [
     "Every member has a page of their own in each workspace, under Settings → Workspace → Appointments. The Appointments button in Meetings leads there too.",
-    "– Add type and set what others can book with you.",
+    "– Add type and set what others can book with you. It can be booked only once you save it.",
     "– Switch the booking page on.",
     "– Copy the address and pass it on, for example https://flowplan.example.com/book/anna. Every type has its own address behind it, for example /book/anna/introduction.",
     "You can change the end of the address, the name on the page and a welcome text. When you change the address, links with the old one stop working. Search engines don't list the pages. If there is a second address for public pages, the booking pages live there (public pages)."
@@ -28993,7 +28993,7 @@
     "On a brand-new instance you create the first account – it administers the instance. If you are moving or reinstalling, choose Restore from a backup there instead (Restore while setting up).",
     "When you sign in for the first time, Flowplan creates a private workspace with example pages. With single sign-on, your name, e-mail address and – if available – your profile picture come from the login provider. With e-mail and password you upload a picture of your own under Settings → Account & security (PNG, JPEG, WebP or GIF, at most 2 MB) or remove it again. {since=0.12.0}",
     "> If the instance offers a demo, you can try Flowplan without an account. The demo gets its own example workspace and is deleted completely when you end it, sign out or after 45 minutes without activity.",
-    "Language: Flowplan follows your browser's language. Under Settings → Appearance & language → Language you pick German 🇩🇪, English 🇬🇧, English (US) 🇺🇸, Spanish 🇪🇸, French 🇫🇷, Hindi 🇮🇳, Polish 🇵🇱, Portuguese 🇵🇹, Chinese 🇨🇳 or Russian 🇷🇺 from the list – it then applies on all devices, also to e-mails and push notifications. Further languages can be added: Languages and translations."
+    "Language: Flowplan follows your browser's language. Under Settings → Appearance & language → Language pick German 🇩🇪, English 🇬🇧, English (US) 🇺🇸, Spanish 🇪🇸, French 🇫🇷, Hindi 🇮🇳, Polish 🇵🇱, Portuguese 🇵🇹, Simplified Chinese 🇨🇳, Traditional Chinese 🇹🇼 or Russian 🇷🇺 – it applies on all devices, also to e-mails and push notifications. Further languages can be added: Languages and translations."
    ]
   },
   {

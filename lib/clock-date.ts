@@ -58,9 +58,10 @@ export function formatDateValueHere(value: string, zone: string, own?: string): 
 }
 
 // A scheduled meeting's time (#1276, lib/scheduling/when-text.ts) in the
-// page's language and the person's clock: the inbox's meeting lines.
+// page's language, the person's clock and – in the browser – the time zone
+// the person is in: the inbox's meeting lines.
 export function meetingWhenHere(at: number, minutes: number, zone: string): string {
-  return meetingWhen(at, minutes, zone, LOCALE_TAG, currentClockHours(LOCALE_TAG) ?? languageHours(LOCALE_TAG));
+  return meetingWhen(at, minutes, typeof window === "undefined" ? zone : Intl.DateTimeFormat().resolvedOptions().timeZone || zone, LOCALE_TAG, currentClockHours(LOCALE_TAG) ?? languageHours(LOCALE_TAG));
 }
 
 export function formatDateValueIntl(value: string, zone: string, tag: string, clock: ClockHours): string {

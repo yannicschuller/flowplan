@@ -82,6 +82,17 @@ export async function readTree(items: Dropped, { signal, onRead, limits = TREE_L
     else if (isSystemFile(item.file.name)) tree.system++;
     else addFile("", item.file);
   }
+  // Folders that only lead to one too deep would stay empty: left out too.
+  if (tree.deep.length) {
+    const up = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+    const used = new Set(tree.files.map((file) => file.path));
+    const cut = new Set(tree.deep.map(up));
+    for (const path of [...tree.folders].reverse())
+      if (used.has(path)) used.add(up(path));
+      else if (cut.has(path)) cut.add(up(path));
+      else used.add(path).add(up(path));
+    tree.folders = tree.folders.filter((path) => used.has(path));
+  }
   return tree;
 }
 

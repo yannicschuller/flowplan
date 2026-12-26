@@ -9576,7 +9576,11 @@ export default function WorkspaceApp({
                 }}
               />
             ) : (
-              <div className="loading-content">{t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}</div>
+              <div className="loading-content">
+                {boot.workspace.guest
+                  ? t("„Alle Kalender“ gibt es nur für Mitglieder. Kalender auf Seiten, die mit dir geteilt sind, öffnest du dort.", "“All calendars” is for members only. Calendars on pages shared with you open there.")
+                  : t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}
+              </div>
             ))}
           {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
             <div className="loading-content">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>

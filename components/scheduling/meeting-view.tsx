@@ -23,9 +23,10 @@ import { joinCall } from "../calls/call-store";
 import { WaitingBanner } from "../calls/waiting-room";
 import { ContextMenu } from "../context-menu";
 import { Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
-import { formatDay, formatTime, formatWhen, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
+import { browserZone, formatDay, formatTime, formatWhen, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
 import { CalendarChanged } from "../appointments/calendar-question";
 import { HostChange } from "../appointments/host-change";
+import { placeLabel } from "../appointments/labels";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import { useRooms } from "../rooms/room-data";
 import { RoomState } from "../rooms/room-state";
@@ -332,7 +333,13 @@ function MeetingDetailView({
   // The server checks the switches of the meeting's own workspace (and the
   // instance): the open workspace's switches don't apply to a meeting of
   // another workspace, e.g. one opened from an invitation.
-  const callsShown = m.calls;
+  // A booking in person, by phone or with a link of one's own has no call
+  // here, unless one runs.
+  const place = m.booking && m.booking.place.kind !== "call" ? m.booking.place : null;
+  const callsShown = m.calls && (!place || !!m.callRunning);
+  // Times are read where one is; the meeting's own zone is named when it is
+  // another one.
+  const zone = browserZone();
   const guestsShown = m.guestLinks;
   const series = !!m.rule;
   const guest = (guestId: string, allow: boolean) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow });
@@ -362,11 +369,11 @@ function MeetingDetailView({
           {m.status !== "poll" && (
             <p className="mv-when">
               <CalendarBlank size={16} aria-hidden />
-              <span>{formatWhen(when, m.duration, m.timeZone, LOCALE_TAG)}</span>
-              <small>{m.timeZone}</small>
+              <span>{formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
+              <small>{zone}</small>
             </p>
           )}
-          {m.room && <RoomState room={m.room} minutes={m.duration} zone={m.timeZone} onChanged={() => void load()} />}
+          {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={() => void load()} />}
         </div>
         {((callsShown && m.status === "scheduled") || m.pageId) && (
           <div className="mv-top-actions">
@@ -404,7 +411,7 @@ function MeetingDetailView({
         // What the visitor gave on the booking page (#1655): only for the
         // member it was booked with.
         <SettingsGroup title={t("Buchung", "Booking")}>
-          {m.booking.question && <CalendarChanged bookingId={m.booking.id} question={m.booking.question} zone={m.timeZone} onAnswered={async (cancelled) => {
+          {m.booking.question && <CalendarChanged bookingId={m.booking.id} question={m.booking.question} zone={zone} onAnswered={async (cancelled) => {
               onChanged();
               if (cancelled) navigate("#meetings");
               else await load();
@@ -414,6 +421,17 @@ function MeetingDetailView({
               {m.booking.name} · <a href={`mailto:${m.booking.email}`}>{m.booking.email}</a>
             </span>
           </SettingsRow>
+          {place?.value && (
+            <SettingsRow label={t("Ort", "Place")} hint={placeLabel(place.kind, t)}>
+              {place.kind === "link" ? (
+                <a href={place.value} target="_blank" rel="noreferrer">
+                  {place.value}
+                </a>
+              ) : (
+                <span>{place.value}</span>
+              )}
+            </SettingsRow>
+          )}
           {m.booking.team && (
             <SettingsRow label={m.booking.team.name} hint={m.booking.team.hosts.map((h) => h.name).join(", ")}>
               <HostChange bookingId={m.booking.id} name={m.booking.name} hosts={m.booking.team.hosts} others={m.booking.team.others} me={ctx.me.id} onChanged={async (from) => {
@@ -439,7 +457,7 @@ function MeetingDetailView({
       {m.poll && (
         <SettingsGroup title={t("Terminabstimmung", "Finding a time")}>
           {m.poll.map((s) => (
-            <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, m.timeZone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
+            <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, zone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
               {m.me.attendee && (
                 <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
                   <option value="" disabled>
@@ -459,7 +477,7 @@ function MeetingDetailView({
           ))}
         </SettingsGroup>
       )}
-      {m.agenda.trim() && (
+      {m.agenda.trim() && m.agenda !== place?.value && (
         <SettingsGroup title={t("Agenda", "Agenda")}>
           <SettingsBlock>
             <p className="mv-agenda">{m.agenda}</p>

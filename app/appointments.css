@@ -234,9 +234,15 @@ html:has(.booking-embed-clear) {
 .booking-form {
   gap: var(--space-4);
 }
-.booking-field :is(input, textarea, select) {
+.booking-field :is(input, textarea, .fp-select) {
   width: 100%;
   min-height: var(--control-touch);
+}
+/* iPhone and iPad zoom into a field with smaller text. */
+@media (pointer: coarse) {
+  .booking-card :is(input, textarea, select, .fp-select) {
+    font-size: var(--text-lg);
+  }
 }
 .booking-field small,
 .booking-note {

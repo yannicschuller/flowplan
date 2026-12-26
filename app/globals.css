@@ -456,6 +456,11 @@ kbd,
   font-family: inherit;
   white-space: nowrap;
 }
+/* The server cannot know whether it is a Mac: until the script does, the
+   keys keep their room but are not shown ("Ctrl + N" became "⌘ N"). */
+:root:not([data-keyboard-hints]) :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+  visibility: hidden;
+}
 /* Shortcut hints only where a keyboard is (lib/keyboard-hints.ts sets
    data-keyboard-hints; before that, touch-only screens hide them). The
    shortcut overview itself always lists the keys. */
@@ -6539,9 +6544,15 @@ kbd.shortcut-badge {
    the colour is (tests/calendar-color.test.ts). The bar takes a little of
    the text colour, so white in light and black in dark stay visible. */
 .calendar-tinted {
-  --calendar-bar: color-mix(in srgb, var(--swatch) 80%, var(--text));
-  background: color-mix(in srgb, var(--swatch) 18%, var(--bg));
+  --calendar-bar: var(--swatch);
   border-left: 3px solid var(--calendar-bar);
+}
+/* Android WebView before 111 has no color-mix(): the bar alone. */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .calendar-tinted {
+    --calendar-bar: color-mix(in srgb, var(--swatch) 80%, var(--text));
+    background: color-mix(in srgb, var(--swatch) 18%, var(--bg));
+  }
 }
 .calendar-tinted .calendar-event {
   background: none;
@@ -26414,7 +26425,7 @@ h3 .block-reactions {
   font-weight: 600;
   text-align: center;
 }
-.toolbar-format-item > span:not(.toolbar-format-check) {
+.toolbar-format-item > span:not(.toolbar-format-check, [aria-hidden]) {
   flex: 1;
 }
 .toolbar-format-item[data-state="checked"] {
@@ -30372,6 +30383,10 @@ h3 .block-reactions {
 }
 .record-time-add > * {
   min-width: 0;
+}
+.record-time-add > .field-error {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 @container record-time (max-width: 600px) {
   .row-detail .record-time .record-time-add,

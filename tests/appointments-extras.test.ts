@@ -234,6 +234,8 @@ test("filled in by the link: only what the fields would take", () => {
     answers: { "visitor-phone": "+49 30 123", a: "A boat", b: "M", c: "One\nTwo" },
   });
   assert.deepEqual(prefillOf("#phone=abc&q2=XXL&__proto__=x", offer), { name: "", email: "", answers: {} });
+  // A wrong address stays empty.
+  for (const wrong of ["eva", "eva@", "eva@example", "eva@example..org", "a b@example.org"]) assert.equal(prefillOf(`#email=${encodeURIComponent(wrong)}`, offer).email, "", wrong);
   assert.equal(prefillOf(`#name=${"x".repeat(500)}`, offer).name.length, 120);
 });
 
