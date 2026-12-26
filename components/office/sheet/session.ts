@@ -195,7 +195,7 @@ export class Session {
     return ops;
   }
   // The confirmed workbook, and the own changes on top of it.
-  private rebuild(theirs: Op[] = []) {
+  private rebuild(theirs: Op[] = []): void {
     this.sure ??= this.replay();
     const old = this.live,
       sheet = old.info.ids[safely(() => old.model.getSelectedSheet(), 0)],
