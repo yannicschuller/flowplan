@@ -17,6 +17,8 @@ import { shiftArea } from "./server-metrics";
 import { setUserTextMenu, userTextMenu } from "./user-text-menu";
 import { setUserPageIcon, userPageIcon } from "./user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-link-icon";
+import { setUserVocabularyMarks, userVocabularyMarks } from "./user-vocabulary-marks";
+import { hasVocabulary } from "./vocabulary-server";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
 import { setUserDiscoveryFold, userDiscoveryFolds } from "./discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
@@ -585,6 +587,10 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     pageIcon: await userPageIcon(user.id),
     // "Symbol bei externen Links" (#217, lib/external-link-icon-pref.ts).
     externalLinkIcon: await userExternalLinkIcon(user.id),
+    // Vocabularies (#1799, lib/vocabulary.ts): whether there is one this
+    // person may read (else the app loads nothing), and their switch.
+    vocabulary: await hasVocabulary(user, workspace.id),
+    vocabularyMarks: await userVocabularyMarks(user.id),
     // The panels below pages and records (#1015, lib/discovery-panels.ts):
     // what applies, the person's own choice and the workspace's default.
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
@@ -817,9 +823,10 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
       ? JSON.stringify({
           appearance: pageAppearance(p),
           database: await (async () => {
-            // Of the settings only the card mapping (flashcards §8.4).
+            // Of the settings only the card mapping (flashcards §8.4) and that
+            // it is a vocabulary (#1799).
             const { settings, ...rest } = await database(p.id);
-            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study ? { settings: { study: settings.study } } : {}) };
+            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study || settings?.vocabulary ? { settings: { ...(settings.study ? { study: settings.study } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) } } : {}) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -1610,6 +1617,10 @@ async function runCommand(
       // The arrow after links to the web (#217, lib/external-link-icon-pref.ts).
       case "profile.externalLinkIcon":
         result = await setUserExternalLinkIcon(user, b.externalLinkIcon);
+        break;
+      // The marks of vocabulary terms (#1799, lib/vocabulary.ts).
+      case "profile.vocabularyMarks":
+        result = await setUserVocabularyMarks(user, b.vocabularyMarks);
         break;
       // The panels below pages and records, null for the workspace's
       // default (#1015, lib/discovery-panels.ts).
