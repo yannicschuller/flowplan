@@ -1155,8 +1155,8 @@ export default function DatabaseChart({
     colors = paletteOf(config);
   const flow = config.kind === "flow";
   const flowData = useMemo(
-    () => (flow ? chartFlows(rows, fields, config, related, members) : null),
-    [flow, rows, fields, config, related, members],
+    () => (flow ? chartFlows(rows, fields, config, related, members, t) : null),
+    [flow, rows, fields, config, related, members, t],
   );
   // A flow diagram's value table lists its flows ("Source → Target").
   const points = useMemo(
@@ -1169,15 +1169,15 @@ export default function DatabaseChart({
             rows: f.rows,
             numericCount: f.rows.length,
           }))
-        : chartPoints(rows, fields, config, related, members),
-    [flowData, rows, fields, config, related, members],
+        : chartPoints(rows, fields, config, related, members, t),
+    [flowData, rows, fields, config, related, members, t],
   );
   const { series, values } = useMemo(
     () =>
       flow
         ? { series: [] as ChartSeries[], values: new Map<string, Map<string, SeriesValue>>() }
-        : chartSeries(points, fields, config, related, members),
-    [flow, points, fields, config, related, members],
+        : chartSeries(points, fields, config, related, members, t),
+    [flow, points, fields, config, related, members, t],
   );
   const withSeries = series.length > 0 && config.kind !== "donut";
   // Further values: series are measures, a total across them means nothing.
