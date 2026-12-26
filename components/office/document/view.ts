@@ -46,7 +46,7 @@ export type DocCore = {
   view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void; state: DocCore["state"] };
   doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } } & PageApi & TocApi & NotesApi;
   storage?: { tableOfContents?: { pageMap?: Map<string, number> | null; pageMapDoc?: unknown } };
-  presentationEditor?: { scrollToPositionAsync: (pos: number, options: { block?: "start" | "center"; behavior?: "auto" | "smooth" }) => Promise<boolean>; getActiveStoryLocator?: () => { storyType: string; noteId?: string } | null; exitActiveStorySurface?: () => void };
+  presentationEditor?: { scrollToPositionAsync: (pos: number, options: { block?: "start" | "center"; behavior?: "auto" | "smooth" }) => Promise<boolean>; getActiveStoryLocator?: () => { storyType: string; noteId?: string } | null; exitActiveStorySurface?: () => void; setZoom?: (factor: number) => void };
   exportDocx: (options: { exportXmlOnly: boolean }) => Promise<unknown>;
   on: (event: string, listener: (payload: never) => void) => void;
   emit: (event: string, payload: object) => void;
@@ -151,6 +151,9 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
   const { atStart } = state.selection.constructor as unknown as { atStart: (doc: unknown) => unknown };
   view.dispatch(state.tr.setSelection(atStart(state.doc)).setMeta("addToHistory", false));
   if (room) followUndo(room.doc, core());
+  // The library knows one set of pages per document id: once the view shown
+  // before is gone, zooming would reach none.
+  const unzoom = ui.zoom.observe(({ value }) => core()?.presentationEditor?.setZoom?.(value / 100));
   const converter = core().converter;
   let onlyNotes = false;
   if (converter) {
@@ -206,6 +209,7 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
       if (over) return;
       over = true;
       unfollow?.();
+      unzoom();
       ui.destroy();
       superdoc.destroy();
       element.remove();

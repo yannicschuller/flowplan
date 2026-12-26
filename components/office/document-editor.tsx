@@ -87,6 +87,8 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       }
       shown = next;
       next.element.dataset.shown = "";
+      const zoom = before?.ui.zoom.getSnapshot();
+      if (zoom && zoom.mode !== "fit-width") next.ui.zoom.set(zoom.value);
       drop(before);
       stage.scrollTop = top;
       // Whoever only reads stays where they read.
