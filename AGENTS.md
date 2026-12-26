@@ -14,6 +14,11 @@ A fork of `yannicschuller/flowplan` whose sources moved from `lib/` and `compone
 - Upstream bug reports checked or fixed in the fork: `docs/upstream-issue-fixes.md`. Check it before working on an upstream issue; add a row in the commit that fixes or verifies one.
 - Package manager: pnpm. `package-lock.json` stays deleted.
 
+## Waiting for checks
+
+- Keep the command handle for a long check. Use its completion event or blocking wait and read the exit status. A fixed sleep followed by a log tail delays fast results and can miss a late failure. If only polling is available, check immediately and use a bounded timeout. Report a timeout as unfinished.
+- For independent browser specs that can share one server and data directory, pass all their paths to one `pnpm run test:browser --build` command. Use `--repeat N` for identical repetitions. Start separate runs when a spec needs fresh data, a different environment or a different build.
+
 ## Application runtime
 
 - Add file routes under `src/routes/` and SSR-only projections under `src/server/`. Keep feature UI and data access in their existing modules. Generate the route tree with `pnpm build` or `pnpm dev`.
