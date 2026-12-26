@@ -1,8 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import { bootstrapId } from "../helpers/bootstrap-result";
 import { switchOn } from "./workspace-modules";
 
 // "Alle Kalender" (modules/screens/ui/all-calendars.tsx, #1738): opened from the
-// sidebar's Calendar tab, the entries of every calendar and the meetings in
+// sidebar's Meetings tab, the entries of every calendar and the meetings in
 // one month or week, each calendar shown or hidden and that remembered, a
 // click opens the record; on a phone the month with the chosen day's list.
 // The clock is fixed on a Wednesday in 2031 and the requests are answered
@@ -13,7 +15,8 @@ test.use({ timezoneId: "Europe/Berlin" });
 const TEAM = "00000000-0000-4000-8000-00000000ca01",
   HOME = "00000000-0000-4000-8000-00000000ca02",
   ROW = "00000000-0000-4000-8000-00000000ce01";
-type Asked = { from: string; to: string; hidden: string[]; zone: string };
+const askedSchema = z.object({ from: z.string(), to: z.string(), hidden: z.array(z.string()), zone: z.string() });
+type Asked = z.output<typeof askedSchema>;
 let restore: (() => Promise<void>) | null = null;
 test.afterEach(async () => {
   await restore?.();
@@ -25,7 +28,7 @@ async function start(page: Page, capped = false) {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: true } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  restore = await switchOn(page.request, boot.workspace.id as string, ["scheduling"]);
+  restore = await switchOn(page.request, bootstrapId(boot.workspace), ["scheduling"]);
   await page.clock.setFixedTime(new Date("2031-03-12T10:00:00+01:00"));
   const asked: Asked[] = [];
   const event = (id: string, pageId: string, title: string, start: string, end: string) => ({ id, pageId, rowId: ROW, title, start, end, timed: start.includes("T") });
@@ -36,7 +39,7 @@ async function start(page: Page, capped = false) {
     event("4", HOME, "April-Termin", "2031-04-16", "2031-04-16"),
   ];
   await page.route("**/api/home/calendars", (route) => {
-    const body = route.request().postDataJSON() as Asked;
+    const body = askedSchema.parse(route.request().postDataJSON());
     asked.push(body);
     return route.fulfill({
       json: {
@@ -70,7 +73,7 @@ test("all calendars: month and week, one hidden and remembered, a click opens th
   const asked = await start(page);
   await page.goto("/#home");
   const sidebar = page.locator("aside.sidebar");
-  await sidebar.getByRole("tab", { name: /^Kalender/ }).click();
+  await sidebar.getByRole("tab", { name: /^Meetings/ }).click();
   await sidebar.getByRole("link", { name: "Alle Kalender" }).click();
   await expect.poll(() => new URL(page.url()).hash).toBe("#calendars");
   const screen = page.locator(".all-calendars");
@@ -120,7 +123,7 @@ test("all calendars on a phone: the month with the chosen day's events, more tha
   await page.goto("/#calendars");
   const screen = page.locator(".all-calendars");
   // Today's list below the month; the calendars folded above it.
-  const list = screen.getByRole("region", { name: /Einträge am Mittwoch, 12\. März/ });
+  const list = screen.getByRole("region", { name: /Einträge am 2031-03-12/ });
   await expect(list.getByRole("button", { name: /Kick-off/ })).toBeVisible();
   await expect(screen.getByRole("checkbox", { name: "Zuhause" })).toBeHidden();
   await expect(screen.getByText(/Es gibt mehr Termine, als hier Platz haben/)).toBeVisible();
@@ -130,6 +133,6 @@ test("all calendars on a phone: the month with the chosen day's events, more tha
   await expect(list.getByRole("button", { name: /Zahnarzt/ })).toBeVisible();
   // Another day by a tap; nothing is wider than the screen.
   await screen.locator('.calendar-day[data-day="2031-03-13"] > button').first().click();
-  await expect(screen.getByRole("region", { name: /Donnerstag, 13\. März/ })).toContainText("Keine Einträge an diesem Tag.");
+  await expect(screen.getByRole("region", { name: /2031-03-13/ })).toContainText("Keine Einträge an diesem Tag.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });

@@ -36,6 +36,8 @@ test("a blank tab: named in place, a section added, kept after a reload, Alt + 3
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   restore = await switchOn(page.request, z.string().parse(boot.workspace.id), ["scheduling"]);
+  // Without a collection the section draws nothing.
+  await command(page, { action: "collection.create", workspaceId: boot.workspace.id, name: "Offene Punkte", query: "Punkte" });
   await page.addInitScript(() => {
     try {
       // Once: a reload keeps the tab chosen.

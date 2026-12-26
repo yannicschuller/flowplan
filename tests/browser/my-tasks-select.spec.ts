@@ -63,7 +63,7 @@ test("the selection bar stays at the bottom edge of a long list", async ({ page 
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = bootstrapId(boot.workspace);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const today = new Date().toISOString().slice(0, 10);
   const stamp = `${Date.now()}`;

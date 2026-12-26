@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // Start/stop and adding time in the record; the report lists it.
 test("time tracking in the record and the report", async ({ page }, info) => {
@@ -47,7 +48,7 @@ test("many time entries fold to the newest five", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

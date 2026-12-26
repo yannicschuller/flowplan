@@ -1,6 +1,7 @@
 import { createdResult } from "../helpers/created-result";
 import { test, expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
+import { z } from "zod";
 import { boardInsert } from "./whiteboard-ui";
 
 // Mind maps on the whiteboard (docs/specs/mind-maps.md,
@@ -40,7 +41,7 @@ async function storedOrder(page: Page, id: string, first: string, second: string
   const data = await (await page.request.get(`/api/pages/${id}`)).json();
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
-  const items = Object.values(doc.getMap("items").toJSON()) as { text?: string; mindOrder?: number }[];
+  const items = z.array(z.looseObject({ text: z.string().optional(), mindOrder: z.number().optional() })).parse(Object.values(doc.getMap("items").toJSON()));
   const order = (text: string) => items.find((i) => i.text === text)?.mindOrder ?? NaN;
   return order(first) < order(second);
 }

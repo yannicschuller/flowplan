@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { z } from "zod";
 
 // #1741: a page that cannot be stored does not hold the whole offline copy
 // at its old date; the settings name it until an update has fetched it.
@@ -15,7 +16,7 @@ test("offline settings: an update without one page counts, and names the page", 
   await expect(missed).toHaveCount(0);
 
   const old = Date.now() - 12 * 24 * 60 * 60_000;
-  const lastRefresh = () => page.evaluate(async () => (await (await (await caches.open("flowplan-settings")).match("/__flowplan-offline"))!.json()).lastRefresh as number);
+  const lastRefresh = async () => z.number().parse(await page.evaluate(async () => (await (await (await caches.open("flowplan-settings")).match("/__flowplan-offline"))!.json()).lastRefresh));
   await page.evaluate(async (time) => {
     const settings = await caches.open("flowplan-settings");
     const marker = await (await settings.match("/__flowplan-offline"))!.json();

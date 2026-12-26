@@ -94,7 +94,7 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
     let customColor: string | null = null;
     const colors: unknown[] = [];
     await page.route("**/api/device-calendars/color", async (route) => {
-      const body = route.request().postDataJSON() as { color: string | null };
+      const body = z.looseObject({ color: z.string().nullable() }).parse(route.request().postDataJSON());
       colors.push(body);
       customColor = body.color;
       await route.fulfill({ json: { ok: true, customColor } });

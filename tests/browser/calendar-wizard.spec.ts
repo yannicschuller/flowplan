@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Locator } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 import { CalDavMock } from "../caldav-server.test-utils";
 
 // "Kalender verbinden" as steps (modules/calendar/ui/calendar-wizard.tsx):
@@ -19,6 +20,7 @@ import { CalDavMock } from "../caldav-server.test-utils";
 //     disconnected again.
 // Demo accounts connect no calendars: a real account with a session.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const bootDatabases = z.object({ pages: z.array(z.looseObject({ id: z.string(), title: z.string(), space_id: z.string(), kind: z.string(), deleted_at: z.string().nullish() })) });
 
 async function account(browser: Browser, phone: boolean) {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -206,7 +208,7 @@ test("without a database the wizard makes one, named like the calendar", async (
   const { context, api, command } = await account(browser, phone);
   try {
     // A new account has none; whatever it starts with goes to the trash.
-    const databases = async () => (await (await api.get(`${origin}/api/bootstrap`)).json()).pages.filter((p: { kind: string; deleted_at: string | null }) => p.kind === "database" && !p.deleted_at) as { id: string; title: string; space_id: string }[];
+    const databases = async () => bootDatabases.parse(await (await api.get(`${origin}/api/bootstrap`)).json()).pages.filter((p) => p.kind === "database" && !p.deleted_at);
     for (const p of await databases()) await command({ action: "page.delete", pageId: p.id });
     const page = await context.newPage();
     await page.goto(`${origin}/#settings/connections`);
