@@ -201,15 +201,19 @@ export class Book {
         return op.link ? m.setCellLink(i, op.r, op.c, op.link as never) : m.deleteCellLink(i, op.r, op.c);
       case "ir":
         m.insertRows(i, op.at, op.n);
+        this.names(op);
         return void this.info.trace.push(op);
       case "ic":
         m.insertColumns(i, op.at, op.n);
+        this.names(op);
         return void this.info.trace.push(op);
       case "dr":
         this.cutting(op, () => m.deleteRows(i, op.at, op.n));
+        this.names(op);
         return void this.info.trace.push(op);
       case "dc":
         this.cutting(op, () => m.deleteColumns(i, op.at, op.n));
+        this.names(op);
         return void this.info.trace.push(op);
       case "add": {
         if (i >= 0) return;
@@ -259,6 +263,13 @@ export class Book {
         this.info.ids.splice(to, 0, ...this.info.ids.splice(i, 1));
         return this.open(at);
       }
+    }
+  }
+  // Names of cells stay where they were in the engine; here they go along.
+  private names(op: Shift) {
+    for (const { name, scope, formula } of this.model.getDefinedNameList()) {
+      const next = shiftFormula(formula, "", op);
+      if (next !== formula) this.model.updateDefinedName(name, scope, name, scope, next);
     }
   }
   // Without its first or last row a range is shorter; the engine would lose

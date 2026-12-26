@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import init, { Model } from "@ironcalc/wasm";
 import { Session, type SessionInfo } from "@/components/office/sheet/session";
-import { areaOf, relativeFormula, shiftFormula, type Op, type Shift } from "@/components/office/sheet/ops";
+import { Book } from "@/components/office/sheet/book";
+import { textCells } from "@/components/office/sheet/clipboard";
+import { openFile, packState, unpackState, writeFile } from "@/components/office/sheet/file";
+import { decimals, kindOf } from "@/components/office/sheet/actions";
+import { bytesOf, read, unzip, zip } from "@/components/office/sheet/package";
+import { areaOf, nowhere, relativeFormula, shiftFormula, type Op, type Shift } from "@/components/office/sheet/ops";
 
 await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
 const engine = { fromBytes: (bytes: Uint8Array, language: string) => Model.fromBytes(bytes, language) };
@@ -204,4 +209,99 @@ test("three people at once always end with the same workbook", () => {
     net.people.forEach((p) => p.s.free());
   }
   assert.ok(changes > 700);
+});
+
+test("a range without its first or last row is shorter, a reference to nothing says so in every language", () => {
+  for (const language of ["en", "de"]) {
+    const { bytes, info } = start();
+    const book = Book.open(engine, bytes, info, language);
+    book.apply([
+      { k: "in", s: "s1", r: 15, c: 1, t: "=SUM(A2:A4)", l: "en" },
+      { k: "in", s: "s1", r: 16, c: 1, t: "=A4+1", l: "en" },
+      { k: "dr", s: "s1", at: 4, n: 1, name: "Sheet1" },
+      { k: "dr", s: "s1", at: 2, n: 1, name: "Sheet1" },
+    ]);
+    book.model.setLanguage("en");
+    assert.equal(book.model.getCellContent(0, 13, 1), "=SUM(A2:A2)");
+    assert.equal(book.model.getCellContent(0, 14, 1), "=#REF!+1");
+    assert.equal(book.model.getFormattedCellValue(0, 13, 1), "31");
+    book.free();
+  }
+  assert.equal(nowhere('=SUMME(Team!#REF!;"#REF!")', "de"), '=SUMME(#BEZUG!;"#REF!")');
+});
+
+// ---- Files ----
+
+const MAIN = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const relationships = (...list: [string, string, string][]) => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${OFFICE}/${type}" Target="${target}"/>`).join("")}</Relationships>`;
+async function workbook() {
+  const parts: Record<string, string> = {
+    "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>`,
+    "_rels/.rels": relationships(["rId1", "officeDocument", "xl/workbook.xml"]),
+    "xl/workbook.xml": `<workbook ${MAIN}><sheets><sheet name="Kosten" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Alles">Kosten!$B$2:$B$4</definedName></definedNames></workbook>`,
+    "xl/_rels/workbook.xml.rels": relationships(["rId1", "worksheet", "worksheets/sheet1.xml"], ["rId2", "styles", "styles.xml"], ["rId3", "sharedStrings", "sharedStrings.xml"]),
+    "xl/styles.xml": `<styleSheet ${MAIN}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`,
+    "xl/sharedStrings.xml": `<sst ${MAIN} count="1" uniqueCount="1"><si><t>Miete</t></si></sst>`,
+    "xl/worksheets/sheet1.xml": `<worksheet ${MAIN}><sheetData><row r="1"><c r="A1" s="1" t="inlineStr"><is><t>Posten</t></is></c></row><row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2"><v>1.5</v></c><c r="C2" s="2"><v>46000</v></c></row><row r="3"><c r="B3"><v>2</v></c></row><row r="4"><c r="B4"><v>3</v></c></row><row r="5"><c r="B5"><f>SUM(B2:B4)</f><v>6.5</v></c><c r="C5"><f>_xlfn.TEXTJOIN(",",TRUE,B2:B4)</f><v>1</v></c></row></sheetData><dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="A2:A4"><formula1>"Miete,Strom"</formula1></dataValidation></dataValidations><drawing r:id="rId1"/></worksheet>`,
+    "xl/worksheets/_rels/sheet1.xml.rels": relationships(["rId1", "drawing", "../drawings/drawing1.xml"]),
+    "xl/drawings/drawing1.xml": `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor><xdr:from><xdr:col>4</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>15</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Chart 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="${OFFICE}" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`,
+    "xl/drawings/_rels/drawing1.xml.rels": relationships(["rId1", "chart", "../charts/chart1.xml"]),
+    "xl/charts/chart1.xml": `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:ser><c:val><c:numRef><c:f>Kosten!$B$2:$B$4</c:f></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>`,
+  };
+  return joined(await zip(new Map(Object.entries(parts).map(([name, text]) => [name, bytesOf(text)]))));
+}
+const joined = (list: Uint8Array[]) => new Uint8Array(Buffer.concat(list));
+
+test("an xlsx is read, changed and written: charts, rules and names go along with the rows", async () => {
+  const opened = await openFile(await workbook());
+  assert.deepEqual([...opened.unseen].sort(), ["charts", "dropdowns"]);
+  assert.deepEqual(opened.losses, []);
+  // By way of the state somebody gets who joins later.
+  const joining = await unpackState(await packState(opened));
+  const sent: Uint8Array[] = [];
+  const session = new Session(engine, joining.bytes, joining.info, "de", 0, "olga", (data) => sent.push(data));
+  const s = joining.info.ids[0];
+  assert.equal(session.live.model.getCellContent(0, 5, 2), "=SUMME(B2:B4)");
+  session.change([{ k: "ir", s, at: 3, n: 2, name: "Kosten" }]);
+  session.change([{ k: "in", s, r: 3, c: 2, t: "10,5", l: "de" }]);
+  session.change([{ k: "in", s, r: 9, c: 2, t: "=SUMME(Alles)", l: "de" }]);
+  assert.equal(session.live.model.getFormattedCellValue(0, 9, 2), "17");
+  sent.forEach((data, i) => session.receive(i + 1, true, data));
+  const { bytes, info } = session.capture();
+  const parts = await unzip(new Uint8Array(await (await writeFile({ ...joining, bytes, info })).arrayBuffer()));
+  const sheet = read(parts, "xl/worksheets/sheet1.xml")!;
+  assert.match(sheet, /<f>SUM\(B2:B6\)<\/f><v>17<\/v>/);
+  assert.match(sheet, /<f>_xlfn\.TEXTJOIN\(/);
+  assert.match(sheet, /<dataValidation [^>]*sqref="A2:A6"/);
+  assert.match(sheet, /<drawing /);
+  assert.match(read(parts, "xl/charts/chart1.xml")!, /Kosten!\$B\$2:\$B\$6/);
+  assert.match(read(parts, "xl/drawings/drawing1.xml")!, /<xdr:row>7<\/xdr:row>/);
+  assert.match(read(parts, "xl/workbook.xml")!, /Kosten!\$B\$2:\$B\$6/);
+  assert.match(read(parts, "xl/styles.xml")!, /numFmtId="14"/);
+  // And once more: the same workbook.
+  const again = await openFile(joined(await zip(parts)));
+  const model = Model.fromBytes(again.bytes, "en");
+  assert.equal(model.getCellContent(0, 2, 1), "Miete");
+  assert.equal(model.getCellStyle(0, 1, 1).style.font.b, true);
+  assert.equal(model.getFormattedCellValue(0, 7, 2), "17");
+});
+
+test("what is not a workbook is refused", async () => {
+  await assert.rejects(openFile(bytesOf("no workbook at all")));
+});
+
+test("pasted text: lines and tabs, or a list with separators", () => {
+  assert.deepEqual(textCells("a\tb\r\n1\t2\r\n"), [["a", "b"], ["1", "2"]]);
+  assert.deepEqual(textCells('a;b\n"x;y";2\n'), [["a", "b"], ["x;y", "2"]]);
+  assert.deepEqual(textCells("Hallo, Welt"), [["Hallo, Welt"]]);
+});
+
+test("number formats: their kind, one decimal place more or less", () => {
+  assert.deepEqual(["general", "#,##0.00", '#,##0.00 "€"', "0%", "dd.mm.yyyy", "hh:mm", "@"].map(kindOf), ["general", "number", "currency", "percent", "date", "time", "text"]);
+  assert.equal(decimals('#,##0.00 "€"', 1, ""), '#,##0.000 "€"');
+  assert.equal(decimals("#,##0.0", -1, ""), "#,##0");
+  assert.equal(decimals("0%", 1, ""), "0.0%");
+  assert.equal(decimals("general", -1, "1,25"), "0.0");
+  assert.equal(decimals('#,##0.00;[Red]-#,##0.00', -1, ""), "#,##0.0;[Red]-#,##0.0");
 });

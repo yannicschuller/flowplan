@@ -1,0 +1,76 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Flowplan's own spreadsheet editor (components/office/sheet-editor.tsx),
+// without an office server: a workbook made in the folder, typed into, there
+// again after a reload, and seen by a second person who has it open.
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function goTo(page: Page, cell: string) {
+  const name = page.getByRole("textbox", { name: "Zelle, zu der es geht" });
+  await name.fill(cell);
+  await name.press("Enter");
+  await expect(name).not.toBeFocused();
+}
+const content = (page: Page) => page.locator(".sheet-grid .ic-formula-bar-editor-wrapper textarea");
+async function write(page: Page, cell: string, text: string) {
+  await goTo(page, cell);
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+}
+async function reads(page: Page, cell: string, text: string) {
+  await expect(async () => {
+    await goTo(page, cell);
+    await expect(content(page)).toHaveValue(text, { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+const ready = (page: Page) => expect(page.locator(".office-screen[data-shown] .sheet-grid canvas")).toBeVisible({ timeout: 30_000 });
+const saved = (page: Page) => expect(page.locator(".office-state")).toHaveAttribute("data-state", "saved", { timeout: 30_000 });
+
+test("a workbook is made, written, saved and shared with a second person", async ({ page, browser }, info) => {
+  test.setTimeout(120_000);
+  page.context().setDefaultTimeout(15_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  await command({ action: "admin.settings", settings: { officeServerUrl: "" } });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Tabellen ${info.project.name}${Date.now()}` });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "sheet", name: "Kosten" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const file = (await made.json()) as { id: string };
+
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await write(page, "A1", "1,5");
+  await write(page, "A2", "2,5");
+  await write(page, "A3", "=SUMME(A1:A2)");
+  await reads(page, "A3", "=SUMME(A1:A2)");
+  await saved(page);
+  await page.reload();
+  await ready(page);
+  await reads(page, "A1", "1,5");
+
+  // Somebody else, in a browser of their own.
+  const context = await browser.newContext({ baseURL: origin, locale: "de-DE", viewport: page.viewportSize() });
+  await context.request.post("/api/auth/demo", { headers: { origin } });
+  const other = await context.newPage();
+  await other.goto(`/#office/${file.id}`);
+  await ready(other);
+  await reads(other, "A3", "=SUMME(A1:A2)");
+  await write(other, "B1", "Hallo");
+  await reads(page, "B1", "Hallo");
+  // A row above: what the others wrote moves along.
+  await goTo(other, "A1");
+  await other.getByRole("button", { name: "Zeilen und Spalten" }).click();
+  await other.getByRole("menuitem", { name: "Zeile darüber einfügen" }).click();
+  await reads(page, "A4", "=SUMME(A2:A3)");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await saved(page);
+  await context.close();
+  await command({ action: "page.delete", pageId: id });
+});
