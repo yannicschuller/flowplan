@@ -8,6 +8,9 @@ type Leaf = { element: Element; width: number; height: number; scale?: number };
 
 export const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[sign]!);
 export const styleSheet = (css: string) => `<style>${css.replace(/<\//g, "<\\/")}</style>`;
+// Pages of the app print the address behind a link; here it is in the PDF, and
+// it would move what is laid out.
+export const PLAIN_LINKS = ":is(.print-leaf, .book-sheet) a::after { content: none !important; }";
 export function printDocumentOf(title: string, css: string, body: string) {
   return `<!doctype html><html lang="${escapeHtml(document.documentElement.lang)}" data-theme="light"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>${styleSheet(css)}</head><body>${body}</body></html>`;
 }
@@ -21,7 +24,8 @@ export function printLeaves(title: string, leaves: Leaf[], more = "") {
     `html, body { margin: 0; padding: 0; background: #fff; }
 .print-leaf { position: relative; overflow: hidden; break-after: page; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .print-leaf:last-child { break-after: auto; }
-.print-leaf > * { transform-origin: 0 0; }`,
+.print-leaf > * { transform-origin: 0 0; }
+${PLAIN_LINKS}`,
     ...[...new Set(leaves.map((leaf) => leaf.scale ?? 1))].filter((scale) => scale !== 1).map((scale) => `.${scaled(scale)} > * { transform: scale(${scale}); }`),
     usedStyles(leaves.map((leaf) => leaf.element)),
     more,

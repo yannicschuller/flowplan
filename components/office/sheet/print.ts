@@ -7,7 +7,7 @@
 // which would only give a picture).
 import type { CellStyle, Color, ExtendedCellStyle, Icon } from "@ironcalc/wasm";
 import { TooLarge } from "../types";
-import { escapeHtml, fontFaces, printDocumentOf } from "../print-view";
+import { escapeHtml, fontFaces, PLAIN_LINKS, printDocumentOf } from "../print-view";
 import { measure, POINT, type SheetView } from "./view";
 
 const MOST = 100_000;
@@ -30,7 +30,7 @@ export function printBook(view: SheetView, name: string): string {
   // Every look once, by a class.
   const look = (css: string) => {
     if (!css) return "";
-    if (!rules.has(css)) rules.set(css, `c${rules.size}`);
+    if (!rules.has(css)) rules.set(css, `book-look${rules.size}`);
     return rules.get(css)!;
   };
   let left = MOST;
@@ -39,22 +39,23 @@ export function printBook(view: SheetView, name: string): string {
       if ((left -= cells) < 0) throw new TooLarge();
     });
     if (!made) return [];
-    pages.push(`@page sheet${n} { size: ${made.across ? "landscape" : "portrait"}; margin: 10mm 10mm 12mm; @bottom-center { content: counter(page) " / " counter(pages); font: 11px ${view.font}; color: #666; }${sheets.length > 1 ? ` @bottom-left { content: ${JSON.stringify(sheet.name).replace(/</g, "\\3c ")}; font: 11px ${view.font}; color: #666; }` : ""} }\n.sheet${n} { page: sheet${n}; }`);
-    return made.parts.map((html) => `<section class="sheet sheet${n}">${html}</section>`);
+    pages.push(`@page sheet${n} { size: ${made.across ? "landscape" : "portrait"}; margin: 10mm 10mm 12mm; @bottom-center { content: counter(page) " / " counter(pages); font: 11px ${view.font}; color: #666; }${sheets.length > 1 ? ` @bottom-left { content: ${JSON.stringify(sheet.name).replace(/</g, "\\3c ")}; font: 11px ${view.font}; color: #666; }` : ""} }\n.book-sheet${n} { page: sheet${n}; }`);
+    return made.parts.map((html) => `<section class="book-sheet book-sheet${n}">${html}</section>`);
   });
   const css = `${fontFaces(view.font)}
 @page { margin: 10mm; }
 ${pages.join("\n")}
 html, body { margin: 0; padding: 0; background: #fff; }
-.sheet { break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.sheet:last-child { break-after: auto; }
+.book-sheet { break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.book-sheet:last-child { break-after: auto; }
 table { border-collapse: collapse; table-layout: fixed; font-family: ${view.font}; color: #000; }
 tr { break-inside: avoid; }
 td { padding: 0; box-sizing: border-box; line-height: ${LINE}; vertical-align: bottom; text-align: left; position: relative; }
 td > div { overflow: hidden; white-space: pre; }
-td > div.w { white-space: pre-wrap; overflow-wrap: break-word; }
+td > div.book-wrap { white-space: pre-wrap; overflow-wrap: break-word; }
 td > svg, td > i { position: absolute; }
 a { color: inherit; }
+${PLAIN_LINKS}
 ${[...rules].map(([rule, name]) => `.${name} { ${rule} }`).join("\n")}`;
   return printDocumentOf(name, css, `<main>${parts.join("") || "<section></section>"}</main>`);
 }
@@ -214,7 +215,7 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
         const link = m.getCellLink(i, source, own),
           href = link?.type === "External" && /^(https?:|mailto:|tel:)/i.test(link.target) ? link.target : "";
         const words = escapeHtml(written);
-        inside = `<div class="${look(css.join("; "))}${wrap ? " w" : ""}" dir="auto">${href ? `<a href="${escapeHtml(href)}">${words}</a>` : words}</div>`;
+        inside = `<div class="${look(css.join("; "))}${wrap ? " book-wrap" : ""}" dir="auto">${href ? `<a href="${escapeHtml(href)}">${words}</a>` : words}</div>`;
         if (align === "left") inside = inside.replace(' dir="auto"', type === 2 && /[\u0590-\u08ff]/.test(written) ? ' dir="auto"' : "");
         else inside = inside.replace(' dir="auto"', "");
       }
@@ -305,7 +306,7 @@ const SIGNS: Record<Icon, [path: string, stroke?: number]> = {
   Flag: ["M5 22V3l14 5-14 6", 2],
   Check: ["M20 6 9 17l-5-5", 3],
   Cross: ["M18 6 6 18M6 6l12 12", 3],
-  Exclamation: [`${ROUND}M12 7v6M12 16.5h.01`, 2],
+  Exclamation: [`${ROUND}M12 6.5v7M12 15.5v2`, 2],
   Star: ["m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.900L12 17.8 5.8 21.1 7 14.2 2 9.300l6.9-1Z"],
   Heart: ["M12 21 3.5 12.500a5.5 5.5 0 0 1 8.5-7 5.5 5.5 0 0 1 8.5 7Z"],
   ThumbsUp: ["M7 10v12M15 5.9 14 10h6a2 2 0 0 1 2 2.500l-2.5 8a2 2 0 0 1-2 1.500H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h3l5-8a3 3 0 0 1 3 3.900Z", 1.5],

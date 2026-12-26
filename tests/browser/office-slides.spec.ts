@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 // The presentation editor (#1664): a presentation made in a folder opens in
@@ -98,5 +99,53 @@ test("a presentation: made in a folder, written by two people, presented", async
 
   expect(errors).toEqual([]);
   expect(outside).toEqual([]);
+  await command({ action: "page.delete", pageId: id });
+});
+
+test("a presentation downloads as pictures and as pages for a PDF", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  page.context().setDefaultTimeout(15_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Export ${info.project.name}${Date.now()}` });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "slides", name: "Planung" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  // Nothing goes to a printer.
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await page.goto(`/#office/${((await made.json()) as { id: string }).id}`);
+  await ready(page);
+  const pick = async (item: RegExp) => {
+    await page.getByRole("button", { name: "Herunterladen" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  const file = async (item: RegExp) => {
+    const download = page.waitForEvent("download", { timeout: 30_000 });
+    await pick(item);
+    const got = await download;
+    return { name: got.suggestedFilename(), data: readFileSync((await got.path())!) };
+  };
+
+  await write(page, title(page), "Unser Plan");
+  const one = await file(/^Bilder der Folien/);
+  expect(one.name).toBe("Planung.png");
+  expect([one.data.readUInt32BE(16), one.data.readUInt32BE(20)]).toEqual([1920, 1080]);
+  await page.getByRole("button", { name: "Neue Folie" }).click();
+  await page.getByRole("menuitem", { name: "Titel und Inhalt" }).click();
+  await expect(page.locator(".os-slide-button")).toHaveCount(2);
+  const both = await file(/^Bilder der Folien/);
+  expect(both.name).toBe("Planung.zip");
+  for (const name of ["Folie 1.png", "Folie 2.png"]) expect(both.data.toString("latin1")).toContain(name);
+  await pick(/^PDF/);
+  const leaves = page.frameLocator("iframe.print-frame").locator(".print-leaf");
+  await expect(leaves).toHaveCount(2, { timeout: 30_000 });
+  await expect(leaves.first()).toContainText("Unser Plan");
   await command({ action: "page.delete", pageId: id });
 });
