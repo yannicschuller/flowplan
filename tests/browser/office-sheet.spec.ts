@@ -68,6 +68,7 @@ test("a workbook is made, written, saved and shared with a second person", async
   await page.getByRole("button", { name: "Funktionen", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Funktionen" });
   await expect(menu).toBeVisible();
+  expect(await menu.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   await write(other, "C1", "Welt");
   await saved(other);
   await page.waitForTimeout(500);

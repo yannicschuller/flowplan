@@ -1233,13 +1233,15 @@ async function ownSheetScene(page: Page, ctx: SceneContext, title: string) {
     .first()
     .waitFor();
   const cell = page.getByRole("textbox", { name: "Cell to go to" });
-  for (const [r, row] of SHEET_ROWS.entries())
-    for (const [c, text] of row.entries()) {
-      await cell.fill(`${"ABCD"[c]}${r + 1}`);
-      await cell.press("Enter");
+  // Row by row, from cell to cell with the Tab key.
+  for (const [r, row] of SHEET_ROWS.entries()) {
+    await cell.fill(`A${r + 1}`);
+    await cell.press("Enter");
+    for (const text of row) {
       await page.keyboard.type(text);
-      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
     }
+  }
   await cell.fill("D2");
   await cell.press("Enter");
   await page

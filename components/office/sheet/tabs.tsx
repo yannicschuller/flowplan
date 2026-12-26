@@ -9,7 +9,7 @@ import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
 import { IconButton } from "../../ui-kit";
 import { badName, freeName, totals } from "./actions";
-import { Colours, Item, Line, Menu, type Grid } from "./toolbar";
+import { Colours, Item, Line, Menu, menuHost, type Grid } from "./toolbar";
 import type { SheetView } from "./view";
 
 export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; readOnly: boolean }) {
@@ -149,9 +149,9 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
           <Dropdown.Trigger asChild>
             <span className="context-anchor" ref={(el) => void (el && ((el.style.left = `${menu.x}px`), (el.style.top = `${menu.y}px`)))} aria-hidden="true" />
           </Dropdown.Trigger>
-          <Dropdown.Portal>
+          <Dropdown.Portal container={menuHost()}>
             <MenuContent
-              className={`dropdown ic-color-picker sheet-menu${menu.colours ? " sheet-menu-colours" : ""}`}
+              className={`dropdown sheet-menu${menu.colours ? " sheet-menu-colours" : ""}`}
               side="top"
               align="start"
               sideOffset={4}

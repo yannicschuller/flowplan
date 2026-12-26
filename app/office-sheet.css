@@ -9,7 +9,8 @@
   min-height: 0;
 }
 /* The class the grid respects while the focus is inside; none of its look. */
-.sheet-editor .sheet-part.ic-border-picker {
+.sheet-editor .sheet-part.ic-border-picker,
+.sheet-menus.ic-border-picker {
   display: contents;
   font-family: inherit;
   font-size: inherit;

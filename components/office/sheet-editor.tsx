@@ -24,7 +24,7 @@ import { Overlay } from "./sheet/overlay";
 import type { Loss, Unseen } from "./sheet/read";
 import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
-import { Item, Line, Toolbar, type Grid } from "./sheet/toolbar";
+import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
 type Open = { view: SheetView; unseen: Unseen[] };
@@ -414,9 +414,9 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           <Dropdown.Trigger asChild>
             <span className="context-anchor" ref={(el) => void (el && ((el.style.left = `${menu.x}px`), (el.style.top = `${menu.y}px`)))} aria-hidden="true" />
           </Dropdown.Trigger>
-          <Dropdown.Portal>
+          <Dropdown.Portal container={menuHost()}>
             <MenuContent
-              className="dropdown ic-color-picker sheet-menu"
+              className="dropdown sheet-menu"
               align="start"
               sideOffset={2}
               collisionPadding={safeCollisionPadding()}
