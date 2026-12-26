@@ -89,35 +89,28 @@ async function mayEditFiles(user: Identity, page: Page) {
   return role === "editor" || role === "owner";
 }
 
-// With what only the server needs: the page, the content hash (#947,
-// modules/files/file-hashes.ts) and whether the space is end-to-end encrypted.
-type Entry = MediaItem & { page: Page; sha256: string | null; encrypted: boolean };
+type FileFilter = { kind?: MediaKind; query?: string; pageId?: string };
+type FileRow = Page & {
+  file_id: string;
+  file_name: string;
+  mime: string | null;
+  size: number;
+  file_created: string;
+  encrypted: number | null;
+  sha256: string | null;
+  in_folder: number;
+};
 // Every file of the workspace this person may see (readable page outside
 // the trash, no journal behind a PIN, not of a hidden record, not in the
-// trash), newest first, with whether it is used and may be deleted. With
-// `pageId` only the files of that page (the cover dialog's existing
-// images, #396); usage is still judged against the whole workspace.
-export async function mediaEntries(
-  user: Identity,
-  workspaceId: string,
-  options: { kind?: MediaKind; query?: string; pageId?: string } = {},
-): Promise<Entry[]> {
+// trash), newest first. With `pageId` only the files of that page (the cover
+// dialog's existing images, #396). One after the other, so that whoever has
+// enough stops there and the rest is not checked.
+async function* visibleFiles(user: Identity, workspaceId: string, options: FileFilter): AsyncGenerator<FileRow, void, undefined> {
   await requireMember(user, workspaceId);
   const kind = options.kind || "all",
     query = (options.query || "").trim().slice(0, 200),
     pageId = options.pageId || "";
-  const rows = await all<
-    Page & {
-      file_id: string;
-      file_name: string;
-      mime: string;
-      size: number;
-      file_created: string;
-      encrypted: number | null;
-      sha256: string | null;
-      in_folder: number;
-    }
-  >(
+  const rows = await all<FileRow>(
     `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.created_at file_created,s.encrypted,f.sha256,f.in_folder
      FROM files f JOIN pages p ON p.id=f.page_id LEFT JOIN spaces s ON s.id=p.space_id
      WHERE p.workspace_id=? AND p.deleted_at IS NULL AND f.deleted_at IS NULL
@@ -130,21 +123,30 @@ export async function mediaEntries(
     ...(query ? [query] : []),
   );
   const readable = new Map<string, boolean>(),
-    deletable = new Map<string, MediaItem["deleteBlocked"] | null>(),
     hiddenFiles = new Map<string, Set<string>>(),
     locked = await lockedPageIds(user, workspaceId);
-  const visible: (typeof rows)[number][] = [];
   for (const row of rows) {
     if (!readable.has(row.id)) readable.set(row.id, !locked.has(row.id) && !!(await pageRole(user, row)));
     if (!readable.get(row.id)) continue;
     if (!hiddenFiles.has(row.id)) hiddenFiles.set(row.id, await hiddenFileIds(user, row));
     if (hiddenFiles.get(row.id)!.has(row.file_id)) continue;
-    visible.push(row);
+    yield row;
   }
+}
+
+// With what only the server needs: the page, the content hash (#947,
+// modules/files/file-hashes.ts) and whether the space is end-to-end encrypted.
+type Entry = MediaItem & { page: Page; sha256: string | null; encrypted: boolean };
+// The files this person may see (visibleFiles) with whether each is used and
+// may be deleted; usage is judged against the whole workspace, with `pageId` too.
+export async function mediaEntries(user: Identity, workspaceId: string, options: FileFilter = {}): Promise<Entry[]> {
+  const visible: FileRow[] = [];
+  for await (const row of visibleFiles(user, workspaceId, options)) visible.push(row);
   const used = await usedFileIds(
     workspaceId,
     visible.filter((row) => !row.encrypted).map((row) => row.file_id),
   );
+  const deletable = new Map<string, MediaItem["deleteBlocked"] | null>();
   const entries: Entry[] = [];
   for (const row of visible) {
     const { file_id, file_name, mime, size, file_created, encrypted, sha256, in_folder, ...page } = row;
@@ -172,6 +174,22 @@ export async function mediaEntries(
     });
   }
   return entries;
+}
+
+// The names of the newest files for the "@" menu: no videos or sound, and
+// without what the whole workspace is read for (is a file used, has it a
+// duplicate). So an item has no `unused`: never guess it here, files in use
+// could end in the trash.
+const MEDIA_NAMES = 8;
+export async function mediaNames(user: Identity, workspaceId: string, options: FileFilter = {}) {
+  const items: Pick<MediaItem, "id" | "name" | "url" | "kind" | "pageTitle">[] = [];
+  for await (const row of visibleFiles(user, workspaceId, options)) {
+    const kind = kindOf(row.mime || "");
+    if (kind === "video" || kind === "audio") continue;
+    items.push({ id: row.file_id, name: row.file_name || "Datei", url: `/api/files/${row.file_id}`, kind, pageTitle: row.title });
+    if (items.length === MEDIA_NAMES) break;
+  }
+  return { items };
 }
 
 // Files of all pages the person can read in a workspace, newest first.

@@ -460,6 +460,8 @@ function useRecordReferences(workspaceId: string | undefined, query: string, exc
 }
 // Files for the mention dialog (#947): the media library's search by name,
 // images and documents (no videos or sound), only what the person may read.
+// `names`: just the first hits, not where each file is used; an older server
+// answers with the full list, so the filter and the limit stay here too.
 function useFileReferences(workspaceId: string | undefined, query: string) {
   const [hits, setHits] = useState<FileHit[]>([]);
   const term = query.trim();
@@ -470,7 +472,7 @@ function useFileReferences(workspaceId: string | undefined, query: string) {
     }
     let active = true;
     const timer = setTimeout(() => {
-      api<{ items: FileHit[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, q: term })}`)
+      api<{ items: FileHit[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, q: term, names: "1" })}`)
         .then((found) => active && setHits(found.items.filter((f) => f.kind !== "video" && f.kind !== "audio").slice(0, 8)))
         .catch(() => active && setHits([]));
     }, 250);
