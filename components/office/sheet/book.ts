@@ -79,7 +79,10 @@ export class Book {
       this.settle();
     }
   }
+  // Counts what may have changed anything in it.
+  changes = 0;
   private settle() {
+    this.changes++;
     try {
       this.model.resumeEvaluation();
       this.model.evaluate();

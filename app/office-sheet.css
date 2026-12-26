@@ -294,6 +294,10 @@
 .sheet-grid :is(.ic-toolbar-wrapper, .ic-sheet-tab-bar-container, .ic-right-drawer, .ic-formula-bar-address, .ic-formula-bar-button, .ic-worksheet-link-tooltip-actions, .ic-fh-link) {
   display: none;
 }
+/* The grid counts their borders in addition (globals.css does not). */
+.sheet-grid :is(.ic-worksheet-cell-outline, .ic-worksheet-area-outline, .ic-worksheet-extend-to-outline, .ic-worksheet-editor-wrapper, .ironcalc-cell-handle) {
+  box-sizing: content-box;
+}
 .sheet-grid .ic-formula-bar-root {
   padding-left: calc(92px + var(--space-3));
   border-top: 0;

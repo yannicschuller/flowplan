@@ -16,6 +16,9 @@ const HEAD_X = 30,
   FROZEN = 3;
 // How much larger the grid writes a point.
 const POINT = 1.2;
+// What the grid asks for each cell, row and column, and how many answers are kept.
+const KEPT = ["getCellArrayStructure", "getColumnWidth", "getFrozenRowsCount", "getMergedCells", "getRowHeight"] as const;
+const SAID = 20_000;
 const DARK_PAPER = "#16171c";
 type Box4 = { sheet: number; row: number; column: number; width: number; height: number };
 const areaOfBox = (b: Box4): Area => [b.row, b.column, b.row + b.height - 1, b.column + b.width - 1];
@@ -298,6 +301,26 @@ export class SheetView {
 
   // ---- What the grid gets ----
 
+  // The grid asks for every cell it shows at each of its drawings, although
+  // mostly only the selection has moved: what the engine said holds until
+  // something changes.
+  private said = new Map<string, Map<number, unknown>>();
+  private saidOf: { book: unknown; changes: number; dark: boolean } | null = null;
+  private ask<T>(name: string, sheet = 0, row = 0, column = 0, find = () => (this.live as unknown as Record<string, (...a: number[]) => T>)[name](sheet, row, column)): T {
+    const { book } = this;
+    if (this.saidOf?.book !== book || this.saidOf.changes !== book.changes || this.saidOf.dark !== this.dark) {
+      this.said.clear();
+      this.saidOf = { book, changes: book.changes, dark: this.dark };
+    }
+    let answers = this.said.get(name);
+    if (!answers || answers.size > SAID) this.said.set(name, (answers = new Map()));
+    // Rows and columns: 2^20 and 2^14.
+    const key = (sheet * 2 ** 21 + row) * 2 ** 15 + column;
+    let answer = answers.get(key);
+    if (answer === undefined) answers.set(key, (answer = find()));
+    return answer as T;
+  }
+
   private grid(): Model {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const view = this;
@@ -312,30 +335,32 @@ export class SheetView {
     const own: Partial<Record<keyof Model, unknown>> = {
       // ---- Reading ----
       getCellStyle(sheet: number, row: number, column: number) {
-        const got = view.live.getCellStyle(sheet, row, column),
-          { font, fill } = got.style;
-        font.sz = Math.round(font.sz * POINT * 100) / 100;
-        if (view.dark && !fill.color && font.color) font.color = readable(font.color, view.live);
-        // Bars behind light text: dark ones.
-        if (view.dark && !fill.color && got.data_bar) got.data_bar = { ...got.data_bar, is_gradient: false, positive_color: dimmed(got.data_bar.positive_color, view.live), negative_color: dimmed(got.data_bar.negative_color, view.live) };
-        return got;
+        return view.ask("getCellStyle", sheet, row, column, () => {
+          const got = view.live.getCellStyle(sheet, row, column),
+            { font, fill } = got.style;
+          font.sz = Math.round(font.sz * POINT * 100) / 100;
+          if (view.dark && !fill.color && font.color) font.color = readable(font.color, view.live);
+          // Bars behind light text: dark ones.
+          if (view.dark && !fill.color && got.data_bar) got.data_bar = { ...got.data_bar, is_gradient: false, positive_color: dimmed(got.data_bar.positive_color, view.live), negative_color: dimmed(got.data_bar.negative_color, view.live) };
+          return got;
+        });
       },
       getCellContent: (sheet: number, row: number, column: number) => (sheet === view.index ? view.typed(row, column) : unmarked(view.live.getCellContent(sheet, row, column))),
       // A merged title that begins in a frozen column and ends behind it is
       // left out by the grid, unless nothing is frozen for its text.
       getCellType(sheet: number, row: number, column: number) {
-        const frozen = view.live.getFrozenColumnsCount(sheet);
-        view.crossing = frozen && column <= frozen && view.live.getMergedCells(sheet).some((m) => m.row === row && m.column === column && m.column + m.width - 1 > frozen) ? `${row}:${column}` : "";
-        return view.live.getCellType(sheet, row, column);
+        const frozen = view.ask<number>("getFrozenColumnsCount", sheet);
+        view.crossing = frozen && column <= frozen && view.ask<ReturnType<Model["getMergedCells"]>>("getMergedCells", sheet).some((m) => m.row === row && m.column === column && m.column + m.width - 1 > frozen) ? `${row}:${column}` : "";
+        return view.ask("getCellType", sheet, row, column);
       },
       getFormattedCellValue(sheet: number, row: number, column: number) {
         view.crossing = view.crossing === `${row}:${column}` ? "now" : "";
-        return view.live.getFormattedCellValue(sheet, row, column);
+        return view.ask("getFormattedCellValue", sheet, row, column);
       },
       getFrozenColumnsCount(sheet: number) {
         const now = view.crossing === "now";
         view.crossing = "";
-        return now ? 0 : view.live.getFrozenColumnsCount(sheet);
+        return now ? 0 : view.ask("getFrozenColumnsCount", sheet);
       },
       getLanguage: () => view.language,
       getLocale: () => view.language,
@@ -366,6 +391,7 @@ export class SheetView {
       setLocale() {},
       flushSendQueue: () => new Uint8Array(),
     };
+    for (const name of KEPT) own[name] = (sheet: number, row?: number, column?: number) => view.ask(name, sheet, row, column);
     const reading = /^(get|can|copy|resolve|cycle|is)/;
     const made = new Map<string, unknown>();
     return new Proxy({} as Model, {

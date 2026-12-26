@@ -25,6 +25,7 @@ import type { Loss, Unseen } from "./sheet/read";
 import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
 import { gatherHandles } from "./sheet/handles";
+import { notePen } from "./sheet/pen";
 import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
@@ -164,6 +165,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       const root = host.querySelector(".ic-workbook-container");
       if (!root || view.still) return;
       gatherHandles(host);
+      notePen(host);
       view.still = true;
       root.dispatchEvent(new window.KeyboardEvent("keydown", { key: "PageUp", bubbles: true, cancelable: true }));
       view.still = false;
@@ -348,7 +350,19 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     // After the click that follows, which would close it again.
     if (long && host) setTimeout(() => menuAt(host.querySelector(".ic-worksheet-sheet-canvas") ?? host, long.x, long.y), 60);
   };
+  // Within one cell nothing changes; the grid would draw itself all the same.
+  const over = useRef("");
+  const still = (event: PointerEvent) => {
+    const area = event.buttons === 1 && !inCell(event.target) && host?.querySelector(".ic-worksheet-wrapper")?.getBoundingClientRect();
+    if (!area) return void (over.current = "");
+    const { r, c } = view.cellAt(event.clientX - area.left, event.clientY - area.top),
+      { s, a } = view.selection(),
+      now = r && c ? [s, r, c, ...a].join() : "";
+    if (now && now === over.current) event.stopPropagation();
+    over.current = now;
+  };
   const dragged = (event: PointerEvent) => {
+    still(event);
     if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) release();
   };
 
