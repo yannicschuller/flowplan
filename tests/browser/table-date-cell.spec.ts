@@ -48,14 +48,21 @@ async function setup(page: Page, name: string) {
   return { tr, cell: tr.locator("td").nth(2), due };
 }
 
-// The popover is whole on screen, below or above its cell.
+// The popover is whole on screen, below or above its cell; on a phone it is
+// a sheet from the bottom, as wide as the screen.
 async function fullyShown(page: Page, popover: Locator, cell: Locator) {
+  const view = page.viewportSize()!;
+  const sheet = view.width < 600;
+  // The sheet slides in from below.
+  if (sheet) await expect.poll(async () => { const b = (await popover.boundingBox())!; return Math.round(b.y + b.height); }).toBe(view.height);
   const box = (await popover.boundingBox())!;
   const at = (await cell.boundingBox())!;
-  const view = page.viewportSize()!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(view.width);
-  expect(box.y >= at.y + at.height - 1 || box.y + box.height <= at.y + 1).toBe(true);
+  if (sheet) {
+    expect(box.width).toBe(view.width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+  } else expect(box.y >= at.y + at.height - 1 || box.y + box.height <= at.y + 1).toBe(true);
   // Every control has its full width inside the popover.
   for (const control of await popover.locator("input, button").all()) {
     const c = (await control.boundingBox())!;
@@ -64,7 +71,7 @@ async function fullyShown(page: Page, popover: Locator, cell: Locator) {
   }
 }
 
-test("#607: a table's date opens in a popover beside the cell, keys as in the other cells", async ({ page }, info) => {
+test("#607: a table's date opens in a popover beside the cell, on a phone in a sheet, keys as in the other cells", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { tr, cell, due } = await setup(page, "Datumszelle");

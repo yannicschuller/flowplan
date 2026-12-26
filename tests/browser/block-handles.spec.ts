@@ -116,8 +116,16 @@ test("on touch screens every block has a faint handle, at least 44 px to tap, wi
   await editor.locator(":scope > p", { hasText: "Bravo" }).tap();
   await expect.poll(() => opacity(page, "Absatz · Bravo")).toBeGreaterThan(0.5);
   const bravo = page.getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true });
-  const box = (await bravo.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(44);
+  // The area that takes the tap, not the box: K-Note's lines stand 32 px
+  // apart, so the box grows less towards a neighbour (block-handle-reach.ts).
+  const tappable = await bravo.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    let height = 0;
+    for (let y = box.top - 30; y < box.bottom + 30; y++) if (el.contains(document.elementFromPoint(x, y))) height++;
+    return height;
+  });
+  expect(tappable).toBeGreaterThanOrEqual(44);
   // The faint handles take taps too: a tap opens the menu, the text keeps
   // no focus (no keyboard).
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });

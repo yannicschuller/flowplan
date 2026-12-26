@@ -33,7 +33,7 @@ async function startMock(): Promise<Mock> {
       mock.systems.push(system.slice(0, 40));
       const handle = (title: string) => new RegExp(`(p\\d+) \\w+ „${title}[^“]*“`).exec(prompt)?.[1] || "";
       let answer = "Dazu habe ich nichts gefunden.";
-      if (system.startsWith("You plan changes in Flowplan")) {
+      if (system.startsWith("You plan changes in K-Note")) {
         round = prompt.includes('<daten tool="read_page"') ? 2 : 1;
         answer =
           round === 1

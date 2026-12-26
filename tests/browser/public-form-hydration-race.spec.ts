@@ -53,7 +53,10 @@ async function holdScripts(context: BrowserContext, page: Page) {
   const firstScript = new Promise<void>((resolve) => (sawScript = resolve));
   let blocked = 0;
   await page.route("**/*", async (route) => {
-    if (route.request().resourceType() !== "script") return route.continue();
+    // The language's catalogue (en-US) stands in the head and blocks the parser
+    // by design; only the app's own scripts are held back.
+    const request = route.request();
+    if (request.resourceType() !== "script" || new URL(request.url()).pathname.startsWith("/i18n/")) return route.continue();
     blocked++;
     sawScript();
     await scriptsReleased;

@@ -46,6 +46,16 @@ async function setUp(page: Page) {
   return boot;
 }
 
+// The section "Sammlungen" shows only while there is a collection.
+async function withCollection(page: Page, workspaceId: string) {
+  const { id } = z.object({ id: z.string() }).parse(await command(page, { action: "collection.create", workspaceId, name: "Offene Kunden", query: "#Kunde" }));
+  const back = restore;
+  restore = async () => {
+    await command(page, { action: "collection.delete", collectionId: id });
+    await back?.();
+  };
+}
+
 test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by dragging; kept after a reload", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "The desktop sidebar.");
   const boot = await setUp(page);
@@ -118,7 +128,8 @@ test("shortcuts: add a place and a page, remove one, move by Alt + arrows and by
 
 test("sections: Show N, moved to the Meetings tab, added again; kept after a reload", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "The desktop sidebar.");
-  await setUp(page);
+  const boot = await setUp(page);
+  await withCollection(page, boot.workspace.id);
   await page.goto("/#home");
   const sidebar = page.locator("aside.sidebar");
   const collections = sidebar.locator('[data-section-kind="collections"]');
@@ -183,6 +194,7 @@ async function withoutCalendar(page: Page, workspaceId: string) {
 test("the Home put in when only a hidden Meetings tab is left is read-only", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "The desktop sidebar.");
   const boot = await setUp(page);
+  await withCollection(page, boot.workspace.id);
   await withoutCalendar(page, boot.workspace.id);
   const layout = await layoutNow(page);
   const meetings = layout.tabs.find((tab) => tab.kind === "meetings")!;

@@ -132,7 +132,7 @@ test("End reaches the last row of a large last branch", async ({ page }, info) =
   await expect(focused).toHaveAttribute("aria-setsize", "205");
 });
 
-test("rows of a large level count the sub-space and \"Add sub-space\" after them", async ({ page }, info) => {
+test("rows of a large level count the sub-space after them", async ({ page }, info) => {
   const tag = `${info.project.name}${Date.now()}`;
   const f = await setup(page, tag);
   const first = await f.create(`Anfang ${tag}`);
@@ -141,13 +141,10 @@ test("rows of a large level count the sub-space and \"Add sub-space\" after them
   const tree = await openTree(page, info.project.name === "mobile", f.spaceId);
   const firstRow = tree.locator(`[role="treeitem"][data-page-id="${first}"]`);
   await expect(firstRow).toHaveAttribute("aria-posinset", "1");
-  await expect(firstRow).toHaveAttribute("aria-setsize", "202");
+  await expect(firstRow).toHaveAttribute("aria-setsize", "201");
   const subspace = tree.locator(".subspace-row");
   await expect(subspace).toHaveAttribute("aria-posinset", "201");
-  await expect(subspace).toHaveAttribute("aria-setsize", "202");
-  const add = tree.getByRole("treeitem", { name: "Unterbereich hinzufügen" });
-  await expect(add).toHaveAttribute("aria-posinset", "202");
-  await expect(add).toHaveAttribute("aria-setsize", "202");
+  await expect(subspace).toHaveAttribute("aria-setsize", "201");
 });
 
 test("ArrowUp past an unfolded large branch reaches the previous sibling, not that branch's last rendered row", async ({ page }, info) => {
@@ -166,16 +163,21 @@ test("ArrowUp past an unfolded large branch reaches the previous sibling, not th
   await expect(parentRow).toHaveAttribute("aria-expanded", "true");
   await expect(tree.locator("[data-virtual-level]")).toHaveCount(2);
 
-  // The 151st top-level row: scrolled to (less than a window at a time) and focused.
+  // The 151st top-level row: scrolled to (less than a window at a time) and
+  // focused. The window can follow later than the next frames: past the row,
+  // the way goes back up.
   const row = tree.locator('[role="treeitem"][aria-level="1"][aria-posinset="151"]');
-  for (let step = 0; step < 100 && !(await row.count()); step++) {
-    // The window follows on the next frames.
+  for (let step = 0; step < 200 && !(await row.count()); step++) {
+    const past = await tree
+      .locator('[role="treeitem"][aria-level="1"]')
+      .evaluateAll((rows) => rows.map((el) => Number(el.getAttribute("aria-posinset"))).filter((at) => at > 1).some((at) => at > 151));
     await scroller.evaluate(
-      (el) =>
+      (el, by) =>
         new Promise((done) => {
-          el.scrollTop += 400;
+          el.scrollTop += by;
           requestAnimationFrame(() => requestAnimationFrame(done));
         }),
+      past ? -400 : 400,
     );
   }
   await row.focus();

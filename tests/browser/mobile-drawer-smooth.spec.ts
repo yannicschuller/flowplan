@@ -72,7 +72,7 @@ const actAndWatch = (page: Page, action: "tap" | "escape") =>
   page.evaluate(async (action) => {
     const shell = document.querySelector<HTMLElement>(".app-shell")!;
     if (action === "tap") {
-      const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => b.getAttribute("aria-label")?.startsWith("Navigation"))!;
+      const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => b.textContent?.startsWith("Navigation"))!;
       tab.click();
     } else {
       (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
@@ -216,7 +216,7 @@ const measureSlide = (page: Page) =>
         try {
           observer.observe({ type: "longtask", buffered: false });
         } catch {}
-        const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => (b.getAttribute("aria-label") || "").startsWith("Navigation"))!;
+        const tab = [...document.querySelectorAll<HTMLButtonElement>(".mobile-tab-bar button")].find((b) => b.textContent?.startsWith("Navigation"))!;
         const width = sidebar.getBoundingClientRect().width;
         let firstMove = -1;
         let mobileBeforeEnd = false;

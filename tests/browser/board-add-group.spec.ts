@@ -34,8 +34,11 @@ test("a new status becomes its own board column; a due date can be removed", asy
   await page.getByLabel("Name der neuen Gruppe").fill("Warten auf Kunde");
   await page.getByLabel("Name der neuen Gruppe").press("Enter");
   const column = page.getByRole("region", { name: "Gruppe Warten auf Kunde" });
-  await expect(column).toBeVisible();
+  // The phone's sheet is modal: the board behind it is hidden from the
+  // accessibility tree until the sheet closes.
+  await expect(page.getByRole("region", { name: "Gruppe Warten auf Kunde", includeHidden: true })).toBeVisible();
   await closeBoardGroup(page, settings);
+  await expect(column).toBeVisible();
   await expect(page.locator(".board-column")).toHaveCount(before + 1);
   // A card created there gets the new status.
   await column.getByRole("button", { name: "Neue Aufgabe" }).click();

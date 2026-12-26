@@ -7,6 +7,9 @@ test("legacy icon-only navigation never hides labels after reload", async ({ pag
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
+  // The section shows only while there is a collection.
+  const collection = await page.request.post("/api/command", { headers: { origin }, data: { action: "collection.create", workspaceId: boot.workspace.id, name: "Offene Kunden", query: "#Kunde" } });
+  const { id: collectionId } = await collection.json();
   // Restore a legacy device cache without changing the shared demo account.
   await page.addInitScript((workspaceId) => {
     localStorage.setItem(`flowplan-sidebar:${workspaceId}`, JSON.stringify({ keys: ["g:nav", "g:collections"], updatedAt: Date.now() + 1000 }));
@@ -27,4 +30,5 @@ test("legacy icon-only navigation never hides labels after reload", async ({ pag
   await page.reload();
   await checkLabels();
   await expect(inbox).toHaveAttribute("aria-current", "page");
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "collection.delete", collectionId } });
 });

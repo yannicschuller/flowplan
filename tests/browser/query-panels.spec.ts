@@ -97,7 +97,7 @@ test("changing the media destination resets the file field before a record is cr
   await field.selectOption("other")
   await pick(`B${tag}`)
   await expect(field).toHaveValue("second")
-  await dialog.getByRole("button", { name: "Eintrag anlegen" }).click()
+  await dialog.getByRole("button", { name: "Eintrag erstellen" }).click()
   await expect(dialog).toHaveCount(0)
   expect((await read(a)).rows).toHaveLength(0)
   expect((await read(b)).rows[0].cells.second).toBeTruthy()

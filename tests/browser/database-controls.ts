@@ -237,7 +237,9 @@ export async function addBoardGroup(page: Page, name: string) {
   const settings = await openNewBoardGroup(page);
   await page.getByLabel("Name der neuen Gruppe").fill(name);
   await page.getByLabel("Name der neuen Gruppe").press("Enter");
-  await expect(page.getByRole("region", { name: `Gruppe ${name}` })).toBeVisible();
+  // The phone's sheet is modal: the board behind it is hidden from the
+  // accessibility tree until the sheet closes.
+  await expect(page.getByRole("region", { name: `Gruppe ${name}`, includeHidden: true })).toBeVisible();
   await closeBoardGroup(page, settings);
 }
 export async function closeBoardGroup(page: Page, settings: Locator) {

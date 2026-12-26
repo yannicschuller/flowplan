@@ -116,7 +116,9 @@ test("a collapsed code block of a long document keeps its fade until it is scrol
   const f = await openLong(page);
   // A collapsed code block keeps its fade until it is scrolled to its end.
   const block = page.locator(".code-block-view[data-collapsed='true']").last();
-  await block.scrollIntoViewIfNeeded();
+  // The editor may still draw the block anew after opening, on a slow machine
+  // between finding it and scrolling to it.
+  await expect(() => block.scrollIntoViewIfNeeded({ timeout: 5000 })).toPass();
   await expect(block.locator(".code-block-fade")).toHaveCount(1);
   await block.locator("pre").evaluate((pre) => (pre.scrollTop = pre.scrollHeight));
   await expect(block.locator(".code-block-fade")).toHaveCount(0);
