@@ -146,8 +146,8 @@ test("add filter from a column header: the column is chosen, the value has the f
     await header(page, "short").click({ button: "right" });
     await page.getByRole("menu", { name: "Spalte „Kurz“" }).getByRole("menuitem", { name: "Filter hinzufügen" }).click();
     const panel = page.getByRole("dialog", { name: "Filter" });
-    await expect(panel.getByLabel("Filter-Eigenschaft")).toHaveValue("short");
-    await expect(panel.getByRole("textbox", { name: "Filterwert" })).toBeFocused();
+    await expect(panel.getByLabel("Filter-Eigenschaft").last()).toHaveValue("short");
+    await expect(panel.getByRole("textbox", { name: "Filterwert" }).last()).toBeFocused();
     return panel;
   };
   // Closed without a value: nothing is kept.
