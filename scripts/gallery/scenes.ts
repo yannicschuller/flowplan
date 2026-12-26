@@ -176,6 +176,44 @@ function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
   });
 }
 type FlowletInfo = { id: string; kind?: string; name: string; hash: string };
+// A dashboard with metric tiles in the looks of #1809.
+async function metricLooks(ctx: SceneContext) {
+  const source = ctx.ids.databaseId;
+  // Income and expenses per month, for a chart with two lines (#1812).
+  const budget = await ctx.fixture({ kind: "database", title: "Monthly budget" });
+  const { database } = await (await ctx.api.get(`/api/pages/${budget}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: budget,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "month", name: "Month", type: "select", options: ["1 January", "2 February", "3 March", "4 April"] },
+      { id: "income", name: "Income", type: "number", format: "eur" },
+      { id: "expenses", name: "Expenses", type: "number", format: "eur" },
+    ],
+    views: [{ id: "all", name: "All", type: "table", filters: [], sorts: [] }],
+  });
+  for (const [month, income, expenses] of [["1 January", 2400, 1900], ["2 February", 2400, 2150], ["3 March", 2650, 1800], ["4 April", 2500, 2700]] as const)
+    await ctx.command({ action: "row.create", pageId: budget, cells: { title: month.slice(2), month, income, expenses } });
+  const id = await ctx.fixture({ kind: "dashboard", title: "Household budget" });
+  const tile = (tileId: string, title: string, look?: Record<string, unknown>) => ({ id: tileId, type: "number", size: "small", title, source, view: "", aggregate: "count", field: "", target: null, ...(look ? { look } : {}) });
+  await ctx.command({
+    action: "dashboard.save",
+    pageId: id,
+    tiles: [
+      tile("plain", "Records"),
+      tile("purple", "Available", { icon: "icon:Star", color: "purple", hideSource: true }),
+      tile("rule", "Open budget", { icon: "🎯", color: "green", rules: [{ op: "below", value: 1000, color: "red" }, { op: "from", value: 5000, color: "teal" }] }),
+      tile("green", "Transfers", { icon: "icon:Star", color: "green" }),
+      // Page links (#1810).
+      { id: "links", type: "links", size: "full", title: "Go to", links: [source, ctx.ids.journalId, ctx.ids.whiteboardId, ctx.ids.notebookId].map((page, i) => ({ page, label: i === 1 ? "Today's diary" : "" })) },
+      { id: "chart", type: "chart", size: "medium", title: "Income and expenses", source: budget, view: "", kind: "line", xField: "month", aggregate: "sum", yField: "income", measures: [{ field: "expenses", aggregate: "sum" }] },
+    ],
+  });
+  return id;
+}
+
 async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "examples/flowlet-tasks"): Promise<FlowletInfo> {
   const find = async () =>
     ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
@@ -8993,6 +9031,61 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "Add the first tile").click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // The look of metric tiles (#1809): coloured tiles, and the settings.
+  {
+    id: "dashboard-metric-looks",
+    group: "Pages",
+    title: "Dashboard: metric tiles with colours, page links and a chart with two lines",
+    covers: ["components/dashboard-view.tsx", "components/dashboard-links.tsx", "lib/tile-look.ts", "app/tile-look.css"],
+    steps: async (page, ctx) => {
+      const id = await metricLooks(ctx);
+      await ctx.open(`#page=${id}`);
+      await page.locator(".dashboard-tile.colored").first().waitFor();
+    },
+  },
+  {
+    id: "dashboard-links-settings",
+    group: "Dialogs",
+    title: "Dashboard: the pages of a links tile",
+    covers: ["components/dashboard-links.tsx"],
+    steps: async (page, ctx) => {
+      const id = await metricLooks(ctx);
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit").first().click();
+      await page.locator(".dashboard-tile").nth(4).getByRole("button", { name: "Tile menu" }).click();
+      await page.getByRole("menuitem", { name: "Configure" }).click();
+      await page.locator(".dashboard-link-row").first().waitFor();
+    },
+  },
+  {
+    id: "dashboard-chart-settings",
+    group: "Dialogs",
+    title: "Dashboard: a chart tile with several values",
+    covers: ["components/chart-measures.tsx"],
+    steps: async (page, ctx) => {
+      const id = await metricLooks(ctx);
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit").first().click();
+      await page.locator(".dashboard-tile").nth(5).getByRole("button", { name: "Tile menu" }).click();
+      await page.getByRole("menuitem", { name: "Configure" }).click();
+      await page.locator(".chart-measure-add").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "dashboard-metric-settings",
+    group: "Dialogs",
+    title: "Dashboard: the appearance of a metric tile",
+    covers: ["components/tile-look-fields.tsx", "app/tile-look.css"],
+    steps: async (page, ctx) => {
+      const id = await metricLooks(ctx);
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit").first().click();
+      await page.locator(".dashboard-tile").nth(2).getByRole("button", { name: "Tile menu" }).click();
+      await page.getByRole("menuitem", { name: "Configure" }).click();
+      await page.locator(".tile-look-rule").first().scrollIntoViewIfNeeded();
+      await page.locator(".tile-look-add").scrollIntoViewIfNeeded();
     },
   },
   {

@@ -4608,6 +4608,7 @@
     "Meine fälligen Aufgaben Deine Aufgaben aus Meine Aufgaben, die heute fällig oder überfällig sind.",
     "Zuletzt geändert Die zuletzt geänderten Seiten und die Zahl ungelesener Benachrichtigungen im Posteingang.",
     "Text Freier Text in Markdown – für Überschriften, Hinweise oder Links.",
+    "Seitenlinks {since=0.17.0} Bis zu zwölf Seiten als kompakte Schaltflächen nebeneinander, mit Symbol und Titel. So wird ein Dashboard zum Startpunkt für Dokumente, Datenbanken und andere Dashboards.",
     "Flowlet {since=0.16.0} Ein Block eines installierten Flowlets, angeboten, wo eines für Dashboards gemacht ist."
    ]
   },
@@ -4621,10 +4622,25 @@
     "Kachel Was du wählst",
     "Datenbankansicht Die Datenbank und eine ihrer Ansichten (ohne Formulare; leer heißt die erste Ansicht) und ob Einträge hier bearbeitbar sind. Die Ansicht behält ihre eigenen Filter, Sortierung und Darstellung.",
     "Kennzahl Die Datenbank, die Ansicht, deren Filter zählen (oder Alle Einträge), den Wert – Anzahl Einträge, Summe, Mittelwert, Minimum oder Maximum – mit der Zahl-Eigenschaft, aus der er berechnet wird, und ein optionales Ziel.",
-    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende.",
+    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende. Außer beim Donut vergleicht das Diagramm auch mehrere Reihen, mit Legende: Weitere Werte stellt bis zu vier Zahl-Eigenschaften mit eigener Berechnung daneben (etwa Einnahmen und Ausgaben als zwei Linien), Datenreihen teilt jede Gruppe nach einer Eigenschaft auf. {since=0.17.0}",
     "Journal-Serie Das Journal. Ein Tag zählt, sobald darin etwas geschrieben oder erfasst ist.",
     "Zuletzt geändert Die Anzahl Seiten (1 bis 20, sechs von sich aus). Das Dashboard selbst und Seiten, die du nicht lesen darfst, fehlen.",
     "Text Den Text (Markdown).",
+    "Seitenlinks {since=0.17.0} Die Seiten und je Link einen eigenen Namen, sonst gilt der Titel der Seite. Umbenannte und verschobene Seiten bleiben verknüpft. Wer eine Seite nicht lesen darf, sieht den Link nicht."
+   ]
+  },
+  {
+   "slug": "dashboards",
+   "page": "Dashboards",
+   "heading": "Aussehen einer Kennzahl",
+   "anchor": "aussehen-einer-kennzahl",
+   "paragraphs": [
+    "Damit wichtige Zahlen auffallen, hat die Kennzahl in ihren Einstellungen den Bereich Aussehen. Ohne Angaben bleibt die Kachel schlicht.",
+    "– Symbol: ein Emoji oder ein Symbol aus der Auswahl vor dem Titel.",
+    "– Farbe: färbt den Wert und tönt die Kachel leicht, in Hell und Dunkel lesbar.",
+    "– Zeile mit der Quelle ausblenden: lässt Datenbank, Ansicht und Eigenschaft unter dem Wert weg.",
+    "– Farbe nach Wert: bis zu drei Regeln wie unter 0 in Rot oder ab 1000 in Grün. Die erste passende Regel gilt, sonst die Farbe der Kachel.",
+    "Das Zahlenformat kommt von der Eigenschaft. Auf Displays erscheinen die Kacheln ohne Symbol und Farbe, Seitenlinks fehlen dort und Diagramme zeigen nur ihren ersten Wert.",
     "Meine fälligen Aufgaben braucht keine Quelle: Die Kachel zeigt bis zu zwölf deiner eigenen Aufgaben, die heute fällig oder überfällig sind, mit einem Link zu Alle Aufgaben."
    ]
   },
@@ -27068,6 +27084,7 @@
     "My due tasks Your tasks from My tasks that are due today or overdue.",
     "Recently changed The most recently changed pages and the number of unread notifications in the inbox.",
     "Text Free text in Markdown – for headings, notes or links.",
+    "Page links {since=0.17.0} Up to twelve pages as compact buttons next to each other, with icon and title. This makes a dashboard the starting point for documents, databases and other dashboards.",
     "Flowlet {since=0.16.0} A block of an installed Flowlet, offered where one is made for dashboards."
    ]
   },
@@ -27081,10 +27098,25 @@
     "Tile What you choose",
     "Database view The Database and one of its Views (forms are left out; empty means the first view), and whether Records editable here. The view keeps its own filters, sorting and layout.",
     "Metric The database, the view whose filters count (or All records), the Value – number of records, sum, average, minimum or maximum – with the Number property it is calculated from, and an optional Target.",
-    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend.",
+    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend. Except as a donut, the chart also compares several series, with a legend: More values puts up to four number properties with their own calculation next to it (such as income and expenses as two lines), Series splits every group by a property. {since=0.17.0}",
     "Journal streak The Journal. A day counts once something is written or tracked in it.",
     "Recently changed The Number of pages (1 to 20, six by default). The dashboard itself and pages you may not read are left out.",
     "Text The Text (Markdown).",
+    "Page links {since=0.17.0} The pages and, per link, an own name, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link."
+   ]
+  },
+  {
+   "slug": "dashboards",
+   "page": "Dashboards",
+   "heading": "Appearance of a metric",
+   "anchor": "appearance-of-a-metric",
+   "paragraphs": [
+    "To make important numbers stand out, a metric has the section Appearance in its settings. Left alone, the tile stays plain.",
+    "– Icon: an emoji or an icon from the selection in front of the title.",
+    "– Colour: colours the value and gives the tile a light tint, readable in light and dark.",
+    "– Hide the line with the source: leaves out the database, view and property below the value.",
+    "– Colour by value: up to three rules such as below 0 in red or at least 1000 in green. The first rule that applies counts, otherwise the tile's colour.",
+    "The number format comes from the property. On displays the tiles appear without icon and colour, page links are left out and charts show only their first value.",
     "My due tasks needs no source: it shows up to twelve of your own tasks due today or overdue, with a link to All tasks."
    ]
   },

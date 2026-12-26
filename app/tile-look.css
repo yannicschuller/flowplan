@@ -1,0 +1,121 @@
+/* The look of a metric tile on a dashboard (#1809, lib/tile-look.ts): a
+   light tint and the number in one of the option colours
+   (app/option-colors.css), and its settings in the tile's dialog. */
+.dashboard-tile.colored {
+  background: color-mix(in srgb, var(--opt-bg) 45%, var(--bg));
+  border-color: color-mix(in srgb, var(--opt-line, var(--opt-fg)) 28%, var(--border));
+}
+[data-theme="dark"] .dashboard-tile.colored {
+  background: color-mix(in srgb, var(--opt-bg) 40%, var(--bg));
+}
+.dashboard-tile.colored :is(.dashboard-value, .dashboard-tile-header .page-tag-icon) {
+  color: var(--opt-line, var(--opt-fg));
+}
+.dashboard-tile.colored .dashboard-muted {
+  color: var(--secondary);
+}
+.dashboard-tile-header .page-tag-icon {
+  flex: none;
+}
+.dashboard-tile-header .page-tag-emoji {
+  font-size: var(--text-lg);
+}
+
+.tile-look > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+.tile-look-fields,
+.tile-look-field {
+  display: grid;
+  gap: var(--space-2);
+}
+.tile-look-fields {
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+.tile-look-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tile-look-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dashboard-editor .tile-look .dashboard-check {
+  margin: 0;
+}
+.tile-look-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tile-look-rule > input {
+  width: 100%;
+  min-width: 0;
+}
+.tile-look-add {
+  justify-self: start;
+}
+
+/* The "Page links" tile (#1810, components/dashboard-links.tsx). */
+.dashboard-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-links a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.dashboard-links a > :first-child {
+  flex: none;
+}
+.dashboard-links a > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .dashboard-links a:hover {
+    background: var(--surface);
+  }
+}
+.dashboard-links a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.dashboard-link-fields {
+  display: grid;
+  gap: var(--space-2);
+}
+.dashboard-link-fields > .text-button {
+  justify-self: start;
+}
+.dashboard-link-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dashboard-link-row > input {
+  width: 100%;
+  min-width: 0;
+}

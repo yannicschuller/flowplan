@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Page, View } from "../lib/types";
+import type { TileLook } from "../lib/tile-look";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-dashboard-"));
 const { id, run, one } = await import("../lib/db");
@@ -12,7 +13,8 @@ const { createWorkspace } = await import("../lib/seed");
 const { htmlState } = await import("../lib/document-server");
 const { rollJournal } = await import("../lib/journal");
 const { tilesSchema, parseTiles, MAX_TILES } = await import("../lib/dashboard-schema");
-const { dashboardData, dashboardSummary } = await import("../lib/dashboard");
+const { compactLook, tileColor } = await import("../lib/tile-look");
+const { copyDashboard, dashboardData, dashboardSummary, dashboardTiles } = await import("../lib/dashboard");
 const { exportMarkdown } = await import("../lib/markdown-export");
 const { currentStreak } = await import("../components/journal-view");
 
@@ -70,6 +72,54 @@ test("tiles are validated: known types, defaults, unique ids, a maximum", () => 
     ["y"],
   );
   assert.deepEqual(parseTiles("{broken"), []);
+});
+
+test("a metric's look (#1809): checked, optional, the first rule that applies sets the colour", () => {
+  const tile = { id: "a", type: "number", source: tickets };
+  const look = { icon: "icon:Star", color: "green", hideSource: true, rules: [{ op: "below", value: 0, color: "red" }, { op: "from", value: 100, color: "teal" }] };
+  assert.deepEqual((tilesSchema.parse([{ ...tile, look }])[0] as { look?: unknown }).look, look);
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { color: "#ff0000" } }]));
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { icon: "<b>" } }]));
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { rules: Array(4).fill(look.rules[0]) } }]));
+  const color = (value: number | null) => tileColor(look as TileLook, value);
+  assert.deepEqual([-0.01, 0, 99.9, 100, null].map(color), ["red", "green", "green", "teal", "green"]);
+  assert.equal(tileColor(undefined, 5), undefined);
+  // Nothing chosen: the tile is stored without a look.
+  assert.equal(compactLook({ icon: "", hideSource: false, rules: [] }), undefined);
+  assert.deepEqual(compactLook({ icon: "🎯", hideSource: false }), { icon: "🎯" });
+});
+
+test("a chart tile with several series (#1812): further values or a property, hidden and donut ones left out", async () => {
+  const base = { type: "chart", source: tickets, xField: "status", aggregate: "count" };
+  const measures = [{ field: "hours", aggregate: "sum" }, { field: "gone", aggregate: "max" }];
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [
+    { ...base, id: "m", kind: "line", measures },
+    { ...base, id: "s", kind: "bar", xField: "title", seriesField: "status", seriesMode: "stacked" },
+    { ...base, id: "same", kind: "bar", seriesField: "status" },
+    { ...base, id: "d", kind: "donut", measures },
+  ] });
+  const { data } = await dashboardData(viewer, await page(dashboard), "viewer");
+  const chart = (tile: string) => (data[tile] as { view: View }).view.chart!;
+  assert.deepEqual([chart("m").measures, chart("m").showLegend], [[measures[0]], true]);
+  assert.deepEqual([chart("s").seriesField, chart("s").seriesMode, chart("s").showLegend], ["status", "stacked", true]);
+  assert.deepEqual([chart("same").seriesField, chart("same").showLegend], [undefined, false]);
+  assert.equal(chart("d").measures, undefined);
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
+});
+
+test("page links (#1810): titles of readable pages only, renamed pages stay linked, copies point to copies", async () => {
+  const hub = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Start" })).id as string;
+  const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Handbuch" })).id as string;
+  await act({ action: "dashboard.save", pageId: hub, tiles: [{ id: "l", type: "links", title: "Los", links: [{ page: doc }, { page: tickets, label: "Support" }, { page: secret }] }] });
+  await act({ action: "page.update", pageId: doc, patch: { title: "Handbuch 2" } });
+  const seen = async (who: Identity) => ((await dashboardData(who, await page(hub), "viewer")).data.l as { pages: { id: string; title: string }[] }).pages.map((p) => p.title);
+  assert.deepEqual(await seen(owner), ["Handbuch 2", "Tickets", "Geheime Gehälter"]);
+  assert.deepEqual(await seen(viewer), ["Handbuch 2", "Tickets"]);
+  assert.equal((await dashboardSummary(viewer, await page(hub)))[0].text, "- Handbuch 2\n- Support");
+  await copyDashboard(await dashboardTiles(hub), dashboard, new Map([[doc, tickets]]));
+  assert.equal((await dashboardTiles(dashboard) as { links?: { page: string }[] }[])[0].links![0].page, tickets);
+  await copyDashboard([], dashboard, new Map());
+  assert.throws(() => tilesSchema.parse([{ id: "l", type: "links", links: Array(13).fill({ page: doc }) }]));
 });
 
 test("a new dashboard page starts empty with the gauge icon", async () => {
