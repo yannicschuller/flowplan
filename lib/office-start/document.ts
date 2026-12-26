@@ -116,7 +116,7 @@ export const quote = (t: Words): Parts =>
     }),
     p("", { after: 60 }),
     p(t("Guten Tag [Name],", "Dear [Name],")),
-    p(t("vielen Dank für deine Anfrage. [Fass in ein bis zwei Sätzen zusammen, was du verstanden hast und was du anbietest.]", "Thank you for your request. [Sum up in one or two sentences what you understood and what you offer.]")),
+    p(t("vielen Dank für die Anfrage. [Fass in ein bis zwei Sätzen zusammen, was du verstanden hast und was du anbietest.]", "Thank you for your request. [Sum up in one or two sentences what you understood and what you offer.]")),
     p(t("Leistungen", "Services"), { style: "Heading1" }),
     table({
       widths: [44, 14, 21, 21],
