@@ -23,7 +23,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>B</kbd> / <kbd>V</kbd> | Seitenleiste / [Dokumentliste](/tabs-and-split-view#dokumentliste) ein- oder ausblenden {since=0.14.1} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Z</kbd> | Fokusmodus ein oder aus |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>K</kbd> | Kommentare ein- oder ausblenden |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | [KI fragen](/ask-ai) öffnen oder schließen (ist die Leiste offen, springt der Fokus hinein; von dort schließt das Kürzel sie) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | [KI fragen](/ask-ai) öffnen oder schließen (bei offener Leiste springt zuerst der Fokus hinein) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>S</kbd> | [Geteilte Ansicht](/tabs-and-split-view#geteilte-ansicht) öffnen oder schließen |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | Dokument [präsentieren](/reading-and-presenting#praesentieren) |
 | <kbd>⌘</kbd> <kbd>P</kbd> | Bei geöffneter Seite: [Druckoptionen](/print-and-pdf#drucken-und-pdf), dann drucken (<kbd>Enter</kbd>); sonst der Druck des Browsers |
@@ -41,7 +41,7 @@ Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd
 > [!DESKTOP]
 > In der Desktop-App wechselt <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> bzw. <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>P</kbd> zum nächsten [Profil](/desktop-app#mehrere-instanzen-profile), sobald mehr als eines gespeichert ist.
 >
-> Auf dem Mac öffnet <kbd>⌘</kbd> <kbd>,</kbd> ab Desktop-App 1.6.2 die Einstellungen der App, auch beim Schreiben. **Tiefgestellt** erreichst du dort über das Textmenü.
+> Auf dem Mac öffnet <kbd>⌘</kbd> <kbd>,</kbd> ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; **Tiefgestellt** steht im Textmenü.
 
 ### Gehe zu: Tastenfolgen {since=0.14.0}
 

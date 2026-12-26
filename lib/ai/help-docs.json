@@ -10087,7 +10087,7 @@
     "⌘ ⌥ B / V Seitenleiste / Dokumentliste ein- oder ausblenden {since=0.14.1}",
     "⌘ ⌥ Z Fokusmodus ein oder aus",
     "⌘ ⌥ K Kommentare ein- oder ausblenden",
-    "⌘ ⌥ A KI fragen öffnen oder schließen (ist die Leiste offen, springt der Fokus hinein; von dort schließt das Kürzel sie)",
+    "⌘ ⌥ A KI fragen öffnen oder schließen (bei offener Leiste springt zuerst der Fokus hinein)",
     "⌘ ⌥ S Geteilte Ansicht öffnen oder schließen",
     "⌘ ⌥ P Dokument präsentieren",
     "⌘ P Bei geöffneter Seite: Druckoptionen, dann drucken (Enter); sonst der Druck des Browsers",
@@ -10100,7 +10100,7 @@
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
-    "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist. Auf dem Mac öffnet ⌘ , ab Desktop-App 1.6.2 die Einstellungen der App, auch beim Schreiben. Tiefgestellt erreichst du dort über das Textmenü."
+    "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist. Auf dem Mac öffnet ⌘ , ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; Tiefgestellt steht im Textmenü."
    ]
   },
   {
