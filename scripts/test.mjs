@@ -6,8 +6,8 @@
 //   pnpm test tests/a.test.ts …        these files
 //   pnpm test --test-name-pattern=x    node --test flags pass through, as do TEST_FLAGS
 //
-// One or two files run through tsx at once: the build costs more than it
-// saves there. So do the files the bundle leaves out, after the bundled ones.
+// Up to six named files normally run through tsx: building costs more than
+// it saves there. So do the files the bundle leaves out, after the bundled ones.
 // `pnpm run test:tsx` runs everything through tsx, as before the bundle.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -16,14 +16,15 @@ import { fileURLToPath } from "node:url";
 import { BUNDLE_DIR, allTests, bundleTests, bundledPath } from "./test-bundle.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-// Below this many files the build is not worth its time.
+// Even a small bundle pulls in the database migrations via the test preload.
 const BUNDLE_FROM = 3;
+const FOCUSED_LIMIT = 6;
 
 const args = process.argv.slice(2);
 // Node accepts both --option=value and --option value for these test options.
 const valueOptions = new Set([
   "--test-concurrency", "--test-name-pattern", "--test-skip-pattern", "--test-shard",
-  "--test-timeout", "--test-reporter", "--test-reporter-destination", "--test-isolation",
+  "--test-timeout", "--test-reporter", "--test-reporter-destination", "--test-isolation", "--experimental-test-isolation",
   "--test-coverage-include", "--test-coverage-exclude", "--test-coverage-branches",
   "--test-coverage-functions", "--test-coverage-lines",
 ]);
@@ -40,7 +41,7 @@ for (let i = 0; i < args.length; i++) {
     continue;
   }
   flags.push(arg);
-  if (valueOptions.has(arg)) {
+  if (valueOptions.has(arg.replaceAll("_", "-"))) {
     const value = args[++i];
     if (value === undefined) {
       console.error(`test: missing value for ${arg}`);
@@ -68,7 +69,12 @@ function run(loader, files) {
   return result.status ?? 1;
 }
 
-if (tests.length < BUNDLE_FROM) process.exit(run(TSX, tests));
+// Sharding and shared test processes depend on how the runner groups
+// bundled and unbundled files. Keep those groups for both options.
+const groupingOption = /^--(test-shard|(?:experimental-)?test-isolation)(=|$)/;
+const nodeOptions = (process.env.NODE_OPTIONS ?? "").replace(/["\\]/g, "").split(/\s+/);
+const grouped = [...flags, ...nodeOptions].some((flag) => groupingOption.test(flag.replaceAll("_", "-")));
+if (tests.length < BUNDLE_FROM || (named.length && tests.length <= FOCUSED_LIMIT && !grouped)) process.exit(run(TSX, tests));
 
 let bundle;
 try {
