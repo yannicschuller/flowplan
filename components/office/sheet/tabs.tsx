@@ -151,7 +151,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
           </Dropdown.Trigger>
           <Dropdown.Portal>
             <MenuContent
-              className={`dropdown sheet-menu${menu.colours ? " sheet-menu-colours" : ""}`}
+              className={`dropdown ic-color-picker sheet-menu${menu.colours ? " sheet-menu-colours" : ""}`}
               side="top"
               align="start"
               sideOffset={4}

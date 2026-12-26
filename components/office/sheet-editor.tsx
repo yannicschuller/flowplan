@@ -416,7 +416,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           </Dropdown.Trigger>
           <Dropdown.Portal>
             <MenuContent
-              className="dropdown sheet-menu"
+              className="dropdown ic-color-picker sheet-menu"
               align="start"
               sideOffset={2}
               collisionPadding={safeCollisionPadding()}

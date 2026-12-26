@@ -64,6 +64,17 @@ test("a workbook is made, written, saved and shared with a second person", async
   await reads(other, "A3", "=SUMME(A1:A2)");
   await write(other, "B1", "Hallo");
   await reads(page, "B1", "Hallo");
+  // A menu stays open while somebody else writes and the grid draws itself.
+  await page.getByRole("button", { name: "Funktionen", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Funktionen" });
+  await expect(menu).toBeVisible();
+  await write(other, "C1", "Welt");
+  await saved(other);
+  await page.waitForTimeout(500);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await reads(page, "C1", "Welt");
   // A row above: what the others wrote moves along.
   await goTo(other, "A1");
   await other.getByRole("button", { name: "Zeilen und Spalten" }).click();

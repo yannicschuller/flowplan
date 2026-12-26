@@ -63,6 +63,9 @@ const COLOURS = [
 
 const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
 
+// `ic-color-picker`: whenever the grid draws itself again, it takes the focus
+// back unless that is in an element of this class (or .ic-border-picker) –
+// and a menu without the focus closes, e.g. when somebody else types.
 export function Menu({ label, trigger, children, className = "", grid, align: side = "start" }: { label: string; trigger: ReactNode; children: ReactNode; className?: string; grid: Grid; align?: "start" | "end" }) {
   return (
     <Dropdown.Root modal={false}>
@@ -71,7 +74,7 @@ export function Menu({ label, trigger, children, className = "", grid, align: si
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <MenuContent
-          className={`dropdown sheet-menu ${className}`}
+          className={`dropdown ic-color-picker sheet-menu ${className}`}
           align={side}
           sideOffset={6}
           collisionPadding={safeCollisionPadding()}
