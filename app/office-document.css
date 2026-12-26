@@ -528,7 +528,7 @@
     height: 36px;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .office-doc-host {
     padding: var(--space-3) 0;
   }

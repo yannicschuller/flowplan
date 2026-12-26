@@ -440,7 +440,7 @@
   font-weight: 600;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .sheet-toolbar {
     padding: var(--space-1) var(--space-2);
   }

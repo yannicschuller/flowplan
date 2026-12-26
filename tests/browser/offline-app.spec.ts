@@ -123,6 +123,7 @@ test("the offline copy holds every part of the app (#47)", async ({ page, contex
   // The sidebar still answers.
   await expect(page.locator(".offline-status-button")).toBeVisible();
   // Back online: the whiteboard loads by itself.
+  page.on("console", (message) => message.type() === "error" && console.log(`back online: ${message.text().slice(0, 300)}`));
   await context.unrouteAll();
   await context.setOffline(false);
   await expect(page.locator(".wb-canvas").first()).toBeVisible({ timeout: 20_000 });
