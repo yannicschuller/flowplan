@@ -133,6 +133,7 @@ import {
   isTimed,
   validDateValue,
 } from "@/lib/date-values";
+import { viewTypePatch } from "@/lib/view-type";
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/lib/database-gallery";
 import { cardFields, cardRows } from "@/lib/card-fields";
 import { GalleryCover } from "./gallery-cover";
@@ -2891,6 +2892,16 @@ function DatabaseViewBody({
       source = key && chosen.plugin.dataSources?.[key];
     return newPlacement(chosen, source ? JSON.stringify({ [key]: { database: page.id, view: id, properties: guessProperties(source, fields) } }) : "");
   };
+  // The layouts to choose from, for a new view and in a view's settings.
+  const viewTypesHere = (Object.keys(viewIcons) as View["type"][]).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow) && (type !== "flowlet" || (!!flowletBlocks?.length && data.sourceVersion === undefined)));
+  function changeViewType(type: View["type"]) {
+    if (type === view.type) return;
+    const block = type === "flowlet" && !view.flowlet ? flowletBlocks?.[0] : undefined;
+    return updateView({
+      ...viewTypePatch(view, type, { old: [...viewTypeNames[view.type], t(...viewTypeNames[view.type])], next: t(...viewTypeNames[type]) }),
+      ...(block ? { flowlet: viewPlacement(block, view.id) } : {}),
+    });
+  }
   async function updateView(patch: Partial<View>) {
     return updateSchema(
       fields,
@@ -7502,6 +7513,15 @@ function DatabaseViewBody({
                       }}
                     />
                   </SettingsRow>
+                  <SettingsRow label={t("Darstellung", "Display")}>
+                    <Select aria-label={t("Darstellung", "Display")} disabled={!viewEditable} value={view.type} onChange={(e) => void changeViewType(e.target.value as View["type"])}>
+                      {(viewTypesHere.includes(view.type) ? viewTypesHere : [view.type, ...viewTypesHere]).map((type) => (
+                        <option key={type} value={type}>
+                          {t(...viewTypeNames[type])}
+                        </option>
+                      ))}
+                    </Select>
+                  </SettingsRow>
                   <SettingsRow label={t("Einträge öffnen als", "Open records as")}>
                     <Select
                       aria-label={t("Einträge öffnen als", "Open records as")}
@@ -9456,7 +9476,7 @@ function DatabaseViewBody({
           <fieldset className="view-type-picker">
             <legend>{t("Darstellung", "Display")}</legend>
             <div role="radiogroup" aria-label={t("Darstellung", "Display")} className="view-type-grid">
-              {(Object.keys(viewIcons) as View["type"][]).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow) && (type !== "flowlet" || (!!flowletBlocks?.length && data.sourceVersion === undefined))).map((type) => {
+              {viewTypesHere.map((type) => {
                 const Icon = viewIcons[type];
                 return (
                   <label key={type} className="view-type-card" data-active={viewType === type}>

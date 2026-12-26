@@ -5594,7 +5594,7 @@ const databaseScenes: Scene[] = [
     id: "database-view-settings",
     group: "Databases",
     title: "View settings",
-    covers: ["components/database-view.tsx"],
+    covers: ["components/database-view.tsx", "lib/view-type.ts"],
     path: dbPath,
     steps: async (page) => {
       await page.getByTitle("View and properties", { exact: true }).click();
