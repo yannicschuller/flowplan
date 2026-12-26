@@ -478,7 +478,7 @@ export const aiFieldSchema = z.object({
 export type AiField = z.infer<typeof aiFieldSchema>;
 const aiOutputType = (t: AiField["type"]): OutputType => (t === "select" ? "text" : t);
 // A switch case: an operator of the filters and a value (§6.3).
-export const switchCaseSchema = z.object({ id: z.string().regex(/^[a-z0-9]{1,12}$/), label: z.string().max(60).default(""), op: z.enum(filterOperators).default("eq"), value: shortTmpl.default("") });
+export const switchCaseSchema = z.object({ id: z.string().regex(/^[a-z0-9]{1,12}$/), label: z.string().max(60).default(""), op: z.enum(filterOperators).default("eq"), value: shortTmpl.default(""), values: z.array(shortTmpl).max(100).optional(), to: shortTmpl.optional(), days: z.number().int().min(1).max(36600).optional() });
 const duration = z.object({ amount: z.number().int().min(1).max(100_000), unit: z.enum(["minutes", "hours", "days"]).default("hours") });
 export const durationMs = (d: { amount: number; unit: string }) => d.amount * (d.unit === "minutes" ? 60_000 : d.unit === "hours" ? 3_600_000 : 86_400_000);
 // A URL whose scheme and host are fixed text (§6.6): no placeholder before the path.

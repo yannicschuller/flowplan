@@ -8872,6 +8872,48 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Insert a node in between");
     },
   },
+  {
+    // Conditions of "Find records": several values, a range and a period.
+    id: "workflow-conditions",
+    group: "Dialogs",
+    title: "Workflow: conditions",
+    devices: ["desktop"],
+    covers: ["components/workflow/config-form.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Support requests" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Request", type: "text" },
+          { id: "status", name: "Status", type: "select", options: ["Open", "Waiting", "Closed"] },
+          { id: "hours", name: "Hours", type: "number" },
+          { id: "due", name: "Due", type: "date" },
+        ],
+        views: database.views,
+      });
+      const id = await ctx.fixture({ kind: "workflow", title: "Remind about open requests" });
+      const rule = (left: string, op: string, more: Record<string, unknown>) => ({ kind: "condition", left, op, value: "", ...more });
+      const rules = [rule("status", "none_of", { values: ["Closed"] }), rule("hours", "between", { value: "2", to: "8" }), rule("due", "in_relative", { value: "next_days", days: 14 })];
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: {
+          nodes: [
+            { id: "n_start001", type: "trigger.manual", typeVersion: 1, label: "Start", note: "", position: { x: 0, y: 0 }, disabled: false, config: { inputs: [] } },
+            { id: "n_find0001", type: "action.record.find", typeVersion: 1, label: "Find open requests", note: "", position: { x: 320, y: 0 }, disabled: false, config: { database: db, filter: { kind: "group", join: "and", rules }, limit: 10 } },
+          ],
+          edges: [{ id: "e_1", from: { node: "n_start001", port: "out" }, to: { node: "n_find0001", port: "in" } }],
+        },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: "Find open requests" }).click();
+      await page.locator(".wf-panel").getByLabel("Waiting").waitFor();
+      await page.locator(".wf-conditions").scrollIntoViewIfNeeded();
+    },
+  },
   // Flowlets in workflows (#1318): the event that starts it and the action
   // it runs, with the Flowlet of sdk/flowlet-cli/template.
   ...(["Item completed", "Add a follow-up"] as const).map((label, i): Scene => ({

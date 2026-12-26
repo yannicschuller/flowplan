@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Rollups über ein Kontrollkästchen zählen nicht abgehakte Einträge als leer, wie die Berechnung unter der Tabelle",
+  "en": "Rollups over a checkbox count unchecked records as empty, like the calculation below the table",
+  "fr": "Les cumuls sur une case à cocher comptent les entrées non cochées comme vides, comme le calcul sous le tableau",
+  "zh": "基于复选框的汇总将未勾选的条目计为空，与表格下方的计算一致"
+}

@@ -12,7 +12,7 @@ import { assertRowAccess, visibleRows } from "../../row-access";
 import { assertFieldsWritable, hiddenFieldsFor, stripCells, unwritableFieldIds } from "../../field-access";
 import { isEncryptedPage } from "../../e2ee-server";
 import { behindJournalPin } from "../runner";
-import { computedCells } from "../../database";
+import { computedCells, sortsEmpty } from "../../database";
 import { relatedForRows } from "../../related-data";
 import { matches } from "../../database-filters";
 import { isFormattedText } from "../../inline-markdown";
@@ -21,11 +21,12 @@ import { replaceRowDocument, type RowTemplate } from "../../row-documents";
 import { applyTemplate, auditApply, fillNewRecord } from "../../record-template-apply";
 import { recordStatusChange } from "../../automations";
 import { databaseSettings } from "../../database-settings";
-import type { Field, Filter, Identity, Page, Row } from "../../types";
+import type { Field, Identity, Page, Row } from "../../types";
 import type { WorkflowCondition, WorkflowConditionGroup } from "../catalog";
-import { hasPlaceholders, isEmpty, renderCompare, renderText, renderValue } from "../placeholders";
+import { conditionCount, conditionFilter } from "../conditions";
+import { hasPlaceholders, isEmpty, renderText, renderValue } from "../placeholders";
 import { replyConfig, replyRecipients, requesterAddresses, REPLY_NO_REQUESTER, REPLY_OFF, REPLY_UNKNOWN } from "../../requester-mail";
-import { coerceToField, compareNumberText } from "../values";
+import { coerceToField } from "../values";
 import { dateOnly } from "../../date-values";
 import { personCell, personIds } from "../../person-values";
 import { databaseFields, recordValue, refId } from "./data";
@@ -343,22 +344,13 @@ export const recordFind: NodeImpl = async (ctx) => {
   const visible = await visibleRows(ctx.runner!, page, raws);
   const now = new Date();
   const test = (cells: Cells, g: WorkflowConditionGroup): boolean => {
-    const results = g.rules.map((rule) => {
+    // A group without conditions restricts nothing, as in "If".
+    const results = g.rules.filter((rule) => rule.kind !== "group" || conditionCount(rule)).map((rule) => {
       if (rule.kind === "group") return test(cells, rule);
       const cond = rule as WorkflowCondition;
       const field = fields.find((f) => f.id === cond.left.trim());
       if (!field) return false;
-      const filter = {
-        kind: "condition",
-        field: field.id,
-        op: cond.op,
-        value: compareNumberText(cond.op, renderCompare(cond.value || "", ctx.scope)),
-        ...(cond.values ? { values: cond.values.map((v) => renderCompare(v, ctx.scope)) } : {}),
-        ...(cond.to !== undefined ? { to: compareNumberText(cond.op, renderCompare(cond.to, ctx.scope)) } : {}),
-        ...(cond.timeZone || ["in_relative", "not_in_relative"].includes(cond.op) ? { timeZone: cond.timeZone || ctx.scope.timeZone } : {}),
-        ...(cond.days !== undefined ? { days: cond.days } : {}),
-      } as Filter;
-      return matches(cells, filter, field, now, isFormattedText(field, fields));
+      return matches(cells, conditionFilter(cond, ctx.scope, ctx.scope.timeZone, field), field, now, isFormattedText(field, fields));
     });
     if (!results.length) return true;
     return g.join === "or" ? results.some(Boolean) : results.every(Boolean);
@@ -378,6 +370,8 @@ export const recordFind: NodeImpl = async (ctx) => {
       found = found.sort((a, b) => {
         const x = a.cells[f.id],
           y = b.cells[f.id];
+        // Empty values last in both directions, as in a view.
+        if (sortsEmpty(x) || sortsEmpty(y)) return Number(sortsEmpty(x)) - Number(sortsEmpty(y));
         if (typeof x === "number" && typeof y === "number") return (x - y) * dir;
         return cellText(x).localeCompare(cellText(y)) * dir;
       });

@@ -134,8 +134,8 @@ export const CATEGORY_TEXT: Record<string, [string, string]> = {
 export const portLabel = (port: string, t: T, node?: WorkflowNode) => {
   if (PORT_TEXT[port]) return t(PORT_TEXT[port][0], PORT_TEXT[port][1]);
   if (port.startsWith("case:")) {
-    const kase = ((node?.config.cases as { id: string; label?: string; value?: string }[]) || []).find((c) => `case:${c.id}` === port);
-    return kase ? kase.label || kase.value || t("Fall", "Case") : t("Fall", "Case");
+    const kase = ((node?.config.cases as { id: string; label?: string; value?: string; values?: string[] }[]) || []).find((c) => `case:${c.id}` === port);
+    return kase ? kase.label || kase.value || kase.values?.filter(Boolean).join(", ") || t("Fall", "Case") : t("Fall", "Case");
   }
   return port;
 };

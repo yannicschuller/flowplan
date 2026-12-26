@@ -109,6 +109,17 @@ test("two pages of one title share a folder: the page that names the child wins"
   assert.equal(pages.filter((p) => p.title === "Notes").length, 2);
 });
 
+test("records of one title: properties filled on one side only count against a row", () => {
+  const page = (key: string, properties: Record<string, string>) => ({ key, title: "Same", properties: () => new Map(Object.entries(properties)) });
+  const header = ["Name", "Status", "Note"];
+  const match = (records: string[][], pages: ReturnType<typeof page>[]) => [...matchRecordPages(header, records, pages).matched].sort(([a], [b]) => a - b).map(([, key]) => key);
+  // The page without a status belongs to the row without one.
+  assert.deepEqual(match([["Same", "Open", ""], ["Same", "", ""]], [page("empty", {}), page("open", { Status: "Open" })]), ["open", "empty"]);
+  assert.deepEqual(match([["Same", "Open", "x"], ["Same", "Open", ""]], [page("short", { Status: "Open" }), page("long", { Status: "Open", Note: "x" })]), ["long", "short"]);
+  // Nothing tells them apart: in order.
+  assert.deepEqual(match([["Same", "", ""], ["Same", "", ""]], [page("one", {}), page("two", {})]), ["one", "two"]);
+});
+
 test("folders, record pages and dates in other languages", () => {
   const pages = folderPages([`a/Notes ${nid(1)}`, `a/Notes ${nid(2)}`, `b/Plan ${nid(3)}`, `b/Caf\u00e9 ${nid(4)}`]);
   assert.deepEqual(pages(`b/Plan ${nid(3)}`), [`b/Plan ${nid(3)}`]);
