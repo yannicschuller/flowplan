@@ -14,15 +14,15 @@ A database can have as many views as you like. Every view shows the same records
 
 New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** controls which properties are visible and in which order.
 
-A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. On touch screens, swiping scrolls the tabs; a long press opens the menu.
+A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} **Settings … → Display** turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
-**Default view:** the view that appears first when the database is opened – the board instead of the table, for example. Without it, the first view opens. A small star in the tab marks it; it can also be set in the view settings (handy on a phone).
+**Default view:** the view that appears first when the database is opened; without it, the first one. A small star in the tab marks it; it can also be set in the view settings.
 
 ## Reordering records by dragging
 
 In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also by the whole card with the mouse.
 
-- **Mouse:** dragging starts only after the pointer has moved a few pixels – a simple click still opens the record, or on the handle the **Move record** dialog. While dragging, a lifted copy follows the pointer and a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).
+- **Mouse:** a simple click still opens the record, or on the handle the **Move record** dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).
 - **Scrolling at the edges:** near the edge of the table, the board or the window the view scrolls along, sideways as well as up and down.
 - **Cancel:** <kbd>Esc</kbd> during the drag puts everything back; nothing is changed.
 - **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens **Move record**. On boards the card handle and the column handle drag right away.
