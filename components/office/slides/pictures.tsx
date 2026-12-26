@@ -2,7 +2,8 @@
 // The slides out of sight, one after another as they are presented: as pages
 // to print and as pictures. Hidden slides stay out of both.
 import { createRoot } from "react-dom/client";
-import { tr } from "@/lib/locale-tag";
+import { LocaleProvider } from "../../i18n";
+import { PAGE_LOCALE, tr } from "@/lib/locale-tag";
 import { printLeaves, usedStyles } from "../print-view";
 import type { OfficeExport } from "../types";
 import type { Source } from "./formats";
@@ -28,11 +29,13 @@ async function drawn<T>({ deck, emu, picture }: Source, use: (slides: { element:
     const frame = (number: number): Frame => ({ deck: { w: deck.w, h: deck.h }, pt: 12700 / emu, mode: "view", number });
     const numbers = slides.map((slide) => deck.slides.indexOf(slide) + 1);
     root.render(
-      <Pictures.Provider value={picture}>
-        {slides.map((slide, i) => (
-          <SlideView key={slide.id} slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout) ?? deck.layouts[0]} frame={frame(numbers[i])} />
-        ))}
-      </Pictures.Provider>,
+      <LocaleProvider locale={PAGE_LOCALE}>
+        <Pictures.Provider value={picture}>
+          {slides.map((slide, i) => (
+            <SlideView key={slide.id} slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout) ?? deck.layouts[0]} frame={frame(numbers[i])} />
+          ))}
+        </Pictures.Provider>
+      </LocaleProvider>,
     );
     await settled(host, slides.length);
     return await use([...(copy = still(host)).children].map((element, i) => ({ element: element as HTMLElement, number: numbers[i] })));

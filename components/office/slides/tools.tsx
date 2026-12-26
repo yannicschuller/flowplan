@@ -313,7 +313,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
             )}
             {TRANSITIONS.map((k) => (
               <Item key={k} checked={(slide.transition?.k ?? "none") === k} onSelect={() => slide.setTransition(k)}>
-                {{ none: t("Kein Übergang", "No transition"), fade: t("Überblenden", "Fade"), push: t("Schieben", "Push"), wipe: t("Wischen", "Wipe") }[k]}
+                {{ none: t("Kein Übergang", "No transition"), fade: t("Überblenden", "Fade"), push: t("Schieben", "Push in"), wipe: t("Wischen", "Wipe") }[k]}
               </Item>
             ))}
             <Dropdown.Separator className="dropdown-separator" />

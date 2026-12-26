@@ -7,26 +7,26 @@ import { letter, minutes, quote } from "./document";
 import { budget, invoice, timesheet } from "./sheet";
 import { pitch, status } from "./slides";
 
-// `t(german, english)`.
+// `word(german, english)`.
 export type Words = (de: string, en: string) => string;
 export function startedOfficeFile(start: OfficeStart, german: boolean, today = new Date()): Buffer {
-  const t: Words = (de, en) => (german ? de : en);
+  const word: Words = (de, en) => (german ? de : en);
   switch (start) {
     case "letter":
-      return packed("docx", letter(t));
+      return packed("docx", letter(word));
     case "minutes":
-      return packed("docx", minutes(t));
+      return packed("docx", minutes(word));
     case "quote":
-      return packed("docx", quote(t));
+      return packed("docx", quote(word));
     case "budget":
-      return packed("xlsx", budget(t, today));
+      return packed("xlsx", budget(word, today));
     case "timesheet":
-      return packed("xlsx", timesheet(t, today));
+      return packed("xlsx", timesheet(word, today));
     case "invoice":
-      return packed("xlsx", invoice(t, today));
+      return packed("xlsx", invoice(word, today));
     case "pitch":
-      return packed("pptx", pitch(t));
+      return packed("pptx", pitch(word));
     case "status":
-      return packed("pptx", status(t));
+      return packed("pptx", status(word));
   }
 }

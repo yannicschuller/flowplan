@@ -39,38 +39,38 @@ const table = (lang: string, shares: number[], rows: string[][]) => {
 const title: Place & { size: number } = { type: "title", at: [LEFT, 548640, WIDE, 960120], size: 3600, anchor: "ctr", ink: "tx2" };
 const CONTENT: Box = [LEFT, 1828800, WIDE, 4206240];
 const mark = block(20, [INNER, 502920, 640080, 54864], "accent2");
-function design(t: Words, colours: Record<string, string>, first: { place: Place[]; back: string; ground: string }, slides: DeckDesign["slides"]): Parts {
+function design(word: Words, colours: Record<string, string>, first: { place: Place[]; back: string; ground: string }, slides: DeckDesign["slides"]): Parts {
   const half = (WIDE - 457200) / 2;
   return pptx({
-    lang: t("de-DE", "en-US"),
+    lang: word("de-DE", "en-US"),
     colours,
     title,
     body: { type: "body", idx: 1, at: CONTENT },
     sizes: [2400, 2000, 1800, 1600, 1600],
     layouts: [
-      { type: "title", name: t("Titel", "Title"), places: first.place, back: first.back, ground: first.ground },
-      { type: "obj", name: t("Titel und Inhalt", "Title and Content"), places: [{ type: "title" }, { idx: 1 }], back: mark },
-      { type: "twoObj", name: t("Zwei Spalten", "Two Content"), places: [{ type: "title" }, { idx: 1, at: [LEFT, CONTENT[1], half, CONTENT[3]] }, { idx: 2, at: [LEFT + half + 457200, CONTENT[1], half, CONTENT[3]] }], back: mark },
+      { type: "title", name: word("Titel", "Title"), places: first.place, back: first.back, ground: first.ground },
+      { type: "obj", name: word("Titel und Inhalt", "Title and Content"), places: [{ type: "title" }, { idx: 1 }], back: mark },
+      { type: "twoObj", name: word("Zwei Spalten", "Two Content"), places: [{ type: "title" }, { idx: 1, at: [LEFT, CONTENT[1], half, CONTENT[3]] }, { idx: 2, at: [LEFT + half + 457200, CONTENT[1], half, CONTENT[3]] }], back: mark },
       {
         type: "twoTxTwoObj",
-        name: t("Vergleich", "Comparison"),
+        name: word("Vergleich", "Comparison"),
         places: [{ type: "title" }, ...[0, half + 457200].flatMap((x, i): Place[] => [{ type: "body", idx: i * 2 + 1, at: [LEFT + x, CONTENT[1], half, 548640], size: 2000, anchor: "b", bold: true, ink: "accent1" }, { idx: i * 2 + 2, at: [LEFT + x, CONTENT[1] + 640080, half, CONTENT[3] - 640080] }])],
         back: mark,
       },
-      { type: "titleOnly", name: t("Nur Titel", "Title Only"), places: [{ type: "title" }], back: mark },
-      { type: "secHead", name: t("Abschnitt", "Section Header"), places: [{ type: "title", at: [LEFT, 2011680, WIDE, 1554480], size: 4800, anchor: "b", bold: true, ink: "bg1" }, { type: "body", idx: 1, at: [LEFT, 3749040, WIDE, 1371600], size: 2200, ink: "bg1" }], ground: "tx2" },
-      { type: "blank", name: t("Leer", "Blank"), places: [] },
+      { type: "titleOnly", name: word("Nur Titel", "Title Only"), places: [{ type: "title" }], back: mark },
+      { type: "secHead", name: word("Abschnitt", "Section Header"), places: [{ type: "title", at: [LEFT, 2011680, WIDE, 1554480], size: 4800, anchor: "b", bold: true, ink: "bg1" }, { type: "body", idx: 1, at: [LEFT, 3749040, WIDE, 1371600], size: 2200, ink: "bg1" }], ground: "tx2" },
+      { type: "blank", name: word("Leer", "Blank"), places: [] },
     ],
     slides,
   });
 }
 
-export function pitch(t: Words): Parts {
-  const lang = t("de-DE", "en-US");
+export function pitch(word: Words): Parts {
+  const lang = word("de-DE", "en-US");
   const step = (n: string, name: string, text: string) => ({ fill: "bg2", lines: [[n, 3200, "accent1", true], [name, 2000, "tx2", true], [text, 1600, "tx1"]] as Line[] });
   const figure = (number: string, text: string, fill: string, ink: string) => ({ fill, lines: [[number, 4400, ink, true], [text, 1800, ink]] as Line[] });
   return design(
-    t,
+    word,
     { dk1: "222B3A", dk2: "1B2A49", lt2: "EEF2F8", accent1: "2F5DA8", accent2: "E39A2D", accent3: "4F8A8B", accent4: "B8506B", accent5: "7A89A6", accent6: "5B8C5A", hlink: "2F5DA8", folHlink: "6B5B95" },
     {
       ground: "tx2",
@@ -78,23 +78,23 @@ export function pitch(t: Words): Parts {
       back: block(20, [9326880, 0, 2865120, 6858000], "accent1") + block(21, [9326880, 4572000, 2865120, 2286000], "accent2"),
     },
     [
-      { layout: "title", texts: [[t("[Name deiner Idee]", "[Name of your idea]")], [t("[Ein Satz, der sagt, was sie für wen besser macht]", "[One sentence: what it improves, and for whom]")]] },
-      { layout: "obj", texts: [[t("Das Problem", "The problem")], [t("[Wer hat das Problem?]", "[Who has the problem?]"), t("[Was kostet es heute an Zeit, Geld oder Nerven?]", "[What does it cost today in time, money or patience?]"), t("[Warum reicht das nicht, was es schon gibt?]", "[Why is what already exists not enough?]")]] },
-      { layout: "twoObj", texts: [[t("Unsere Lösung", "Our solution")], [t("[Was du anbietest]", "[What you offer]"), t("[Der wichtigste Nutzen]", "[The main benefit]")], [t("[Was es anders macht]", "[What makes it different]"), t("[Ein Beispiel aus der Praxis]", "[An example from practice]")]] },
-      { layout: "titleOnly", texts: [[t("So funktioniert es", "How it works")]], more: cards(lang, [step("1", t("[Erster Schritt]", "[First step]"), t("[Was die Leute tun]", "[What people do]")), step("2", t("[Zweiter Schritt]", "[Second step]"), t("[Was dann passiert]", "[What happens then]")), step("3", t("[Ergebnis]", "[Result]"), t("[Was sie davon haben]", "[What they get out of it]"))], CONTENT[1], 2834640) },
-      { layout: "titleOnly", texts: [[t("Der Markt in Zahlen", "The market in numbers")]], more: cards(lang, [figure(t("[Zahl]", "[Number]"), t("[Menschen oder Firmen mit dem Problem]", "[People or companies with the problem]"), "accent1", "bg1"), figure(t("[Zahl]", "[Number]"), t("[Umsatz im Jahr]", "[Revenue per year]"), "tx2", "bg1"), figure(t("[Zahl]", "[Number]"), t("[Wachstum]", "[Growth]"), "bg2", "tx2")], CONTENT[1], 2468880) },
-      { layout: "titleOnly", texts: [[t("Der Plan", "The plan")]], more: table(lang, [2, 5, 4], [[t("Wann", "When"), t("Was", "What"), t("Woran wir es messen", "How we measure it")], ...[1, 2, 3, 4].map((n) => [t(`[Quartal ${n}]`, `[Quarter ${n}]`), t("[Ziel]", "[Goal]"), t("[Kennzahl]", "[Metric]")])]) },
-      { layout: "obj", texts: [[t("Das Team", "The team")], [t("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]"), t("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]"), t("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]")]] },
-      { layout: "secHead", texts: [[t("Was wir von dir brauchen", "What we need from you")], [t("[Der nächste Schritt]", "[The next step]"), t("[Name, E-Mail, Telefon]", "[Name, email, phone]")]] },
+      { layout: "title", texts: [[word("[Name deiner Idee]", "[Name of your idea]")], [word("[Ein Satz, der sagt, was sie für wen besser macht]", "[One sentence: what it improves, and for whom]")]] },
+      { layout: "obj", texts: [[word("Das Problem", "The problem")], [word("[Wer hat das Problem?]", "[Who has the problem?]"), word("[Was kostet es heute an Zeit, Geld oder Nerven?]", "[What does it cost today in time, money or patience?]"), word("[Warum reicht das nicht, was es schon gibt?]", "[Why is what already exists not enough?]")]] },
+      { layout: "twoObj", texts: [[word("Unsere Lösung", "Our solution")], [word("[Was du anbietest]", "[What you offer]"), word("[Der wichtigste Nutzen]", "[The main benefit]")], [word("[Was es anders macht]", "[What makes it different]"), word("[Ein Beispiel aus der Praxis]", "[An example from practice]")]] },
+      { layout: "titleOnly", texts: [[word("So funktioniert es", "How it works")]], more: cards(lang, [step("1", word("[Erster Schritt]", "[First step]"), word("[Was die Leute tun]", "[What people do]")), step("2", word("[Zweiter Schritt]", "[Second step]"), word("[Was dann passiert]", "[What happens then]")), step("3", word("[Ergebnis]", "[Result]"), word("[Was sie davon haben]", "[What they get out of it]"))], CONTENT[1], 2834640) },
+      { layout: "titleOnly", texts: [[word("Der Markt in Zahlen", "The market in numbers")]], more: cards(lang, [figure(word("[Zahl]", "[Number]"), word("[Menschen oder Firmen mit dem Problem]", "[People or companies with the problem]"), "accent1", "bg1"), figure(word("[Zahl]", "[Number]"), word("[Umsatz im Jahr]", "[Revenue per year]"), "tx2", "bg1"), figure(word("[Zahl]", "[Number]"), word("[Wachstum]", "[Growth]"), "bg2", "tx2")], CONTENT[1], 2468880) },
+      { layout: "titleOnly", texts: [[word("Der Plan", "The plan")]], more: table(lang, [2, 5, 4], [[word("Wann", "When"), word("Was", "What"), word("Woran wir es messen", "How we measure it")], ...[1, 2, 3, 4].map((n) => [word(`[Quartal ${n}]`, `[Quarter ${n}]`), word("[Ziel]", "[Goal]"), word("[Kennzahl]", "[Metric]")])]) },
+      { layout: "obj", texts: [[word("Das Team", "The team")], [word("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]"), word("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]"), word("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]")]] },
+      { layout: "secHead", texts: [[word("Was wir von dir brauchen", "What we need from you")], [word("[Der nächste Schritt]", "[The next step]"), word("[Name, E-Mail, Telefon]", "[Name, email, phone]")]] },
     ],
   );
 }
 
-export function status(t: Words): Parts {
-  const lang = t("de-DE", "en-US");
-  const light = (name: string, state: string, fill: string) => ({ fill, lines: [[name, 1800, "bg1"], [state, 2800, "bg1", true], [t("[Ein Satz dazu]", "[One sentence about it]"), 1600, "bg1"]] as Line[] });
+export function status(word: Words): Parts {
+  const lang = word("de-DE", "en-US");
+  const light = (name: string, state: string, fill: string) => ({ fill, lines: [[name, 1800, "bg1"], [state, 2800, "bg1", true], [word("[Ein Satz dazu]", "[One sentence about it]"), 1600, "bg1"]] as Line[] });
   return design(
-    t,
+    word,
     { dk1: "24302E", dk2: "173F3B", lt2: "EDF4F2", accent1: "1F6F63", accent2: "D08A1D", accent3: "B24A38", accent4: "3E6E9E", accent5: "8F5E12", accent6: "6A8F3C", hlink: "1F6F63", folHlink: "6B5B95" },
     {
       ground: "bg1",
@@ -102,12 +102,12 @@ export function status(t: Words): Parts {
       back: block(20, [0, 5212080, 12192000, 1645920], "tx2") + block(21, [INNER, 5120640, 1828800, 182880], "accent2"),
     },
     [
-      { layout: "title", texts: [[t("Statusbericht", "Status report")], [t("[Projekt]", "[Project]"), t("[Zeitraum]", "[Period]")]] },
-      { layout: "titleOnly", texts: [[t("Auf einen Blick", "At a glance")]], more: cards(lang, [light(t("Zeitplan", "Schedule"), t("Im Plan", "On track"), "accent1"), light(t("Budget", "Budget"), t("Beobachten", "Watch"), "accent5"), light(t("Umfang", "Scope"), t("Klärung nötig", "Needs a decision"), "accent3")], CONTENT[1], 2468880) },
-      { layout: "twoTxTwoObj", texts: [[t("Seit dem letzten Bericht", "Since the last report")], [t("Geschafft", "Done")], [t("[Ergebnis]", "[Result]"), t("[Ergebnis]", "[Result]")], [t("Als Nächstes", "Next")], [t("[Aufgabe]", "[Task]"), t("[Aufgabe]", "[Task]")]] },
-      { layout: "titleOnly", texts: [[t("Meilensteine", "Milestones")]], more: table(lang, [5, 2, 2, 3], [[t("Meilenstein", "Milestone"), t("Geplant", "Planned"), t("Erwartet", "Expected"), t("Stand", "Status")], ...[1, 2, 3, 4].map((n) => [t(`[Meilenstein ${n}]`, `[Milestone ${n}]`), t("[Datum]", "[Date]"), t("[Datum]", "[Date]"), t("[offen]", "[open]")])]) },
-      { layout: "titleOnly", texts: [[t("Risiken", "Risks")]], more: table(lang, [4, 4, 3], [[t("Risiko", "Risk"), t("Was wir tun", "What we do about it"), t("Wer", "Who")], ...[1, 2, 3].map((n) => [t(`[Risiko ${n}]`, `[Risk ${n}]`), t("[Maßnahme]", "[Measure]"), t("[Name]", "[Name]")])]) },
-      { layout: "obj", texts: [[t("Was wir entscheiden müssen", "What we have to decide")], [t("[Entscheidung], bis [Datum]", "[Decision], by [date]"), t("[Entscheidung], bis [Datum]", "[Decision], by [date]")]] },
+      { layout: "title", texts: [[word("Statusbericht", "Status report")], [word("[Projekt]", "[Project]"), word("[Zeitraum]", "[Period]")]] },
+      { layout: "titleOnly", texts: [[word("Auf einen Blick", "At a glance")]], more: cards(lang, [light(word("Zeitplan", "Schedule"), word("Im Plan", "On track"), "accent1"), light(word("Budget", "Budget"), word("Beobachten", "Watch"), "accent5"), light(word("Umfang", "Scope"), word("Klärung nötig", "Needs a decision"), "accent3")], CONTENT[1], 2468880) },
+      { layout: "twoTxTwoObj", texts: [[word("Seit dem letzten Bericht", "Since the last report")], [word("Geschafft", "Done")], [word("[Ergebnis]", "[Result]"), word("[Ergebnis]", "[Result]")], [word("Als Nächstes", "Next")], [word("[Aufgabe]", "[Task]"), word("[Aufgabe]", "[Task]")]] },
+      { layout: "titleOnly", texts: [[word("Meilensteine", "Milestones")]], more: table(lang, [5, 2, 2, 3], [[word("Meilenstein", "Milestone"), word("Geplant", "Planned"), word("Erwartet", "Expected"), word("Stand", "Status")], ...[1, 2, 3, 4].map((n) => [word(`[Meilenstein ${n}]`, `[Milestone ${n}]`), word("[Datum]", "[Date]"), word("[Datum]", "[Date]"), word("[offen]", "[open]")])]) },
+      { layout: "titleOnly", texts: [[word("Risiken", "Risks")]], more: table(lang, [4, 4, 3], [[word("Risiko", "Risk"), word("Was wir tun", "What we do about it"), word("Wer", "Who")], ...[1, 2, 3].map((n) => [word(`[Risiko ${n}]`, `[Risk ${n}]`), word("[Maßnahme]", "[Measure]"), word("[Name]", "[Name]")])]) },
+      { layout: "obj", texts: [[word("Was wir entscheiden müssen", "What we have to decide")], [word("[Entscheidung], bis [Datum]", "[Decision], by [date]"), word("[Entscheidung], bis [Datum]", "[Decision], by [date]")]] },
     ],
   );
 }

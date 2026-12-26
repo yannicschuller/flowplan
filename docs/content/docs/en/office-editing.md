@@ -28,7 +28,7 @@ At **Start with**, **Blank** is the default. Or the file starts with a structure
 
 | Kind | To choose from |
 | --- | --- |
-| Text document | **Letter**, **Minutes**, **Quote** |
+| Text document | **Letter**, **Meeting minutes**, **Price quote** |
 | Spreadsheet | **Budget**, **Timesheet**, **Invoice** (with working formulas) |
 | Presentation | **Pitch**, **Status report** |
 
@@ -78,7 +78,7 @@ Several sheets, formulas, number formats, fonts, colours, borders, merged cells,
 Slides with layouts, text, shapes, pictures, tables and speaker notes. **Present** shows the slides on the full screen.
 
 - **Present with presenter view** opens a second window with the current and the next slide, your notes and the time. Drag the window with the slides to your audience's screen and press **F** there for full screen. On a phone, **Notes** shows your notes below the slide while presenting.
-- **Transition** sets how a slide appears: **Fade**, **Push** or **Wipe**. **Apply to all slides** sets it everywhere. It is in the PowerPoint file too. If your device is set to reduce motion, it is skipped. Transitions Flowplan doesn't know stay in the file and appear here as a fade.
+- **Transition** sets how a slide appears: **Fade**, **Push in** or **Wipe**. **Apply to all slides** sets it everywhere. It is in the PowerPoint file too. If your device is set to reduce motion, it is skipped. Transitions Flowplan doesn't know stay in the file and appear here as a fade.
 
 - You see charts but can't change them here. The same goes for text in groups and in SmartArt.
 - Animations don't play here. They stay in the file.

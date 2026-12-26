@@ -43,7 +43,7 @@ function table({ widths, rows, head = true, right = [], label, bare, foot = 0 }:
 const style = (id: string, name: string, paragraph: string, letters: string) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr>${paragraph}</w:pPr><w:rPr>${letters}</w:rPr></w:style>`;
 const heading = (level: number, size: number) => style(`Heading${level}`, `heading ${level}`, `<w:keepNext/><w:spacing w:before="${level === 1 ? 360 : 240}" w:after="100"/><w:outlineLvl w:val="${level - 1}"/>`, `<w:b/><w:color w:val="${ACCENT}"/><w:sz w:val="${size}"/>`);
 const list = (id: number, format: string, text: string) => `<w:abstractNum w:abstractNumId="${id}"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="397" w:hanging="397"/></w:pPr></w:lvl></w:abstractNum>`;
-const document = (t: Words, body: string[]): Parts => [
+const document = (word: Words, body: string[]): Parts => [
   ["[Content_Types].xml", types([["/word/document.xml", "wordprocessingml.document.main"], ["/word/styles.xml", "wordprocessingml.styles"], ["/word/numbering.xml", "wordprocessingml.numbering"]])],
   ["_rels/.rels", relations([["rId1", "officeDocument", "word/document.xml"]])],
   ["word/_rels/document.xml.rels", relations([["rId1", "styles", "styles.xml"], ["rId2", "numbering", "numbering.xml"]])],
@@ -51,88 +51,88 @@ const document = (t: Words, body: string[]): Parts => [
   ["word/numbering.xml", `<w:numbering ${W}>${list(0, "bullet", "•")}${list(1, "decimal", "%1.")}<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`],
   [
     "word/styles.xml",
-    `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:color w:val="${INK}"/><w:sz w:val="22"/><w:lang w:val="${t("de-DE", "en-US")}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="271" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${style("Title", "Title", '<w:spacing w:after="60" w:line="240" w:lineRule="auto"/>', `<w:b/><w:color w:val="${ACCENT}"/><w:sz w:val="48"/>`)}${heading(1, 28)}${heading(2, 24)}${heading(3, 22)}${style("ListParagraph", "List Paragraph", '<w:spacing w:after="60"/>', "")}</w:styles>`,
+    `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:color w:val="${INK}"/><w:sz w:val="22"/><w:lang w:val="${word("de-DE", "en-US")}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="271" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${style("Title", "Title", '<w:spacing w:after="60" w:line="240" w:lineRule="auto"/>', `<w:b/><w:color w:val="${ACCENT}"/><w:sz w:val="48"/>`)}${heading(1, 28)}${heading(2, 24)}${heading(3, 22)}${style("ListParagraph", "List Paragraph", '<w:spacing w:after="60"/>', "")}</w:styles>`,
   ],
 ];
 
-export const letter = (t: Words): Parts =>
-  document(t, [
-    p(t("[Dein Name]", "[Your name]"), { b: true, al: "right", after: 0 }),
-    p(t("[Straße und Hausnummer]", "[Street address]"), { al: "right", after: 0 }),
-    p(t("[PLZ Ort]", "[City, ZIP code]"), { al: "right", after: 0 }),
-    p(t("[E-Mail oder Telefon]", "[Email or phone]"), { al: "right", after: 760 }),
-    p(t("[Name der Empfängerin oder des Empfängers]", "[Recipient's name]"), { after: 0 }),
-    p(t("[Straße und Hausnummer]", "[Street address]"), { after: 0 }),
-    p(t("[PLZ Ort]", "[City, ZIP code]"), { after: 760 }),
-    p(t("[Ort, Datum]", "[Date]"), { al: "right", after: 480 }),
-    p(t("[Betreff: worum es geht]", "[Subject: what this is about]"), { b: true, after: 280 }),
-    p(t("Guten Tag [Name],", "Dear [Name],")),
-    p(t("[Beginne mit dem, was die Empfängerin oder der Empfänger wissen oder tun soll. Ein bis zwei Sätze genügen.]", "[Start with what the reader should know or do. One or two sentences are enough.]")),
-    p(t("[Erkläre die Einzelheiten: Hintergrund, Zahlen, Termine.]", "[Explain the details: background, figures, dates.]")),
-    p(t("[Sag zum Schluss, wie es weitergeht und bis wann du eine Antwort brauchst.]", "[Close with the next step and when you need an answer.]"), { after: 280 }),
-    p(t("Freundliche Grüße", "Kind regards"), { after: 900 }),
-    p(t("[Dein Name]", "[Your name]")),
+export const letter = (word: Words): Parts =>
+  document(word, [
+    p(word("[Dein Name]", "[Your name]"), { b: true, al: "right", after: 0 }),
+    p(word("[Straße und Hausnummer]", "[Street address]"), { al: "right", after: 0 }),
+    p(word("[PLZ Ort]", "[City, ZIP code]"), { al: "right", after: 0 }),
+    p(word("[E-Mail oder Telefon]", "[Email or phone]"), { al: "right", after: 760 }),
+    p(word("[Name der Empfängerin oder des Empfängers]", "[Recipient's name]"), { after: 0 }),
+    p(word("[Straße und Hausnummer]", "[Street address]"), { after: 0 }),
+    p(word("[PLZ Ort]", "[City, ZIP code]"), { after: 760 }),
+    p(word("[Ort, Datum]", "[Place, date]"), { al: "right", after: 480 }),
+    p(word("[Betreff: worum es geht]", "[Subject: what this is about]"), { b: true, after: 280 }),
+    p(word("Guten Tag [Name],", "Dear [Name],")),
+    p(word("[Beginne mit dem, was die Empfängerin oder der Empfänger wissen oder tun soll. Ein bis zwei Sätze genügen.]", "[Start with what the reader should know or do. One or two sentences are enough.]")),
+    p(word("[Erkläre die Einzelheiten: Hintergrund, Zahlen, Termine.]", "[Explain the details: background, figures, dates.]")),
+    p(word("[Sag zum Schluss, wie es weitergeht und bis wann du eine Antwort brauchst.]", "[Close with the next step and when you need an answer.]"), { after: 280 }),
+    p(word("Freundliche Grüße", "Kind regards"), { after: 900 }),
+    p(word("[Dein Name]", "[Your name]")),
   ]);
 
-export const minutes = (t: Words): Parts =>
-  document(t, [
-    p(t("Protokoll", "Meeting minutes"), { style: "Title" }),
-    p(t("[Name der Besprechung]", "[Name of the meeting]"), { after: 240 }),
+export const minutes = (word: Words): Parts =>
+  document(word, [
+    p(word("Protokoll", "Meeting minutes"), { style: "Title" }),
+    p(word("[Name der Besprechung]", "[Name of the meeting]"), { after: 240 }),
     table({
       widths: [24, 76],
       head: false,
       label: true,
       rows: [
-        [t("Datum und Zeit", "Date and time"), t("[Datum, Beginn bis Ende]", "[Date, start to end]")],
-        [t("Ort", "Place"), t("[Raum oder Link]", "[Room or link]")],
-        [t("Dabei", "Present"), t("[Namen]", "[Names]")],
-        [t("Entschuldigt", "Absent"), t("[Namen]", "[Names]")],
-        [t("Protokoll", "Minutes by"), t("[Name]", "[Name]")],
+        [word("Datum und Zeit", "Date and time"), word("[Datum, Beginn bis Ende]", "[Date, start to end]")],
+        [word("Ort", "Place"), word("[Raum oder Link]", "[Room or link]")],
+        [word("Dabei", "Present"), word("[Namen]", "[Names]")],
+        [word("Entschuldigt", "Absent"), word("[Namen]", "[Names]")],
+        [word("Protokoll", "Minutes by"), word("[Name]", "[Name]")],
       ],
     }),
-    p(t("Themen", "Topics"), { style: "Heading1", before: 480 }),
-    ...[1, 2].flatMap((n) => [p(t(`[Thema ${n}]`, `[Topic ${n}]`), { style: "Heading2" }), p(t("[Was besprochen wurde, in zwei bis drei Sätzen.]", "[What was discussed, in two or three sentences.]")), p(t("Beschluss: |[Was entschieden wurde]", "Decision: |[What was decided]"))]),
-    p(t("Aufgaben", "Action items"), { style: "Heading1" }),
-    table({ widths: [52, 24, 24], rows: [[t("Aufgabe", "Task"), t("Wer", "Who"), t("Bis wann", "Due")], ...[1, 2, 3].map(() => [t("[Aufgabe]", "[Task]"), t("[Name]", "[Name]"), t("[Datum]", "[Date]")])] }),
-    p(t("Nächster Termin", "Next meeting"), { style: "Heading1" }),
-    p(t("[Datum, Zeit und Ort]", "[Date, time and place]")),
+    p(word("Themen", "Topics"), { style: "Heading1", before: 480 }),
+    ...[1, 2].flatMap((n) => [p(word(`[Thema ${n}]`, `[Topic ${n}]`), { style: "Heading2" }), p(word("[Was besprochen wurde, in zwei bis drei Sätzen.]", "[What was discussed, in two or three sentences.]")), p(word("Beschluss: |[Was entschieden wurde]", "Decision: |[What was decided]"))]),
+    p(word("Aufgaben", "Action items"), { style: "Heading1" }),
+    table({ widths: [52, 24, 24], rows: [[word("Aufgabe", "Task"), word("Wer", "Who"), word("Bis wann", "Due")], ...[1, 2, 3].map(() => [word("[Aufgabe]", "[Task]"), word("[Name]", "[Name]"), word("[Datum]", "[Date]")])] }),
+    p(word("Nächster Termin", "Next meeting"), { style: "Heading1" }),
+    p(word("[Datum, Zeit und Ort]", "[Date, time and place]")),
   ]);
 
-export const quote = (t: Words): Parts =>
-  document(t, [
-    p(t("[Dein Unternehmen]", "[Your company]"), { b: true, after: 0 }),
-    p(t("[Anschrift, E-Mail, Telefon]", "[Address, email, phone]"), { after: 480 }),
-    p(t("Angebot", "Quote"), { style: "Title" }),
-    p(t("[Wofür das Angebot ist]", "[What the quote is for]"), { after: 240 }),
+export const quote = (word: Words): Parts =>
+  document(word, [
+    p(word("[Dein Unternehmen]", "[Your company]"), { b: true, after: 0 }),
+    p(word("[Anschrift, E-Mail, Telefon]", "[Address, email, phone]"), { after: 480 }),
+    p(word("Angebot", "Quote"), { style: "Title" }),
+    p(word("[Wofür das Angebot ist]", "[What the quote is for]"), { after: 240 }),
     table({
       widths: [50, 50],
       head: false,
       bare: true,
       rows: [
-        [t("Für: |[Name und Anschrift]", "For: |[Name and address]"), t("Nummer: |[Nummer]", "Number: |[Number]")],
-        ["", t("Datum: |[Datum]", "Date: |[Date]")],
-        ["", t("Gültig bis: |[Datum]", "Valid until: |[Date]")],
+        [word("Für: |[Name und Anschrift]", "For: |[Name and address]"), word("Nummer: |[Nummer]", "Number: |[Number]")],
+        ["", word("Datum: |[Datum]", "Date: |[Date]")],
+        ["", word("Gültig bis: |[Datum]", "Valid until: |[Date]")],
       ],
     }),
     p("", { after: 60 }),
-    p(t("Guten Tag [Name],", "Dear [Name],")),
-    p(t("vielen Dank für die Anfrage. [Fass in ein bis zwei Sätzen zusammen, was du verstanden hast und was du anbietest.]", "Thank you for your request. [Sum up in one or two sentences what you understood and what you offer.]")),
-    p(t("Leistungen", "Services"), { style: "Heading1" }),
+    p(word("Guten Tag [Name],", "Dear [Name],")),
+    p(word("vielen Dank für die Anfrage. [Fass in ein bis zwei Sätzen zusammen, was du verstanden hast und was du anbietest.]", "Thank you for your request. [Sum up in one or two sentences what you understood and what you offer.]")),
+    p(word("Leistungen", "Services"), { style: "Heading1" }),
     table({
       widths: [44, 14, 21, 21],
       right: [1, 2, 3],
       foot: 1,
       rows: [
-        [t("Leistung", "Service"), t("Menge", "Quantity"), t("Einzelpreis", "Unit price"), t("Preis", "Price")],
-        ...[1, 2, 3].map((n) => [t(`[Leistung ${n}]`, `[Service ${n}]`), "1", "[0,00]", "[0,00]"].map((text) => (t("de", "en") === "en" ? text.replace("0,00", "0.00") : text))),
-        [t("Summe", "Total"), "", "", t("[0,00]", "[0.00]")],
+        [word("Leistung", "Service"), word("Menge", "Quantity"), word("Einzelpreis", "Unit price"), word("Preis", "Price")],
+        ...[1, 2, 3].map((n) => [word(`[Leistung ${n}]`, `[Service ${n}]`), "1", "[0,00]", "[0,00]"].map((text) => (word("de", "en") === "en" ? text.replace("0,00", "0.00") : text))),
+        [word("Summe", "Total"), "", "", word("[0,00]", "[0.00]")],
       ],
     }),
-    p(t("[Hinweis zu Steuern und Währung, falls nötig]", "[Note on taxes and currency, if needed]"), { before: 120 }),
-    p(t("Ablauf", "How it works"), { style: "Heading1" }),
-    ...[t("[Erster Schritt und Termin]", "[First step and date]"), t("[Zweiter Schritt und Termin]", "[Second step and date]"), t("[Übergabe]", "[Handover]")].map((text) => p(text, { list: "number" })),
-    p(t("Nicht enthalten", "Not included"), { style: "Heading1" }),
-    p(t("[Was extra abgesprochen wird]", "[What has to be agreed separately]"), { list: "dot" }),
-    p(t("Fragen beantworte ich gern. Ich freue mich auf deine Rückmeldung.", "I am happy to answer any questions and look forward to hearing from you."), { before: 280 }),
-    p(t("[Dein Name]", "[Your name]")),
+    p(word("[Hinweis zu Steuern und Währung, falls nötig]", "[Note on taxes and currency, if needed]"), { before: 120 }),
+    p(word("Ablauf", "How it works"), { style: "Heading1" }),
+    ...[word("[Erster Schritt und Termin]", "[First step and date]"), word("[Zweiter Schritt und Termin]", "[Second step and date]"), word("[Übergabe]", "[Handover]")].map((text) => p(text, { list: "number" })),
+    p(word("Nicht enthalten", "Not included"), { style: "Heading1" }),
+    p(word("[Was extra abgesprochen wird]", "[What has to be agreed separately]"), { list: "dot" }),
+    p(word("Fragen beantworte ich gern. Ich freue mich auf deine Rückmeldung.", "I am happy to answer any questions and look forward to hearing from you."), { before: 280 }),
+    p(word("[Dein Name]", "[Your name]")),
   ]);

@@ -89,31 +89,31 @@ const TITLE: Look = { b: true, size: 20, ink: ACCENT },
   HEAD: Look = { b: true, ink: "FFFFFF", bg: ACCENT },
   ROW: Look = { line: "thin" },
   TOTAL: Look = { b: true, bg: PALE, line: "medium", over: true };
-const money = (t: Words) => t('#,##0.00\\ "€"', "#,##0.00");
+const money = (word: Words) => word('#,##0.00\\ "€"', "#,##0.00");
 const sum = (list: number[]) => +list.reduce((a, b) => a + b, 0).toFixed(2);
 // Days as Excel counts them.
 const serial = (year: number, month: number, day: number) => Date.UTC(year, month, day) / 86400000 + 25569;
 
-export function budget(t: Words, today: Date): Parts {
-  const s = new Sheet(t("Budget", "Budget"), [32, 15, 15, 15, 12]),
-    nf = money(t);
-  const income: [string, number, number][] = [[t("Verkäufe", "Sales"), 12000, 11400], [t("Dienstleistungen", "Services"), 4500, 5200], [t("Sonstige Einnahmen", "Other income"), 500, 350]];
-  const costs: [string, number, number][] = [[t("Personal", "Staff"), 7200, 7200], [t("Miete", "Rent"), 1500, 1500], [t("Software", "Software"), 420, 465], [t("Marketing", "Marketing"), 900, 780], [t("Reisen", "Travel"), 350, 410], [t("Büro und Material", "Office and supplies"), 250, 190], [t("Versicherungen", "Insurance"), 180, 180], [t("Sonstige Ausgaben", "Other expenses"), 200, 120]];
+export function budget(word: Words, today: Date): Parts {
+  const s = new Sheet(word("Budget", "Budget"), [32, 15, 15, 15, 12]),
+    nf = money(word);
+  const income: [string, number, number][] = [[word("Verkäufe", "Sales"), 12000, 11400], [word("Dienstleistungen", "Services"), 4500, 5200], [word("Sonstige Einnahmen", "Other income"), 500, 350]];
+  const costs: [string, number, number][] = [[word("Personal", "Staff"), 7200, 7200], [word("Miete", "Rent"), 1500, 1500], [word("Software", "Software"), 420, 465], [word("Marketing", "Marketing"), 900, 780], [word("Reisen", "Travel"), 350, 410], [word("Büro und Material", "Office and supplies"), 250, 190], [word("Versicherungen", "Insurance"), 180, 180], [word("Sonstige Ausgaben", "Other expenses"), 200, 120]];
   const FIRST = 11,
     SUM_IN = FIRST + income.length,
     COSTS = SUM_IN + 3,
     SUM_OUT = COSTS + costs.length;
   const [pi, ai, po, ao] = [income, costs].flatMap((list) => [1, 2].map((c) => sum(list.map((row) => row[c] as number))));
-  s.put("A1", [`${t("Budget", "Budget")} ${today.getUTCFullYear()}`], TITLE);
+  s.put("A1", [`${word("Budget", "Budget")} ${today.getUTCFullYear()}`], TITLE);
   s.heights.set(1, 34);
-  s.put("A2", [t("Beispielzahlen: Trag deine eigenen unter Geplant und Ist ein, der Rest rechnet mit.", "Sample figures: enter your own under Planned and Actual, the rest adds up.")], HINT);
-  const head = (at: string, name: string, share = false) => s.put(at, [name, t("Geplant", "Planned"), t("Ist", "Actual"), t("Unterschied", "Difference"), share ? t("Anteil", "Share") : null], (i) => ({ ...HEAD, al: i ? "right" : undefined }));
+  s.put("A2", [word("Beispielzahlen: Trag deine eigenen unter Geplant und Ist ein, der Rest rechnet mit.", "Sample figures: enter your own under Planned and Actual, the rest adds up.")], HINT);
+  const head = (at: string, name: string, share = false) => s.put(at, [name, word("Geplant", "Planned"), word("Ist", "Actual"), word("Unterschied", "Difference"), share ? word("Anteil", "Share") : null], (i) => ({ ...HEAD, al: i ? "right" : undefined }));
   const numbers = (look: Look) => (i: number): Look => ({ ...look, nf: i === 4 ? "0%" : i ? nf : undefined });
-  head("A4", t("Übersicht", "Overview"));
-  s.put("A5", [t("Einnahmen", "Income"), { f: `B${SUM_IN}`, v: pi }, { f: `C${SUM_IN}`, v: ai }, { f: "C5-B5", v: ai - pi }, null], numbers(ROW));
-  s.put("A6", [t("Ausgaben", "Expenses"), { f: `B${SUM_OUT}`, v: po }, { f: `C${SUM_OUT}`, v: ao }, { f: "B6-C6", v: po - ao }, null], numbers(ROW));
-  s.put("A7", [t("Ergebnis", "Result"), { f: "B5-B6", v: pi - po }, { f: "C5-C6", v: ai - ao }, { f: "C7-B7", v: ai - ao - pi + po }, null], numbers(TOTAL));
-  s.put("A8", [t("Ein Plus beim Unterschied heißt: besser als geplant.", "A positive difference means better than planned.")], HINT);
+  head("A4", word("Übersicht", "Overview"));
+  s.put("A5", [word("Einnahmen", "Income"), { f: `B${SUM_IN}`, v: pi }, { f: `C${SUM_IN}`, v: ai }, { f: "C5-B5", v: ai - pi }, null], numbers(ROW));
+  s.put("A6", [word("Ausgaben", "Expenses"), { f: `B${SUM_OUT}`, v: po }, { f: `C${SUM_OUT}`, v: ao }, { f: "B6-C6", v: po - ao }, null], numbers(ROW));
+  s.put("A7", [word("Ergebnis", "Result"), { f: "B5-B6", v: pi - po }, { f: "C5-C6", v: ai - ao }, { f: "C7-B7", v: ai - ao - pi + po }, null], numbers(TOTAL));
+  s.put("A8", [word("Ein Plus beim Unterschied heißt: besser als geplant.", "A positive difference means better than planned.")], HINT);
   const block = (list: [string, number, number][], from: number, name: string, better: (r: number) => string, sign: 1 | -1) => {
     const to = from + list.length - 1,
       actual = sum(list.map((row) => row[2]));
@@ -124,15 +124,15 @@ export function budget(t: Words, today: Date): Parts {
     });
     const total = (c: string) => `SUM(${c}${from}:${c}${to})`;
     const plan = sum(list.map((row) => row[1]));
-    s.put(`A${to + 1}`, [t("Summe", "Total"), { f: total("B"), v: plan }, { f: total("C"), v: actual }, { f: total("D"), v: sign * (actual - plan) }, { f: total("E"), v: 1 }], numbers(TOTAL));
+    s.put(`A${to + 1}`, [word("Summe", "Total"), { f: total("B"), v: plan }, { f: total("C"), v: actual }, { f: total("D"), v: sign * (actual - plan) }, { f: total("E"), v: 1 }], numbers(TOTAL));
   };
-  block(income, FIRST, t("Einnahmen", "Income"), (r) => `C${r}-B${r}`, 1);
-  block(costs, COSTS, t("Ausgaben", "Expenses"), (r) => `B${r}-C${r}`, -1);
+  block(income, FIRST, word("Einnahmen", "Income"), (r) => `C${r}-B${r}`, 1);
+  block(costs, COSTS, word("Ausgaben", "Expenses"), (r) => `B${r}-C${r}`, -1);
   return s.parts();
 }
 
-export function timesheet(t: Words, today: Date): Parts {
-  const s = new Sheet(t("Zeiten", "Hours"), [17, 14, 11, 11, 13, 11, 34]);
+export function timesheet(word: Words, today: Date): Parts {
+  const s = new Sheet(word("Zeiten", "Hours"), [17, 14, 11, 11, 13, 11, 34]);
   const year = today.getUTCFullYear(),
     month = today.getUTCMonth(),
     first = serial(year, month, 1),
@@ -140,28 +140,28 @@ export function timesheet(t: Words, today: Date): Parts {
   const TOP = 9,
     END = TOP + 31;
   const field: Look = { ...ROW, bg: FIELD };
-  s.put("A1", [t("Zeiterfassung", "Timesheet")], TITLE);
+  s.put("A1", [word("Zeiterfassung", "Timesheet")], TITLE);
   s.heights.set(1, 34);
-  s.put("A2", [t("Trag Beginn und Ende als 8:30 ein. Für einen neuen Monat änderst du das Datum bei „Monat ab“.", "Enter start and end as 8:30. For another month, change the date at “Month from”.")], HINT);
-  s.put("A4", [t("Name", "Name")], { ...ROW, b: true });
-  s.put("B4", [t("[Name]", "[Name]"), null], field);
-  s.put("A5", [t("Monat ab", "Month from")], { ...ROW, b: true });
-  s.put("B5", [first, null], (i) => ({ ...field, nf: i ? undefined : t("dd.mm.yyyy", "yyyy-mm-dd"), al: "left" }));
-  s.put("A6", [t("Stunden pro Tag", "Hours per day")], { ...ROW, b: true });
+  s.put("A2", [word("Trag Beginn und Ende als 8:30 ein. Für einen neuen Monat änderst du das Datum bei „Monat ab“.", "Enter start and end as 8:30. For another month, change the date at “Month starting”.")], HINT);
+  s.put("A4", [word("Name", "Name")], { ...ROW, b: true });
+  s.put("B4", [word("[Name]", "[Name]"), null], field);
+  s.put("A5", [word("Monat ab", "Month starting")], { ...ROW, b: true });
+  s.put("B5", [first, null], (i) => ({ ...field, nf: i ? undefined : word("dd.mm.yyyy", "yyyy-mm-dd"), al: "left" }));
+  s.put("A6", [word("Stunden pro Tag", "Hours per day")], { ...ROW, b: true });
   s.put("B6", [8, null], (i) => ({ ...field, nf: i ? undefined : "0.00", al: "left" }));
   const F = `F${TOP + 1}:F${END}`;
-  const facts: [string, string][] = [[t("Gearbeitet", "Worked"), `SUM(${F})`], [t("Soll für diese Tage", "Target for these days"), `COUNT(${F})*B6`], [t("Unterschied", "Difference"), "F4-F5"]];
+  const facts: [string, string][] = [[word("Gearbeitet", "Worked"), `SUM(${F})`], [word("Soll für diese Tage", "Target for these days"), `COUNT(${F})*B6`], [word("Unterschied", "Difference"), "F4-F5"]];
   facts.forEach(([label, f], i) => {
     const look = i === 2 ? TOTAL : ROW;
     s.put(`D${4 + i}`, [label, null], { ...look, b: true });
     s.put(`F${4 + i}`, [{ f, v: 0 }], { ...look, b: true, nf: "0.00" });
   });
-  s.put(`A${TOP}`, [t("Datum", "Date"), t("Tag", "Day"), t("Beginn", "Start"), t("Ende", "End"), t("Pause (Min.)", "Break (min)"), t("Stunden", "Hours"), t("Notiz", "Note")], (i) => ({ ...HEAD, al: i > 1 && i < 6 ? "right" : undefined }));
+  s.put(`A${TOP}`, [word("Datum", "Date"), word("Tag", "Day"), word("Beginn", "Start"), word("Ende", "End"), word("Pause (Min.)", "Break (min)"), word("Stunden", "Hours"), word("Notiz", "Note")], (i) => ({ ...HEAD, al: i > 1 && i < 6 ? "right" : undefined }));
   s.frozen = TOP;
   for (let i = 0; i < 31; i++) {
     const r = TOP + 1 + i,
       day = i < days ? first + i : "";
-    s.put(`A${r}`, [{ f: i ? `IF(A${r - 1}="","",IF(MONTH(A${r - 1}+1)=MONTH($B$5),A${r - 1}+1,""))` : "$B$5", v: day }], { ...ROW, nf: t("dd.mm.yyyy", "yyyy-mm-dd"), al: "left" });
+    s.put(`A${r}`, [{ f: i ? `IF(A${r - 1}="","",IF(MONTH(A${r - 1}+1)=MONTH($B$5),A${r - 1}+1,""))` : "$B$5", v: day }], { ...ROW, nf: word("dd.mm.yyyy", "yyyy-mm-dd"), al: "left" });
     s.put(`B${r}`, [{ f: `A${r}`, v: day }], { ...ROW, nf: "dddd", al: "left" });
     s.put(`C${r}`, [null, null], { ...field, nf: "h:mm" });
     s.put(`E${r}`, [null], { ...field, nf: "0" });
@@ -171,29 +171,29 @@ export function timesheet(t: Words, today: Date): Parts {
   return s.parts();
 }
 
-export function invoice(t: Words, today: Date): Parts {
-  const s = new Sheet(t("Rechnung", "Invoice"), [6, 42, 10, 12, 20, 16]),
-    nf = money(t);
-  const items: [string, number, string, number][] = [[t("Beispiel: Beratung", "Example: consulting"), 4, t("Std.", "hrs"), 85], [t("Beispiel: Material", "Example: materials"), 1, t("Stück", "pcs"), 49.9]];
+export function invoice(word: Words, today: Date): Parts {
+  const s = new Sheet(word("Rechnung", "Invoice"), [6, 42, 10, 12, 20, 16]),
+    nf = money(word);
+  const items: [string, number, string, number][] = [[word("Beispiel: Beratung", "Example: consulting"), 4, word("Std.", "hrs"), 85], [word("Beispiel: Material", "Example: materials"), 1, word("Stück", "pcs"), 49.9]];
   const TOP = 14,
     ROWS = 10,
     SUB = TOP + ROWS + 1;
-  s.put("A1", [t("[Dein Unternehmen]", "[Your company]")], { b: true, size: 14 });
+  s.put("A1", [word("[Dein Unternehmen]", "[Your company]")], { b: true, size: 14 });
   s.heights.set(1, 26);
-  s.put("A2", [t("[Anschrift]", "[Address]")]);
-  s.put("A3", [t("[E-Mail, Telefon]", "[Email, phone]")]);
-  s.put("A5", [t("Rechnung", "Invoice")], TITLE);
+  s.put("A2", [word("[Anschrift]", "[Address]")]);
+  s.put("A3", [word("[E-Mail, Telefon]", "[Email, phone]")]);
+  s.put("A5", [word("Rechnung", "Invoice")], TITLE);
   s.heights.set(5, 34);
-  s.put("A7", [t("Für", "Bill to")], { b: true });
-  s.put("A8", [t("[Name]", "[Name]")]);
-  s.put("A9", [t("[Straße und Hausnummer]", "[Street address]")]);
-  s.put("A10", [t("[PLZ Ort]", "[City, ZIP code]")]);
-  const facts: [string, Value, string?][] = [[t("Rechnungsnummer", "Invoice number"), t("[Nummer]", "[Number]")], [t("Rechnungsdatum", "Invoice date"), serial(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()), t("dd.mm.yyyy", "yyyy-mm-dd")], [t("Leistungszeitraum", "Service period"), t("[Zeitraum]", "[Period]")], [t("Zahlbar bis", "Due date"), t("[Datum]", "[Date]")]];
+  s.put("A7", [word("Für", "Bill to")], { b: true });
+  s.put("A8", [word("[Name]", "[Name]")]);
+  s.put("A9", [word("[Straße und Hausnummer]", "[Street address]")]);
+  s.put("A10", [word("[PLZ Ort]", "[City, ZIP code]")]);
+  const facts: [string, Value, string?][] = [[word("Rechnungsnummer", "Invoice number"), word("[Nummer]", "[Number]")], [word("Rechnungsdatum", "Invoice date"), serial(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()), word("dd.mm.yyyy", "yyyy-mm-dd")], [word("Leistungszeitraum", "Service period"), word("[Zeitraum]", "[Period]")], [word("Zahlbar bis", "Due date"), word("[Datum]", "[Date]")]];
   facts.forEach(([label, value, format], i) => {
     s.put(`E${7 + i}`, [label], { ...ROW, b: true });
     s.put(`F${7 + i}`, [value], { ...ROW, nf: format, al: "right" });
   });
-  s.put(`A${TOP}`, [t("Nr.", "No."), t("Leistung", "Description"), t("Menge", "Quantity"), t("Einheit", "Unit"), t("Einzelpreis", "Unit price"), t("Betrag", "Amount")], (i) => ({ ...HEAD, al: i === 0 || i === 1 || i === 3 ? "left" : "right" }));
+  s.put(`A${TOP}`, [word("Nr.", "No."), word("Leistung", "Description"), word("Menge", "Quantity"), word("Einheit", "Unit"), word("Einzelpreis", "Unit price"), word("Betrag", "Amount")], (i) => ({ ...HEAD, al: i === 0 || i === 1 || i === 3 ? "left" : "right" }));
   let subtotal = 0;
   for (let i = 0; i < ROWS; i++) {
     const r = TOP + 1 + i,
@@ -204,15 +204,15 @@ export function invoice(t: Words, today: Date): Parts {
     s.put(`B${r}`, [item?.[0] ?? null, item?.[1] ?? null, item?.[2] ?? null, item?.[3] ?? null], (c) => ({ ...ROW, bg: FIELD, nf: c === 3 ? nf : undefined, al: c === 1 || c === 3 ? "right" : "left" }));
     s.put(`F${r}`, [{ f: `IF(OR(C${r}="",E${r}=""),"",ROUND(C${r}*E${r},2))`, v: amount }], { ...ROW, nf, al: "right" });
   }
-  s.put(`D${SUB}`, [t("Zwischensumme", "Subtotal"), null], ROW);
+  s.put(`D${SUB}`, [word("Zwischensumme", "Subtotal"), null], ROW);
   s.put(`F${SUB}`, [{ f: `SUM(F${TOP + 1}:F${TOP + ROWS})`, v: subtotal }], { ...ROW, nf });
-  s.put(`D${SUB + 1}`, [t("Steuersatz", "Tax rate")], ROW);
+  s.put(`D${SUB + 1}`, [word("Steuersatz", "Tax rate")], ROW);
   s.put(`E${SUB + 1}`, [0], { ...ROW, bg: FIELD, nf: "0.0%", al: "right" });
   s.put(`F${SUB + 1}`, [{ f: `ROUND(F${SUB}*E${SUB + 1},2)`, v: 0 }], { ...ROW, nf });
-  s.put(`D${SUB + 2}`, [t("Gesamtbetrag", "Total"), null], TOTAL);
+  s.put(`D${SUB + 2}`, [word("Gesamtbetrag", "Total"), null], TOTAL);
   s.put(`F${SUB + 2}`, [{ f: `F${SUB}+F${SUB + 1}`, v: subtotal }], { ...TOTAL, nf });
-  s.put(`A${SUB + 4}`, [t("[Bankverbindung und Verwendungszweck]", "[Bank details and payment reference]")]);
-  s.put(`A${SUB + 5}`, [t("[Weitere Angaben, die auf deine Rechnung gehören, zum Beispiel die Steuernummer]", "[Further details your invoice needs, for example your tax number]")]);
-  s.put(`A${SUB + 6}`, [t("Trag bei „Steuersatz“ ein, was für dich gilt.", "Enter the rate that applies to you at “Tax rate”.")], HINT);
+  s.put(`A${SUB + 4}`, [word("[Bankverbindung und Verwendungszweck]", "[Bank details and payment reference]")]);
+  s.put(`A${SUB + 5}`, [word("[Weitere Angaben, die auf deine Rechnung gehören, zum Beispiel die Steuernummer]", "[Further details your invoice needs, for example your tax number]")]);
+  s.put(`A${SUB + 6}`, [word("Trag bei „Steuersatz“ ein, was für dich gilt.", "Enter the rate that applies to you at “Tax rate”.")], HINT);
   return s.parts();
 }

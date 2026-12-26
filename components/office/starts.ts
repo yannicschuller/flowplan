@@ -9,8 +9,8 @@ export function useOfficeStarts(offer: OfficeOffer | null | undefined) {
   const t = useT();
   const names: Record<OfficeStart, string> = {
     letter: t("Brief", "Letter"),
-    minutes: t("Protokoll", "Minutes"),
-    quote: t("Angebot", "Quote"),
+    minutes: t("Protokoll", "Meeting minutes"),
+    quote: t("Angebot", "Price quote"),
     budget: t("Budget", "Budget"),
     timesheet: t("Zeiterfassung", "Timesheet"),
     invoice: t("Rechnung", "Invoice"),
