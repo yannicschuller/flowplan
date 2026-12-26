@@ -237,7 +237,7 @@ export function writeCharts(book: Book, parts: Parts, frames: Record<string, Fra
         list.push(
           mine
             .replace(/^(<[\w.:-]+)/, (_, tag) => `${tag}${spaces}`)
-            .replace(new RegExp(`(\\sid|:id)="${attributes(/<[\w.-]*:?chart\b[^>]*>/.exec(mine)?.[0] ?? "")["r:id"] ?? "\u0000"}"`), (_, name) => `${name}="${id}"`)
+            .replace(new RegExp(`(\\sid|:id)="${attributes(/<[\w.-]*:?chart\b[^>]*>/.exec(mine)?.[0] ?? "")["r:id"]?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") ?? "\u0000"}"`), (_, name) => `${name}="${id}"`)
             .replace(/(cNvPr\b[^>]*\sid=")\d+"/, (_, head) => `${head}${number}"`),
         );
         ways.push({ Id: id, Type: file.type, Target: relative(path, target) });
