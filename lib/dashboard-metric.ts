@@ -9,7 +9,7 @@ import { requirePage } from "./permissions";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { visibleFields } from "./field-access";
 import { queryDatabaseRows } from "./database-query";
-import { formatFieldNumber } from "./field-format";
+import { calculatedNumberText } from "./field-format";
 import { contentLocale } from "./content-locale";
 import { localeTag } from "./i18n";
 import type { Field, Identity, View } from "./types";
@@ -60,13 +60,12 @@ export async function computeMetric(user: Identity, query: MetricQuery) {
             ? Math.min(...numbers)
             : Math.max(...numbers);
   }
-  // Numbers in the property's own format (currency, percent …).
+  // Numbers in the property's own format (currency, percent …), written as
+  // the reader's language does.
   const formatted =
     value === null
       ? "–"
-      : query.aggregate !== "count" && field?.type === "number"
-        ? formatFieldNumber(value, field)
-        : value.toLocaleString(localeTag(contentLocale()), { maximumFractionDigits: 2 });
+      : calculatedNumberText(value, query.aggregate === "count" ? undefined : field, localeTag(contentLocale()));
   return {
     value,
     formatted,

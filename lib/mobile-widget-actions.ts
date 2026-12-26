@@ -11,8 +11,9 @@ import { all, audit, id, one, onTransactionRollback, run, transaction } from "./
 import { HttpError } from "./auth";
 import { command } from "./api";
 import { ct } from "./content-locale";
-import { doneRule, writableDueField } from "./database-settings-schema";
+import { doneRule, isDone, writableDueField } from "./database-settings-schema";
 import { databaseSettings } from "./database-settings";
+import { undoRecordCompletion } from "./completion-undo";
 import { cleanHtml, escaped, htmlState } from "./document-server";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { appendTask as appendTaskItem, taskItemJson } from "./task-append";
@@ -39,6 +40,7 @@ import {
   writerOf,
 } from "./mobile-widgets";
 import type { Field, Identity, Page } from "./types";
+import type { DatabaseSettings } from "./database-settings-schema";
 import { actionSchemas, widgetActions } from "./mobile-widget-schema";
 import { markLiveActivity } from "./live-activity-queue";
 import { publishUpload } from "./storage";
@@ -323,7 +325,8 @@ async function completeTask(user: Identity, input: z.infer<(typeof actionSchemas
   const { page, row } = await requireRow(writer, input.pageId, input.rowId, true);
   const raw = (await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", page.id))!;
   const fields = JSON.parse(raw.fields) as Field[];
-  const rule = doneRule(fields, raw.settings ? JSON.parse(raw.settings) : undefined);
+  const settings = raw.settings ? (JSON.parse(raw.settings) as DatabaseSettings) : undefined;
+  const rule = doneRule(fields, settings);
   if (!rule || !(await visibleFields(user, page, fields)).includes(rule.field))
     throw new HttpError(400, ct("Diese Datenbank kennt kein „Erledigt“.", "This database has no “done” state."));
   const value =
@@ -332,6 +335,25 @@ async function completeTask(user: Identity, input: z.infer<(typeof actionSchemas
       : input.done
         ? rule.values[0]
         : (rule.field.options || []).find((o) => !rule.values.includes(o)) || "";
+  if (!input.done) {
+    // Open already (reopened elsewhere meanwhile): its state stays.
+    const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+    if (!isDone(rule, cells)) return { done: false };
+    // Un-ticked: back to the status from before, a repeating record's
+    // successor goes and rule and reminders return (lib/completion-undo.ts).
+    // A status that is gone, or that the workflow does not lead back to,
+    // gives way to the first open one.
+    const from = String(cells[rule.field.id] ?? "");
+    const allowed = settings?.workflow?.field === rule.field.id ? settings.workflow.transitions[from] : undefined;
+    const usable = (before: string | boolean) =>
+      typeof before === "boolean" || ((before === "" || !!rule.field.options?.includes(before)) && (!allowed || allowed.includes(before) || !allowed.includes(String(value))));
+    const reopened = await transaction(
+      () =>
+        undoRecordCompletion(writer, { pageId: page.id, rowId: row.id, field: rule.field.id }, (body) => command(writer, body, true), (before) => (usable(before) ? before : value)),
+      writer,
+    );
+    if (reopened) return { done: false };
+  }
   await command(writer, { action: "row.update", pageId: page.id, rowId: row.id, version: row.version, cells: { [rule.field.id]: value } });
   return { done: input.done };
 }

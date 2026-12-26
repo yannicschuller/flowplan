@@ -4806,7 +4806,7 @@ export type CommandTaskMoveUndoResult = {
   ok: true;
 };
 
-/** Change several tasks at once. My tasks' selection (#971): up to 200 `items` – tasks in documents (`kind: "task"`, found and checked like `task.update`) and records (`kind: "record"`) – get the same `op`: `due` sets the due date (an item's own `due` wins – a record's may have a time of day, #1031; null removes it), `done` ticks them off, `delete` removes the tasks from their documents and moves the records to the trash, `move` moves them like `task.move` to `targetId`, `assign` (#1089) gives them to `people` instead of whoever has them (an empty list: nobody) – tasks in documents through `task.update` `assignees`, records through their assignment property (the first person property, as `assignField` of GET /api/records says; one person only unless it takes several), each person a member who may read the task. Each item goes through the command for one task with its own checks; items you may not change (read-only, locked, behind a PIN, changed meanwhile) are skipped and counted in `skipped`, the first one's reason in `reason`. `undo` goes to `tasks.batch.undo` unchanged and puts the whole batch back. */
+/** Change several tasks at once. My tasks' selection (#971): up to 200 `items` – tasks in documents (`kind: "task"`, found and checked like `task.update`) and records (`kind: "record"`) – get the same `op`: `due` sets the due date (an item's own `due` wins – a record's may have a time of day, #1031; null removes it; with the IANA `zone` the other end of a range keeps its time of day across clock changes), `done` ticks them off, `delete` removes the tasks from their documents and moves the records to the trash, `move` moves them like `task.move` to `targetId`, `assign` (#1089) gives them to `people` instead of whoever has them (an empty list: nobody) – tasks in documents through `task.update` `assignees`, records through their assignment property (the first person property, as `assignField` of GET /api/records says; one person only unless it takes several), each person a member who may read the task. Each item goes through the command for one task with its own checks; items you may not change (read-only, locked, behind a PIN, changed meanwhile) are skipped and counted in `skipped`, the first one's reason in `reason`. `undo` goes to `tasks.batch.undo` unchanged and puts the whole batch back. */
 export type CommandTasksBatch = {
   action: "tasks.batch";
   items: ({
@@ -4825,6 +4825,7 @@ export type CommandTasksBatch = {
   op: {
     kind: "due";
     due?: string | null;
+    zone?: string;
   } | {
     kind: "done";
     today?: string;
@@ -4848,7 +4849,7 @@ export type CommandTasksBatchResult = {
   undo: Record<string, unknown>[];
 };
 
-/** Undo a change of several tasks. Runs the `undo` of a `tasks.batch` answer: every task and record back as it was before. Needs the same rights. */
+/** Undo a change of several tasks. Runs the `undo` of a `tasks.batch` answer: every task and record back as it was before. Opening a completed one again also takes back what its completion did, as the server noted it (for 7 days): subtasks closed with it, and of a recurring one the next occurrence, the rule and the reminders. One whose next occurrence was changed in the meantime stays completed: 409 when nothing else was undone, otherwise counted in `skipped`, with the first one's reason in `reason`. Needs the same rights. */
 export type CommandTasksBatchUndo = {
   action: "tasks.batch.undo";
   undo: Record<string, unknown>[];
@@ -4856,6 +4857,8 @@ export type CommandTasksBatchUndo = {
 
 export type CommandTasksBatchUndoResult = {
   ok: true;
+  skipped?: number;
+  reason?: string;
 };
 
 /** Whom tasks can be given to. My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see. */
@@ -7878,7 +7881,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/tasks/all`, { query }, options);
   }
 
-  /** Records across all databases — With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, `dueAt` (the due date's value when it has a time of day, else null, #1028), `dueTimes` (whether the due date property takes a time of day, #1031), `doneState` (the status or checkbox property that says done and its value now, `{ field, value }`, null without one, #1026), and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. `assignField` (#1089) is the property the record is given to someone through (the first person property, null when you do not see it), `assignMultiple` whether it takes several people and `assignEditable` whether you may set it (`tasks.batch` op `assign`). `properties` (#820) holds the values of the properties My tasks shows for its database, by property id – `{ kind: "options", values: [{ text, color }] }`, `{ kind: "records", values: [{ pageId, rowId, title, icon }] }` (related records you may see only), `{ kind: "people", values: [{ id, name }] }`, `{ kind: "text" | "number" | "checkbox", value }`; the answer's `properties` lists per database (`databaseId`, `title`, `icon`) the properties you may choose (`fields`: id, name, type and format), those shown (`shown`) and whether that is your own choice (`custom`, command `tasks.properties`) or the board view's. (GET /api/records) */
+  /** Records across all databases — With an optional filter (JSON, same shape as a view filter group; `today` and `zone` – an IANA name – are your day and time zone for the due dates, UTC without them) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, `dueAt` (the due date's value when it has a time of day, else null, #1028), `dueTimes` (whether the due date property takes a time of day, #1031), `doneState` (the status or checkbox property that says done and its value now, `{ field, value }`, null without one, #1026), and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. `assignField` (#1089) is the property the record is given to someone through (the first person property, null when you do not see it), `assignMultiple` whether it takes several people and `assignEditable` whether you may set it (`tasks.batch` op `assign`). `properties` (#820) holds the values of the properties My tasks shows for its database, by property id – `{ kind: "options", values: [{ text, color }] }`, `{ kind: "records", values: [{ pageId, rowId, title, icon }] }` (related records you may see only), `{ kind: "people", values: [{ id, name }] }`, `{ kind: "text" | "number" | "checkbox", value }`; the answer's `properties` lists per database (`databaseId`, `title`, `icon`) the properties you may choose (`fields`: id, name, type and format), those shown (`shown`) and whether that is your own choice (`custom`, command `tasks.properties`) or the board view's. (GET /api/records) */
   async records(query: { workspace: string; filter?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/records`, { query }, options);
   }

@@ -208,7 +208,8 @@ import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { dismissToast, showToast, showUndo, UNDO_COMBO } from "./toast";
 import { eventMatches, isMacPlatform } from "@/lib/keymap";
-import { compareTimes, dueMinutes } from "@/lib/task-order";
+import { compareTimes, dueDay, dueMinutes } from "@/lib/task-order";
+import { valueOnDay } from "@/lib/postpone-options";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, shiftDay, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
@@ -641,7 +642,8 @@ export function MyTasks({
     rowId: record.rowId,
     note: record.title,
     title: record.title || t("Ohne Titel", "Untitled"),
-    due: record.due,
+    // With its time of day: the choices count from it.
+    due: record.dueAt ?? record.due,
     reminder: recordReminder(reminders, record),
     done: !!record.done,
   });
@@ -755,7 +757,7 @@ export function MyTasks({
     if (!ready || !wantRecords) return;
     const turn = ++recordsTurn.current;
     try {
-      const url = myRecordsUrl(workspaceId, { person, range, done }, today(), { databases: database ? [database] : [], query });
+      const url = myRecordsUrl(workspaceId, { person, range, done }, today(), { databases: database ? [database] : [], query, zone: deviceZone() });
       const ask = () => api<RecordsResult>(url);
       const first = !recordsAsked.current;
       recordsAsked.current = true;
@@ -779,7 +781,7 @@ export function MyTasks({
     const turn = ++allTurn.current;
     try {
       // Without the database and the search (they belong to one workspace).
-      const { databases: _databases, query: _query, ...filter } = recordsFilter({ person, range, done }, today());
+      const { databases: _databases, query: _query, ...filter } = recordsFilter({ person, range, done }, today(), { zone: deviceZone() });
       const result = await api<AllResult>(
         `/api/tasks/all?workspace=${workspaceId}${done ? "&done=1" : ""}&records=${wantRecords ? 1 : 0}` +
           `&workspaces=${chosenKey}&filter=${encodeURIComponent(JSON.stringify(filter))}`,
@@ -1102,7 +1104,10 @@ export function MyTasks({
     // Its offer goes too (brought back with the keys, not the button).
     if (tick.toast !== undefined) dismissToast(tick.toast);
     try {
-      await api("/api/command", { action: "tasks.batch.undo", undo: tick.steps });
+      const r = await api<{ reason?: string }>("/api/command", { action: "tasks.batch.undo", undo: tick.steps });
+      // One whose next occurrence was edited meanwhile stays completed.
+      if (r.reason) onError(r.reason);
+      window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
     } catch (e) {
       onError((e as Error).message);
     }
@@ -1400,9 +1405,9 @@ export function MyTasks({
     const sent = await optimistic({
       key: `task:${key}`,
       // A date with a time of day (#1031): its day groups it, the time orders it.
-      apply: () => put({ due: due ? due.slice(0, 10) : null, dueAt: due && due.includes("T") ? due : null }),
+      apply: () => put({ due: due ? dueDay(due, deviceZone()) : null, dueAt: due && due.includes("T") ? due : null }),
       commit: () =>
-        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: dueCells(record.dueField!, record.dueAt ?? record.due, due, record.dueRange) }),
+        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: dueCells(record.dueField!, record.dueAt ?? record.due, due, record.dueRange, deviceZone()) }),
       rollback: () => put({ due: record.due, dueAt: record.dueAt }),
       onError: (e) => onError((e as Error).message),
     });
@@ -1666,7 +1671,7 @@ export function MyTasks({
     entry.kind === "task"
       ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined ? { due } : {}) }
       : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined ? { due } : {}) };
-  type BatchOp = { kind: "due"; due?: string | null } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
+  type BatchOp = { kind: "due"; due?: string | null; zone?: string } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
   const runBatch = async (op: BatchOp, list: { entry: Entry; due?: string | null }[], targetTitle = "") => {
     if (!list.length || batchBusy) return;
     setBatchBusy(true);
@@ -1679,7 +1684,7 @@ export function MyTasks({
       const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
         action: "tasks.batch",
         items: list.map((x) => batchItem(x.entry, x.due)),
-        op: op.kind === "done" ? { kind: "done", today: today() } : op,
+        op: op.kind === "done" ? { kind: "done", today: today() } : op.kind === "due" ? { ...op, zone } : op,
       });
       clearSelection();
       setBatchMove(false);
@@ -1797,6 +1802,12 @@ export function MyTasks({
     }
     setAssigning({ key: null, title: t(`${targets.length} Aufgaben`, `${targets.length} tasks`), targets });
   };
+  // The same day for all of them, each with its own time of day.
+  const onDay = (entry: Entry, day: string) => {
+    const m = mover(entry);
+    return valueOnDay(day, { due: m.due, dueAt: m.dueAt ?? null, canTime: !!m.canTime }, zone);
+  };
+  const batchDay = (day: string) => void runBatch({ kind: "due" }, picked().map((entry) => ({ entry, due: onDay(entry, day) })));
   const batchAll = (op: BatchOp, targetTitle = "") => void runBatch(op, picked().map((entry) => ({ entry })), targetTitle);
   const filtered = source !== DEFAULTS.source || person !== DEFAULTS.person || range !== DEFAULTS.range || !!database || !!query;
 
@@ -2242,13 +2253,14 @@ export function MyTasks({
       const list = picked()
         .filter((e) => !e.checked)
         .map((e) => ({ entry: e, due: dropDue(name, e.due, day) }))
-        .filter((x): x is { entry: Entry; due: string | null } => x.due !== undefined);
+        .filter((x): x is { entry: Entry; due: string | null } => x.due !== undefined)
+        .map((x) => ({ entry: x.entry, due: x.due && onDay(x.entry, x.due) }));
       void runBatch({ kind: "due" }, list);
       return;
     }
     const m = mover(entry);
     const due = canDrag({ ...m, busy: false }) ? dropDue(name, m.due, day) : undefined;
-    if (due !== undefined) m.onMove(due);
+    if (due !== undefined) m.onMove(due && onDay(entry, due));
   };
   // The due groups of the list; while a row is dragged, the empty ones it
   // can go to as well, as places to drop it.
@@ -3333,19 +3345,19 @@ export function MyTasks({
           </button>
           {batchDue && (
             <div className="my-tasks-bulk-due" role="group" aria-label={t("Neue Fälligkeit", "New due date")}>
-              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: day })}>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchDay(day)}>
                 {t("Heute", "Today")}
               </button>
-              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 1) })}>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchDay(shiftDay(day, 1))}>
                 {t("Morgen", "Tomorrow")}
               </button>
-              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 7) })}>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchDay(shiftDay(day, 7))}>
                 {t("Nächste Woche", "Next week")}
               </button>
               <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: null })}>
                 {t("Kein Datum", "No date")}
               </button>
-              <DateField label={t("Datum wählen", "Choose a date")} value="" disabled={batchBusy} onChange={(due) => due && batchAll({ kind: "due", due })} />
+              <DateField label={t("Datum wählen", "Choose a date")} value="" disabled={batchBusy} onChange={(due) => due && batchDay(due)} />
             </div>
           )}
         </div>

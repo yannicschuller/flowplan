@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chartConfigError, chartPoints, chartSeries, canStack, type ChartConfig } from "../lib/database-chart";
 import { publicLayout } from "../components/public-views";
+import { ensureCatalog } from "../lib/i18n-catalogs-server";
+import { translate } from "../lib/i18n";
 import type { Field, Row, View } from "../lib/types";
 
 const fields: Field[] = [
@@ -57,4 +59,23 @@ test("feeds and charts with further values can be published when their propertie
   assert.equal(publicLayout(view({ type: "feed" }), fields), true);
   const chart = view({ type: "chart", chart: { ...base, measures: [{ field: "cost", aggregate: "sum" }] } });
   assert.equal(publicLayout(chart, fields), true);
+});
+
+// #1804: the texts a chart writes itself were German in every language.
+test("generated labels follow the reader's language, property names stay", async () => {
+  await ensureCatalog("fr");
+  const fr = translate("fr"), en = translate("en");
+  const config: ChartConfig = { ...base, includeEmpty: true, measures: [{ field: "cost", aggregate: "average" }] };
+  const labels = (t: typeof fr) => chartSeries(chartPoints(rows, fields, config, {}, [], t), fields, config, {}, [], t).series.map((s) => s.label);
+  assert.deepEqual(labels(fr), ["Somme de Umsatz", "Moyenne de Kosten"]);
+  assert.deepEqual(labels(en), ["Sum of Umsatz", "Average of Kosten"]);
+
+  const more: Field[] = [...fields, { id: "done", name: "Fertig", type: "checkbox" }, { id: "day", name: "Tag", type: "date" }];
+  const data = [row("1", { done: true, day: "2026-12-23" }), row("2", { done: false })];
+  const groups = (xField: string | undefined, t: typeof fr) =>
+    chartPoints(data, more, { ...base, aggregate: "count", yField: undefined, xField, includeEmpty: true, dateBucket: "week" }, {}, [], t).map((p) => p.label).sort();
+  assert.deepEqual(groups("done", fr), ["Coché", "Non coché"]);
+  assert.deepEqual(groups("day", fr), ["Sans valeur", "Semaine du 2026-12-21"]);
+  assert.deepEqual(groups(undefined, fr), ["Tous les enregistrements"]);
+  assert.deepEqual(groups("done", en), ["Checked", "Not checked"]);
 });

@@ -12,7 +12,7 @@ import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { z } from "zod";
 import { all, id, one, run } from "./db";
 import { htmlState } from "./document-server";
-import { rewriteDocument } from "./document-rewrite";
+import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { HttpError } from "./auth";
 import { pageRole, requirePage, workspaceRoles } from "./permissions";
 import { ensureRowDocument, requireRow } from "./row-documents";
@@ -30,7 +30,8 @@ import { TASK_STATUSES, isClosedStatus, isContinuedTask, isStoredStatus, taskSta
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { firstTaskDue, parseTaskRepeat, taskRepeatValue } from "./task-repeat";
 import { nextRepeatTask } from "./task-repeat-node";
-import { removeTaskAt, restoreTask, type RemovedTask } from "./doc-task-remove";
+import { nodeAtPath, removeTaskAt, restoreTask, taskItemPath, type RemovedTask } from "./doc-task-remove";
+import { CompletionKept, dropNote, hashOf, movedReminders, readNote, remindersOf, returnReminders, writeNote, type MovedReminder } from "./completion-undo";
 import { cleanTaskText, editTaskLine } from "./task-line-edit";
 import { parseTaskAssignees, taskAssigneesValue, TASK_ASSIGNEES_MAX, type TaskAssignee } from "./task-assignee";
 import { taskRecordContexts, type TaskRecordContext } from "./task-record-context";
@@ -522,6 +523,79 @@ function withAssignee(paragraph: PMNode, mention: PMNode | null, keep: ReadonlyS
   }
   return paragraph.type.create(paragraph.attrs, content, paragraph.marks);
 }
+// What completing a task in a document did (lib/completion-undo.ts): the
+// states of the task and of the subtasks closed with it (`at`: which task
+// below it), and of a recurring one its rule, the task put after it (as a
+// hash) and the reminders moved on.
+type StateAttrs = Record<string, unknown>;
+type DocNote = {
+  before: StateAttrs;
+  after: StateAttrs;
+  subtasks: { at: number; key: string; before: StateAttrs; after: StateAttrs }[];
+  next?: { mark: string; repeat: unknown; reminders: MovedReminder[] };
+};
+const docKey = (pageId: string, rowId: string | null, index: number, text: string) => `task:${pageId}:${rowId || ""}:${index}:${taskKey(text)}`;
+// The attributes a state consists of (lib/task-status.ts taskStatusAttrs).
+const stateOf = (attrs: StateAttrs): StateAttrs => ({ checked: !!attrs.checked, status: attrs.status ?? null, symbol: attrs.symbol ?? null, journalWas: attrs.journalWas ?? null });
+const sameState = (a: StateAttrs, b: StateAttrs) => JSON.stringify(stateOf(a)) === JSON.stringify(stateOf(b));
+const lineText = (item: PMNode) => lineOf(item.toJSON() as JsonNode).text;
+// A task with all it holds; block ids come later, from an editor.
+const taskMark = (item: PMNode) => hashOf(JSON.stringify(item.toJSON(), (key, value) => (key === "blockId" ? undefined : value)));
+// The node right after the `index`-th task item in its list.
+function afterTask(doc: PMNode, index: number) {
+  const path = taskItemPath(doc, index);
+  return path ? nodeAtPath(doc, [...path.slice(0, -1), path[path.length - 1] + 1]) : null;
+}
+
+// "Rückgängig" after completing the task at `index`: its state and those of
+// the subtasks closed with it as they were – one done before stays done –,
+// the next occurrence out again, rule and reminders back. Null when it is
+// not completed the way it was noted.
+export async function undoDocTaskCompletion(user: Identity, input: { pageId: string; rowId?: string | null; index: number; text: string }) {
+  const rowId = input.rowId || null;
+  const page = await writableTaskDocument(user, input.pageId, rowId);
+  const key = docKey(page.id, rowId, input.index, input.text);
+  const note = await readNote<DocNote>(key);
+  if (!note) return null;
+  const result = await rewriteDocument(page.id, rowId, user.id, (doc) => {
+    const path = taskItemPath(doc, input.index);
+    const item = path && nodeAtPath(doc, path);
+    if (!item || !sameTask(lineText(item), { text: input.text }) || !sameState(item.attrs, note.after)) return null;
+    const sibling = note.next ? afterTask(doc, input.index) : null;
+    const drop = sibling && taskMark(sibling) === note.next!.mark ? sibling : null;
+    if (note.next && !drop) {
+      // Changed or moved: it carries the rule on, so this one stays done.
+      doc.descendants((node) => {
+        if (node.type.name === "taskItem" && node !== item && !node.attrs.checked && node.attrs.repeat === note.next!.repeat && (node === sibling || lineText(node) === lineText(item))) throw new CompletionKept();
+      });
+    }
+    let below = -1;
+    item.descendants((node) => void (node.type.name === "taskItem" && below++));
+    const last = input.index + below + 1;
+    let index = -1;
+    const edit = (node: PMNode): PMNode => {
+      if (node.isText || node.isLeaf) return node;
+      let attrs = node.attrs;
+      if (node.type.name === "taskItem" && ++index >= input.index && index <= last) {
+        if (index === input.index) attrs = { ...attrs, ...note.before, ...(note.next ? { repeat: note.next.repeat } : {}) };
+        else {
+          const closed = note.subtasks.find((s) => s.at === index - input.index);
+          if (closed && sameState(attrs, closed.after) && taskKey(lineText(node)) === closed.key) attrs = { ...attrs, ...closed.before };
+        }
+      }
+      const children: PMNode[] = [];
+      node.forEach((child) => void (child !== drop && children.push(edit(child))));
+      return node.type.create(attrs, children, node.marks);
+    };
+    return edit(doc);
+  });
+  if (!result) return null;
+  await syncDocTasks(user, page, rowId, result.ydoc);
+  if (note.next) await returnReminders(note.next.reminders);
+  await dropNote(key);
+  return result.publish;
+}
+
 // The page (and record) whose document a task of My tasks changes: edit
 // rights, not locked, a journal's PIN entered.
 export async function writableTaskDocument(user: Identity, pageId: string, rowId: string | null) {
@@ -557,6 +631,9 @@ export async function changeDocTask(user: Identity, input: unknown) {
     following: PMNode | null = null;
   // The task's line as it was found (for a new text, #962).
   let targetLine = "";
+  // Completed or opened again by this change, and the subtasks closed with it.
+  let turned: { before: StateAttrs; after: StateAttrs } | null = null;
+  const subtasks: DocNote["subtasks"] = [];
   const result = (await rewriteDocument(page.id, rowId, user.id, (doc) => {
     let index = -1;
     // Ticking a task off ticks off its subtasks too.
@@ -567,7 +644,10 @@ export async function changeDocTask(user: Identity, input: unknown) {
       let target = false;
       if (node.type.name === "taskItem") {
         index++;
-        if (tickAll && !node.attrs.checked) attrs = { ...node.attrs, ...taskStatusAttrs(node.attrs, tickAll === "cancelled" ? "cancelled" : "done") };
+        if (tickAll && !node.attrs.checked) {
+          attrs = { ...node.attrs, ...taskStatusAttrs(node.attrs, tickAll === "cancelled" ? "cancelled" : "done") };
+          subtasks.push({ at: index - change.index, key: taskKey(lineText(node)), before: stateOf(node.attrs), after: stateOf(attrs) });
+        }
         if (index === change.index) {
           const json = node.toJSON() as JsonNode;
           const line = lineOf(json).text;
@@ -592,6 +672,7 @@ export async function changeDocTask(user: Identity, input: unknown) {
           // A rule set on a task without a date (#978, from My tasks): its
           // first due date, as the editor's picker gives it.
           if (repeat && !attrs.due) attrs = { ...attrs, due: firstTaskDue(parseTaskRepeat(repeat)!, today) };
+          if (status !== undefined && status !== before) turned = { before: stateOf(node.attrs), after: stateOf(attrs) };
           if (status !== undefined && isClosedStatus(status)) tick = status === "cancelled" ? "cancelled" : true;
         }
       }
@@ -637,8 +718,20 @@ export async function changeDocTask(user: Identity, input: unknown) {
     if (!found) throw new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
     return next;
   }))!;
+  const reminders = following ? await remindersOf(page.id, rowId) : [];
   await syncDocTasks(user, page, rowId, result.ydoc);
+  if (turned) await noteDocCompletion(docKey(page.id, rowId, change.index, targetLine), turned, subtasks, async (): Promise<DocNote["next"]> => {
+    const next = following && afterTask(PMNode.fromJSON(rewriteSchema(), yDocToProsemirrorJSON(result.ydoc, "default")), change.index);
+    return next ? { mark: taskMark(next), repeat: next.attrs.repeat, reminders: movedReminders(reminders, await remindersOf(page.id, rowId)) } : undefined;
+  });
   return result.publish;
+}
+// Only a completion that did more than set the task's own state is noted;
+// any other change of its state ends an earlier note.
+async function noteDocCompletion(key: string, turned: Pick<DocNote, "before" | "after">, subtasks: DocNote["subtasks"], nextOf: () => Promise<DocNote["next"]>) {
+  const next = turned.after.checked ? await nextOf() : undefined;
+  if (!turned.after.checked || (!subtasks.length && !next)) return void (await dropNote(key));
+  await writeNote(key, { ...turned, subtasks, ...(next ? { next } : {}) } satisfies DocNote);
 }
 
 // The people a task is given to from My tasks (#1089, `assignees`): each a

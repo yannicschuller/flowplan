@@ -143,7 +143,7 @@ import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed,
 import { saveSidebarState, sidebarState } from "./sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "./doc-tasks";
 import { taskBadges } from "./task-badges";
-import { dayIn } from "./person-day";
+import { dayIn, parseZone } from "./person-day";
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
@@ -709,7 +709,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // of them overdue (`overdueTasks`), counted on `taskDay` – the person's
     // day (#1112, lib/person-day.ts) – and new (#208).
     taskDay: personDay,
-    ...(await taskBadges(user, workspace.id, personDay).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
+    ...(await taskBadges(user, workspace.id, personDay, parseZone(zone)).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
     notificationPrefs: await notificationPrefs(user),
     ...(user.isAdmin ? { incidentThreshold: await incidentThreshold(user.id) } : {}),
     weeklyDigest: await weeklyDigestPrefs(user),
@@ -2815,7 +2815,7 @@ async function runCommand(
         result = await runTasksBatch(user, b);
         break;
       case "tasks.batch.undo":
-        result = await undoTasksBatch(user, b);
+        result = await undoTasksBatch(user, b, afterCommit);
         break;
       // "Zuweisen …" in My tasks (#1089, lib/my-task-assign.ts): whom to offer.
       case "tasks.assignable":
