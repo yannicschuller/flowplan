@@ -5,7 +5,7 @@ import { calendarWeekStart, weekdayLabels } from "@/lib/database-calendar";
 import { PublicCalendarGrid } from "./public-calendar-grid";
 import { cellText } from "@/lib/database";
 import {
-  chartAggregates,
+  measureLabel,
   chartConfigError,
   chartFlowUnit,
   chartFlows,
@@ -353,9 +353,9 @@ export async function PublicChart({
 }) {
   const t = await serverT();
   const config = view.chart || defaultChart(fields);
-  const points = chartPoints(records, fields, config).slice(0, 100);
+  const points = chartPoints(records, fields, config, {}, [], t).slice(0, 100);
   // Series (by a property or further values): one bar per series and group.
-  const { series, values } = config.kind === "donut" ? { series: [], values: new Map() } : chartSeries(points, fields, config);
+  const { series, values } = config.kind === "donut" ? { series: [], values: new Map() } : chartSeries(points, fields, config, {}, [], t);
   const seriesMax = Math.max(
     0,
     ...[...values.values()].flatMap((row) => [...row.values()].map((v) => Math.abs(v.value || 0))),
@@ -367,13 +367,10 @@ export async function PublicChart({
     value === null
       ? "—"
       : value.toLocaleString(tag, { maximumFractionDigits: 2 });
-  const measure =
-    config.aggregate === "count"
-      ? t(chartAggregates.count)
-      : t(`${chartAggregates[config.aggregate]} von ${fields.find((f) => f.id === config.yField)?.name || ""}`, `${t(chartAggregates[config.aggregate])} of ${fields.find((f) => f.id === config.yField)?.name || ""}`);
+  const measure = measureLabel(config.aggregate, config.yField, fields, t);
   // Flow diagrams (#427): the SVG (escaped text) and a table of the flows.
   if (config.kind === "flow") {
-    const { flows, graph } = chartFlows(records, fields, config);
+    const { flows, graph } = chartFlows(records, fields, config, {}, [], t);
     return (
       <section className="public-chart" aria-label={t(`Sankey-Diagramm: ${measure}`, `Sankey diagram: ${measure}`)}>
         {/* At least 520 px wide: it scrolls sideways in its own box, not the page (#685). */}
