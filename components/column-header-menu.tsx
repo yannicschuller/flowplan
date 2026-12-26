@@ -6,7 +6,7 @@
 // lib/column-fit.ts headerMenuOptions; the actions are the view's own
 // (components/database-view.tsx).
 import { useEffect } from "react";
-import { ArrowsOutLineHorizontal, EyeSlash, PencilSimple, PushPin, PushPinSlash, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
+import { ArrowsOutLineHorizontal, EyeSlash, Funnel, PencilSimple, PushPin, PushPinSlash, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { useT } from "./i18n";
 import { fitColumnWidth, headerMenuOptions } from "@/lib/column-fit";
@@ -21,6 +21,7 @@ export default function ColumnHeaderMenu({
   frozen,
   onEdit,
   onSort,
+  onFilter,
   onHide,
   onFit,
   onFreeze,
@@ -36,6 +37,7 @@ export default function ColumnHeaderMenu({
   frozen: boolean;
   onEdit: () => void;
   onSort: (direction: "asc" | "desc") => void;
+  onFilter: () => void;
   onHide: () => void;
   onFit: (all: boolean) => void;
   onFreeze: () => void;
@@ -62,6 +64,8 @@ export default function ColumnHeaderMenu({
       { icon: <SortDescending />, label: t("Absteigend sortieren", "Sort descending"), run: () => onSort("desc") },
     );
   }
+  // Opens the filters with a condition on this column (#1793).
+  if (can.filter) items.push({ icon: <Funnel />, label: t("Filter hinzufügen", "Add filter"), run: onFilter });
   if (can.freeze || can.hide) items.push("separator");
   // Several columns can be frozen; they stay at the left, in order (#1172).
   if (can.freeze)

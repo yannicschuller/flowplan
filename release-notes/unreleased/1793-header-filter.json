@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Tabellen: Das Rechtsklick-Menü einer Spaltenüberschrift hat „Filter hinzufügen“. Die Filter öffnen sich mit der Spalte schon ausgewählt.",
+  "en": "Tables: the right-click menu of a column header has “Add filter”. The filters open with the column already chosen.",
+  "issues": [1793]
+}

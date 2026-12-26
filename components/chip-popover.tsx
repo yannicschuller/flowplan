@@ -70,7 +70,12 @@ export function ChipPopover({
     if (!open) return;
     const el = panel.current;
     if (!el) return;
-    const first = el.querySelector<HTMLElement>(FOCUSABLE);
+    // A condition just added (#1793): its value, the last control before
+    // the one that removes it.
+    const row = el.querySelector("[data-focus-value]");
+    const first = (row && [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].slice(0, -1).pop()) || el.querySelector<HTMLElement>(FOCUSABLE);
+    // Opened from the table below: the chip may be scrolled out of view.
+    if (row) chip.current?.scrollIntoView({ block: "nearest" });
     (first || el).focus({ preventScroll: true });
   }, [open]);
   // A focused control that goes away (a reset button that is no longer

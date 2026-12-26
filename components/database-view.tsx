@@ -88,7 +88,7 @@ import {
   type RecordOpenMode,
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
-import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
+import { canHideField, filterChipLabel, groupChipLabel, hasNestedFilterGroups, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { isMacPlatform, shortcutLetter } from "@/lib/keymap";
@@ -1256,6 +1256,10 @@ function DatabaseViewBody({
   // A board with nothing to group by (#933, lib/board-group-source.ts):
   // its hint opens the Group chip.
   const [groupChipOpen, setGroupChipOpen] = useState(false);
+  const [filterChipOpen, setFilterChipOpen] = useState(false);
+  // "Add filter" in a column header's menu (#1793): the column the filters
+  // open with a new condition on, until they close.
+  const [filterStart, setFilterStart] = useState<string>();
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -1352,6 +1356,20 @@ function DatabaseViewBody({
   // table then shows.
   function freezeColumn(id: string) {
     void updateView(toggleFrozen(view, id, shownFields.map((f) => f.id), orderedFields.map((f) => f.id)));
+  }
+  // "Add filter" in a column header's menu (#1793): the toolbar's filters
+  // (the sheet on phones) with a new condition on the column; the full
+  // editor for nested groups and where there is no toolbar.
+  function addFilter(id: string) {
+    setFilterStart(id);
+    if (compact || hasNestedFilterGroups(effectiveFilterGroup(view))) return setFilterOpen(true);
+    if (phoneBar) return setPhoneSheet("filter");
+    setToolsOpen(true);
+    setFilterChipOpen(true);
+  }
+  function closeFilters() {
+    setFilterStart(undefined);
+    setFilterOpen(false);
   }
   // "Fit width to content" (#796): measured in the rows on screen, saved
   // like a drag.
@@ -5712,7 +5730,10 @@ function DatabaseViewBody({
             : undefined
         }
         sheet={phoneSheet}
-        onSheet={setPhoneSheet}
+        onSheet={(next) => {
+          setFilterStart(undefined);
+          setPhoneSheet(next);
+        }}
         active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
         filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
@@ -5769,10 +5790,17 @@ function DatabaseViewBody({
               editable={viewEditable}
               save={(filterGroup) => updateView({ filters: [], filterGroup })}
               onAdvanced={() => {
+                setFilterStart(undefined);
                 setPhoneSheet(null);
                 setFilterOpen(true);
               }}
-              phone={{ onDone: () => setPhoneSheet(null) }}
+              start={filterStart}
+              phone={{
+                onDone: () => {
+                  setFilterStart(undefined);
+                  setPhoneSheet(null);
+                },
+              }}
             />
           ) : sheet === "sort" ? (
             <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
@@ -6087,7 +6115,16 @@ function DatabaseViewBody({
               groupSettings={groupSettings}
               updateView={updateView}
               saveFilters={(filterGroup) => updateView({ filters: [], filterGroup })}
-              onAdvancedFilters={() => setFilterOpen(true)}
+              onAdvancedFilters={() => {
+                setFilterStart(undefined);
+                setFilterOpen(true);
+              }}
+              filterOpen={filterChipOpen}
+              onFilterOpenChange={(open) => {
+                setFilterChipOpen(open);
+                if (!open) setFilterStart(undefined);
+              }}
+              filterStart={filterStart}
               onConfigure={() => setConfig(true)}
               groupOpen={groupChipOpen}
               onGroupOpenChange={setGroupChipOpen}
@@ -7347,7 +7384,7 @@ function DatabaseViewBody({
       {filterOpen && (
         <Modal sheet
           open
-          onClose={() => setFilterOpen(false)}
+          onClose={closeFilters}
           title={t("Filter bearbeiten", "Edit filters")}
           wide
         >
@@ -7362,7 +7399,8 @@ function DatabaseViewBody({
             members={members}
             me={userId}
             editable={viewEditable}
-            onClose={() => setFilterOpen(false)}
+            start={filterStart}
+            onClose={closeFilters}
             onSave={(filterGroup, version) =>
               updateSchema(
                 fields,
@@ -10234,6 +10272,7 @@ function DatabaseViewBody({
                 canHide={canHideField(fields, f.id)}
                 onEdit={() => openFieldSettings(f)}
                 onSort={(direction) => void updateView({ sorts: sortByColumn(view.sorts, f.id, direction) })}
+                onFilter={() => addFilter(f.id)}
                 onHide={() => void updateView({ hiddenFields: [...hiddenFields, f.id] })}
                 onFit={(all) => void fitColumns(all ? visibleFields.map((x) => x.id) : [f.id])}
                 frozen={frozenColumns.includes(f.id)}

@@ -60,6 +60,7 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
     "Eigenschaft bearbeiten",
     "Aufsteigend sortieren",
     "Absteigend sortieren",
+    "Filter hinzufügen",
     "Spalte fixieren",
     "Spalte ausblenden",
     "Breite an Inhalt anpassen",
@@ -132,6 +133,45 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
 });
 
 // A finger held on the screen, then let go (Input.dispatchTouchEvent).
+// #1793: the filters open with a condition on the column; only a condition
+// with a value is saved.
+test("add filter from a column header: the column is chosen, the value has the focus", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "right click");
+  test.setTimeout(120_000);
+  const { db, view, command } = await setup(page, `Spaltenfilter ${Date.now()}`);
+  const conditions = async () => ((await view()) as { filterGroup?: { rules: { field: string; op: string; value: string }[] } }).filterGroup?.rules ?? [];
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(2, { timeout: 30_000 });
+  const open = async () => {
+    await header(page, "short").click({ button: "right" });
+    await page.getByRole("menu", { name: "Spalte „Kurz“" }).getByRole("menuitem", { name: "Filter hinzufügen" }).click();
+    const panel = page.getByRole("dialog", { name: "Filter" });
+    await expect(panel.getByLabel("Filter-Eigenschaft")).toHaveValue("short");
+    await expect(panel.getByRole("textbox", { name: "Filterwert" })).toBeFocused();
+    return panel;
+  };
+  // Closed without a value: nothing is kept.
+  const panel = await open();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const before = (await page.request.get(`/api/pages/${db.id}`).then((r) => r.json())).database.version;
+  await open();
+  await page.keyboard.type("ab");
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
+  await expect.poll(conditions).toMatchObject([{ field: "short", op: "eq", value: "ab" }]);
+  expect(before).toBeLessThan((await page.request.get(`/api/pages/${db.id}`).then((r) => r.json())).database.version);
+  await page.keyboard.press("Escape");
+  // The next one comes after it; the chip itself adds none.
+  await expect((await open()).getByRole("group", { name: /^Bedingung/ })).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect.poll(conditions).toHaveLength(1);
+  await page.getByRole("button", { name: /^Filtern/ }).click();
+  await expect(page.getByRole("dialog", { name: "Filter" }).getByRole("group", { name: /^Bedingung/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.goto("/#home");
+  await command({ action: "page.delete", pageId: db.id });
+});
+
 async function longPress(page: Page, x: number, y: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -157,6 +197,14 @@ test("a long press on a column header opens its menu on touch screens", async ({
   await page.screenshot({ path: `test-results/796-header-menu-${info.project.name}.png` });
   await menu.getByRole("menuitem", { name: "Absteigend sortieren" }).tap();
   await expect.poll(async () => (await view()).sorts).toEqual([{ field: "short", direction: "desc" }]);
+  // "Add filter" opens the sheet with the column chosen (#1793).
+  const again = (await header(page, "short").boundingBox())!;
+  await longPress(page, again.x + again.width / 2, again.y + again.height / 2);
+  await page.getByRole("menu", { name: "Spalte „Kurz“" }).getByRole("menuitem", { name: "Filter hinzufügen" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Filter" });
+  await expect(sheet.getByLabel("Filter-Eigenschaft")).toHaveValue("short");
+  await sheet.getByRole("button", { name: "Fertig" }).tap();
+  await expect(sheet).toBeHidden();
   // A short tap still edits the property.
   await header(page, "short").locator("button").first().tap();
   await expect(page.getByRole("dialog", { name: "Eigenschaft bearbeiten" })).toBeVisible();
