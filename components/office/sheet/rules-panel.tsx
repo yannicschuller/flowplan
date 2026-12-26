@@ -76,13 +76,24 @@ const groups = (t: T): [string, [Kind, string][]][] => [
   [
     t("Alle Zellen nach ihrem Wert", "All cells by their value"),
     [
-      ["scale", t("Farbskala", "color scale")],
+      ["scale", t("Farbskala", "colour scale")],
       ["bar", t("Datenbalken", "data bars")],
       ["icons", t("Symbole", "icons")],
     ],
   ],
   [t("Eigene Formel", "Custom formula"), [["formula", t("Formel ist wahr", "formula is true")]]],
 ];
+// What a set of icons is called for people who hear the buttons.
+const iconsName = (name: string, t: T) =>
+  ({
+    "3TrafficLights1": t("3 Ampelfarben", "3 traffic light colours"),
+    "3Arrows": t("3 Pfeile", "3 arrows"),
+    "3Signs": t("3 Schilder", "3 signs"),
+    "3Symbols": t("Häkchen, Ausrufezeichen und Kreuz", "Tick, exclamation mark and cross"),
+    "3Flags": t("3 Flaggen", "3 flags"),
+    "4Arrows": t("4 Pfeile", "4 arrows"),
+    "5Arrows": t("5 Pfeile", "5 arrows"),
+  })[name] ?? t(`${ICONS[name].length} Symbole`, `${ICONS[name].length} icons`);
 const upper = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 function describe(draft: Draft, t: T): string {
   const name = upper(
@@ -92,7 +103,7 @@ function describe(draft: Draft, t: T): string {
   );
   if (draft.kind === "between" || draft.kind === "outside") return t(`${name} ${draft.a} und ${draft.b}`, `${name} ${draft.a} and ${draft.b}`);
   if (draft.kind in VALUES) return `${name} ${draft.a}`;
-  if (draft.kind in TEXTS) return `${name} „${draft.a}“`;
+  if (draft.kind in TEXTS) return `${name}: ${draft.a}`;
   if (draft.kind === "date") return `${name} ${dates(t)[draft.period] ?? ""}`;
   if (draft.kind === "formula") return draft.a;
   if (draft.kind === "top" || draft.kind === "bottom") return `${name}: ${draft.rank}${draft.percent ? " %" : ""}`;
@@ -197,7 +208,7 @@ export function RulesPanel({ view, close }: { view: SheetView; close: () => void
           </ul>
         </>
       ) : (
-        <p className="sheet-panel-text">{t("Regeln färben Zellen nach ihrem Inhalt, z. B. alles über 100 grün. In diesem Blatt gibt es noch keine.", "Rules color cells by what is in them, e.g. everything above 100 green. This sheet has none yet.")}</p>
+        <p className="sheet-panel-text">{t("Regeln färben Zellen nach ihrem Inhalt, z. B. alles über 100 grün. In diesem Blatt gibt es noch keine.", "Rules colour cells by what is in them, e.g. everything above 100 green. This sheet has none yet.")}</p>
       )}
     </Panel>
   );
@@ -275,7 +286,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
           save();
         }}
       >
-        <Field label={t("Bereich", "Range")} hint={rule ? undefined : t("Wähle die Zellen in der Tabelle aus.", "Select the cells in the sheet.")} wrong={tried && !range.areas && t("Das ist kein Bereich, z. B. B2:B20.", "This is not a range, e.g. B2:B20.")}>
+        <Field label={t("Zellbereich", "Cell range")} hint={rule ? undefined : t("Wähle die Zellen in der Tabelle aus.", "Select the cells in the sheet.")} wrong={tried && !range.areas && t("Das ist kein Bereich, z. B. B2:B20.", "This is not a range, e.g. B2:B20.")}>
           <input type="text" value={range.text} spellCheck={false} autoCapitalize="characters" onChange={(event) => range.setText(event.target.value)} />
         </Field>
         <Field label={t("Regel", "Rule")}>
@@ -297,7 +308,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
           </Field>
         )}
         {(kind === "between" || kind === "outside") && (
-          <Field label={t("Bis", "To")} wrong={wrong(draft.b)}>
+          <Field label={t("Und", "And")} wrong={wrong(draft.b)}>
             <input type="text" value={draft.b} spellCheck={false} onChange={(event) => set({ b: event.target.value })} />
           </Field>
         )}
@@ -329,14 +340,14 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
         )}
         {kind === "scale" && (
           <>
-            <div className="sheet-choices" role="group" aria-label={t("Farbskala", "Color scale")}>
+            <div className="sheet-choices" role="group" aria-label={t("Farbskala", "Colour scale")}>
               {SCALES.map((colors, n) => (
-                <button key={n} type="button" className="sheet-choice" aria-label={t(`Farbskala ${n + 1}`, `Color scale ${n + 1}`)} aria-pressed={colors.join() === draft.points.map((p) => p.color).join()} ref={graded(colors)} onClick={() => set({ points: scaled(colors, draft.points) })} />
+                <button key={n} type="button" className="sheet-choice" aria-label={t(`Farbskala ${n + 1}`, `Colour scale ${n + 1}`)} aria-pressed={colors.join() === draft.points.map((p) => p.color).join()} ref={graded(colors)} onClick={() => set({ points: scaled(colors, draft.points) })} />
               ))}
             </div>
             {draft.points.map((point, n) => {
               const last = n === draft.points.length - 1,
-                name = !n ? t("Kleinster Wert", "Lowest value") : last ? t("Größter Wert", "Highest value") : t("Mitte", "Middle");
+                name = !n ? t("Kleinster Wert", "Lowest value") : last ? t("Größter Wert", "Highest value") : t("Mittelpunkt", "Midpoint");
               const change = (next: Partial<Draft["points"][number]>) => set({ points: draft.points.map((one, i) => (i === n ? { ...one, ...next } : one)) });
               return (
                 <div key={n} className="sheet-point" role="group" aria-label={name}>
@@ -349,7 +360,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
                     ))}
                   </Select>
                   {point.limit.by !== "edge" && <input type="text" aria-label={t(`${name}: Wert`, `${name}: value`)} value={point.limit.value} onChange={(event) => change({ limit: { ...point.limit, value: event.target.value } })} />}
-                  {color(t("Farbe", "Color"), point.color, t("Weiß", "White"), (next) => change({ color: next || "#FFFFFF" }))}
+                  {color(t("Farbe", "Colour"), point.color, t("Weiß", "White"), (next) => change({ color: next || "#FFFFFF" }))}
                 </div>
               );
             })}
@@ -357,19 +368,19 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
         )}
         {kind === "bar" && (
           <>
-            <div className="sheet-choices" role="group" aria-label={t("Farbe der Balken", "Color of the bars")}>
+            <div className="sheet-choices" role="group" aria-label={t("Farbe der Balken", "Colour of the bars")}>
               {BARS.map((one) => (
-                <button key={one} type="button" className="sheet-choice" aria-label={t(`Farbe ${one}`, `Color ${one}`)} aria-pressed={one === draft.bar} ref={barred(one)} onClick={() => set({ bar: one })} />
+                <button key={one} type="button" className="sheet-choice" aria-label={t(`Farbe ${one}`, `Colour ${one}`)} aria-pressed={one === draft.bar} ref={barred(one)} onClick={() => set({ bar: one })} />
               ))}
             </div>
-            {color(t("Andere Farbe", "Other color"), draft.bar, t("Blau", "Blue"), (next) => set({ bar: next || BARS[0] }))}
+            {color(t("Andere Farbe", "Other colour"), draft.bar, t("Blau", "Blue"), (next) => set({ bar: next || BARS[0] }))}
           </>
         )}
         {kind === "icons" && (
           <>
             <div className="sheet-choices" role="group" aria-label={t("Symbole", "Icons")}>
               {["3TrafficLights1", "3Arrows", "3Signs", "3Symbols", "3Flags", "4Arrows", "5Arrows", ...(["3TrafficLights1", "3Arrows", "3Signs", "3Symbols", "3Flags", "4Arrows", "5Arrows"].includes(start.icons) ? [] : [start.icons])].map((name) => (
-                <button key={name} type="button" className="sheet-choice" aria-label={t(`${ICONS[name].length} Symbole: ${name.slice(1)}`, `${ICONS[name].length} icons: ${name.slice(1)}`)} aria-pressed={name === draft.icons} onClick={() => set({ icons: name })}>
+                <button key={name} type="button" className="sheet-choice" aria-label={iconsName(name, t)} aria-pressed={name === draft.icons} onClick={() => set({ icons: name })}>
                   <Signs name={name} reversed={draft.reversed} />
                 </button>
               ))}
@@ -405,7 +416,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
                 <s>S</s>
               </button>
               {color(t("Text", "Text"), hex(look.font?.color), t("Automatisch", "Automatic"), (next) => letters({ color: next || undefined }))}
-              {color(t("Füllung", "Fill"), hex(look.fill?.color), t("Keine Füllung", "No fill"), (next) => set({ look: { ...look, fill: next ? { color: next } : undefined } }))}
+              {color(t("Füllfarbe", "Fill colour"), hex(look.fill?.color), t("Keine Füllung", "No fill"), (next) => set({ look: { ...look, fill: next ? { color: next } : undefined } }))}
             </div>
             <p className="sheet-preview">
               {t("Vorschau", "Preview")}

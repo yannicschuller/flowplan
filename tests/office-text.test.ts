@@ -45,6 +45,8 @@ test("page numbers: what else is in the footer stays", () => {
   const mixed = footer({ ...line, elements: [...paragraph("Angebot 2030 für die Muster GmbH, Berlin").elements!, ...line.elements!] });
   assert.equal(footerNumbers(mixed), "own");
   assert.match(text(withNumbers(mixed, null, PATTERN)), /Muster GmbH/);
+  // Every language's own pattern is recognised again.
+  for (const pattern of ["第 # 页，共 ## 页", "第 # 頁，共 ## 頁", "पेज # / ##", "Страница # из ##"]) assert.deepEqual(footerNumbers(withNumbers(emptyFooter(), { place: "center", total: true }, pattern)), { place: "center", total: true }, pattern);
 });
 
 test("paper and margins", () => {

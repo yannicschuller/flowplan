@@ -45,7 +45,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
   const read = SIDES.map((side) => [side, fields[side] === start[side] ? now.margins[side] : readCm(fields[side])] as const);
   const margins = read.every(([, value]) => value !== null) ? (Object.fromEntries(read) as PageMargins) : null;
   const size = turned(PAPERS.find((p) => p.id === paper) ?? now.size, landscape);
-  const problem = !margins ? t("Gib die Ränder in Zentimetern an, zum Beispiel 2,5.", "Enter the margins in centimeters, for example 2.5.") : !fits(size, margins) ? t("So bleibt kein Platz für den Text. Nimm kleinere Ränder.", "This leaves no room for the text. Use smaller margins.") : "";
+  const problem = !margins ? t("Gib die Ränder in Zentimetern an, zum Beispiel 2,5.", "Enter the margins in centimetres, for example 2.5.") : !fits(size, margins) ? t("So bleibt kein Platz für den Text. Nimm kleinere Ränder.", "This leaves no room for the text. Use smaller margins.") : "";
   const preset = margins && marginsOf(margins)?.id;
 
   const submit = (event: FormEvent) => {
@@ -74,7 +74,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
         </SettingsGroup>
       )}
       <SettingsGroup title={t("Papier", "Paper")}>
-        <SettingsRow label={t("Format", "Size")} htmlFor={`${id}-paper`} inline>
+        <SettingsRow label={t("Papierformat", "Paper size")} htmlFor={`${id}-paper`} inline>
           <Select id={`${id}-paper`} value={paper} onChange={(event) => setPaper(event.target.value)}>
             {!paperOf(now.size) && <option value="">{t("Eigene Größe", "Custom size")}</option>}
             {PAPERS.map((p) => (
@@ -143,7 +143,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
           >
             {now.numbers === "own" ? <option value="own">{t("Eigene", "Custom")}</option> : <option value="none">{t("Keine", "None")}</option>}
             <option value="left">{t("Unten links", "Bottom left")}</option>
-            <option value="center">{t("Unten in der Mitte", "Bottom center")}</option>
+            <option value="center">{t("Unten in der Mitte", "Bottom centre")}</option>
             <option value="right">{t("Unten rechts", "Bottom right")}</option>
           </Select>
         </SettingsRow>

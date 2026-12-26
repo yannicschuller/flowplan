@@ -28,8 +28,8 @@ function beside(paragraph: XmlNode): string {
   return text;
 }
 // "3", "Seite 3 von 9", "Page 3 of 9", "3 / 9", "- 3 -": at most one word
-// before and between the numbers.
-const plain = (paragraph: XmlNode) => /^[\s\p{P}|]*(\p{L}{1,12}[\s\p{P}|]*){0,2}$/u.test(beside(paragraph));
+// before and between the numbers. Chinese has its own: "第 3 页，共 9 页".
+const plain = (paragraph: XmlNode) => /^[\s\p{P}|]*(([\p{L}\p{M}]{1,12}[\s\p{P}|]*){0,2}|[第页頁共\s\p{P}]*)$/u.test(beside(paragraph));
 const placeOf = (paragraph: XmlNode): NumberPlace => {
   const value = all(paragraph, "w:jc")[0]?.attributes?.["w:val"];
   return value === "center" ? "center" : value === "right" || value === "end" ? "right" : "left";
