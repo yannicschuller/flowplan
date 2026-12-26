@@ -65,8 +65,11 @@ export const emptyRollupValue = (v: Row["cells"][string]) => isEmptyValue(v);
 export function aggregateRollup(
   values: Row["cells"][string][],
   aggregate: RollupAggregate,
+  fieldType?: Field["type"],
 ) {
-  const filled = values.filter((v) => !emptyRollupValue(v));
+  const checkEmpty = aggregate === "count_empty" || aggregate === "count_not_empty" ||
+    aggregate === "percent_empty" || aggregate === "percent_not_empty";
+  const filled = values.filter((v) => !isEmptyValue(v, checkEmpty ? fieldType : undefined));
   const flat = filled.flat();
   const unique = [...new Map(flat.map((v) => [JSON.stringify(v), v])).values()];
   const ratio = (n: number) => (values.length ? n / values.length : 0);

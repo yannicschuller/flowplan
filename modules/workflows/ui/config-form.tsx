@@ -17,7 +17,7 @@ import { errorText } from "@/modules/platform/error-message";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { isConfigText } from "@/modules/workflows/node-schema";
 import { nodeSpec } from "@/modules/workflows/catalog";
-import { operatorNames, operatorsFor, valuelessOperators } from "@/modules/database-model/database-filters";
+import { multiValueOperators, operatorNames, operatorsFor, valuelessOperators } from "@/modules/database-model/database-filters";
 import type { WorkflowNode } from "@/modules/workflows/graph";
 import type { Field } from "@/modules/shared/types";
 import { NotifyMessageInput } from "./notify-message-input";
@@ -862,6 +862,57 @@ function PageRef({ label, value, ctx, onChange, t }: { label: string; value: str
   );
 }
 
+function withOperator(rule: NodeConfig, op: string): NodeConfig {
+  const next = { ...omit(rule, "to"), op };
+  if (multiValueOperators.has(op)) {
+    const values = multiValueOperators.has(text(rule.op)) ? list(rule.values) : [];
+    const value = text(values[0] ?? rule.value);
+    return { ...next, value, values: values.length ? values : [value] };
+  }
+  if (multiValueOperators.has(text(rule.op))) {
+    return { ...omit(next, "values"), value: text(list(rule.values)[0] ?? rule.value) };
+  }
+  return next;
+}
+
+function ComparisonInputs({ rule, label, ctx, onChange, t }: { rule: NodeConfig; label: string; ctx: FormContext; onChange: (v: NodeConfig) => void; t: T }) {
+  const op = text(rule.op);
+  if (valuelessOperators.has(op)) return null;
+  const props = { picker: ctx.picker, disabled: ctx.disabled };
+  if (multiValueOperators.has(op)) {
+    const saved = list(rule.values);
+    const values = saved.length ? saved : [text(rule.value)];
+    const save = (items: NodeConfig[string][]) => onChange({ ...rule, value: text(items[0]), values: items });
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-1.5">
+        {values.map((item, i) => (
+          <div className={LIST_ITEM} key={i}>
+            <TemplateInput {...props} label={t(`${label}: Option ${i + 1}`, `${label}: option ${i + 1}`)} value={text(item)} onChange={(v) => save(values.map((old, j) => j === i ? v : old))} />
+            {!ctx.disabled && values.length > 1 && (
+              <button type="button" className="icon-button" aria-label={t(`${label}: Option ${i + 1} entfernen`, `${label}: remove option ${i + 1}`)} onClick={() => save(values.filter((_, j) => j !== i))}>
+                <Trash />
+              </button>
+            )}
+          </div>
+        ))}
+        {!ctx.disabled && values.length < 100 && (
+          <button type="button" className="button compact self-start" onClick={() => save([...values, ""])}>
+            <Plus /> {t("Wert hinzufügen", "Add value")}
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <>
+      <TemplateInput {...props} label={op === "between" ? t(`${label}: Von`, `${label}: from`) : t(`${label}: Vergleichswert`, `${label}: compared with`)} value={text(rule.value)} onChange={(value) => onChange({ ...rule, value })} />
+      {op === "between" && (
+        <TemplateInput {...props} label={t(`${label}: Bis`, `${label}: to`)} value={text(rule.to)} onChange={(to) => onChange({ ...rule, to })} />
+      )}
+    </>
+  );
+}
+
 // Conditions with groups inside (and/or, two levels below the top, as the
 // schema allows): each group has its own combination.
 function ConditionEditor({ label, value, fields, ctx, onChange, t }: { label: string; value: NodeConfig["condition"]; fields: Field[] | null; ctx: FormContext; onChange: (v: NodeConfig) => void; t: T }) {
@@ -899,20 +950,21 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
         ) : (
           <div key={i} className={cn(BOX, "flex-wrap items-start [&>.wf-template]:flex-[1_1_100%]")}>
             {fields ? (
-              <FieldSelect fields={fields} value={text(r.left)} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} t={t} />
+              <FieldSelect fields={fields} value={text(r.left)} disabled={ctx.disabled} onChange={(left) => {
+                const ops = operatorsFor(fields.find((f) => f.id === left));
+                set(i, ops.some((op) => op === r.op) ? { ...r, left } : { kind: "condition", left, op: ops[0], value: "" });
+              }} t={t} />
             ) : (
               <TemplateInput label={t(`Bedingung ${name(i)}: Wert`, `Condition ${name(i)}: value`)} value={text(r.left)} picker={ctx.picker} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} />
             )}
-            <Select aria-label={t(`Bedingung ${name(i)}: Vergleich`, `Condition ${name(i)}: comparison`)} value={text(r.op)} disabled={ctx.disabled} onChange={(e) => set(i, { ...r, op: e.target.value })}>
+            <Select aria-label={t(`Bedingung ${name(i)}: Vergleich`, `Condition ${name(i)}: comparison`)} value={text(r.op)} disabled={ctx.disabled} onChange={(e) => set(i, withOperator(r, e.target.value))}>
               {(fields ? operatorsFor(fields.find((f) => f.id === r.left)).map((op) => [op, operatorNames[op]]) : Object.entries(operatorNames)).map(([op, label]) => (
                 <option key={op} value={op}>
                   {t(label)}
                 </option>
               ))}
             </Select>
-            {!valuelessOperators.has(text(r.op)) && (
-              <TemplateInput label={t(`Bedingung ${name(i)}: Vergleichswert`, `Condition ${name(i)}: compared with`)} value={text(r.value)} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...r, value: v })} />
-            )}
+            <ComparisonInputs rule={r} label={t(`Bedingung ${name(i)}`, `Condition ${name(i)}`)} ctx={ctx} onChange={(next) => set(i, next)} t={t} />
             {!ctx.disabled && (
               <button type="button" className="icon-button" aria-label={t(`Bedingung ${name(i)} entfernen`, `Remove condition ${name(i)}`)} onClick={() => onChange({ ...g, rules: rules.filter((_, j) => j !== i) })}>
                 <Trash />
@@ -1073,7 +1125,7 @@ function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value:
         <div key={text(c.id) || i} className={cn(BOX, "flex-col")}>
           <div className={INLINE}>
             <input className="flex-[1_1_6.25rem]" aria-label={t(`Fall ${i + 1}: Bezeichnung`, `Case ${i + 1}: label`)} placeholder={t(`Fall ${i + 1}`, `Case ${i + 1}`)} value={text(c.label)} maxLength={60} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, label: e.target.value })} />
-            <Select aria-label={t(`Fall ${i + 1}: Vergleich`, `Case ${i + 1}: comparison`)} value={text(c.op)} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, op: e.target.value })}>
+            <Select aria-label={t(`Fall ${i + 1}: Vergleich`, `Case ${i + 1}: comparison`)} value={text(c.op)} disabled={ctx.disabled} onChange={(e) => set(i, withOperator(c, e.target.value))}>
               {Object.entries(operatorNames).map(([op, label]) => (
                 <option key={op} value={op}>
                   {t(label)}
@@ -1086,7 +1138,7 @@ function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value:
               </button>
             )}
           </div>
-          {!valuelessOperators.has(text(c.op)) && <TemplateInput label={t(`Fall ${i + 1}: Vergleichswert`, `Case ${i + 1}: compared with`)} value={text(c.value)} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...c, value: v })} />}
+          <ComparisonInputs rule={c} label={t(`Fall ${i + 1}`, `Case ${i + 1}`)} ctx={ctx} onChange={(next) => set(i, next)} t={t} />
         </div>
       ))}
       {!ctx.disabled && value.length < 20 && (

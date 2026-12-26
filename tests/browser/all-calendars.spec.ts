@@ -37,6 +37,7 @@ async function start(page: Page, capped = false) {
     event("2", TEAM, "Klausur", "2031-03-13", "2031-03-14"),
     event("3", HOME, "Zahnarzt", "2031-03-12T14:00:00Z", "2031-03-12T15:00:00Z"),
     event("4", HOME, "April-Termin", "2031-04-16", "2031-04-16"),
+    event("5", TEAM, "Nachtschicht", "2031-03-11T21:00:00Z", "2031-03-12T05:00:00Z"),
   ];
   await page.route("**/api/home/calendars", (route) => {
     const body = askedSchema.parse(route.request().postDataJSON());
@@ -124,6 +125,7 @@ test("all calendars on a phone: the month with the chosen day's events, more tha
   const screen = page.locator(".all-calendars");
   // Today's list below the month; the calendars folded above it.
   const list = screen.getByRole("region", { name: /Einträge am 2031-03-12/ });
+  await expect(list.getByRole("button", { name: /Nachtschicht/ })).toContainText("bis 06:00");
   await expect(list.getByRole("button", { name: /Kick-off/ })).toBeVisible();
   await expect(screen.getByRole("checkbox", { name: "Zuhause" })).toBeHidden();
   await expect(screen.getByText(/Es gibt mehr Termine, als hier Platz haben/)).toBeVisible();

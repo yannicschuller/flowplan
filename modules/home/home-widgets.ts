@@ -99,7 +99,7 @@ type Scope = {
   // ranges stay separate reads: each list is cut at 500 records.
   taskLists: (range: Parameters<typeof myTaskLists>[2], today: string) => ReturnType<typeof myTaskLists>;
 };
-function scopeOf(user: Identity, workspaceId: string): Scope {
+function scopeOf(user: Identity, workspaceId: string, zone?: string): Scope {
   const cache = new Map<string, string | null>();
   const inside = async (pageId: string | null | undefined) => {
     if (!pageId) return false;
@@ -121,7 +121,7 @@ function scopeOf(user: Identity, workspaceId: string): Scope {
   const taskLists = (range: Parameters<typeof myTaskLists>[2], today: string) => {
     const key = JSON.stringify([range, today]);
     let found = lists.get(key);
-    if (!found) lists.set(key, (found = myTaskLists(user, workspaceId, range, today)));
+    if (!found) lists.set(key, (found = myTaskLists(user, workspaceId, range, today, zone)));
     return found;
   };
   return { user, workspaceId, inside, need, taskLists };
@@ -543,7 +543,7 @@ export async function homeData(user: Identity, input: Parameters<typeof homeData
   await requireMember(user, request.workspaceId);
   limit(user, "data");
   const ctx = widgetContext(user, request.today, request.zone, now);
-  const scope = scopeOf(user, request.workspaceId);
+  const scope = scopeOf(user, request.workspaceId, ctx.zone);
   const dataFor = <K extends ServerWidgetKind>(kind: K, config: (typeof request.widgets)[number]["config"]) =>
     build[kind](ctx, scope, configs[kind].parse(config));
   return {

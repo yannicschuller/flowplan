@@ -28,10 +28,9 @@ export function folderPages(keys: Iterable<string>) {
 }
 
 // The records' pages of a database matched to the rows of its CSV, by row
-// index. `ids`: Notion's ids of the rows in the order of the database's
-// HTML table, used where it lists the same rows as the CSV. Otherwise by
-// title; of several with the same title the one whose properties say what
-// the row says, then the next in order. What matches no row is returned.
+// index. The HTML table gives the page ids, but the view and _all.csv
+// can sort rows of the same title differently. Match those by properties
+// first, keeping the table order where the properties don't distinguish them.
 export type RecordPage = { key: string; title: string; properties: () => Map<string, string> };
 const plain = (text: string) =>
   text
@@ -44,23 +43,28 @@ export function matchRecordPages(header: string[], records: string[][], pages: R
   const matched = new Map<number, string>();
   const left = new Set(pages);
   const title = (i: number) => plain(records[i][0] || "");
-  if (table.length === records.length && table.every((row, i) => plain(row.title) === title(i))) {
-    const byId = new Map(pages.map((page) => [notionIdOf(page.key), page]));
-    table.forEach((row, i) => {
-      const page = byId.get(row.id);
-      if (!page || !left.delete(page)) return;
-      matched.set(i, page.key);
-    });
-  }
   const rowsByTitle = new Map<string, number[]>();
   records.forEach((_, i) => {
-    if (matched.has(i)) return;
     const same = rowsByTitle.get(title(i));
     if (same) same.push(i);
     else rowsByTitle.set(title(i), [i]);
   });
+  const tableRow = new Map<RecordPage, number>();
+  if (table.length === records.length && table.every((row, i) => plain(row.title) === title(i))) {
+    const byId = new Map(pages.map((page) => [notionIdOf(page.key), page]));
+    table.forEach((row, i) => {
+      const page = byId.get(row.id);
+      if (page && !tableRow.has(page)) tableRow.set(page, i);
+    });
+  }
   const pagesByTitle = new Map<string, RecordPage[]>();
-  for (const page of left) pagesByTitle.set(plain(page.title), [...(pagesByTitle.get(plain(page.title)) || []), page]);
+  for (const page of left) {
+    const index = tableRow.get(page);
+    const name = index === undefined ? plain(page.title) : title(index);
+    const same = pagesByTitle.get(name);
+    if (same) same.push(page);
+    else pagesByTitle.set(name, [page]);
+  }
   for (const [name, same] of pagesByTitle) {
     const rows = rowsByTitle.get(name);
     if (!rows) continue;
@@ -71,22 +75,39 @@ export function matchRecordPages(header: string[], records: string[][], pages: R
     };
     // (Many records without a title of their own: in order.)
     const compare = same.length + rows.length > 2 && same.length * rows.length <= 10_000;
+    const byProperties = (page: RecordPage) => {
+      let best = rows[0],
+        most = 0,
+        tied = false;
+      const properties = page.properties();
+      for (const row of rows) {
+        let score = 0;
+        for (let c = 1; c < header.length; c++) {
+          const cell = plain(records[row][c] || "");
+          if (cell && cell === plain(properties.get(header[c]) || "")) score++;
+        }
+        if (score > most) [best, most, tied] = [row, score, false];
+        else if (score === most) tied = true;
+      }
+      return { best, unique: most > 0 && !tied };
+    };
+    // A shared property (e.g. Status) must not take a later page's
+    // unique match. Leave ties to the table ids below.
+    if (compare && rows.length > 1) {
+      for (const page of same) {
+        if (!rows.length) break;
+        if (!tableRow.has(page)) continue;
+        const { best, unique } = byProperties(page);
+        if (unique) take(page, best);
+      }
+    }
+    for (const page of same) {
+      const index = tableRow.get(page);
+      if (left.has(page) && index !== undefined && !matched.has(index)) take(page, index);
+    }
     for (const page of same) {
       if (!rows.length) break;
-      let best = rows[0],
-        most = 0;
-      if (compare) {
-        const properties = page.properties();
-        for (const row of rows) {
-          let score = 0;
-          for (let c = 1; c < header.length; c++) {
-            const cell = plain(records[row][c] || "");
-            if (cell && cell === plain(properties.get(header[c]) || "")) score++;
-          }
-          if (score > most) [best, most] = [row, score];
-        }
-      }
-      take(page, best);
+      if (left.has(page)) take(page, compare && !tableRow.has(page) ? byProperties(page).best : rows[0]);
     }
   }
   return { matched, unmatched: [...left].map((page) => page.key) };

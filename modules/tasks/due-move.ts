@@ -1,8 +1,9 @@
 // Moving a record's due date in My tasks (#1776): where the date is one end
 // of a calendar or timeline view's range, the other end comes along, so the
-// range keeps its length. Client-safe, without a date library.
+// range keeps its length.
 import { z } from "zod";
 import { rangeEndOf } from "@/modules/shared/done-rule";
+import { postponeValue, targetOfValue } from "@/modules/shared/postpone-options";
 import type { Field, Row, View } from "@/modules/shared/types";
 
 const DAY = 864e5;
@@ -25,12 +26,24 @@ export function rangeOther(views: readonly View[] | undefined, field: Field, fie
 // The cells a new due date writes. `other` is the range's other end with
 // its value now; without a date both are emptied. Between times of day the
 // move is exact, else by whole days (a time on the other end stays).
-export function dueCells(field: string, before: Cell, due: string | null, other?: { field: string; value: Cell } | null) {
+export function dueCells(field: string, before: Cell, due: string | null, other?: { field: string; value: Cell } | null, zone?: string | null) {
   const cells = { [field]: due ?? "" };
   if (!other || !isText(other.value) || !other.value) return cells;
   if (!due) return { ...cells, [other.field]: "" };
   if (!isText(before) || !before) return cells;
   const value = other.value;
+  // Dropping on a day supplies no clock time. Keep both ends timed so the
+  // calendar can still read the range after a single or batch move.
+  if (timed(before) && !timed(due) && timed(value)) {
+    if (!zoned(before)) cells[field] = due + before.slice(10);
+    else if (zone) {
+      const time = targetOfValue(before, zone)?.time;
+      if (time) {
+        due = postponeValue({ day: due, time }, { due, dueAt: before, canTime: true }, zone);
+        cells[field] = due;
+      }
+    }
+  }
   if (timed(before) && timed(due) && timed(value) && zoned(before) === zoned(due)) {
     const moved = instant(value) + instant(due) - instant(before);
     if (!Number.isFinite(moved)) return cells;

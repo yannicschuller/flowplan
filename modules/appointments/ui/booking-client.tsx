@@ -14,7 +14,7 @@ import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { FormHoneypot, useFormProof } from "@/modules/forms/ui/form-proof";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { errorText } from "@/modules/platform/error-message";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { browserZone, formatWhen } from "@/modules/ui/ui/meeting-format";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { AfterBooking } from "./after-booking";
@@ -62,6 +62,18 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
     },
     onError: console.error,
   });
+  useSubscription(() => {
+    const moved = () => {
+      const details = window.history.state?.bookingForm && start !== null;
+      setStep((current) => current === "held" || current === "confirmed" ? current : details ? "details" : "time");
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, [start]);
+  const showTimes = () => {
+    if (window.history.state?.bookingForm) window.history.back();
+    else setStep("time");
+  };
   // A new step is read out from its heading.
   useLayoutSync(() => {
     if (step !== "time") heading.current?.focus();
@@ -85,7 +97,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
       // Taken meanwhile: the times again, what was typed stays.
       if (x instanceof AskError && x.status === 409) {
         setStart(null);
-        setStep("time");
+        showTimes();
         setRound((n) => n + 1);
       }
     } finally {
@@ -154,6 +166,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
             onPick={(ms) => {
               setStart(ms);
               setError(null);
+              if (!window.history.state?.bookingForm) window.history.pushState({ ...window.history.state, bookingForm: true }, "");
               setStep("details");
             }}
           />
@@ -164,7 +177,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
               <h2 ref={heading} tabIndex={-1} className={BOOKING_HEADING}>
                 {when}
               </h2>
-              <button type="button" className="text-button hover-none:min-h-11" onClick={() => setStep("time")}>
+              <button type="button" className="text-button hover-none:min-h-11" onClick={showTimes}>
                 {t("Andere Zeit wählen", "Choose another time")}
               </button>
             </div>

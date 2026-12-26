@@ -25,11 +25,11 @@ import { matches } from "@/modules/database-model/database-filters";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { cellText } from "@/modules/shared/cell-text";
 import { APPLY_MODES } from "@/modules/shared/apply-modes";
-import type { Field, FilterNode, Page, Row } from "@/modules/shared/types";
+import type { Field, Page, Row } from "@/modules/shared/types";
 import { conditionGroupSchema, type WorkflowConditionGroup } from "../catalog";
-import { hasPlaceholders, isEmpty, renderCompare, renderText, renderValue } from "../placeholders";
+import { hasPlaceholders, isEmpty, renderText, renderValue } from "../placeholders";
 import { replyConfig, replyRecipients, requesterAddresses, REPLY_NO_REQUESTER, REPLY_OFF, REPLY_UNKNOWN } from "@/modules/databases/requester-records";
-import { coerceToField, compareNumberText } from "../values";
+import { coerceToField, conditionFilter } from "../values";
 import { dateOnly } from "@/modules/shared/date-values";
 import { personCell, personIds } from "@/modules/database-model/person-values";
 import { databaseFields, isNumericCell, isWorkflowText, recordValue, refId } from "./data";
@@ -319,19 +319,9 @@ export const recordFind: NodeImpl = async (ctx) => {
   const test = (cells: Cells, g: WorkflowConditionGroup): boolean => {
     const results = g.rules.map((rule) => {
       if (rule.kind === "group") return test(cells, rule);
-      const cond = rule;
-      const field = fields.find((f) => f.id === cond.left.trim());
+      const field = fields.find((f) => f.id === rule.left.trim());
       if (!field) return false;
-      const filter: FilterNode = {
-        kind: "condition",
-        field: field.id,
-        op: cond.op,
-        value: compareNumberText(cond.op, renderCompare(cond.value || "", ctx.scope)),
-        ...(!!cond.values && { values: cond.values.map((v) => renderCompare(v, ctx.scope)) }),
-        ...(cond.to !== undefined && { to: compareNumberText(cond.op, renderCompare(cond.to, ctx.scope)) }),
-        ...(!!(cond.timeZone || ["in_relative", "not_in_relative"].includes(cond.op)) && { timeZone: cond.timeZone || ctx.scope.timeZone }),
-        ...(cond.days !== undefined && { days: cond.days }),
-      };
+      const filter = conditionFilter(rule, ctx.scope, field, cells[field.id]);
       return matches(cells, filter, field, now, isFormattedText(field, fields));
     });
     if (!results.length) return true;
@@ -354,6 +344,8 @@ export const recordFind: NodeImpl = async (ctx) => {
       found = found.sort((a, b) => {
         const x = a.cells[f.id],
           y = b.cells[f.id];
+        if (isEmpty(x)) return isEmpty(y) ? 0 : 1;
+        if (isEmpty(y)) return -1;
         if (isNumericCell(x) && isNumericCell(y)) return (x - y) * dir;
         return cellText(x).localeCompare(cellText(y)) * dir;
       });

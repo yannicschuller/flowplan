@@ -661,7 +661,11 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
         >
           {range?.timed && variant !== "mini" && (
             <span className="calendar-event-time">
-              {calendarClock(range.start, zone)}{" "}
+              {range.startMs >= day.start
+                ? calendarClock(range.start, zone)
+                : range.endMs <= day.end
+                  ? t(`bis ${calendarClock(range.end, zone)}`, `until ${calendarClock(range.end, zone)}`)
+                  : "…"}{" "}
             </span>
           )}
           {parseRecurrence(row.recurrence) && (

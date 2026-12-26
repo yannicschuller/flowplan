@@ -94,6 +94,20 @@ test("rollups distinguish blanks, zeroes, unique values, booleans and dates acro
   );
 });
 
+test("rollup emptiness treats an unchecked box like a missing box and keeps false in original values", () => {
+  const aggregates = ["count_empty", "count_not_empty", "percent_empty", "percent_not_empty", "show_original"] as const;
+  const fields: Field[] = [
+    { id: "tasks", name: "Tasks", type: "relation", relationPage: "tasks" },
+    ...aggregates.map((aggregate) => ({
+      id: aggregate, name: aggregate, type: "rollup" as const, relationField: "tasks", rollupField: "done", aggregate,
+    })),
+  ];
+  const project = makeRow("p", "projects", { tasks: ["a", "b", "c"] });
+  const tasks = [makeRow("a", "tasks", { done: false }), makeRow("b", "tasks", { done: true }), makeRow("c", "tasks", {})];
+  const result = computedCells(project, fields, { tasks }, { tasks: [{ id: "done", name: "Done", type: "checkbox" }] });
+  assert.deepEqual(aggregates.map((key) => result[key]), [2, 1, 2 / 3, 1 / 3, [false, true]]);
+});
+
 test("nested rollups resolve formula dependencies, preserve filtering, and stop cycles or inaccessible targets", () => {
   const projectFields: Field[] = [
     { id: "title", name: "Projekt", type: "text" },

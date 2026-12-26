@@ -75,6 +75,7 @@ import { notebookPdf, notebookPdfSheets } from "@/modules/notebooks/ink/notebook
 import { commentText, type CommentNode } from "@/modules/document-model/comment-content";
 import { exportedSubspaces, type ExportedSubspace } from "@/modules/workspaces/subspaces";
 import { parseSubspaceHash } from "@/modules/workspaces/subspace-tree";
+import { needsApostrophe } from "./zip-import-fields";
 import { toFrontmatter, type Frontmatter, type FrontmatterValue } from "./frontmatter";
 import { aliasList, pageAliases } from "@/modules/shared/aliases";
 import { metaFrontmatter } from "@/modules/documents/page-properties-server";
@@ -1065,12 +1066,6 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         );
         markdown += "| " + cells.join(" | ") + " |\n";
       });
-      const needsApostrophe = (value: string) => {
-        if (/^[\t\r\n]/.test(value)) return true;
-        let start = 0;
-        while (value.charCodeAt(start) <= 32) start++;
-        return /[=+\-@]/.test(value.charAt(start));
-      };
       const csv = (value: string, numeric = false) =>
         '"' +
         (!numeric && needsApostrophe(value) ? "'" : "") +

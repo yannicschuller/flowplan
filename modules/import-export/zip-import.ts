@@ -23,7 +23,7 @@ import { importRun } from "./importers/batches";
 import { importScratchDir } from "./importers/upload";
 import { jobProgress } from "@/modules/platform/background-jobs";
 import { decodeName, nameKey } from "@/modules/platform/zip-names";
-import { exportName, exportTitle, NOTION_ID } from "./zip-import-fields";
+import { exportName, exportTitle, needsApostrophe, NOTION_ID } from "./zip-import-fields";
 export { exportTitle };
 import { createPage } from "@/modules/workspaces/seed";
 import { cleanHtmlAsync, storedDocument } from "@/modules/document-model/document-server";
@@ -500,10 +500,21 @@ function flowplanDays(nodes: Map<string, Node>, text: (path: string) => string) 
 // Returns each page's parent and title from that structure, the records of
 // each database, and leaves out what is no page (the space's list, comments
 // and versions of the history option).
-const SUBPAGES = /\n+## (?:Unterseiten|Sub-pages)\n([\s\S]*)$/;
+// These strings belong to the archive's language, independent of who imports it.
+const EXPORT_README = /^\uFEFF?(?:(?:Flowplan|K-Note)(?: |の)Markdown|Eksport K-Note Markdown|Export Markdown de K-Note|Exportación Markdown de K-Note|Exportação Markdown do K-Note|Экспорт K-Note в Markdown)/;
+const SUBPAGES = /\n## (?:Unterseiten|Sub-pages|Sous-pages|Subpáginas|Podstrony|Подстраницы|サブページ|子页面|子頁面|सबपेज)\n+((?:- \[[^\n]*\.md>?\)(?:\n|$))+)$/;
+// Only undo markdown-export's CSV guard when the record confirms its title.
+const protectedTitle = (raw: string, title: string) => raw === "'" + title && needsApostrophe(title);
+function linkedPage(from: string, href: string) {
+  try {
+    return nodeKey(posix.join(posix.dirname(from), decodeName(href)));
+  } catch {
+    return null;
+  }
+}
 function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>, text: (path: string) => string) {
   const readme = entries.get("README.txt");
-  if (!entries.has("index.md") || !/^﻿?(?:Flowplan|K-Note) Markdown/.test(readme ? zipText(readme) : "")) return null;
+  if (!entries.has("index.md") || !readme || !EXPORT_README.test(zipText(readme))) return null;
   const folderIndex = /^((?:[^/]+\/)*)[^/]+\/index$/;
   // The folders of sub-spaces ("" the space itself), then the folders of
   // the top-level pages directly in one of them.
@@ -579,12 +590,8 @@ function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>,
     const markdown = recordNodes.has(node.key) ? node.path : markdownOf(node);
     const list = (markdown && SUBPAGES.exec(text(markdown))?.[1]) || "";
     for (const link of list.matchAll(/^- \[[^\n]*\]\(<?([^>\n)]+\.md)>?\)$/gm)) {
-      let target: string;
-      try {
-        target = nodeKey(posix.normalize(posix.join(posix.dirname(node.key), decodeName(link[1]))));
-      } catch {
-        continue;
-      }
+      const target = linkedPage(node.key, link[1]);
+      if (!target) continue;
       if (target !== node.key && nodes.has(target) && !parents.has(target) && !ancestor(node.key, target)) parents.set(target, node.key);
     }
   }
@@ -790,13 +797,31 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   };
   const csvOf = (path: string) => Papa.parse<string[]>(text(path), { skipEmptyLines: true }).data;
   // Notion's HTML records say which row they are: the database's table
-  // names their ids, their own table the properties (#1719). The records of
-  // a Flowplan export go by title, in order.
+  // names their ids, their own table the properties (#1719).
   const matchPages = (database: string, keys: string[]) => {
     const path = nodes.get(database)?.path;
     if (!path || !keys.length) return;
     const [header = [], ...records] = csvOf(path);
     if (records.length > MAX_IMPORT_ROWS) return; // refused below
+    // Our Markdown table and CSV are written from the same rows. The links
+    // distinguish empty titles (shown as "Record" in the export language)
+    // from literal titles and CSV-protected names from literal apostrophes.
+    const markdown = layout?.rowPages.has(database) && documentPath.get(database);
+    if (markdown) {
+      const links = text(markdown).matchAll(/^\| \[[^\n]*?\]\(<((?:\.\.\/)?records\/[^>\n]+\.md)>\)/gm);
+      const available = new Set(keys);
+      const linked = Array.from(links, (link) => linkedPage(database, link[1]) ?? "");
+      const agrees = (key: string, i: number) => {
+        if (!available.delete(key)) return false;
+        const title = recordTitle(key);
+        const raw = records[i][0];
+        return !raw || raw === title || protectedTitle(raw, title);
+      };
+      if (linked.length === records.length && linked.every(agrees)) {
+        linked.forEach((key, row) => takenRow(database, key, row));
+        return;
+      }
+    }
     const table = sourcesOf(database).find(isHtml);
     const { matched } = matchRecordPages(
       header,
@@ -849,7 +874,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       node.depth = 1;
       for (let at = parentKey(node.key); nodes.has(at) && node.depth <= nodes.size; at = parentKey(at)) node.depth++;
     }
-  const withSubpages = new Set(layout ? [...nodes.keys()].map(parentKey) : []);
+  const withSubpages = new Set(layout?.parents.values());
   // Drawings are read before anything is written; one that cannot be read
   // becomes a board with a note saying why.
   // A drawing of the Excalidraw plugin that cannot be read stays a page and
@@ -1094,7 +1119,8 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         let body = (onlyAliases ? rest.replace(/^\s*\n/, "") : text(node.path)).replace(/^#\s+[^\n]*\n?/, "");
         // A journal lists its days below; they are its days again.
         // So does a page of a Flowplan export its subpages.
-        if (journals.has(node.key) || withSubpages.has(node.key)) body = body.replace(/\n+## (Unterseiten|Sub-pages)\n[\s\S]*$/, "\n");
+        if (withSubpages.has(node.key) || (layout && journals.has(node.key))) body = body.replace(SUBPAGES, "\n");
+        else if (journals.has(node.key)) body = body.replace(/\n+## (Unterseiten|Sub-pages)\n[\s\S]*$/, "\n");
         // Stored once all documents are read (block links, #88).
         const converted = documentAnchors(await markdownToHtmlAsync(body, resolver(node.path, pid, pid), { wholePath: exportPaths(node.path, (path) => entries.has(path), (path) => pageIds.has(nodeKey(path))) }), node.title, false);
         anchors.set(pid, converted.anchors);
@@ -1166,6 +1192,9 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         }),
       );
       await forEachAsync(records, async (record, i) => {
+        const pageKey = pagesByRow.get(i);
+        const original = pageKey && layout?.recordTitles.get(pageKey);
+        if (original && protectedTitle(record[0], original)) record[0] = original;
         const relationCells: { field: string; items: RelationItem[] }[] = [];
         let created: string | null = null,
           updated: string | null = null;
@@ -1186,16 +1215,19 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           }),
         );
         const title = String(cells.title || "");
-        const pageKey = pagesByRow.get(i);
         // Flowplan's record documents: properties in the frontmatter (and
         // the CSV), the text below the heading.
         // A Notion HTML record page: its body (the properties are above it).
         const path = pageKey ? documentPath.get(pageKey) || `${pageKey}.md` : "";
-        const markdown = !pageKey || isHtml(path)
+        let markdown = !pageKey || isHtml(path)
           ? ""
           : layout
-            ? splitFrontmatter(text(path)).body.replace(/^\s*#\s[^\n]*\n?/, "").replace(SUBPAGES, "\n").trim()
+            ? splitFrontmatter(text(path)).body.replace(/^\s*#\s[^\n]*\n?/, "")
             : rowBody(text(path));
+        if (layout && pageKey) {
+          if (withSubpages.has(pageKey)) markdown = markdown.replace(SUBPAGES, "\n");
+          markdown = markdown.trim();
+        }
         const html = pageKey && isHtml(path)
           ? htmlPage(path).html.trim() ? await htmlDocument(path, pid) : ""
           : markdown

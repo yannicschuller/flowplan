@@ -426,7 +426,7 @@ export function MyTasks({
     rowId: record.rowId,
     note: record.title,
     title: record.title || t("Ohne Titel", "Untitled"),
-    due: record.due,
+    due: record.dueAt ?? record.due,
     reminder: recordReminder(reminders, record),
     done: !!record.done,
   });
@@ -728,7 +728,7 @@ export function MyTasks({
         const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
           action: "tasks.batch",
           items: items.map((x) => batchItem(x.entry, x.due)),
-          op: op.kind === "done" ? { kind: "done", today: today() } : op,
+          op: op.kind === "done" ? { kind: "done", today: today() } : op.kind === "due" ? { ...op, zone } : op,
         });
         clearSelection();
         setBatchMove(false);

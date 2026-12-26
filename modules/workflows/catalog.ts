@@ -486,7 +486,11 @@ export function switchCaseIds(config: WorkflowNode["config"]): WorkflowNode["con
   return cases.map((entry) => entry.id);
 }
 
-export const switchCaseSchema = z.object({ id: z.string().regex(/^[a-z0-9]{1,12}$/), label: z.string().max(60).default(""), op: z.enum(filterOperators).default("eq"), value: shortTmpl.default("") });
+export const switchCaseSchema = condition.omit({ kind: true, left: true }).extend({
+  id: z.string().regex(/^[a-z0-9]{1,12}$/),
+  label: z.string().max(60).default(""),
+  op: condition.shape.op.default("eq"),
+});
 const duration = z.object({ amount: z.number().int().min(1).max(100_000), unit: z.enum(["minutes", "hours", "days"]).default("hours") });
 export const durationMs = (d: { amount: number; unit: string }) => d.amount * (d.unit === "minutes" ? 60_000 : d.unit === "hours" ? 3_600_000 : 86_400_000);
 // A URL whose scheme and host are fixed text (§6.6): no placeholder before the path.

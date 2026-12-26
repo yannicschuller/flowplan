@@ -293,7 +293,7 @@ export async function bulkRows(
   };
 }
 // The record's text as stored (its document, else the older column), hashed.
-async function documentFingerprint(row: { id: string; content?: string | null }) {
+export async function documentFingerprint(row: { id: string; content?: string | null }) {
   return fingerprint(String((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? ""));
 }
 const fingerprint = (html: string) => createHash("sha256").update(html).digest("hex").slice(0, 32);

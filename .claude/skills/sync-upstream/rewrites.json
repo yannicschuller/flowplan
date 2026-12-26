@@ -5009,7 +5009,7 @@
       "to": [
         "modules/database-model/repeat-records.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the copy of the record grants is insert().select() with the new row id as a bound value. Nothing stays raw. Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the copy of the record grants is insert().select() with the new row id as a bound value. Nothing stays raw. Port an upstream SQL change into the query. Track the successor created by this completion and allow undo to transfer its reminders back."
     },
     {
       "from": "modules/viewers/ui/html-viewer.css",
@@ -40382,7 +40382,7 @@
       "to": [
         "tests/database-relations.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on row.create, space.create results while keeping each original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Keep every rollup case in typed tuples and narrow raw page results before checking access and archive restoration."
+      "note": "Use createdResult to verify a string id on row.create, space.create results while keeping each original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Keep every rollup case in typed tuples and narrow raw page results before checking access and archive restoration. Cover empty checkbox counts and preservation of original false values."
     },
     {
       "from": "tests/date-filter-zones.test.ts",
@@ -40952,7 +40952,7 @@
       "to": [
         "tests/my-tasks-batch.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate batch counts and undo entries without stripping their payloads, and check documented action literals. Sync cbe065cc: the date range test reads typed answers and builds its settings without an empty spread."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate batch counts and undo entries without stripping their payloads, and check documented action literals. Sync cbe065cc: the date range test reads typed answers and builds its settings without an empty spread. Check undo of nested tasks and recurring records, including a successor edited since completion."
     },
     {
       "from": "tests/nested-tags-1045.test.ts",
@@ -54128,7 +54128,7 @@
       "to": [
         "modules/api/my-tasks-batch.ts"
       ],
-      "note": "Replace Run with CommandRunner and pass the actor and transaction flag on nested commands. Keep today in the completion payload, validate removal and move results, count nested tasks and narrow skippable errors during batch and undo."
+      "note": "Replace Run with CommandRunner and pass the actor and transaction flag on nested commands. Keep today in the completion payload, validate removal and move results, count nested tasks and narrow skippable errors during batch and undo. Task completion undo restores subtask states and the repeat rule and reminders of an unchanged successor."
     },
     {
       "from": "modules/tasks/personal-tasks.ts",
@@ -54498,7 +54498,7 @@
       "to": [
         "modules/workflows/nodes/logic.ts"
       ],
-      "note": "Use the shared workflow text and numeric guards to classify comparison cells. Read dynamic rendered values and retain recursive array and title, name, ID comparison precedence. Check record database IDs before checking real fields and retain dry run fallback and numeric comparisons. Read the condition group through the catalogue schema before evaluating its rules. Decode value definitions while retaining rendered types and boolean coercion. Decode cases in evaluation order and keep the first match and default branches. Read the list template and optional limit with the same truncation and warning behavior. Use the wait settings schema and rendered value contract while preserving date and timezone handling. Check persisted state before parsing a new wait and keep the original resume state. Narrow trigger record values and preserve runner, actor, creator, field and workspace permission checks. Validate stored approval parameters before lookup and keep timeout, retry, cancellation and dry run paths."
+      "note": "Use the shared workflow text and numeric guards to classify comparison cells. Read dynamic rendered values and retain recursive array and title, name, ID comparison precedence. Check record database IDs before checking real fields and retain dry run fallback and numeric comparisons. Read the condition group through the catalogue schema before evaluating its rules. Decode value definitions while retaining rendered types and boolean coercion. Decode cases in evaluation order and keep the first match and default branches. Read the list template and optional limit with the same truncation and warning behavior. Use the wait settings schema and rendered value contract while preserving date and timezone handling. Check persisted state before parsing a new wait and keep the original resume state. Narrow trigger record values and preserve runner, actor, creator, field and workspace permission checks. Validate stored approval parameters before lookup and keep timeout, retry, cancellation and dry run paths. Use the same typed operands and date zone as Find records."
     },
     {
       "from": "modules/workflows/nodes/notify.ts",
@@ -54555,7 +54555,7 @@
       "to": [
         "modules/workflows/nodes/records.ts"
       ],
-      "note": "Use the shared row cell contract for stored and computed values. Type the special value outputs including clears, dates and people. Narrow placeholder text and typed cell inputs without coercing legacy literals. Read configured entries as field ID and cell value pairs in their existing order. Check the runner before narrowing the database reference and enforce the existing access gates. Keep the Drizzle row projection and preserve historical nullable versions and trigger selection. Recognize nonblank record references before choosing the inline batch. Use the configured values and stored cell types with the original access and patch ordering. Use the command runner body contract inside the existing step transaction. Check the returned record ID while retaining legacy and dry-run behavior. Narrow template options for inline writes and preserve the once-per-record claim. Keep stored cells separate from visible rows and use typed conditions and numeric sorting."
+      "note": "Use the shared row cell contract for stored and computed values. Type the special value outputs including clears, dates and people. Narrow placeholder text and typed cell inputs without coercing legacy literals. Read configured entries as field ID and cell value pairs in their existing order. Check the runner before narrowing the database reference and enforce the existing access gates. Keep the Drizzle row projection and preserve historical nullable versions and trigger selection. Recognize nonblank record references before choosing the inline batch. Use the configured values and stored cell types with the original access and patch ordering. Use the command runner body contract inside the existing step transaction. Check the returned record ID while retaining legacy and dry-run behavior. Narrow template options for inline writes and preserve the once-per-record claim. Keep stored cells separate from visible rows and use typed conditions and numeric sorting. Use workflow condition operands and order blank cells last before the result limit."
     },
     {
       "from": "modules/workflows/nodes/triggers.ts",
@@ -58982,7 +58982,7 @@
       "to": [
         "modules/database-model/rollups.ts"
       ],
-      "note": "Infer scalar, raw list and null results and use shared cell guards for dates and numeric strings."
+      "note": "Infer scalar, raw list and null results and use shared cell guards for dates and numeric strings. Treat unchecked boxes as empty in counts and percentages without dropping false from original values."
     },
     {
       "from": "modules/database-model/this-record.ts",
@@ -60356,7 +60356,7 @@
       "to": [
         "modules/databases/database-summary.ts"
       ],
-      "note": "Accept projected row cells and retain imported keys, numeric coercion, checkbox handling, overflow recovery and error counts."
+      "note": "Accept projected row cells and retain imported keys, numeric coercion, checkbox handling, overflow recovery and error counts. Use the same checkbox emptiness calculation as rollups."
     },
     {
       "from": "modules/databases/database-version-settings.ts",
@@ -80531,7 +80531,7 @@
       "to": [
         "modules/tasks/cross-records.ts"
       ],
-      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. Group and filter timed records by the reader's local day."
     },
     {
       "from": "modules/ui/device.ts",
@@ -82802,7 +82802,7 @@
       "to": [
         "modules/database-model/database.ts"
       ],
-      "note": "The fork updates database to check declared types at their source."
+      "note": "The fork updates database to check declared types at their source. Pass the target property type to rollup calculations."
     },
     {
       "from": "modules/database-model/sort-by.ts",
@@ -92954,7 +92954,7 @@
       "to": [
         "modules/import-export/markdown-export.ts"
       ],
-      "note": "Strict lint: the Markdown result as a named MarkdownFile type, records added separately. Strict lint: the record window is kept in a RecordWindowHolder instead of a let narrowed to null and cast back."
+      "note": "Strict lint: the Markdown result as a named MarkdownFile type, records added separately. Strict lint: the record window is kept in a RecordWindowHolder instead of a let narrowed to null and cast back. Share the private needsApostrophe check with ZIP import through zip-import-fields.ts so that record titles round-trip."
     },
     {
       "from": "tests/sidebar-tab-prefetch.test.ts",
@@ -94199,7 +94199,7 @@
       "to": [
         "modules/mobile/watch-actions.ts"
       ],
-      "note": "Sync 2778fd2c: Batches, parameters and results are typed as JSON and command answers parsed with zod instead of cast; fingerprints, statuses and messages stay as upstream's."
+      "note": "Sync 2778fd2c: Batches, parameters and results are typed as JSON and command answers parsed with zod instead of cast; fingerprints, statuses and messages stay as upstream's. Pass the watch zone to tasks.batch for local dates on timed ranges."
     },
     {
       "from": "modules/mobile/watch-pins.ts",
@@ -97338,7 +97338,7 @@
       "to": [
         "modules/api/api.ts"
       ],
-      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged. Pass the device zone used for the task day through to the sidebar counts."
     },
     {
       "from": "modules/calls/check-in.ts",
@@ -100881,7 +100881,7 @@
       "to": [
         "tests/browser/appointments.spec.ts"
       ],
-      "note": "No own time limits; the second server is awaited with expect.poll. The dialogs are found beside the settings dialog, and the bookings are read after a reload."
+      "note": "No own time limits; the second server is awaited with expect.poll. The dialogs are found beside the settings dialog, and the bookings are read after a reload. Exercise browser Back and choosing another time without losing the visitor name."
     },
     {
       "from": "tests/browser/offline-unsent.spec.ts",
@@ -101810,7 +101810,7 @@
       "to": [
         "modules/appointments/ui/booking-client.tsx"
       ],
-      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts. Keep booking details on browser Back and return to the time picker (upstream PR 1789)."
     },
     {
       "from": "modules/appointments/ui/booking-frame.tsx",
@@ -105417,7 +105417,7 @@
       "to": [
         "modules/home/all-calendars.ts"
       ],
-      "note": "Sync cbe065cc: typed input, and the limit goes to the fork's sourceEvents, which has one more argument."
+      "note": "Sync cbe065cc: typed input, and the limit goes to the fork's sourceEvents, which has one more argument. Prefer the entered end when merging views of one occurrence (upstream PR 1789)."
     },
     {
       "from": "modules/home/ui/widgets.tsx",
@@ -105564,7 +105564,7 @@
       "to": [
         "modules/screens/ui/database-calendar.tsx"
       ],
-      "note": "Sync cbe065cc: the read-only overview and the calendars' colours in the fork's calendar with its toolbar, drafts and phone day list."
+      "note": "Sync cbe065cc: the read-only overview and the calendars' colours in the fork's calendar with its toolbar, drafts and phone day list. Show the local end on an overnight event's final day (upstream PR 1789)."
     },
     {
       "from": "modules/settings/ui/user/devices.tsx",
@@ -105617,7 +105617,7 @@
       "to": [
         "modules/tasks/due-move.ts"
       ],
-      "note": "Sync cbe065cc: typed cells instead of unknown."
+      "note": "Sync cbe065cc: typed cells instead of unknown. Move timed ranges without discarding the due time."
     },
     {
       "from": "modules/tasks/ui/my-tasks.tsx",
@@ -105631,7 +105631,7 @@
         "modules/tasks/ui/my-tasks-add.tsx",
         "modules/tasks/ui/my-tasks-filters.tsx"
       ],
-      "note": "Sync cbe065cc: the personal target's title and the bar at the bottom edge are in the fork's parts of the screen."
+      "note": "Sync cbe065cc: the personal target's title and the bar at the bottom edge are in the fork's parts of the screen. Use the record time for the reminder bell."
     },
     {
       "from": "modules/timetracking/time-tracking.ts",
@@ -105860,7 +105860,7 @@
       "to": [
         "tests/all-calendars.test.ts"
       ],
-      "note": "Sync cbe065cc: typed rows, views and answers (zod, satisfies) instead of as T; inputs parsed by the module's schemas."
+      "note": "Sync cbe065cc: typed rows, views and answers (zod, satisfies) instead of as T; inputs parsed by the module's schemas. Cover both view orders with a shorter explicit event duration."
     },
     {
       "from": "tests/browser/all-calendars.spec.ts",
@@ -105868,7 +105868,7 @@
       "to": [
         "tests/browser/all-calendars.spec.ts"
       ],
-      "note": "Sync cbe065cc: K-Note's tab is called Meetings, dates read YYYY-MM-DD; requests are parsed with zod; no test.setTimeout."
+      "note": "Sync cbe065cc: K-Note's tab is called Meetings, dates read YYYY-MM-DD; requests are parsed with zod; no test.setTimeout. Check the overnight event's end in the phone agenda."
     },
     {
       "from": "tests/browser/offline-missed.spec.ts",
@@ -106084,6 +106084,175 @@
         "modules/calls/recording.ts"
       ],
       "note": "Drizzle: the updates of call_recordings use the query builder; error texts through errorMessage."
+    },
+    {
+      "from": "modules/databases/database-operations.ts",
+      "names": [
+        "documentFingerprint"
+      ],
+      "to": [
+        "modules/databases/database-operations.ts"
+      ],
+      "note": "Reuse the bulk delete document guard when undoing a repeated record."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks-actions.ts",
+      "names": [
+        "useTaskActions"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks-actions.ts"
+      ],
+      "note": "Use the server's batch undo steps for a single tick in My tasks."
+    },
+    {
+      "from": "modules/mobile/mobile-widgets.ts",
+      "names": [
+        "WidgetEvent",
+        "sourceEvents"
+      ],
+      "to": [
+        "modules/mobile/widget-data.ts"
+      ],
+      "note": "Keep the distinction between entered and implicit calendar ends in the extracted widget reader (upstream PR 1789)."
+    },
+    {
+      "from": "modules/workflows/catalog.ts",
+      "names": [
+        "switchCaseSchema"
+      ],
+      "to": [
+        "modules/workflows/catalog.ts"
+      ],
+      "note": "Keep the range and list operands of Switch cases."
+    },
+    {
+      "from": "modules/workflows/values.ts",
+      "names": [
+        "compareNumberText"
+      ],
+      "to": [
+        "modules/workflows/values.ts"
+      ],
+      "note": "Normalize numeric comparisons without changing literal text and share filter construction."
+    },
+    {
+      "from": "modules/workflows/ui/config-form.tsx",
+      "names": [
+        "GroupEditor",
+        "CasesEditor"
+      ],
+      "to": [
+        "modules/workflows/ui/config-form.tsx"
+      ],
+      "note": "Expose both range bounds and each list operand in the workflow editor."
+    },
+    {
+      "from": "modules/tasks/task-line-edit.ts",
+      "names": [
+        "editTaskLine"
+      ],
+      "to": [
+        "modules/tasks/task-line-edit.ts"
+      ],
+      "note": "Compute edits in Unicode code points so emoji do not move the replacement boundary."
+    },
+    {
+      "from": "modules/tasks/task-reminder-parse.ts",
+      "names": [
+        "reminderLocalDate"
+      ],
+      "to": [
+        "modules/tasks/task-reminder-parse.ts"
+      ],
+      "note": "Use the due time or instant of a timed record and keep the all-day fallback."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks-data.ts",
+      "names": [
+        "useMyTasksData"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks-data.ts"
+      ],
+      "note": "Use the same local day and zone for requests and prefetch."
+    },
+    {
+      "from": "modules/tasks/my-tasks-filter.ts",
+      "names": [
+        "recordsFilter"
+      ],
+      "to": [
+        "modules/tasks/my-tasks-filter.ts"
+      ],
+      "note": "Send the device zone with the day used for filtering."
+    },
+    {
+      "from": "modules/tasks/doc-tasks.ts",
+      "names": [
+        "syncTasksForActor",
+        "moveRecurringReminders",
+        "changeDocTask"
+      ],
+      "to": [
+        "modules/tasks/doc-tasks.ts"
+      ],
+      "note": "Track recurring completions in the journal and follow unambiguous task renames in reminders."
+    },
+    {
+      "from": "modules/import-export/importers/notion-tree.ts",
+      "names": [
+        "matchRecordPages"
+      ],
+      "to": [
+        "modules/import-export/importers/notion-tree.ts"
+      ],
+      "note": "Resolve duplicate titles by distinguishing properties when the Notion CSV and its HTML view have different orders."
+    },
+    {
+      "from": "modules/import-export/zip-import.ts",
+      "names": [
+        "SUBPAGES",
+        "flowplanLayout",
+        "importEntries"
+      ],
+      "to": [
+        "modules/import-export/zip-import.ts"
+      ],
+      "note": "Recognize translated Markdown exports and match record bodies by their exported links, including unnamed and CSV-protected titles."
+    },
+    {
+      "from": "modules/home/home-widgets.ts",
+      "names": [
+        "scopeOf",
+        "homeData"
+      ],
+      "to": [
+        "modules/home/home-widgets.ts"
+      ],
+      "note": "Use the requested zone for task lists shared by Home widgets."
+    },
+    {
+      "from": "modules/tasks/task-badges.ts",
+      "names": [
+        "dueTasksAndRecords",
+        "taskBadges",
+        "myTaskLists"
+      ],
+      "to": [
+        "modules/tasks/task-badges.ts"
+      ],
+      "note": "Keep badge and Home task filters on the same local day as My tasks."
+    },
+    {
+      "from": "modules/api/my-tasks-batch.ts",
+      "names": [
+        "tasksBatchInput"
+      ],
+      "to": [
+        "modules/api/my-tasks-batch.ts"
+      ],
+      "note": "Accept the device time zone for batch and watch due-date changes, including timed ranges across UTC midnight."
     }
   ]
 }

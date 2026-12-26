@@ -75,6 +75,7 @@ export async function allCalendars(user: Identity, body: Parameters<typeof allCa
   const colors = await deviceCalendarColors(sources.map((s) => s.pageId));
   const calendars = new Map<string, AllCalendars["calendars"][number]>();
   const events = new Map<string, AllCalendarsEvent>();
+  const implicitEnds = new Set<string>();
   for (const source of sources) {
     const color = colors.get(source.pageId);
     calendars.set(source.pageId, { id: source.pageId, name: source.database, ...(color && { color }) });
@@ -86,12 +87,17 @@ export async function allCalendars(user: Identity, body: Parameters<typeof allCa
     const entries = await sourceEvents(user, { pageId: source.pageId, viewId: source.viewId }, days, zone, undefined, undefined, ALL_CALENDARS_PER_SOURCE + 1);
     if (entries.length > ALL_CALENDARS_PER_SOURCE) capped = true;
     for (const e of entries.slice(0, ALL_CALENDARS_PER_SOURCE)) {
-      const id = `${e.rowId}:${e.start}:${e.end}`;
-      if (events.has(id)) continue;
+      const id = `${e.rowId}:${e.start}`;
+      const existing = events.get(id);
+      if (existing) {
+        if (!e.implicitEnd && implicitEnds.delete(id)) existing.end = e.end;
+        continue;
+      }
       if (events.size >= ALL_CALENDARS_EVENTS) {
         capped = true;
         break;
       }
+      if (e.implicitEnd) implicitEnds.add(id);
       events.set(id, { id, title: e.title, start: e.start, end: e.end, timed: e.timed, pageId: e.pageId, rowId: e.rowId });
     }
   }

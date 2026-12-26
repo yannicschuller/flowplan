@@ -84,6 +84,19 @@ test("a month: every calendar's entries in its range, each once, nothing outside
   for (const e of march.events) assert.ok(calendarRange(row({ title: e.title, start: e.start, end: e.end }), fields, view, "Europe/Berlin"), e.title);
 });
 
+test("All calendars keeps the entered end when two views show the same occurrence", async () => {
+  const space = (await bootstrap(anna, second)).spaces[0].id;
+  for (const endsFirst of [true, false]) {
+    const pageId = await calendar(second, space, "Shift");
+    const start = { id: "start", name: "Start", type: "calendar", filters: [], sorts: [], dateField: "when" };
+    const range = { ...start, id: "range", endDateField: "until" };
+    await command(anna, { action: "database.update", pageId, version: (await database(pageId)).version, fields: FIELDS, views: endsFirst ? [range, start] : [start, range] });
+    const shift = await add(pageId, "Shift", "2031-03-12T09:00:00Z", "2031-03-12T09:30:00Z");
+    const { events } = await allCalendars(anna, { ...MARCH, workspaceId: second });
+    assert.deepEqual(events.filter((e) => e.rowId === shift.id).map((e) => e.end), ["2031-03-12T09:30:00.000Z"]);
+  }
+});
+
 test("the range: the days of the calendar's grid, at most six weeks", async () => {
   const grid = calendarDays("2031-03-12", "month", "Europe/Berlin", "monday");
   assert.deepEqual([grid[0].date, grid[grid.length - 1].date], [MARCH.from, MARCH.to]);

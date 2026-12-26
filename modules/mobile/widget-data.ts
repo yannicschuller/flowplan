@@ -133,6 +133,7 @@ export type WidgetEvent = {
   start: string;
   end: string;
   timed: boolean;
+  implicitEnd: boolean;
   startMs: number | null;
   endMs: number | null;
   pageId: string;
@@ -191,6 +192,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
           start: range.timed ? new Date(startMs!).toISOString() : o.from,
           end: range.timed ? new Date(endMs!).toISOString() : shift(o.from, Temporal.PlainDate.from(startDay).until(endDay, { largestUnit: "days" }).days),
           timed: range.timed,
+          implicitEnd: range.implicitEnd,
           startMs,
           endMs,
           pageId: access.page.id,

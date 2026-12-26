@@ -142,18 +142,6 @@ export function columnSummary(
       }
       value = numeric;
     }
-    // Unchecked boxes count as empty, like in filters.
-    if (
-      field.type === "checkbox" &&
-      [
-        "count_empty",
-        "count_not_empty",
-        "percent_empty",
-        "percent_not_empty",
-      ].includes(choice) &&
-      value !== true
-    )
-      value = null;
     if (checkboxAggregates.has(choice)) {
       if (emptyRollupValue(value)) value = false;
       else if (value !== true && value !== false) {
@@ -175,7 +163,7 @@ export function columnSummary(
     }
     values.push(value);
   }
-  let value = aggregateRollup(values, choice);
+  let value = aggregateRollup(values, choice, field.type);
   if (
     (choice === "average" || choice === "median") &&
     isCellNumber(value) &&

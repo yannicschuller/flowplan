@@ -3,6 +3,7 @@
 // open again, with the rule's date property moved to the next occurrence
 // and the other dates moved by as many days. The rule moves on to the
 // successor, so marking the old record done again creates nothing.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { isCellText } from "./empty-value";
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
@@ -61,7 +62,7 @@ export async function setRowRepeat(user: Identity, input: Parameters<typeof repe
 
 // The reminders of a record's dates (modules/databases/date-reminders.ts) moved to its
 // successor: armed from now, for the successor's dates.
-async function moveDateReminders(pageId: string, fromRowId: string, toRowId: string, cells: Cells) {
+export async function moveDateReminders(pageId: string, fromRowId: string, toRowId: string, cells: Cells) {
   const t = dateRemindersTable;
   const reminders = await orm.select({ user_id: t.user_id, field_id: t.field_id }).from(t).where(and(eq(t.row_id, fromRowId), eq(t.page_id, pageId)));
   for (const r of reminders) {
@@ -71,6 +72,15 @@ async function moveDateReminders(pageId: string, fromRowId: string, toRowId: str
       .set({ row_id: toRowId, observed_value: validDateValue(value) ? value : null, armed_at: Date.now(), fired_value: null })
       .where(and(eq(t.user_id, r.user_id), eq(t.row_id, fromRowId), eq(t.field_id, r.field_id)));
   }
+}
+
+// Capture just this completion, not records created by its rules or other requests.
+type Completion = { rowId: string; next?: { id: string; days: number } };
+const completion = new AsyncLocalStorage<Completion>();
+export async function trackCompletion<Result>(rowId: string, update: () => Promise<Result>) {
+  const change: Completion = { rowId };
+  await completion.run(change, update);
+  return change.next;
 }
 
 // After a change: when a repeating record became done, creates its successor
@@ -137,5 +147,7 @@ export async function spawnNextRecord(
   const [doc] = await orm.select({ html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, rowId)).limit(1);
   const html = doc?.html;
   if (html) await replaceRowDocument(rid, html, author);
+  const change = completion.getStore();
+  if (change?.rowId === rowId) change.next = { id: rid, days };
   return rid;
 }

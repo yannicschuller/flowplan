@@ -23,6 +23,8 @@ import { doneRule, dueDates, isDone, recordDueField, shownDue } from "@/modules/
 import { ticketId } from "@/modules/database-model/ticket-ids";
 import { priorityField, priorityRank } from "@/modules/database-model/task-order";
 import { DUE_RANGES, inDueRange, ISO_DAY } from "@/modules/shared/due-range";
+import { targetOfValue } from "@/modules/shared/postpone-options";
+import { parseZone } from "@/modules/shared/person-day";
 import { chosenProperties, rawValues, resolveValues, shownProperties, tagColors, type RawValues, type TaskPropertiesOfDatabase, type TaskPropertyValue } from "./my-task-properties";
 import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import { parseRepeat } from "@/modules/shared/recurrence";
@@ -56,6 +58,8 @@ export const crossFilterSchema = z.object({
   today: z.string().regex(ISO_DAY).optional(),
 });
 export type CrossFilter = z.infer<typeof crossFilterSchema>;
+// The device zone applies to the request only, never to a saved view.
+const requestFilter = crossFilterSchema.extend({ zone: z.string().max(100).optional() });
 
 const MAX = 500;
 const isText = (value: Row["cells"][string]): value is string => z.util.getParsedType(value) === "string";
@@ -74,7 +78,8 @@ export const assignedTo = (people: Field[], cells: Row["cells"], userId: string)
 // chosen there (`properties` of the answer).
 export async function crossRecords(user: Identity, workspaceId: string, input: Parameters<typeof crossFilterSchema.parse>[0], max = MAX, options: { properties?: boolean; listDatabases?: boolean } = {}) {
   await requireMember(user, workspaceId);
-  const filter = crossFilterSchema.parse(input ?? {});
+  const filter = requestFilter.parse(input ?? {});
+  const zone = parseZone(filter.zone);
   const today = filter.today ?? new Date().toISOString().slice(0, 10);
   // "Mine" (My tasks, the sidebar's badge, #976): cells hold user ids, so
   // only records whose cells name the person can match – the LIKE only
@@ -268,7 +273,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
       const otherValue = other && shown(other) && !unwritable.has(other.id) ? r.cells[other.id] : null;
       const dueCell = dueOf && r.cells[dueOf.id];
       const dueValue = isText(dueCell) && dueCell ? dueCell : null;
-      const date = dueValue ? dueValue.slice(0, 10) : null;
+      const date = dueValue ? (zone && targetOfValue(dueValue, zone)?.day) ?? dueValue.slice(0, 10) : null;
       if (!inDueRange(date, done, filter.due, today)) continue;
       const title = titleField ? cellText(r.cells[titleField.id]) : "";
       const key = idField ? ticketId(idField, r.number) : "";

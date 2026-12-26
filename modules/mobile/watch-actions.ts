@@ -172,7 +172,7 @@ async function taskPostpone(ctx: Ctx, b: z.infer<(typeof watchActionSchemas)["ta
     return { due };
   }
   // A record: its due date property, as "Fälligkeit …" in My tasks does it.
-  const result = batchedTasks.parse(await command(writer, { action: "tasks.batch", items: [{ kind: "record", pageId: ref.pageId, rowId: ref.rowId, due }], op: { kind: "due", due } }));
+  const result = batchedTasks.parse(await command(writer, { action: "tasks.batch", items: [{ kind: "record", pageId: ref.pageId, rowId: ref.rowId }], op: { kind: "due", due, zone: ctx.zone } }));
   if (!result.done) throw new HttpError(409, result.reason || ct("Diese Aufgabe lässt sich nicht verschieben.", "This task cannot be postponed."));
   return { due };
 }

@@ -10,7 +10,7 @@ import { api, reportError } from "@/modules/ui/ui/ui";
 import type { TaskStatus } from "@/modules/document-model/task-status";
 import { localToday } from "@/modules/document-model/task-due";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
-import { myTasksUrl, recordsFilter, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
+import { myTasksUrl, recordDay, recordsFilter, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
 import { prefetchedOr } from "@/modules/ui/tab-prefetch";
 import type { TaskTarget } from "@/modules/tasks/my-task-target";
 import type { TaskPropertiesOfDatabase } from "@/modules/tasks/my-task-properties";
@@ -174,7 +174,7 @@ export function useMyTasksData({
     try {
       // The same address as myRecordsUrl builds (recordsFilter puts the day
       // last), so the sidebar's request asked for ahead is found.
-      const filter = { ...recordFilter, today: today() };
+      const filter = { ...recordFilter, ...recordDay(today()) };
       const url = `/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`;
       const ask = () => api<RecordsResult>(url, undefined, {}, signal);
       const first = !recordsAsked.current;

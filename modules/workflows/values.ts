@@ -5,8 +5,11 @@
 import { z } from "zod";
 import { isConfigText } from "./node-schema";
 import { CATALOG_LOCALES, textLanguage } from "@/modules/i18n/i18n";
-import type { Field, Row } from "@/modules/shared/types";
-import { isEmpty, valueText } from "./placeholders";
+import type { Field, Filter, Row } from "@/modules/shared/types";
+import { isEmpty, renderCompare, valueText, type RenderScope } from "./placeholders";
+import type { WorkflowCondition } from "./catalog";
+import { isZonedDateCondition, multiValueOperators } from "@/modules/database-model/database-filters";
+import { isCellNumber } from "@/modules/database-model/empty-value";
 import { dateOnly } from "@/modules/shared/date-values";
 import { personCell } from "@/modules/database-model/person-values";
 
@@ -56,10 +59,32 @@ export function toNumber(value: Row["cells"][string]): number | null {
 // The compare value of a number condition (greater, less, between) with the
 // separators toNumber() accepts, as the filters read numbers ("1000,5" → "1000.5").
 const NUMBER_OPS = new Set(["gt", "gte", "lt", "lte", "between"]);
-export function compareNumberText(op: string, text: string): string {
-  if (!NUMBER_OPS.has(op)) return text;
+export function compareNumberText(op: string, text: string, numeric = false): string {
+  if (!NUMBER_OPS.has(op) && !(numeric && (op === "eq" || op === "neq"))) return text;
   const n = toNumber(text);
   return n === null ? text : String(n);
+}
+
+export function conditionFilter(c: WorkflowCondition, scope: RenderScope, field: Field, cell: Row["cells"][string], zone = scope.timeZone): Filter {
+  const timeZone = c.timeZone || zone;
+  const filter: Filter = { field: field.id, op: c.op, value: "", timeZone, days: c.days };
+  if (multiValueOperators.has(c.op)) {
+    const values = c.values?.length ? c.values : c.value ? [c.value] : [];
+    filter.values = values.map((v) => renderCompare(v, scope));
+    return filter;
+  }
+  const numeric = field.type === "number" || isCellNumber(cell);
+  const date = isZonedDateCondition(c, field);
+  const operand = (v: string) => {
+    const text = renderCompare(v, scope);
+    return date ? dateOnly(text, timeZone) : compareNumberText(c.op, text, numeric);
+  };
+  filter.value = operand(c.value);
+  if (c.op === "between" && filter.value.trim() && c.to) {
+    const to = operand(c.to);
+    if (to.trim()) filter.to = to;
+  }
+  return filter;
 }
 const list = (value: Row["cells"][string]): Row["cells"][string][] =>
   Array.isArray(value) ? value : isEmpty(value) ? [] : isConfigText(value) ? value.split(",").map((s) => s.trim()).filter(Boolean) : [value];

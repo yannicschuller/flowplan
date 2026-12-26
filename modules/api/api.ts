@@ -718,7 +718,7 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     // of them overdue (`overdueTasks`), counted on `taskDay` – the person's
     // day (#1112, modules/shared/person-day.ts) – and new (#208).
     taskDay: personDay,
-    ...(await taskBadges(user, workspace.id, personDay).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
+    ...(await taskBadges(user, workspace.id, personDay, zone).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
     notificationPrefs: await notificationPrefs(user),
     ...(user.isAdmin && { incidentThreshold: await incidentThreshold(user.id) }),
     weeklyDigest: await weeklyDigestPrefs(user),

@@ -5,6 +5,13 @@
 import { ct } from "@/modules/platform/content-locale";
 import type { Field } from "@/modules/shared/types";
 
+export const needsApostrophe = (value: string) => {
+  if (/^[\t\r\n]/.test(value)) return true;
+  let start = 0;
+  while (value.charCodeAt(start) <= 32) start++;
+  return /[=+\-@]/.test(value.charAt(start));
+};
+
 export const NOTION_ID = /\s+([0-9a-f]{32})$/i;
 // The title in an entry's name; empty where the name holds none (Notion
 // leaves out what a file name cannot hold: "|||" becomes " <id>.md").

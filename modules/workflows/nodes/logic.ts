@@ -2,11 +2,11 @@
 import { z } from "zod";
 import { matches } from "@/modules/database-model/database-filters";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
-import type { Field, Filter, Row } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { conditionGroupSchema, durationMs, switchCaseSchema, type WorkflowCondition, type WorkflowConditionGroup } from "../catalog";
 import { conditionField } from "../legacy";
-import { isEmpty, renderCompare, renderText, renderValue, type RenderScope } from "../placeholders";
-import { compareNumberText, toNumber } from "../values";
+import { isEmpty, renderText, renderValue, type RenderScope } from "../placeholders";
+import { conditionFilter, toNumber } from "../values";
 import { databaseFields, isNumericCell, isWorkflowText, personValue, refId } from "./data";
 import { dryRun, FAR, StepError, type NodeImpl, type NodeRun } from "./types";
 import { and, eq, isNull } from "drizzle-orm";
@@ -52,17 +52,6 @@ export async function evaluateConditions(group: WorkflowConditionGroup, scope: R
   const fieldCache = new Map<string, Field[]>();
   const now = new Date();
   const test = async (c: WorkflowCondition): Promise<boolean> => {
-    const text = (v: string | undefined) => (v === undefined ? undefined : compareNumberText(c.op, renderCompare(v, scope)));
-    const filter: Filter & { kind: "condition" } = {
-      kind: "condition",
-      field: "x",
-      op: c.op,
-      value: text(c.value) ?? "",
-      ...(!!c.values && { values: c.values.map((v) => renderCompare(v, scope)) }),
-      ...(c.to !== undefined && { to: text(c.to) }),
-      ...(!!(c.timeZone || ["in_relative", "not_in_relative"].includes(c.op)) && { timeZone: c.timeZone || timeZone }),
-      ...(c.days !== undefined && { days: c.days }),
-    };
     const target = conditionField(c.left);
     const record = target ? scopeRecord(scope, target.node) : undefined;
     const database = record?.database;
@@ -75,7 +64,8 @@ export async function evaluateConditions(group: WorkflowConditionGroup, scope: R
       if (!field) return false;
       const fields = record?.fields;
       const cell = z.util.isObject(fields) ? fields[target.field] : undefined;
-      return matches({ x: cell }, filter, { ...field, id: "x" }, now, isFormattedText(field, dbFields));
+      const filter = conditionFilter(c, scope, field, cell, timeZone);
+      return matches({ [field.id]: cell }, filter, field, now, isFormattedText(field, dbFields));
     }
     let value = cellOf(renderValue(c.left, scope));
     let type = inferredType(value);
@@ -83,7 +73,8 @@ export async function evaluateConditions(group: WorkflowConditionGroup, scope: R
       value = toNumber(value);
       type = "number";
     }
-    return matches({ x: value }, filter, { id: "x", name: "x", type }, now);
+    const field = { id: "x", name: "x", type };
+    return matches({ x: value }, conditionFilter(c, scope, field, value, timeZone), field, now);
   };
   const evaluate = async (g: WorkflowConditionGroup): Promise<boolean> => {
     const results: boolean[] = [];
@@ -153,7 +144,7 @@ export const logicSwitch: NodeImpl = async (ctx) => {
   const left = template.parse(ctx.config.value);
   for (const item of cases) {
     const kase = switchCaseSchema.parse(item);
-    const group: WorkflowConditionGroup = { kind: "group", join: "and", rules: [{ kind: "condition", left, op: kase.op, value: kase.value }] };
+    const group: WorkflowConditionGroup = { kind: "group", join: "and", rules: [{ kind: "condition", left, ...kase }] };
     if (await evaluateConditions(group, ctx.scope, ctx.scope.timeZone)) return { port: `case:${kase.id}`, output: { case: kase.label || kase.value } };
   }
   return { port: "default", output: { case: null } };

@@ -33,6 +33,9 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { journalLocked } from "@/modules/page-locks/page-locks";
 import { notificationOn } from "@/modules/platform/notification-kinds";
 import { rememberTaskTarget, taskKey } from "@/modules/notifications/notification-targets";
+import { pageRemindersTable } from "@/modules/notifications/db-schema/page-reminders";
+import { asNote, shiftTaskReminders } from "@/modules/notifications/page-reminder-shift";
+import { isEncryptedPage } from "@/modules/workspaces/encrypted-space";
 import { asRecipient, mayHear } from "@/modules/document-model/comment-recipients";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
@@ -161,7 +164,7 @@ async function syncTasksForActor(user: Pick<Identity, "id" | "name">, page: Page
   const t = docTasksTable;
   const ofDocument = and(eq(t.page_id, page.id), eq(t.row_id, rowId || ""));
   const previous = await orm
-    .select({ idx: t.idx, text: t.text, assignee: t.assignee, checked: t.checked, status: t.status, assigned_at: t.assigned_at, block_id: t.block_id })
+    .select({ idx: t.idx, text: t.text, assignee: t.assignee, checked: t.checked, status: t.status, assigned_at: t.assigned_at, block_id: t.block_id, repeat: t.repeat })
     .from(t)
     .where(ofDocument);
   // When each task was given to its person (kept while it stays, #208).
@@ -171,7 +174,7 @@ async function syncTasksForActor(user: Pick<Identity, "id" | "name">, page: Page
   const wasDone = new Set(previous.filter((t) => Number(t.checked) && !t.status).map((t) => t.text));
   const previousOf = taskBefore(previous, tasks);
   await followDoneLog(page, rowId, previousOf, tasks, wasDone);
-  if (notify) await moveRecurringReminders(page.id, rowId, previous, tasks);
+  const repeated = notify ? await moveRecurringReminders(page.id, rowId, previous, tasks) : null;
   await orm.delete(t).where(ofDocument);
   const notified = new Set<string>();
   const logged = new Set<string>();
@@ -187,7 +190,9 @@ async function syncTasksForActor(user: Pick<Identity, "id" | "name">, page: Page
     // whose last letters came with the tick in one save (#249).
     const before = previousOf(task);
     const wasOpenTask = wasOpen.has(text) || (!!before && !(Number(before.checked) && !before.status));
-    if (notify && task.status === "done" && text && wasOpenTask && !wasDone.has(text) && !logged.has(text)) {
+    // A previous occurrence has the same text. Only a new completion
+    // advances the series, so later saves must not log it a second time.
+    if (notify && task.status === "done" && text && wasOpenTask && (!wasDone.has(text) || repeated?.has(text)) && !logged.has(text)) {
       logged.add(text);
       await orm.insert(taskDoneLogTable).values({ id: id(), page_id: page.id, row_id: rowId || "", text, user_id: user.id, workspace_id: page.workspace_id, at: now });
     }
@@ -251,7 +256,8 @@ async function syncTasksForActor(user: Pick<Identity, "id" | "name">, page: Page
 // that text as their note (modules/notifications/page-reminder-shift.ts) move on by as many days
 // as the due date did, so the next one reminds as the ticked one would
 // have – the ticked one is done and would not remind any more.
-async function moveRecurringReminders(pageId: string, rowId: string | null, previous: { idx: number; text: string; checked: number }[], tasks: DocTask[]) {
+async function moveRecurringReminders(pageId: string, rowId: string | null, previous: { idx: number; text: string; checked: number; repeat: string | null }[], tasks: DocTask[]) {
+  const repeated = new Set<string>();
   type Count = { open: number; closed: number };
   const counts = (list: { text: string; closed: boolean }[]) => {
     const map = new Map<string, Count>();
@@ -271,11 +277,14 @@ async function moveRecurringReminders(pageId: string, rowId: string | null, prev
   for (const [text, now] of after) {
     const was = before.get(text) || { open: 0, closed: 0 };
     if (!text || now.closed !== was.closed + 1 || now.open !== was.open || !now.open) continue;
+    if (previous.some((t) => t.text === text && !Number(t.checked) && t.repeat && tasks[t.idx]?.status === "done" && tasks[t.idx].text === text)
+      && current.some((t) => t.text === text && !t.closed && t.repeat)) repeated.add(text);
     const next = current.filter((t) => t.text === text && !t.closed && t.repeat && t.due).sort((a, b) => b.due!.localeCompare(a.due!))[0];
     const ticked = next && current.filter((t) => t.text === text && t.closed && t.due && t.due < next.due!).sort((a, b) => b.due!.localeCompare(a.due!))[0];
     if (!next || !ticked) continue;
-    await (await import("@/modules/notifications/page-reminder-shift")).shiftTaskReminders(pageId, rowId, text, day(next.due!) - day(ticked.due!));
+    await shiftTaskReminders(pageId, rowId, text, day(next.due!) - day(ticked.due!));
   }
+  return repeated;
 }
 
 type StoredTask = { idx: number; text: string; checked: number; status: string | null; block_id: string | null };
@@ -692,6 +701,17 @@ export async function changeDocTask(user: Identity, input: Parameters<typeof tas
     return next;
   }))!;
   await syncDocTasks(user, page, rowId, result.ydoc);
+  // The bell is linked by its note. Follow an explicit rename only for the
+  // editor's own reminder, and only when no other task shares either note.
+  if (change.newText && targetLine && change.newText !== targetLine && !(await isEncryptedPage(page))) {
+    const tasks = extractTasks(taskDocumentJson(result.ydoc));
+    const from = asNote(targetLine);
+    const note = asNote(tasks[change.index]?.text ?? "");
+    if (note && note !== from && !tasks.some((t) => t.index !== change.index && [from, note].includes(asNote(t.text)))) {
+      const r = pageRemindersTable;
+      await orm.update(r).set({ note }).where(and(eq(r.user_id, user.id), eq(r.page_id, page.id), rowId ? eq(r.row_id, rowId) : isNull(r.row_id), eq(r.note, from)));
+    }
+  }
   return result.publish;
 }
 

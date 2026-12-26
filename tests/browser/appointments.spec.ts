@@ -148,6 +148,12 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await picture(guest, "3-times");
     await times.getByRole("button").last().click();
     await guest.getByLabel("Dein Name").fill("Eva Gast");
+    await guest.goBack();
+    await expect(times.getByRole("button").last()).toBeVisible();
+    await times.getByRole("button").last().click();
+    await expect(guest.getByLabel("Dein Name")).toHaveValue("Eva Gast");
+    await guest.getByRole("button", { name: "Andere Zeit wählen" }).click();
+    await times.getByRole("button").last().click();
     const email = `eva-${randomBytes(4).toString("hex")}@example.test`;
     await guest.getByLabel("Deine E-Mail-Adresse").fill(email);
     await guest.getByLabel("Worum geht es?").fill("Ein Boot");

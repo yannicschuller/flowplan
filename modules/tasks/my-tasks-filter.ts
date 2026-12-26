@@ -4,6 +4,7 @@
 // records My tasks shows with "Fällig: Heute", and the two cannot drift.
 // No dependencies on the server: it runs in the browser as well.
 import { inDueRange, type DueRange } from "@/modules/shared/due-range";
+import { deviceZone } from "@/modules/shared/person-day";
 
 export type TaskSource = "all" | "documents" | "databases";
 // "mine": what the server gives me as mine – for documents every task it
@@ -27,17 +28,24 @@ export const wantsRecords = (f: Pick<MyTasksFilters, "source" | "person">) => f.
 export const docTaskShown = (task: { due: string | null; checked: boolean; own?: boolean }, f: MyTasksFilters, today: string) =>
   f.source !== "databases" && (f.person !== "own" || !!task.own) && inDueRange(task.due, task.checked, f.range, today);
 
+// The device's day and zone travel together so instants near midnight group
+// on the same day as in the date picker. Saved views have neither.
+export const recordDay = (today: string, zone = globalThis.window && today ? deviceZone() : null) => ({
+  today,
+  ...(zone && { zone }),
+});
+
 // The records' side is filtered by the server (modules/tasks/cross-records.ts): its
 // filter for these choices. `tasks`: only databases whose records can be
 // done (a status or checkbox).
-export const recordsFilter = (f: Pick<MyTasksFilters, "person" | "range" | "done">, today: string, extra: { databases?: string[]; query?: string } = {}) => ({
+export const recordsFilter = (f: Pick<MyTasksFilters, "person" | "range" | "done">, today: string, extra: { databases?: string[]; query?: string; zone?: string | null } = {}) => ({
   mine: f.person === "mine",
   open: !f.done,
   due: f.range,
   databases: extra.databases ?? [],
   query: extra.query ?? "",
   tasks: true,
-  today,
+  ...recordDay(today, extra.zone),
 });
 
 // The requests of My tasks' list for one workspace (modules/tasks/ui/my-tasks.tsx)

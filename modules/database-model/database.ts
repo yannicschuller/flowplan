@@ -142,7 +142,7 @@ export function computedCellsDetailed(
           value =
             field.aggregate === "count" || !field.aggregate
               ? linked.length
-              : error || aggregateRollup(values, field.aggregate);
+              : error || aggregateRollup(values, field.aggregate, target?.type);
         }
       }
     }

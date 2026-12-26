@@ -2523,7 +2523,7 @@
     },
     "tests/all-calendars.test.ts": {
       "upstream": "777293b9e838b78366b621e73bd39f88a43bfb8f",
-      "fork": "a79dce0772d297cd545a661720d8b6c57775837e"
+      "fork": "d0ee3bd776c000de0a975bbf20cf5ae0b46a44fe"
     },
     "tests/all-workspace-tasks.test.ts": {
       "upstream": "4c879c12303115f004d2fec5fac70ac4f99c4e93",
@@ -2843,7 +2843,7 @@
     },
     "tests/browser/all-calendars.spec.ts": {
       "upstream": "58f8258ce837650842d5348280b6751218f1bef4",
-      "fork": "1dbcfc58dad2bc226a4a8221cb45c9e908152fce"
+      "fork": "57670704fcd5cd7d1ad15abd2b20ac1d4c094558"
     },
     "tests/browser/android-ime-chip.spec.ts": {
       "upstream": "1e00a8db7f0535c3b935abfcc2a49bf54e975342",
@@ -2867,7 +2867,7 @@
     },
     "tests/browser/appointments.spec.ts": {
       "upstream": "7e08a6d37c9bb079bfe7c4545fba12fda73f9701",
-      "fork": "08a637823cb2d5a89dceacd1b239a9b65d152aac"
+      "fork": "cd149c3a04cec00a765cf3b7e452f26801e10510"
     },
     "tests/browser/ask-ai-plan.spec.ts": {
       "upstream": "3e2b121fd4a29872c490b3022ce10df1d1784c13",
@@ -6435,7 +6435,7 @@
     },
     "tests/database-relations.test.ts": {
       "upstream": "18b55eac47a24f8a55c59182dcdb093f2a2604c1",
-      "fork": "24abced8ed004b59a980da2fb49f494ab6a0ff38"
+      "fork": "286bc61794d9d71699aa243098f9089edd194660"
     },
     "tests/database-search-cache.test.ts": {
       "upstream": "85311778277943924a94b0c4fc3584a80beb5dd3",
@@ -8155,7 +8155,7 @@
     },
     "tests/my-tasks-batch.test.ts": {
       "upstream": "2501fdeed58df39bde5b141065b3bfa82926630d",
-      "fork": "6afa61dfe369894aab5ad025b717aef597407489"
+      "fork": "6fd9d7acf36a7b17e04a90ba8e55dd005bfa8980"
     },
     "tests/my-tasks-fold-edit.test.ts": {
       "upstream": "ea090e9874c750a8bcfdc5e5a94c274054e60286",
