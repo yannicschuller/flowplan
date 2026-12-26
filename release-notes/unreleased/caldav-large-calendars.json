@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Kalender-Synchronisation (CalDAV): Große Kalender gleichen deutlich schneller ab. Einen Termin zu öffnen oder zu speichern liest nicht mehr die ganze Datenbank, außer der Termintext zeigt eine Verknüpfung, ein Rollup oder eine Formel",
+  "en": "Calendar sync (CalDAV): large calendars sync much faster. Opening or saving one event no longer reads the whole database, unless the event text shows a relation, rollup or formula"
+}
