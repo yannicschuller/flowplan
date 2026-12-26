@@ -40,6 +40,8 @@ Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd
 
 > [!DESKTOP]
 > In der Desktop-App wechselt <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> bzw. <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>P</kbd> zum nächsten [Profil](/desktop-app#mehrere-instanzen-profile), sobald mehr als eines gespeichert ist.
+>
+> Auf dem Mac öffnet <kbd>⌘</kbd> <kbd>,</kbd> ab Desktop-App 1.6.2 die Einstellungen der App, auch beim Schreiben. **Tiefgestellt** erreichst du dort über das Textmenü.
 
 ### Gehe zu: Tastenfolgen {since=0.14.0}
 

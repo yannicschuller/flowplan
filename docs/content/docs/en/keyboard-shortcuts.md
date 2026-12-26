@@ -40,6 +40,8 @@ Every shortcut in this table except <kbd>Esc</kbd> and <kbd>⌘</kbd> <kbd>Z</kb
 
 > [!DESKTOP]
 > In the desktop app, <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> switches to the next [profile](/desktop-app#several-instances-profiles) once more than one is saved.
+>
+> On a Mac, <kbd>⌘</kbd> <kbd>,</kbd> opens the app's settings from desktop app 1.6.2, also while you are writing. **Subscript** is in the text menu there.
 
 ### Go to: key sequences {since=0.14.0}
 
