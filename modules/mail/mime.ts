@@ -4,6 +4,7 @@
 // postal-mime into a typed result, and grouping messages into threads.
 
 import PostalMime, { decodeWords } from "postal-mime";
+import { escapeHtml } from "./plain-text";
 import { utf8 } from "./transport";
 
 export interface MailAddress {
@@ -449,15 +450,6 @@ export function quoteText(text: string, attribution: string): string {
     .join("\n");
   return `\n\n${attribution}\n${quoted}\n`;
 }
-
-const HTML_ESCAPES = new Map([
-  ["&", "&amp;"],
-  ["<", "&lt;"],
-  [">", "&gt;"],
-  ['"', "&quot;"],
-  ["'", "&#39;"],
-]);
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => HTML_ESCAPES.get(c) ?? c);
 
 /** The original HTML (already sanitized by the caller) in a cite blockquote. */
 export function quoteHtml(sanitizedHtml: string, attribution: string): string {

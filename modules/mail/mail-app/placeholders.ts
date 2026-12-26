@@ -11,6 +11,7 @@
 // Pure, for tests/serial-mail.test.ts.
 import { toPlain } from "@/modules/shared/inline-markdown";
 import type { Row } from "@/modules/shared/types";
+import { isNumber, isText } from "../plain-text";
 
 export type PlaceholderField = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string; options?: string[] };
 export type PlaceholderContext = {
@@ -60,9 +61,6 @@ function dateText(value: string, locale: string, noTime?: boolean): string {
     return value;
   }
 }
-
-const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
-const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
 
 // One cell as the text a placeholder puts in.
 export function placeholderValue(field: PlaceholderField, value: Row["cells"][string], ctx: PlaceholderContext): string {

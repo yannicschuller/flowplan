@@ -40,6 +40,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { viewRowIds } from "@/modules/databases/view-rows";
 import { workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import { requireMailClient } from "./mail-client-config";
+import { isNumber, isText, withoutTags } from "./plain-text";
 import { ticketId } from "@/modules/database-model/ticket-ids";
 import type { Field, Identity, Row } from "@/modules/shared/types";
 
@@ -102,8 +103,6 @@ async function requireSerial(user: Identity | null | undefined) {
   return user!;
 }
 
-const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
-const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
 function firstAddress(value: Row["cells"][string]): string {
   for (const item of Array.isArray(value) ? value : [value]) {
     if (!isText(item)) continue;
@@ -113,17 +112,6 @@ function firstAddress(value: Row["cells"][string]): string {
     }
   }
   return "";
-}
-// The text outside of tags, without any "<" or ">" (one pass).
-function withoutTags(value: string) {
-  let out = "",
-    inTag = false;
-  for (const ch of value) {
-    if (ch === "<") inTag = true;
-    else if (ch === ">") inTag = false;
-    else if (!inTag) out += ch;
-  }
-  return out;
 }
 const titleText = (value: Row["cells"][string]) =>
   withoutTags(isText(value) ? value : isNumber(value) ? String(value) : "")

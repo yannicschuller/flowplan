@@ -6,6 +6,7 @@
 import type { Row } from "@/modules/shared/types";
 import type { MailAccount, MailSnippet } from "./accounts";
 import type { Address } from "./addresses";
+import { cellText, escapeHtml } from "../plain-text";
 
 type SignatureAccount = Pick<MailAccount, "signature" | "signatureHtml" | "signaturePlacement">;
 
@@ -26,15 +27,6 @@ export function composeBody(kind: "new" | "reply" | "forward", account: Signatur
   if (account?.signaturePlacement === "below") return `${start}\n\n${quoted}\n${sig ? `\n${sig}\n` : ""}`;
   return `${start}\n\n${sig ? `${sig}\n\n` : ""}${quoted}\n`;
 }
-
-const HTML_ENTITIES = new Map([
-  ["&", "&amp;"],
-  ["<", "&lt;"],
-  [">", "&gt;"],
-  ['"', "&quot;"],
-  ["'", "&#39;"],
-]);
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => HTML_ENTITIES.get(c) ?? c);
 
 // Plain text as simple HTML: lines kept, ">" quotes as blockquotes.
 export function textToHtml(text: string): string {
@@ -114,27 +106,6 @@ type ContactField = { id: string; name: string; type: string };
 type ContactRow = { cells: Row["cells"] };
 const EMAIL = /^[^\s@<>()",;]{1,64}@[^\s@<>()",;.]+(\.[^\s@<>()",;.]+)+$/;
 
-// The text outside of tags, without any "<" or ">" (one pass).
-function withoutTags(value: string) {
-  let out = "",
-    inTag = false;
-  for (const ch of value) {
-    if (ch === "<") inTag = true;
-    else if (ch === ">") inTag = false;
-    else if (!inTag) out += ch;
-  }
-  return out;
-}
-const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
-const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
-const plain = (value: Row["cells"][string]): string => {
-  // Rich text keeps its tags; a name is plain text (shown as React text),
-  // so any "<" or ">" left after removing the tags goes too.
-  if (isText(value)) return withoutTags(value).trim();
-  if (isNumber(value)) return String(value);
-  return "";
-};
-
 // The records of a database as addresses: the title (the first property)
 // as the name, every e-mail property's value as an address – without one,
 // text properties whose value is an address. At most `max`.
@@ -145,12 +116,12 @@ export function contactsFromRecords(fields: ContactField[], rows: ContactRow[], 
   const out: Address[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
-    const name = title ? plain(row.cells[title.id]).split("\n")[0].slice(0, 200) : "";
+    const name = title ? cellText(row.cells[title.id]).split("\n")[0].slice(0, 200) : "";
     for (const field of mailFields) {
       const cell = row.cells[field.id];
       const values = Array.isArray(cell) ? cell : [cell];
       for (const value of values) {
-        const address = plain(value).toLowerCase();
+        const address = cellText(value).toLowerCase();
         if (!EMAIL.test(address) || seen.has(address)) continue;
         seen.add(address);
         out.push({ name: name === address ? "" : name, address });

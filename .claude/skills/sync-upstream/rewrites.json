@@ -92176,8 +92176,7 @@
         "attachmentPart",
         "parseMessage",
         "replyThreading",
-        "replyRecipients",
-        "escapeHtml"
+        "replyRecipients"
       ],
       "to": [
         "modules/mail/mime.ts"
@@ -93783,15 +93782,10 @@
     {
       "from": "modules/mail/mail-app/compose.ts",
       "names": [
-        "HTML_ENTITIES",
-        "escapeHtml",
         "textToHtml",
         "InsertedText",
         "insertText",
         "ContactRow",
-        "isText",
-        "isNumber",
-        "plain",
         "contactsFromRecords",
         "isElement",
         "htmlToText"
@@ -93805,9 +93799,7 @@
       "from": "modules/mail/mail-app/invite-contacts.ts",
       "names": [
         "ContactRow",
-        "isText",
-        "isNumber",
-        "plain"
+        "matchPeople"
       ],
       "to": [
         "modules/mail/mail-app/invite-contacts.ts"
@@ -93847,8 +93839,6 @@
     {
       "from": "modules/mail/mail-app/placeholders.ts",
       "names": [
-        "isText",
-        "isNumber",
         "placeholderValue",
         "recordValues"
       ],
@@ -93933,8 +93923,6 @@
         "SerialRecipient",
         "command",
         "serialMailInput",
-        "isText",
-        "isNumber",
         "firstAddress",
         "titleText",
         "StoredRow",
@@ -105936,6 +105924,82 @@
         "modules/app-shell/ui/dialogs/workspace-dialogs.tsx"
       ],
       "note": "The editor kit imports no feature: the shell hands MarketplaceReceiver the Flowlet part of the import dialog (FlowletImport) as a prop."
+    },
+    {
+      "from": "modules/mail/mail-app/compose.ts",
+      "names": [
+        "HTML_ENTITIES",
+        "escapeHtml",
+        "withoutTags",
+        "isText",
+        "isNumber",
+        "plain"
+      ],
+      "to": [
+        "modules/mail/plain-text.ts"
+      ],
+      "note": "One owner for the text of record cells and the HTML escapes that the compose window, the serial mails and the invitation's contacts each spelt out (plain is cellText there)."
+    },
+    {
+      "from": "modules/mail/mail-app/invite-contacts.ts",
+      "names": [
+        "withoutTags",
+        "isText",
+        "isNumber",
+        "plain"
+      ],
+      "to": [
+        "modules/mail/plain-text.ts"
+      ],
+      "note": "One owner for the text of record cells and the HTML escapes that the compose window, the serial mails and the invitation's contacts each spelt out (plain is cellText there)."
+    },
+    {
+      "from": "modules/mail/mail-app/placeholders.ts",
+      "names": [
+        "isText",
+        "isNumber"
+      ],
+      "to": [
+        "modules/mail/plain-text.ts"
+      ],
+      "note": "One owner for the text of record cells and the HTML escapes that the compose window, the serial mails and the invitation's contacts each spelt out (plain is cellText there)."
+    },
+    {
+      "from": "modules/mail/serial-mail.ts",
+      "names": [
+        "withoutTags",
+        "isText",
+        "isNumber"
+      ],
+      "to": [
+        "modules/mail/plain-text.ts"
+      ],
+      "note": "One owner for the text of record cells and the HTML escapes that the compose window, the serial mails and the invitation's contacts each spelt out (plain is cellText there)."
+    },
+    {
+      "from": "modules/mail/mime.ts",
+      "names": [
+        "HTML_ESCAPES",
+        "escapeHtml"
+      ],
+      "to": [
+        "modules/mail/plain-text.ts"
+      ],
+      "note": "One owner for the text of record cells and the HTML escapes that the compose window, the serial mails and the invitation's contacts each spelt out (plain is cellText there)."
+    },
+    {
+      "from": "modules/nextcloud/nextcloud.ts",
+      "names": [
+        "MINUTES_10",
+        "notOnPage",
+        "inputSchema",
+        "load",
+        "tooMany"
+      ],
+      "to": [
+        "modules/nextcloud/nextcloud.ts"
+      ],
+      "note": "Exported for modules/publishing/share-nextcloud.ts; otherwise upstream's."
     }
   ]
 }

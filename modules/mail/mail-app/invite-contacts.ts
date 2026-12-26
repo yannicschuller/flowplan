@@ -10,6 +10,7 @@
 // for tests/mail-invite-contacts.test.ts.
 import type { Row } from "@/modules/shared/types";
 import type { Invite } from "./invite";
+import { cellText } from "../plain-text";
 
 type ContactField = { id: string; name: string; type: string; relationPage?: string; parent?: boolean };
 type ContactRow = { id: string; cells: Row["cells"] };
@@ -17,26 +18,6 @@ export type Person = { name: string; email: string };
 export type AttendeeMatch = { person: Person; contact: { id: string; title: string } | null };
 
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-
-// The text outside of tags, without any "<" or ">" (one pass).
-function withoutTags(value: string) {
-  let out = "",
-    inTag = false;
-  for (const ch of value) {
-    if (ch === "<") inTag = true;
-    else if (ch === ">") inTag = false;
-    else if (!inTag) out += ch;
-  }
-  return out;
-}
-// A cell's plain text (a text property may hold formatted text as HTML).
-const isText = (value: Row["cells"][string]): value is string => typeof value === "string";
-const isNumber = (value: Row["cells"][string]): value is number => typeof value === "number";
-const plain = (value: Row["cells"][string]): string => {
-  if (isText(value)) return withoutTags(value).trim();
-  if (isNumber(value)) return String(value);
-  return "";
-};
 
 // The organizer first, then the attendees, once per address, without the
 // person's own addresses (their mail accounts).
@@ -67,9 +48,9 @@ export function matchPeople(fields: ContactField[], rows: ContactRow[], people: 
     for (const field of addressFields(fields)) {
       const cell = row.cells[field.id];
       for (const value of Array.isArray(cell) ? cell : [cell]) {
-        const address = plain(value).toLowerCase();
+        const address = cellText(value).toLowerCase();
         if (!EMAIL.test(address) || byAddress.has(address)) continue;
-        byAddress.set(address, { id: row.id, title: (title ? plain(row.cells[title.id]).split("\n")[0] : "").slice(0, 200) || address });
+        byAddress.set(address, { id: row.id, title: (title ? cellText(row.cells[title.id]).split("\n")[0] : "").slice(0, 200) || address });
       }
     }
   }
