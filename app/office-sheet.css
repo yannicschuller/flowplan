@@ -416,6 +416,14 @@
   width: 14px;
   height: 14px;
 }
+/* In the list all samples are as wide, so the texts start in one column. */
+.sheet-rules .sheet-signs {
+  width: 44px;
+}
+.sheet-rules .sheet-signs svg {
+  flex: 0 1 14px;
+  min-width: 0;
+}
 .sheet-choices {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
