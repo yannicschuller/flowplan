@@ -398,14 +398,15 @@ test("somebody whose access ends while the list is read gets nothing of the conv
   assert.ok(deleted.includes(plain));
 });
 
-// Runs `change` once, right before the messages are counted.
+// Runs `change` once, right before the messages are counted, or before
+// another statement on them.
 const handle: typeof globalThis & { flowplanAsyncDb?: Db } = globalThis;
-async function beforeCount<T>(change: () => Promise<void>, read: () => Promise<T>): Promise<T> {
+async function beforeCount<T>(change: () => Promise<void>, read: () => Promise<T>, which = /\bcount\(/i): Promise<T> {
   const db = handle.flowplanAsyncDb!;
   const { all: rows, values } = db;
   let changed = false;
   const first = async (statement: string) => {
-    if (changed || !/\bcount\(/i.test(statement) || !statement.includes("chat_messages")) return;
+    if (changed || !which.test(statement) || !statement.includes("chat_messages")) return;
     changed = true;
     await change();
   };
@@ -445,8 +446,14 @@ test("what is unread is counted up to the message the conversation was read at",
   // One unread message: the line stays above that one.
   const again = await beforeCount(post, () => channelMessages(viewer, { channelId: room }));
   assert.equal(firstUnread(again.messages, again.channel.unread, viewer.id), again.messages.find((m) => m.seq === 7)!.id);
+  // A message between the check of the access and the reading of the messages:
+  // it follows with its own signal, and the line stays above the first of the two unread ones.
+  const early = await beforeCount(post, () => channelMessages(viewer, { channelId: room }), /m\.seq</);
+  assert.equal(early.messages.at(-1)!.seq, 8);
+  assert.equal(firstUnread(early.messages, early.channel.unread, viewer.id), early.messages.find((m) => m.seq === 7)!.id);
+  assert.deepEqual((await channelMessages(viewer, { channelId: room, after: 8 })).messages.map((m) => m.seq), [9]);
   // The next list has them all.
-  assert.equal((await listChannels(viewer, wid)).channels.find((c) => c.id === room)!.unread, 2);
+  assert.equal((await listChannels(viewer, wid)).channels.find((c) => c.id === room)!.unread, 3);
 });
 
 test("the widget shows nothing written after the person left the private channel", async () => {

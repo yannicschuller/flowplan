@@ -576,7 +576,10 @@ export async function channelMessages(user: Identity, input: { channelId: string
           await all<ChatMessageRow>(
             `SELECT m.* FROM chat_messages m WHERE m.channel_id=? AND m.seq<? AND (m.thread_id IS NULL OR m.also_channel=1) ORDER BY m.seq DESC LIMIT ?`,
             channel.id,
-            input.before ?? Number.MAX_SAFE_INTEGER,
+            // The newest page ends where the unread count does (unreadCounts), or
+            // the "New" line would stand above the wrong message; what came
+            // since follows with its own signal.
+            input.before ?? Number(channel.last_seq) + 1,
             limit + 1,
           )
         ).reverse();
