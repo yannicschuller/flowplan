@@ -105,7 +105,7 @@ test("switched-off flashcards and whiteboards leave new page, slash menu and sid
     // "Neue Seite": no whiteboard tile, no flashcard database.
     await page.goto("/");
     const dialog = await openNewPage(page, mobile);
-    await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: "Dokument", exact: true })).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Journal" })).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toHaveCount(0);
     await dialog.getByRole("radio", { name: "Datenbank" }).click();
@@ -183,7 +183,7 @@ test("the administration's default reaches new accounts, and can be applied to e
     expect(freshBoot.modules).toEqual(fromDefault);
     await freshPage.goto(`${origin}/`);
     const dialog = await openNewPage(freshPage, false);
-    await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: "Dokument", exact: true })).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
     // In Settings: the instance's default, the hint says so.

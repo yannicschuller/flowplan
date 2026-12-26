@@ -65,7 +65,7 @@ test("a list of search words with an American spelling has the British one too",
 // shows up; ordinary words that only look like one are listed.
 const BRITISH = /\b(?:\w+is(?:e|ed|es|er|ers|ing|ation|ations|ational)|\w+lys(?:e|ed|er|ing)|\w*our(?:s|ed|ing|ite|ites|able|al|ful|hood)?|\w*(?:t|b|litt?)res?|centred|centring|\w+[aeiou]ll(?:ed|ing|er|ers)|licences?|(?:def|off|pret)ences?|\w+ogues?|\w*wards|gr[e]y\w*|practis\w+|programmes?|enrol|enrols|fulfil|fulfils|\w*(?:judg|enrol|fulfil|instal)e?ments?|\w*ilful\w*|artefacts?|learnt|spelt|burnt|whilst|amongst|cheques?|maths|cosy|storeys?|ageing|autumn|(?:un)?tick(?:s|ed|ing)?|on holiday)\b/gi;
 const NOT_BRITISH = new Set(
-  `otherwise exercise exercises precise raise raised raises raising rise rises rising noise revise revised revising promise promises
+  `otherwise exercise exercises precise raise raised raises raising rise rises rising noise turquoise revise revised revising promise promises
    enterprise surprise surprised advise advised arise wise likewise expertise premise franchise supervise supervised compromise compromised
    four hour hours our ours your yours tour tours pour source course resource
    billed billing called calling caller controlled controlling controller filled filling installed installing installer reinstalling

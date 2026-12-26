@@ -84,8 +84,19 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
     type Props = M["default"] extends ComponentType<infer P> ? P : never;
     let loaded: ComponentType<Props> | null = null;
     let pending: Promise<void> | null = null;
+    // Files that were still failing when the connection came back take an
+    // attempt with them: online, it tries a few more times by itself.
+    const persistent = async () => {
+      for (let attempt = 1; ; attempt++)
+        try {
+          return await load();
+        } catch (error) {
+          if (attempt === 4 || !online()) throw error;
+          await wait(attempt * 700);
+        }
+    };
     const again = () =>
-      (pending ??= load()
+      (pending ??= persistent()
         .then((mod) => {
           loaded = mod.default as unknown as ComponentType<Props>;
         })

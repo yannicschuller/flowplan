@@ -59,7 +59,10 @@ test("the address: HTTPS, no credentials, an internal one only with OFFICE_ALLOW
 
 test("settings and environment: off by default, the environment wins, \"off\" keeps it off", async () => {
   assert.equal(await office.officeServer(), null);
+  assert.equal((await office.officeOffer())?.own, true, "Flowplan's own editors");
+  await saveInstanceSettings({ officeEditors: false });
   assert.equal(await office.officeOffer(), null);
+  await saveInstanceSettings({ officeEditors: true });
   await assert.rejects(saveInstanceSettings({ officeServerUrl: "https://10.1.2.3" }), refusedAs(office.OFFICE_TEXTS.internal));
   assert.equal((await instanceSettings()).officeServerUrl, "");
   await saveInstanceSettings({ officeServerUrl: "https://office.example.org/" });

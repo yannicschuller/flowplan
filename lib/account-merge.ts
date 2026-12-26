@@ -377,6 +377,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "collect_links.created_by": "move",
   // Open office editors (#1664): opened again as the account that stays.
   "office_tokens.user_id": "drop",
+  // Unsaved changes of an open office file (lib/office-live.ts).
+  "office_updates.user_id": "move",
+  "office_rooms.state_by": "move",
   // WebDAV (#1663): app passwords as API tokens; the rest lives for minutes.
   "webdav_passwords.user_id": "drop",
   "webdav_scratch.user_id": "drop",

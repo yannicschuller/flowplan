@@ -6720,7 +6720,7 @@
    "anchor": "praesentationen-und-textdokumente",
    "paragraphs": [
     "PowerPoint- und Impress-Präsentationen (.pptx, .odp) sowie Word- und OpenDocument-Texte (.docx, .odt) werden beim Hochladen zu einer Karte, die eine schreibgeschützte Inhaltsvorschau öffnet – in Dokumenten, den Medien, Dateien-Eigenschaften und veröffentlichten Seiten. Präsentationen zeigst du Folie für Folie: Titel, Text mit Aufzählungsebenen, Tabellen, Bilder und die Notizen (aufklappbar); weiter mit den Pfeilen, den Pfeiltasten oder Wischen, am Computer zusätzlich eine Folienliste. Textdokumente erscheinen als eine Seite mit Überschriften, Listen, Tabellen und Bildern. Es ist eine Vorschau des Inhalts, nicht das genaue Layout – das Original bekommst du mit Herunterladen. Bis 20 MB je Datei (FLOWPLAN_OFFICE_PREVIEW_MB, höchstens 100); alte .ppt- und .doc-Dateien lädst du herunter.",
-    "Mit einem eigenen Office-Server lassen sie sich auch direkt in Flowplan bearbeiten. {since=0.17.0}",
+    "Word-, Excel- und PowerPoint-Dateien lassen sich auch direkt in Flowplan bearbeiten. {since=0.17.0}",
     "Apple-Pages-Dokumente (.pages) bekommen dieselbe Karte und Vorschau wie ein Textdokument: Absätze, Überschriften (aus den Absatzstilen), Listen mit ihren Ebenen und Bilder im Text. Tabellen, Textfelder neben dem Fließtext, Kopf- und Fußzeilen und Fußnoten fehlen; ein Layoutdokument zeigt den Text seiner Textfelder. Lässt sich der Text nicht lesen, zeigt die Vorschau das Vorschaubild, das Pages mitspeichert. Pages-Dateien mit Passwort und solche aus iWork ’09 und älter lädst du herunter. Die Suche findet auch ihren Text. {since=0.12.5}"
    ]
   },
@@ -8262,7 +8262,7 @@
     "– Liste oder Kacheln: Der Umschalter rechts oben wechselt die Darstellung. Das Gerät merkt sie sich, ebenso die Sortierung nach Name, Datum, Größe, Art oder Person.",
     "– Filtern: nach einem Teil des Namens, nach der Art und – wenn mehrere Leute hochgeladen haben – nach der Person.",
     "– Öffnen: Ein Klick zeigt Bilder, PDFs, Tabellen, Office-Dateien und 3D-Modelle in der gewohnten Vorschau.",
-    "– Bearbeiten: Mit einem Office-Server lassen sich Office-Dateien direkt hier bearbeiten und neue anlegen.",
+    "– Bearbeiten: Office-Dateien bearbeitest du direkt hier und legst neue an.",
     "Die Suche findet die Dateien nach Namen, und Medien nennt zu jeder Datei ihren Ordner."
    ]
   },
@@ -14944,8 +14944,8 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Word-, Excel-, PowerPoint- und OpenDocument-Dateien bearbeitest du direkt in Flowplan, auch zu mehreren. Dafür betreibt die Administration einen eigenen Office-Server: Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office.",
-    "Ohne Office-Server ändert sich nichts: Die Dateien öffnen sich wie bisher in der Vorschau oder lassen sich herunterladen."
+    "Word-, Excel- und PowerPoint-Dateien bearbeitest du direkt in Flowplan, auch zu mehreren. Dafür hat Flowplan eigene Editoren für Textdokumente, Tabellen und Präsentationen. Es bleiben gewöhnliche .docx-, .xlsx- und .pptx-Dateien, die sich auch in anderen Programmen öffnen lassen.",
+    "Betreibt die Administration einen eigenen Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office), öffnet dieser die Dateien. Dann gehen auch OpenDocument und ältere Formate."
    ]
   },
   {
@@ -14954,13 +14954,12 @@
    "heading": "Eine Datei bearbeiten",
    "anchor": "eine-datei-bearbeiten",
    "paragraphs": [
-    "Bearbeiten öffnet die Datei in einem neuen Tab. Du findest es",
+    "Bearbeiten öffnet die Datei: Flowplans Editor erscheint neben der Seitenleiste, ein Office-Server in einem neuen Tab. Du findest es",
     "– in Ordnern im Menü der Datei (⋯, Rechtsklick oder lange drücken),",
     "– oben in der Vorschau,",
     "– unter der Karte einer Datei in einem Dokument,",
     "– neben einer Datei in einer Dateien-Eigenschaft.",
-    "Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts. Bist du fertig, schließ den Tab.",
-    "Welche Dateien sich bearbeiten und welche sich nur ansehen lassen, bestimmt der Office-Server. Flowplan bietet nur an, was er kann."
+    "Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts."
    ]
   },
   {
@@ -14969,7 +14968,8 @@
    "heading": "Neue Dateien",
    "anchor": "neue-dateien",
    "paragraphs": [
-    "Im Ordner legt Neue Office-Datei ein leeres Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie. Lässt der Browser den neuen Tab nicht zu, öffnet Bearbeiten in der Meldung die Datei."
+    "– Im Ordner legt Neue Office-Datei ein leeres Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie.",
+    "– Neue Seite → Office fragt nach Name und Bereich. Die Datei landet im Ordner Office dieses Bereichs; gibt es ihn noch nicht, entsteht er dabei."
    ]
   },
   {
@@ -14978,8 +14978,76 @@
    "heading": "Speichern und Versionen",
    "anchor": "speichern-und-versionen",
    "paragraphs": [
-    "Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird eine Version der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.",
-    "Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter Versionen …. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg."
+    "Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird eine Version der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Datei, wie sie vorher war, bleibt unter Versionen …. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.",
+    "Dateien, ihre Versionen und noch nicht in die Datei geschriebene Änderungen zählen zum Speicherplatz von Konto und Arbeitsbereich.",
+    "Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt, und bietet deine als Download an. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter Versionen …. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
+   "heading": "Flowplans eigene Editoren (Beta)",
+   "anchor": "flowplans-eigene-editoren-beta",
+   "paragraphs": [
+    "Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.",
+    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. Kopie herunterladen gibt dir den Stand von jetzt."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
+   "heading": "Textdokumente",
+   "anchor": "textdokumente",
+   "paragraphs": [
+    "Seiten wie auf Papier, mit Absatzformaten, Schriften, Listen, Tabellen, Bildern, Links, Kopf- und Fußzeilen. Im Dokument suchen ersetzt auch.",
+    "– Kommentare: Text auswählen und Auswahl kommentieren. Rechts stehen alle Kommentare mit Antworten.",
+    "– Änderungen verfolgen markiert, was du schreibst und löschst. Andere nehmen es unter Kommentare und Änderungen an oder lehnen es ab, auch später in Word.",
+    "– Rückgängig nimmt nur deine eigenen Änderungen zurück.",
+    "– Links auf Bildern und eine digitale Signatur gehen beim Speichern verloren."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
+   "heading": "Tabellen",
+   "anchor": "tabellen",
+   "paragraphs": [
+    "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht.",
+    "– Diagramme, Pivot-Tabellen, Kommentare, Auswahllisten, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.",
+    "– Bei sehr großen Tabellen (über 100.000 Zellen) dauert es einige Sekunden, das Löschen einer Zeile rückgängig zu machen."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
+   "heading": "Präsentationen",
+   "anchor": "praesentationen",
+   "paragraphs": [
+    "Folien mit Layouts, Texte, Formen, Bilder, Tabellen und Notizen für dich. Präsentieren zeigt die Folien auf dem ganzen Bildschirm.",
+    "– Diagramme siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.",
+    "– Animationen und Übergänge laufen hier nicht ab. Sie bleiben in der Datei.",
+    "– Ändern zwei Personen gleichzeitig dieselbe Tabelle, gilt die letzte Änderung."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
+   "heading": "Grenzen",
+   "anchor": "grenzen",
+   "paragraphs": [
+    "– Nur .docx, .xlsx und .pptx. OpenDocument, ältere Formate und Dateien mit Makros zeigt weiterhin die Vorschau.",
+    "– Höchstens 40 MB pro Datei.",
+    "– Fällt die Verbindung kurz aus, schreibst du weiter; die Änderungen gehen hinaus, sobald sie wieder da ist. Zum Öffnen brauchst du eine Verbindung.",
+    "– Offen in einem anderen Programm, etwa über das Netzlaufwerk, lässt sich die Datei hier so lange nur ansehen."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
+   "heading": "Ausschalten",
+   "anchor": "ausschalten",
+   "paragraphs": [
+    "Die Administration schaltet die Editoren unter Einstellungen → Instanz → Erweiterungen & Domains → Office-Dateien bearbeiten → Flowplans eigene Editoren (Beta) aus. Dann bleibt es bei der Vorschau. Mit einem Office-Server öffnet immer dieser die Dateien."
    ]
   },
   {
@@ -14988,13 +15056,12 @@
    "heading": "Was nicht geht",
    "anchor": "was-nicht-geht",
    "paragraphs": [
-    "– Verschlüsselte Bereiche: Der Server kann die Dateien nicht lesen, also auch der Office-Server nicht.",
+    "– Verschlüsselte Bereiche: Der Server kann die Dateien nicht lesen.",
     "– Geschützte Seiten und Journale mit PIN: Ihre Dateien öffnen sich nicht im Editor.",
     "– Freigabelinks und veröffentlichte Seiten: Besucher ohne Konto sehen nur die Vorschau.",
     "– Dateien aus dem Chat: Lege sie zuerst in einem Ordner ab.",
     "– Umbenennen und „Speichern unter“ im Editor: Beides machst du in Flowplan.",
-    "– Offline: Der Editor braucht eine Verbindung.",
-    "Meldest du dich in Flowplan ab, endet auch das Bearbeiten. Schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen."
+    "Nur mit einem Office-Server: Er bestimmt, welche Dateien sich bearbeiten und welche sich nur ansehen lassen, und er braucht immer eine Verbindung. Meldest du dich in Flowplan ab, endet auch das Bearbeiten; schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen."
    ]
   },
   {
@@ -28971,7 +29038,7 @@
    "anchor": "presentations-and-text-documents",
    "paragraphs": [
     "PowerPoint and Impress presentations (.pptx, .odp) as well as Word and OpenDocument texts (.docx, .odt) become a card when uploaded that opens a read-only content preview – in documents, Media, files properties and published pages. Presentations show slide by slide: title, text with bullet levels, tables, pictures and the speaker notes (folded); move on with the arrows, the arrow keys or a swipe, on a computer also with a slide list. Text documents appear as one page with headings, lists, tables and pictures. It is a preview of the content, not the exact layout – Download gives you the original. Up to 20 MB per file (FLOWPLAN_OFFICE_PREVIEW_MB, at most 100); old .ppt and .doc files are downloaded.",
-    "With an office server of your own you can also edit them right in Flowplan. {since=0.17.0}",
+    "You can also edit Word, Excel and PowerPoint files right in Flowplan. {since=0.17.0}",
     "Apple Pages documents (.pages) get the same card and preview as a text document: paragraphs, headings (from the paragraph styles), lists with their levels and pictures in the text. Tables, text boxes beside the body text, headers, footers and footnotes are missing; a page layout document shows the text of its text boxes. If the text cannot be read, the preview shows the thumbnail Pages saves with the file. Password-protected Pages files and ones from iWork ’09 and older are downloaded. Search finds their text too. {since=0.12.5}"
    ]
   },
@@ -30513,7 +30580,7 @@
     "– List or tiles: the switch at the top right changes the layout. Your device remembers it, as well as the order by name, date, size, kind or person.",
     "– Filter: by part of the name, by kind and – if several people uploaded files – by person.",
     "– Open: a click shows images, PDFs, spreadsheets, Office files and 3D models in the usual preview.",
-    "– Edit: with an office server you can edit office files right here and create new ones.",
+    "– Edit: you edit office files right here and create new ones.",
     "Search finds the files by name, and Media names the folder of each file."
    ]
   },
@@ -37193,8 +37260,8 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "You edit Word, Excel, PowerPoint and OpenDocument files right in Flowplan, several people at once too. For this the administrators run an office server of their own: Collabora Online, OnlyOffice or its fork Euro-Office.",
-    "Without an office server nothing changes: the files open in the preview as before or can be downloaded."
+    "You edit Word, Excel and PowerPoint files right in Flowplan, several people at once too. Flowplan has editors of its own for text documents, spreadsheets and presentations. The files stay ordinary .docx, .xlsx and .pptx files that other programs open as well.",
+    "If the administrators run an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that opens the files instead. Then OpenDocument and older formats work too."
    ]
   },
   {
@@ -37203,13 +37270,12 @@
    "heading": "Editing a file",
    "anchor": "editing-a-file",
    "paragraphs": [
-    "Edit opens the file in a new tab. You find it",
+    "Edit opens the file: Flowplan's editor appears next to the sidebar, an office server in a new tab. You find it",
     "– in folders in the file's menu (⋯, right-click or long press),",
     "– at the top of the preview,",
     "– below a file's card in a document,",
     "– next to a file in a files property.",
-    "Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing. When you are done, close the tab.",
-    "The office server decides which files can be edited and which only be viewed. Flowplan offers only what it can do."
+    "Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing."
    ]
   },
   {
@@ -37218,7 +37284,8 @@
    "heading": "New files",
    "anchor": "new-files",
    "paragraphs": [
-    "In a folder, New office file creates an empty text document, spreadsheet or presentation and opens it. If the browser doesn't allow the new tab, Edit in the message opens the file."
+    "– In a folder, New office file creates an empty text document, spreadsheet or presentation and opens it.",
+    "– New page → Office asks for a name and a space. The file goes into the folder Office of that space, which is created if it isn't there yet."
    ]
   },
   {
@@ -37227,8 +37294,76 @@
    "heading": "Saving and versions",
    "anchor": "saving-and-versions",
    "paragraphs": [
-    "The editor saves by itself. Everything that happens in one session becomes one version of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it. The version's number counts every save, so it can skip some.",
-    "If someone uploads a new version meanwhile, it isn't lost: Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under Versions …. If your instance keeps no earlier versions at all, it is gone in this case."
+    "The editor saves by itself. Everything that happens in one session becomes one version of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it. The file as it was before stays under Versions …. The version's number counts every save, so it can skip some.",
+    "Files, their versions and changes not yet written to the file count towards the storage of the account and the workspace.",
+    "If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version and offers yours as a download. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under Versions …. If your instance keeps no earlier versions at all, it is gone in this case."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Flowplan's own editors (beta)",
+   "anchor": "flowplan-s-own-editors-beta",
+   "paragraphs": [
+    "The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.",
+    "At the top you see whether everything is saved and who else is in the file. Download a copy gives you the file as it is right now."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Text documents",
+   "anchor": "text-documents",
+   "paragraphs": [
+    "Pages as on paper, with paragraph styles, fonts, lists, tables, pictures, links, headers and footers. Find in the document replaces, too.",
+    "– Comments: select text and choose Comment on the selection. All comments and their replies are on the right.",
+    "– Track changes marks what you write and delete. Others accept or reject it under Comments and changes, or later in Word.",
+    "– Undo takes back only your own changes.",
+    "– Links on pictures and a digital signature are lost when saving."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Spreadsheets",
+   "anchor": "spreadsheets",
+   "paragraphs": [
+    "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language.",
+    "– Charts, pivot tables, comments, dropdown lists, pictures and table filters aren't shown here. They stay in the file.",
+    "– In very large spreadsheets (more than 100,000 cells), undoing a deleted row takes a few seconds."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Presentations",
+   "anchor": "presentations",
+   "paragraphs": [
+    "Slides with layouts, text, shapes, pictures, tables and speaker notes. Present shows the slides on the full screen.",
+    "– You see charts but can't change them here. The same goes for text in groups and in SmartArt.",
+    "– Animations and transitions don't play here. They stay in the file.",
+    "– If two people change the same table at the same time, the last change counts."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Limits",
+   "anchor": "limits",
+   "paragraphs": [
+    "– Only .docx, .xlsx and .pptx. OpenDocument, older formats and files with macros still open in the preview.",
+    "– At most 40 MB per file.",
+    "– If the connection drops for a moment, you keep writing; the changes go out as soon as it is back. To open a file you need a connection.",
+    "– While the file is open in another program, for example through the network drive, you can only view it here."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Switching them off",
+   "anchor": "switching-them-off",
+   "paragraphs": [
+    "The administrators switch the editors off under Settings → Instance → Extensions & domains → Editing office files → Flowplan's own editors (beta). Then there is only the preview. With an office server, that always opens the files."
    ]
   },
   {
@@ -37237,13 +37372,12 @@
    "heading": "What doesn't work",
    "anchor": "what-doesn-t-work",
    "paragraphs": [
-    "– Encrypted spaces: the server can't read the files, so the office server can't either.",
+    "– Encrypted spaces: the server can't read the files.",
     "– Protected pages and journals with a PIN: their files don't open in the editor.",
     "– Share links and published pages: visitors without an account only see the preview.",
     "– Files from the chat: put them in a folder first.",
     "– Renaming and \"Save as\" in the editor: do both in Flowplan.",
-    "– Offline: the editor needs a connection.",
-    "When you sign out of Flowplan, editing ends as well. So close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload."
+    "Only with an office server: it decides which files can be edited and which only be viewed, and it always needs a connection. When you sign out of Flowplan, editing ends as well, so close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload."
    ]
   },
   {

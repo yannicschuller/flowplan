@@ -69,7 +69,7 @@ test("workflows switched off for the instance: no workflow in new page, an exist
     await page.reload();
     await page.getByRole("button", { name: /Neue Seite/ }).first().click();
     const dialog = page.getByRole("dialog", { name: "Neue Seite", exact: true });
-    await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: "Dokument", exact: true })).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Workflow" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
     // The server refuses it as well.

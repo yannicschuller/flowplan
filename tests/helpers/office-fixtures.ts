@@ -100,13 +100,15 @@ export type WordBlock =
   | { table: string[][] }
   | { picture: string }
   | { raw: string };
-const run = (text: string) => `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+const boldRun = (text: string) => `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
 export const wordPicture = (rId: string) =>
   `<w:r><w:drawing><wp:inline><wp:docPr id="1" name="Bild"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="${rId}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
 
 // Headings by the German style ids Word writes ("berschrift1", named
 // "heading 1"), bullets (numId 1) and numbers (numId 2) from numbering.xml.
-export async function docx(blocks: WordBlock[], options: { media?: Record<string, Buffer> } = {}) {
+// `plain`: a letter to look at (the gallery), not bold, in Calibri.
+export async function docx(blocks: WordBlock[], options: { media?: Record<string, Buffer>; plain?: boolean } = {}) {
+  const run = options.plain ? (text: string) => boldRun(text).replace("<w:rPr><w:b/></w:rPr>", "") : boldRun;
   const pictures: string[] = [];
   const body = blocks
     .map((b) => {
@@ -126,7 +128,7 @@ export async function docx(blocks: WordBlock[], options: { media?: Record<string
         .join("<w:r><w:br/></w:r>")}</w:p>`;
     })
     .join("");
-  const level = (ilvl: number, fmt: string) => `<w:lvl w:ilvl="${ilvl}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="%1."/></w:lvl>`;
+  const level = (ilvl: number, fmt: string) => `<w:lvl w:ilvl="${ilvl}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${fmt === "bullet" ? "•" : `%${ilvl + 1}.`}"/></w:lvl>`;
   return await zip({
     "[Content_Types].xml": `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
     "_rels/.rels": `<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`,
@@ -134,7 +136,7 @@ export async function docx(blocks: WordBlock[], options: { media?: Record<string
     "word/_rels/document.xml.rels": `<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rS" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rN" Type="${REL}/numbering" Target="numbering.xml"/>${pictures
       .map((p, k) => `<Relationship Id="rPic${k}" Type="${REL}/image" Target="media/${p}"/>`)
       .join("")}<Relationship Id="rUnused" Type="${REL}/image" Target="media/unused.png"/></Relationships>`,
-    "word/styles.xml": `<?xml version="1.0"?><w:styles ${WML}><w:style w:type="paragraph" w:styleId="Standard"><w:name w:val="Normal"/></w:style>${[1, 2, 3]
+    "word/styles.xml": `<?xml version="1.0"?><w:styles ${WML}>${options.plain ? `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>` : ""}<w:style w:type="paragraph" w:styleId="Standard"><w:name w:val="Normal"/></w:style>${[1, 2, 3]
       .map((n) => `<w:style w:type="paragraph" w:styleId="berschrift${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Standard"/><w:pPr><w:outlineLvl w:val="${n - 1}"/></w:pPr></w:style>`)
       .join("")}<w:style w:type="paragraph" w:styleId="Titel"><w:name w:val="Title"/></w:style><w:style w:type="paragraph" w:styleId="Listenabsatz"><w:name w:val="List Paragraph"/></w:style></w:styles>`,
     "word/numbering.xml": `<?xml version="1.0"?><w:numbering ${WML}><w:abstractNum w:abstractNumId="0">${level(0, "bullet")}${level(1, "bullet")}</w:abstractNum><w:abstractNum w:abstractNumId="1">${level(0, "decimal")}${level(1, "lowerLetter")}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,

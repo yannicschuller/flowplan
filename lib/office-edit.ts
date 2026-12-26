@@ -29,7 +29,8 @@ export const isOfficeExtension = (value: string): value is OfficeExtension => Ob
 
 // What people see of the office server: the extensions it edits and those it
 // only shows, and what a new file is made as. Never its address.
-export type OfficeOffer = { edit: OfficeExtension[]; view: OfficeExtension[]; newFormat: OfficeFormat };
+// `own`: no office server, Flowplan's own editors open them (components/office/).
+export type OfficeOffer = { edit: OfficeExtension[]; view: OfficeExtension[]; newFormat: OfficeFormat; own?: true };
 export type OfficeMode = "edit" | "view";
 
 // Whether the office server edits a file of this name, only shows it, or
@@ -53,6 +54,17 @@ const NEW: Record<OfficeFormat, Record<OfficeKind, OfficeExtension>> = {
 export const newOfficeExtension = (format: OfficeFormat, kind: OfficeKind) => NEW[format][kind];
 // What can be made new: only what the office server can also edit.
 export const newOfficeKinds = (offer: OfficeOffer | null | undefined) => (offer ? OFFICE_KINDS.filter((kind) => offer.edit.includes(newOfficeExtension(offer.newFormat, kind))) : []);
+
+// Flowplan's own editors: Microsoft's formats without macros.
+const OWN: Partial<Record<OfficeExtension, OfficeKind>> = { docx: "document", xlsx: "sheet", pptx: "slides" };
+export const OWN_OFFICE_OFFER: OfficeOffer = { edit: Object.keys(OWN) as OfficeExtension[], view: [], newFormat: "ooxml", own: true };
+export const ownOfficeEdits = (extension: string) => Object.hasOwn(OWN, extension);
+export const officeKindOf = (extension: string): OfficeKind | null => OWN[extension as OfficeExtension] ?? null;
+// Larger ones are only shown: the browser holds all of it in memory.
+export const OWN_OFFICE_MAX_BYTES = 40 * 1024 * 1024;
+// Where the app shows them (components/office/office-screen.tsx).
+export const officeHash = (fileId: string) => `#office/${fileId}`;
+export const parseOfficeHash = (hash: string) => /^#?office\/([0-9a-f-]{36})$/i.exec(hash)?.[1].toLowerCase() ?? null;
 
 // The page with the editor (app/office/[id]/page.tsx).
 export const officePageUrl = (fileId: string) => `/office/${fileId}`;

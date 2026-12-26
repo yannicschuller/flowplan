@@ -89,6 +89,8 @@ const config: NextConfig = {
     : {}),
   turbopack: {
     root: process.cwd(),
+    // Live editing of text documents goes over Flowplan's own channel.
+    resolveAlias: { "@hocuspocus/provider": "./lib/no-hocuspocus.ts" },
     rules: {
       // Icons only in the weights the app draws (scripts/icon-weights-loader.cjs):
       // thin and light are never used, about a third of every icon's paths.
@@ -184,6 +186,8 @@ const config: NextConfig = {
       // The drawing viewer's DWG reader (app/libredwg, LibreDWG, GPL-3.0).
       "./node_modules/@mlightcad/libredwg-web/dist/libredwg-web.js",
       "./node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.{js,wasm}",
+      // The spreadsheet editor's engine (app/ironcalc).
+      "./node_modules/@ironcalc/wasm/wasm_bg.wasm",
       // Typst preview of code blocks (app/typst): WebAssembly and fonts.
       "./node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/*.wasm",
       "./node_modules/@myriaddreamin/typst-ts-renderer/pkg/*.wasm",

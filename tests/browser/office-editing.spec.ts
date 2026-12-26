@@ -70,6 +70,8 @@ test("the address: tested and saved in the settings; without one nothing is offe
   test.setTimeout(90_000);
   const { command, folder, upload, useOffice } = await setup(page);
   await useOffice("");
+  // Without Flowplan's own editors either (tests/browser/office-slides.spec.ts and the like).
+  await command({ action: "admin.settings", settings: { officeEditors: false } });
   const id = await folder(`Ohne Office ${info.project.name}${Date.now()}`);
   await upload(id, "Brief.docx", "Hallo");
   await page.goto(`/#page=${id}`);
@@ -93,6 +95,7 @@ test("the address: tested and saved in the settings; without one nothing is offe
   await page.goto(`/#page=${id}`);
   await expect(page.getByRole("button", { name: "Neue Office-Datei" })).toBeVisible();
   await useOffice("");
+  await command({ action: "admin.settings", settings: { officeEditors: true } });
   await command({ action: "page.delete", pageId: id });
 });
 

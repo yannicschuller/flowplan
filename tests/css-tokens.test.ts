@@ -16,6 +16,9 @@ import { contrast } from "../lib/workspace-theme";
 
 // Set from script (element.style.setProperty, CSSOM) or by a library.
 const RUNTIME: [string, string[], string][] = [
+  ["components/office/sheet/toolbar.tsx", ["--sheet-swatch"], "a colour of the spreadsheet's cells and tabs, from the file"],
+  ["components/office/sheet/overlay.tsx", ["--peer"], "the colour of somebody else in an office file"],
+  ["components/office/document/toolbar.tsx", ["--picked"], "the text or highlight colour at the caret, from the file"],
   ["components/rich-text-editor.tsx", ["--bar-shift"], "the format bar moved sideways to stay inside the window"],
   ["components/scheduling/scheduling-grid.tsx", ["--sg-hour"], "the width of an hour in the scheduling grid, from the visible width"],
   ["components/document-preview.tsx", ["--preview-room"], "the room above a document's text as its editor last had it"],
@@ -45,6 +48,9 @@ const RUNTIME: [string, string[], string][] = [
   ["components/settings/user/theme-preview.tsx", ["--preview-scale"], "the theme editor's preview window scaled to its column"],
   ["components/sidebar-tabs.tsx", ["--tab-drag-x"], "a sidebar tab dragged into another order (#1082)"],
   ["components/sidebar-tab-swipe.ts", ["--sidebar-swipe-x"], "the sidebar's list following a swipe to the next tab (#1082)"],
+  ["components/office/office-screen.tsx", ["--peer"], "the colour of somebody else in an office file, also in its editors"],
+  ["components/office/slides/view.tsx", ["--os-sign", "--os-sign-ink", "--os-sign-font"], "a list sign in a slide: its indent, colour and font"],
+  ["components/office/slides/tools.tsx", ["--os-ink"], "the chosen colour below a colour button of the presentation editor"],
   ["components/cell-popover.tsx", ["--cell-popover-left", "--cell-popover-top", "--cell-popover-width"], "a measured popover position"],
   ["components/chip-popover.tsx", ["--chip-popover-room"], "the room below a chip"],
   ["components/date-picker.tsx", ["--date-picker-left", "--date-picker-top"], "the shared date picker's measured position (#1137)"],

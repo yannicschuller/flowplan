@@ -1,0 +1,553 @@
+/* Text documents in Flowplan's own editor (components/office/document/): the
+   pages are the library's and keep their paper white, also in the dark look;
+   everything around them follows Flowplan's tokens. */
+.office-doc {
+  --doc-paper: #fff;
+  --doc-desk: var(--surface);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+[data-theme="dark"] .office-doc {
+  --doc-desk: var(--sidebar);
+}
+
+/* ---------- Toolbar ---------- */
+.office-doc-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.office-doc-tools-scroll {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.office-doc-tools-scroll::-webkit-scrollbar {
+  display: none;
+}
+.office-doc-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1px;
+  padding: var(--space-1) var(--space-1);
+}
+.office-doc-tools-scroll > .office-doc-group:first-child {
+  padding-left: var(--space-3);
+}
+.office-doc-tools-scroll > .office-doc-group + .office-doc-group {
+  position: relative;
+  padding-left: var(--space-2);
+}
+.office-doc-tools-scroll > .office-doc-group + .office-doc-group::before {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: var(--space-5);
+  background: var(--border);
+  content: "";
+}
+.office-doc-tools-end {
+  margin-left: auto;
+  padding-right: var(--space-3);
+}
+.office-doc-tools-scroll + .office-doc-tools-end {
+  border-left: 1px solid var(--border);
+}
+.office-doc-select {
+  flex-shrink: 0;
+  height: var(--control-md);
+  margin-right: var(--space-1);
+  font-size: var(--text-md);
+}
+.office-doc-style {
+  width: 128px;
+}
+.office-doc-font {
+  width: 128px;
+}
+.office-doc-size {
+  width: 64px;
+}
+.office-doc-menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 40px;
+}
+.office-doc-menu > svg.office-doc-caret {
+  width: 10px;
+  height: 10px;
+  opacity: 0.7;
+}
+.office-doc-color {
+  position: relative;
+  display: inline-flex;
+}
+/* The colour of the text at the caret. */
+.office-doc-color::after {
+  position: absolute;
+  bottom: 3px;
+  left: 7px;
+  width: 16px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--picked, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--picked, transparent) 60%, var(--border));
+  content: "";
+  pointer-events: none;
+}
+.office-doc-color:not([style*="--picked"])::after {
+  display: none;
+}
+.office-doc-review-toggle {
+  position: relative;
+  display: inline-flex;
+}
+.office-doc-badge {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  min-width: 16px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--blue);
+  color: var(--on-accent);
+  font-size: var(--badge-text);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* ---------- Its menus ---------- */
+.office-doc-dropdown {
+  min-width: 184px;
+}
+.office-doc-dropdown-wide {
+  min-width: 0;
+}
+.office-doc-check {
+  margin-left: auto;
+}
+.office-doc-line {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+.office-doc-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, var(--control-sm));
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.office-doc-swatch {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--swatch);
+}
+.office-doc-swatch:is([data-highlighted], :focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.office-doc-swatch[data-active] {
+  box-shadow: 0 0 0 2px var(--bg) inset;
+  border-color: var(--blue);
+}
+.office-doc-link {
+  display: grid;
+  gap: var(--space-2);
+  width: 300px;
+  padding: var(--space-2);
+}
+.office-doc-link > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.office-doc-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 22px);
+  gap: 3px;
+  padding: var(--space-2);
+}
+.office-doc-grid > button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  outline: none;
+}
+.office-doc-grid > button[data-on] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.office-doc-grid-size {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.office-doc-pointer {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* ---------- The pages ---------- */
+.office-doc-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.office-doc-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: var(--doc-desk);
+}
+.office-doc-host {
+  --sd-layout-page-shadow: none;
+  position: relative;
+  min-height: 100%;
+  padding: var(--space-6) 0;
+}
+.office-doc-view :is(.superdoc__layers, .presentation-editor__viewport) {
+  margin: 0 auto;
+}
+.office-doc-view .superdoc__layers {
+  width: 100%;
+}
+/* The library's own buttons and window for comments: document/review.tsx. */
+.office-doc-view :is(.superdoc__tools, .superdoc__compact-comment-popover) {
+  display: none;
+}
+/* Behind the shown one until it is ready. */
+.office-doc-view:not([data-shown]) {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+}
+
+/* ---------- Search ---------- */
+.office-doc-find {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
+  z-index: 3;
+  display: grid;
+  gap: var(--space-2);
+  width: min(440px, calc(100% - 2 * var(--space-3)));
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+@media (min-width: 768px) {
+  .office-doc-main:has(> .office-doc-review) > .office-doc-find {
+    right: calc(320px + var(--space-4));
+    width: min(440px, calc(100% - 320px - 2 * var(--space-3)));
+  }
+}
+.office-doc-find-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.office-doc-find-row input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-md);
+  font-size: var(--text-md);
+}
+.office-doc-find-count {
+  flex-shrink: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.office-doc-case {
+  flex-shrink: 0;
+  height: var(--control-sm);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.office-doc-case[aria-pressed="true"] {
+  background: var(--blue-light);
+  color: var(--blue);
+}
+
+/* ---------- Comments and changes ---------- */
+.office-doc-review {
+  display: flex;
+  flex: 0 0 320px;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+}
+.office-doc-review > header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+.office-doc-review h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.office-doc-review-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.office-doc-review h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-sm);
+  margin: var(--space-3) var(--space-1) var(--space-1);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.office-doc-review ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.office-doc-review-empty {
+  margin: var(--space-2) var(--space-1);
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.office-doc-note {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-md);
+}
+.office-doc-note[data-active] {
+  border-color: var(--blue);
+}
+.office-doc-note .office-doc-note {
+  flex: 1;
+  padding: 0;
+  border: 0;
+}
+.office-doc-quote {
+  display: block;
+  padding: 0 0 0 var(--space-2);
+  overflow: hidden;
+  border-left: 2px solid var(--border);
+  border-radius: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.office-doc-by {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.office-doc-by b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.office-doc-by time {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.office-doc-comment {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+}
+.office-doc-comment p {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.office-doc-comment-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.office-doc-note-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.office-doc-compose .office-doc-note-tools {
+  justify-content: flex-end;
+}
+.office-doc-compose textarea {
+  width: 100%;
+  min-height: 60px;
+  resize: vertical;
+  font-size: var(--text-md);
+}
+.office-doc-change {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0;
+  color: var(--secondary);
+  line-height: 1.5;
+  text-align: left;
+}
+.office-doc-change > svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.office-doc-change > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.office-doc-change :is(ins, del) {
+  margin-left: var(--space-1);
+  color: var(--text);
+}
+.office-doc-change ins {
+  text-decoration: none;
+}
+.office-doc-change del {
+  color: var(--muted);
+}
+
+/* ---------- Words and zoom ---------- */
+.office-doc-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--control-md);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.office-doc-suggesting {
+  color: var(--blue);
+}
+.office-doc-zoom {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+.office-doc-zoom-value {
+  min-width: 48px;
+  height: var(--control-sm);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .office-doc-zoom-value:hover {
+    background: var(--hover);
+  }
+}
+
+/* ---------- Phones ---------- */
+@media (any-pointer: coarse) {
+  .office-doc-tools :is(.ui-icon-button, .office-doc-select) {
+    height: var(--control-touch);
+  }
+  .office-doc-tools .ui-icon-button:not(.office-doc-menu) {
+    width: 40px;
+  }
+  .office-doc-tools .office-doc-menu {
+    width: 48px;
+  }
+  .office-doc-color::after {
+    bottom: 8px;
+    left: 11px;
+  }
+  .office-doc-foot :is(.ui-icon-button, .office-doc-zoom-value),
+  .office-doc-find :is(.ui-icon-button, .office-doc-case, .ui-button),
+  .office-doc-review :is(.ui-icon-button, .ui-button) {
+    min-width: 40px;
+    height: 40px;
+  }
+  .office-doc-swatches {
+    grid-template-columns: repeat(6, 40px);
+    justify-content: center;
+  }
+  .office-doc-swatch {
+    width: 40px;
+    height: 40px;
+  }
+  .office-doc-grid {
+    grid-template-columns: repeat(8, 36px);
+    justify-content: center;
+  }
+  .office-doc-grid > button {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 767.98px) {
+  .office-doc-host {
+    padding: var(--space-3) 0;
+  }
+  .office-doc-review {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 3;
+    max-height: 60%;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: var(--shadow);
+  }
+  .office-doc-find {
+    top: var(--space-2);
+    right: var(--space-2);
+    width: calc(100% - 2 * var(--space-2));
+  }
+  .office-doc-link {
+    width: auto;
+  }
+}

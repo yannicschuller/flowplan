@@ -7,21 +7,21 @@
 import { Eye, NotePencil } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { fileIdOf } from "@/lib/file-cells";
-import { useOfficeMode } from "@/lib/office-client";
-import { officePageUrl } from "@/lib/office-edit";
+import { useOfficeMode, useOfficeOffer } from "@/lib/office-client";
+import { officeHash, officePageUrl } from "@/lib/office-edit";
 import "@/app/office-edit.css";
 
 export function OfficeEditLink({ src, name, className, view = false }: { src: string; name: string; className: string; view?: boolean }) {
   const t = useT();
   const mode = useOfficeMode(src, name);
+  const own = !!useOfficeOffer()?.own;
   if (!mode || (mode === "view" && !view)) return null;
   const edit = mode === "edit";
   return (
     <a
       className={className}
-      href={officePageUrl(fileIdOf(src)!)}
-      target="_blank"
-      rel="noopener noreferrer"
+      href={own ? officeHash(fileIdOf(src)!) : officePageUrl(fileIdOf(src)!)}
+      {...(own ? {} : { target: "_blank", rel: "noopener noreferrer" })}
       data-office-edit={mode}
       draggable={false}
       aria-label={edit ? t(`${name} bearbeiten`, `Edit ${name}`) : t(`${name} im Office-Editor ansehen`, `View ${name} in the office editor`)}

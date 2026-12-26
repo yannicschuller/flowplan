@@ -226,6 +226,9 @@ const STORED: [person: string, size: string, from: string][] = [
   // Own stickers and paper templates of notebooks (lib/notebook-library.ts).
   ["user_id", "COALESCE(length(data),0)", "notebook_stickers"],
   ["created_by", "length(data)", "notebook_templates"],
+  // What is not yet part of an office file somebody edits (lib/office-live.ts).
+  ["user_id", "size", "office_updates"],
+  ["state_by", "state_size", "office_rooms"],
   // Faces uploaded for a workspace's look (lib/workspace-fonts.ts).
   ["created_by", "length(data)", "workspace_fonts"],
 ];

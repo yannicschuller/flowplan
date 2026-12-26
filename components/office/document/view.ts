@@ -1,0 +1,300 @@
+// One SuperDoc editor on one Yjs document (components/office/document-editor.tsx).
+// Of the library only the pages are used; its toolbar, comment column, link
+// window and menus stay off, Flowplan's own drive it through `ui` and the
+// editor's commands.
+import { Map as YMap, type Doc } from "yjs";
+import type { SuperDoc } from "superdoc";
+import type { SuperDocUI } from "superdoc/ui";
+import { keepEndnotes, repairDocument, type DocJson } from "@/lib/office-doc-repair";
+import type { OfficeAwareness } from "./awareness";
+
+export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+export type SearchState = { matches: unknown[]; activeMatchIndex: number };
+type LinkedStyle = { id: string; type: string; definition?: { attrs?: { name?: string } } };
+type CommentRow = { commentId?: string; importedId?: string; parentCommentId?: string; trackedChange?: boolean; resolvedTime?: unknown; [field: string]: unknown };
+// What is used of the editor behind it (its types are looser than this).
+type Step = { toJSON: () => unknown; constructor: { fromJSON: (schema: unknown, json: unknown) => unknown } };
+type Transaction = { docChanged: boolean; steps: Step[]; step: (step: unknown) => Transaction; setMeta: (key: string, value: unknown) => Transaction };
+type DocNode = { textContent: string; check: () => void };
+export type DocCore = {
+  commands: {
+    setSearchSession: (query: string, options: { caseSensitive?: boolean; ignoreDiacritics?: boolean; searchModel?: "visible" }) => SearchState;
+    clearSearchSession: () => void;
+    goToSearchResult: (match: unknown) => boolean;
+    nextSearchMatch: () => SearchState;
+    previousSearchMatch: () => SearchState;
+    replaceSearchMatch: (text: string) => SearchState;
+    replaceAllSearchMatches: (text: string) => { replacedCount: number };
+    insertPageBreak: () => boolean;
+    setImage: (image: { src: string; alt?: string; size?: { width: number; height: number } }) => boolean;
+    toggleLink: (link: { href: string; text?: string }) => boolean;
+    unsetLink: () => boolean;
+    setLinkedStyle: (style: LinkedStyle) => boolean;
+    setTextSelection: (at: { from: number; to: number }) => boolean;
+  } & Record<string, (...args: never[]) => unknown>;
+  converter?: { getSchema: (editor: unknown) => DocJson | null; exportToDocx: (json: DocJson, ...rest: unknown[]) => unknown; linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> } };
+  state: { tr: Transaction; doc: DocNode; plugins: { key: string; spec: { filterTransaction?: (...args: unknown[]) => boolean } }[]; selection: { from: number; to: number; empty: boolean } };
+  schema: Parameters<typeof repairDocument>[1] & { nodeFromJSON: (json: DocJson) => DocNode };
+  view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void; state: DocCore["state"] };
+  doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } };
+  on: (event: string, listener: (payload: never) => void) => void;
+  emit: (event: string, payload: object) => void;
+  off: (event: string, listener: (payload: never) => void) => void;
+};
+export type DocView = {
+  superdoc: SuperDoc;
+  ui: SuperDocUI;
+  core: () => DocCore;
+  element: HTMLElement;
+  // A comment is resolved (or open again), or gone together with its answers.
+  settleComment: (id: string, resolved: boolean) => void;
+  removeComment: (id: string) => void;
+  destroy: () => void;
+};
+
+type ViewOptions = {
+  host: HTMLElement;
+  // The docx. A document with content already takes the text and its parts
+  // from there, and from the file what Yjs does not carry. (That is what the
+  // library does with "isNewFile" and both; without it, it drops the file
+  // and then lacks the styles for the toolbar, embedded files …)
+  file: ArrayBuffer;
+  // null: only looking at a file nobody edits.
+  room: { doc: Doc; awareness: OfficeAwareness } | null;
+  me: { name: string };
+  color: string;
+  // Also until it is shown: two editors that both take what is typed pass it
+  // back and forth between them.
+  readOnly: boolean;
+  phone: boolean;
+  label: string;
+};
+export async function openView({ host, file, room, me, color, readOnly, phone, label }: ViewOptions): Promise<DocView> {
+  const [{ SuperDoc }, { createSuperDocUI }] = await Promise.all([import("superdoc"), import("superdoc/ui")]);
+  const element = host.appendChild(document.createElement("div"));
+  element.className = "office-doc-view";
+  const gate = provider(room?.awareness);
+  let read = null as ReturnType<typeof careful> | null;
+  const superdoc = await new Promise<SuperDoc>((done, failed) => {
+    const made: SuperDoc = new SuperDoc({
+      selector: element,
+      documents: [{ id: "document", type: "docx", name: "document.docx", data: new File([file], "document.docx", { type: DOCX }), isNewFile: true }],
+      documentMode: readOnly ? "viewing" : "editing",
+      allowSelectionInViewMode: true,
+      comments: { visible: true },
+      // The name alone: an address (or an account's id) would go into the file.
+      user: { name: me.name, email: "", color },
+      telemetry: { enabled: false },
+      // Flowplan's own is pointer-menu.tsx; the one behind "/" goes with it.
+      disableContextMenu: true,
+      uiDisplayFallbackFont: "var(--font-ui)",
+      zoom: { mode: "fit-width", fitWidth: { min: 25, max: 100, padding: phone ? 16 : 48 } },
+      modules: {
+        // Off they would not reach the others. Its own column and window
+        // for them are out of sight (office-document.css), review.tsx shows
+        // them.
+        comments: { displayMode: "inline" },
+        whiteboard: false,
+        links: { popoverResolver: () => ({ type: "none" }) },
+        trackChanges: { visible: true },
+        ...(room ? { collaboration: { ydoc: room.doc, provider: gate as never } } : {}),
+      } as never,
+      onEditorCreate: ({ editor }) => {
+        if (read || !room) return;
+        read = careful(editor as unknown as DocCore);
+        try {
+          gate.open();
+        } catch (error) {
+          failed(error);
+        }
+      },
+      onContentError: ({ error }) => failed(error),
+      onReady: () => done(made),
+      onException: (problem) => {
+        const error = "error" in problem ? problem.error : problem;
+        console.error("office document", error);
+        failed(error);
+      },
+    });
+  });
+  const core = () => superdoc.activeEditor as unknown as DocCore;
+  try {
+    read?.verify(core());
+  } catch (error) {
+    superdoc.destroy();
+    element.remove();
+    throw error;
+  }
+  const ui = createSuperDocUI({ superdoc: superdoc as never });
+  core().view.dom.setAttribute("aria-label", label);
+  const converter = core().converter;
+  if (converter) {
+    const write = converter.exportToDocx.bind(converter);
+    converter.exportToDocx = (json, ...rest) => write(keepEndnotes(json), ...rest);
+  }
+  const unfollow = room && followComments(room.doc, core);
+  // The library tells the others (and its own export) of new comments only.
+  const change = (id: string, how: ((row: CommentRow) => CommentRow) | null) => {
+    if (!room) return;
+    const shared = room.doc.getArray<YMap<unknown>>("comments");
+    room.doc.transact(() => {
+      const rows = shared.toJSON() as CommentRow[];
+      const root = rows.find((row) => row.commentId === id || row.importedId === id);
+      const names = [id, root?.commentId, root?.importedId];
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const own = rows[i] === root;
+        if (!own && (how || !rows[i].parentCommentId || !names.includes(rows[i].parentCommentId))) continue;
+        shared.delete(i, 1);
+        if (how) shared.insert(i, [new YMap(Object.entries(how(rows[i])))]);
+      }
+    });
+  };
+  let over = false;
+  return {
+    superdoc,
+    ui,
+    core,
+    element,
+    settleComment(id, resolved) {
+      if (resolved) ui.comments.resolve(id);
+      else ui.comments.reopen(id);
+      change(id, (row) => ({ ...row, resolvedTime: resolved ? Date.now() : null, resolvedByName: resolved ? me.name : null }));
+    },
+    removeComment(id) {
+      ui.comments.delete(id);
+      change(id, null);
+    },
+    destroy() {
+      if (over) return;
+      over = true;
+      unfollow?.();
+      ui.destroy();
+      superdoc.destroy();
+      element.remove();
+    },
+  };
+}
+// The library asks its "provider" only whether the document is there, and
+// does not take the file into it before `open`.
+function provider(awareness?: OfficeAwareness) {
+  const waiting = new Set<(synced: boolean) => void>();
+  return {
+    awareness,
+    synced: false,
+    isSynced: false,
+    on(event: string, listener: (synced: boolean) => void) {
+      if (event === "synced" && !this.synced) waiting.add(listener);
+    },
+    off(_event: string, listener: (synced: boolean) => void) {
+      waiting.delete(listener);
+    },
+    connect() {},
+    disconnect() {},
+    destroy() {},
+    open() {
+      this.synced = this.isSynced = true;
+      for (const listener of [...waiting]) listener(true);
+      waiting.clear();
+    },
+  };
+}
+// Taking a file into a shared document goes wrong in the library, without a
+// word, with a chart in it (it refuses the insertion as a change of the
+// chart) or with nodes that do not fit (lib/office-doc-repair.ts): the
+// document is empty then, and saving would write that into the file.
+function careful(editor: DocCore) {
+  const converter = editor.converter!;
+  const make = converter.getSchema.bind(converter);
+  let expected: DocNode | null = null;
+  const filters = editor.state.plugins.map(({ spec }) => [spec, spec.filterTransaction] as const).filter(([, filter]) => filter);
+  converter.getSchema = (from) => {
+    const json = make(from);
+    if (!json) return json;
+    const fitting = repairDocument(json, editor.schema);
+    expected = editor.schema.nodeFromJSON(fitting);
+    expected.check();
+    return fitting;
+  };
+  for (const [spec] of filters) spec.filterTransaction = () => true;
+  return {
+    verify(now: DocCore) {
+      converter.getSchema = make;
+      for (const [spec, filter] of filters) spec.filterTransaction = filter;
+      if (expected && now.state.doc.textContent.length < expected.textContent.length) throw new Error("The document was not read completely.");
+    },
+  };
+}
+
+// Comments go to the others through the shared document, but the list the
+// library answers with (`ui.comments`) knows only this window's and the
+// file's. It is brought up to date here with every change.
+function followComments(doc: Doc, core: () => DocCore) {
+  const shared = doc.getArray<{ toJSON: () => CommentRow }>("comments");
+  const take = () => {
+    const converter = core().converter;
+    if (!converter) return;
+    const list = (converter.comments ??= []);
+    const rows = (shared.toJSON() as CommentRow[]).filter((row) => row.commentId && (!row.trackedChange || row.parentCommentId));
+    const same = (a: CommentRow, b: CommentRow) => a.commentId === b.commentId || (!!a.importedId && a.importedId === b.importedId);
+    for (let i = list.length - 1; i >= 0; i--) if ((!list[i].trackedChange || list[i].parentCommentId) && !rows.some((row) => same(row, list[i]))) list.splice(i, 1);
+    for (const row of rows) {
+      const known = list.find((entry) => same(row, entry));
+      const given = Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null && value !== undefined));
+      const entry = { ...given, commentId: row.commentId, isDone: !!row.resolvedTime, resolvedTime: row.resolvedTime ?? null };
+      if (known) Object.assign(known, entry);
+      else list.push(entry);
+    }
+    core().emit("commentsUpdate", {});
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(take, 50);
+  };
+  // Nothing there yet: the file's own are the ones that count.
+  if (shared.length) later();
+  shared.observeDeep(later);
+  return () => {
+    clearTimeout(timer);
+    shared.unobserveDeep(later);
+  };
+}
+
+// The document as docx.
+export async function exportDocx({ superdoc, core }: DocView): Promise<Blob> {
+  // A name that is already in the file (one's own from yesterday) would get a
+  // number behind it.
+  core().converter?.commentAuthorSource?.names?.clear();
+  const made = (await superdoc.export({ exportType: ["docx"], triggerDownload: false })) as Blob | undefined;
+  if (!made?.size) throw new Error("export");
+  return made.type === DOCX ? made : new Blob([made], { type: DOCX });
+}
+// What is done in a view, as steps another view of the same document can take.
+export type Recorded = { make: Step["constructor"]; json: unknown }[];
+export function record(view: DocView, into: Recorded, counts: () => boolean): () => void {
+  const editor = view.core();
+  const hear = ({ transaction }: { transaction: Transaction }) => {
+    if (transaction.docChanged && counts()) for (const step of transaction.steps) into.push({ make: step.constructor, json: step.toJSON() });
+  };
+  editor.on("transaction", hear as never);
+  return () => editor.off("transaction", hear as never);
+}
+export function replay(view: DocView, steps: Recorded) {
+  const { state, schema, view: pm } = view.core();
+  const tr = state.tr;
+  for (const { make, json } of steps)
+    try {
+      tr.step(make.fromJSON(schema, json));
+    } catch {
+      // Does not fit any more: the rest may.
+    }
+  if (tr.docChanged) pm.dispatch(tr);
+}
+
+// Whether something happens in the text: the library shows the pages in the
+// view, but what is typed goes to a hidden editor at the end of the body.
+export const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest('.office-doc-view, [class*="presentation-editor__hidden"]');
+
+// What Flowplan lists as comments: the library also keeps one for every
+// tracked change.
+export const isComment = (comment: { trackedChange?: boolean; parentCommentId?: string }) => !comment.trackedChange || !!comment.parentCommentId;

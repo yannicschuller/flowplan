@@ -1,0 +1,181 @@
+/* Flowplan's own office editors (components/office/office-screen.tsx): the
+   bar with the file's name, who is here and whether all is saved, notes, and
+   the room for the editor. Each editor brings a sheet of its own. */
+.main-scroll:has(> .office-screen) {
+  overflow: hidden;
+}
+.office-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.office-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-lg);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.office-bar > svg {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.office-bar h1 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.office-beta,
+.office-mode {
+  flex-shrink: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.office-state {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.office-state > svg {
+  flex-shrink: 0;
+}
+.office-state > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.office-state:is([data-state="offline"], [data-state="failed"]) {
+  color: var(--warn-text);
+}
+.office-bar-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.office-peer {
+  display: flex;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--peer);
+}
+.office-peer + .office-peer {
+  margin-left: var(--space-1);
+}
+.office-peers-more {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.office-note {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-md);
+}
+.office-note > svg {
+  flex-shrink: 0;
+}
+.office-note > span {
+  flex: 1 1 240px;
+}
+.office-note[data-tone="warn"] {
+  border-color: var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.office-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.office-loading,
+.office-failed {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: var(--bg);
+  color: var(--secondary);
+  text-align: center;
+}
+.office-failed {
+  position: static;
+  flex: 1;
+}
+.office-failed p {
+  max-width: 420px;
+  margin: 0;
+}
+.office-failed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.office-loading-bar {
+  position: relative;
+  width: 160px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--border);
+}
+.office-loading-bar::after {
+  position: absolute;
+  inset: 0 60% 0 0;
+  border-radius: inherit;
+  background: var(--blue);
+  content: "";
+  animation: office-loading 1.2s ease-in-out infinite alternate;
+}
+@keyframes office-loading {
+  to {
+    transform: translateX(150%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .office-loading-bar::after {
+    animation: none;
+  }
+}
+@media (max-width: 767.98px) {
+  .office-bar {
+    padding: 0 var(--space-2) 0 var(--space-3);
+  }
+  /* The symbol says it; the words are its title. */
+  .office-state > span,
+  .office-beta {
+    display: none;
+  }
+  .office-state[data-state="offline"] > span {
+    display: inline;
+  }
+}

@@ -71,6 +71,7 @@ export async function schedulingDueRound(now = Date.now()) {
   await (await import("../collect-visits")).collectRound(now);
   // Office editors nobody has open any more (#1664).
   await (await import("../office-sessions")).officeRound(now);
+  await (await import("../office-live")).officeLiveRound(now);
   // Locks and leftovers of network drives (#1663).
   await (await import("../webdav-passwords")).webdavRound(now);
   return fired;

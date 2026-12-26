@@ -46,6 +46,8 @@ export function locationKey(fragment: string): string | null {
   }
   const settings = parseSettingsHash(hash);
   if (settings) return "settings";
+  // An office file in its editor (lib/office-edit.ts).
+  if (/^office\/[0-9a-f-]{36}$/i.test(hash)) return hash.toLowerCase();
   return TOP_SCREENS.includes(hash) ? hash : null;
 }
 

@@ -14,8 +14,8 @@
 // Route files of their own stay where Next.js needs them or where the core
 // is not involved: pages and metadata files, proxy.ts and instrumentation.ts,
 // and the routes outside /api (/.well-known/flowplan-push, /i18n, /llms.txt,
-// and the files served from packages: /libredwg, /occt, /pdfjs, /typst, and
-// the shipped draw.io, /drawio) –
+// and the files served from packages: /ironcalc, /libredwg, /occt, /pdfjs,
+// /typst, and the shipped draw.io, /drawio) –
 // moving those here would need rewrites, which give each a second address
 // under /api (with the API's headers and proxy rules), for little gain: of
 // them only /.well-known/flowplan-push and /llms.txt load the core.
@@ -51,6 +51,7 @@ import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
 import * as mcpUploadToken from "../mcp/upload/[token]/handler";
 import * as officeAction from "../office/[action]/handler";
+import * as officeFilesIdAction from "../office/files/[id]/[action]/handler";
 import * as webdavPath from "../webdav/[[...path]]/handler";
 import * as wopiFilesPath from "../wopi/files/[id]/[[...path]]/handler";
 import * as contacts from "../contacts/handler";
@@ -236,6 +237,7 @@ const routes = apiRoutes([
   ["book/[...path]", bookPath],
   ["collect/[token]/[[...path]]", collectTokenPath],
   ["office/[action]", officeAction],
+  ["office/files/[id]/[action]", officeFilesIdAction],
   ["webdav/[[...path]]", webdavPath],
   ["wopi/files/[id]/[[...path]]", wopiFilesPath],
   ["meet/[...path]", meetPath],

@@ -52,6 +52,8 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@ironcalc/wasm": "^0.9.1",
+    "@ironcalc/workbook": "^0.9.1",
     "@js-temporal/polyfill": "^0.5.1",
     "@mediapipe/tasks-vision": "1.5.0",
     "@mlightcad/libredwg-web": "0.9.12",
@@ -68,6 +70,7 @@
     "@tesseract.js-data/deu": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/fra": "^1.0.0",
+    "@textcortex/slidewise": "^1.21.1",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-blockquote": "^3.35.1",
     "@tiptap/extension-code": "^3.35.1",
@@ -116,6 +119,7 @@
     "shiki": "^4.6.0",
     "ssh2": "^1.17.0",
     "subtls": "0.5.0",
+    "superdoc": "1.47.7",
     "tesseract.js": "^7.0.0",
     "three": "^0.187.0",
     "ts-fsrs": "6.0.1",
@@ -151,5 +155,11 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "image-size": "^2.0.4",
+    "superdoc": {
+      "pdfjs-dist": "$pdfjs-dist"
+    }
+  }
 }

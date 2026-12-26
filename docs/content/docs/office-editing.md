@@ -4,43 +4,84 @@ keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp
 
 # Office-Dateien bearbeiten
 
-Word-, Excel-, PowerPoint- und OpenDocument-Dateien bearbeitest du direkt in Flowplan, auch zu mehreren. Dafür betreibt die Administration einen eigenen Office-Server: Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office.
+Word-, Excel- und PowerPoint-Dateien bearbeitest du direkt in Flowplan, auch zu mehreren. Dafür hat Flowplan eigene Editoren für Textdokumente, Tabellen und Präsentationen. Es bleiben gewöhnliche `.docx`-, `.xlsx`- und `.pptx`-Dateien, die sich auch in anderen Programmen öffnen lassen.
 
-Ohne Office-Server ändert sich nichts: Die Dateien öffnen sich wie bisher in der [Vorschau](/file-previews) oder lassen sich herunterladen.
+Betreibt die Administration einen eigenen Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office), öffnet dieser die Dateien. Dann gehen auch OpenDocument und ältere Formate.
 
 ## Eine Datei bearbeiten {since=0.17.0}
 
-**Bearbeiten** öffnet die Datei in einem neuen Tab. Du findest es
+**Bearbeiten** öffnet die Datei: Flowplans Editor erscheint neben der Seitenleiste, ein Office-Server in einem neuen Tab. Du findest es
 
 - in [Ordnern](/folders) im Menü der Datei (**⋯**, Rechtsklick oder lange drücken),
 - oben in der Vorschau,
 - unter der Karte einer Datei in einem Dokument,
 - neben einer Datei in einer Dateien-Eigenschaft.
 
-Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts. Bist du fertig, schließ den Tab.
-
-Welche Dateien sich bearbeiten und welche sich nur ansehen lassen, bestimmt der Office-Server. Flowplan bietet nur an, was er kann.
+Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts.
 
 ### Neue Dateien
 
-Im Ordner legt **Neue Office-Datei** ein leeres Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie. Lässt der Browser den neuen Tab nicht zu, öffnet **Bearbeiten** in der Meldung die Datei.
+- **Im Ordner** legt **Neue Office-Datei** ein leeres Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie.
+- **Neue Seite → Office** fragt nach Name und Bereich. Die Datei landet im Ordner **Office** dieses Bereichs; gibt es ihn noch nicht, entsteht er dabei.
 
 ### Speichern und Versionen
 
-Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird **eine** [Version](/media-library#versionen-einer-datei) der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.
+Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird **eine** [Version](/media-library#versionen-einer-datei) der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Datei, wie sie vorher war, bleibt unter **Versionen …**. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.
 
-Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter **Versionen …**. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg.
+Dateien, ihre Versionen und noch nicht in die Datei geschriebene Änderungen zählen zum [Speicherplatz](/media-library) von Konto und Arbeitsbereich.
+
+Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt, und bietet deine als Download an. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter **Versionen …**. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg.
+
+## Flowplans eigene Editoren (Beta) {since=0.17.0}
+
+Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.
+
+Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. **Kopie herunterladen** gibt dir den Stand von jetzt.
+
+### Textdokumente
+
+Seiten wie auf Papier, mit Absatzformaten, Schriften, Listen, Tabellen, Bildern, Links, Kopf- und Fußzeilen. **Im Dokument suchen** ersetzt auch.
+
+- **Kommentare**: Text auswählen und **Auswahl kommentieren**. Rechts stehen alle Kommentare mit Antworten.
+- **Änderungen verfolgen** markiert, was du schreibst und löschst. Andere nehmen es unter **Kommentare und Änderungen** an oder lehnen es ab, auch später in Word.
+- **Rückgängig** nimmt nur deine eigenen Änderungen zurück.
+- Links auf Bildern und eine digitale Signatur gehen beim Speichern verloren.
+
+### Tabellen
+
+Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. **Funktionen** schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht.
+
+- Diagramme, Pivot-Tabellen, Kommentare, Auswahllisten, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.
+- Bei sehr großen Tabellen (über 100.000 Zellen) dauert es einige Sekunden, das Löschen einer Zeile rückgängig zu machen.
+
+### Präsentationen
+
+Folien mit Layouts, Texte, Formen, Bilder, Tabellen und Notizen für dich. **Präsentieren** zeigt die Folien auf dem ganzen Bildschirm.
+
+- Diagramme siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.
+- Animationen und Übergänge laufen hier nicht ab. Sie bleiben in der Datei.
+- Ändern zwei Personen gleichzeitig dieselbe Tabelle, gilt die letzte Änderung.
+
+### Grenzen
+
+- Nur `.docx`, `.xlsx` und `.pptx`. OpenDocument, ältere Formate und Dateien mit Makros zeigt weiterhin die [Vorschau](/file-previews).
+- Höchstens **40 MB** pro Datei.
+- Fällt die Verbindung kurz aus, schreibst du weiter; die Änderungen gehen hinaus, sobald sie wieder da ist. Zum Öffnen brauchst du eine Verbindung.
+- Offen in einem anderen Programm, etwa über das [Netzlaufwerk](/network-drive), lässt sich die Datei hier so lange nur ansehen.
+
+### Ausschalten
+
+Die Administration schaltet die Editoren unter **Einstellungen → Instanz → Erweiterungen & Domains → Office-Dateien bearbeiten → Flowplans eigene Editoren (Beta)** aus. Dann bleibt es bei der Vorschau. Mit einem Office-Server öffnet immer dieser die Dateien.
 
 ## Was nicht geht {since=0.17.0}
 
-- **Verschlüsselte Bereiche**: Der Server kann die Dateien nicht lesen, also auch der Office-Server nicht.
+- **Verschlüsselte Bereiche**: Der Server kann die Dateien nicht lesen.
 - **Geschützte Seiten und Journale mit PIN**: Ihre Dateien öffnen sich nicht im Editor.
 - **Freigabelinks und veröffentlichte Seiten**: Besucher ohne Konto sehen nur die Vorschau.
 - **Dateien aus dem Chat**: Lege sie zuerst in einem Ordner ab.
 - **Umbenennen und „Speichern unter“** im Editor: Beides machst du in Flowplan.
-- **Offline**: Der Editor braucht eine Verbindung.
 
-Meldest du dich in Flowplan ab, endet auch das Bearbeiten. Schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen.
+Nur mit einem Office-Server: Er bestimmt, welche Dateien sich bearbeiten und welche sich nur ansehen lassen, und er braucht immer eine Verbindung. Meldest du dich in Flowplan ab, endet auch das Bearbeiten; schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen.
 
 ## Einen Office-Server einrichten {since=0.17.0}
 

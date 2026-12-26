@@ -1077,23 +1077,57 @@ const collectScenes: Scene[] = [
     },
   },
 ];
-// Editing office files (#1664). The gallery's server has no office server;
-// one for all would add its buttons to every other folder scene. So what the
-// app hears of it is made up here, scene by scene, and the editor is a sheet
-// of paper served from this origin.
-const officeCovers = ["components/office-edit-link.tsx", "lib/office-client.ts", "app/office-edit.css"];
-const officePageCovers = ["components/office-page.tsx", "app/office/[id]/page.tsx", "app/office-edit.css"];
-const OFFICE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const OFFICE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+// Editing office files (#1664). The gallery's server has no office server,
+// so Flowplan's own editors open the files. What the app hears of an office
+// server is made up here, scene by scene, and its editor is a sheet of paper
+// served from this origin; those scenes use an OpenDocument file, which the
+// own editors leave alone.
+const officeCovers = [
+  "components/office-edit-link.tsx",
+  "lib/office-client.ts",
+  "app/office-edit.css",
+];
+const officePageCovers = [
+  "components/office-page.tsx",
+  "app/office/[id]/page.tsx",
+  "app/office-edit.css",
+];
+const OFFICE_DOCX =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const OFFICE_ODT = "application/vnd.oasis.opendocument.text";
+const OFFICE_XLSX =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function officeUpload(
+  ctx: SceneContext,
+  pageId: string,
+  name: string,
+  mimeType: string,
+  buffer: Buffer,
+) {
+  const response = await ctx.api.post("/api/upload", {
+    headers: { origin: ctx.origin },
+    multipart: { pageId, file: { name, mimeType, buffer } },
+  });
+  if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+  return (await response.json()) as { id: string; url: string };
+}
+async function openDocument(ctx: SceneContext, title: string) {
+  const { odt } = await import("../../tests/helpers/office-fixtures");
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  return await officeUpload(
+    ctx,
+    pageId,
+    "Letter to the landlord.odt",
+    OFFICE_ODT,
+    await odt([{ heading: 1, text: "The kitchen" }]),
+  );
+}
 async function officeFiles(ctx: SceneContext, pageId: string) {
   const { docx } = await import("../../tests/helpers/office-fixtures");
-  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
-    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
-    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
-    return (await response.json()) as { id: string; url: string };
-  };
+  const upload = (name: string, mimeType: string, buffer: Buffer) =>
+    officeUpload(ctx, pageId, name, mimeType, buffer);
   return {
-    letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }])),
+    letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }], { plain: true })),
     costs: await upload("Costs.xlsx", OFFICE_XLSX, await excelWorkbook({ Costs: [["Item", "Amount"], ["Paint", "240"], ["Tiles", "1180"]] })),
   };
 }
@@ -1122,11 +1156,26 @@ async function withOffice(page: Page, ctx: SceneContext, hash: string) {
     location.hash = h;
   }, hash);
 }
-async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode = "edit", minutes = 600 }: { mode?: "edit" | "view"; minutes?: number } = {}) {
-  const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title }));
+async function officeEditor(
+  page: Page,
+  ctx: SceneContext,
+  title: string,
+  {
+    mode = "edit",
+    minutes = 600,
+  }: { mode?: "edit" | "view"; minutes?: number } = {},
+) {
+  const letter = await openDocument(ctx, title);
   await page.route("**/api/office/open", async (route) =>
     route.fulfill({
-      json: { name: "Letter to the landlord.docx", mode, action: `${ctx.origin}/gallery-office-editor`, origin: ctx.origin, token: "gallery", ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000 },
+      json: {
+        name: "Letter to the landlord.odt",
+        mode,
+        action: `${ctx.origin}/gallery-office-editor`,
+        origin: ctx.origin,
+        token: "gallery",
+        ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000,
+      },
     }),
   );
   await page.route("**/gallery-office-editor", (route) =>
@@ -1138,7 +1187,204 @@ async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode
   await ctx.open(`/office/${letter.id}`);
   await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
 }
+// Flowplan's own editors, with a file made in the folder or uploaded there.
+const ownOffice = ["components/office/office-screen.tsx", "app/office.css"];
+const ownSheet = [
+  ...ownOffice,
+  "components/office/sheet-editor.tsx",
+  "components/office/sheet/toolbar.tsx",
+  "components/office/sheet/tabs.tsx",
+  "components/office/sheet/overlay.tsx",
+  "app/office-sheet.css",
+];
+const ownSlides = [
+  ...ownOffice,
+  "components/office/slides-editor.tsx",
+  ...["canvas", "native", "rail", "text-editor", "tools", "view"].map(
+    (name) => `components/office/slides/${name}.tsx`,
+  ),
+  "app/office-slides.css",
+];
+const SHEET_ROWS = [
+  ["Item", "Amount", "Tax", "Total"],
+  ...[
+    ["Paint", 240],
+    ["Tiles", 1180],
+    ["Worktop", 860],
+    ["Lamps", 320],
+    ["Plumber", 1450],
+  ].map(([item, amount], i) => [
+    String(item),
+    String(amount),
+    `=B${i + 2}*0.19`,
+    `=B${i + 2}+C${i + 2}`,
+  ]),
+];
+async function ownSheetScene(page: Page, ctx: SceneContext, title: string) {
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  const response = await ctx.api.post("/api/office/new", {
+    headers: { origin: ctx.origin },
+    data: { pageId, kind: "sheet", name: "Costs" },
+  });
+  if (!response.ok()) throw new Error(`office/new: ${response.status()}`);
+  await ctx.open(`#office/${((await response.json()) as { id: string }).id}`);
+  await page
+    .locator(".office-screen[data-shown] .sheet-grid canvas")
+    .first()
+    .waitFor();
+  const cell = page.getByRole("textbox", { name: "Cell to go to" });
+  // Row by row, from cell to cell with the Tab key.
+  for (const [r, row] of SHEET_ROWS.entries()) {
+    await cell.fill(`A${r + 1}`);
+    await cell.press("Enter");
+    for (const text of row) {
+      await page.keyboard.type(text);
+      await page.keyboard.press("Tab");
+    }
+  }
+  await cell.fill("D2");
+  await cell.press("Enter");
+  await page
+    .locator(".office-state[data-state=saved]")
+    .waitFor({ state: "attached" });
+}
+async function ownSlidesScene(page: Page, ctx: SceneContext, title: string) {
+  const { deck } = await import("../../tests/helpers/office-deck");
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  const file = await officeUpload(
+    ctx,
+    pageId,
+    "Kitchen.pptx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    await deck([
+      { title: "The new kitchen", text: "Our plan for spring" },
+      { title: "What happens when", body: ["Paint in January", "Tiles in February", "Worktop in March"] },
+      { title: "Costs", table: [["Item", "Amount"], ["Paint", "240 €"], ["Tiles", "1,180 €"], ["Worktop", "860 €"]] },
+    ]),
+  );
+  await ctx.open(`#office/${file.id}`);
+  await page
+    .locator(".office-screen[data-shown] .os-slide-button")
+    .first()
+    .waitFor();
+  await page.locator(".os-room").getByText("The new kitchen").first().waitFor();
+}
+const ownDocument = [
+  ...ownOffice,
+  "components/office/document-editor.tsx",
+  ...["find-bar", "pointer-menu", "review", "shell", "toolbar"].map(
+    (name) => `components/office/document/${name}.tsx`,
+  ),
+  "app/office-document.css",
+];
+async function ownDocumentScene(page: Page, ctx: SceneContext, title: string) {
+  const { letter } = await officeFiles(
+    ctx,
+    await ctx.fixture({ kind: "folder", title }),
+  );
+  await ctx.open(`#office/${letter.id}`);
+  await page
+    .locator(".office-screen[data-shown] .superdoc-line")
+    .first()
+    .waitFor();
+}
 const officeScenes: Scene[] = [
+  {
+    id: "office-own-document",
+    group: "Pages",
+    title: "Flowplan's own text document editor",
+    covers: ownDocument,
+    steps: async (page, ctx) =>
+      await ownDocumentScene(page, ctx, "Renovation (own document)"),
+  },
+  {
+    id: "office-own-document-review",
+    group: "Pages",
+    title: "Flowplan's own text document editor: comments and changes",
+    covers: ownDocument,
+    steps: async (page, ctx) => {
+      const { docx } = await import("../../tests/helpers/office-fixtures");
+      const by = 'w:author="Mara Jensen" w:date="2027-03-01T10:00:00Z"';
+      const pageId = await ctx.fixture({ kind: "folder", title: "Renovation (own review)" });
+      const letter = await officeUpload(
+        ctx,
+        pageId,
+        "Letter to the landlord.docx",
+        OFFICE_DOCX,
+        await docx(
+          [
+            { heading: 1, text: "The kitchen" },
+            {
+              raw: `<w:p><w:r><w:t xml:space="preserve">Dear Ms Jensen, we would like to renovate the kitchen </w:t></w:r><w:del w:id="901" ${by}><w:r><w:delText>in spring</w:delText></w:r></w:del><w:ins w:id="902" ${by}><w:r><w:t>in March</w:t></w:r></w:ins><w:r><w:t>.</w:t></w:r></w:p>`,
+            },
+            { bullet: "New worktop" },
+            { bullet: "Tiles behind the sink" },
+          ],
+          { plain: true },
+        ),
+      );
+      await ctx.open(`#office/${letter.id}`);
+      await page.locator(".office-screen[data-shown] .superdoc-line").first().waitFor();
+      await button(page, /^Comments and changes/).first().click();
+      await page.locator(".office-doc-review").getByText("Mara Jensen").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-sheet",
+    group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
+    title: "Flowplan's own spreadsheet editor",
+    covers: ownSheet,
+    steps: async (page, ctx) =>
+      await ownSheetScene(page, ctx, "Renovation (own sheet)"),
+  },
+  {
+    id: "office-own-sheet-functions",
+    group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
+    title: "Flowplan's own spreadsheet editor: functions",
+    covers: ownSheet,
+    steps: async (page, ctx) => {
+      await ownSheetScene(page, ctx, "Renovation (own functions)");
+      await button(page, "Functions").first().click();
+      await page.getByRole("menu").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-slides",
+    group: "Pages",
+    title: "Flowplan's own presentation editor",
+    covers: ownSlides,
+    steps: async (page, ctx) =>
+      await ownSlidesScene(page, ctx, "Renovation (own slides)"),
+  },
+  {
+    id: "office-own-slides-present",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: presenting",
+    covers: ["components/office/slides/present.tsx", "app/office-slides.css"],
+    steps: async (page, ctx) => {
+      await ownSlidesScene(page, ctx, "Renovation (own presenting)");
+      await button(page, "Present").first().click();
+      await page.locator(".os-present").first().waitFor();
+    },
+  },
+  {
+    id: "new-page-office",
+    group: "Dialogs",
+    title: "New page: a new spreadsheet",
+    path: "#new",
+    covers: ["components/new-page-dialog.tsx", "app/new-page-dialog.css"],
+    steps: async (page) => {
+      await waitDialog(page, "New page");
+      await dialog(page, "New page")
+        .getByRole("radio", { name: /^Spreadsheet/ })
+        .click();
+      await button(dialog(page, "New page"), "Create file").waitFor();
+    },
+  },
   {
     id: "office-folder-new",
     group: "Pages",
@@ -1266,7 +1512,7 @@ const officeScenes: Scene[] = [
     covers: officePageCovers,
     steps: async (page, ctx) => {
       // The gallery's server has no office server: its own answer.
-      const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (refused)" }));
+      const letter = await openDocument(ctx, "Renovation (refused)");
       await ctx.open(`/office/${letter.id}`);
       await button(page, "Try again").waitFor();
     },
