@@ -537,15 +537,15 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
   const heading = headingOf(access);
   if (access.locked || access.encrypted) return { title: heading, ...status(access), url: url(access.page.id), items: [] };
   if (access.page.kind === "database") {
-    const loaded = await loadView(user, access.page, config.viewId);
+    const loaded = await loadView(user, access.page, config.viewId, undefined, undefined, config.max);
     const props = config.properties.map((id) => loaded.shown.find((f) => f.id === id)).filter((f): f is Field => !!f && f !== loaded.fields[0]);
     return {
       title: heading,
       view: loaded.view.name,
       url: url(access.page.id),
-      total: loaded.rows.length,
+      total: loaded.total,
       properties: props.map((f) => clip(f.name, 30)),
-      items: await mapAsync(loaded.rows.slice(0, config.max), async (row) => ({
+      items: await mapAsync(loaded.rows, async (row) => ({
         id: row.id,
         title: rowTitle(loaded, row),
         values: await mapAsync(props, async (f) => clip(await valueText(f, row.cells[f.id]), 40)),
