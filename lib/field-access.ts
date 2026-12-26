@@ -262,6 +262,20 @@ export async function unwritableFieldIds(user: Identity, page: Page, fields: Fie
   const readable = readableFieldIds(viewer, fields, await remoteResolver(user, fields));
   return new Set(fields.filter((f) => !canWriteField(viewer, f, readable)).map((f) => f.id));
 }
+// What a database rule may read and change: the rights its person has now
+// (whoever set it up). A rule without one – or whose person is gone from the
+// page – counts as a reader without an account: only what everyone may read
+// and change. `person`: null then, and where nothing depends on it.
+export type StandingRights = { person: Identity | null; hidden: Set<string>; locked: Set<string> };
+export async function standingRights(userId: string | null | undefined, page: Page, fields: Field[]): Promise<StandingRights> {
+  if (!hasFieldAccess(fields) && !fields.some((f) => f.type === "relation" || f.type === "rollup")) return { person: null, hidden: new Set(), locked: new Set() };
+  const user = userId ? await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", userId) : undefined;
+  const person = user ? ({ ...user, groups: [], isAdmin: false } as Identity) : null;
+  const role = person ? await pageRole(person, page) : null;
+  if (person && role) return { person, hidden: await hiddenFieldsFor(person, page, fields, role), locked: await unwritableFieldIds(person, page, fields) };
+  const readable = readableFieldIds(publicViewer, fields);
+  return { person: null, hidden: publicHiddenFieldIds(fields), locked: new Set(fields.filter((f) => !canWriteField(publicViewer, f, readable)).map((f) => f.id)) };
+}
 export function fieldWriteMessage(field: Pick<Field, "name">) {
   return `„${field.name}“ ist nur für bestimmte Personen bearbeitbar.`;
 }

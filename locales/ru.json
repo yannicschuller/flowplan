@@ -164,6 +164,7 @@
   "“{0}” cannot be imported as an editable diagram.": "«{0}» нельзя импортировать как редактируемую диаграмму.",
   "“{0}” cannot be used as a side of a card.": "«{0}» нельзя использовать как сторону карточки.",
   "“{0}” completed": "«{0}» выполнено",
+  "“{0}” contains properties or records with their own access rights. Only owners move it to another workspace.": "«{0}» содержит свойства или записи с собственными правами доступа. Переместить в другое рабочее пространство могут только владельцы.",
   "“{0}” copied to “{1}”.": "«{0}» скопировано в «{1}».",
   "“{0}” could not be downloaded": "Не удалось скачать «{0}»",
   "“{0}” could not be downloaded (HTTP {1})": "Не удалось загрузить «{0}» (HTTP {1})",

@@ -2908,6 +2908,7 @@ const patterns: [RegExp, string][] = [
   [/^Speicherkontingent des Arbeitsbereichs erschöpft \((.+) von (.+) MB belegt\)\.$/, "The workspace's storage quota is used up ($1 of $2 MB used)."],
   [/^Speicherkontingent des Arbeitsbereichs reicht nicht \((.+) von (.+) MB belegt, benötigt zusätzlich (.+)\)\.$/, "The workspace's storage quota is not enough ($1 of $2 MB used, $3 more needed)."],
   [/^Ungültiger Wert für „(.+)“\.$/, "Invalid value for “$1”."],
+  [/^„(.+)“ enthält Eigenschaften oder Einträge mit eigenen Rechten\. Nur Besitzer verschieben sie in einen anderen Arbeitsbereich\.$/, "“$1” contains properties or records with their own access rights. Only owners move it to another workspace."],
   [/^„(.+)“ ist über die Eigenschaft „(.+)“ mit einer Datenbank verknüpft, die nicht mitverschoben wird\. Löse die Relation, bevor du in einen anderen Arbeitsbereich verschiebst\.$/, "“$1” is linked through the property “$2” to a database that is not moved along. Remove the relation before moving to another workspace."],
   [/^Die Seite konnte nicht geladen werden: (.+)$/, "The page could not be loaded: $1"],
   [/^NetBox antwortet mit Fehler (\d+)\.$/, "NetBox answers with error $1."],

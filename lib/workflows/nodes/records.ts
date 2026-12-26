@@ -159,6 +159,10 @@ export const recordUpdate: NodeImpl = async (ctx) => {
       const refused = Object.keys(values).filter((k) => locked.has(k));
       if (refused.length) throw new StepError(`Keine Schreibrechte für „${batch.fields.find((f) => f.id === refused[0])?.name}“.`, "permission");
     }
+    // A database rule leaves alone what its person may not change (any more);
+    // refusing would block the change of whoever triggered it.
+    const own = ctx.legacy?.rights?.locked;
+    if (own?.size) values = Object.fromEntries(Object.entries(values).filter(([k]) => !own.has(k)));
     if (c.onlyEmpty) values = Object.fromEntries(Object.entries(values).filter(([k]) => isEmpty({ ...batch.row.cells, ...batch.patch }[k])));
     // A required property keeps its value (#443), as with row.update.
     const cleared = clearedRequired(batch.fields, values, { ...batch.row.cells, ...batch.patch });
@@ -229,14 +233,17 @@ async function legacyCreate(ctx: NodeRun): Promise<{ port: string; output: unkno
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", c.database))!;
   const template = c.template ? await one<RowTemplate>("SELECT * FROM row_templates WHERE id=? AND page_id=?", c.template, c.database) : undefined;
   const cells: Cells = { ...(template ? JSON.parse(template.cells) : {}) };
+  const fields = await databaseFields(c.database);
   for (const [fieldId, raw] of Object.entries(c.values || {})) cells[fieldId] = typeof raw === "string" && hasPlaceholders(raw) ? renderValue(raw, ctx.scope) : raw;
+  // Only what they may change now, as with row.create.
+  for (const fieldId of await unwritableFieldIds(who, page, fields)) delete cells[fieldId];
   const rid = id();
   await run(
     "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)",
     rid,
     c.database,
     // Properties without a value get their default (#411), as with row.create.
-    JSON.stringify(withDefaults(await databaseFields(c.database), cells, { creator: who.id, timeZone: ctx.scope.timeZone })),
+    JSON.stringify(withDefaults(fields, cells, { creator: who.id, timeZone: ctx.scope.timeZone })),
     Date.now() + (ctx.legacy?.created.n ?? 0),
     who.id,
     who.id,
@@ -254,7 +261,9 @@ export const recordTemplate: NodeImpl = async (ctx) => {
   if (isTriggerRecord(ctx, c.record)) {
     const batch = ctx.inline!;
     if (!ctx.legacy && ctx.runner) await requireRecordWrite(ctx, batch.databasePage, batch.rowId, batch.fields, []);
+    const locked = ctx.legacy ? ctx.legacy.rights?.locked : ctx.runner ? await unwritableFieldIds(ctx.runner, batch.databasePage, batch.fields) : undefined;
     batch.templates.push({
+      locked: locked ?? new Set(),
       key: ctx.legacy ? ctx.legacy.ruleId : `wf:${ctx.run.pageId}:${ctx.node.id}`,
       template: c.template,
       mode: c.mode,
@@ -314,7 +323,7 @@ export const recordReply: NodeImpl = async (ctx) => {
 
 // A template on the triggering record, once per rule (or node) and record:
 // the rules' applyTemplateOnce, unchanged.
-export async function applyTemplateOnce(page: Page, rowId: string, key: string, label: string, templateId: string, mode: "empty" | "append", actor: Identity | null, fields: Field[], by: string | null = null) {
+export async function applyTemplateOnce(page: Page, rowId: string, key: string, label: string, templateId: string, mode: "empty" | "append", actor: Identity | null, fields: Field[], by: string | null = null, locked: ReadonlySet<string> = new Set()) {
   const settings = await databaseSettings(page.id);
   const template = await one<RowTemplate>("SELECT * FROM row_templates WHERE id=? AND page_id=?", templateId, page.id);
   if (!template) return;
@@ -323,7 +332,8 @@ export async function applyTemplateOnce(page: Page, rowId: string, key: string, 
   const raw = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!raw) return;
   const row: Row = { ...raw, cells: JSON.parse(raw.cells) };
-  const applied = await applyTemplate({ page, row, template, actor, mode });
+  // Without the properties the rule's or workflow's person may not change.
+  const applied = await applyTemplate({ page, row, template, actor, mode, keep: (field, value) => (locked.has(field.id) ? undefined : value) });
   if (Object.keys(applied.cells).length) {
     const next = { ...row.cells, ...applied.cells };
     // The record's activity names the rule or workflow (#1091).

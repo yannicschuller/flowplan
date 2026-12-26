@@ -10,6 +10,7 @@ import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-find-hidden-"));
 const { drainWorkflows } = await import("../lib/workflows/queue");
 const S = await import("./helpers/workflow-setup");
+const { one } = await import("../lib/db");
 const { act, editor, node, chain, workflow, runsOf, outputOf, manual, fields, makeDatabase } = S;
 
 test("find records neither filters nor sorts on a property hidden from the runner", async () => {
@@ -34,4 +35,25 @@ test("find records neither filters nor sorts on a property hidden from the runne
   assert.equal((await outputOf(r.id, probe.id)).count, 0, "a condition on a hidden property matches nothing");
   const order = (await outputOf(r.id, sorted.id)).records.map((x: { title: string }) => x.title);
   assert.deepEqual(order, ["First", "Second"], "the hidden property does not order the records");
+});
+
+test("a trigger does not start for changes of a property hidden from the runner", async () => {
+  const dbFields = [...fields, { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }, { id: "note", name: "Note", type: "text" }];
+  const dbId = await makeDatabase("Reviews", dbFields as never);
+  const rid = ((await act({ action: "row.create", pageId: dbId, cells: { title: "First", secret: "a", note: "" } })) as { id: string }).id;
+  const flow = async (name: string, watched: string[], who = editor) => {
+    const t = node("trigger.record.changed", { database: dbId, fields: watched }, "Changed");
+    return (await workflow(name, chain(t, node("logic.set", { values: [{ name: "x", value: "1", type: "text" }] }, "Set")), who)).pageId;
+  };
+  const probe = await flow("Probe", ["secret"]),
+    any = await flow("Any", []),
+    owners = await flow("Owners", ["secret"], S.owner);
+  const change = async (cells: Record<string, string>) =>
+    await act({ action: "row.update", pageId: dbId, rowId: rid, version: (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version, cells });
+  await change({ secret: "b" });
+  await drainWorkflows();
+  assert.deepEqual([(await runsOf(probe)).length, (await runsOf(any)).length, (await runsOf(owners)).length], [0, 0, 1]);
+  await change({ secret: "c", note: "x" });
+  await drainWorkflows();
+  assert.deepEqual([(await runsOf(probe)).length, (await runsOf(any)).length, (await runsOf(owners)).length], [0, 1, 2]);
 });

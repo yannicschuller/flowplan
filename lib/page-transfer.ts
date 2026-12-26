@@ -4,7 +4,46 @@
 import { all, audit, one, run } from "./db";
 import { HttpError } from "./auth";
 import { enforceQuota } from "./instance-ops";
-import type { Field, Identity } from "./types";
+import { hasFieldAccess } from "./field-access";
+import { pageRole } from "./permissions";
+import { versionHtml, type StoredVersionContent } from "./version-payload";
+import type { Field, Identity, Page } from "./types";
+
+// In the other workspace the rights of whoever moves the pages may be
+// higher than here, and groups and people of this one no longer count. So a
+// database with properties or records only some people may read or change
+// leaves its workspace only with an owner – as for restoring a version
+// (lib/api.ts snapshot.restore). Records in the trash and saved versions
+// come along and count too; so do pages of the subtree in the trash.
+async function assertMayCarry(user: Identity, ids: string[]) {
+  for (const pageId of ids) {
+    const page = await one<Page>("SELECT * FROM pages WHERE id=? AND kind='database'", pageId);
+    if (!page || (await pageRole(user, page)) === "owner") continue;
+    if (await hasOwnRights(pageId))
+      throw new HttpError(403, `„${page.title || "Datenbank"}“ enthält Eigenschaften oder Einträge mit eigenen Rechten. Nur Besitzer verschieben sie in einen anderen Arbeitsbereich.`);
+  }
+}
+type StoredDatabase = { database?: { fields?: Pick<Field, "access">[] }; rows?: { access?: unknown }[] };
+const ownAccess = (access: unknown) => typeof access === "string" && !!access && access !== "inherit";
+async function hasOwnRights(pageId: string) {
+  const stored = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
+  if (hasFieldAccess(JSON.parse(stored?.fields || "[]") as Field[])) return true;
+  if (await one("SELECT 1 FROM rows WHERE page_id=? AND access<>'inherit' LIMIT 1", pageId)) return true;
+  for (const { id } of await all<{ id: string }>("SELECT id FROM row_trash WHERE page_id=?", pageId)) {
+    const trashed = await one<{ payload: string }>("SELECT payload FROM row_trash WHERE id=?", id);
+    if (trashed && ownAccess((JSON.parse(trashed.payload) as { row?: { access?: unknown } }).row?.access)) return true;
+  }
+  // One version at a time (each may hold many records), and parsed only
+  // when it names any access at all.
+  for (const { id } of await all<{ id: string }>("SELECT id FROM snapshots WHERE page_id=? ORDER BY created_at DESC", pageId)) {
+    const version = await one<StoredVersionContent>("SELECT html,html_gzip FROM snapshots WHERE id=?", id);
+    const json = version ? versionHtml(version) : "";
+    if (!/"access"\s*:\s*(?:\{|"(?!inherit"|"))/.test(json)) continue;
+    const data = JSON.parse(json) as StoredDatabase;
+    if (hasFieldAccess(data.database?.fields || []) || (data.rows || []).some((r) => ownAccess(r.access))) return true;
+  }
+  return false;
+}
 
 export async function transferPages(
   user: Identity,
@@ -12,6 +51,7 @@ export async function transferPages(
   fromWorkspace: string,
   toWorkspace: string,
 ) {
+  await assertMayCarry(user, ids);
   const moving = new Set(ids);
   const placeholders = ids.map(() => "?").join(",");
   // Relations would point across workspaces: refuse instead of losing them.

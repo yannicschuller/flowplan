@@ -164,6 +164,7 @@
   "“{0}” cannot be imported as an editable diagram.": "“{0}” no se puede importar como diagrama editable.",
   "“{0}” cannot be used as a side of a card.": "“{0}” no se puede usar como cara de una tarjeta.",
   "“{0}” completed": "“{0}” completada",
+  "“{0}” contains properties or records with their own access rights. Only owners move it to another workspace.": "“{0}” contiene propiedades o registros con permisos propios. Solo los propietarios pueden moverlo a otro espacio de trabajo.",
   "“{0}” copied to “{1}”.": "“{0}” copiado a “{1}”.",
   "“{0}” could not be downloaded": "No se pudo descargar “{0}”",
   "“{0}” could not be downloaded (HTTP {1})": "No se pudo descargar “{0}” (HTTP {1})",
