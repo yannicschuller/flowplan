@@ -8172,6 +8172,23 @@ const dialogScenes: Scene[] = [
       await wizard.getByRole("region", { name: "Preview of the import" }).getByText("3 records, 3 columns", { exact: false }).waitFor();
     },
   },
+  // Another import still runs (#1819): its progress, and cancelling it.
+  {
+    id: "import-wizard-running",
+    group: "Dialogs",
+    title: "Import: another one still running",
+    path: "#settings/data",
+    covers: ["components/import-running.tsx", "components/import-client.ts", "app/import-wizard.css"],
+    steps: async (page) => {
+      const job = "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00";
+      await page.route("**/api/import/source?*", (route) => route.fulfill({ status: 409, json: { error: "Es läuft schon ein Import. Bitte warte, bis er fertig ist.", running: { job, label: "Notion" } } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, cancellable: true } }));
+      await page.getByRole("button", { name: "Import …" }).click();
+      const wizard = page.getByRole("dialog", { name: "Import" });
+      await wizard.getByLabel("File to import").setInputFiles({ name: "Notes.enex", mimeType: "application/xml", buffer: Buffer.from("<en-export></en-export>") });
+      await wizard.getByRole("button", { name: "Cancel import" }).waitFor();
+    },
+  },
   {
     id: "workspace-switcher",
     group: "Dialogs",

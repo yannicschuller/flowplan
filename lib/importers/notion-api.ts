@@ -27,7 +27,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { HttpError } from "../auth";
 import { safeFetch } from "../safe-fetch";
-import { jobProgress } from "../background-jobs";
+import { jobProgress, jobStopPoint } from "../background-jobs";
 import { ct } from "../content-locale";
 import { escapeInline } from "../inline-markdown";
 import { calloutIcon } from "../callout-types";
@@ -118,6 +118,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
   async function call(method: "GET" | "POST", path: string, body?: unknown, callOptions: CallOptions = {}): Promise<Json> {
     let waited = 0;
     for (let attempt = 0; ; attempt++) {
+      await jobStopPoint();
       const wait = last + interval - Date.now();
       if (wait > 0) await sleep(wait);
       last = Date.now();
@@ -210,6 +211,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
       return { error: "invalid" as const };
     }
     const own = testing && parsed.origin === new URL(base).origin;
+    await jobStopPoint();
     if (!own && (parsed.protocol !== "https:" || !NOTION_FILE_HOSTS.test(parsed.hostname))) return { error: "host" as const };
     // Two more attempts on 5xx, timeouts and network errors.
     for (let attempt = 0; ; attempt++) {
