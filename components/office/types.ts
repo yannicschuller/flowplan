@@ -3,6 +3,15 @@
 import type { OfficeChannel } from "@/lib/office-channel";
 import type { OpenedOffice } from "@/lib/office-live";
 
+// What else than its own file an editor makes of what is open (download.tsx
+// names them): a finished file, or a page to print, of which the browser's
+// print dialog makes the PDF – with real text, every font and every script.
+export type OfficeFormat = "pdf" | "md" | "html" | "txt" | "csv" | "ods" | "png";
+export type OfficeExport = { file: Blob; extension: string } | { print: string };
+// More than a page to print can hold.
+export class TooLarge extends Error {}
+export type OfficeFormats = Partial<Record<OfficeFormat, (name: string) => Promise<OfficeExport>>>;
+
 // What the screen asks of an editor.
 export type OfficeEditorHandle = {
   // Gives the changes it still holds back to channel.push(), now.
@@ -13,6 +22,8 @@ export type OfficeEditorHandle = {
   // channel.seq. `state` is what an editor opened later starts from, `file`
   // the docx, xlsx or pptx.
   capture: () => { state: Promise<Uint8Array> | Uint8Array; file: () => Promise<Blob> };
+  // As it is at the call, after flush(). What makes them is loaded then.
+  formats?: OfficeFormats;
 };
 export type OfficeEditorProps = {
   opened: OpenedOffice;
