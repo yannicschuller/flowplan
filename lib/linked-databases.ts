@@ -37,7 +37,7 @@ async function hostDocument(
   if (host.kind !== "document")
     throw new HttpError(400, "Einbettung benötigt ein Dokument.");
   if (write && host.locked)
-    throw new HttpError(409, "Das Dokument ist gesperrt.");
+    throw new HttpError(409, "Das Dokument ist schreibgeschützt.");
   const stored = await one<{
     state: Uint8Array | null;
     html: string;

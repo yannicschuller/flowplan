@@ -58,7 +58,7 @@ export type VersionBlock = "chat" | "encrypted" | "locked" | "read-only" | "atta
 const REFUSALS: Record<VersionBlock, [number, string]> = {
   chat: [409, VERSION_CHAT],
   encrypted: [409, VERSION_ENCRYPTED],
-  locked: [409, "Diese Seite ist gesperrt."],
+  locked: [409, "Diese Seite ist schreibgeschützt."],
   "read-only": [403, "Keine Berechtigung für diese Seite."],
   attached: [409, VERSION_ATTACHED],
   notebook: [409, VERSION_NOTEBOOK],

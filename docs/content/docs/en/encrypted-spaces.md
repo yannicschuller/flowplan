@@ -1,5 +1,5 @@
 ---
-keywords: end-to-end, e2e, encryption, password, private, protected page, protection password, lock a page
+keywords: end-to-end, e2e, encryption, password, private, protected page, protection password, lock a page, protect with password
 ---
 
 # Encrypted spaces
@@ -105,13 +105,13 @@ Under **Manage space → Protection password**, whoever manages the space – it
 
 ### Protect a page
 
-Anyone who may edit a page chooses **Protect page** in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a lock, its title stays visible. **Remove protection** works only while the space is unlocked.
+Anyone who may edit a page chooses **Protect with password** in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. **Remove password protection** works only while the space is unlocked.
 
 Protecting a page revokes every share link and publication of the page and the pages below it and switches off public forms of its databases. New ones cannot be created – not even while the space is unlocked.
 
 ### Unlock
 
-A protected page first shows **This page is protected**. With the protection password or **Unlock with passkey** the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose **Lock now** in the page menu.
+A protected page first shows **This page is protected**. With the protection password or **Unlock with passkey** the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose **Ask for the password again** in the page menu.
 
 The passkey has to recognise you: Face ID, Touch ID, Windows Hello, a fingerprint or the device PIN. A security key that only checks for a touch does not do. You add a passkey under **Settings → Account & security → Passkeys**. In the app for iPhone, iPad and Android, whose window offers no passkeys, you unlock with Face ID, Touch ID or the fingerprint instead (see below); the desktop app offers the passkey where its window can use passkeys (Windows Hello, Touch ID in newer versions for the Mac), otherwise only the password as well.
 

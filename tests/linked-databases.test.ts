@@ -238,11 +238,11 @@ test("source and host permissions, locks, private spaces, deletion and workspace
   await assert.rejects(async () => await linked(host, a, await change(), viewer), /Berechtigung/);
   await act({ action: "page.update", pageId: host, patch: { locked: true } });
   await linked(host, a, await change(), owner);
-  await assert.rejects(async () => await configure(host, a, (await database(source)).views), /gesperrt/);
+  await assert.rejects(async () => await configure(host, a, (await database(source)).views), /schreibgeschützt/);
   await act({ action: "page.update", pageId: host, patch: { locked: false } });
   await act({ action: "page.update", pageId: source, patch: { locked: true } });
   await configure(host, a, (await database(source)).views);
-  await assert.rejects(async () => await linked(host, a, await change()), /gesperrt/);
+  await assert.rejects(async () => await linked(host, a, await change()), /schreibgeschützt/);
   const privateSpace = (await act({
     action: "space.create",
     workspaceId: wid,
@@ -423,7 +423,7 @@ test("group moves commit source cells and host order atomically, including faile
     records = await rows(source);
   await assert.rejects(
     async () => await move({ from: JSON.stringify(p), to: JSON.stringify(q) }),
-    /gesperrt/,
+    /schreibgeschützt/,
   );
   assert.deepEqual(await stored(host), before);
   assert.deepEqual(await rows(source), records);

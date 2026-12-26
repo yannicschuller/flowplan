@@ -115,7 +115,7 @@ export async function saveFileInk(user: Identity, fileId: string, input: unknown
   const { file, page } = await readableFile(user, fileId);
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   await requirePage(user, page.id, true);
-  if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   // PDF annotation (#836): off for the instance, no ink changes; off for
   // the workspace, no PDF gets its first annotations – existing ones stay
   // editable.
@@ -177,7 +177,7 @@ export async function saveFileRecognized(user: Identity, fileId: string, input: 
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   await requirePage(user, page.id, true);
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
-  if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   return await transaction(async () => {
     const current = await stored(file.id);
     if (!current || current.version !== version) return { saved: false };

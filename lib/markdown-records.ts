@@ -130,7 +130,7 @@ export async function importMarkdownRecords(
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   if (page.kind !== "database") throw new HttpError(400, "Nur in eine Datenbank.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   let paths = [...entries.keys()].filter((p) => /\.(md|markdown)$/i.test(p) && !p.split("/").some((part) => part.startsWith(".")));
   // A Flowplan export: the records are in records/, index.md is the table.
   if (paths.some((p) => p.startsWith("records/"))) paths = paths.filter((p) => p.startsWith("records/"));

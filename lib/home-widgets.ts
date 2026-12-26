@@ -542,7 +542,7 @@ async function writeJournal(user: Identity, input: z.infer<typeof journalNote>) 
   const { dayId } = (await command(writer, { action: "journal.roll", pageId: input.journalId, date: input.today, write: true })) as { dayId: string };
   const dayPage = await requirePage(writer, dayId, true);
   await requireUnlocked(writer, dayPage);
-  if (dayPage.locked) throw new HttpError(409, ct("Diese Seite ist gesperrt.", "This page is locked."));
+  if (dayPage.locked) throw new HttpError(409, ct("Diese Seite ist schreibgeschützt.", "This page is read-only."));
   const schema = rewriteSchema();
   const paragraphs = input.text
     .split(/\n{2,}/)

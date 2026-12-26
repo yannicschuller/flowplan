@@ -149,7 +149,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
   // Neither side may be behind a journal PIN the person has not entered.
   await requireUnlocked(user, source);
   await requireUnlocked(user, target);
-  if (target.locked || (b.mode === "move" && source.locked)) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (target.locked || (b.mode === "move" && source.locked)) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const sourceFields = await fieldsOf(source.id);
   const targetFields = await fieldsOf(target.id);
   const targetBefore = structuredClone(targetFields);

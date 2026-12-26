@@ -70,7 +70,7 @@ export async function readableThroughLink(user: Identity, file: Pick<LinkedFile,
 // deeply nested array would overflow the stack in Array#join).
 export async function linkTarget(user: Identity, pageId: unknown) {
   const target = await requirePage(user, uuid.parse(pageId), true);
-  if (target.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (target.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, target);
   if (await isEncryptedPage(target)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   return target;

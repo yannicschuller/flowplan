@@ -77,7 +77,7 @@ export default function TasksToDatabase({
         setSchema({
           id: target,
           fields,
-          problem: r.page.kind !== "database" ? t("Das ist keine Datenbank.", "This is not a database.") : r.page.locked ? t("Diese Datenbank ist gesperrt.", "This database is locked.") : undefined,
+          problem: r.page.kind !== "database" ? t("Das ist keine Datenbank.", "This is not a database.") : r.page.locked ? t("Diese Datenbank ist schreibgeschützt.", "This database is read-only.") : undefined,
         });
         setMapping({
           statusField: found.status?.id || "",

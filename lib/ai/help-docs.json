@@ -6339,7 +6339,7 @@
    "heading": "Seite schützen",
    "anchor": "seite-schuetzen",
    "paragraphs": [
-    "Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste Seite schützen. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite ein Schloss, ihr Titel bleibt sichtbar. Schutz aufheben geht nur, solange der Bereich entsperrt ist.",
+    "Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste Mit Passwort schützen. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite einen Schlüssel, ihr Titel bleibt sichtbar. Passwortschutz aufheben geht nur, solange der Bereich entsperrt ist.",
     "Das Schützen widerruft alle Links zum Teilen und Veröffentlichungen der Seite und der Seiten darunter und schaltet öffentliche Formulare ihrer Datenbanken ab. Neue lassen sich nicht anlegen – auch nicht, wenn der Bereich gerade entsperrt ist."
    ]
   },
@@ -6349,7 +6349,7 @@
    "heading": "Entsperren",
    "anchor": "entsperren",
    "paragraphs": [
-    "Eine geschützte Seite zeigt zuerst Diese Seite ist geschützt. Mit dem Schutzpasswort oder Mit Passkey entsperren öffnet sich der ganze Bereich für diese Sitzung – in diesem Browser oder dieser App, nicht auf deinen anderen Geräten. Er bleibt offen, bis 15 Minuten lang keine geschützte Seite mehr geöffnet wurde oder du im Seitenmenü Jetzt sperren wählst.",
+    "Eine geschützte Seite zeigt zuerst Diese Seite ist geschützt. Mit dem Schutzpasswort oder Mit Passkey entsperren öffnet sich der ganze Bereich für diese Sitzung – in diesem Browser oder dieser App, nicht auf deinen anderen Geräten. Er bleibt offen, bis 15 Minuten lang keine geschützte Seite mehr geöffnet wurde oder du im Seitenmenü Passwort wieder verlangen wählst.",
     "Der Passkey muss dich erkennen: Face ID, Touch ID, Windows Hello, Fingerabdruck oder die PIN des Geräts. Ein Sicherheitsschlüssel, der nur die Berührung prüft, genügt nicht. Einen Passkey legst du unter Einstellungen → Konto & Sicherheit → Passkeys an. In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet, entsperrst du stattdessen mit Face ID, Touch ID oder dem Fingerabdruck (siehe unten); in der Desktop-App gibt es den Passkey dort, wo ihr Fenster Passkeys kann (Windows Hello, Touch ID in neueren Versionen für den Mac), sonst ebenfalls nur das Passwort.",
     "{since=0.16.0} Face ID, Touch ID oder Fingerabdruck in der App: Beim Entsperren mit dem Schutzpasswort In dieser App künftig mit Face ID entsperren ankreuzen (auf Android heißt es Fingerabdruck oder Gesichtsentsperrung). Danach öffnet Mit Face ID entsperren den Bereich in dieser App. Die App bewahrt einen zufälligen Schlüssel hinter der Biometrie des Geräts auf, der Server kennt nur dessen Prüfsumme. Er gilt nur für die Anmeldung dieser App und für die Bereiche, die du dort einmal mit dem Passwort entsperrt hast. Ein neues Schutzpasswort, neue Fingerabdrücke oder Gesichter, das Abmelden der App oder Einstellungen → Konto & Sicherheit → Entsperren in der App → Entfernen beenden ihn.",
     "Nach fünf falschen Passwörtern folgt eine Pause von fünf Minuten, nach zwanzig an einem Tag ist bis zum nächsten Tag Schluss. Gibt jemand fünfmal ein falsches Passwort ein, werden der Eigentümer des Bereichs und die Person, die das Passwort festgelegt hat, benachrichtigt.",
@@ -16151,7 +16151,7 @@
     "Icon ändern, Cover ändern Emoji, Symbole (Symbolbibliothek in zehn Farben), Bild oder Symbol entfernen {since=0.12.4}; Titelbild hochladen, wählen oder Zeichnen (Zeichnung bearbeiten öffnet es wieder {since=0.11.3}), Position, zuschneiden oder drehen {since=0.13.0}.",
     "Volle Breite Inhalt nutzt die ganze Fensterbreite – für alle. Mit Seiten in voller Breite anzeigen unter Einstellungen → Darstellung & Sprache → Editor siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6}",
     "Schrift wechseln Standard, Serif oder Mono für diese Seite.",
-    "Seite sperren Schützt vor versehentlichen Änderungen, bis jemand entsperrt (Details).",
+    "Schreibgeschützt Schützt vor versehentlichen Änderungen, bis es jemand ausschaltet (Details).",
     "Duplizieren Kopie samt Unterseiten, Datenbanken und Dateien; interne Links zeigen auf die Kopien.",
     "Verschieben Unter eine andere Seite, in einen anderen Bereich oder Arbeitsbereich.",
     "Als Vorlage speichern Siehe Vorlagen.",
@@ -16174,7 +16174,7 @@
    "heading": "Rechtsklick in der Seitenleiste",
    "anchor": "rechtsklick-in-der-seitenleiste",
    "paragraphs": [
-    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen direkt: In neuem Tab öffnen, In geteilter Ansicht öffnen, Link kopieren, Zu Favoriten, Teilen, Unterseite hinzufügen, Icon ändern, Duplizieren, Verschieben, Exportieren, Seite sperren und In den Papierkorb. Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl mehrerer Seiten, gelten die Aktionen für alle ausgewählten Seiten. {since=0.9.6}"
+    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen direkt: In neuem Tab öffnen, In geteilter Ansicht öffnen, Link kopieren, Zu Favoriten, Teilen, Unterseite hinzufügen, Icon ändern, Duplizieren, Verschieben, Exportieren, Schreibgeschützt und In den Papierkorb. Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl mehrerer Seiten, gelten die Aktionen für alle ausgewählten Seiten. {since=0.9.6}"
    ]
   },
   {
@@ -16194,7 +16194,7 @@
    "paragraphs": [
     "– In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner Unterseite. Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an – auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; Esc bricht ab. {since=0.12.1} Der Griff und das + für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am oberen oder unteren Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}",
     "– Auf den Namen eines Bereichs oder Unterbereichs gezogen, kommt eine Seite dort ans Ende, auch wenn er leer ist. {since=0.16.1}",
-    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ – oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite – findest du außerdem Seiten sperren und Seiten entsperren, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil gesperrt oder favorisiert, stehen beide Aktionen mit Anzahl da („2 Seiten sperren“). Seiten ohne Bearbeitungsrecht werden beim Sperren übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben ungesperrt. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
+    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ – oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite – findest du außerdem Schreibschützen und Schreibschutz aufheben, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
     "– Ziehst du eine Seite, die zu einer Auswahl gehört, kommen alle ausgewählten Seiten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie Einträge, nach einer Zusammenfassung der Änderungen. Verschieben in eine Datenbank fragt: Als Einträge (Voreinstellung) oder Als Unterseiten. {since=0.13.3}",
     "– Eine Aktion für die Auswahl gilt für bis zu 1000 Seiten auf einmal – ganz oder gar nicht. Ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. Links kopieren geht für beliebig viele. {since=0.12.3}",
     "– Verschieben durchsucht die Ziele und zeigt die fünf zuletzt benutzten (Tasten). {since=0.13.3}",
@@ -17314,7 +17314,7 @@
    "paragraphs": [
     "Veröffentlichen braucht Bearbeitungsrechte auf der Seite, wie das Erstellen von Links – wer die Seite nur lesen darf, kann sie nicht öffentlich machen. Das geht auch, während die Seite im Lesemodus offen ist.",
     "Ist der Schalter Im Web veröffentlichen ausgegraut, steht darunter der Grund:",
-    "– Die Seite ist gesperrt: Entsperre sie im Seitenmenü (Seitenaktionen). Eine gesperrte Seite lässt sich gar nicht ändern – auch nicht, wer sie sehen darf.",
+    "– Die Seite ist schreibgeschützt: Schalte Schreibgeschützt im Seitenmenü aus (Seitenaktionen). Eine schreibgeschützte Seite lässt sich gar nicht ändern – auch nicht, wer sie sehen darf.",
     "– Die Funktion ist für die Instanz ausgeschaltet (Einstellungen → Instanz → Name & Version → Funktionen → Funktionen dieser Instanz {since=0.14.1}): Seiten einer abgeschalteten Funktion öffnen nur zum Lesen und lassen sich nicht veröffentlichen.",
     "– Dir fehlen Bearbeitungsrechte auf der Seite.",
     "Wer den Link hat, kann ihn weitergeben – eine veröffentlichte Seite ist öffentlich. Willst du steuern, wer sie sieht, nimm einen Link mit Passwort und Ablaufdatum oder lade Personen ein."
@@ -22446,13 +22446,16 @@
    "heading": "Seiten sperren und schützen",
    "anchor": "seiten-sperren-und-schuetzen",
    "paragraphs": [
-    "Seite sperren im …-Menü einer Seite – oder in ihrem Rechtsklick-Menü in der Seitenleiste, als Seiten sperren für mehrere ausgewählte Seiten – schützt eine Seite vor versehentlichen Änderungen. Das ist eine Absicherung, kein Recht: Wer die Seite bearbeiten darf, hebt sie mit Seite entsperren wieder auf. Gesperrt ist nur die Seite selbst, nicht ihre Unterseiten.",
-    "Solange eine Seite gesperrt ist:",
-    "– lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist gesperrt – nicht änderbar“,",
-    "– lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter Web unter Teilen sagt „Die Seite ist gesperrt – entsperre sie im Seitenmenü, um sie zu veröffentlichen.“,",
+    "Beides steht im …-Menü einer Seite und in ihrem Rechtsklick-Menü in der Seitenleiste: {since=0.17.0}",
+    "– Schreibgeschützt (Schloss) verhindert versehentliche Änderungen. Alle können die Seite weiter lesen. Bis 0.16 hieß das Seite sperren.",
+    "– Mit Passwort schützen (Schlüssel) verbirgt den Inhalt, bis jemand das Schutzpasswort des Bereichs eingibt (Geschützte Seiten). Bis 0.16 hieß das Seite schützen.",
+    "Schreibgeschützt ist eine Absicherung, kein Recht: Ein Häkchen zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es Schreibschützen.",
+    "Solange eine Seite schreibgeschützt ist:",
+    "– lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist schreibgeschützt“,",
+    "– lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter Web unter Teilen sagt „Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, um sie zu veröffentlichen.“,",
     "– endet das Bearbeiten über Links; Lesen über Links und eine bestehende Veröffentlichung funktionieren weiter,",
     "– lassen sich PDFs darauf nicht anmerken und keine Besprechungen aufnehmen, und MCP-Server, Workflows, Schnellerfassung und Web-Clipper schreiben nicht hinein.",
-    "Ein Passwort für einzelne Seiten im Arbeitsbereich gibt es nicht: Wer eine Seite dort lesen darf, öffnet sie. Um Inhalte weiter zu schützen:",
+    "Um Inhalte weiter zu schützen:",
     "– Rechte: Lege sie in einen privaten Bereich oder teile die Seite nur mit ausgewählten Personen (siehe oben).",
     "– Journal-PIN: Ein Journal lässt sich mit einer PIN sperren.",
     "– Verschlüsselte Bereiche: nur mit dem Bereichsschlüssel lesbar – ohne ihn lesen nicht einmal Eigentümer oder Administratoren mit (Verschlüsselte Bereiche).",
@@ -28816,7 +28819,7 @@
    "heading": "Protect a page",
    "anchor": "protect-a-page",
    "paragraphs": [
-    "Anyone who may edit a page chooses Protect page in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a lock, its title stays visible. Remove protection works only while the space is unlocked.",
+    "Anyone who may edit a page chooses Protect with password in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. Remove password protection works only while the space is unlocked.",
     "Protecting a page revokes every share link and publication of the page and the pages below it and switches off public forms of its databases. New ones cannot be created – not even while the space is unlocked."
    ]
   },
@@ -28826,7 +28829,7 @@
    "heading": "Unlock",
    "anchor": "unlock",
    "paragraphs": [
-    "A protected page first shows This page is protected. With the protection password or Unlock with passkey the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose Lock now in the page menu.",
+    "A protected page first shows This page is protected. With the protection password or Unlock with passkey the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose Ask for the password again in the page menu.",
     "The passkey has to recognise you: Face ID, Touch ID, Windows Hello, a fingerprint or the device PIN. A security key that only checks for a touch does not do. You add a passkey under Settings → Account & security → Passkeys. In the app for iPhone, iPad and Android, whose window offers no passkeys, you unlock with Face ID, Touch ID or the fingerprint instead (see below); the desktop app offers the passkey where its window can use passkeys (Windows Hello, Touch ID in newer versions for the Mac), otherwise only the password as well.",
     "{since=0.16.0} Face ID, Touch ID or fingerprint in the app: when unlocking with the protection password, tick Unlock with Face ID in this app from now on (on Android it says fingerprint or face unlock). From then on Unlock with Face ID opens the space in this app. The app keeps a random key behind the device's biometrics, the server knows only its checksum. It holds only for this app's sign-in and for the spaces you unlocked there once with the password. A new protection password, new fingerprints or faces, signing the app out or Settings → Account & security → Unlocking in the app → Remove end it.",
     "After five wrong passwords there is a five-minute pause, after twenty in a day it stops until the next day. When someone enters a wrong password five times, the space's owner and the person who set the password are notified.",
@@ -38626,7 +38629,7 @@
     "Change icon, change cover Emoji, Icons (in ten colours), Image or Remove icon {since=0.12.4}; upload, choose or Draw a cover (Edit drawing reopens it {since=0.11.3}), position, crop or rotate it {since=0.13.0}.",
     "Full width The content uses the whole window width – for everyone. With Show pages at full width under Settings → Appearance & language → Editor you see every page this way; it then says \"Your setting\". {since=0.9.6}",
     "Change font Default, serif or mono for this page.",
-    "Lock page No accidental changes until someone unlocks it (details).",
+    "Read-only No accidental changes until someone switches it off (details).",
     "Duplicate A copy with sub-pages, databases and files; internal links point to the copies.",
     "Move Below another page, into another space or workspace.",
     "Save as template See Templates.",
@@ -38649,7 +38652,7 @@
    "heading": "Right-click in the sidebar",
    "anchor": "right-click-in-the-sidebar",
    "paragraphs": [
-    "Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly: Open in new tab, Open in split view, Copy link, Add to favourites, Share, Add sub-page, Change icon, Duplicate, Move, Export, Lock page and Move to trash. Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}"
+    "Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly: Open in new tab, Open in split view, Copy link, Add to favourites, Share, Add sub-page, Change icon, Duplicate, Move, Export, Read-only and Move to trash. Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}"
    ]
   },
   {
@@ -38669,7 +38672,7 @@
    "paragraphs": [
     "– Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its sub-page. On touch screens a handle picks something up after a short hold (about 0.3 seconds) – also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, Esc cancels. {since=0.12.1} On phones and tablets the handle and the + appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}",
     "– Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}",
-    "– Select pages (the tick icon on a space) or ⇧-click marks pages (Ctrl/⌘-click then adds more). The selection bar offers Move, Duplicate and Trash; ⋯ or a right-click (long press) on a selected page also Lock pages and Unlock pages, Add to favourites or Remove from favourites, and Copy links. If only some are locked or starred, both actions show (\"Lock 2 pages\"). Locking skips pages you may not edit; sub-pages stay unlocked. {since=0.9.6} Without a selection, ⇧-click marks everything from the open page on, within a space. {since=0.16.1}",
+    "– Select pages (the tick icon on a space) or ⇧-click marks pages (Ctrl/⌘-click then adds more). The selection bar offers Move, Duplicate and Trash; ⋯ or a right-click (long press) on a selected page also Make read-only and Allow editing, Add to favourites or Remove from favourites, and Copy links. If only some are read-only or starred, both actions show with their number. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, ⇧-click marks everything from the open page on, within a space. {since=0.16.1}",
     "– Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as records, after a summary of the changes. Into a database, Move asks: As records (the default) or As sub-pages. {since=0.13.3}",
     "– Actions on a selection take up to 1000 pages at a time, all or nothing; above that they are disabled. Copy links works for any number. {since=0.12.3}",
     "– Move searches destinations and shows the five used last (keys). {since=0.13.3}",
@@ -39788,7 +39791,7 @@
    "paragraphs": [
     "Publishing needs edit rights on the page, just like creating links – someone who may only read the page can't make it public. It also works while the page is open in reading mode.",
     "When the Publish on the web switch is greyed out, the reason is shown below it:",
-    "– The page is locked: unlock it in the page menu (Page actions). A locked page is protected against every change, including changes to who can see it.",
+    "– The page is read-only: switch Read-only off in the page menu (Page actions). A read-only page is protected against every change, including changes to who can see it.",
     "– The feature is switched off for the instance (Settings → Instance → Name & version → Features → Features of this instance {since=0.14.1}): pages of a switched-off feature open read-only and can't be published.",
     "– You don't have edit rights on the page.",
     "Anyone who has the link can pass it on – a published page is public. To control who sees it, use a link with a password and expiry date or invite people."
@@ -44912,13 +44915,16 @@
    "heading": "Locking and protecting pages",
    "anchor": "locking-and-protecting-pages",
    "paragraphs": [
-    "Lock page in a page's … menu – or in its right-click menu in the sidebar, as Lock pages for several selected pages – protects a page against accidental changes. It is a safeguard, not a permission: anyone who may edit the page can lift it with Unlock page. Only the page itself is locked, not its sub-pages.",
-    "While a page is locked:",
-    "– its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover; the editor says \"The page is locked – cannot be changed\",",
-    "– it cannot be moved, published or its publication changed; the Web tab under Share says \"The page is locked – unlock it in the page menu to publish it.\",",
+    "Both are in a page's … menu and in its right-click menu in the sidebar: {since=0.17.0}",
+    "– Read-only (padlock) prevents accidental changes. Everyone can still read the page. Up to 0.16 this was Lock page.",
+    "– Protect with password (key) hides the content until someone enters the space's protection password (Protected pages). Up to 0.16 this was Protect page.",
+    "Read-only is a safeguard, not a permission: a tick shows whether it is on, and anyone who may edit the page can switch it off there. It covers only the page itself, not its sub-pages. For several selected pages it is called Make read-only.",
+    "While a page is read-only:",
+    "– its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover; the editor says \"The page is read-only\",",
+    "– it cannot be moved, published or its publication changed; the Web tab under Share says \"The page is read-only. Switch that off in the page menu to publish it.\",",
     "– editing through links stops; reading through links and an existing publication keep working,",
     "– PDFs on it cannot be annotated and meetings not recorded, and the MCP server, workflows, quick capture and the web clipper do not write into it.",
-    "There is no password for single pages inside a workspace: whoever may read a page there opens it. To protect content further:",
+    "To protect content further:",
     "– Permissions: keep it in a private space or share the page only with chosen people (see above).",
     "– Journal PIN: a journal can be locked with a PIN.",
     "– Encrypted spaces: readable only with the space key – not even owners or administrators read them without it (Encrypted spaces).",

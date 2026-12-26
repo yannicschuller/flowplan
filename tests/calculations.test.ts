@@ -371,7 +371,7 @@ test("server protects calculation settings with rights, locks and versions and c
     /Berechnung/,
   );
   await run("UPDATE pages SET locked=1 WHERE id=?", pid);
-  await assert.rejects(async () => await act(input), /gesperrt/);
+  await assert.rejects(async () => await act(input), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", pid);
   await act({ ...input, fields: [fields[0], field("text")] });
   assert.deepEqual((await database(pid)).views[0].calculations, { title: "count" });
