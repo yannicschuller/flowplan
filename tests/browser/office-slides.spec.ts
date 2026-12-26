@@ -53,7 +53,10 @@ test("a presentation: made in a folder, written by two people, presented", async
   await page.getByRole("button", { name: "Neue Office-Datei" }).click();
   await page.getByRole("menuitem", { name: "Präsentation" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("Planung");
-  const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("dialog").getByRole("button", { name: "Erstellen" }).click()]);
+  await page.getByRole("dialog").getByRole("button", { name: "Erstellen" }).click();
+  // It opens in the area next to the sidebar.
+  const tab = page;
+  await expect(tab).toHaveURL(/#office\//);
   await expect(tab.getByRole("heading", { name: "Planung.pptx" })).toBeVisible();
   await ready(tab);
 
@@ -95,6 +98,5 @@ test("a presentation: made in a folder, written by two people, presented", async
 
   expect(errors).toEqual([]);
   expect(outside).toEqual([]);
-  await tab.close();
   await command({ action: "page.delete", pageId: id });
 });
