@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { cellText } from "./cell-text";
+import { calculatedNumberText, formatFieldDate } from "./field-format";
+import { LOCALE_TAG } from "./locale-tag";
 import { MAX_FLOW_UNIT, cleanFlowUnit, flowGraph, type FlowGraph } from "./flow-diagram";
 import type { Field, Row, User } from "./types";
 
@@ -44,6 +46,15 @@ export const chartSchema = z.object({
 // the data including zero. Values outside are clipped to the plot.
 // The step of an axis that counts whole things: 1, 2 or 5 times a power of
 // ten, about four steps over `span`.
+function roundStep(span: number) {
+  const raw = span / 5,
+    power = 10 ** Math.floor(Math.log10(raw));
+  // Nothing to divide, or numbers at the end of what a number can hold.
+  if (!(raw > 0) || !(power > 0) || span > 1e300) return 0;
+  return roundTo([1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw * (1 - 1e-9))!);
+}
+// Without the noise of binary fractions (0.30000000000000004).
+const roundTo = (n: number) => Number(n.toPrecision(12));
 function wholeStep(span: number) {
   const raw = span / 4;
   if (raw <= 1) return 1;
@@ -59,6 +70,13 @@ export function chartDomain(extents: number[], config: ChartConfig) {
   if (whole && config.valueMax === undefined && max > 0) {
     const step = wholeStep(max - Math.min(config.valueMin ?? 0, max));
     max = Math.ceil(max / step) * step;
+  }
+  // Sums and averages: round steps too (0, 500, 1,000 …), and the axis ends
+  // on one of them where the person set no limit.
+  const step = whole ? 0 : roundStep(Math.max(max, config.valueMax ?? max) - Math.min(min, config.valueMin ?? min));
+  if (step) {
+    if (config.valueMax === undefined) max = roundTo(Math.ceil(max / step - 1e-9) * step);
+    if (config.valueMin === undefined) min = roundTo(Math.floor(min / step + 1e-9) * step);
   }
   const fixedMin = config.valueMin ?? min,
     fixedMax = config.valueMax ?? max;
@@ -81,6 +99,11 @@ export function chartDomain(extents: number[], config: ChartConfig) {
     const steps = Array.from({ length: Math.max(0, Math.floor(to / step) - first + 1) }, (_, i) => (first + i) * step);
     // A range without a whole number in it (0.2 to 0.8) keeps its quarters.
     if (steps.length) ticks = steps;
+  } else {
+    const every = roundStep(to - from),
+      first = Math.ceil(from / every - 1e-9);
+    const steps = every ? Array.from({ length: Math.max(0, Math.floor(to / every + 1e-9) - first + 1) }, (_, i) => roundTo((first + i) * every)) : [];
+    if (steps.length > 1) ticks = steps;
   }
   return {
     lo,
@@ -259,6 +282,25 @@ function numeric(value: unknown): number | null {
 // "Summe von …", #1804); German where no reader is known.
 export type ChartTexts = (de: string, en: string) => string;
 const german: ChartTexts = (de) => de;
+// How a chart writes a value: a sum, average … in the terms of the property
+// it comes from (#1813: "2.254,40 €"), counts and anything else plainly.
+// `whole` drops the decimals of a currency (an axis of whole steps).
+export function chartNumberText(value: number | null, aggregate: ChartConfig["aggregate"], fieldId: string | undefined, fields: Field[], whole = false, tag: string = LOCALE_TAG) {
+  if (value === null) return "–";
+  const field = aggregate === "count" ? undefined : fields.find((f) => f.id === fieldId);
+  return calculatedNumberText(value, field && whole ? { ...field, decimals: 0 } : field, tag, 4);
+}
+// A date group in the property's date format and the reader's language;
+// `label` ("2024-01", "Woche ab …") is what the groups are sorted by and what
+// the CSV holds.
+export function chartDateLabel(key: string, label: string, field: Field | undefined, bucket: ChartConfig["dateBucket"], t: ChartTexts = german, tag: string = LOCALE_TAG) {
+  if (!chartDateField(field) || field?.format === "iso") return label;
+  const [, year, month, day] = /^"(\d{4})-(\d{2})(?:-(\d{2}))?"$/.exec(key) || [];
+  if (!month) return label;
+  if (!day) return new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${year}-${month}-01T00:00:00Z`));
+  const text = formatFieldDate(`${year}-${month}-${day}`, field);
+  return bucket === "week" ? t(`Woche ab ${text}`, `Week of ${text}`) : text;
+}
 type Group = { key: string; label: string; rows: Row[] };
 // Groups rows by a property; multi-value cells count once in each group.
 function chartGroups(

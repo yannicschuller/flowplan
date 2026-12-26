@@ -59,6 +59,16 @@
   width: 100%;
   min-width: 0;
 }
+/* On a phone the words "at least" need the room of the colour's sample; its
+   name stands next to it. */
+@media (max-width: 480px) {
+  .tile-look-rule {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.15fr) auto;
+  }
+  .tile-look-rule > .option-swatch {
+    display: none;
+  }
+}
 .tile-look-add {
   justify-self: start;
 }

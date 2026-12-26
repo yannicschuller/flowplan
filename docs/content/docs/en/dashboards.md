@@ -36,7 +36,7 @@ A dashboard holds up to 48 tiles. Without a title of its own a tile is named aft
 | --- | --- |
 | **Database view** | A view of a database, as the linked database in a document shows it. With **Records editable here** records can be changed right on the dashboard, otherwise they are read-only. |
 | **Metric** | The number of records of a view (with its filters) or the sum, average, minimum or maximum of a number property or a formula with a number result, in the **format** of the property (such as euros). With a **target** a progress bar appears. |
-| **Chart** | Columns, bars, line or donut over a property – drawn like the chart view; a click on a record opens it. **Results as CSV** downloads the value per group, calculated from the records you may read. The tile is set up with **Configure …** in the tile menu, not with “Configure chart”. {since=0.13.0} |
+| **Chart** | Columns, bars, line or donut over a property – drawn like the chart view; a click on a record opens it. The download icon **Results as CSV** downloads the value per group, calculated from the records you may read. The tile is set up with **Configure …** in the tile menu, not with “Configure chart”. {since=0.13.0} |
 | **Journal streak** | How many days in a row you have written in a journal, plus today's entry or **Write today**. |
 | **My due tasks** | Your tasks from **My tasks** that are due today or overdue. |
 | **Recently changed** | The most recently changed pages and the number of unread notifications in the [inbox](/notifications#inbox). |
@@ -52,7 +52,7 @@ The settings of a tile offer only what you may read yourself: the databases and 
 | --- | --- |
 | **Database view** | The **Database** and one of its **Views** (forms are left out; empty means the first view), and whether **Records editable here**. The view keeps its own filters, sorting and layout. |
 | **Metric** | The database, the view whose **filters** count (or **All records**), the **Value** – number of records, sum, average, minimum or maximum – with the **Number property** it is calculated from, and an optional **Target**. |
-| **Chart** | The database and the view whose records it draws (or all records), the **Chart type** (columns, bars, line, donut), **Group by** (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend. Except as a donut, the chart also compares several series, with a legend: **More values** puts up to four number properties with their own calculation next to it (such as income and expenses as two lines), **Series** splits every group by a property. {since=0.17.0} |
+| **Chart** | The database and the view whose records it draws (or all records), the **Chart type** (columns, bars, line, donut), **Group by** (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend. Except as a donut, the chart also compares several series, with a legend: **More values** puts up to four number properties with their own calculation next to it (such as income and expenses as two lines), **Series** splits every group by a property. Below it, **Show values** opens the table with the numbers. {since=0.17.0} |
 | **Journal streak** | The **Journal**. A day counts once something is written or tracked in it. |
 | **Recently changed** | The **Number of pages** (1 to 20, six by default). The dashboard itself and pages you may not read are left out. |
 | **Text** | The **Text (Markdown)**. |

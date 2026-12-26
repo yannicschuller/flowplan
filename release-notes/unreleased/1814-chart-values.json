@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Auf Dashboards ist die Wertetabelle unter Diagrammen eingeklappt, „Werte anzeigen“ öffnet sie.",
+  "en": "On dashboards the value table below charts is folded, “Show values” opens it.",
+  "issues": [1814]
+}
