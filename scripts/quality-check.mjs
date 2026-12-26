@@ -153,6 +153,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-24: a document at 1547.3 KB, 0.3 KB over its budget; main was at 1541.9. The calmer start, writing and search (the calm list of features, the text menu's whole formatting set, the search options with their tag field, related pages by the words of their titles) add 3.6 to 6.6 KB to the signed-in pages, after 3 KB of search words moved out of the shell (lib/settings-search.ts) - no library slipped in: measured document 1547.3 KB.
 // 2026-12-25: the workflow page at 1265.9 KB, 2.9 KB over its budget; main was at 1261.6. The screen "All calendars" (#1738) loads when it opens and adds one module to the start, its loader; sharing the month and week with it, the bundler cuts the same code into more, smaller files, which compress less well (about 4 KB on every signed-in page) - no library slipped in, compared module by module with main: measured workflow 1265.9, settings 1028.3, instance 1027.7 KB.
 // 2026-12-25: the monitoring page at 1049.5 KB, 0.5 KB over its budget; main was at 1048.0. The way to the phone app's own settings (its entries in the settings search and the functions that open them, #1756) adds 1.4 to 1.5 KB to every signed-in page - no library slipped in: measured monitoring 1049.5, database 1214.9 KB.
+// 2026-12-26: push status at 1040.0 KB, a few bytes over its budget; main was at 1039.3. Its value was still that of 2026-12-23, from before the calmer start and search, "All calendars" and the phone app's settings, which the other settings pages were measured again with (above); the charts' formats and folding value table (#1813, #1814) add 0.7 KB: measured push status 1040.0 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -228,7 +229,7 @@ const PAGES = [
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
   { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1049.5, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1019.4, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1040.0, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.

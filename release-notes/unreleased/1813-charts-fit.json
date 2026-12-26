@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Säulen- und Liniendiagramme passen in die Breite: Lange Zeiträume sind ohne seitliches Scrollen ganz zu sehen.",
+  "en": "Column and line charts fit the width: long periods show as a whole without scrolling sideways.",
+  "issues": [1813]
+}

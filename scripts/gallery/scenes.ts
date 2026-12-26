@@ -9059,6 +9059,37 @@ const dialogScenes: Scene[] = [
       await page.locator(".dashboard-link-row").first().waitFor();
     },
   },
+  // A long series fits the width (#1813), its values are folded on a dashboard (#1814).
+  {
+    id: "dashboard-chart-long",
+    group: "Databases",
+    title: "Dashboard: charts over 34 months, as a line and as columns",
+    covers: ["components/database-chart.tsx", "lib/chart-text.ts"],
+    steps: async (page, ctx) => {
+      const source = await ctx.fixture({ kind: "database", title: "Salary history" });
+      const { database } = await (await ctx.api.get(`/api/pages/${source}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: source,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "month", name: "Month", type: "date" },
+          { id: "amount", name: "Amount", type: "number", format: "eur" },
+        ],
+        views: [{ id: "all", name: "All", type: "table", filters: [], sorts: [] }],
+      });
+      for (let i = 0; i < 34; i++) {
+        const month = `${2024 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
+        await ctx.command({ action: "row.create", pageId: source, cells: { title: month, month, amount: 1800 + i * 20 + (i % 5) * 90 } });
+      }
+      const id = await ctx.fixture({ kind: "dashboard", title: "Salary" });
+      const chart = (tile: string, kind: string, title: string) => ({ id: tile, type: "chart", size: "medium", title, source, view: "", kind, xField: "month", aggregate: "sum", yField: "amount" });
+      await ctx.command({ action: "dashboard.save", pageId: id, tiles: [chart("line", "line", "As a line"), chart("bar", "bar", "As columns")] });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".database-chart svg text").nth(1).waitFor();
+    },
+  },
   {
     id: "dashboard-chart-settings",
     group: "Dialogs",
