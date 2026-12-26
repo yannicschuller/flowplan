@@ -105912,6 +105912,19 @@
         "tests/offline-stuck.test.ts"
       ],
       "note": "Sync cbe065cc: typed fixtures for the service worker, the caches and the app bridge; five tests of the fork for a root page or a stored page that cannot be read and a copy that is too large."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [],
+      "selectors": [
+        ".calendar-tinted",
+        ".calendar-time-event.calendar-tinted",
+        ".calendar-grid.compact .calendar-tinted"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "K-Note's calendar entries have no bar on the left (owner, 2026-12-26): only the tint, and in week and day an outline of the calendar's colour. The sidebar's agenda has a dot instead of its bar (modules/scheduling/ui/sidebar-calendar.tsx)."
     }
   ]
 }

@@ -618,7 +618,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
     const style: CSSProperties & { "--calendar-span"?: number } = { ...tint(row), ...(spans && !join.rowBefore && { "--calendar-span": join.span }) };
     return (
       <div
-        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${spans ? " calendar-span" : ""}${spans && join.before ? " joins-before" : ""}${spans && join.after ? " joins-after" : ""}${spans && join.rowBefore ? " continues" : ""}${spans && join.rowAfter ? " goes-on" : ""}${wrapTitles && !spans ? " wrap" : ""}${tinted(row)}${tint(row) && variant === "grid" ? ` ${TINTED_CARD}${spans && join.before ? " border-l-0" : ""}` : ""}`}
+        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${spans ? " calendar-span" : ""}${spans && join.before ? " joins-before" : ""}${spans && join.after ? " joins-after" : ""}${spans && join.rowBefore ? " continues" : ""}${spans && join.rowAfter ? " goes-on" : ""}${wrapTitles && !spans ? " wrap" : ""}${tinted(row)}${tint(row) && variant === "grid" ? ` ${TINTED_CARD}` : ""}`}
         key={row.id}
         // The record's context menu (database-view.tsx) finds it by this.
         data-row-id={row.id.split(OCCURRENCE_SEPARATOR)[0]}

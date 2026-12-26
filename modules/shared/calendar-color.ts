@@ -1,6 +1,6 @@
 // The colours of calendars: a device calendar (modules/calendar/device-calendars.ts) has
 // its device's colour, or the one its owner chose in K-Note. Entries in
-// that colour are a tint of it with a bar beside the normal text colour
+// that colour are a tint of it behind the normal text colour
 // (.calendar-tinted in app/globals.css), never text on the colour itself –
 // readable in light and dark whatever the colour. Pure: server and browser.
 import { z } from "zod";

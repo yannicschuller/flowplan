@@ -6487,14 +6487,11 @@ kbd.shortcut-badge {
   opacity: 0.75;
   border-style: dashed;
 }
-/* Entries in their calendar's colour (--swatch, #1737): a tint of it and a
-   bar beside the normal text colour – readable in light and dark whatever
-   the colour is (tests/calendar-color.test.ts). The bar takes a little of
-   the text colour, so white in light and black in dark stay visible. */
+/* Entries in their calendar's colour (--swatch, #1737): a tint of it behind
+   the normal text colour – readable in light and dark whatever the colour
+   is (tests/calendar-color.test.ts). */
 .calendar-tinted {
-  --calendar-bar: color-mix(in srgb, var(--swatch) 80%, var(--text));
   background: color-mix(in srgb, var(--swatch) 18%, var(--bg));
-  border-left: 3px solid var(--calendar-bar);
 }
 .calendar-tinted .calendar-event {
   background: none;
@@ -6506,11 +6503,7 @@ kbd.shortcut-badge {
   color: inherit;
 }
 .calendar-time-event.calendar-tinted {
-  border-color: color-mix(in srgb, var(--calendar-bar) 45%, transparent);
-  border-left-color: var(--calendar-bar);
-}
-.calendar-grid.compact .calendar-tinted {
-  border-left-width: 2px;
+  border-color: color-mix(in srgb, var(--swatch) 45%, transparent);
 }
 .relation-links a {
   color: var(--blue);

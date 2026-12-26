@@ -2144,13 +2144,13 @@
 /* modules/timetracking/ui/record-time.tsx and modules/screens/ui/database-calendar.tsx,
    which no @source scans: the time entries' columns (84px takes a whole
    ISO date, 96px one in the phone's larger text) and, where it is narrow,
-   the note's own line; a calendar's colour on the month's cards, drawn as one over several days. */
+   the note's own line; a calendar's colour on the month's cards. */
 @source inline("grid-cols-[84px_minmax(0,1fr)_minmax(0,1.4fr)_auto_32px]");
 @source inline("[@container_record-time_(width<=600px)]:grid-cols-[96px_minmax(0,1fr)_auto_32px]");
 @source inline("[@container_record-time_(width<=600px)]:gap-y-0 [@container_record-time_(width<=600px)]:col-span-full");
 @source inline("[@container_record-time_(width<=600px)]:[grid-area:2/2/auto/-1]");
 @source inline("[@container_record-time_(width<=600px)]:whitespace-normal [@container_record-time_(width<=600px)]:empty:hidden");
-@source inline("[background:color-mix(in_srgb,var(--swatch)_18%,var(--bg))] border-l-0");
+@source inline("[background:color-mix(in_srgb,var(--swatch)_18%,var(--bg))]");
 
 /* Partial JSX migrations outside the scanned files. */
 @source inline("-bottom-fixed-7 -left-fixed-10 -left-fixed-10000 -ml-fixed-7 -ml-fixed-8 -mt-fixed-12 -mt-fixed-2");

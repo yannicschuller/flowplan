@@ -65,7 +65,7 @@ const EVENT = "favorite-nav flex justify-start [border:0] [background:none] font
 const EVENT_TIME = "min-w-11 flex-none text-sm leading-[1.2] tabular-nums";
 const EVENT_TITLE = "flex min-w-0 flex-1 flex-col leading-[1.25] [&>small]:truncate [&>small]:text-xs [&>small]:text-muted-foreground [&>span]:truncate";
 const EVENT_NOW = "flex-none text-xs font-semibold text-ok";
-// The colour bar of an entry's source: meetings, or a calendar's own.
+// The colour dot of an entry's source: meetings, or a calendar's own.
 const TONE = {
   1: "bg-chart-1",
   2: "bg-chart-2",
@@ -360,7 +360,7 @@ export default function SidebarCalendar({
     const running = !m && e.start !== null && e.end !== null && e.start <= now && now < e.end;
     const inner = (
       <>
-        <span className={`sidebar-agenda-bar min-h-4 w-0.75 flex-none self-stretch rounded-full ${e.color ? OWN_COLOR : TONE[e.tone]}`} style={e.color ? swatchStyle(e.color) : undefined} aria-hidden />
+        <span className={`sidebar-agenda-bar size-2 flex-none rounded-full ${e.color ? OWN_COLOR : TONE[e.tone]}`} style={e.color ? swatchStyle(e.color) : undefined} aria-hidden />
         <span className={`${EVENT_TIME} ${live || running ? "font-semibold text-ok" : "text-muted-foreground"}`}>
           {e.timed && e.start !== null ? time(e.start) : t("Ganztägig", "All day")}
         </span>
