@@ -16,6 +16,7 @@ import { cursorColor } from "@/lib/cursor-protocol";
 import { pageLocationHash } from "@/lib/page-location";
 import { serverMessage } from "@/lib/server-message";
 import type { OpenedOffice } from "@/lib/office-live";
+import { DownloadMenu } from "./download";
 import type { OfficeEditorHandle, OfficeEditorProps } from "./types";
 import "@/app/office.css";
 
@@ -272,9 +273,7 @@ function OfficeFile({ fileId, me, dark, onTitle, reopen }: { fileId: string; me:
               <FolderOpen size={18} />
             </a>
           )}
-          <button type="button" className="icon-button" onClick={() => void copy()} disabled={!opened} aria-label={t("Herunterladen", "Download")} title={t("Herunterladen", "Download")}>
-            <DownloadSimple size={18} />
-          </button>
+          <DownloadMenu file={opened?.file} editor={() => handle.current} copy={copy} />
         </span>
       </div>
       {opened?.busy && <p className="office-note">{serverMessage(opened.busy)}</p>}

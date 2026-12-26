@@ -26,6 +26,7 @@ import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
 import { gatherHandles } from "./sheet/handles";
 import { notePen } from "./sheet/pen";
+import { sheetFormats } from "./sheet/formats";
 import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
@@ -89,6 +90,7 @@ export default function SheetEditor(props: OfficeEditorProps) {
             const now = capture();
             return { state: packState(now), file: () => writeFile(now) };
           },
+          formats: sheetFormats(view, () => writeFile(capture())),
         });
         stops.push(() => latest.current.register(null));
         if (losses.length) latest.current.onLosses(losses.map((loss) => lossName(loss, latest.current.t)));

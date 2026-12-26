@@ -51,6 +51,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/office/office-screen.tsx", ["--peer"], "the colour of somebody else in an office file, also in its editors"],
   ["components/office/slides/view.tsx", ["--os-sign", "--os-sign-ink", "--os-sign-font"], "a list sign in a slide: its indent, colour and font"],
   ["components/office/slides/tools.tsx", ["--os-ink"], "the chosen colour below a colour button of the presentation editor"],
+  ["components/office/slides/present.tsx", ["--os-ms"], "how long the transition to a slide takes, from the file"],
   ["components/cell-popover.tsx", ["--cell-popover-left", "--cell-popover-top", "--cell-popover-width"], "a measured popover position"],
   ["components/chip-popover.tsx", ["--chip-popover-room"], "the room below a chip"],
   ["components/date-picker.tsx", ["--date-picker-left", "--date-picker-top"], "the shared date picker's measured position (#1137)"],

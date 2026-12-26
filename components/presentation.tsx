@@ -14,6 +14,7 @@ import { useT } from "./i18n";
 import { ReadOnlyDocument } from "./read-only-document";
 import { printPage } from "./print-page";
 import { planSlides } from "@/lib/slides";
+import { desktopApp } from "@/lib/native-app";
 import { applyTheme, syncThemeColor } from "@/lib/theme";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
@@ -207,7 +208,8 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
   const openPresenter = () => {
     const url = `/presenter?deck=${encodeURIComponent(deckId.current)}`;
     const view = window.open(url, "flowplan-presenter", "popup,width=1100,height=720");
-    if (!view) location.assign(url);
+    // The desktop app opens a window of its own and still answers null.
+    if (!view && !desktopApp()) location.assign(url);
   };
   const reducedMotion = prefersReducedMotion();
   const slide = deck.slides[index];

@@ -82,7 +82,8 @@ import {
 } from "@/lib/folder-client";
 import type { FolderFile, FolderListing, FolderPage } from "@/lib/folders";
 import { newOfficeFile, openOfficePage, useOfficeOffer } from "@/lib/office-client";
-import { newOfficeExtension, newOfficeKinds, officeModeFor, type OfficeKind } from "@/lib/office-edit";
+import { useOfficeStarts } from "./office/starts";
+import { newOfficeExtension, newOfficeKinds, officeModeFor, type OfficeKind, type OfficeStart } from "@/lib/office-edit";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { serverMessage } from "@/lib/server-message";
 import { sizeText } from "@/lib/size-text";
@@ -262,14 +263,19 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   const office = useOfficeOffer(),
     offer = listing?.office ? office : null;
   const officeMode = (file: FolderFile) => officeModeFor(offer, file.name, canEdit);
+  const startsOf = useOfficeStarts(offer);
   const newKinds = canEdit ? newOfficeKinds(offer) : [];
   const kindNames: Record<OfficeKind, string> = { document: t("Textdokument", "Text document"), sheet: t("Tabelle", "Spreadsheet"), slides: t("Präsentation", "Presentation") };
   async function createOffice(kind: OfficeKind) {
     const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[kind];
-    const name = await promptText(t("Wie soll die Datei heißen?", "What should the file be called?"), { value: first, confirm: t("Erstellen", "Create"), maxLength: 150, suffix: `.${newOfficeExtension(offer!.newFormat, kind)}` });
+    // Empty unless something else is chosen in the same dialog.
+    const list = startsOf(kind);
+    let start: OfficeStart | null = null;
+    const choices = list.length ? { label: t("Beginnen mit", "Start with"), list: list.map(({ id, name }) => ({ name, value: id ? name : first })), onChoose: (i: number) => void (start = list[i].id) } : undefined;
+    const name = await promptText(t("Wie soll die Datei heißen?", "What should the file be called?"), { value: first, choices, confirm: t("Erstellen", "Create"), maxLength: 150, suffix: `.${newOfficeExtension(offer!.newFormat, kind)}` });
     if (!name) return;
     try {
-      const made = await newOfficeFile({ pageId: folderId }, kind, name);
+      const made = await newOfficeFile({ pageId: folderId }, kind, name, start);
       setReload((n) => n + 1);
       // Opened at once where the browser still lets this click open a tab.
       if (!openOfficePage(made.id)) showToast({ text: t(`„${made.name}“ erstellt.`, `“${made.name}” created.`), tone: "info", action: { label: t("Bearbeiten", "Edit"), run: () => void openOfficePage(made.id) } });

@@ -436,7 +436,8 @@ import { afterOwnSaves } from "@/lib/own-setting-saves";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
 import { newOfficeFile, setOfficeOffer } from "@/lib/office-client";
-import { newOfficeKinds, officeHash, parseOfficeHash, type OfficeKind } from "@/lib/office-edit";
+import { useOfficeStarts } from "./office/starts";
+import { newOfficeKinds, officeHash, parseOfficeHash, type OfficeKind, type OfficeStart } from "@/lib/office-edit";
 import { setNextcloudConsent } from "@/lib/nextcloud-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { typeAhead } from "@/lib/typed-ahead";
@@ -922,6 +923,7 @@ export default function WorkspaceApp({
     [newKind, setNewKind] = useState<PageKind>("document"),
     // "Office" in "Neue Seite": a file instead of a page.
     [newOffice, setNewOffice] = useState<OfficeKind | null>(null),
+    [newOfficeStart, setNewOfficeStart] = useState<OfficeStart | null>(null),
     // #office/<file>, and what the screen knows about it by now.
     [officeFile, setOfficeFile] = useState<string | null>(null),
     [officeShown, setOfficeShown] = useState<{ name: string; page: { id: string; title: string } } | null>(null),
@@ -1151,6 +1153,8 @@ export default function WorkspaceApp({
   );
   // Editing office files (#1664, lib/office-client.ts): what the instance's
   // office server opens; nothing once the app is left.
+  // What a new office file can start with (components/office/starts.ts).
+  const officeStartsOf = useOfficeStarts(boot.instance?.office);
   const officeOffer = JSON.stringify(boot.instance?.office ?? null);
   useEffect(() => {
     setOfficeOffer(JSON.parse(officeOffer));
@@ -10095,8 +10099,12 @@ export default function WorkspaceApp({
         kind={newKind}
         officeKinds={canCreate && !parentRow && featureShown("folders") && !(boot.spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined)?.encrypted ? newOfficeKinds(boot.instance?.office) : []}
         office={newOffice}
+        officeStarts={newOffice ? officeStartsOf(newOffice) : []}
+        officeStart={newOfficeStart}
+        onOfficeStart={setNewOfficeStart}
         onOffice={(kind) => {
           setNewOffice(kind);
+          setNewOfficeStart(null);
           setStarterTemplate(null);
           setSavedTemplate(null);
           if (suggestedTitle !== null && newTitle === suggestedTitle) setNewTitle("");
@@ -10176,10 +10184,11 @@ export default function WorkspaceApp({
             try {
               // Into the folder the dialog was opened for, else the space's "Office".
               const under = parent && boot.pages.find((p) => p.id === parent && p.kind === "folder");
-              const made = await newOfficeFile(under ? { pageId: under.id } : { spaceId }, newOffice, newTitle.trim() || first);
+              const made = await newOfficeFile(under ? { pageId: under.id } : { spaceId }, newOffice, newTitle.trim() || (newOfficeStart && officeStartsOf(newOffice).find((s) => s.id === newOfficeStart)?.name) || first, newOfficeStart);
               setCreate(false);
               setNewTitle("");
               setNewOffice(null);
+              setNewOfficeStart(null);
               void refresh().catch(() => {});
               if (boot.instance?.office?.own) location.hash = officeHash(made.id);
               else location.hash = pageLocationHash({ pageId: made.pageId });

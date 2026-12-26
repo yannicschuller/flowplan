@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Desktop-App: Die Referentenansicht einer Präsentation öffnet sich in einem zweiten Fenster, ohne die Folien zu ersetzen",
+  "en": "Desktop app: the presenter view of a presentation opens in a second window without replacing the slides",
+  "fr": "App de bureau : le mode présentateur d’une présentation s’ouvre dans une deuxième fenêtre sans remplacer les diapositives",
+  "zh": "桌面应用：演示文稿的演示者视图在第二个窗口中打开，不再取代幻灯片",
+  "issues": []
+}

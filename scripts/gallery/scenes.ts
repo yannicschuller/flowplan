@@ -1188,7 +1188,7 @@ async function officeEditor(
   await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
 }
 // Flowplan's own editors, with a file made in the folder or uploaded there.
-const ownOffice = ["components/office/office-screen.tsx", "app/office.css"];
+const ownOffice = ["components/office/office-screen.tsx", "components/office/download.tsx", "app/office.css"];
 const ownSheet = [
   ...ownOffice,
   "components/office/sheet-editor.tsx",
@@ -1369,6 +1369,38 @@ const officeScenes: Scene[] = [
       await ownSlidesScene(page, ctx, "Renovation (own presenting)");
       await button(page, "Present").first().click();
       await page.locator(".os-present").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-presenter",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: the presenter view",
+    devices: ["desktop"],
+    covers: ["components/office/slides/presenter.tsx", "components/office/slides/presenter-page.tsx", "app/office-slides.css"],
+    steps: async (page, ctx) => {
+      // The slides run in another tab, this one shows what the presenter sees.
+      await ownSlidesScene(page, ctx, "Renovation (own presenter view)");
+      const slides = await page.context().newPage();
+      await slides.goto(page.url());
+      const start = button(slides, "Present with presenter view").first();
+      await start.waitFor();
+      const [view] = await Promise.all([slides.waitForEvent("popup"), start.click()]);
+      await view.waitForURL(/\/presenter/);
+      const url = view.url();
+      await view.close();
+      await page.goto(url);
+      await page.getByRole("region", { name: "Next slide" }).getByText("What happens when").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-download",
+    group: "Pages",
+    title: "Flowplan's own text document editor: downloading in other formats",
+    covers: ["components/office/download.tsx", "components/office/office-screen.tsx", "app/office.css"],
+    steps: async (page, ctx) => {
+      await ownDocumentScene(page, ctx, "Renovation (own download)");
+      await button(page, "Download").first().click();
+      await page.getByRole("menuitem", { name: /^Markdown/ }).waitFor();
     },
   },
   {
