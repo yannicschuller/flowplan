@@ -1,9 +1,8 @@
 "use client";
 // The phone's parts of a menu shown as a sheet (modules/ui/ui/menu-sheet.tsx,
-// #1354): the SheetHeader with the title and close button, swiping down to
-// close, and the lifted finger of a long press. Loaded lazily.
+// #1354): the SheetHeader with the title and close button, and swiping down to
+// close. Loaded lazily.
 import { useCallback, useMemo } from "react";
-import { useSubscription } from "./effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useSheetDrag } from "./sheet-drag";
 import { SheetHeader } from "./ui-kit/panels";
@@ -39,46 +38,6 @@ export function MenuSheetChrome({ element, label, sheetTitle }: { element: HTMLD
     const trigger = element.id ? document.querySelector(`[aria-controls="${CSS.escape(element.id)}"]`) : null;
     return menuSheetTitle({ sheetTitle, label, trigger: trigger ? (trigger.getAttribute("aria-label") ?? triggerText(trigger)) : null }, t("Menü", "Menu"));
   }, [element, sheetTitle, label, t]);
-  // A menu opened by a long press appears under the finger that is still
-  // down (the page tree, a card, a row): when it lifts, the browser's
-  // mouse events of that touch (mousedown, click, contextmenu) land on the
-  // sheet – its scrim or an item – instead of the row, whose own handlers
-  // used to swallow them: the focus left the menu and it closed, or the
-  // item under the finger was chosen. They are swallowed here until a new
-  // finger or pointer comes down; a real tap still works.
-  useSubscription(() => {
-    const scrim = element?.parentElement;
-    if (!scrim) return () => {};
-    // Only the mouse events right after the lift of the finger that was
-    // down when the menu opened; anything after a new touch goes through.
-    let fresh = false;
-    let liftAt = Number.NEGATIVE_INFINITY;
-    const down = () => {
-      fresh = true;
-    };
-    const lift = (event: Event) => {
-      if (!fresh) liftAt = event.timeStamp;
-    };
-    const swallow = (event: Event) => {
-      // detail 0: a click by keyboard (Enter on the close button), no lift.
-      if (fresh || !event.isTrusted || (event instanceof MouseEvent && event.detail === 0)) return;
-      if (event.timeStamp - liftAt > 800) return;
-      if (!(event.target instanceof Node) || !scrim.contains(event.target)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    const kinds = ["mousedown", "mouseup", "click", "contextmenu"] as const;
-    window.addEventListener("pointerdown", down, true);
-    window.addEventListener("touchstart", down, true);
-    window.addEventListener("touchend", lift, true);
-    for (const kind of kinds) window.addEventListener(kind, swallow, true);
-    return () => {
-      window.removeEventListener("pointerdown", down, true);
-      window.removeEventListener("touchstart", down, true);
-      window.removeEventListener("touchend", lift, true);
-      for (const kind of kinds) window.removeEventListener(kind, swallow, true);
-    };
-  }, [element]);
   const close = useCallback(() => dismissMenu(element), [element]);
   useSheetDrag(element, true, { onDismiss: close, media: SHEET_MEDIA });
   return <SheetHeader title={title} onClose={close} />;

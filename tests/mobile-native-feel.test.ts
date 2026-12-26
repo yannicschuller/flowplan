@@ -141,7 +141,8 @@ test("one sheet: every dialog by default, every dropdown through MenuContent, co
   assert.match(contextSheet, /className=\{`dropdown-item\$\{item\.danger \? " danger" : ""\}`\}/);
   assert.doesNotMatch(contextSheet, /phone-rows|phone-action-sheet/);
   // A long press's lift does not close or choose in the menu's sheet.
-  assert.match(readFileSync("modules/ui/ui/menu-sheet-chrome.tsx", "utf8"), /\["mousedown", "mouseup", "click", "contextmenu"\]/);
+  assert.match(readFileSync("modules/ui/ui/lifted-finger.ts", "utf8"), /\["mousedown", "mouseup", "click", "contextmenu"\]/);
+  assert.match(readFileSync("modules/ui/ui/menu-sheet.tsx", "utf8"), /swallowLiftedFinger\(element\)/, "not in the chunk that is missing offline");
   assert.match(readFileSync("modules/ui/ui/menu-sheet.tsx", "utf8"), /lazy\(\(\) => loadChrome\(\)/);
   // One grab bar for every sheet.
   const before = (file: string) => (readFileSync(file, "utf8").match(/\.sheet-handle::before \{/g) ?? []).length;

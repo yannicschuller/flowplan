@@ -12,13 +12,14 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { forwardRef, lazy, Suspense, useCallback, useState, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { useMedia } from "./use-media";
 import { useSubscription } from "./effects";
+import { swallowLiftedFinger } from "./lifted-finger";
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
 import { mediaStore } from "@/modules/ui/phone-media";
 import { phoneChunk } from "@/modules/ui/phone-chunk";
 import { cn } from "@/modules/ui/cn";
 import type { MenuSheetChrome as LoadedChrome } from "./menu-sheet-chrome";
 
-// The sheet's parts (title, grab handle, swiping, the lifted finger) load
+// The sheet's parts (title, grab handle, swiping) load
 // once the screen is a phone's: desktop pages keep them out of their
 // bundles (the document budget, scripts/quality).
 type ChromeChunk = { MenuSheetChrome: (props: ComponentProps<typeof LoadedChrome>) => ReactNode };
@@ -64,6 +65,8 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
     fetchOnPhone();
     return sheet.subscribe(fetchOnPhone);
   }, []);
+  // The finger of the long press that opened the sheet chooses nothing.
+  useSubscription(() => (phone && element ? swallowLiftedFinger(element) : () => {}), [phone, element]);
   return (
     <Dropdown.Content
       {...props}
