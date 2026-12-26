@@ -22,6 +22,8 @@ import {
   Sigma,
   Snowflake,
   Table,
+  Funnel,
+  PaintBrush,
   TextAlignCenter,
   TextAlignLeft,
   TextAlignRight,
@@ -41,6 +43,7 @@ import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
 import { Button, IconButton } from "../../ui-kit";
 import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
+import type { Shown } from "./panel";
 import type { SheetView } from "./view";
 
 type T = ReturnType<typeof useT>;
@@ -61,7 +64,7 @@ const COLOURS = [
   ["#5C1010", "#7F1D17", "#8A3407", "#7A5A00", "#476A0C", "#1B5427", "#075260", "#12468A", "#3B2580", "#7A1739"],
 ];
 
-const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
+export const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
 
 // Where the menus of the editor go. Whenever the grid draws itself again, it
 // takes the focus back unless that is in an element of this class – and a
@@ -160,7 +163,7 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
   );
 }
 
-export function Toolbar({ view, grid }: { view: SheetView; grid: Grid }) {
+export function Toolbar({ view, grid, show }: { view: SheetView; grid: Grid; show: (what: Shown) => void }) {
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const { r, c } = view.selection(),
@@ -415,6 +418,11 @@ export function Toolbar({ view, grid }: { view: SheetView; grid: Grid }) {
             {label}
           </Item>
         ))}
+      </Menu>
+      <Menu grid={grid} label={t("Daten", "Data")} trigger={opener(t("Daten", "Data"), <Funnel />)}>
+        <Item icon={<PaintBrush />} onSelect={() => show("rules")}>
+          {t("Bedingte Formatierung …", "Conditional formatting …")}
+        </Item>
       </Menu>
       {tool(t("Formatierung entfernen", "Clear formatting"), <Eraser />, () => clear(view, "formatting"))}
     </div>

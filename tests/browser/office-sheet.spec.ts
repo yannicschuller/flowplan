@@ -27,8 +27,8 @@ async function reads(page: Page, cell: string, text: string) {
 const ready = (page: Page) => expect(page.locator(".office-screen[data-shown] .sheet-grid canvas")).toBeVisible({ timeout: 30_000 });
 const saved = (page: Page) => expect(page.locator(".office-state")).toHaveAttribute("data-state", "saved", { timeout: 30_000 });
 
-test("a workbook is made, written, saved and shared with a second person", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
+// A new workbook in a folder of its own.
+async function workbook(page: Page, project: string) {
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -39,11 +39,16 @@ test("a workbook is made, written, saved and shared with a second person", async
   };
   await command({ action: "profile.onboarded" });
   await command({ action: "admin.settings", settings: { officeServerUrl: "" } });
-  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Tabellen ${info.project.name}${Date.now()}` });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Tabellen ${project}${Date.now()}` });
   const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "sheet", name: "Kosten" } });
   expect(made.ok(), await made.text()).toBe(true);
   const file = (await made.json()) as { id: string };
+  return { file, boot, command, end: () => command({ action: "page.delete", pageId: id }) };
+}
 
+test("a workbook is made, written, saved and shared with a second person", async ({ page, browser }, info) => {
+  test.setTimeout(120_000);
+  const { file, end } = await workbook(page, info.project.name);
   await page.goto(`/#office/${file.id}`);
   await ready(page);
   await write(page, "A1", "1,5");
@@ -97,5 +102,50 @@ test("a workbook is made, written, saved and shared with a second person", async
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await saved(page);
   await context.close();
-  await command({ action: "page.delete", pageId: id });
+  await end();
+});
+
+const tools = (page: Page) => page.getByRole("toolbar", { name: "Werkzeuge der Tabelle" });
+// The menu of data tools; on phones the toolbar scrolls to it.
+async function data(page: Page, item: RegExp) {
+  await tools(page).getByRole("button", { name: "Daten", exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
+test("conditional formatting: a rule is made, changed, undone and there after a reload", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await write(page, "A1", "5");
+  await write(page, "A2", "50");
+  await goTo(page, "A1:A2");
+  await data(page, /^Bedingte Formatierung/);
+  await page.getByRole("button", { name: "Neue Regel" }).click();
+  await expect(page.getByRole("textbox", { name: "Bereich", exact: true })).toHaveValue("A1:A2");
+  // Without a value it says so and stays.
+  await page.getByRole("button", { name: "Regel speichern" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Hier fehlt noch ein Wert." })).toBeVisible();
+  await page.getByRole("textbox", { name: "Wert", exact: true }).fill("10");
+  await page.getByRole("button", { name: "Regel speichern" }).click();
+  await page.getByRole("button", { name: /^Größer als 10 / }).click();
+  await page.getByRole("combobox", { name: "Regel", exact: true }).selectOption("formula");
+  await page.getByRole("textbox", { name: "Formel", exact: true }).fill("=UND(A1>1;A1<20)");
+  await page.getByRole("button", { name: "Regel speichern" }).click();
+  const rule = page.getByRole("button", { name: /^=UND\(A1>1;A1<20\)/ });
+  await expect(rule).toBeVisible();
+  await tools(page).getByRole("button", { name: /^Rückgängig/ }).click();
+  await expect(page.getByRole("button", { name: /^Größer als 10 / })).toBeVisible();
+  await tools(page).getByRole("button", { name: /^Wiederholen/ }).click();
+  await expect(rule).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await saved(page);
+  await page.reload();
+  await ready(page);
+  await data(page, /^Bedingte Formatierung/);
+  await expect(rule).toBeVisible();
+  await page.getByRole("button", { name: /^Regel löschen: =UND/ }).click();
+  await expect(page.getByText("In diesem Blatt gibt es noch keine.")).toBeVisible();
+  await saved(page);
+  await end();
 });

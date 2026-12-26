@@ -4,10 +4,12 @@
 // not know stays behind as the file's own XML (Kept) and goes back into it
 // when it is written (write.ts). The same file gives the same workbook in
 // every browser: people who open it at once each read it themselves.
-import type { CellStyle, CfRuleInput, Cfvo, Color, Dxf, Model } from "@ironcalc/wasm";
+import type { CellStyle, Color, Dxf, Model } from "@ironcalc/wasm";
 import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./ops";
 import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Parts, type Tag } from "./package";
 import type { BookInfo } from "./book";
+import type { Rule } from "./own";
+import { addRules, areaList, ruleOf } from "./rules";
 
 // What a look has beyond the engine's: under a number in the font's family,
 // which the engine keeps with the cell wherever it goes.
@@ -182,7 +184,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
     return text;
   });
 
-  const info: BookInfo = { ids: [], dims: {}, trace: [] };
+  const info: BookInfo = { ids: [], dims: {}, trace: [], rules: {} };
   const kept: Kept = { parts, sheets: {}, extras, rich, base, names: [] };
   const unseen = new Set<Unseen>(),
     losses = new Set<Loss>();
@@ -392,15 +394,22 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
           model.onPasteStyles([[style]]);
         });
     }
-    const rules: { priority: number; range: string; rule: CfRuleInput }[] = [];
+    // Rules without cells of their own, or that the engine does not know,
+    // only stay in the file: `src` counts them, too (write.ts).
+    const rules: { priority: number; rule: Rule }[] = [];
+    let src = 0;
     for (const group of children(root, "conditionalFormatting"))
-      for (const rule of children(group, "cfRule")) {
-        const made = ruleOf(rule, dxfs);
-        if (made) rules.push({ priority: +(rule.at.priority ?? 0), range: group.at.sqref, rule: made });
+      for (const tag of children(group, "cfRule")) {
+        const rule = ruleOf(tag, dxfs),
+          areas = areaList(group.at.sqref ?? "");
+        if (rule && areas.length) rules.push({ priority: +(tag.at.priority ?? 0), rule: { id: `f${src}`, areas, rule: JSON.parse(JSON.stringify(rule)), src } });
+        src++;
       }
-    // The engine puts the newest first.
-    rules.sort((a, b) => b.priority - a.priority);
-    after.push(() => rules.forEach(({ range, rule }) => range.split(/\s+/).forEach((one) => attempt(() => model.addConditionalFormatting(i, one, rule)))));
+    if (rules.length) {
+      const list = rules.sort((a, b) => a.priority - b.priority).map((one) => one.rule);
+      info.rules = { ...info.rules, [id]: list };
+      after.push(() => addRules(model, i, list));
+    }
 
     for (const { type } of ways.values()) {
       if (type === "comments" || type === "threadedComment") unseen.add("comments");
@@ -446,64 +455,4 @@ function intersect(text: string) {
     else if (!m.startsWith('"') && !depth) return `@${m}`;
     return m;
   });
-}
-
-const OPERATORS: Record<string, string> = { equal: "Equal", notEqual: "NotEqual", greaterThan: "GreaterThan", greaterThanOrEqual: "GreaterThanOrEqual", lessThan: "LessThan", lessThanOrEqual: "LessThanOrEqual", between: "Between", notBetween: "NotBetween" };
-const PERIODS: Record<string, string> = { yesterday: "Yesterday", today: "Today", tomorrow: "Tomorrow", last7Days: "Last7Days", lastWeek: "LastWeek", thisWeek: "ThisWeek", nextWeek: "NextWeek", lastMonth: "LastMonth", thisMonth: "ThisMonth", nextMonth: "NextMonth" };
-// null: shown without this rule; the file keeps it either way.
-function ruleOf(tag: Tag, dxfs: Dxf[]): CfRuleInput | null {
-  const { type, operator, text, rank, percent, bottom, aboveAverage, timePeriod } = tag.at;
-  const formulas = children(tag, "formula").map((f) => bare(f.text));
-  const yes = (value: string | undefined) => value === "1" || value === "true";
-  const common = { format: dxfs[+(tag.at.dxfId ?? -1)] ?? {}, stop_if_true: yes(tag.at.stopIfTrue) };
-  const cfvo = (t: Tag): Cfvo => {
-    const n = Number(t.at.val);
-    if (t.at.type === "min") return "Min";
-    if (t.at.type === "max") return "Max";
-    if (t.at.type === "percent") return { Percent: n || 0 };
-    if (t.at.type === "percentile") return { Percentile: n || 0 };
-    return t.at.type === "num" && Number.isFinite(n) ? { Number: n } : { Formula: String(t.at.val) };
-  };
-  switch (type) {
-    case "cellIs":
-      return OPERATORS[operator] && formulas[0] ? ({ type: "CellIs", operator: OPERATORS[operator], formula: formulas[0], formula2: formulas[1] ?? null, ...common } as CfRuleInput) : null;
-    case "expression":
-      return formulas[0] ? { type: "Formula", formula: formulas[0], ...common } : null;
-    case "containsText":
-    case "notContainsText":
-    case "beginsWith":
-    case "endsWith":
-      return text ? { type: "Text", operator: ({ containsText: "Contains", notContainsText: "DoesNotContain", beginsWith: "BeginsWith", endsWith: "EndsWith" } as const)[type], value: text, ...common } : null;
-    case "duplicateValues":
-      return { type: "DuplicateValues", ...common };
-    case "uniqueValues":
-      return { type: "UniqueValues", ...common };
-    case "containsBlanks":
-      return { type: "Blanks", ...common };
-    case "notContainsBlanks":
-      return { type: "NotBlanks", ...common };
-    case "containsErrors":
-      return { type: "Errors", ...common };
-    case "notContainsErrors":
-      return { type: "NoErrors", ...common };
-    case "top10":
-      return { type: yes(bottom) ? "Bottom10" : "Top10", rank: +(rank ?? 10), percent: yes(percent), ...common };
-    case "aboveAverage":
-      return { type: aboveAverage === "0" ? "BelowAverage" : "AboveAverage", ...common };
-    case "timePeriod":
-      return PERIODS[timePeriod] ? ({ type: "TimePeriod", time_period: PERIODS[timePeriod], date1: null, date2: null, ...common } as CfRuleInput) : null;
-    case "colorScale": {
-      const scale = child(tag, "colorScale"),
-        colours = children(scale, "color");
-      return { type: "ColorScale", thresholds: children(scale, "cfvo").map((t, i) => ({ cfvo: cfvo(t), color: colourOf(colours[i]) })) };
-    }
-    case "dataBar": {
-      const bar = child(tag, "dataBar"),
-        [min, max] = children(bar, "cfvo");
-      const colour = colourOf(child(bar, "color"));
-      return min && max ? { type: "DataBar", min: cfvo(min), max: cfvo(max), positive_color: colour, negative_color: "#FF0000", is_gradient: true, show_value: bar!.at.showValue !== "0" } : null;
-    }
-    default:
-      return null;
-  }
 }

@@ -17,7 +17,7 @@ export type SessionInfo = BookInfo & { order: Order };
 const PAST = 300;
 
 type Pending = { o: Op[] };
-type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area } })[]; shape: Structural[]; at: { s: string; a: Area } | null };
+type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area } } | { rule: { s: string; id: string } })[]; shape: Structural[]; at: { s: string; a: Area } | null };
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 export const decodeMessage = (data: Uint8Array) => JSON.parse(new TextDecoder().decode(data)) as Message;
 
@@ -100,6 +100,7 @@ export class Session {
     let ops = step.parts.flatMap((part) => (typeof part === "function" ? part() : part));
     for (const later of step.after) {
       if ("ops" in later) ops = cross(ops, later.ops, this.live.name).ops;
+      else if ("rule" in later) ops = ops.filter((op) => op.k !== "rule" || op.s !== later.rule.s || op.id !== later.rule.id);
       else ops = ops.flatMap((op) => spare(op, later.area) ?? []);
     }
     return ops;
@@ -108,6 +109,8 @@ export class Session {
   private yield(ops: Op[], steps: Step[]) {
     let moves = ops.filter(structural);
     const areas = ops.flatMap((op) => touched(op) ?? []);
+    // A rule somebody else has changed since stays as they made it.
+    for (const op of ops) if (op.k === "rule") for (const step of steps) step.after.push({ rule: { s: op.s, id: op.id } });
     for (let i = steps.length - 1; i >= 0 && (moves.length || areas.length); i--) {
       const step = steps[i];
       if (moves.length) {

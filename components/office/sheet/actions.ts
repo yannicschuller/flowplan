@@ -2,6 +2,7 @@
 // keyboard. All of it through records (ops.ts), each a step to undo.
 import { Model } from "@ironcalc/wasm";
 import { areaName, LAST_COLUMN, LAST_ROW, type Area, type Op } from "./ops";
+import { cross, placedRule, without } from "./own";
 import { columnsOnly, rowsOnly, type SheetView } from "./view";
 
 // ---- Number formats ----
@@ -130,7 +131,15 @@ export function freeze(view: SheetView, rows: number, columns: number) {
 }
 export function clear(view: SheetView, what: "contents" | "formatting") {
   const { s, a } = view.selection();
-  view.run([{ k: "clear", s, a, what }]);
+  // The look rules give goes, too.
+  const rules = what === "formatting" ? (view.book.info.rules?.[s] ?? []) : [];
+  const carved = rules.flatMap((rule): Op[] => {
+    if (!rule.areas.some((one) => cross(one, a))) return [];
+    const areas = rule.areas.flatMap((one) => without(one, a)),
+      { id, ...body } = areas.length ? placedRule(rule, areas) : rule;
+    return [{ k: "rule", s, id, rule: areas.length ? body : null }];
+  });
+  view.run([...carved, { k: "clear", s, a, what }]);
 }
 const overlaps = (a: Area, m: { row: number; column: number; width: number; height: number }) => m.row <= a[2] && m.row + m.height > a[0] && m.column <= a[3] && m.column + m.width > a[1];
 export const merged = (view: SheetView) => {

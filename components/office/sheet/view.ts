@@ -28,7 +28,7 @@ export const rowsOnly = (a: Area) => a[1] === 1 && a[3] === LAST_COLUMN;
 
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
 // The engine marks functions that could fill several cells: =@INDEX(…).
-const unmarked = (formula: string) => (formula.startsWith("=") && formula.includes("@") ? formula.replace(/("(?:[^"]|"")*")|@(?=[\p{L}_][\p{L}\p{N}_.]*\()/gu, (_, text) => text ?? "") : formula);
+export const unmarked = (formula: string) => (formula.startsWith("=") && formula.includes("@") ? formula.replace(/("(?:[^"]|"")*")|@(?=[\p{L}_][\p{L}\p{N}_.]*\()/gu, (_, text) => text ?? "") : formula);
 
 export class SheetView {
   readonly model: Model;

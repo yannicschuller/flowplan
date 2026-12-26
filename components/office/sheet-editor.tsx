@@ -22,6 +22,8 @@ import { engine, openFile, packState, unpackState, writeFile, type Workbook } fr
 import { areaName, LAST_COLUMN, LAST_ROW } from "./sheet/ops";
 import { Overlay } from "./sheet/overlay";
 import type { Loss, Unseen } from "./sheet/read";
+import type { Shown } from "./sheet/panel";
+import { RulesPanel } from "./sheet/rules-panel";
 import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
 import { gatherHandles } from "./sheet/handles";
@@ -118,6 +120,11 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   const library = useRef<IronCalcHandle>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [noted, setNoted] = useState(false);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const close = () => {
+    setShown(null);
+    grid.focus();
+  };
   const last = useRef<Clipping | null>(null);
   view.readOnly = readOnly;
   view.dark = dark;
@@ -382,7 +389,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           spares elements of this class. */}
       {!readOnly && (
         <div className="ic-border-picker sheet-part">
-          <Toolbar view={view} grid={grid} />
+          <Toolbar view={view} grid={grid} show={setShown} />
         </div>
       )}
       {unseen.length > 0 && !noted && (
@@ -394,33 +401,40 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           </button>
         </div>
       )}
-      <div className="sheet-body">
-        <div className="ic-border-picker sheet-part">
-          <NameBox view={view} grid={grid} />
+      <div className="sheet-work">
+        <div className="sheet-body">
+          <div className="ic-border-picker sheet-part">
+            <NameBox view={view} grid={grid} />
+          </div>
+          <div
+            className="sheet-grid"
+            ref={setHost}
+            onCopyCapture={(event) => copy(event, false)}
+            onCutCapture={(event) => copy(event, true)}
+            onPasteCapture={(event) => {
+              if (inCell(event.target)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              paste({ get: (type) => event.clipboardData.getData(type) });
+            }}
+            onKeyDownCapture={keys}
+            onContextMenuCapture={context}
+            onPointerDownCapture={pressed}
+            onPointerMoveCapture={dragged}
+            onPointerUpCapture={lifted}
+            onPointerCancelCapture={release}
+            onScrollCapture={release}
+          >
+            {/* It waits a moment while its language is set. */}
+            <Suspense fallback={null}>{component}</Suspense>
+          </div>
+          <Overlay view={view} peers={peers} />
         </div>
-        <div
-          className="sheet-grid"
-          ref={setHost}
-          onCopyCapture={(event) => copy(event, false)}
-          onCutCapture={(event) => copy(event, true)}
-          onPasteCapture={(event) => {
-            if (inCell(event.target)) return;
-            event.preventDefault();
-            event.stopPropagation();
-            paste({ get: (type) => event.clipboardData.getData(type) });
-          }}
-          onKeyDownCapture={keys}
-          onContextMenuCapture={context}
-          onPointerDownCapture={pressed}
-          onPointerMoveCapture={dragged}
-          onPointerUpCapture={lifted}
-          onPointerCancelCapture={release}
-          onScrollCapture={release}
-        >
-          {/* It waits a moment while its language is set. */}
-          <Suspense fallback={null}>{component}</Suspense>
+        {shown && !readOnly && (
+          <div className="ic-border-picker sheet-part">
+            <RulesPanel view={view} close={close} />
         </div>
-        <Overlay view={view} peers={peers} />
+      )}
       </div>
       <div className="ic-border-picker sheet-part">
         <Tabs view={view} grid={grid} readOnly={readOnly} />
