@@ -51,6 +51,9 @@ const COLUMN_MIN = 650,
   BAR_WIDTH = 720;
 const columnWidth = (room: number | undefined, groups: number, step: number, least: number, left: number) =>
   fittedWidth(room, Math.max(COLUMN_MIN, groups * step + 110), groups, least, left + 35);
+// Values are written into the graphic only where all of them have space: a
+// few among many would lie on the line and on the neighbours.
+const valueRoom = (points: ChartPoint[], format: NumberText) => widestText(points.map((p) => format(p.value))) + 6;
 // Labels at 30°: this much space from one to the next.
 const LABEL_STEP = 28;
 // Labels left out for want of space: those between, and one at the right
@@ -304,7 +307,8 @@ export function ChartGraphic({
     );
   }
   const left = axisRoom(ticks.map(axis), config.valueAxisLabel),
-    width = columnWidth(room, available.length, 85, config.kind === "line" ? 0 : 8, left),
+    valueWidth = config.showValues ? valueRoom(available, format) : 0,
+    width = columnWidth(room, available.length, Math.max(85, valueWidth), config.kind === "line" ? 0 : 4, left),
     height = 365,
     plot = 235,
     bottom = 265;
@@ -313,7 +317,7 @@ export function ChartGraphic({
   const x = (i: number) => left + step * (i + 0.5),
     zero = y(0);
   const everyLabel = labelEvery(step, LABEL_STEP),
-    everyValue = config.showValues ? labelEvery(step, widestText(available.map((p) => format(p.value))) + 6) : 1;
+    showValues = config.showValues && valueWidth <= step;
   return (
     <svg
       width={width}
@@ -388,7 +392,7 @@ export function ChartGraphic({
                 fill={colors[i % colors.length]}
               />
             ))}
-          {config.showValues && i % everyValue === 0 && (
+          {showValues && (
             <text
               x={x(i)}
               y={y(p.value ?? 0) + ((p.value ?? 0) < 0 ? 17 : -10)}
@@ -553,7 +557,8 @@ function SeriesGraphic({
       ? 85
       : Math.max(85, series.length * 18 + 20);
   const left = axisRoom(ticks.map(axis), config.valueAxisLabel),
-    width = columnWidth(room, available.length, step, config.kind === "line" ? 0 : stacked ? 8 : series.length * 5 + 3, left),
+    valueWidth = config.showValues && stacked ? valueRoom(available, format) : 0,
+    width = columnWidth(room, available.length, Math.max(step, valueWidth), config.kind === "line" ? 0 : stacked ? 4 : series.length * 3 + 2, left),
     height = 365,
     plot = 235,
     bottom = 265;
@@ -563,7 +568,7 @@ function SeriesGraphic({
   const x = (i: number) => left + slot * (i + 0.5),
     zero = y(0);
   const everyLabel = labelEvery(slot, LABEL_STEP),
-    everyValue = config.showValues ? labelEvery(slot, widestText(available.map((p) => format(p.value))) + 6) : 1;
+    showValues = config.showValues && stacked && valueWidth <= slot;
   return (
     <svg
       width={width}
@@ -653,7 +658,7 @@ function SeriesGraphic({
                 </g>
               ),
             )}
-            {config.showValues && stacked && i % everyValue === 0 && (
+            {showValues && (
               <text x={x(i)} y={y(p.value ?? 0) - 8} textAnchor="middle">
                 {format(p.value)}
               </text>
