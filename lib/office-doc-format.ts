@@ -2,6 +2,9 @@
 type LinkedStyle = { id: string; type: string; definition?: { attrs?: { name?: string } } };
 type T = (de: string, en: string) => string;
 
+// The usual ones; those of the file are added. A device without one shows
+// the closest it has, the file keeps the name.
+export const FONTS = ["Arial", "Calibri", "Cambria", "Courier New", "Georgia", "Helvetica", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"];
 export const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
 export const LINE_SPACINGS = [1, 1.15, 1.5, 2, 2.5, 3];
 // Colours of the text itself, stored in the file.

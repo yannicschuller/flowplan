@@ -223,11 +223,12 @@
   background: var(--doc-desk);
 }
 .office-doc-host {
+  --sd-layout-page-shadow: var(--shadow-sm, none);
   position: relative;
   min-height: 100%;
   padding: var(--space-6) 0;
 }
-.office-doc-view .superdoc__layers {
+.office-doc-view :is(.superdoc__layers, .presentation-editor__viewport) {
   margin: 0 auto;
 }
 /* The library's own buttons and window for comments: document/review.tsx. */
@@ -255,6 +256,12 @@
   border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow);
+}
+@media (min-width: 768px) {
+  .office-doc-main:has(> .office-doc-review) > .office-doc-find {
+    right: calc(320px + var(--space-4));
+    width: min(440px, calc(100% - 320px - 2 * var(--space-3)));
+  }
 }
 .office-doc-find-row {
   display: flex;
@@ -536,9 +543,6 @@
     top: var(--space-2);
     right: var(--space-2);
     width: calc(100% - 2 * var(--space-2));
-  }
-  .office-doc-find-count {
-    max-width: 64px;
   }
   .office-doc-link {
     width: auto;

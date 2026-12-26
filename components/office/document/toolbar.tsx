@@ -41,7 +41,7 @@ import { Select } from "../../select";
 import { safeCollisionPadding } from "../../safe-area";
 import { Button, IconButton } from "../../ui-kit";
 import { showNotice } from "../../ui";
-import { FONT_SIZES, HIGHLIGHTS, LINE_SPACINGS, orderedStyles, styleName, TEXT_COLORS } from "@/lib/office-doc-format";
+import { FONT_SIZES, FONTS, HIGHLIGHTS, LINE_SPACINGS, orderedStyles, styleName, TEXT_COLORS } from "@/lib/office-doc-format";
 import type { Commands } from "./shell";
 import type { DocView } from "./view";
 import { shortcutLabel } from "./keys";
@@ -208,7 +208,7 @@ function FontSelects({ view, commands, disabled, run }: { view: DocView | null; 
   const t = useT();
   const locale = useLocale();
   const family = String(commands["font-family"]?.value ?? "").split(",")[0].replace(/["']/g, "").trim();
-  const fonts = useMemo(() => [...new Set([...(view?.ui.fonts.getOptions().map((f) => f.label) ?? []), ...(family ? [family] : [])])].sort((a, b) => a.localeCompare(b)), [view, family]);
+  const fonts = useMemo(() => [...new Set([...FONTS, ...(view?.ui.fonts.getOptions().map((f) => f.label) ?? []), ...(family ? [family] : [])])].sort((a, b) => a.localeCompare(b)), [view, family]);
   const size = parseFloat(String(commands["font-size"]?.value ?? "")) || 0;
   const sizes = FONT_SIZES.includes(size) || !size ? FONT_SIZES : [...FONT_SIZES, size].sort((a, b) => a - b);
   return (

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowsLeftRight, CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { Button, IconButton } from "../../ui-kit";
-import type { DocView, SearchState } from "./view";
+import type { DocView } from "./view";
 
 export function FindBar({ view, initial, replace, readOnly, run, close }: { view: DocView; initial: string; replace: boolean; readOnly: boolean; run: (act: (view: DocView) => unknown, focus?: boolean) => void; close: () => void }) {
   const t = useT();
@@ -12,19 +12,25 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
   const [other, setOther] = useState("");
   const [replacing, setReplacing] = useState(replace);
   const [exact, setExact] = useState(false);
-  const [found, setFound] = useState({ count: 0, at: -1 });
+  const [found, setFound] = useState({ count: 0, at: 0 });
   const [replaced, setReplaced] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const take = (state: SearchState | undefined) => state && setFound((now) => ({ count: state.matches?.length ?? now.count, at: state.activeMatchIndex }));
+  // Found, but none shown yet: the next step goes to the first one.
+  const [fresh, setFresh] = useState(true);
+  const matches = useRef<unknown[]>([]);
+  const replacedAt = useRef(0);
   const search = useCallback(() => {
     const { commands } = view.core();
-    if (query) take(commands.setSearchSession(query, { caseSensitive: exact, searchModel: "visible" }));
+    if (query) matches.current = commands.setSearchSession(query, { caseSensitive: exact, searchModel: "visible" }).matches;
     else {
       commands.clearSearchSession();
-      setFound({ count: 0, at: -1 });
+      matches.current = [];
     }
+    setFound({ count: matches.current.length, at: 0 });
+    setFresh(true);
   }, [view, query, exact]);
   useEffect(() => {
+    setReplaced(null);
     const timer = setTimeout(search, 120);
     return () => clearTimeout(timer);
   }, [search]);
@@ -33,18 +39,16 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
     const editor = view.core();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const later = () => {
+      if (Date.now() - replacedAt.current < 500) return;
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        const { commands } = view.core();
-        if (query) setFound((now) => ({ count: commands.setSearchSession(query, { caseSensitive: exact, searchModel: "visible" }).matches.length, at: now.at }));
-      }, 500);
+      timer = setTimeout(search, 500);
     };
     editor.on("update", later);
     return () => {
       clearTimeout(timer);
       editor.off("update", later);
     };
-  }, [view, query, exact]);
+  }, [view, search]);
   useEffect(() => {
     input.current?.select();
     return () => {
@@ -55,40 +59,44 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
       }
     };
   }, [view]);
-  const go = (back = false) => {
-    if (!found.count) return;
-    // The library takes the caret to the match; typing goes on here.
+  // The library takes the caret to the match; typing goes on here.
+  const stay = (act: () => void) => {
     const from = document.activeElement as HTMLElement | null;
-    const { commands } = view.core();
-    const state = back ? commands.previousSearchMatch() : commands.nextSearchMatch();
-    setFound((now) => ({ ...now, at: state.activeMatchIndex }));
+    act();
     from?.focus();
   };
-  // The first match is shown with the first Enter, not jumped over.
-  const fresh = useRef(true);
-  useEffect(() => {
-    fresh.current = true;
-    setReplaced(null);
-  }, [query, exact]);
   const next = (back = false) => {
-    if (fresh.current && !back && found.count) {
-      fresh.current = false;
+    if (!found.count) return;
+    stay(() => {
       const { commands } = view.core();
-      if (found.count > 1) commands.previousSearchMatch();
-    }
-    fresh.current = false;
-    go(back);
+      if (fresh && !back) commands.goToSearchResult(matches.current[0]);
+      else {
+        const { activeMatchIndex: at } = back ? commands.previousSearchMatch() : commands.nextSearchMatch();
+        setFound((now) => ({ ...now, at }));
+      }
+      setFresh(false);
+    });
   };
-  const one = () =>
+  const one = () => {
+    // What is replaced has been seen before.
+    if (fresh) return next();
+    stay(() =>
+      run((v) => {
+        replacedAt.current = Date.now();
+        const state = v.core().commands.replaceSearchMatch(other);
+        matches.current = state.matches;
+        setFound({ count: state.matches.length, at: state.activeMatchIndex });
+      }, false),
+    );
+  };
+  const all = () => {
     run((v) => {
-      if (fresh.current) return next();
-      take(v.core().commands.replaceSearchMatch(other));
-    }, false);
-  const all = () =>
-    run((v) => {
+      replacedAt.current = Date.now();
       setReplaced(v.core().commands.replaceAllSearchMatches(other).replacedCount);
-      setFound({ count: 0, at: -1 });
+      setFound({ count: 0, at: 0 });
     }, false);
+    input.current?.focus();
+  };
   const leave = () => {
     close();
     view.core().view.focus();
@@ -126,7 +134,7 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
             ? t(`${replaced} ersetzt`, `${replaced} replaced`)
             : query
               ? found.count
-                ? fresh.current
+                ? fresh
                   ? String(found.count)
                   : t(`${found.at + 1} von ${found.count}`, `${found.at + 1} of ${found.count}`)
                 : t("Nichts gefunden", "Nothing found")

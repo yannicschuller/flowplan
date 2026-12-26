@@ -18,6 +18,7 @@ export type DocCore = {
   commands: {
     setSearchSession: (query: string, options: { caseSensitive?: boolean; ignoreDiacritics?: boolean; searchModel?: "visible" }) => SearchState;
     clearSearchSession: () => void;
+    goToSearchResult: (match: unknown) => boolean;
     nextSearchMatch: () => SearchState;
     previousSearchMatch: () => SearchState;
     replaceSearchMatch: (text: string) => SearchState;
