@@ -279,7 +279,7 @@ test("a chart is made from cells, changed in its panel, moved with the keys and 
   // Named for people who do not see it: its kind and what it shows.
   await expect(page.getByRole("group", { name: "Säulendiagramm: Nord, Süd" })).toBeVisible();
   const panel = page.getByRole("complementary", { name: "Diagramm" });
-  await expect(panel.getByRole("textbox", { name: "Bereich" })).toHaveValue("A1:C3");
+  await expect(panel.getByRole("textbox", { name: "Zellbereich" })).toHaveValue("A1:C3");
   await panel.getByRole("combobox", { name: "Art" }).selectOption({ label: "Liniendiagramm" });
   const title = panel.getByRole("textbox", { name: "Titel", exact: true });
   await title.fill("Umsatz");

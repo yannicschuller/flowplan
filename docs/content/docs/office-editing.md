@@ -52,7 +52,7 @@ Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist.
 
 **Herunterladen** oben rechts öffnet ein Menü. **Word**, **Excel** oder **PowerPoint** lädt die Datei selbst. Die anderen Formate entstehen im Browser aus dem, was gerade offen ist, auch wenn es noch nicht gespeichert ist.
 
-- **PDF** öffnet den Druckdialog; dort wählst du „Als PDF speichern“. Der Text bleibt auswählbar. Tabellen passen sich der Seitenbreite an, sehr breite verteilen sich auf mehrere Seiten, und fixierte Zeilen stehen auf jeder Seite. Es fehlen ausgeblendete Blätter und Folien sowie Diagramme und Bilder in Tabellen.
+- **PDF** öffnet den Druckdialog; dort wählst du „Als PDF speichern“. Der Text bleibt auswählbar. Tabellen passen sich der Seitenbreite an, sehr breite verteilen sich auf mehrere Seiten, und fixierte Zeilen stehen auf jeder Seite. Es fehlen ausgeblendete Blätter und Folien sowie Bilder in Tabellen.
 - **Textdokument**: **Markdown**, **Webseite (HTML)** und **Nur Text** übernehmen Überschriften, Listen, Tabellen und Fußnoten, Markdown und Webseite auch die Bilder. Verfolgte Änderungen gelten als angenommen. Kommentare, Kopf- und Fußzeilen fehlen.
 - **Tabelle**: **CSV, nur dieses Blatt** enthält das offene Blatt, auf Deutsch mit Semikolon und Dezimalkomma. **OpenDocument** enthält alle Blätter mit Formeln, Farben und Rahmen; fehlt etwas, sagt es ein Hinweis.
 - **Präsentation**: **Bilder der Folien** macht aus jeder Folie ein PNG, bei mehreren in einer ZIP-Datei.
@@ -79,11 +79,13 @@ Im Menü **Daten** stehen:
 - **Aufsteigend sortieren** und **Absteigend sortieren**: Ganze Zeilen ordnen sich nach der Spalte der gewählten Zelle. Mit **Erste Zeile ist Überschrift** bleibt die Kopfzeile oben.
 - **Bedingte Formatierung …**: Regeln färben Zellen, zum Beispiel ab einem Wert, bei Duplikaten, als Farbskala oder Datenbalken. Regeln aus Excel-Dateien stehen in derselben Liste.
 - **Auswahlliste …**: Zellen bekommen eine Liste, aus eigenen Werten oder aus anderen Zellen. Der Pfeil an der Zelle oder **Alt+↓** öffnet sie. Unter **Andere Werte** legst du fest, was mit anderen Eingaben geschieht. Eingefügtes wird wie in Excel nicht geprüft.
+- **Diagramm einfügen …**: Aus den markierten Zellen entsteht ein Säulen-, Balken-, Linien-, Flächen-, Kreis-, Ring- oder Punktdiagramm. Art, Bereich, Titel, Legende und Farben änderst du daneben. Du verschiebst es durch Ziehen oder mit den Pfeiltasten, änderst die Größe an den Griffen und löschst es mit **Entf**.
 - **Flowplan-Datenbank einfügen …**: Die Spalten und Datensätze einer Ansicht landen ab der gewählten Zelle in der Tabelle, höchstens 10.000. Spätere Änderungen in der Datenbank kommen nicht nach, und alle, die die Datei öffnen dürfen, sehen die Werte.
 
 **Suchen und ersetzen** (**Strg/Cmd+F**) durchsucht dieses Blatt oder alle Blätter.
 
-- Diagramme, Pivot-Tabellen, Kommentare, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.
+- Pivot-Tabellen, Kommentare, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.
+- Diagrammarten, die Flowplan nicht zeichnet (z. B. 3D- oder Verbunddiagramme), erscheinen als Platzhalter und bleiben in der Datei.
 - Bei sehr großen Tabellen (über 100.000 Zellen) dauert es einige Sekunden, das Löschen einer Zeile rückgängig zu machen.
 
 ### Präsentationen
@@ -93,7 +95,7 @@ Folien mit Layouts, Texte, Formen, Bilder, Tabellen und Notizen für dich. **Pr�
 - **Mit Referentenansicht präsentieren** öffnet ein zweites Fenster mit der aktuellen und der nächsten Folie, deinen Notizen und der Zeit. Zieh das Fenster mit den Folien auf den Bildschirm für dein Publikum und drück dort **F** für Vollbild. Auf dem Handy zeigt **Notizen** beim Präsentieren deine Notizen unter der Folie.
 - **Übergang** legt fest, wie eine Folie erscheint: **Überblenden**, **Schieben** oder **Wischen**. **Für alle Folien übernehmen** setzt ihn überall. Er steht auch in der PowerPoint-Datei. Hast du auf deinem Gerät Bewegungen reduziert, entfällt er. Übergänge, die Flowplan nicht kennt, bleiben in der Datei und erscheinen hier als Überblenden.
 
-- Diagramme siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.
+- Diagramme auf Folien siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.
 - Animationen laufen hier nicht ab. Sie bleiben in der Datei.
 - Ändern zwei Personen gleichzeitig dieselbe Tabelle, gilt die letzte Änderung.
 

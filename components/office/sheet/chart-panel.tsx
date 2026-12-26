@@ -129,7 +129,7 @@ function Form({ view, version, spec, set }: { view: SheetView; version: string; 
         </Select>
       </Field>
       {!round && kind !== "scatter" && (spec.series.length > 1 || group) && (
-        <Field label={t("Datenreihen", "Series")}>
+        <Field label={t("Datenreihen", "Data series")}>
           <Select value={group} onChange={(event) => set(asKind(spec, kind, event.target.value as Grouping))}>
             <option value="">{kind === "column" || kind === "bar" ? t("Nebeneinander", "Side by side") : t("Einzeln", "Separate")}</option>
             <option value="stacked">{t("Gestapelt", "Stacked")}</option>
@@ -139,7 +139,7 @@ function Form({ view, version, spec, set }: { view: SheetView; version: string; 
       )}
       {!spec.pivot && (
         <>
-          <Field label={t("Bereich", "Range")} wrong={wrong} hint={block ? undefined : t("Die Werte stehen an mehreren Stellen. Ein Bereich hier ersetzt sie.", "The values are in several places. A range here replaces them.")}>
+          <Field label={t("Zellbereich", "Cell range")} wrong={wrong} hint={block ? undefined : t("Die Werte stehen an mehreren Stellen. Ein Bereich hier ersetzt sie.", "The values are in several places. A range here replaces them.")}>
             <Text value={rangeText} spellCheck={false} autoCapitalize="characters" onDone={ranged} />
           </Field>
           <Button size="sm" onClick={chosen}>

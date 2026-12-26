@@ -1372,6 +1372,20 @@ const officeScenes: Scene[] = [
     },
   },
   {
+    id: "office-own-sheet-chart",
+    group: "Pages",
+    // Saving waits for the clock to go on.
+    realTime: true,
+    title: "Flowplan's own spreadsheet editor: a chart and its panel",
+    covers: ["components/office/sheet/chart-layer.tsx", "components/office/sheet/chart-panel.tsx", "app/office-sheet.css"],
+    steps: async (page, ctx) => {
+      await ownSheetScene(page, ctx, "Renovation (own chart)");
+      await button(page, "Data").first().click();
+      await page.getByRole("menuitem", { name: /^Insert chart/ }).click();
+      await page.getByRole("complementary", { name: "Chart" }).waitFor();
+    },
+  },
+  {
     id: "office-own-sheet-list",
     group: "Pages",
     // Saving waits for the clock to go on.

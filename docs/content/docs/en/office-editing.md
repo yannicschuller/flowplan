@@ -52,7 +52,7 @@ At the top you see whether everything is saved and who else is in the file.
 
 **Download** at the top right opens a menu. **Word**, **Excel** or **PowerPoint** downloads the file itself. The other formats are made in the browser from what is open right now, even if it isn't saved yet.
 
-- **PDF** opens the print dialog, where you choose "Save as PDF". The text stays selectable. Spreadsheets are fitted to the page width, very wide ones are spread over several pages, and frozen rows repeat on every page. Hidden sheets and slides are left out, and so are charts and pictures in spreadsheets.
+- **PDF** opens the print dialog, where you choose "Save as PDF". The text stays selectable. Spreadsheets are fitted to the page width, very wide ones are spread over several pages, and frozen rows repeat on every page. Hidden sheets and slides are left out, and so are pictures in spreadsheets.
 - **Text document**: **Markdown**, **Web page (HTML)** and **Plain text** keep headings, lists, tables and footnotes, Markdown and the web page the pictures too. Tracked changes count as accepted. Comments, headers and footers are left out.
 - **Spreadsheet**: **CSV, this sheet only** holds the open sheet, in English with commas and decimal points. **OpenDocument** holds all sheets with formulas, colours and borders; if something is missing, a notice says so.
 - **Presentation**: **Pictures of the slides** makes a PNG of every slide, in a ZIP file if there are several.
@@ -79,11 +79,13 @@ The **Data** menu holds:
 - **Sort ascending** and **Sort descending**: whole rows are ordered by the column of the chosen cell. With **First row is a heading**, that row stays on top.
 - **Conditional formatting …**: rules colour cells, for example from a value on, for duplicates, as a colour scale or data bars. Rules from Excel files are in the same list.
 - **Dropdown list …**: gives cells a list, from your own values or from other cells. The arrow at the cell or **Alt+↓** opens it. **Other values** decides what happens to anything else that is typed. As in Excel, pasted values aren't checked.
+- **Insert chart …**: the selected cells become a column, bar, line, area, pie, doughnut or scatter chart. You change its kind, range, title, legend and colours beside it. Drag it or use the arrow keys to move it, use the handles to resize it and press **Delete** to remove it.
 - **Insert Flowplan database …**: the columns and records of a view go into the sheet from the chosen cell on, 10,000 at most. Later changes in the database don't follow, and everyone who may open the file sees the values.
 
 **Find and replace** (**Ctrl/Cmd+F**) searches this sheet or all sheets.
 
-- Charts, pivot tables, comments, pictures and table filters aren't shown here. They stay in the file.
+- Pivot tables, comments, pictures and table filters aren't shown here. They stay in the file.
+- Kinds of charts Flowplan does not draw (such as 3D or combo charts) appear as a placeholder and stay in the file.
 - In very large spreadsheets (more than 100,000 cells), undoing a deleted row takes a few seconds.
 
 ### Presentations
@@ -93,7 +95,7 @@ Slides with layouts, text, shapes, pictures, tables and speaker notes. **Present
 - **Present with presenter view** opens a second window with the current and the next slide, your notes and the time. Drag the window with the slides to your audience's screen and press **F** there for full screen. On a phone, **Notes** shows your notes below the slide while presenting.
 - **Transition** sets how a slide appears: **Fade**, **Push in** or **Wipe**. **Apply to all slides** sets it everywhere. It is in the PowerPoint file too. If your device is set to reduce motion, it is skipped. Transitions Flowplan doesn't know stay in the file and appear here as a fade.
 
-- You see charts but can't change them here. The same goes for text in groups and in SmartArt.
+- You see charts on slides but can't change them here. The same goes for text in groups and in SmartArt.
 - Animations don't play here. They stay in the file.
 - If two people change the same table at the same time, the last change counts.
 
