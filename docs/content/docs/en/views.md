@@ -161,10 +161,12 @@ Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#check
 
 **Configure chart** (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; **Results as CSV** exports the values you may read.
 
+Charts fit the width; dates and numbers follow their property's format. {since=0.17.0}
+
 - **Series** split every group by another property, side by side or stacked.
 - **More values** put up to four additional calculations next to the main value, such as "sum of costs" next to "sum of revenue" per month. Every value becomes a series of its own with a legend; series and more values cannot be combined.
 
-**Sankey diagram (flows)** is one more chart type: every record flows from the value of its **source** to the value of its **target** – two properties such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** such as `€`. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. Flow diagrams also exist as a block in documents, see [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
+**Sankey diagram (flows)** lets every record flow from the value of its **source** to the value of its **target** – such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** (`€`). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in the table and the CSV. In documents: [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
 
 ## Form
 

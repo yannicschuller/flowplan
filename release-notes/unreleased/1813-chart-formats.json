@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Diagramme zeigen Datum und Zahlen im Format der Eigenschaft und in deiner Sprache, etwa „Jan. 2024“ und „2.254,40 €“.",
+  "en": "Charts show dates and numbers in the format of the property and in your language, such as “Jan 2024” and “€2,254.40”.",
+  "issues": [1813]
+}
