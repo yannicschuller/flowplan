@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,7 +65,7 @@ jobs:
       # the bundle has only run on macOS so far.
       - run: pnpm run test:tsx
         env:
-          TEST_FLAGS: --test-shard=${{ matrix.shard }}/2 --test-concurrency=6
+          TEST_FLAGS: --test-shard=${{ matrix.shard }}/3 --test-concurrency=6
 
   build:
     runs-on: ubuntu-latest
@@ -193,7 +193,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     services:
       postgres:
         # PostgreSQL 16 with pgvector (the semantic search's tests run with
@@ -250,7 +250,7 @@ jobs:
           test "$(pg_dump --version | grep -oE '[0-9]+' | head -1)" -ge 16
       - run: pnpm run test:db
         env:
-          TEST_FLAGS: --test-shard=${{ matrix.shard }}/2
+          TEST_FLAGS: --test-shard=${{ matrix.shard }}/3
       - name: Leftover test schemas
         if: always()
         run: node --import tsx tests/helpers/postgres-backend.ts --drop-all

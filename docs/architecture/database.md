@@ -608,7 +608,7 @@ Pitfalls the spike hit (all caught by tests or `tsc`, except the first):
   (`pnpm run test:db`, chosen by `scripts/db-tests.mjs` through their
   imports of `modules/platform/db.ts`, `modules/platform/db-driver/*`, the test backends, `node:sqlite`
   or `pg`; a file that needs Postgres without such an import carries the
-  comment `// db-test`) in two shards, and
+  comment `// db-test`) in three shards, and
   `scripts/check-standalone-postgres.mjs` on the build of the job `build`,
   against a `postgres:16` service.
 - Results: §11 (phase 1), §12 (phase 2).
