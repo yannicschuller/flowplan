@@ -221,6 +221,9 @@ export const userBytes = async (userId: string) =>
   // Own stickers and paper templates of notebooks (lib/notebook-library.ts).
   Number((await one<{ n: number | null }>("SELECT SUM(COALESCE(length(data),0)) n FROM notebook_stickers WHERE user_id=?", userId))?.n || 0) +
   Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM notebook_templates WHERE created_by=?", userId))?.n || 0) +
+  // What is not yet part of an office file somebody edits (lib/office-live.ts).
+  Number((await one<{ n: number | null }>("SELECT SUM(size) n FROM office_updates WHERE user_id=?", userId))?.n || 0) +
+  Number((await one<{ n: number | null }>("SELECT SUM(state_size) n FROM office_rooms WHERE state_by=?", userId))?.n || 0) +
   // Faces uploaded for a workspace's look (lib/workspace-fonts.ts).
   Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM workspace_fonts WHERE created_by=?", userId))?.n || 0);
 export const ownedWorkspaces = async (userId: string) => Number((await one<{ n: number }>("SELECT count(*) n FROM members WHERE user_id=? AND role='owner'", userId))?.n || 0);

@@ -269,7 +269,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     const name = await promptText(t("Wie soll die Datei heißen?", "What should the file be called?"), { value: first, confirm: t("Erstellen", "Create"), maxLength: 150, suffix: `.${newOfficeExtension(offer!.newFormat, kind)}` });
     if (!name) return;
     try {
-      const made = await newOfficeFile(folderId, kind, name);
+      const made = await newOfficeFile({ pageId: folderId }, kind, name);
       setReload((n) => n + 1);
       // Opened at once where the browser still lets this click open a tab.
       if (!openOfficePage(made.id)) showToast({ text: t(`„${made.name}“ erstellt.`, `“${made.name}” created.`), tone: "info", action: { label: t("Bearbeiten", "Edit"), run: () => void openOfficePage(made.id) } });

@@ -65,6 +65,7 @@ export function stepOf(fragment: string): string | null {
   // The chat (#951, lib/chat-client.ts chatHash): the overview and a
   // conversation – a message's link (#chat/<conversation>/<message>) is a
   // part of its conversation, like a block of a page.
+  if (base === "office" && UUID.test(id) && !rest.length) return `office/${id.toLowerCase()}`;
   if (base === "chat" && !id) return "chat";
   if (base === "chat" && UUID.test(id) && rest.length <= 1 && rest.every((r) => UUID.test(r))) return `chat/${id.toLowerCase()}`;
   // Meetings (#953, components/scheduling/meeting-format.ts meetingHash):

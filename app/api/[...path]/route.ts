@@ -51,6 +51,7 @@ import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
 import * as mcpUploadToken from "../mcp/upload/[token]/handler";
 import * as officeAction from "../office/[action]/handler";
+import * as officeFilesIdAction from "../office/files/[id]/[action]/handler";
 import * as webdavPath from "../webdav/[[...path]]/handler";
 import * as wopiFilesPath from "../wopi/files/[id]/[[...path]]/handler";
 import * as contacts from "../contacts/handler";
@@ -236,6 +237,7 @@ const routes = apiRoutes([
   ["book/[...path]", bookPath],
   ["collect/[token]/[[...path]]", collectTokenPath],
   ["office/[action]", officeAction],
+  ["office/files/[id]/[action]", officeFilesIdAction],
   ["webdav/[[...path]]", webdavPath],
   ["wopi/files/[id]/[[...path]]", wopiFilesPath],
   ["meet/[...path]", meetPath],

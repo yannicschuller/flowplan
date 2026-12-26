@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { OfficePage } from "@/components/office-page";
-import { officePageUrl } from "@/lib/office-edit";
+import { officeHash, officePageUrl } from "@/lib/office-edit";
+import { officeServer } from "@/lib/office-server";
 import { serverT } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
@@ -18,5 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   if (!(await currentUser())) redirect(`/api/auth/login?returnTo=${encodeURIComponent(officePageUrl(id))}`);
+  // Without an office server: Flowplan's own editor, in the app.
+  if (!(await officeServer())) redirect(`/${officeHash(id)}`);
   return <OfficePage id={id} />;
 }

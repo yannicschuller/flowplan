@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { id, one, run } from "./db";
+import { all, id, one, run } from "./db";
 import { HttpError } from "./auth";
 import { sanitizeFileName } from "./file-name";
 import { requireFolder } from "./folders";
@@ -21,9 +21,10 @@ import { uploadsDir } from "./storage";
 import { pagesChanged } from "./workspace-live";
 import type { Identity } from "./types";
 
-const input = z.object({ pageId: z.uuid(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190) });
+const input = z.object({ pageId: z.uuid().optional(), spaceId: z.uuid().optional(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190) });
 export async function newOfficeFile(user: Identity, raw: unknown) {
-  const { pageId, kind, name } = input.parse(raw);
+  const { pageId: into, spaceId, kind, name } = input.parse(raw);
+  const pageId = into ?? (await officeFolder(user, z.uuid().parse(spaceId)));
   const page = await requireFolder(user, pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   await requireModuleIn("folders", page.workspace_id);
@@ -43,5 +44,21 @@ export async function newOfficeFile(user: Identity, raw: unknown) {
   // The first editing session fills it instead of adding a version.
   await run("UPDATE files SET version_session=? WHERE id=? AND version=1", `${NEW_FILE_SESSION}${file.id}`, file.id);
   pagesChanged([page.id]);
-  return { id: file.id, url: `/api/files/${file.id}`, name: (await one<{ name: string }>("SELECT name FROM files WHERE id=?", file.id))!.name, mime: file.mime };
+  return { id: file.id, pageId: page.id, url: `/api/files/${file.id}`, name: (await one<{ name: string }>("SELECT name FROM files WHERE id=?", file.id))!.name, mime: file.mime };
+}
+
+// "Neue Seite" → Office: the folder "Office" at the top of the space, made
+// the first time. One the person may not write to does not count.
+async function officeFolder(user: Identity, spaceId: string): Promise<string> {
+  const space = await one<{ workspace_id: string }>("SELECT workspace_id FROM spaces WHERE id=?", spaceId);
+  if (!space) throw new HttpError(404, "Bereich nicht gefunden.");
+  const found = await all<{ id: string }>("SELECT id FROM pages WHERE space_id=? AND kind='folder' AND title='Office' AND parent_id IS NULL AND parent_row_id IS NULL AND deleted_at IS NULL AND archived_at IS NULL AND locked=0 ORDER BY created_at,id LIMIT 20", spaceId);
+  for (const { id: folder } of found)
+    try {
+      return (await requireFolder(user, folder, true)).id;
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+    }
+  const { command } = await import("./api");
+  return ((await command(user, { action: "page.create", workspaceId: space.workspace_id, spaceId, title: "Office", kind: "folder" })) as { id: string }).id;
 }

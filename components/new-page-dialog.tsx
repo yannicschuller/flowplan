@@ -7,7 +7,10 @@
 // content does not fit (app/new-page-dialog.css).
 import { useEffect, useId, useRef, type FormEvent, type KeyboardEvent } from "react";
 import {
+  FileDoc,
+  FilePpt,
   FileText,
+  FileXls,
   FlowArrow,
   Folder,
   FolderSimple,
@@ -31,6 +34,7 @@ import { aiUsable } from "@/lib/ai/client";
 import { moduleShownIn, PAGE_KIND_MODULE } from "@/lib/feature-modules";
 import { useFeatureModules, useHiddenModules } from "@/lib/feature-modules-client";
 import { settingsHash } from "@/lib/settings-sections";
+import type { OfficeKind } from "@/lib/office-edit";
 import type { TemplatePropertyField } from "@/lib/page-properties";
 import type { Bootstrap, Field, PageKind, User } from "@/lib/types";
 import { CellInput } from "./cell-input";
@@ -78,6 +82,9 @@ export function NewPageDialog({
   onAiCreate,
   aiProposal,
   onAiProposal,
+  officeKinds = [],
+  office = null,
+  onOffice,
   onNotebookPdf,
   onUploadFiles,
   spaceId,
@@ -113,6 +120,11 @@ export function NewPageDialog({
   onAiCreate: (on: boolean) => void;
   aiProposal: DatabaseProposal | null;
   onAiProposal: (proposal: DatabaseProposal | null) => void;
+  // "Office": an empty Word, Excel or PowerPoint file instead of a page
+  // (lib/office-new.ts); none where they cannot be edited.
+  officeKinds?: OfficeKind[];
+  office?: OfficeKind | null;
+  onOffice?: (kind: OfficeKind) => void;
   onNotebookPdf: (file: File | null) => void;
   // "Datei hochladen …" (#569): every file a page of its own in the chosen
   // space (below the page the dialog was opened for) – with the kind
@@ -139,9 +151,9 @@ export function NewPageDialog({
   // with the everyday ones): the way to switch them on.
   const { hidden: ownHidden, off: offHere, workspaceOff } = useFeatureModules();
   const hiddenByChoice = ownHidden.some((m) => !offHere.includes(m) && !workspaceOff.includes(m));
-  const chosen: Choice = template ? "template" : kind;
+  const chosen: Choice | null = office ? null : template ? "template" : kind;
   const aiDatabase = aiUsable(boot.ai, "database");
-  const database = kind === "database" && !template;
+  const database = kind === "database" && !template && !office;
   const allTypes: { id: Choice; icon: Icon; label: string; description: string; short?: string }[] = [
     {
       id: "document",
@@ -193,7 +205,7 @@ export function NewPageDialog({
   // takes the focus: choosing it opens the gallery). In right-to-left
   // languages left and right swap.
   const arrows = (e: KeyboardEvent<HTMLDivElement>) => {
-    const buttons = [...(tiles.current?.querySelectorAll<HTMLButtonElement>("[role=radio]") ?? [])];
+    const buttons = [...(e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=radio]") ?? [])];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (at < 0) return;
     const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
@@ -208,10 +220,16 @@ export function NewPageDialog({
     else return;
     e.preventDefault();
     buttons[next].focus();
+    if (e.currentTarget !== tiles.current) return onOffice?.(officeKinds[next]);
     const id = types[next]?.id;
     if (id && id !== "template") choose(id);
   };
-  const description = types.find((x) => x.id === chosen)?.description ?? "";
+  const officeTypes: Record<OfficeKind, { icon: Icon; label: string; description: string }> = {
+    document: { icon: FileDoc, label: t("Textdokument", "Text document"), description: t("Eine Word-Datei (.docx), direkt in Flowplan bearbeitet", "A Word file (.docx), edited right in Flowplan") },
+    sheet: { icon: FileXls, label: t("Tabelle", "Spreadsheet"), description: t("Eine Excel-Datei (.xlsx) mit Formeln, direkt in Flowplan bearbeitet", "An Excel file (.xlsx) with formulas, edited right in Flowplan") },
+    slides: { icon: FilePpt, label: t("Präsentation", "Presentation"), description: t("Eine PowerPoint-Datei (.pptx), direkt in Flowplan bearbeitet", "A PowerPoint file (.pptx), edited right in Flowplan") },
+  };
+  const description = office ? officeTypes[office].description : (types.find((x) => x.id === chosen)?.description ?? "");
   return (
     <Modal
       open={open}
@@ -225,7 +243,7 @@ export function NewPageDialog({
         name.current?.focus();
       }}
     >
-      <form className="np-form" data-type={chosen} onSubmit={onSubmit} ref={trackSheetHeight}>
+      <form className="np-form" data-type={chosen ?? "office"} onSubmit={onSubmit} ref={trackSheetHeight}>
         <label className="np-name">
           {t("Name", "Name")}
           <input
@@ -249,7 +267,7 @@ export function NewPageDialog({
               type="button"
               role="radio"
               aria-checked={chosen === type.id}
-              tabIndex={chosen === type.id ? 0 : -1}
+              tabIndex={chosen === type.id || (!chosen && type === types[0]) ? 0 : -1}
               className={`np-type${chosen === type.id ? " chosen" : ""}`}
               data-type={type.id}
               aria-label={type.short ? type.label : undefined}
@@ -260,6 +278,24 @@ export function NewPageDialog({
             </button>
           ))}
         </div>
+        {officeKinds.length > 0 && (
+          <>
+            <p className="np-group" id="np-office">
+              {t("Office", "Office")}
+            </p>
+            <div className="np-types np-office" role="radiogroup" aria-labelledby="np-office" aria-describedby="np-desc" onKeyDown={arrows}>
+              {officeKinds.map((id, i) => {
+                const type = officeTypes[id];
+                return (
+                  <button key={id} type="button" role="radio" aria-checked={office === id} tabIndex={office === id || (!office && !i) ? 0 : -1} className={`np-type${office === id ? " chosen" : ""}`} data-type={`office-${id}`} onClick={() => onOffice?.(id)}>
+                    <type.icon size={22} aria-hidden="true" />
+                    <span>{type.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
         <p className="np-desc" id="np-desc" aria-live="polite">
           {description}
         </p>
@@ -330,7 +366,7 @@ export function NewPageDialog({
             </label>
           </div>
         )}
-        {onUploadFiles && chosen !== "folder" && (
+        {onUploadFiles && chosen !== "folder" && !office && (
           <p className="np-upload">
             <button type="button" className="text-button" onClick={onUploadFiles}>
               <UploadSimple size={15} aria-hidden="true" />
@@ -361,7 +397,7 @@ export function NewPageDialog({
             {t("Abbrechen", "Cancel")}
           </button>
           <button className="button primary" disabled={database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim()))}>
-            {t("Seite erstellen", "Create page")}
+            {office ? t("Datei erstellen", "Create file") : t("Seite erstellen", "Create page")}
           </button>
         </div>
       </form>

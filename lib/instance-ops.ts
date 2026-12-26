@@ -51,6 +51,9 @@ export async function workspaceBytes(workspaceId: string) {
     Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM notebook_templates WHERE workspace_id=?", workspaceId))?.n || 0) +
     // Faces uploaded for the workspace's look (lib/workspace-fonts.ts).
     Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM workspace_fonts WHERE workspace_id=?", workspaceId))?.n || 0) +
+    // Office files being edited: what is not in them yet (lib/office-live.ts).
+    Number((await one<{ n: number | null }>("SELECT SUM(u.size) n FROM office_updates u JOIN files f ON f.id=u.file_id JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=?", workspaceId))?.n || 0) +
+    Number((await one<{ n: number | null }>("SELECT SUM(r.state_size) n FROM office_rooms r JOIN files f ON f.id=r.file_id JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=?", workspaceId))?.n || 0) +
     // Files uploaded into chat conversations (#951, lib/chat-files.ts).
     Number(
       (await one<{ n: number | null }>(

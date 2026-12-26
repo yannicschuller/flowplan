@@ -435,7 +435,8 @@ import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discover
 import { afterOwnSaves } from "@/lib/own-setting-saves";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
-import { setOfficeOffer } from "@/lib/office-client";
+import { newOfficeFile, setOfficeOffer } from "@/lib/office-client";
+import { newOfficeKinds, officeHash, parseOfficeHash, type OfficeKind } from "@/lib/office-edit";
 import { setNextcloudConsent } from "@/lib/nextcloud-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { typeAhead } from "@/lib/typed-ahead";
@@ -668,6 +669,8 @@ const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => (
 const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-view")), { ssr: false, loading: () => <MeetingsLoading /> });
 // "Alle Kalender" (#1738, components/all-calendars.tsx): #calendars, from
 // the sidebar's Calendar tab.
+// Office files in Flowplan's own editors: #office/<file>.
+const OfficeScreen = dynamic(() => loadView(() => import("./office/office-screen")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const AllCalendars = dynamic(() => loadView(() => import("./all-calendars")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const MeetingWizard = dynamic(() => import("./scheduling/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
 // "Kalender verbinden" (components/calendar-wizard.tsx): settings, the
@@ -803,6 +806,8 @@ type Screen =
   | "meetings"
   // All calendars of the workspace in one (#1738, components/all-calendars.tsx).
   | "calendars"
+  // An office file in Flowplan's own editor (components/office/): #office/<file>.
+  | "office"
   // The mail client (docs/specs/mail.md, components/mail/): #mail, #mail/<account>/<folder>[/<uid>].
   | "mail";
 // Quick capture: in the iPhone/Android app its own capture sheet – the one
@@ -915,6 +920,11 @@ export default function WorkspaceApp({
     [create, setCreate] = useState(false),
     [newTitle, setNewTitle] = useState(""),
     [newKind, setNewKind] = useState<PageKind>("document"),
+    // "Office" in "Neue Seite": a file instead of a page.
+    [newOffice, setNewOffice] = useState<OfficeKind | null>(null),
+    // #office/<file>, and what the screen knows about it by now.
+    [officeFile, setOfficeFile] = useState<string | null>(null),
+    [officeShown, setOfficeShown] = useState<{ name: string; page: { id: string; title: string } } | null>(null),
     // "New notebook from PDF": the file the new notebook imports.
     [notebookPdf, setNotebookPdf] = useState<File | null>(null),
     [databaseChoice, setDatabaseChoice] = useState<DatabaseChoice>("tasks"),
@@ -2935,6 +2945,7 @@ export default function WorkspaceApp({
   }, []);
   // `keepNav`: the drawer on phones stays open – a workspace switched in
   // the sidebar shows its pages there to pick one (see switchWorkspace).
+  const officeTitle = useCallback((name: string | null, page: { id: string; title: string } | null) => setOfficeShown(name && page ? { name, page } : null), []);
   function go(s: Screen, keepNav = false) {
     // A command picked after the "+" of the tab bar: the screen opens in
     // the new tab, not in the one in front.
@@ -3053,6 +3064,18 @@ export default function WorkspaceApp({
           transitionView(
             () => {
               setScreen("mail");
+              if (!keepNav) closeNav();
+            },
+            { kind: "page" },
+          );
+        } else if (!keepNav) closeNav();
+      } else if (parseOfficeHash(fragment)) {
+        setOfficeFile(parseOfficeHash(fragment));
+        if (screenRef.current !== "office") {
+          screenRef.current = "office";
+          transitionView(
+            () => {
+              setScreen("office");
               if (!keepNav) closeNav();
             },
             { kind: "page" },
@@ -3646,6 +3669,8 @@ export default function WorkspaceApp({
     if (base === "tags" && id) return { title: kept?.title || t("Tag", "Tag"), detail: t("Tags", "Tags"), icon: <TagIcon size={16} /> };
     if (base === "meetings" || base === "meeting")
       return { title: kept?.title || t("Meetings", "Meetings"), detail: id ? t("Meetings", "Meetings") : undefined, icon: <CalendarCheck size={16} /> };
+    if (base === "office")
+      return { title: (id === officeFile && officeShown?.name) || kept?.title || t("Office-Datei", "Office file"), icon: <FileText size={16} />, remember: id === officeFile && officeShown ? { title: officeShown.name } : undefined };
     if (base === "mail") return { title: kept?.title || t("Mail", "Mail"), icon: <EnvelopeSimple size={16} /> };
     if (base === "chat") {
       const conversation = id ? knownChat(id) : undefined;
@@ -3785,6 +3810,8 @@ export default function WorkspaceApp({
         return view(t("Mail", "Mail"));
       case "meetings":
         return view(t("Meetings", "Meetings"));
+      case "office":
+        return view(officeShown?.name || t("Office-Datei", "Office file"));
       case "calendars":
         return view(t("Alle Kalender", "All calendars"));
       case "home":
@@ -8150,6 +8177,8 @@ export default function WorkspaceApp({
                   <span>{librarySpace.name}</span>
                 )}
               </span>
+            ) : screen === "office" && officeShown ? (
+              <a href={pageLocationHash({ pageId: officeShown.page.id })}>{officeShown.page.title || t("Ohne Titel", "Untitled")}</a>
             ) : (
               <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
                 {
@@ -8162,6 +8191,7 @@ export default function WorkspaceApp({
                     mail: t("Mail", "Mail"),
                     meetings: t("Meetings", "Meetings"),
                     calendars: t("Alle Kalender", "All calendars"),
+                    office: t("Office-Datei", "Office file"),
                     tags: t("Tags", "Tags"),
                     collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
                     library: t("Bibliothek", "Library"),
@@ -9564,6 +9594,9 @@ export default function WorkspaceApp({
           {screen === "meetings" && !meetingsShown && !meetingId && (
             <div className="loading-content">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
           )}
+          {screen === "office" && officeFile && (
+            <OfficeScreen key={officeFile} fileId={officeFile} me={{ id: boot.user.id, name: boot.user.name }} dark={dark} onTitle={officeTitle} />
+          )}
           {screen === "calendars" &&
             (calendarShown ? (
               <AllCalendars
@@ -10060,8 +10093,18 @@ export default function WorkspaceApp({
         title={newTitle}
         onTitle={setNewTitle}
         kind={newKind}
+        officeKinds={canCreate && !parentRow && featureShown("folders") && !(boot.spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined)?.encrypted ? newOfficeKinds(boot.instance?.office) : []}
+        office={newOffice}
+        onOffice={(kind) => {
+          setNewOffice(kind);
+          setStarterTemplate(null);
+          setSavedTemplate(null);
+          if (suggestedTitle !== null && newTitle === suggestedTitle) setNewTitle("");
+          setSuggestedTitle(null);
+        }}
         onKind={(kind) => {
           setNewKind(kind);
+          setNewOffice(null);
           setStarterTemplate(null);
           setSavedTemplate(null);
           // The template's name goes with it, a name typed by hand stays.
@@ -10127,6 +10170,24 @@ export default function WorkspaceApp({
         onError={notifyError}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (newOffice) {
+            if (deviceOffline()) return showNotice(offlineNoteText());
+            const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[newOffice];
+            try {
+              // Into the folder the dialog was opened for, else the space's "Office".
+              const under = parent && boot.pages.find((p) => p.id === parent && p.kind === "folder");
+              const made = await newOfficeFile(under ? { pageId: under.id } : { spaceId }, newOffice, newTitle.trim() || first);
+              setCreate(false);
+              setNewTitle("");
+              setNewOffice(null);
+              void refresh().catch(() => {});
+              if (boot.instance?.office?.own) location.hash = officeHash(made.id);
+              else location.hash = pageLocationHash({ pageId: made.pageId });
+            } catch (error) {
+              notifyError(error);
+            }
+            return;
+          }
           // Where the caret goes once the page is open: with a name into the
           // first line of the text – of a page without one (a database, a
           // whiteboard …) to the end of the title – without a name into the

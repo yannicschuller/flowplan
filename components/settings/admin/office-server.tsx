@@ -11,7 +11,7 @@ import { serverMessage } from "@/lib/server-message";
 import { testOfficeServer } from "@/lib/office-client";
 import type { OfficeCheck } from "@/lib/office-server";
 import { useAdminData } from "../admin-context";
-import { FixLink, InstanceSelect, useDocs, useInstanceSettings } from "./parts";
+import { FixLink, InstanceSelect, InstanceSwitch, useDocs, useInstanceSettings } from "./parts";
 import "@/app/office-edit.css";
 
 const PRODUCTS = { collabora: "Collabora Online", onlyoffice: "OnlyOffice", other: "WOPI" } as const;
@@ -45,10 +45,15 @@ export function OfficeServerSettings() {
       id="office-server"
       title={t("Office-Dateien bearbeiten", "Editing office files")}
       description={t(
-        "Word-, Excel-, PowerPoint- und OpenDocument-Dateien direkt in Flowplan bearbeiten, auch zu mehreren. Dafür braucht es einen eigenen Office-Server: Collabora Online oder OnlyOffice. Ohne Adresse bleibt es bei der Vorschau.",
-        "Edit Word, Excel, PowerPoint and OpenDocument files right in Flowplan, several people at once too. It needs an office server of your own: Collabora Online or OnlyOffice. Without an address there is only the preview.",
+        "Word-, Excel- und PowerPoint-Dateien direkt in Flowplan bearbeiten, auch zu mehreren. Mit einem eigenen Office-Server (Collabora Online oder OnlyOffice) öffnet dieser die Dateien, auch OpenDocument und ältere Formate.",
+        "Edit Word, Excel and PowerPoint files right in Flowplan, several people at once too. With an office server of your own (Collabora Online or OnlyOffice) that opens the files, OpenDocument and older formats too.",
       )}
     >
+      <InstanceSwitch
+        field="officeEditors"
+        label={t("Flowplans eigene Editoren (Beta)", "Flowplan's own editors (beta)")}
+        description={t("Für .docx, .xlsx und .pptx, wo kein Office-Server eingetragen ist. Ausgeschaltet bleibt es bei der Vorschau.", "For .docx, .xlsx and .pptx where no office server is set. When off, there is only the preview.")}
+      />
       <SettingRow
         wide
         id={id}

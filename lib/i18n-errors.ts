@@ -342,6 +342,13 @@ const exact: Record<string, string> = {
   "Diese Art von Datei öffnet der Office-Server nicht.": "The office server doesn't open this kind of file.",
   "Der Office-Server antwortet gerade nicht. Versuche es später noch einmal.": "The office server isn't answering right now. Try again later.",
   "Der Office-Editor lässt sich nur angemeldet im Browser öffnen.": "The office editor can only be opened signed in, in the browser.",
+  // Flowplan's own office editors (lib/office-live.ts OFFICE_LIVE_TEXTS).
+  "Von dieser Datei gibt es inzwischen eine neue Fassung. Öffne sie neu, um weiterzuarbeiten.": "There is a new version of this file now. Open it again to go on.",
+  "Diese Datei ist zu groß für den Editor. Du kannst sie herunterladen.": "This file is too large for the editor. You can download it.",
+  "Du kannst diese Datei nur ansehen.": "You can only view this file.",
+  "Diese Datei wird gerade in einem anderen Programm bearbeitet.": "This file is being edited in another program right now.",
+  "Diese Änderung ist zu groß. Füge kleinere Bilder ein.": "This change is too large. Insert smaller pictures.",
+  "Die Datei konnte nicht gespeichert werden.": "The file could not be saved.",
   // Folders over WebDAV (#1663, lib/webdav.ts WEBDAV_TEXTS, lib/webdav-passwords.ts).
   "Ordner über WebDAV sind in dieser Instanz ausgeschaltet.": "Folders over WebDAV are switched off on this instance.",
   "Diesen Bereich gibt es über WebDAV nicht.": "This space isn't available over WebDAV.",

@@ -251,7 +251,7 @@ test("the rights of this moment, with every request", async () => {
   process.env.OFFICE_SERVER_URL = "off";
   assert.equal(await status(), 404);
   assert.equal((await ask(owner, "open", { fileId: file })).status, 404);
-  assert.equal((await bootstrap(owner, wid)).instance?.office, undefined);
+  assert.equal((await bootstrap(owner, wid)).instance?.office?.own, true, "Flowplan's own editors step in");
   process.env.OFFICE_SERVER_URL = fake.url;
   assert.equal(await status(), 200);
   assert.deepEqual(await read(file, token), content("first"), "nothing of the refused saves arrived");

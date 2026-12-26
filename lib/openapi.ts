@@ -4575,6 +4575,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/health/live/handler.ts": "Liveness probe for orchestrators (Kubernetes, load balancers); /api/health is the documented check",
   "app/api/health/ready/handler.ts": "Readiness probe for orchestrators (database, and in cluster mode Redis and object storage); /api/health is the documented check",
   "app/api/office/[action]/handler.ts": "The office editor of the browser app (#1664): its tokens are tied to a browser session, never to an API token; the connection test is administration",
+  "app/api/office/files/[id]/[action]/handler.ts": "Flowplan's own office editors: the live channel of the browser app, only with a session, never with an API token",
   "app/api/mcp/upload/[token]/handler.ts": "One file through a link of the MCP tool create_upload_link (#1751): the single-use link is the key, never an API token; with a token use POST /api/upload",
   "app/api/webdav/[[...path]]/handler.ts": "WebDAV (#1663): folders as a network drive, with app passwords of its own; never API tokens",
   "app/api/wopi/files/[id]/[[...path]]/handler.ts": "WOPI (#1664): the instance's office server only, with a token for one file and its signature; never API tokens",
