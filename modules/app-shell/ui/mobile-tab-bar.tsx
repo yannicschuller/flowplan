@@ -395,9 +395,11 @@ export function MobileTabBar({
         type="button"
         className="mobile-tab"
         aria-current={current === "inbox" ? "page" : undefined}
-        aria-label={unreadLabel}
         onClick={onInbox}
       >
+        {/* The name as text, not as an aria-label: the badge stands before
+            the word, which no label could repeat in that order (WCAG 2.5.3). */}
+        <span className="sr-only">{unreadLabel}</span>
         <span className="mobile-tab-icon" aria-hidden="true">
           <Bell size={22} weight={current === "inbox" ? "fill" : "regular"} />
           {unread > 0 && <span className="mobile-tab-badge">{unread > 99 ? "99+" : unread}</span>}
@@ -410,8 +412,10 @@ export function MobileTabBar({
         type="button"
         className="mobile-tab"
         aria-expanded={menuOpen}
-        aria-label={
-          menuOpen
+        onClick={onMenu}
+      >
+        <span className="sr-only">
+          {menuOpen
             ? t("Navigation schließen", "Close navigation")
             : [
                 t("Navigation öffnen", "Open navigation"),
@@ -419,15 +423,12 @@ export function MobileTabBar({
                 mailUnread > 0 ? t(`${mailUnread} ungelesene Mails`, `${mailUnread} unread mails`) : "",
               ]
                 .filter(Boolean)
-                .join(", ")
-        }
-        onClick={onMenu}
-      >
+                .join(", ")}
+        </span>
         <span className="mobile-tab-icon" aria-hidden="true">
           {menuOpen ? <X size={22} /> : <List size={22} />}
           {newTasks + mailUnread > 0 && !menuOpen && <span className="mobile-tab-badge">{newTasks + mailUnread > 99 ? "99+" : newTasks + mailUnread}</span>}
         </span>
-        {/* Part of the name ("Navigation öffnen"), as WCAG 2.5.3 asks of a visible label. */}
         <span aria-hidden="true">{t("Navigation", "Navigation")}</span>
       </button>
     </nav>
