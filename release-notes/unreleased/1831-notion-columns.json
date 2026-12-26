@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Der Import über die Notion-API übernimmt Spalten nebeneinander, mit ihrer Reihenfolge und Breite.",
+  "en": "The import through the Notion API keeps columns side by side, with their order and widths.",
+  "issues": [
+    1831
+  ]
+}

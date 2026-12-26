@@ -76,6 +76,9 @@ const children: Record<string, unknown[]> = {
     block(DB_PEOPLE, "child_database", { title: "Personen" }),
     block(18, "synced_block", { synced_from: { type: "block_id", block_id: uuid(SYNC_ORIGINAL) } }, true),
     block(19, "column_list", {}, true),
+    block(24, "column_list", {}, true),
+    block(25, "heading_4", { rich_text: [rt("Kleine Überschrift")], is_toggleable: false, color: "default" }),
+    block(26, "future_block", { rich_text: [rt("Text einer neuen Art")] }),
     block(20, "link_to_page", { type: "database_id", database_id: uuid(DB_TASKS) }),
     block(21, "ai_block", {}),
     block(22, "pdf", { type: "external", external: { url: "https://example.com/doc.pdf" }, caption: [] }),
@@ -94,6 +97,14 @@ const children: Record<string, unknown[]> = {
   [bare(19)]: [block(1901, "column", {}, true), block(1902, "column", {}, true)],
   [bare(1901)]: [block(19011, "paragraph", { rich_text: [rt("Spalte links")] })],
   [bare(1902)]: [block(19021, "paragraph", { rich_text: [rt("Spalte rechts")] })],
+  // Four columns, the first with columns of its own.
+  [bare(24)]: [block(2401, "column", { width_ratio: 0.6 }, true), block(2402, "column", { width_ratio: 0.1 }, true), block(2403, "column", {}, true), block(2404, "column", {}, false)],
+  [bare(2401)]: [block(24011, "column_list", {}, true)],
+  [bare(24011)]: [block(24012, "column", {}, true), block(24013, "column", {}, true)],
+  [bare(24012)]: [block(24014, "paragraph", { rich_text: [rt("Innen eins")] })],
+  [bare(24013)]: [block(24015, "paragraph", { rich_text: [rt("Innen zwei")] })],
+  [bare(2402)]: [block(24021, "paragraph", { rich_text: [rt("Schmal")] })],
+  [bare(2403)]: [block(24031, "paragraph", { rich_text: [rt("Dritte")] })],
   [bare(PAGE_B)]: [block(3001, "paragraph", { rich_text: [rt("Inhalt B")] })],
   [bare(ROW_1)]: [block(4001, "paragraph", { rich_text: [rt("Text des Eintrags")] })],
   [bare(ROW_2)]: [],
@@ -358,7 +369,13 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(html, /<figcaption>Ein Bild<\/figcaption>/);
   assert.match(html, /href="https:\/\/example\.com\/artikel"/);
   assert.match(html, /Synchron/);
-  assert.match(html, /Spalte links<\/p><p[^>]*>Spalte rechts/);
+  // Columns stay side by side (#1831): equal ones without a width, more
+  // than three in rows, columns inside a column one after the other.
+  assert.match(html, /<div data-columns="true"[^>]*><div data-column="true"(?![^>]*data-width)[^>]*><p[^>]*>Spalte links<\/p><\/div><div data-column="true"[^>]*><p[^>]*>Spalte rechts<\/p><\/div><\/div>/);
+  assert.match(html, /<div data-width="80"[^>]*><p[^>]*>Innen eins<\/p><p[^>]*>Innen zwei<\/p><\/div><div data-width="20"[^>]*><p[^>]*>Schmal<\/p><\/div><\/div><div data-columns="true"[^>]*><div data-column="true"[^>]*><p[^>]*>Dritte<\/p>/);
+  // Heading 4 and the text of kinds Flowplan does not know stay (#1832).
+  assert.match(html, /<h4[^>]*>Kleine Überschrift<\/h4>/);
+  assert.match(html, /<p[^>]*>Text einer neuen Art<\/p>/);
   assert.match(html, new RegExp(`<a [^>]*href="/#page=${tasks.id}"[^>]*>Aufgaben</a>`));
   // The inline database is shown where it was.
   assert.match(html, new RegExp(`data-linked-source="${people.id}"`));
@@ -409,7 +426,7 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(report.title, /^Importbericht: Notion/);
   const reportHtml = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", report.id))!.html;
   for (const expected of [
-    /Nicht übernommene Blöcke \(1\)/,
+    /Nicht übernommene Blöcke \(2\)/,
     new RegExp(`<a [^>]*href="/#page=${a.id}"[^>]*>Seite A</a>: ai_block`),
     /Synchronisierte Blöcke \(Inhalt kopiert\) \(1\)/,
     /bookmark: https:\/\/example\.com\/artikel/,
