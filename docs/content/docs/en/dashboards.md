@@ -35,7 +35,7 @@ A dashboard holds up to 48 tiles. Without a title of its own a tile is named aft
 | Tile | Shows |
 | --- | --- |
 | **Database view** | A view of a database, as the linked database in a document shows it. With **Records editable here** records can be changed right on the dashboard, otherwise they are read-only. |
-| **Metric** | The number of records of a view (with its filters) or the sum, average, minimum or maximum of a number property. With a **target** a progress bar appears. |
+| **Metric** | The number of records of a view (with its filters) or the sum, average, minimum or maximum of a number property or a formula with a number result, in the **format** of the property (such as euros). With a **target** a progress bar appears. |
 | **Chart** | Columns, bars, line or donut over a property – drawn like the chart view; a click on a record opens it. **Results as CSV** downloads the value per group, calculated from the records you may read. The tile is set up with **Configure …** in the tile menu, not with “Configure chart”. {since=0.13.0} |
 | **Journal streak** | How many days in a row you have written in a journal, plus today's entry or **Write today**. |
 | **My due tasks** | Your tasks from **My tasks** that are due today or overdue. |
