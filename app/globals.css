@@ -38440,6 +38440,19 @@ tr:hover .row-title-link.row-open-pill,
 .row-title-link.row-open-pill:focus-visible {
   opacity: 1;
 }
+/* With a mouse it lies over the title's end and takes no room from it; a
+   timer at the cell's end keeps its place beside it. */
+@media (hover: hover) {
+  .title-cell:not(:has(> .row-timer)) {
+    position: relative;
+  }
+  .title-cell:not(:has(> .row-timer)) > .row-open-pill {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+  }
+}
 @media (hover: none) {
   .row-title-link.row-open-pill {
     opacity: 1;
