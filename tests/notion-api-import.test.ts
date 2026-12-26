@@ -10,7 +10,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notion-api-
 const { all, one, run, id } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { bootstrap, rows } = await import("../lib/api");
-const { launchJob, jobOutcome } = await import("../lib/background-jobs");
+const { launchJob, jobOutcome, cancelJob, blockingJob } = await import("../lib/background-jobs");
 const { listNotionRoots, parseNotionApi, notionClient, checkNotionToken } = await import("../lib/importers/notion-api");
 const { importNotion, listNotion } = await import("../lib/importers/notion-import");
 const { writeImport } = await import("../lib/importers/write");
@@ -581,4 +581,41 @@ test("what stops the import: a refused token, a failed listing, nothing delivere
     englishMessage("Notion hat die Liste der geteilten Seiten nicht geliefert (HTTP 502). Bitte versuche es später erneut."),
     "Notion did not deliver the list of shared pages (HTTP 502). Please try again later.",
   );
+});
+
+test("a running Notion import can be cancelled while it reads: nothing is created, the next one can start (#1819)", async () => {
+  const before = await all("SELECT id FROM pages");
+  // Notion answers slowly: the import waits before its first request until
+  // the cancel came in.
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => (release = resolve));
+  const start = (cancellable: boolean) =>
+    launchJob(
+      owner,
+      "import",
+      "Notion",
+      async () => {
+        await waiting;
+        return importNotion(owner, wid, space, TOKEN, [{ id: bare(PAGE_B), kind: "page" }], testOptions);
+      },
+      undefined,
+      { cancellable },
+    );
+  const job = await start(true);
+  assert.deepEqual(await blockingJob(owner, "import"), { job, label: "Notion" });
+  assert.equal((await jobOutcome(owner, job) as { cancellable?: boolean }).cancellable, true);
+  assert.equal(await cancelJob({ id: "someone-else" }, job), false);
+  assert.equal(await cancelJob(owner, job), true);
+  assert.equal((await jobOutcome(owner, job) as { cancelling?: boolean }).cancelling, true);
+  release();
+  let outcome = await jobOutcome(owner, job);
+  for (let i = 0; i < 200 && outcome?.status === "running"; i++) {
+    await new Promise((r) => setTimeout(r, 20));
+    outcome = await jobOutcome(owner, job);
+  }
+  assert.equal(outcome?.status, "failed");
+  assert.equal((outcome as { error: { status?: number } }).error.status, 499);
+  assert.deepEqual(await all("SELECT id FROM pages"), before);
+  assert.equal(await blockingJob(owner, "import"), null);
+  assert.equal(await cancelJob(owner, job), false, "ended");
 });

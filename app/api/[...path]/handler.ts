@@ -2420,6 +2420,13 @@ async function handlePOST(
         ),
       );
     }
+    // Cancels a running import while it still reads (#1819); `cancelled` is
+    // false once it writes or has ended.
+    if (path.length === 3 && path[0] === "import" && path[1] === "source" && path[2] === "job") {
+      const { cancelJob } = await import("@/lib/background-jobs");
+      const { id: jobId } = z.object({ id: z.uuid(), action: z.literal("cancel") }).parse(await req.json());
+      return NextResponse.json({ cancelled: await cancelJob(user, jobId) });
+    }
     if (path[0] === "import" && path[1] === "tracker") {
       // Jira (CSV) or Trello (JSON) into a new database.
       const data = await readFormData(req);
@@ -2577,10 +2584,11 @@ async function handlePOST(
       // work runs after it, the page asks GET /api/import/source/job for
       // progress and outcome.
       if (fields.get("background") === "1") {
-        const { launchJob, runningJob } = await import("@/lib/background-jobs");
-        if (await runningJob(user, "import")) {
+        const { launchJob, blockingJob } = await import("@/lib/background-jobs");
+        const running = await blockingJob(user, "import");
+        if (running) {
           if (kept && !fields.get("upload")) upload.discardImportUpload(user.id, kept);
-          throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
+          return importBusy(running);
         }
         const keptId = kept;
         const job = await launchJob(
@@ -2598,6 +2606,7 @@ async function handlePOST(
             }
           },
           (task) => after(task),
+          { cancellable: true },
         );
         return NextResponse.json({ job }, { status: 202 });
       }
@@ -2646,8 +2655,9 @@ async function handlePOST(
         return NextResponse.json({ ok: true });
       }
       await slack.requireSlackImport(user, z.uuid().parse(body.workspaceId), z.uuid().parse(body.spaceId));
-      const { launchJob, runningJob } = await import("@/lib/background-jobs");
-      if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
+      const { launchJob, blockingJob } = await import("@/lib/background-jobs");
+      const running = await blockingJob(user, "import");
+      if (running) return importBusy(running);
       // Cluster mode: the preview may have run on another instance.
       const file = await upload.importUploadFile(user.id, body.upload);
       const job = await launchJob(
@@ -2683,9 +2693,10 @@ async function handlePOST(
       if (body.action === "list") return NextResponse.json(await listNotion(user, body.workspaceId, body.spaceId, body.token), { headers: { "Cache-Control": "no-store" } });
       const { requireSpace } = await import("@/lib/importers/write");
       await requireSpace(user, body.workspaceId, body.spaceId);
-      const { launchJob, runningJob } = await import("@/lib/background-jobs");
-      if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
-      const job = await launchJob(user, "import", "Notion", () => importNotion(user, body.workspaceId, body.spaceId, body.token, body.items || []), (task) => after(task));
+      const { launchJob, blockingJob } = await import("@/lib/background-jobs");
+      const running = await blockingJob(user, "import");
+      if (running) return importBusy(running);
+      const job = await launchJob(user, "import", "Notion", () => importNotion(user, body.workspaceId, body.spaceId, body.token, body.items || []), (task) => after(task), { cancellable: true });
       return NextResponse.json({ job }, { status: 202 });
     }
     // BookStack through its API (#329): "list" the shelves and books the
@@ -2720,10 +2731,11 @@ async function handlePOST(
           if (!dryRun) await noteGettingStarted(user.id, body.workspaceId, "import").catch(() => {});
           return result;
         });
-      const { launchJob, runningJob } = await import("@/lib/background-jobs");
-      if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
+      const { launchJob, blockingJob } = await import("@/lib/background-jobs");
+      const running = await blockingJob(user, "import");
+      if (running) return importBusy(running);
       if (body.background === false) return NextResponse.json(dryRun ? await work() : await trackJob(user, "import", "BookStack", work));
-      const job = await launchJob(user, "import", "BookStack", work, (task) => after(task));
+      const job = await launchJob(user, "import", "BookStack", work, (task) => after(task), { cancellable: true });
       return NextResponse.json({ job }, { status: 202 });
     }
     // The Markdown/Notion ZIP (lib/zip-import.ts): the form is streamed,
@@ -2873,6 +2885,10 @@ async function handlePOST(
 }
 
 export const HEAD = GET;
+
+// A second import while one runs: refused, with the one to wait for (#1819).
+const importBusy = (running: { job: string; label: string }) =>
+  NextResponse.json({ error: "Es läuft schon ein Import. Bitte warte, bis er fertig ist.", running }, { status: 409 });
 
 // DELETE /api/avatars (#559): back to the initials, for one's own local
 // account. A change like any POST: same origin, not while read-only.

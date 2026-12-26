@@ -6350,8 +6350,12 @@ class FlowplanClient:
         return self._json("POST", "/api/import/bookstack", json_body=body, headers=headers)
 
     def import_source_job(self, query: "ImportSourceJobQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """State of an import started with background=1 — `status` is `running` (with `progress`, 0–1 or null, and while a large import is prepared and written `step`: `{phase: "prepare"|"create"|"write", done, total}`, the page it is at), `done` (with `result`: the preview or the result the import would have answered) or `failed` (with `error` and `code`, the status the import would have answered). 410 when the job is unknown: started by someone else, interrupted by a restart of the server, or finished more than an hour ago. (GET /api/import/source/job)"""
+        """State of an import started with background=1 — `status` is `running` (with `progress`, 0–1 or null, and while a large import is prepared and written `step`: `{phase: "prepare"|"create"|"write", done, total}`, the page it is at; `cancellable: true` while it can be cancelled, `cancelling: true` once that was asked for), `done` (with `result`: the preview or the result the import would have answered) or `failed` (with `error` and `code`, the status the import would have answered). 410 when the job is unknown: started by someone else, interrupted by a restart of the server, or finished more than an hour ago. (GET /api/import/source/job)"""
         return self._json("GET", "/api/import/source/job", query=dict(query) if query else None, headers=headers)
+
+    def cancel_import_job(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Cancel a running import — Since 0.17.0. Only while the import still reads (`cancellable` in its state): nothing has been created then. `cancelled` is false when it already writes, has ended or is not yours. The job ends as `failed` with `code` 499. (POST /api/import/source/job)"""
+        return self._json("POST", "/api/import/source/job", json_body=body, headers=headers)
 
     def import_tracker(self, form: "ImportTrackerForm", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """Jira (CSV) or Trello (JSON) into a new database (POST /api/import/tracker)"""

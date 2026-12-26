@@ -12,6 +12,7 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 import { serverMessage } from "@/lib/server-message";
 import type { SlackImportSummary, SlackPreview } from "@/lib/chat-slack-import";
 import { useT } from "../../i18n";
+import { waitForJob } from "../../import-client";
 import { api, needsConnection } from "../../ui";
 import { Select } from "../../select";
 import { CONTROL, SettingRow } from "../../settings-ui";
@@ -94,17 +95,11 @@ export function SlackImportRow() {
         users,
         conversations: preview.conversations.filter((c) => chosen.has(c.id)).map((c) => c.id),
       });
-      for (;;) {
-        await new Promise((done) => setTimeout(done, 1000));
-        if (!alive.current) return;
-        const state = await api<{ status: string; progress?: number | null; result?: SlackImportSummary; error?: string }>(`/api/import/source/job?id=${job}`);
-        if (state.status === "running") setStep({ kind: "running", share: state.progress ?? null });
-        else if (state.status === "done" && state.result) {
-          setStep({ kind: "done", summary: state.result });
-          await onRefresh();
-          return;
-        } else throw new Error(serverMessage(state.error) || t("Import fehlgeschlagen.", "Import failed."));
-      }
+      // Asks on when an answer does not come (#1819), like the other imports.
+      const summary = (await waitForJob(job, (share) => alive.current && setStep({ kind: "running", share }), () => !alive.current)) as SlackImportSummary | null;
+      if (!alive.current || !summary) return;
+      setStep({ kind: "done", summary });
+      await onRefresh();
     } catch (e) {
       if (alive.current) setStep({ kind: "error", text: (e as Error).message });
     }

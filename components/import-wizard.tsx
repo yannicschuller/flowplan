@@ -85,7 +85,8 @@ import {
 } from "@/lib/import-wizard";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
-import { importErrorText, importLimitLine, importTooLargeText, importZipFile, sendImport, waitForJob, warningText, type ImportLimit, type JobStep } from "./import-client";
+import { ImportBusy, ImportCancelled, importErrorText, importLimitLine, importTooLargeText, importZipFile, refusal, sendImport, waitForJob, warningText, type ImportLimit, type JobStep, type RunningJob } from "./import-client";
+import { ImportRunning, ProgressLine, type Progress } from "./import-running";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { Select } from "./select";
 import { Switch } from "./settings-ui";
@@ -131,9 +132,6 @@ type NotionItem = { id: string; title: string; kind: "page" | "database"; icon?:
 type Listing = { shelves: { id: number; name: string; books: { id: number; name: string }[] }[]; books: { id: number; name: string }[] };
 type BookStackPreview = { shelves: number; books: number; chapters: number; pages: number; images: number; attachments: number; links: number; tags: number; warnings: string[]; tooMany?: boolean };
 type CsvLook = { columns: string[]; rows: number; sample: Record<string, string>[]; unreadable: boolean };
-type Progress = { phase: "upload" | "work"; share: number | null; step?: JobStep; done?: number; total?: number };
-// The result page: what came in, what to look at.
-type Outcome = { lines: string[]; warnings: string[]; open?: string; report?: Report; partial?: string };
 
 const ICONS: Record<ImportSourceId, Icon> = {
   "notion-export": FileZip,
@@ -245,6 +243,8 @@ export function ImportWizard({
   const [bsPreview, setBsPreview] = useState<BookStackPreview | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [problem, setProblem] = useState("");
+  // Another import of the person that still runs (#1819), and whether it ended.
+  const [busy, setBusy] = useState<(RunningJob & { ended?: boolean }) | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   // A workbook with several sheets: which one (the import asked).
   const [sheets, setSheets] = useState<string[] | null>(null);
@@ -275,6 +275,7 @@ export function ImportWizard({
     setTracker(null);
     setProblem("");
     setFailure(null);
+    setBusy(null);
     setSheets(null);
     setSheet(0);
     setOptions(defaultImportOptions());
@@ -301,6 +302,7 @@ export function ImportWizard({
     const mine = ++generation.current;
     setPreview(null);
     setProblem("");
+    setBusy(null);
     try {
       const file = await bundle(list, id);
       const tooLarge = importTooLargeText(t, file, importLimit);
@@ -321,6 +323,7 @@ export function ImportWizard({
       if (mine !== generation.current) return;
       // A failed preview drops the kept upload on the server.
       upload.current = undefined;
+      if (error instanceof ImportBusy) return setBusy(error.running);
       setProblem(importErrorText(t, error, importLimit));
     } finally {
       if (mine === generation.current) setChecking(null);
@@ -393,7 +396,10 @@ export function ImportWizard({
       body: JSON.stringify({ workspaceId: workspace.id, spaceId: space, ...payload, ...body }),
     });
     const data = (await response.json().catch(() => null)) as ({ error?: string; job?: string; items?: NotionItem[] } & Partial<Listing>) | null;
-    if (!response.ok) throw new Error(serverMessage(data?.error) || String(response.status));
+    if (!response.ok) {
+      const refused = refusal(response.status, data);
+      throw refused instanceof ImportBusy ? refused : new Error(serverMessage(data?.error) || String(response.status));
+    }
     return data || {};
   };
   const connect = async () => {
@@ -421,11 +427,13 @@ export function ImportWizard({
   };
   const checkBookStack = async () => {
     setProblem("");
+    setBusy(null);
     setChecking({ phase: "work", share: null });
     try {
       const { job } = await post("bookstack", { action: "preview", shelves: [...shelves], books: [...books] });
       if (job) setBsPreview((await waitForJob(job, (share) => setChecking({ phase: "work", share }))) as BookStackPreview);
     } catch (error) {
+      if (error instanceof ImportBusy) return setBusy(error.running);
       setProblem((error as Error).message);
     } finally {
       setChecking(null);
@@ -436,7 +444,7 @@ export function ImportWizard({
 
   const previewPages = (p: Preview) => p.pages || p.folders || p.templates || p.notebooks;
   const ready = (() => {
-    if (!canWrite || !source || !space || progress) return false;
+    if (!canWrite || !source || !space || progress || (busy && !busy.ended)) return false;
     switch (route) {
       case "source":
         return !!preview && !preview.tooMany && !!previewPages(preview) && !checking;
@@ -592,6 +600,7 @@ export function ImportWizard({
     if (!ready) return;
     if (needsConnection()) return;
     setFailure(null);
+    setBusy(null);
     setStep(4);
     try {
       const done = await run();
@@ -600,7 +609,9 @@ export function ImportWizard({
         await onRefresh();
       }
     } catch (error) {
-      const partial = (error as { partial?: string }).partial;
+      // Nothing was started: the one that runs, instead of an error.
+      if (error instanceof ImportBusy) return setBusy(error.running);
+      const partial = error instanceof ImportCancelled ? t("Es wurde nichts importiert.", "Nothing was imported.") : (error as { partial?: string }).partial;
       setFailure({
         text: importErrorText(t, error, importLimit),
         partial:
@@ -706,7 +717,8 @@ export function ImportWizard({
                 {problem}
               </p>
             )}
-            {route === "source" && !preview && !checking && files.length > 0 && (
+            {busy && step === 2 && <ImportRunning key={busy.job} running={busy} onEnded={() => setBusy((b) => b && { ...b, ended: true })} />}
+            {route === "source" && !preview && !checking && !(busy && !busy.ended) && files.length > 0 && (
               <button type="button" className="button compact" onClick={() => void check(files, source, options)}>
                 {t("Noch einmal prüfen", "Check again")}
               </button>
@@ -785,6 +797,7 @@ export function ImportWizard({
           onSheet={setSheet}
           canCancel={route === "files" && !!progress}
           onCancel={() => (stop.current = true)}
+          busy={busy && step === 4 ? <ImportRunning key={busy.job} running={busy} onEnded={() => setBusy((b) => b && { ...b, ended: true })} /> : null}
         />
       ) : null,
     },
@@ -1709,36 +1722,8 @@ function summaryLines(
   return lines;
 }
 
-function ProgressLine({ progress }: { progress: Progress }) {
-  const t = useT();
-  const percent = Math.round((progress.share || 0) * 100);
-  const step = progress.step;
-  const text =
-    progress.total !== undefined
-      ? t(`Datei ${(progress.done || 0) + 1} von ${progress.total} …`, `File ${(progress.done || 0) + 1} of ${progress.total} …`)
-      : progress.phase === "upload"
-        ? progress.share === null
-          ? t("Wird hochgeladen …", "Uploading …")
-          : t(`Hochladen … ${percent} %`, `Uploading … ${percent} %`)
-        : progress.share && step
-          ? !step.done
-            ? t(`Wird gespeichert … ${percent} %`, `Saving … ${percent} %`)
-            : step.phase === "prepare"
-              ? t(`Seite ${step.done} von ${step.total} wird vorbereitet … ${percent} %`, `Preparing page ${step.done} of ${step.total} … ${percent} %`)
-              : step.phase === "create"
-                ? t(`Seite ${step.done} von ${step.total} wird erstellt … ${percent} %`, `Creating page ${step.done} of ${step.total} … ${percent} %`)
-                : t(`Seite ${step.done} von ${step.total} wird gespeichert … ${percent} %`, `Saving page ${step.done} of ${step.total} … ${percent} %`)
-          : progress.share
-            ? t(`Wird verarbeitet … ${percent} %`, `Processing … ${percent} %`)
-            : t("Wird verarbeitet …", "Processing …");
-  return (
-    <div className="import-wizard-progress" role="status">
-      <progress max={1} value={progress.share ?? undefined} />
-      <span>{text}</span>
-    </div>
-  );
-}
-
+// The result page: what came in, what to look at.
+type Outcome = { lines: string[]; warnings: string[]; open?: string; report?: Report; partial?: string };
 function ImportStep({
   summary,
   progress,
@@ -1748,6 +1733,7 @@ function ImportStep({
   onSheet,
   canCancel,
   onCancel,
+  busy,
 }: {
   summary: [string, string][];
   progress: Progress | null;
@@ -1757,6 +1743,7 @@ function ImportStep({
   onSheet: (i: number) => void;
   canCancel: boolean;
   onCancel: () => void;
+  busy: ReactNode;
 }) {
   const t = useT();
   return (
@@ -1790,13 +1777,14 @@ function ImportStep({
           )}
         </div>
       )}
+      {busy}
       {failure && (
         <div className="step-dialog-failed" role="alert">
           <p>{failure.text}</p>
           {failure.partial && <p>{failure.partial}</p>}
         </div>
       )}
-      {!progress && !failure && !sheets && <p className="wizard-hint">{t("„Importieren“ startet den Import. Große Exporte brauchen eine Weile – du kannst das Fenster offen lassen.", "“Import” starts the import. Large exports take a while – you can leave the window open.")}</p>}
+      {!progress && !failure && !sheets && !busy && <p className="wizard-hint">{t("„Importieren“ startet den Import. Große Exporte brauchen eine Weile – du kannst das Fenster offen lassen.", "“Import” starts the import. Large exports take a while – you can leave the window open.")}</p>}
     </div>
   );
 }

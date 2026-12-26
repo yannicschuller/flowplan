@@ -432,6 +432,13 @@
   margin: 0;
   font-weight: 550;
 }
+.import-wizard-busy {
+  display: grid;
+  gap: var(--space-2);
+}
+.import-wizard-busy p {
+  margin: 0;
+}
 .import-wizard-running {
   display: flex;
   align-items: center;
