@@ -2979,22 +2979,6 @@ const pages: Scene[] = [
       }
     },
   })),
-  // The Tasks tab's destination menu, above the page beside it (#1735).
-  {
-    id: "sidebar-tab-tasks-target",
-    group: "Pages",
-    title: "Sidebar – Tasks tab with the destination menu open",
-    covers: ["modules/ui/ui/chip-popover.tsx", "modules/tasks/ui/sidebar-tasks.tsx", "modules/app-shell/ui/sidebar-tabs.tsx"],
-    steps: async (page, ctx) => {
-      // Into this browser's bootstrap only, as in "sidebar-tabs-all".
-      const id = await ctx.fixture({ title: "Tasks tab" });
-      await withBootstrap(page, ctx, id, () => ({ sidebarTabs: true, sidebarTabLayout: { order: ["pages", "tasks", "calendar", "chat", "mail", "favorites"], hidden: [] } }));
-      if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Tasks" }).click();
-      await page.locator("aside.sidebar .my-tasks-target button").first().click();
-      await page.locator(".my-tasks-target-panel .my-tasks-targets label").first().waitFor();
-    },
-  },
   // "All calendars" (modules/screens/ui/all-calendars.tsx, #1738), opened from the
   // tab: month and week with the calendars in their colours, one of them
   // hidden; answered here with entries around the gallery's fixed day.
@@ -3032,12 +3016,12 @@ const pages: Scene[] = [
         event(8, 3, "Grandma's birthday", "2026-10-17", "2026-10-17"),
       ];
       await page.route("**/api/home/calendars", (route) => {
-        const asked = route.request().postDataJSON() as { from: string; to: string; hidden: string[] };
+        const asked = z.looseObject({ from: z.string(), to: z.string(), hidden: z.array(z.string()) }).parse(route.request().postDataJSON());
         return route.fulfill({ json: { from: asked.from, to: asked.to, calendars, events: events.filter((e) => !asked.hidden.includes(e.pageId)), capped: false } });
       });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await sidebarTab(page, "Meetings");
       await page.locator("aside.sidebar").getByRole("link", { name: "All calendars" }).click();
       const screen = page.locator(".all-calendars");
       await screen.locator(".calendar-tinted").first().waitFor();
@@ -5034,7 +5018,7 @@ const databaseScenes: Scene[] = [
     title: "Survey builder – settings, turn back into a form",
     covers: ["modules/forms/ui/survey-builder.tsx", "modules/forms/ui/database-form.tsx"],
     steps: async (page, ctx) => {
-      const id = (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" })).id as string;
+      const { id } = z.object({ id: z.string() }).parse(await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" }));
       await ctx.open(`#page=${id}`);
       await button(page, "Edit survey").click();
       await waitDialog(page, "Build survey");
@@ -5700,7 +5684,8 @@ const databaseScenes: Scene[] = [
     },
   },
   // Its month and week in the calendar's own colour (#1737); the calendar is
-  // moved to the fixed days.
+  // moved to the fixed days. Each picture has a calendar of its own: the
+  // pictures are taken at once, and each one saves the view.
   ...(["month", "week"] as const).map((mode) => ({
     id: `database-device-calendar-${mode}`,
     group: "Databases" as const,
@@ -5712,7 +5697,7 @@ const databaseScenes: Scene[] = [
         headers: { origin: ctx.origin },
         data: {
           workspaceId: ctx.ids.workspaceId,
-          source: { deviceId: "gallery-ipad", deviceName: "Anna's iPad", platform: "ios", calendarId: `gallery-family-${mode}`, title: "Family", color: "#34c759", account: "iCloud" },
+          source: { deviceId: "gallery-ipad", deviceName: "Anna's iPad", platform: "ios", calendarId: `gallery-family-${mode}-${crypto.randomUUID()}`, title: "Family", color: "#34c759", account: "iCloud" },
           range: { start: "2031-03-01T00:00:00Z", end: "2031-04-01T00:00:00Z" },
           events: [
             event("dentist", "Dentist", "2031-03-12T08:00:00Z", "2031-03-12T09:00:00Z"),
@@ -5721,12 +5706,12 @@ const databaseScenes: Scene[] = [
           ],
         },
       });
-      const { databaseId } = (await answer.json()) as { databaseId: string };
+      const { databaseId } = z.object({ databaseId: z.string() }).parse(await answer.json());
       await ctx.open(`#page=${databaseId}&view=calendar`);
-      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.getByRole("button", { name: "Calendar options" }).click();
       await page.getByLabel("Calendar: date", { exact: true }).fill("2031-03-13");
       if (mode === "week") await page.getByLabel("Calendar: view", { exact: true }).selectOption("week");
-      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      await page.getByRole("button", { name: "Calendar options" }).click();
       await page.locator(".calendar-tinted").first().waitFor();
     },
   })),
@@ -10790,7 +10775,7 @@ const mailScenes: Scene[] = [
     covers: ["modules/mail/ui/account-dialog.tsx", "modules/mail/mail-app/accounts.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.getByRole("tab", { name: "Mail" }).click();
+      await sidebarTab(page, "Mail");
       await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
       await page.getByRole("menuitem", { name: "Edit account" }).click();
       await waitDialog(page, "Edit account");
