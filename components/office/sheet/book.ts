@@ -35,6 +35,23 @@ export class Book {
   clone() {
     return Book.open(this.engine, this.model.toBytes(), this.info, this.language);
   }
+  // Conditional formats show in what the engine says of a cell's look. This
+  // one is the same without them, for looks that are kept or handed on.
+  looks(s: string): Model {
+    if (!this.model.getConditionalFormattingList(this.index(s)).length) return this.model;
+    if (!this.bare) {
+      this.bare = this.engine.fromBytes(this.model.toBytes(), this.language);
+      for (let i = 0; i < this.info.ids.length; i++) for (let n = this.bare.getConditionalFormattingList(i).length; n > 0; n--) this.bare.deleteConditionalFormatting(i, 0);
+      this.bare.flushSendQueue();
+    }
+    return this.bare;
+  }
+  private bare: Model | null = null;
+  free() {
+    this.bare?.free();
+    this.bare = null;
+    this.model.free();
+  }
   index(s: string) {
     return this.info.ids.indexOf(s);
   }
@@ -72,6 +89,8 @@ export class Book {
     }
   }
   private one(op: Op): boolean {
+    this.bare?.free();
+    this.bare = null;
     const view = this.model.getSelectedView();
     try {
       if (this.index(op.s) < 0 && op.k !== "add" && op.k !== "copy") return false;
@@ -307,13 +326,14 @@ export class Book {
         if (!inside) return null;
         if (!wide && !high) return [inside];
         // Whole columns or rows keep a look of their own.
+        const bare = this.looks(s);
         const lines: Op[] = [];
         const from = wide ? op.a[1] : op.a[0],
           to = wide ? op.a[3] : op.a[2];
         let start = from,
           last: string | null = null;
         for (let n = from; n <= to + 1; n++) {
-          const now = n > to ? null : styleValue(wide ? m.getCellStyle(i, LAST_ROW, n).style : m.getCellStyle(i, n, LAST_COLUMN).style, op.p);
+          const now = n > to ? null : styleValue((wide ? bare.getCellStyle(i, LAST_ROW, n) : bare.getCellStyle(i, n, LAST_COLUMN)).style, op.p);
           if (n > from && now !== last) {
             lines.push({ k: "style", s, a: wide ? [1, start, LAST_ROW, n - 1] : [start, 1, n - 1, LAST_COLUMN], p: op.p.replace("size_delta", "size"), v: last! });
             start = n;
@@ -396,7 +416,7 @@ export class Book {
   cells(s: string, [r1, c1, r2, c2]: Area, looksOnly = false): Op[] | null {
     if ((r2 - r1 + 1) * (c2 - c1 + 1) > UNDO_CELLS) return null;
     const i = this.index(s),
-      m = this.model;
+      bare = this.looks(s);
     const styles: CellStyle[] = [],
       known = new Map<string, number>(),
       arrays: Op[] = [];
@@ -406,7 +426,7 @@ export class Book {
       const texts: (string | null)[] = [],
         looks: number[] = [];
       for (let c = c1; c <= c2; c++) {
-        const { style } = m.getCellStyle(i, r, c),
+        const { style } = bare.getCellStyle(i, r, c),
           key = JSON.stringify(style);
         let at = known.get(key);
         if (at === undefined) known.set(key, (at = styles.push(style) - 1));
@@ -442,8 +462,8 @@ export class Book {
         for (const { id } of before.sheets()) out.push(...before.differences(after, id));
         return out;
       } finally {
-        before.model.free();
-        after.model.free();
+        before.free();
+        after.free();
       }
     };
     return first.length ? [first, work] : [work];
@@ -454,11 +474,13 @@ export class Book {
       [rows] = [Math.max(this.size(s)[0], other.size(s)[0])],
       out: Op[] = [];
     if (j < 0) return out;
+    const mine = this.looks(s),
+      theirs = other.looks(s);
     for (let r = 1; r <= rows; r++) {
       const px = this.model.getRowHeight(i, r);
       if (px !== other.model.getRowHeight(j, r)) out.push(px ? { k: "height", s, from: r, to: r, px } : { k: "hide", s, by: "rows", from: r, to: r, on: true });
       const columns = new Set([...this.model.getColumnsWithData(i, r), ...other.model.getColumnsWithData(j, r)]);
-      const wrong = [...columns].filter((c) => this.model.getCellContent(i, r, c) !== other.model.getCellContent(j, r, c) || JSON.stringify(this.model.getCellStyle(i, r, c).style) !== JSON.stringify(other.model.getCellStyle(j, r, c).style)).sort((a, b) => a - b);
+      const wrong = [...columns].filter((c) => this.model.getCellContent(i, r, c) !== other.model.getCellContent(j, r, c) || JSON.stringify(mine.getCellStyle(i, r, c).style) !== JSON.stringify(theirs.getCellStyle(j, r, c).style)).sort((a, b) => a - b);
       for (let x = 0; x < wrong.length; x++) {
         const from = x;
         while (wrong[x + 1] === wrong[x] + 1) x++;

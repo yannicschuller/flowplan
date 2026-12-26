@@ -213,7 +213,7 @@ export class Session {
     }
     if (view) show(this.live, sheet, [view.row, view.column], view.range, [view.top_row, view.left_column]);
     follow(this.live, theirs);
-    if (old !== this.live) safely(() => old.model.free(), undefined);
+    if (old !== this.live) safely(() => old.free(), undefined);
   }
   private replay(): Book {
     for (;;) {
@@ -236,7 +236,7 @@ export class Session {
   private settle(): Uint8Array {
     const bytes = this.live.model.toBytes();
     this.base = { bytes, info: structuredClone(this.live.info), since: [] };
-    if (this.sure) safely(() => this.sure!.model.free(), undefined);
+    if (this.sure) safely(() => this.sure!.free(), undefined);
     this.sure = null;
     return bytes;
   }
@@ -259,15 +259,15 @@ export class Session {
       view = old.model.getSelectedView();
     this.live = Book.open(this.engine, bytes, old.info, this.language);
     show(this.live, old.info.ids[view.sheet], [view.row, view.column], view.range, [view.top_row, view.left_column]);
-    old.model.free();
+    old.free();
   }
   // As it looks now, the own changes on their way included.
   copy() {
     return this.live.clone();
   }
   free() {
-    safely(() => this.live.model.free(), undefined);
-    if (this.sure) safely(() => this.sure!.model.free(), undefined);
+    safely(() => this.live.free(), undefined);
+    if (this.sure) safely(() => this.sure!.free(), undefined);
   }
 }
 
