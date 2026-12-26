@@ -2,6 +2,54 @@
    sample space and the administrators' setup (components/onboarding.tsx,
    components/onboarding-import.tsx, components/onboarding-admin.tsx), and
    the sidebar list "Erste Schritte" (components/getting-started.tsx). */
+/* The themes on the first screen: a tile per theme, two in a row on phones. */
+.onboarding-theme-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--space-2);
+}
+.onboarding-theme-list label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.onboarding-theme-list label:hover {
+  background: var(--hover);
+}
+.onboarding-theme-list label[data-active] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.onboarding-theme-list label:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+/* The radio covers its tile: a click anywhere chooses it. */
+.onboarding-theme-list input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.onboarding-themes .muted {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
 .onboarding-sources {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

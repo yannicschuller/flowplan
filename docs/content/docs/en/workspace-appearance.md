@@ -53,7 +53,7 @@ Flowplan comes with four themes:
 
 Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colours, sizes and ideas were taken.
 
-**Who sees which theme:** owners choose under **The workspace's default** the theme for everyone who hasn't chosen one of their own. Under **Your theme** you choose one for yourself, in every workspace and on every device; **As the workspace** follows the default again. Light or dark, your font, your text size and your corners stay your choice. Admins can install themes for the whole instance.
+**Who sees which theme:** owners choose under **The workspace's default** the theme for everyone who hasn't chosen one of their own. Under **Your theme**, or right in the [introduction](/settings#the-introduction) {since=0.17.0}, you choose one for yourself, in every workspace and on every device; **As the workspace** follows the default again. Light or dark, your font, your text size and your corners stay your choice. Admins can install themes for the whole instance.
 
 **Your own themes:** **Duplicate and edit** turns any theme into a copy you adjust. The controls are on the left – colours for light and dark, typefaces, sizes, density, corners, spacing and switches – and on the right a preview shows the sidebar, a document, a table, a card, a calendar, a menu, a dialog, buttons and fields in light and dark. The app changes only with **Save and apply**. If a text is too faint (below 4.5:1) or light and dark are swapped, the editor names the place and doesn't save; Flowplan makes the accent readable by itself. Your own theme belongs to you, to the workspace (owners) or to the instance (admins).
 

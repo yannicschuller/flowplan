@@ -23,17 +23,6 @@
   border-color: var(--blue);
   box-shadow: 0 0 0 1px var(--blue);
 }
-.theme-swatch {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-.theme-swatch-mode {
-  display: block;
-}
 .theme-card-text {
   display: flex;
   flex-direction: column;

@@ -7842,7 +7842,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Introduction (onboarding)",
     path: "#settings/appearance/introduction",
-    covers: ["components/onboarding.tsx"],
+    covers: ["components/onboarding.tsx", "components/theme-swatch.tsx", "app/onboarding-migrate.css"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
       await waitDialog(page, "Welcome to Flowplan");
@@ -11144,7 +11144,7 @@ const themeScenes: Scene[] = [
     group: "Settings",
     title: "Appearance: themes",
     path: "#settings/appearance/theme-gallery",
-    covers: ["components/settings/user/themes.tsx", "app/themes.css"],
+    covers: ["components/settings/user/themes.tsx", "components/theme-swatch.tsx", "app/theme-swatch.css", "app/themes.css"],
     steps: async (page) => {
       await page.locator(".theme-list .theme-card").first().waitFor();
     },
