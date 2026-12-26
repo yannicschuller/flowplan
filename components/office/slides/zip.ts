@@ -19,7 +19,7 @@ export class Zip {
   private entries = new Map<string, Entry | Bytes>();
 
   static read(input: ArrayBuffer | Uint8Array): Zip {
-    const data = (input instanceof Uint8Array ? input : new Uint8Array(input)) as Bytes;
+    const data = (input instanceof Uint8Array ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength) : new Uint8Array(input)) as Bytes;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     let end = data.length - 22;
     while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;

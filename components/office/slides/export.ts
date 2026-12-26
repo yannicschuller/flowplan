@@ -430,7 +430,17 @@ export async function writePptx(opened: Pick<Opened, "zip" | "deck" | "emu" | "t
           if (!rel) continue;
           const shared = rel.external || SHARED.test(relKind(rel));
           if (own && shared) continue;
-          pair[1] = shared ? addRel(rel) : addRel({ ...rel, target: await again(rel.target) });
+          const target = shared ? rel.target : await again(rel.target);
+          pair[1] = addRel({ ...rel, target });
+          // A diagram's data names the drawing kept beside it by its
+          // relationship, too.
+          if (pair[0] !== "r:dm") continue;
+          const data = (await zip.text(target)) ?? "",
+            drawing = there.find((r) => r.id === /\brelId="([^"]+)"/.exec(data)?.[1] && relKind(r) === "diagramDrawing");
+          if (drawing) {
+            const id = addRel({ ...drawing, target: await again(drawing.target) });
+            zip.set(target, data.replace(/\brelId="[^"]+"/, () => `relId="${id}"`));
+          }
         }
         for (const kid of nodes(n)) await visit(kid);
       };
