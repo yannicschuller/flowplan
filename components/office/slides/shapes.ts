@@ -115,7 +115,7 @@ Object.assign(OUTLINES, {
   },
   can: (w, h, adj) => {
     const r = Math.min(h / 4, (part(adj, 25000, "adj") * Math.min(w, h)) / 2);
-    return `M0 ${r}A${w / 2} ${r} 0 0 1 ${w} ${r}V${h - r}A${w / 2} ${r} 0 0 1 0 ${h - r}ZM0 ${r}A${w / 2} ${r} 0 0 0 ${w} ${r}`;
+    return `M0 ${r}A${w / 2} ${r} 0 0 1 ${w} ${r}V${h - r}A${w / 2} ${r} 0 0 1 0 ${h - r}ZM${w} ${r}A${w / 2} ${r} 0 0 1 0 ${r}`;
   },
   heart: (w, h) => `M${w / 2} ${h / 4}C${w * 0.708} ${-h * 0.333} ${w * 1.51} ${h / 4} ${w / 2} ${h}C${-w * 0.51} ${h / 4} ${w * 0.292} ${-h * 0.333} ${w / 2} ${h / 4}Z`,
   cloud: (w, h) => {
