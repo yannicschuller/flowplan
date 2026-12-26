@@ -90617,7 +90617,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings, no related pages below a database."
     },
     {
       "from": "tests/visual/__screenshots__/database-board.png",
@@ -90625,7 +90625,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings, no related pages below a database."
     },
     {
       "from": "tests/visual/__screenshots__/database-table-fr.png",
@@ -90633,7 +90633,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table-fr.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings, no related pages below a database."
     },
     {
       "from": "tests/visual/__screenshots__/database-table.png",
@@ -90641,7 +90641,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings, no related pages below a database."
     },
     {
       "from": "tests/visual/__screenshots__/document-en.png",
@@ -90649,7 +90649,7 @@
       "to": [
         "tests/visual/__screenshots__/document-en.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings."
     },
     {
       "from": "tests/visual/__screenshots__/document.png",
@@ -90657,7 +90657,7 @@
       "to": [
         "tests/visual/__screenshots__/document.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings."
     },
     {
       "from": "tests/visual/__screenshots__/home-dark.png",
@@ -90665,7 +90665,7 @@
       "to": [
         "tests/visual/__screenshots__/home-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings, the top bar with the page's name alone."
     },
     {
       "from": "tests/visual/__screenshots__/home.png",
@@ -90673,7 +90673,7 @@
       "to": [
         "tests/visual/__screenshots__/home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's. Renewed 2026-12-26 with the visual workflow: the sidebar without empty Collections and without 'Add sub-space', help beside the settings, the top bar with the page's name alone."
     },
     {
       "from": "tests/visual/__screenshots__/phone-document.png",
@@ -90689,7 +90689,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-drawer-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The compact drawer shows separate active tabs without an underline, matching the desktop sidebar. Verified in Linux Chromium with German fixtures. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The compact drawer shows separate active tabs without an underline, matching the desktop sidebar. Verified in Linux Chromium with German fixtures. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look. Renewed 2026-12-26 with the visual workflow: the drawer without empty Collections and without 'Add sub-space', the tab named Startseite."
     },
     {
       "from": "tests/visual/__screenshots__/phone-home.png",
@@ -90705,7 +90705,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-settings-home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's. Sync 2fbe7c77: K-Note's phone settings screen; renewed with the visual workflow."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's. Sync 2fbe7c77: K-Note's phone settings screen; renewed with the visual workflow. Renewed 2026-12-26 with the visual workflow: upstream's settings list with the overview first and foldable groups."
     },
     {
       "from": "tests/visual/__screenshots__/settings-account.png",

@@ -9907,35 +9907,35 @@
     },
     "tests/visual/__screenshots__/database-board-dark.png": {
       "upstream": "46831776d3d24d9523da34d88ec2b5095067b9a4",
-      "fork": "e69fb11d6cfcea605995ca8d8427d0f259a0f7ce"
+      "fork": "36a96c1b8292f974d0f1073ff7714106b143a95a"
     },
     "tests/visual/__screenshots__/database-board.png": {
       "upstream": "8e428bb60939c877e56da50c950b110480132ce3",
-      "fork": "06ac1cc5f00e7d4240a1ae3bc77ab2eade35d02c"
+      "fork": "6ce290a6e756ed24b86e9f57086d2a0e4ad5a670"
     },
     "tests/visual/__screenshots__/database-table-fr.png": {
       "upstream": "5446b24444f67ac3bdff303c2735a18d42851f11",
-      "fork": "81b360a1f0600dda350fcfbccdf59776f0e52962"
+      "fork": "9d457903986a4301c8a22d0796a858e2b134fb2e"
     },
     "tests/visual/__screenshots__/database-table.png": {
       "upstream": "b963e7fb26a930c0edba65bf3f9d6d0c2e695ca8",
-      "fork": "791b83e403d43e73623a2884adc2228cb544027e"
+      "fork": "d271ce285d19498a3cf31f83b5ee0782afb448d1"
     },
     "tests/visual/__screenshots__/document-en.png": {
       "upstream": "977b55e2b12b73f92146974fb93b3a8e02b65101",
-      "fork": "4e71343f99ade3d18503b43a609a5c241ca13473"
+      "fork": "c4423cb7783d8021a6b9bca082c47f0a529e872b"
     },
     "tests/visual/__screenshots__/document.png": {
       "upstream": "fd9bb8b158152d33a74e483897fa79c28d0920a2",
-      "fork": "5945e48c788482654d3d0225fbe411effc60ad64"
+      "fork": "2248311ad9c0971a8e83eaf62cf9c34e57ba465b"
     },
     "tests/visual/__screenshots__/home-dark.png": {
       "upstream": "3a2411de59bafb502dff71b2488acfbed84aa244",
-      "fork": "09ac5504484229eb29d8ae6e3dc8b3a184a366b5"
+      "fork": "886160ec33eda490031fc945ce55ffec3594cfe2"
     },
     "tests/visual/__screenshots__/home.png": {
       "upstream": "ce9f26b84450fdd46460b284fc0ea1237402cc26",
-      "fork": "684d863ee246d484156ae47414c9944151857010"
+      "fork": "6f8b1dc0bac4e3ddba0d9cc52c59097c27b25b3a"
     },
     "tests/visual/__screenshots__/phone-document.png": {
       "upstream": "7d0fb29ba8fa1176b3dc3e65683c9536fac7f088",
@@ -9943,7 +9943,7 @@
     },
     "tests/visual/__screenshots__/phone-drawer-dark.png": {
       "upstream": "b42782ed679f88f492a641cf03f83850f65af0a9",
-      "fork": "5788da04af052cc0452e41a5d0ea7d0239a67a2c"
+      "fork": "78ac3d32762b7a1ce80e4696dfd0834ef4c0a1cb"
     },
     "tests/visual/__screenshots__/phone-home.png": {
       "upstream": "b65081558ab7a47609d83120de01f63d3c4cbe08",
@@ -9951,7 +9951,7 @@
     },
     "tests/visual/__screenshots__/phone-settings-home.png": {
       "upstream": "f734ccf49064a52344e9e29c3fe35006508228af",
-      "fork": "9e985381c85e4c7baf23ab24dd7e98a8ae5d545e"
+      "fork": "f55377023dbc551e994501296fb41ea52c2481ec"
     },
     "tests/visual/__screenshots__/settings-account.png": {
       "upstream": "01296cebc93b48614116bc0f7eae72fa148a3814",
