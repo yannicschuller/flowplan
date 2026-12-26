@@ -2871,7 +2871,7 @@
     },
     "tests/browser/ask-ai-plan.spec.ts": {
       "upstream": "3e2b121fd4a29872c490b3022ce10df1d1784c13",
-      "fork": "ab5611fc89e20a05a05cefad6654afaabfcbbe70"
+      "fork": "d977a6c03ba87e66578e9dae6be1c98e49c55a0b"
     },
     "tests/browser/auth-screens.spec.ts": {
       "upstream": "a43ad9ce0d90885db4d34b9cd3e0c26e2eb51c0e",
@@ -2931,7 +2931,7 @@
     },
     "tests/browser/block-handles.spec.ts": {
       "upstream": "7d9649d8a2c0171ec1119c2666ad50e0a80b03dd",
-      "fork": "5acc11ff706e873eb6e8980bc5b2b8535c5a2c0b"
+      "fork": "e88f1f037848210739ae5852c96fdab78fefe4a1"
     },
     "tests/browser/block-indent.spec.ts": {
       "upstream": "fd07b9cf0ecdc25b7d918b4ab5606067f57e154b",
@@ -2963,7 +2963,7 @@
     },
     "tests/browser/board-add-group.spec.ts": {
       "upstream": "6db2232237a94c039330170238abd9810abf13b4",
-      "fork": "c11f5afb302dc407d1120ca86cf798ac3f942d27"
+      "fork": "4a409309bd4ca1e8623948b3660e385868e746bc"
     },
     "tests/browser/board-calm-cards.spec.ts": {
       "upstream": "40be56a47e4ce6dd5f7f2eeffbb6a33d281af743",
@@ -3279,7 +3279,7 @@
     },
     "tests/browser/database-controls.ts": {
       "upstream": "1bfa405162889bf207b150186933c2ad25e5bd74",
-      "fork": "06964e07e02db44b8fb5d3a631c70c6f75a19301"
+      "fork": "45094b87069d10b11e46f8eff06ebfb45a3178cf"
     },
     "tests/browser/database-copy-rows.spec.ts": {
       "upstream": "c272cc38c4645ae81d9d8196f44e84684246df63",
@@ -4071,7 +4071,7 @@
     },
     "tests/browser/long-document-handles.spec.ts": {
       "upstream": "61d9756057c7374a537ec18f120f5d04918aee34",
-      "fork": "35c3d0ba420fa192bd719e0e1f449d2293c8d49a"
+      "fork": "e77c4b1020757bae2e15a9f0afba4db5c24095b9"
     },
     "tests/browser/mail-invite-contacts.spec.ts": {
       "upstream": "8f79ebb21f6ea91793676bfda52fdfb6d7771d36",
@@ -4175,7 +4175,7 @@
     },
     "tests/browser/mobile-drawer-smooth.spec.ts": {
       "upstream": "443e32af15482309298b8c0cd4e44ce339baea76",
-      "fork": "f05953a2e0b07a23c52f6714f73c7c779ec26b56"
+      "fork": "3aa9fd186679fbf415f026b8256734ade6db6cff"
     },
     "tests/browser/mobile-drawer.spec.ts": {
       "upstream": "91306d4aaf0f332cbc40723de4d0ee14157435dc",
@@ -5135,7 +5135,7 @@
     },
     "tests/browser/sidebar-nav-fold.spec.ts": {
       "upstream": "2eaa83533a76937e153752a94b506de5b8276810",
-      "fork": "90df44767261998ad50473b93cb40025cbaa6553"
+      "fork": "ea7950193f4cb22c58470cdc95305c726cbf5e38"
     },
     "tests/browser/sidebar-nav-toggle.spec.ts": {
       "upstream": "968b322dd1e6cdbc0120c029ffc8d02e336f20f9",
@@ -5347,7 +5347,7 @@
     },
     "tests/browser/table-date-cell.spec.ts": {
       "upstream": "dd7dff2de62301ad08d1e0350af98f8d39fa93a8",
-      "fork": "090077abc1e70623441f76d555c77149dd345db0"
+      "fork": "eab38cceb1b39c9ef7f5b5dad9e3ad724a4308f6"
     },
     "tests/browser/table-date-column-width.spec.ts": {
       "upstream": "ec16a9c1940f5c4a3eda6156ea279df9669216f6",
@@ -6203,7 +6203,7 @@
     },
     "tests/cluster.test.ts": {
       "upstream": "3d5a74fa017cd48a0f53ec83c10e02cd5486d581",
-      "fork": "6302ad8aaf7ad3e64d54d1c54db575c5b627d898"
+      "fork": "6db87285b107fb104fd00953b21e70915a530606"
     },
     "tests/code-block-extras.test.ts": {
       "upstream": "7ad0c9b0e611671bdbfbc3726de5a806af05ba43",
@@ -7111,7 +7111,7 @@
     },
     "tests/helpers/cluster-instance.ts": {
       "upstream": "c8e30959982c5aded42f384ceead666db694beb9",
-      "fork": "0205901ac069229b4e238bf7cbc0d6821ee545ce"
+      "fork": "2bdc6b14045a656618e0d9fa4690809eccc3a989"
     },
     "tests/helpers/document-arbitrary.ts": {
       "upstream": "81ae7316111ff1cb99c7776417770315caa063b3",
@@ -8043,7 +8043,7 @@
     },
     "tests/mobile-native-feel.test.ts": {
       "upstream": "e26b2ab0efff326194c84e229d032bc453f2de47",
-      "fork": "4c1490e76232c421438bbd5ce4fa26b886b739e8"
+      "fork": "c215b01e302671360568b628c5bf6d24bda91f84"
     },
     "tests/mobile-read-only.test.ts": {
       "upstream": "8209d0a242101af829adf0ccd9df217308f86a28",

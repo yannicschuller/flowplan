@@ -121,7 +121,7 @@
       "to": [
         "tests/browser/mobile-drawer-smooth.spec.ts"
       ],
-      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads. startsWith instead of a caret regex; a network-idle timeout noted as an annotation; the 500 ms sleep replaced by polling until the sidebar has no running animations. The slide test's first touch taps the document text instead of the point (195, 300): in K-Note's page layout that point is the \"add property\" button, whose sheet stayed open and took the Escape meant to close the drawer in the retry path. Strict lint: #main-content is found with querySelector<HTMLElement>, the focused element is blurred after an instanceof check."
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Read the React fiber from the DOM property descriptor and use typed navigation access. Use typed browser fixtures and guard DOM reads. startsWith instead of a caret regex; a network-idle timeout noted as an annotation; the 500 ms sleep replaced by polling until the sidebar has no running animations. The slide test's first touch taps the document text instead of the point (195, 300): in K-Note's page layout that point is the \"add property\" button, whose sheet stayed open and took the Escape meant to close the drawer in the retry path. Strict lint: #main-content is found with querySelector<HTMLElement>, the focused element is blurred after an instanceof check. The Navigation tab is found by its text: its name is text now, no aria-label (MobileTabBar)."
     },
     {
       "from": "tests/browser/loading-skeletons.spec.ts",
@@ -20833,7 +20833,7 @@
       "to": [
         "tests/browser/database-controls.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Helpers for the docked view settings panel, the grouping settings and the Export and Import entries of the tools menu. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape. A board's \"Neue Gruppe\" is reached through the grouping settings (the panel's Gruppieren page, the Group chip on a phone). Use the phone table's View and properties button and close board grouping in the panel or chip that opened it."
+      "note": "Local main keeps its test imports after module splits (modules/screens/ui/database-phone.tsx, modules/databases/ui/database-phone.tsx). Only import paths and grouping differ. Helpers for the docked view settings panel, the grouping settings and the Export and Import entries of the tools menu. Notion parity: helpers add a board group through the Group chip popover. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). The fork's addBoardGroup waits for the new column and closes the Group chip's panel through closeChipPanel, which presses Escape once the focus is back in the panel. New helper chooseNewPropertyType: the header's + opens the property type popover and one click on a type adds the property. addViewOfType adds a view through the popover at the \"+\" (the phone path keeps its dialog). endInlineTitle ends the in-place title edit of a new table row with Escape. A board's \"Neue Gruppe\" is reached through the grouping settings (the panel's Gruppieren page, the Group chip on a phone). Use the phone table's View and properties button and close board grouping in the panel or chip that opened it. addBoardGroup finds the new column behind the phone's modal sheet (includeHidden)."
     },
     {
       "from": "tests/browser/database-phone.spec.ts",
@@ -21899,7 +21899,7 @@
       "to": [
         "tests/browser/sidebar-nav-fold.spec.ts"
       ],
-      "note": "Old navigation folds must leave the primary labels visible after reload. The inbox is the bell in the sidebar's head, no row of the navigation; the spec folds the labels of the My tasks row instead. The inbox is a button of the sidebar's top row (aria-label and title \"Posteingang\"), no row of the Home tab."
+      "note": "Old navigation folds must leave the primary labels visible after reload. The inbox is the bell in the sidebar's head, no row of the navigation; the spec folds the labels of the My tasks row instead. The inbox is a button of the sidebar's top row (aria-label and title \"Posteingang\"), no row of the Home tab. The spec makes a collection of its own: the Collections section shows only while there is one."
     },
     {
       "from": "tests/browser/sidebar-more.spec.ts",
@@ -43603,7 +43603,7 @@
       "to": [
         "tests/browser/block-handles.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Reading mode is a switch in the page menu: toggleReadingMode (tests/browser/page-top-bar.ts). Use typed browser fixtures and guard DOM reads."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Reading mode is a switch in the page menu: toggleReadingMode (tests/browser/page-top-bar.ts). Use typed browser fixtures and guard DOM reads. The 44 px are measured as the area that takes the tap: K-Note's lines stand 32 px apart, so the handle's box is 40 px (block-handle-reach.ts)."
     },
     {
       "from": "tests/browser/block-menu-search.spec.ts",
@@ -73884,7 +73884,7 @@
       "to": [
         "tests/browser/board-add-group.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones. Open the dated record through its row action because clicking the desktop title starts inline editing. Sync 2fbe7c77: openRecordById (K-Note's Öffnen pill, record-open.ts); upstream opens phone records with properties unfolded."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones. Open the dated record through its row action because clicking the desktop title starts inline editing. Sync 2fbe7c77: openRecordById (K-Note's Öffnen pill, record-open.ts); upstream opens phone records with properties unfolded. On a phone the new column is looked up behind the modal sheet (includeHidden) and again once the sheet closed."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -77208,7 +77208,7 @@
       "to": [
         "tests/browser/table-date-cell.spec.ts"
       ],
-      "note": "Expect Escape to return focus to the edited date cell. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect Escape to return focus to the edited date cell. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. On a phone the date opens in a sheet from the bottom, not beside the cell."
     },
     {
       "from": "tests/browser/timeline.spec.ts",
@@ -85427,7 +85427,7 @@
       "to": [
         "tests/helpers/cluster-instance.ts"
       ],
-      "note": "The fork updates cluster-instance to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+      "note": "The fork updates cluster-instance to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. Says {started:true} once its code is loaded and it takes part in the election."
     },
     {
       "from": "tests/helpers/fake-redis.ts",
@@ -85683,7 +85683,7 @@
       "to": [
         "tests/cluster.test.ts"
       ],
-      "note": "The fork updates cluster.test to validate values before consuming them."
+      "note": "The fork updates cluster.test to validate values before consuming them. The election's 10 s count from the moment both instances have loaded their code ({started:true} of tests/helpers/cluster-instance.ts): on CI loading alone took longer."
     },
     {
       "from": "tests/collaborator-caret.test.ts",
@@ -86451,7 +86451,7 @@
       "to": [
         "tests/browser/ask-ai-plan.spec.ts"
       ],
-      "note": "The fork updates ask-ai-plan.spec to validate values before consuming them."
+      "note": "The fork updates ask-ai-plan.spec to validate values before consuming them. The mock provider recognises the plan prompt by K-Note's name (modules/ai/plan-read.ts, PLAN_SYSTEM)."
     },
     {
       "from": "tests/browser/auth-screens.spec.ts",
@@ -91843,7 +91843,7 @@
       "to": [
         "tests/mobile-native-feel.test.ts"
       ],
-      "note": "Layout: the dropdown check walks modules/ (components/ is empty in the fork); the inbox pull is upstream's, the page pull sits in modules/app-shell/ui/page-view/shell-screens.tsx (the fork split workspace-app.tsx). My tasks: the fork returns the widget before the page, so the test checks that order instead of enabled={!widget}. database-view awaits onRefresh in an arrow (PullToRefresh wants a Promise<void>). Tailwind: the comment sheet's keyboard strip is [html.hide-keyboard-fab-shown_&]:pb-hide-keyboard-fab on comment-popover.tsx with the utility in tailwind.css, not a rule in app/comment-margin.css. phoneChunk takes the chunk type argument the lint fix added. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
+      "note": "Layout: the dropdown check walks modules/ (components/ is empty in the fork); the inbox pull is upstream's, the page pull sits in modules/app-shell/ui/page-view/shell-screens.tsx (the fork split workspace-app.tsx). My tasks: the fork returns the widget before the page, so the test checks that order instead of enabled={!widget}. database-view awaits onRefresh in an arrow (PullToRefresh wants a Promise<void>). Tailwind: the comment sheet's keyboard strip is [html.hide-keyboard-fab-shown_&]:pb-hide-keyboard-fab on comment-popover.tsx with the utility in tailwind.css, not a rule in app/comment-margin.css. phoneChunk takes the chunk type argument the lint fix added. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked). The lifted-finger listeners are looked up in modules/ui/ui/lifted-finger.ts and their call in menu-sheet.tsx."
     },
     {
       "from": "modules/ui/ui/menu-sheet.tsx",
@@ -91866,6 +91866,17 @@
         "modules/ui/ui/menu-sheet-chrome.tsx"
       ],
       "note": "Title derived with useMemo instead of setState in a layout effect; the lifted-finger listeners moved to useSubscription; detail check uses instanceof MouseEvent."
+    },
+    {
+      "from": "modules/ui/ui/menu-sheet-chrome.tsx",
+      "names": [
+        "MenuSheetChrome"
+      ],
+      "to": [
+        "modules/ui/ui/menu-sheet-chrome.tsx",
+        "modules/ui/ui/lifted-finger.ts"
+      ],
+      "note": "The lifted-finger listeners moved to modules/ui/ui/lifted-finger.ts (swallowLiftedFinger), called by MenuContent in modules/ui/ui/menu-sheet.tsx: in the chunk that loads on demand they were missing offline, and the lift chose the item under the finger. An upstream edit of these listeners belongs there."
     },
     {
       "from": "modules/ui/ui/pull-to-refresh.tsx",
@@ -94466,7 +94477,7 @@
       "to": [
         "tests/browser/long-document-handles.spec.ts"
       ],
-      "note": "Sync 2778fd2c: Strict lint: split into three tests instead of a raised timeout; lookups counted through a JSHandle instead of a window global, after the paragraph's handle is drawn. End of line on macOS is Meta+ArrowRight."
+      "note": "Sync 2778fd2c: Strict lint: split into three tests instead of a raised timeout; lookups counted through a JSHandle instead of a window global, after the paragraph's handle is drawn. End of line on macOS is Meta+ArrowRight. Scrolling to the collapsed code block is tried again when the editor draws the block anew."
     },
     {
       "from": "tests/browser/number-comma-select-options.spec.ts",
@@ -99855,6 +99866,16 @@
         "modules/app-shell/ui/mobile-tab-bar.tsx"
       ],
       "note": "Sync 59fc4c9c: isMobileApp check in the fork's hooks"
+    },
+    {
+      "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
+      "names": [
+        "MobileTabBar"
+      ],
+      "to": [
+        "modules/app-shell/ui/mobile-tab-bar.tsx"
+      ],
+      "note": "The Inbox and Navigation tabs carry their name as sr-only text instead of an aria-label: with a badge the visible text (\"1 Posteingang\") was not part of the label (axe label-content-name-mismatch, WCAG 2.5.3)."
     },
     {
       "from": "modules/app-shell/ui/split-pane.tsx",
