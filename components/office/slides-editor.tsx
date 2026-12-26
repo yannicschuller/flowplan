@@ -330,6 +330,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
         h = Math.round(18 * pt * 1.2 + INS[1] * 2);
       const el: TableEl = { id: newId(), kind: "table", z: 0, ...spot(w, h * rows), cols: Array.from({ length: cols }, () => +(w / cols).toFixed(1)), rows: Array.from({ length: rows }, () => ({ h, cells: Array.from({ length: cols }, () => ({ paras: [{ runs: [] }] })) })), hdr: true, band: true, look: theme.table, level: { s: 18, f: theme.font, al: "l", bu: "none" } };
       add(el);
+      setEditing({ id: el.id, cell: "0,0", start: null });
     },
   };
   const duplicate = () => {
@@ -477,7 +478,11 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
               (el, _, c) => {
                 if (at === "delete") return el.cols.length < 2 ? null : { cols: el.cols.filter((_, i) => i !== c), rows: el.rows.map((row) => ({ ...row, cells: row.cells.filter((_, i) => i !== c) })) };
                 const i = at === "left" ? c : c + 1;
-                return { cols: [...el.cols.slice(0, i), el.cols[c], ...el.cols.slice(i)], rows: el.rows.map((row) => ({ ...row, cells: [...row.cells.slice(0, i), blankLike(row.cells[c]), ...row.cells.slice(i)] })) };
+                const cols = [...el.cols.slice(0, i), el.cols[c], ...el.cols.slice(i)],
+                  // Beside the slide nobody sees it: then all get narrower.
+                  wide = cols.reduce((n, w) => n + w, 0),
+                  by = el.x + wide > deck.w ? el.w / wide : 1;
+                return { cols: cols.map((w) => +(w * by).toFixed(1)), rows: el.rows.map((row) => ({ ...row, cells: [...row.cells.slice(0, i), blankLike(row.cells[c]), ...row.cells.slice(i)] })) };
               },
               at === "delete" ? undefined : (r, c) => [r, at === "left" ? c : c + 1],
             ),
@@ -572,9 +577,9 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
       done();
       change(Object.fromEntries(picked.map((e) => [e.id, { x: e.x + nudge[0] * by, y: e.y + nudge[1] * by }])), "nudge");
     } else if (key === "enter" && picked.length === 1 && writable(picked[0]) && !target.closest("button")) (done(), setEditing({ id: picked[0].id, cell: picked[0].kind === "table" ? "0,0" : undefined, start: null }));
-    else if (key.length === 1 && picked.length === 1 && picked[0].kind === "shape" && target.closest(".os-room") && !target.closest("button")) {
+    else if (key.length === 1 && picked.length === 1 && writable(picked[0]) && target.closest(".os-room") && !target.closest("button")) {
       // Typing with an element chosen writes into it.
-      setEditing({ id: picked[0].id, start: { x: -1, y: -1 } });
+      setEditing({ id: picked[0].id, cell: picked[0].kind === "table" ? "0,0" : undefined, start: { x: -1, y: -1 } });
     }
   };
   const clipboard = useRef({ copy: (_: ClipboardEvent) => {}, paste: (_: ClipboardEvent) => {} });

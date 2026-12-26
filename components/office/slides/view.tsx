@@ -86,6 +86,7 @@ export function paint(root: HTMLElement, { paras, levels, scale, tighter }: Text
         "margin-bottom": style.sa ? style.sa * pt : undefined,
         "line-height": style.lh === undefined ? undefined : style.lh < 0 ? -style.lh * pt : String(+(style.lh * 1.2 * (1 - (tighter ?? 0))).toFixed(3)),
         "--os-sign": listed ? `${Math.max(0, -(style.ind ?? 0))}px` : undefined,
+        "--os-sign-font": listed && style.bu === "char" ? 'Arial, "Liberation Sans", sans-serif' : undefined,
         "--os-sign-ink": listed ? (first.c ?? "currentColor") : undefined,
       });
       if (listed) p.dataset.sign = signs[i];
@@ -93,7 +94,7 @@ export function paint(root: HTMLElement, { paras, levels, scale, tighter }: Text
       for (const run of runs.length ? runs : [{ t: "" }]) {
         const { t, ...look } = run,
           span = document.createElement("span");
-        setStyles(span, lookStyles({ ...look, u: look.u ?? (look.href ? true : level.u), x: look.x ?? level.x }, pt));
+        setStyles(span, lookStyles({ f: level.f, s: level.s, ...look, c: look.c ?? look.lc, u: look.u ?? (look.href ? true : level.u), x: look.x ?? level.x }, pt));
         if (editing) {
           span.dataset.r = JSON.stringify(look);
           if (run.fld !== undefined) {
@@ -132,12 +133,20 @@ function Outline({ el }: { el: ShapeEl }) {
   const flat = !/gradient\(|url\(/.test(el.fill);
   // Gradients and pictures are cut out of a box with the shape's outline.
   const fill = el.fill.replace(/url\((b:[^)]*)\)/, (_, key) => `url("${picture(key) ?? ""}")`);
+  const hole = el.prst === "donut" || el.prst === "frame";
+  // A tail that reaches out of the box has the colour next to it.
+  const tail = !flat && /^(wedge|cloud)/.test(el.prst) ? (el.fill.match(/#[0-9a-f]{6}|rgba?\([^)]*\)/gi)?.at(-1) ?? "none") : "none";
   const box = path ? `0 0 ${path.w} ${path.h}` : `0 0 ${el.w || 1} ${el.h || 1}`;
   return (
     <>
-      {!flat && <div className="os-fill" ref={css({ background: fill, "background-size": "cover", "background-position": "center", "clip-path": own && el.prst !== "rect" ? `path("${own}")` : undefined })} />}
+      {tail !== "none" && (
+        <svg className="os-outline" viewBox={box} preserveAspectRatio="none" aria-hidden>
+          <path d={d} fill={tail} />
+        </svg>
+      )}
+      {!flat && <div className="os-fill" ref={css({ background: fill, "background-size": "cover", "background-position": "center", "clip-path": own && el.prst !== "rect" ? `path(${hole ? "evenodd" : "nonzero"}, "${own}")` : undefined })} />}
       <svg className="os-outline" viewBox={box} preserveAspectRatio="none" ref={css({ filter: el.shadow && `drop-shadow(${el.shadow})` })} aria-hidden>
-        <path d={d} fill={flat ? el.fill : "none"} fillRule={path?.rule} stroke={el.line?.c ?? "none"} strokeWidth={el.line?.w} strokeDasharray={dashes(el.line?.d, el.line?.w ?? 1)} vectorEffect={path ? "non-scaling-stroke" : undefined} />
+        <path d={d} fill={flat ? el.fill : "none"} fillRule={path?.rule ?? (hole ? "evenodd" : undefined)} stroke={el.line?.c ?? "none"} strokeWidth={el.line?.w} strokeDasharray={dashes(el.line?.d, el.line?.w ?? 1)} vectorEffect={path ? "non-scaling-stroke" : undefined} />
       </svg>
     </>
   );

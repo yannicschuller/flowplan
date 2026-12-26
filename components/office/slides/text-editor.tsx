@@ -20,7 +20,7 @@ export type TextControl = {
 };
 type Props = TextProps & {
   label: string;
-  // Where the text was clicked, or null to mark all of it.
+  // Where the text was clicked, as parts of the slide, or null to mark all of it.
   start: { x: number; y: number } | null;
   onChange: (paras: Para[]) => void;
   // The caret or its look has changed.
@@ -270,7 +270,8 @@ export default function TextEditor({ paras, levels, scale, tighter, label, start
     document.addEventListener("selectionchange", moved);
     props.current.control(api);
     root.focus({ preventScroll: true });
-    const hit = start && caretAt(start.x, start.y);
+    const sheet = root.closest(".os-sheet")?.getBoundingClientRect();
+    const hit = start && sheet && caretAt(sheet.left + start.x * sheet.width, sheet.top + start.y * sheet.height);
     const at = hit && root.contains(hit[0]) ? posOf(root, hit[0], hit[1]) : null,
       last = now.current.length - 1,
       end = { p: last, o: paraText(now.current[last]).length };

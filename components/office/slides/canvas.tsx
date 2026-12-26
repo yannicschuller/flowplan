@@ -9,6 +9,8 @@ import { type EditSlot, EditContext, type Frame, SlideView, css } from "./view";
 import { lineEnds } from "./shapes";
 
 export type Peer = { client: string; user: { id: string; name: string }; slide?: string; els: string[] };
+// start: the place in the text that was clicked, as parts of the slide (it may
+// lie elsewhere once the text is open), or null for all of the text.
 export type Editing = { id: string; cell?: string; start: { x: number; y: number } | null };
 type Drafts = Record<string, Fields>;
 type Props = {
@@ -96,6 +98,10 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
   const [guides, setGuides] = useState<{ x?: number; y?: number }[]>([]);
   const [mark, setMark] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const gesture = useRef<Gesture | null>(null);
+  // A finger's tap waits for the end of the touch. The mouse events the
+  // browser sends after it are held back: opening a text moves the slide on a
+  // phone, they would land beside it and take the focus away.
+  const tapped = useRef<(() => void) | null>(null);
   const latest = useRef<Drafts>({});
   const shown: Slide = Object.keys(drafts).length ? { ...slide, els: slide.els.map((el) => (drafts[el.id] ? ({ ...el, ...sized(el, drafts[el.id]) } as El) : el)) } : slide;
   const draft = (to: Drafts) => {
@@ -132,6 +138,10 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
     const box = sheet.current!.getBoundingClientRect();
     return { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
   };
+  const part = (event: { clientX: number; clientY: number }) => {
+    const at = point(event);
+    return { x: at.x / frame.deck.w, y: at.y / frame.deck.h };
+  };
   // Which element is there, below the frames of the chosen ones.
   const under = (event: { clientX: number; clientY: number }) => {
     let id: string | undefined, cell: string | undefined;
@@ -150,6 +160,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
 
   const down = (event: ReactPointerEvent<HTMLElement>) => {
     if (readOnly || event.button > 0 || gesture.current) return;
+    tapped.current = null;
     const target = event.target as HTMLElement;
     if (target.closest(".os-writing")) return;
     const touch = event.pointerType === "touch";
@@ -165,7 +176,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
       return;
     }
     const { el, cell } = under(event);
-    const at = { x: event.clientX, y: event.clientY };
+    const at = part(event);
     if (!el) {
       if (editing) onEdit(null);
       begin("mark", [], () => onChoose([]));
@@ -297,7 +308,8 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
     const marked = mark;
     stop();
     if (!g.moved) {
-      g.tap?.();
+      if (g.touch) tapped.current = g.tap ?? null;
+      else g.tap?.();
       return;
     }
     if (g.kind === "mark") {
@@ -329,10 +341,17 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={stop}
+      onTouchEnd={(event) => {
+        const tap = tapped.current;
+        tapped.current = null;
+        if (!tap) return;
+        event.preventDefault();
+        tap();
+      }}
       onDoubleClick={(event) => {
         if (readOnly || editing || (event.target as HTMLElement).closest("[data-handle]")) return;
         const { el, cell } = under(event);
-        if (el && writable(el)) onEdit({ id: el.id, cell: el.kind === "table" ? (cell ?? "0,0") : undefined, start: { x: event.clientX, y: event.clientY } });
+        if (el && writable(el)) onEdit({ id: el.id, cell: el.kind === "table" ? (cell ?? "0,0") : undefined, start: part(event) });
       }}
       onDragOver={(event) => {
         if (!readOnly && event.dataTransfer.types.includes("Files")) event.preventDefault();

@@ -27,7 +27,7 @@ export const relKind = (rel: Rel) => rel.type.slice(rel.type.lastIndexOf("/") + 
 const one = (rels: Rel[], kind: string) => rels.find((r) => relKind(r) === kind && !r.external)?.target;
 
 // ---- Colours ----
-export type Theme = { colours: Record<string, string>; map: Record<string, string>; major: string; minor: string; lines: number[]; fills?: XNode[] };
+export type Theme = { colours: Record<string, string>; map: Record<string, string>; major: string; minor: string; lines: number[]; fills?: XNode[]; grounds?: XNode[] };
 const PRESET: Record<string, string> = { black: "000000", white: "ffffff", red: "ff0000", green: "008000", blue: "0000ff", yellow: "ffff00", orange: "ffa500", gray: "808080", grey: "808080", lightGray: "d3d3d3", darkGray: "a9a9a9", cyan: "00ffff", magenta: "ff00ff", purple: "800080", navy: "000080", teal: "008080", maroon: "800000", silver: "c0c0c0", lime: "00ff00" };
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 function toHsl(r: number, g: number, b: number) {
@@ -204,6 +204,7 @@ export function parasOf(txBody: XNode | undefined, env: Env): Para[] {
             raw: rPr && writeXml(rPr),
             fld: kid.name === "a:fld" ? (attr(kid, "type") ?? "") : undefined,
             href: link && (attr(link, "r:id") || undefined),
+            lc: link && attr(link, "r:id") && env.theme.colours.hlink ? `#${env.theme.colours.hlink.toLowerCase()}` : undefined,
           }),
         );
       }
@@ -343,6 +344,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
     const lines = named(find(parts, "a:fmtScheme", "a:lnStyleLst"), "a:ln").map((l) => num(l, "w") ?? 9525);
     if (lines.length) bare.lines = lines;
     bare.fills = nodes(find(parts, "a:fmtScheme", "a:fillStyleLst"));
+    bare.grounds = nodes(find(parts, "a:fmtScheme", "a:bgFillStyleLst"));
     for (const [k, v] of find(master, "p:clrMap")?.attrs ?? []) bare.map[k] = v;
     if (masterPart) themes.set(masterPart, bare);
     return bare;
@@ -604,7 +606,17 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
       return el ? { ...convert(item, el, id, src, l, theme), z: z + 1 } : { id, src, z: z + 1, x: 0, y: 0, w: 0, h: 0, kind: "other", what: "hidden" };
     });
   };
-  const background = (id: string, value: string) => (value.startsWith("url(") ? picture(`${id}.bg`, value) : value);
+  // From the slide, its layout or its master, whoever has one first.
+  const background = (page: (typeof pages)[number], value: string) => {
+    const l = layouts.get(page.layout),
+      theme = used.get(page.part)!;
+    const bg = [page.root, l?.root, l?.master].map((r) => find(r, "p:cSld", "p:bg")).find(Boolean),
+      ref = find(bg, "p:bgRef"),
+      style = ref && theme.grounds?.[(num(ref, "idx") ?? 0) - 1001];
+    const own = ref ? (style && fillIn(make("x", {}, style), theme, colourIn(ref, theme))) || colourIn(ref, theme) : fillIn(find(bg, "p:bgPr"), theme);
+    if (own && own !== "picture" && own !== "none") return own;
+    return value.startsWith("url(") ? picture(`${page.id}.bg`, value) : value;
+  };
   const slides: Slide[] = [],
     made: Layout[] = [];
   for (const [i, page] of pages.entries()) {
@@ -618,7 +630,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
       });
       const { colours, map, major, minor } = used.get(page.part)!;
       const theme = { colours: ["bg1", "tx1", "bg2", "tx2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6"].map((k) => `#${(colours[map[k] ?? k] ?? "808080").toLowerCase()}`), font: minor, heading: major, table: lookOf(MEDIUM_STYLE.slice(1, -1), used.get(page.part)!) };
-      made.push({ id: l.part, name: attr(find(l.root, "p:cSld"), "name") ?? "", type: attr(l.root, "type") ?? "", theme, bg: background(page.id, from.background), back: els.filter((e) => !(e.kind === "shape" && e.ph) && !(e.kind === "other" && e.what === "hidden")), places });
+      made.push({ id: l.part, name: attr(find(l.root, "p:cSld"), "name") ?? "", type: attr(l.root, "type") ?? "", theme, bg: background(page, from.background), back: els.filter((e) => !(e.kind === "shape" && e.ph) && !(e.kind === "other" && e.what === "hidden")), places });
       continue;
     }
     const notesPart = one(page.rels, "notesSlide");
@@ -628,7 +640,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
         id: page.id,
         src: page.part,
         layout: page.layout,
-        bg: find(page.root, "p:cSld", "p:bg") ? background(page.id, from.background) : undefined,
+        bg: find(page.root, "p:cSld", "p:bg") ? background(page, from.background) : undefined,
         plain: attr(page.root, "showMasterSp") === "0" || undefined,
         hidden: attr(page.root, "show") === "0" || undefined,
         notes: named(find(notes?.node, "p:txBody"), "a:p").map((p) => nodes(p).map((k) => (k.name === "a:br" ? "\n" : textOf(find(k, "a:t")))).join("")).join("\n"),

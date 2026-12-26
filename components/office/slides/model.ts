@@ -9,8 +9,9 @@
 // font sizes in points.
 export type RunStyle = { f?: string; s?: number; b?: boolean; i?: boolean; u?: boolean; x?: boolean; c?: string; hl?: string; base?: number; cap?: "all" | "small"; sp?: number };
 // What is not set comes from the paragraph's level. `raw` is the run's own
-// a:rPr: what the editor does not know (language, links, effects) stays.
-export type Run = RunStyle & { t: string; raw?: string; fld?: string; href?: string };
+// a:rPr: what the editor does not know (language, links, effects) stays. `lc`
+// is the colour a link has when none is set.
+export type Run = RunStyle & { t: string; raw?: string; fld?: string; href?: string; lc?: string };
 export type Align = "l" | "ctr" | "r" | "just";
 export type ParaStyle = { al?: Align; bu?: "none" | "char" | "num"; ch?: string; nt?: string; ml?: number; ind?: number; sb?: number; sa?: number; lh?: number };
 export type Para = ParaStyle & { runs: Run[]; lvl?: number; raw?: string; end?: string };

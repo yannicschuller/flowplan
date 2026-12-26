@@ -389,7 +389,8 @@
 .os-slide {
   position: relative;
   display: block;
-  overflow: hidden;
+  /* Not "hidden": a caret near the edge would scroll the slide. */
+  overflow: clip;
   color: black;
   text-align: left;
   direction: ltr;
@@ -456,6 +457,7 @@
   display: inline-block;
   min-width: var(--os-sign, 0);
   color: var(--os-sign-ink);
+  font-family: var(--os-sign-font, inherit);
   font-style: normal;
   font-weight: 400;
   text-decoration: none;

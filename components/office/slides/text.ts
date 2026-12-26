@@ -52,7 +52,7 @@ export function runAt(paras: Para[], { p, o }: Pos): Run | undefined {
 }
 const plain = (run: Run | undefined): Omit<Run, "t"> => {
   if (!run) return {};
-  const { t: _t, fld: _fld, href: _href, ...rest } = run;
+  const { t: _t, fld: _fld, href: _href, lc: _lc, ...rest } = run;
   return rest;
 };
 export function remove(paras: Para[], { from, to }: Span): { paras: Para[]; at: Pos } {
