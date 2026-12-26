@@ -7160,6 +7160,20 @@ const databaseScenes: Scene[] = [
       await page.getByRole("menuitem", { name: "Freeze column" }).waitFor();
     },
   },
+  // "Add filter" there (#1793): the filters with the column chosen.
+  {
+    id: "database-column-add-filter",
+    group: "Databases",
+    title: "Filters opened from a column header, the column chosen",
+    devices: ["desktop"],
+    covers: ["components/column-header-menu.tsx", "components/database-toolbar.tsx"],
+    steps: async (page, ctx) => {
+      await frozenTable(page, ctx);
+      await page.locator(".configurable-table th[data-field-id=status]").click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Add filter" }).click();
+      await page.getByRole("dialog", { name: "Filters" }).getByRole("group", { name: "Condition 1" }).waitFor();
+    },
+  },
   {
     id: "form-public",
     group: "Public",

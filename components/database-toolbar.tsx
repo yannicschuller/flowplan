@@ -20,6 +20,7 @@ import {
   FilterConditionFields,
   newFilterCondition,
   useTimeZones,
+  withStartCondition,
 } from "./database-filter-editor";
 import { useFilterClock } from "./use-filter-clock";
 import { hasClockFormulas } from "@/lib/formula";
@@ -68,6 +69,9 @@ export function DatabaseToolbarChips({
   onConfigure,
   groupOpen,
   onGroupOpenChange,
+  filterOpen,
+  onFilterOpenChange,
+  filterStart,
   me,
 }: {
   view: View;
@@ -85,6 +89,11 @@ export function DatabaseToolbarChips({
   // The Group chip opened from elsewhere (a board's hint, #933).
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
+  // The Filter chip opened from a column header's menu, with a new
+  // condition on that column (#1793).
+  filterOpen?: boolean;
+  onFilterOpenChange?: (open: boolean) => void;
+  filterStart?: string;
   // The reader: "Ich" in person filters (lib/me-filter.ts).
   me?: string;
 }) {
@@ -124,6 +133,8 @@ export function DatabaseToolbarChips({
         active={filter.active}
         panelLabel={t("Filter", "Filters")}
         panelClassName="chip-popover-filter"
+        open={filterOpen}
+        onOpenChange={onFilterOpenChange}
       >
         {(close) => (
           <FilterChipBody
@@ -136,6 +147,7 @@ export function DatabaseToolbarChips({
             me={me}
             editable={editable}
             save={saveFilters}
+            start={filterStart}
             onAdvanced={() => {
               close();
               onAdvancedFilters();
@@ -221,6 +233,7 @@ export function FilterChipBody({
   onAdvanced,
   phone,
   me,
+  start,
 }: {
   view: View;
   fields: Field[];
@@ -235,11 +248,15 @@ export function FilterChipBody({
   // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
   phone?: { onDone: () => void };
   me?: string;
+  // Opens with a new condition on this property (#1793).
+  start?: string;
 }) {
   const t = useT();
   const remote = JSON.stringify(effectiveFilterGroup(view));
-  const [draft, setDraft] = useState<FilterGroup>(() => JSON.parse(remote));
-  const dirty = useRef(false),
+  const [draft, setDraft] = useState<FilterGroup>(() => withStartCondition(JSON.parse(remote), fields, start));
+  // The new condition is a change of ours, saved once it is edited.
+  const dirty = useRef(!!start),
+    edited = useRef(false),
     latest = useRef(draft),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     saveRef = useRef(save);
@@ -255,7 +272,7 @@ export function FilterChipBody({
   const flush = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    if (!dirty.current) return;
+    if (!dirty.current || !edited.current) return;
     const next = latest.current;
     if (!filterGroupSchema.safeParse(next).success) return;
     dirty.current = false;
@@ -263,8 +280,9 @@ export function FilterChipBody({
   };
   // Closing the panel saves what is still pending, without the conditions
   // that never got a value.
-  const opened = useRef(draft),
-    mayChange = useRef(editable);
+  const opened = useRef<FilterGroup>(null);
+  opened.current ??= JSON.parse(remote) as FilterGroup;
+  const mayChange = useRef(editable);
   mayChange.current = editable;
   const closed = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -272,7 +290,7 @@ export function FilterChipBody({
     return () => {
       // A tick later: React's strict mode unmounts and mounts once at first.
       closed.current = setTimeout(() => {
-        const kept = withoutUnfinished(latest.current, opened.current);
+        const kept = withoutUnfinished(latest.current, opened.current ?? undefined);
         if (mayChange.current && JSON.stringify(kept) !== JSON.stringify(latest.current)) {
           latest.current = kept;
           dirty.current = true;
@@ -283,7 +301,7 @@ export function FilterChipBody({
   }, []);
   const change = (next: FilterGroup) => {
     latest.current = next;
-    dirty.current = true;
+    dirty.current = edited.current = true;
     setDraft(next);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 400);
@@ -421,7 +439,7 @@ export function FilterChipBody({
             </div>
           );
         return (
-          <div key={index} role="group" aria-label={label} className="chip-condition">
+          <div key={index} role="group" aria-label={label} className="chip-condition" data-focus-value={start && index === conditions.length - 1 ? "" : undefined}>
             <FilterConditionFields
               compact
               node={node}

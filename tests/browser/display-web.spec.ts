@@ -461,6 +461,8 @@ test("a call sent to the room: it joins by itself, silent until a press here, an
   server.state = state(inRoom);
   server.events.push({ event: "state" });
   await appears(page, "The call on this display has ended.");
+  // The call's scene fades out on the page's clock.
+  await pass(page, 1000);
   await expect(button(page, "End it here")).toHaveCount(0);
   expect(bodies("call/leave")).toHaveLength(1);
 });

@@ -31,11 +31,12 @@ Ein Rechtsklick auf die Überschrift einer Spalte in der Tabelle (auf Touchscree
 
 - **Eigenschaft bearbeiten** – wie ein Klick auf die Überschrift.
 - **Aufsteigend sortieren**, **Absteigend sortieren** – die Spalte wird die erste Sortierung der Ansicht, weitere bleiben dahinter.
+- **Filter hinzufügen** {since=0.17.0} – öffnet die Filter mit dieser Spalte.
 - **Spalte fixieren** / **Fixierung lösen** {since=0.15.0} – hält sie links fest ([Tabelle](/views#tabelle)).
 - **Spalte ausblenden** – wie unter **Ansicht konfigurieren**; die Titelspalte bleibt immer.
-- **Breite an Inhalt anpassen** – so breit wie die Überschrift und die gerade angezeigten Zellen (zwischen 80 und 800 px). Ein Doppelklick auf den Rand der Spalte tut dasselbe. **Alle Spalten anpassen** macht es für alle sichtbaren Spalten.
+- **Breite an Inhalt anpassen** – so breit wie Überschrift und angezeigte Zellen (80 bis 800 px), auch per Doppelklick auf den Spaltenrand. **Alle Spalten anpassen** gilt für alle sichtbaren.
 
-Was du nicht ändern darfst, fehlt: Sortieren, Ausblenden und Breiten nur, wer die Ansicht ändern darf; **Eigenschaft bearbeiten** nicht in verknüpften Datenbanken, deren Eigenschaften in der Quelldatenbank bearbeitet werden.
+**Eigenschaft bearbeiten** fehlt in verknüpften Datenbanken (das geht in der Quelldatenbank), alles andere, wenn du die Ansicht nicht ändern darfst.
 
 ### Optionen umbenennen und zusammenführen
 

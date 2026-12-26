@@ -31,11 +31,12 @@ Right-click the header of a column in a table (on touch screens hold it briefly 
 
 - **Edit property** – like a click on the header.
 - **Sort ascending**, **Sort descending** – the column becomes the view's first sort, other sorts stay after it.
+- **Add filter** {since=0.17.0} – opens the filters with this column chosen.
 - **Freeze column** / **Unfreeze column** {since=0.15.0} – keeps it at the left ([Table](/views#table)).
 - **Hide column** – as under **Configure view**; the title column always stays.
-- **Fit width to content** – as wide as the header and the cells shown right now (between 80 and 800 px). So does double-clicking its edge. **Fit all columns** fits every visible one.
+- **Fit width to content** – as wide as the header and the cells shown (80 to 800 px), also by double-clicking its edge. **Fit all columns** fits every visible one.
 
-What you may not change is left out: sorting, hiding and widths only for whoever may change the view; **Edit property** not in linked databases, whose properties are edited in the source database.
+**Edit property** is missing in linked databases (edit it in the source database), everything else when you may not change the view.
 
 ### Rename and merge options
 
