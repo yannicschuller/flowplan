@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Speicher: Kopierte Einträge, gespeicherte Vorlagen und Kontaktfotos zählen überall zum Speicher von Person und Arbeitsbereich. Importe zählen jede Datei nur noch einmal und werden nicht mehr zu früh abgelehnt",
+  "en": "Storage: copied records, saved templates and contact photos count towards the storage of the person and the workspace everywhere. Imports count each file only once and are no longer refused too early",
+  "fr": "Stockage : les entrées copiées, les modèles enregistrés et les photos de contacts comptent partout dans le stockage de la personne et de l’espace de travail. Les imports ne comptent chaque fichier qu’une fois et ne sont plus refusés trop tôt",
+  "zh": "存储：复制的条目、已保存的模板和联系人照片现在都会计入个人和工作区的存储空间。导入时每个文件只计算一次，不再过早被拒绝",
+  "issues": []
+}
