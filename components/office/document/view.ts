@@ -6,8 +6,14 @@ import { Map as YMap, type Doc } from "yjs";
 import type { SuperDoc } from "superdoc";
 import type { SuperDocUI } from "superdoc/ui";
 import { keepEndnotes, repairDocument, type DocJson } from "@/lib/office-doc-repair";
+import { inOrder } from "@/lib/office-doc-page";
 import type { OfficeAwareness } from "./awareness";
 import { lazyCommands } from "./commands";
+import type { TocApi } from "./contents";
+import type { NotesApi } from "./notes";
+import type { PageApi } from "./page";
+import { followUndo, textFirst } from "./shared";
+import type { XmlNode } from "@/lib/office-doc-footer";
 
 export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export type SearchState = { matches: unknown[]; activeMatchIndex: number };
@@ -15,7 +21,8 @@ type LinkedStyle = { id: string; type: string; definition?: { attrs?: { name?: s
 type CommentRow = { commentId?: string; importedId?: string; parentCommentId?: string; trackedChange?: boolean; resolvedTime?: unknown; [field: string]: unknown };
 // What is used of the editor behind it (its types are looser than this).
 type Step = { toJSON: () => unknown; constructor: { fromJSON: (schema: unknown, json: unknown) => unknown } };
-type Transaction = { docChanged: boolean; steps: Step[]; step: (step: unknown) => Transaction; setMeta: (key: string, value: unknown) => Transaction };
+type Transaction = { docChanged: boolean; steps: Step[]; step: (step: unknown) => Transaction; setSelection: (selection: unknown) => Transaction; setMeta: (key: string, value: unknown) => Transaction };
+type PageStyles = { pageSize?: Record<string, number>; pageMargins?: Record<string, number> };
 type DocNode = { textContent: string; check: () => void };
 export type DocCore = {
   commands: {
@@ -33,11 +40,14 @@ export type DocCore = {
     setLinkedStyle: (style: LinkedStyle) => boolean;
     setTextSelection: (at: { from: number; to: number }) => boolean;
   } & Record<string, (...args: never[]) => unknown>;
-  converter?: { getSchema: (editor: unknown) => DocJson | null; exportToDocx: (json: DocJson, ...rest: unknown[]) => unknown; linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> } };
+  converter?: { getSchema: (editor: unknown) => DocJson | null; exportToDocx: (json: DocJson, ...rest: unknown[]) => unknown; linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> }; convertedXml?: Record<string, XmlNode>; pageStyles?: PageStyles; bodySectPr?: unknown };
   state: { tr: Transaction; doc: DocNode; plugins: { key: string; spec: { filterTransaction?: (...args: unknown[]) => boolean } }[]; selection: { from: number; to: number; empty: boolean } };
   schema: Parameters<typeof repairDocument>[1] & { nodeFromJSON: (json: DocJson) => DocNode };
   view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void; state: DocCore["state"] };
-  doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } };
+  doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } } & PageApi & TocApi & NotesApi;
+  storage?: { tableOfContents?: { pageMap?: Map<string, number> | null; pageMapDoc?: unknown } };
+  presentationEditor?: { scrollToPositionAsync: (pos: number, options: { block?: "start" | "center"; behavior?: "auto" | "smooth" }) => Promise<boolean>; getActiveStoryLocator?: () => { storyType: string; noteId?: string } | null; exitActiveStorySurface?: () => void };
+  exportDocx: (options: { exportXmlOnly: boolean }) => Promise<unknown>;
   on: (event: string, listener: (payload: never) => void) => void;
   emit: (event: string, payload: object) => void;
   off: (event: string, listener: (payload: never) => void) => void;
@@ -47,6 +57,11 @@ export type DocView = {
   ui: SuperDocUI;
   core: () => DocCore;
   element: HTMLElement;
+  // What is being written in a footnote, for the others and the file: the
+  // library itself waits until the note is left.
+  keepNote: () => void;
+  // The document everybody shares; null: only looking.
+  shared: Doc | null;
   // A comment is resolved (or open again), or gone together with its answers.
   settleComment: (id: string, resolved: boolean) => void;
   removeComment: (id: string) => void;
@@ -74,6 +89,7 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
   const [{ SuperDoc }, { createSuperDocUI }] = await Promise.all([import("superdoc"), import("superdoc/ui")]);
   const element = host.appendChild(document.createElement("div"));
   element.className = "office-doc-view";
+  if (room) textFirst(room.doc);
   const gate = provider(room?.awareness);
   let read = null as ReturnType<typeof careful> | null;
   const superdoc = await new Promise<SuperDoc>((done, failed) => {
@@ -129,10 +145,21 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
   }
   const ui = createSuperDocUI({ superdoc: superdoc as never });
   core().view.dom.setAttribute("aria-label", label);
+  // The caret begins at the top; at the end, as the library has it, the first
+  // change somebody else makes would scroll there.
+  const { state, view } = core();
+  const { atStart } = state.selection.constructor as unknown as { atStart: (doc: unknown) => unknown };
+  view.dispatch(state.tr.setSelection(atStart(state.doc)).setMeta("addToHistory", false));
+  if (room) followUndo(room.doc, core());
   const converter = core().converter;
+  let onlyNotes = false;
   if (converter) {
     const write = converter.exportToDocx.bind(converter);
-    converter.exportToDocx = (json, ...rest) => write(keepEndnotes(json), ...rest);
+    converter.exportToDocx = (json, ...rest) => {
+      if (onlyNotes) return "";
+      paperAsShown(core());
+      return write(sectionsInOrder(keepEndnotes(json)), ...rest);
+    };
   }
   const unfollow = room && followComments(room.doc, core);
   // The library tells the others (and its own export) of new comments only.
@@ -157,6 +184,15 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
     ui,
     core,
     element,
+    shared: room?.doc ?? null,
+    keepNote() {
+      // An empty note would go, and its mark in the text with it.
+      if (!inNote(core()) || !document.activeElement?.textContent?.trim()) return;
+      // Its first step, before anything is made of the text.
+      onlyNotes = true;
+      void core().exportDocx({ exportXmlOnly: true });
+      onlyNotes = false;
+    },
     settleComment(id, resolved) {
       if (resolved) ui.comments.resolve(id);
       else ui.comments.reopen(id);
@@ -225,6 +261,23 @@ function careful(editor: DocCore) {
       if (expected && now.state.doc.textContent.length < expected.textContent.length) throw new Error("The document was not read completely.");
     },
   };
+}
+
+function sectionsInOrder(json: DocJson): DocJson {
+  const { bodySectPr, paragraphProperties } = (json.attrs ?? {}) as { bodySectPr?: unknown; paragraphProperties?: { sectPr?: unknown } };
+  const attrs = bodySectPr ? { ...json.attrs, bodySectPr: inOrder(bodySectPr) } : paragraphProperties?.sectPr ? { ...json.attrs, paragraphProperties: { ...paragraphProperties, sectPr: inOrder(paragraphProperties.sectPr) } } : json.attrs;
+  return { ...json, ...(attrs ? { attrs } : {}), ...(json.content ? { content: json.content.map(sectionsInOrder) } : {}) };
+}
+// Paper and margins somebody else has set are shown, but written with those
+// the file had when it was opened here.
+function paperAsShown({ converter, doc }: DocCore) {
+  const last = doc.sections.list().items.at(-1);
+  if (!converter?.pageStyles || !last) return;
+  const known = (values: object = {}) => Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === "number")) as Record<string, number>;
+  converter.bodySectPr = inOrder(converter.bodySectPr);
+  const { width, height } = known(last.pageSetup);
+  Object.assign((converter.pageStyles.pageSize ??= {}), known({ width, height }));
+  Object.assign((converter.pageStyles.pageMargins ??= {}), { ...known(last.margins), ...known(last.headerFooterMargins) });
 }
 
 // Comments go to the others through the shared document, but the list the
@@ -296,6 +349,8 @@ export function replay(view: DocView, steps: Recorded) {
 // Whether something happens in the text: the library shows the pages in the
 // view, but what is typed goes to a hidden editor at the end of the body.
 export const inText = (target: EventTarget | null) => target instanceof Element && !!target.closest('.office-doc-view, [class*="presentation-editor__hidden"]');
+
+export const inNote = (core: DocCore) => /note$/.test(core.presentationEditor?.getActiveStoryLocator?.()?.storyType ?? "");
 
 // What Flowplan lists as comments: the library also keeps one for every
 // tracked change.
