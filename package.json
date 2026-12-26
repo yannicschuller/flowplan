@@ -157,6 +157,7 @@
   },
   "type": "module",
   "overrides": {
+    "image-size": "^2.0.4",
     "superdoc": {
       "pdfjs-dist": "$pdfjs-dist"
     }
