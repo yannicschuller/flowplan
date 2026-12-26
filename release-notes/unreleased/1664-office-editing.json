@@ -1,9 +1,9 @@
 {
   "section": "features",
-  "de": "Office-Dateien bearbeiten: Mit einem eigenen Office-Server (Collabora Online oder OnlyOffice) Word-, Excel-, PowerPoint- und OpenDocument-Dateien direkt in Flowplan bearbeiten, auch zu mehreren, und in Ordnern neue anlegen. Einzurichten unter Administration → Erweiterungen & Domains",
-  "en": "Edit office files: with an office server of your own (Collabora Online or OnlyOffice), edit Word, Excel, PowerPoint and OpenDocument files right in Flowplan, several people at once too, and create new ones in folders. Set it up under Administration → Extensions & domains",
-  "fr": "Modifier des fichiers Office : avec votre propre serveur Office (Collabora Online ou OnlyOffice), modifiez des fichiers Word, Excel, PowerPoint et OpenDocument dans Flowplan, même à plusieurs, et créez-en dans les dossiers. À configurer sous Administration → Extensions et domaines",
-  "zh": "编辑 Office 文件：借助自己的 Office 服务器（Collabora Online 或 OnlyOffice），可直接在 Flowplan 中编辑 Word、Excel、PowerPoint 和 OpenDocument 文件，也可多人同时编辑，并在文件夹中新建文件。在“管理 → 扩展与域名”中设置",
+  "de": "Office-Dateien bearbeiten (Beta): Word-, Excel- und PowerPoint-Dateien direkt in Flowplan bearbeiten, auch zu mehreren, und unter „Neue Seite“ oder in Ordnern neue anlegen. Statt der eigenen Editoren geht auch ein Office-Server (Collabora Online oder OnlyOffice)",
+  "en": "Edit office files (beta): edit Word, Excel and PowerPoint files right in Flowplan, several people at once too, and create new ones under “New page” or in folders. An office server of your own (Collabora Online or OnlyOffice) can take the place of the built-in editors",
+  "fr": "Modifier des fichiers Office (bêta) : modifiez des fichiers Word, Excel et PowerPoint directement dans Flowplan, même à plusieurs, et créez-en sous « Nouvelle page » ou dans les dossiers. Un serveur Office (Collabora Online ou OnlyOffice) peut remplacer les éditeurs intégrés",
+  "zh": "编辑 Office 文件（测试版）：直接在 Flowplan 中编辑 Word、Excel 和 PowerPoint 文件，也可多人同时编辑，并在“新页面”或文件夹中新建文件。如果有自己的 Office 服务器（Collabora Online 或 OnlyOffice），也可改用它，并支持 OpenDocument",
   "issues": [
     1664
   ]

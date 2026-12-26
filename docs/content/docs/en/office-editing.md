@@ -4,43 +4,75 @@ keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp
 
 # Editing office files
 
-You edit Word, Excel, PowerPoint and OpenDocument files right in Flowplan, several people at once too. For this the administrators run an office server of their own: Collabora Online, OnlyOffice or its fork Euro-Office.
+You edit Word, Excel and PowerPoint files right in Flowplan, several people at once too. Flowplan has editors of its own for text documents, spreadsheets and presentations. The files stay ordinary `.docx`, `.xlsx` and `.pptx` files that other programs open as well.
 
-Without an office server nothing changes: the files open in the [preview](/file-previews) as before or can be downloaded.
+If the administrators run an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that opens the files instead. Then OpenDocument and older formats work too.
 
 ## Editing a file {since=0.17.0}
 
-**Edit** opens the file in a new tab. You find it
+**Edit** opens the file: Flowplan's editor appears next to the sidebar, an office server in a new tab. You find it
 
 - in [folders](/folders) in the file's menu (**⋯**, right-click or long press),
 - at the top of the preview,
 - below a file's card in a document,
 - next to a file in a files property.
 
-Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing. When you are done, close the tab.
-
-The office server decides which files can be edited and which only be viewed. Flowplan offers only what it can do.
+Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing.
 
 ### New files
 
-In a folder, **New office file** creates an empty text document, spreadsheet or presentation and opens it. If the browser doesn't allow the new tab, **Edit** in the message opens the file.
+- **In a folder**, **New office file** creates an empty text document, spreadsheet or presentation and opens it.
+- **New page → Office** asks for a name and a space. The file goes into the folder **Office** of that space, which is created if it isn't there yet.
 
 ### Saving and versions
 
-The editor saves by itself. Everything that happens in one session becomes **one** [version](/media-library#versions-of-a-file) of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it. The version's number counts every save, so it can skip some.
+The editor saves by itself. Everything that happens in one session becomes **one** [version](/media-library#versions-of-a-file) of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it. The file as it was before stays under **Versions …**. The version's number counts every save, so it can skip some.
 
-If someone uploads a new version meanwhile, it isn't lost: Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under **Versions …**. If your instance keeps no earlier versions at all, it is gone in this case.
+Files, their versions and changes not yet written to the file count towards the [storage](/media-library) of the account and the workspace.
+
+If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version and offers yours as a download. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under **Versions …**. If your instance keeps no earlier versions at all, it is gone in this case.
+
+## Flowplan's own editors (beta) {since=0.17.0}
+
+The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.
+
+At the top you see whether everything is saved and who else is in the file. **Download a copy** gives you the file as it is right now.
+
+### Spreadsheets
+
+Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. **Functions** suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language.
+
+- Charts, pivot tables, comments, dropdown lists, pictures and table filters aren't shown here. They stay in the file.
+- In very large spreadsheets (more than 100,000 cells), undoing a deleted row takes a few seconds.
+
+### Presentations
+
+Slides with layouts, text, shapes, pictures, tables and speaker notes. **Present** shows the slides on the full screen.
+
+- You see charts but can't change them here. The same goes for text in groups and in SmartArt.
+- Animations and transitions don't play here. They stay in the file.
+- If two people change the same table at the same time, the last change counts.
+
+### Limits
+
+- Only `.docx`, `.xlsx` and `.pptx`. OpenDocument, older formats and files with macros still open in the [preview](/file-previews).
+- At most **40 MB** per file.
+- If the connection drops for a moment, you keep writing; the changes go out as soon as it is back. To open a file you need a connection.
+- While the file is open in another program, for example through the [network drive](/network-drive), you can only view it here.
+
+### Switching them off
+
+The administrators switch the editors off under **Settings → Instance → Extensions & domains → Editing office files → Flowplan's own editors (beta)**. Then there is only the preview. With an office server, that always opens the files.
 
 ## What doesn't work {since=0.17.0}
 
-- **Encrypted spaces**: the server can't read the files, so the office server can't either.
+- **Encrypted spaces**: the server can't read the files.
 - **Protected pages and journals with a PIN**: their files don't open in the editor.
 - **Share links and published pages**: visitors without an account only see the preview.
 - **Files from the chat**: put them in a folder first.
 - **Renaming and "Save as"** in the editor: do both in Flowplan.
-- **Offline**: the editor needs a connection.
 
-When you sign out of Flowplan, editing ends as well. So close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload.
+Only with an office server: it decides which files can be edited and which only be viewed, and it always needs a connection. When you sign out of Flowplan, editing ends as well, so close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload.
 
 ## Setting up an office server {since=0.17.0}
 

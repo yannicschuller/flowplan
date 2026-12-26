@@ -36,7 +36,7 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 - **Liste oder Kacheln**: Der Umschalter rechts oben wechselt die Darstellung. Das Gerät merkt sie sich, ebenso die Sortierung nach Name, Datum, Größe, Art oder Person.
 - **Filtern**: nach einem Teil des Namens, nach der Art und – wenn mehrere Leute hochgeladen haben – nach der Person.
 - **Öffnen**: Ein Klick zeigt Bilder, PDFs, Tabellen, Office-Dateien und 3D-Modelle in der gewohnten [Vorschau](/file-previews).
-- **Bearbeiten**: Mit einem Office-Server lassen sich [Office-Dateien direkt hier bearbeiten](/office-editing) und neue anlegen.
+- **Bearbeiten**: [Office-Dateien](/office-editing) bearbeitest du direkt hier und legst neue an.
 
 Die [Suche](/search-and-notifications) findet die Dateien nach Namen, und [Medien](/media-library) nennt zu jeder Datei ihren Ordner.
 

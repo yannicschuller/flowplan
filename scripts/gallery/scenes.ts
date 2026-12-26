@@ -4,14 +4,48 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
-import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
-import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
+import {
+  GALLERY_MAIL,
+  galleryMailOnce,
+  galleryMailServer,
+  galleryMailVault,
+  galleryTeamInbox,
+  openGalleryMail,
+  routeGallerySharedMailbox,
+  stubPlatformAuthenticator,
+} from "./mail-seed";
+import {
+  AT as DISPLAY_AT,
+  NOTES as DISPLAY_NOTES,
+  PRESENT as DISPLAY_PRESENT,
+  type DisplayServer,
+  CALL_FEATURES,
+  booking as displayBooking,
+  callBooking,
+  joined,
+  joinedSent,
+  room as displayRoom,
+  routeDisplay,
+  routeLive,
+  routeSend,
+  sendList,
+  sent as displaySent,
+  share as displayShare,
+  state as displayState,
+} from "./display-seed";
 import { CALM_START_HIDDEN } from "../../lib/feature-modules";
 import { diagramPng } from "../../tests/helpers/png";
 import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../lib/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../lib/mail-card";
-import { ATELIER_THEME, CLEAR_THEME, LAGOON_THEME, switchesOf, themeBackground, type ThemeFile } from "../../lib/ui-theme";
+import {
+  ATELIER_THEME,
+  CLEAR_THEME,
+  LAGOON_THEME,
+  switchesOf,
+  themeBackground,
+  type ThemeFile,
+} from "../../lib/ui-theme";
 
 // The administration's data (GET /api/admin?view=…): it loads in parts, so a
 // stand-in only touches an answer that has its part.
@@ -49,7 +83,11 @@ async function fakeBiometricApp(page: Page, slots: string[]) {
   });`);
 }
 // A journal with a PIN, locked, the lock screen's data changed by `edit`.
-async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Record<string, unknown>) => void = () => {}) {
+async function lockedJournal(
+  page: Page,
+  ctx: SceneContext,
+  edit: (locked: Record<string, unknown>) => void = () => {},
+) {
   const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
   await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
   await ctx.command({ action: "journal.relock", pageId: journal });
@@ -65,7 +103,11 @@ async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Recor
   await ctx.open(`#page=${journal}`);
 }
 // A journal with a PIN, locked, its lock screen's app unlock as given.
-async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
+async function lockedJournalWithApp(
+  page: Page,
+  ctx: SceneContext,
+  appUnlock: { allowed: boolean; key: boolean; ready: boolean },
+) {
   const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
   await ctx.command({ action: "journal.lock", pageId: journal, pin: "246810" });
   await ctx.command({ action: "journal.relock", pageId: journal });
@@ -84,15 +126,23 @@ async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { 
 
 // ------------------------------------------------------------------ helpers
 
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
-const waitDialog = (page: Page, name: string | RegExp) => dialog(page, name).first().waitFor();
+const dialog = (page: Page, name: string | RegExp) =>
+  page.getByRole("dialog", { name, exact: typeof name === "string" });
+const waitDialog = (page: Page, name: string | RegExp) =>
+  dialog(page, name).first().waitFor();
 const menu = (page: Page) => page.getByRole("menu").last();
-const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
-const editor = (page: Page) => page.getByLabel("Document content", { exact: true });
+const button = (scope: Page | Locator, name: string | RegExp) =>
+  scope.getByRole("button", { name, exact: typeof name === "string" });
+const editor = (page: Page) =>
+  page.getByLabel("Document content", { exact: true });
 // Until no part of the page is still loading – no "Opening document …" or
 // "Opening whiteboard …" (the skeleton) left on screen.
 async function loaded(page: Page) {
-  await page.waitForFunction(() => !document.querySelector(".page-skeleton"), undefined, { timeout: 20_000 });
+  await page.waitForFunction(
+    () => !document.querySelector(".page-skeleton"),
+    undefined,
+    { timeout: 20_000 },
+  );
 }
 // A document's editor, ready.
 async function documentReady(page: Page) {
@@ -103,13 +153,32 @@ async function documentReady(page: Page) {
 // The shares of "Partner handbook" (Settings → Freigaben, #1232), made once.
 async function sharingExample(ctx: SceneContext) {
   const title = "Partner handbook";
-  const listed = (await (await ctx.api.get("/api/sharing")).json()) as { rows?: { title: string }[] };
+  const listed = (await (await ctx.api.get("/api/sharing")).json()) as {
+    rows?: { title: string }[];
+  };
   if (listed.rows?.some((r) => r.title === title)) return;
   const pageId = await ctx.fixture({ title });
   const day = 86_400_000;
-  await ctx.command({ action: "share.create", pageId, name: "Agency", role: "editor", password: "gallery-example-password" });
-  await ctx.command({ action: "share.create", pageId, name: "Review until spring", role: "viewer", expiresAt: Math.max(Date.UTC(2027, 3, 30), Date.now() + 30 * day) });
-  await ctx.command({ action: "page.share", pageId, email: "partner@example.test", role: "viewer" });
+  await ctx.command({
+    action: "share.create",
+    pageId,
+    name: "Agency",
+    role: "editor",
+    password: "gallery-example-password",
+  });
+  await ctx.command({
+    action: "share.create",
+    pageId,
+    name: "Review until spring",
+    role: "viewer",
+    expiresAt: Math.max(Date.UTC(2027, 3, 30), Date.now() + 30 * day),
+  });
+  await ctx.command({
+    action: "page.share",
+    pageId,
+    email: "partner@example.test",
+    role: "viewer",
+  });
 }
 
 // A helpdesk with SLA tracking (#1264): working hours around the clock (the
@@ -125,7 +194,10 @@ function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
   const zip = new ZipFile();
   for (const file of readdirSync(dir)) {
     let bytes = readFileSync(join(dir, file));
-    if (file === "flowplan-plugin.json") bytes = Buffer.from(JSON.stringify({ ...JSON.parse(bytes.toString("utf8")), name }));
+    if (file === "flowplan-plugin.json")
+      bytes = Buffer.from(
+        JSON.stringify({ ...JSON.parse(bytes.toString("utf8")), name }),
+      );
     zip.addBuffer(bytes, file);
   }
   zip.end();
@@ -137,14 +209,31 @@ function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
   });
 }
 type FlowletInfo = { id: string; kind?: string; name: string; hash: string };
-async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "examples/flowlet-tasks"): Promise<FlowletInfo> {
+async function exampleFlowlet(
+  ctx: SceneContext,
+  name = "Task list",
+  folder = "examples/flowlet-tasks",
+): Promise<FlowletInfo> {
   const find = async () =>
-    ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
+    (
+      (
+        await (
+          await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)
+        ).json()
+      ).plugins as FlowletInfo[]
+    ).find((p) => p.kind === "bundle" && p.name === name);
   let flowlet = await find();
   if (!flowlet) {
     await ctx.api.post("/api/flowlets", {
       headers: { origin: ctx.origin },
-      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name, folder) } },
+      multipart: {
+        workspaceId: ctx.ids.workspaceId,
+        file: {
+          name: "flowlet-tasks.zip",
+          mimeType: "application/zip",
+          buffer: await exampleFlowletZip(name, folder),
+        },
+      },
     });
     flowlet = await find();
   }
@@ -173,39 +262,91 @@ async function flowletTasks(ctx: SceneContext) {
     ["Update the screenshots", true, "2026-03-10"],
     ["Tell the beta testers", false, ""],
   ] as const)
-    await ctx.command({ action: "row.create", pageId: db, cells: { title, done, ...(due ? { due } : {}) } });
-  return { tasks: { database: db, properties: { title: "title", done: "done", due: "due" } } };
+    await ctx.command({
+      action: "row.create",
+      pageId: db,
+      cells: { title, done, ...(due ? { due } : {}) },
+    });
+  return {
+    tasks: {
+      database: db,
+      properties: { title: "title", done: "done", due: "due" },
+    },
+  };
 }
 // A page with the example's block, bound to a task database of its own.
-async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolean) {
+async function flowletPage(
+  ctx: SceneContext,
+  flowlet: FlowletInfo,
+  bind: boolean,
+) {
   const bindings = bind ? JSON.stringify(await flowletTasks(ctx)) : "";
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const html = `<h2>Launch week</h2><p>What is still open before Friday:</p><div data-plugin="${flowlet.id}" data-plugin-type="tasks" data-plugin-label="Task list" data-plugin-data="null"${bindings ? ` data-plugin-bindings="${attr(bindings)}"` : ""} class="plugin-block">Task list</div><p>Questions go to the launch channel.</p>`;
   const page = await ctx.fixture({ title: "Launch week", html });
-  if (bind) await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: page });
+  if (bind)
+    await ctx.command({
+      action: "flowlet.approve",
+      pluginId: flowlet.id,
+      hash: flowlet.hash,
+      pageId: page,
+    });
   return page;
 }
 // The Flowlet editor (components/flowlet-editor.tsx) on a draft of the
 // seeded account, with the AI's area as if AI were on – nothing is asked.
-async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list") {
-  const { flowlets } = await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json();
-  let pluginId = (flowlets.drafts as { pluginId: string; name: string }[]).find((d) => d.name === name)?.pluginId;
+async function flowletEditor(
+  page: Page,
+  ctx: SceneContext,
+  name = "Reading list",
+) {
+  const { flowlets } = await (
+    await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)
+  ).json();
+  let pluginId = (flowlets.drafts as { pluginId: string; name: string }[]).find(
+    (d) => d.name === name,
+  )?.pluginId;
   if (!pluginId) {
-    const made = await ctx.api.post("/api/flowlets/drafts/new", { headers: { origin: ctx.origin }, data: { workspaceId: ctx.ids.workspaceId, name } });
+    const made = await ctx.api.post("/api/flowlets/drafts/new", {
+      headers: { origin: ctx.origin },
+      data: { workspaceId: ctx.ids.workspaceId, name },
+    });
     pluginId = ((await made.json()) as { pluginId: string }).pluginId;
   }
-  await withBootstrap(page, ctx, await ctx.fixture({ title: "Reading list", html: "<p>What we read next.</p>" }), {
-    ai: {
-      enabled: true,
-      features: { flowlets: { ok: true } },
-      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
-      userProviders: false,
-      scope: "all",
-      excludedPages: [],
-      device: null,
+  await withBootstrap(
+    page,
+    ctx,
+    await ctx.fixture({
+      title: "Reading list",
+      html: "<p>What we read next.</p>",
+    }),
+    {
+      ai: {
+        enabled: true,
+        features: { flowlets: { ok: true } },
+        provider: {
+          kind: "ollama",
+          model: "local-model",
+          host: "localhost",
+          source: "instance",
+          local: true,
+        },
+        userProviders: false,
+        scope: "all",
+        excludedPages: [],
+        device: null,
+      },
     },
-  });
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:flowlet-editor", { detail: { pluginId: id } })), pluginId);
+  );
+  await page.evaluate(
+    (id) =>
+      window.dispatchEvent(
+        new CustomEvent("flowplan:flowlet-editor", {
+          detail: { pluginId: id },
+        }),
+      ),
+    pluginId,
+  );
   const editor = page.locator(".flowlet-editor");
   await editor.locator(".flowlet-code").waitFor();
   return editor;
@@ -214,20 +355,40 @@ async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list
 // AI were on.
 async function aiPicture(page: Page, ctx: SceneContext) {
   const { diagramPng } = await import("../../tests/helpers/png");
-  const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
-  if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
-  const { url } = await upload.json();
-  await withBootstrap(page, ctx, await ctx.fixture({ title: "Workshop", html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>` }), {
-    ai: {
-      enabled: true,
-      features: { images: { ok: true } },
-      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
-      userProviders: false,
-      scope: "all",
-      excludedPages: [],
-      device: null,
+  const upload = await ctx.api.post("/api/upload", {
+    headers: { origin: ctx.origin },
+    multipart: {
+      pageId: ctx.ids.documentId,
+      file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() },
     },
   });
+  if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
+  const { url } = await upload.json();
+  await withBootstrap(
+    page,
+    ctx,
+    await ctx.fixture({
+      title: "Workshop",
+      html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>`,
+    }),
+    {
+      ai: {
+        enabled: true,
+        features: { images: { ok: true } },
+        provider: {
+          kind: "ollama",
+          model: "local-model",
+          host: "localhost",
+          source: "instance",
+          local: true,
+        },
+        userProviders: false,
+        scope: "all",
+        excludedPages: [],
+        device: null,
+      },
+    },
+  );
   const image = editor(page).locator("img").first();
   await image.waitFor();
   await image.click();
@@ -236,7 +397,9 @@ async function aiPicture(page: Page, ctx: SceneContext) {
   const asked = dialog(page, "Use AI on this picture");
   await asked.getByRole("img", { name: "Sketch" }).waitFor();
   await asked.getByText("Own instruction", { exact: true }).click();
-  await asked.getByLabel("What should the AI do with the picture?").fill("Recreate this sketch as a diagram");
+  await asked
+    .getByLabel("What should the AI do with the picture?")
+    .fill("Recreate this sketch as a diagram");
   return asked;
 }
 // Days of today's run: the same ones in every picture.
@@ -244,12 +407,25 @@ async function fixedFlowletDates(page: Page) {
   await page.route("**/api/flowlets/versions?*", async (route) => {
     const response = await route.fetch();
     const json = (await response.json()) as { versions?: object[] };
-    await route.fulfill({ response, json: { ...json, versions: json.versions?.map((v) => ({ ...v, createdAt: Date.UTC(2026, 2, 10, 12) })) } });
+    await route.fulfill({
+      response,
+      json: {
+        ...json,
+        versions: json.versions?.map((v) => ({
+          ...v,
+          createdAt: Date.UTC(2026, 2, 10, 12),
+        })),
+      },
+    });
   });
   await page.route("**/api/plugins?workspace=*", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    if (json.flowlets?.drafts) json.flowlets.drafts = json.flowlets.drafts.map((d: object) => ({ ...d, savedAt: Date.UTC(2026, 2, 11, 12) }));
+    if (json.flowlets?.drafts)
+      json.flowlets.drafts = json.flowlets.drafts.map((d: object) => ({
+        ...d,
+        savedAt: Date.UTC(2026, 2, 11, 12),
+      }));
     await route.fulfill({ response, json });
   });
 }
@@ -257,11 +433,24 @@ async function fixedFlowletDates(page: Page) {
 // items), so the groups show it without the column's name and the footer
 // says "3 Groups · 7 records". `view` adds to the view's settings
 // ({ tableStyle: "minimal" }). Returns the database and its views.
-async function packingList(ctx: SceneContext, view: Record<string, unknown> = {}) {
+async function packingList(
+  ctx: SceneContext,
+  view: Record<string, unknown> = {},
+) {
   const db = await ctx.fixture({ kind: "database", title: "Packing list" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const views = [
-    { id: "packing", name: "By category", type: "table", filters: [], sorts: [], default: true, groupBy: "category", calculations: { packed: "count_checked" }, ...view },
+    {
+      id: "packing",
+      name: "By category",
+      type: "table",
+      filters: [],
+      sorts: [],
+      default: true,
+      groupBy: "category",
+      calculations: { packed: "count_checked" },
+      ...view,
+    },
   ];
   await ctx.command({
     action: "database.update",
@@ -270,7 +459,13 @@ async function packingList(ctx: SceneContext, view: Record<string, unknown> = {}
     fields: [
       { id: "title", name: "Item", type: "text" },
       { id: "packed", name: "Packed", type: "checkbox" },
-      { id: "category", name: "Category", type: "select", options: ["Clothes", "Documents", "Gear"], optionColors: { Clothes: "blue", Documents: "yellow", Gear: "green" } },
+      {
+        id: "category",
+        name: "Category",
+        type: "select",
+        options: ["Clothes", "Documents", "Gear"],
+        optionColors: { Clothes: "blue", Documents: "yellow", Gear: "green" },
+      },
     ],
     views,
   });
@@ -283,19 +478,33 @@ async function packingList(ctx: SceneContext, view: Record<string, unknown> = {}
     ["Headlamp", false, "Gear"],
     ["Water bottle", true, "Gear"],
   ] as const)
-    await ctx.command({ action: "row.create", pageId: db, cells: { title, packed, category } });
+    await ctx.command({
+      action: "row.create",
+      pageId: db,
+      cells: { title, packed, category },
+    });
   return { db, views };
 }
 // A document with the packing list as a linked view; `extra` adds block
 // options (data-linked-border="none" for "No border"), `view` to the view.
-async function packingDocument(ctx: SceneContext, extra = "", view: Record<string, unknown> = {}) {
+async function packingDocument(
+  ctx: SceneContext,
+  extra = "",
+  view: Record<string, unknown> = {},
+) {
   const { db, views } = await packingList(ctx, view);
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const block = `<div data-linked-database="${crypto.randomUUID()}" data-linked-source="${db}" data-linked-version="1" data-linked-views="${attr(JSON.stringify(views))}"${extra}>Linked database</div>`;
-  return ctx.fixture({ title: "Weekend hike", html: `<p>Everything for Saturday, packed the evening before.</p>${block}<p>Leave at seven.</p>` });
+  return ctx.fixture({
+    title: "Weekend hike",
+    html: `<p>Everything for Saturday, packed the evening before.</p>${block}<p>Leave at seven.</p>`,
+  });
 }
 async function linkedReady(page: Page) {
-  await page.locator(".linked-database tbody tr").first().waitFor({ timeout: 20_000 });
+  await page
+    .locator(".linked-database tbody tr")
+    .first()
+    .waitFor({ timeout: 20_000 });
   await loaded(page);
 }
 async function slaExample(ctx: SceneContext) {
@@ -308,9 +517,28 @@ async function slaExample(ctx: SceneContext) {
     version: database.version,
     fields: [
       // A new database already has a "status" field: replaced by the helpdesk's.
-      ...database.fields.filter((f: { id: string }) => f.id !== "status" && f.id !== "prio"),
-      { id: "status", name: "Status", type: "select", options: ["New", "In progress", "Waiting for customer", "Done"], optionColors: { New: "gray", "In progress": "blue", "Waiting for customer": "yellow", Done: "green" } },
-      { id: "prio", name: "Priority", type: "select", options: ["Urgent", "Normal"], optionColors: { Urgent: "red", Normal: "gray" } },
+      ...database.fields.filter(
+        (f: { id: string }) => f.id !== "status" && f.id !== "prio",
+      ),
+      {
+        id: "status",
+        name: "Status",
+        type: "select",
+        options: ["New", "In progress", "Waiting for customer", "Done"],
+        optionColors: {
+          New: "gray",
+          "In progress": "blue",
+          "Waiting for customer": "yellow",
+          Done: "green",
+        },
+      },
+      {
+        id: "prio",
+        name: "Priority",
+        type: "select",
+        options: ["Urgent", "Normal"],
+        optionColors: { Urgent: "red", Normal: "gray" },
+      },
     ],
     views: database.views,
   });
@@ -320,7 +548,12 @@ async function slaExample(ctx: SceneContext) {
     settings: {
       sla: {
         enabled: true,
-        hours: { days: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "24:00", timeZone: "UTC" },
+        hours: {
+          days: [1, 2, 3, 4, 5, 6, 7],
+          from: "00:00",
+          to: "24:00",
+          timeZone: "UTC",
+        },
         holidays: [],
         status: "status",
         pause: ["Waiting for customer"],
@@ -336,22 +569,49 @@ async function slaExample(ctx: SceneContext) {
   // task list's priority, due date, assignee and tags hidden), and the
   // phone's cards show status, priority and the SLA.
   const configured = (await read()).database;
-  const slaId = configured.fields.find((f: { type: string }) => f.type === "sla").id;
+  const slaId = configured.fields.find(
+    (f: { type: string }) => f.type === "sla",
+  ).id;
   await ctx.command({
     action: "database.update",
     pageId: db,
     version: configured.version,
     fields: configured.fields,
     views: configured.views.map((v: { id: string }) =>
-      v.id === "table" ? { ...v, hiddenFields: ["priority", "date", "assignee", "tags"], phoneFields: ["status", "prio", slaId] } : v,
+      v.id === "table"
+        ? {
+            ...v,
+            hiddenFields: ["priority", "date", "assignee", "tags"],
+            phoneFields: ["status", "prio", slaId],
+          }
+        : v,
     ),
   });
   const rows: Record<string, string> = {};
-  for (const [title, prio] of [["Checkout page down", "Urgent"], ["Invoice address wrong", "Normal"], ["Export to Excel", "Normal"], ["Password reset mail", "Normal"]])
-    rows[title] = (await ctx.command({ action: "row.create", pageId: db, cells: { title, status: "New", prio } })).id;
+  for (const [title, prio] of [
+    ["Checkout page down", "Urgent"],
+    ["Invoice address wrong", "Normal"],
+    ["Export to Excel", "Normal"],
+    ["Password reset mail", "Normal"],
+  ])
+    rows[title] = (
+      await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: { title, status: "New", prio },
+      })
+    ).id;
   const update = async (title: string, cells: Record<string, unknown>) => {
-    const version = (await read()).rows.find((r: { id: string }) => r.id === rows[title]).version;
-    await ctx.command({ action: "row.update", pageId: db, rowId: rows[title], version, cells });
+    const version = (await read()).rows.find(
+      (r: { id: string }) => r.id === rows[title],
+    ).version;
+    await ctx.command({
+      action: "row.update",
+      pageId: db,
+      rowId: rows[title],
+      version,
+      cells,
+    });
   };
   await update("Export to Excel", { status: "Waiting for customer" });
   await update("Password reset mail", { status: "Done" });
@@ -360,17 +620,43 @@ async function slaExample(ctx: SceneContext) {
 // An order whose customer is chosen from a database with a status and a
 // country (#1694); one linked customer is not active.
 async function relationFilterExample(ctx: SceneContext) {
-  const table = { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true };
+  const table = {
+    id: "table",
+    name: "Table",
+    type: "table",
+    filters: [],
+    sorts: [],
+    default: true,
+  };
   const database = async (title: string, fields: unknown[]) => {
     const id = await ctx.fixture({ kind: "database", title });
-    const { database: db } = await (await ctx.api.get(`/api/pages/${id}`)).json();
-    await ctx.command({ action: "database.update", pageId: id, version: db.version, fields, views: [table] });
+    const { database: db } = await (
+      await ctx.api.get(`/api/pages/${id}`)
+    ).json();
+    await ctx.command({
+      action: "database.update",
+      pageId: id,
+      version: db.version,
+      fields,
+      views: [table],
+    });
     return id;
   };
   const customers = await database("Customers", [
     { id: "title", name: "Name", type: "text" },
-    { id: "status", name: "Status", type: "select", options: ["Active", "Former"], optionColors: { Active: "green" } },
-    { id: "country", name: "Country", type: "select", options: ["Germany", "France"] },
+    {
+      id: "status",
+      name: "Status",
+      type: "select",
+      options: ["Active", "Former"],
+      optionColors: { Active: "green" },
+    },
+    {
+      id: "country",
+      name: "Country",
+      type: "select",
+      options: ["Germany", "France"],
+    },
   ]);
   const ids: string[] = [];
   for (const [title, status, country] of [
@@ -379,12 +665,29 @@ async function relationFilterExample(ctx: SceneContext) {
     ["Acme", "Active", "Germany"],
     ["Contoso", "Active", "France"],
   ])
-    ids.push((await ctx.command({ action: "row.create", pageId: customers, cells: { title, status, country } })).id);
+    ids.push(
+      (
+        await ctx.command({
+          action: "row.create",
+          pageId: customers,
+          cells: { title, status, country },
+        })
+      ).id,
+    );
   const orders = await database("Orders", [
     { id: "title", name: "Order", type: "text" },
-    { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+    {
+      id: "customer",
+      name: "Customer",
+      type: "relation",
+      relationPage: customers,
+    },
   ]);
-  const { id: order } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign", customer: [ids[0], ids[1]] } });
+  const { id: order } = await ctx.command({
+    action: "row.create",
+    pageId: orders,
+    cells: { title: "Spring campaign", customer: [ids[0], ids[1]] },
+  });
   return { orders, order: order as string };
 }
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
@@ -400,19 +703,52 @@ async function formulaDateExample(ctx: SceneContext) {
     fields: [
       { id: "title", name: "Name", type: "text" },
       { id: "birthday", name: "Birthday", type: "date", noTime: true },
-      { id: "next", name: "Next birthday", type: "formula", formula: 'dateAdd(prop("Birthday"), 1, "year")', format: "date" },
+      {
+        id: "next",
+        name: "Next birthday",
+        type: "formula",
+        formula: 'dateAdd(prop("Birthday"), 1, "year")',
+        format: "date",
+      },
     ],
     views: [
-      { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true },
-      { id: "calendar", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "next", calendar: { mode: "month", timeZone: "UTC" } },
+      {
+        id: "table",
+        name: "Table",
+        type: "table",
+        filters: [],
+        sorts: [],
+        default: true,
+      },
+      {
+        id: "calendar",
+        name: "Calendar",
+        type: "calendar",
+        filters: [],
+        sorts: [],
+        dateField: "next",
+        calendar: { mode: "month", timeZone: "UTC" },
+      },
     ],
   });
-  for (const [title, birthday] of [["Ana", "2025-10-08"], ["Ben", "2025-10-21"], ["Chloé", "2025-10-27"]])
-    await ctx.command({ action: "row.create", pageId: db, cells: { title, birthday } });
+  for (const [title, birthday] of [
+    ["Ana", "2025-10-08"],
+    ["Ben", "2025-10-21"],
+    ["Chloé", "2025-10-27"],
+  ])
+    await ctx.command({
+      action: "row.create",
+      pageId: db,
+      cells: { title, birthday },
+    });
   return db;
 }
 // A flashcard deck of its own (Front/Back) with a study view.
-async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, unknown> = {}) {
+async function studyDeck(
+  ctx: SceneContext,
+  title: string,
+  settings: Record<string, unknown> = {},
+) {
   const db = await ctx.fixture({ kind: "database", title });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
@@ -423,21 +759,61 @@ async function studyDeck(ctx: SceneContext, title: string, settings: Record<stri
       { id: "title", name: "Front", type: "text" },
       { id: "back", name: "Back", type: "text" },
     ],
-    views: [{ id: "study", name: "Study", type: "study", filters: [], sorts: [], default: true }],
+    views: [
+      {
+        id: "study",
+        name: "Study",
+        type: "study",
+        filters: [],
+        sorts: [],
+        default: true,
+      },
+    ],
   });
-  await ctx.command({ action: "study.settings", pageId: db, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, ...settings } });
+  await ctx.command({
+    action: "study.settings",
+    pageId: db,
+    settings: {
+      version: 1,
+      front: { field: "title" },
+      back: { field: "back" },
+      ...settings,
+    },
+  });
   return db;
 }
 // The issue sync example (#1184): one connection to acme/web (no request
 // leaves the server until a sync runs) and one database mapped to it. A
 // repository feeds one database only, so every variant reuses the first.
 async function issueSyncExample(ctx: SceneContext): Promise<string> {
-  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string }[] }[] };
-  const overview = async () => (await (await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)).json()) as Overview;
-  const find = async () => (await overview()).connections?.find((c) => c.provider === "github" && c.repo === "acme/web");
+  type Overview = {
+    available: boolean;
+    connections?: {
+      id: string;
+      provider: string;
+      repo: string;
+      databases: { pageId: string }[];
+    }[];
+  };
+  const overview = async () =>
+    (await (
+      await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)
+    ).json()) as Overview;
+  const find = async () =>
+    (await overview()).connections?.find(
+      (c) => c.provider === "github" && c.repo === "acme/web",
+    );
   let connection = await find();
   if (!connection) {
-    await ctx.command({ action: "issueSync.connect", workspaceId: ctx.ids.workspaceId, provider: "github", repo: "acme/web", token: "gallery-example-token" }).catch(() => {});
+    await ctx
+      .command({
+        action: "issueSync.connect",
+        workspaceId: ctx.ids.workspaceId,
+        provider: "github",
+        repo: "acme/web",
+        token: "gallery-example-token",
+      })
+      .catch(() => {});
     connection = await find();
   }
   if (!connection) throw new Error("issue sync: no connection");
@@ -450,14 +826,30 @@ async function issueSyncExample(ctx: SceneContext): Promise<string> {
     version: database.version,
     fields: [
       { id: "title", name: "Title", type: "text" },
-      { id: "status", name: "Status", type: "select", options: ["Open", "In progress", "In review", "Done", "Closed"] },
+      {
+        id: "status",
+        name: "Status",
+        type: "select",
+        options: ["Open", "In progress", "In review", "Done", "Closed"],
+      },
       { id: "notes", name: "Notes", type: "text" },
     ],
     views: database.views,
   });
-  const config = { title: "title", body: "notes", status: { field: "status", map: [] }, comments: { pull: true, push: false } };
+  const config = {
+    title: "title",
+    body: "notes",
+    status: { field: "status", map: [] },
+    comments: { pull: true, push: false },
+  };
   try {
-    await ctx.command({ action: "issueSync.map", pageId: db, connectionId: connection.id, repo: "acme/web", config });
+    await ctx.command({
+      action: "issueSync.map",
+      pageId: db,
+      connectionId: connection.id,
+      repo: "acme/web",
+      config,
+    });
   } catch {
     // Another variant mapped the repository first: use its database.
     const other = (await find())?.databases[0]?.pageId;
@@ -471,30 +863,97 @@ async function issueSyncExample(ctx: SceneContext): Promise<string> {
 async function occlusionDeck(ctx: SceneContext, title: string) {
   const { diagramPng } = await import("../../tests/helpers/png");
   const db = await studyDeck(ctx, title, { type: { fixed: "occlusion" } });
-  const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Which region is marked?", back: "From the atlas, page 12" } });
-  const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: db, file: { name: "atlas.png", mimeType: "image/png", buffer: diagramPng() } } });
+  const row = await ctx.command({
+    action: "row.create",
+    pageId: db,
+    cells: {
+      title: "Which region is marked?",
+      back: "From the atlas, page 12",
+    },
+  });
+  const upload = await ctx.api.post("/api/upload", {
+    headers: { origin: ctx.origin },
+    multipart: {
+      pageId: db,
+      file: { name: "atlas.png", mimeType: "image/png", buffer: diagramPng() },
+    },
+  });
   if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
   const { url } = await upload.json();
   const masks = {
     v: 1,
     mode: "hide-all",
     masks: [
-      { id: "0a000000-0000-4000-8000-000000000001", shape: "ellipse", x: 0.07, y: 0.17, w: 0.28, h: 0.44, label: "North" },
-      { id: "0a000000-0000-4000-8000-000000000002", shape: "rect", x: 0.39, y: 0.11, w: 0.24, h: 0.32, label: "Highlands" },
-      { id: "0a000000-0000-4000-8000-000000000003", shape: "rect", x: 0.69, y: 0.19, w: 0.24, h: 0.24, group: "0b000000-0000-4000-8000-000000000001", label: "Coast" },
-      { id: "0a000000-0000-4000-8000-000000000004", shape: "polygon", x: 0, y: 0, w: 0, h: 0, points: [[0.07, 0.69], [0.33, 0.69], [0.33, 0.89], [0.07, 0.89]], group: "0b000000-0000-4000-8000-000000000001" },
-      { id: "0a000000-0000-4000-8000-000000000005", shape: "ellipse", x: 0.41, y: 0.55, w: 0.32, h: 0.34 },
+      {
+        id: "0a000000-0000-4000-8000-000000000001",
+        shape: "ellipse",
+        x: 0.07,
+        y: 0.17,
+        w: 0.28,
+        h: 0.44,
+        label: "North",
+      },
+      {
+        id: "0a000000-0000-4000-8000-000000000002",
+        shape: "rect",
+        x: 0.39,
+        y: 0.11,
+        w: 0.24,
+        h: 0.32,
+        label: "Highlands",
+      },
+      {
+        id: "0a000000-0000-4000-8000-000000000003",
+        shape: "rect",
+        x: 0.69,
+        y: 0.19,
+        w: 0.24,
+        h: 0.24,
+        group: "0b000000-0000-4000-8000-000000000001",
+        label: "Coast",
+      },
+      {
+        id: "0a000000-0000-4000-8000-000000000004",
+        shape: "polygon",
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        points: [
+          [0.07, 0.69],
+          [0.33, 0.69],
+          [0.33, 0.89],
+          [0.07, 0.89],
+        ],
+        group: "0b000000-0000-4000-8000-000000000001",
+      },
+      {
+        id: "0a000000-0000-4000-8000-000000000005",
+        shape: "ellipse",
+        x: 0.41,
+        y: 0.55,
+        w: 0.32,
+        h: 0.34,
+      },
     ],
   };
-  const attr = JSON.stringify(masks).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const attr = JSON.stringify(masks)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;");
   const { htmlState } = await import("../../lib/document-server");
-  const { generation } = await (await ctx.api.get(`/api/pages/${db}/rows/${row.id}`)).json();
+  const { generation } = await (
+    await ctx.api.get(`/api/pages/${db}/rows/${row.id}`)
+  ).json();
   await ctx.command({
     action: "row.document.sync",
     pageId: db,
     rowId: row.id,
     generation,
-    update: Buffer.from(htmlState(`<p>Map of the regions</p><img src="${url}" alt="Map with five regions" data-occlusion="${attr}">`)).toString("base64"),
+    update: Buffer.from(
+      htmlState(
+        `<p>Map of the regions</p><img src="${url}" alt="Map with five regions" data-occlusion="${attr}">`,
+      ),
+    ).toString("base64"),
   });
   return { db, rowId: row.id as string };
 }
@@ -509,35 +968,63 @@ async function occlusionDeck(ctx: SceneContext, title: string) {
 // scene picks "Show as a table" there (the table that has them), with a
 // narrower column: two thumbnails in a row at 104 px.
 async function productPhotos(page: Page, ctx: SceneContext) {
-  const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+  const { diagramPng, DIAGRAM_REGIONS } =
+    await import("../../tests/helpers/png");
   const db = await ctx.fixture({ kind: "database", title: "Product photos" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-  const fields: { id: string }[] = [...database.fields, { id: "photos", name: "Photos", type: "files" }];
+  const fields: { id: string }[] = [
+    ...database.fields,
+    { id: "photos", name: "Photos", type: "files" },
+  ];
   const title = fields[0].id;
   await ctx.command({
     action: "database.update",
     pageId: db,
     version: database.version,
     fields,
-    views: database.views.map((v: { type: string; columnWidths?: Record<string, number> }) =>
-      v.type === "table"
-        ? {
-            ...v,
-            wrapCells: true,
-            columnWidths: { ...v.columnWidths, photos: ctx.phone ? 240 : 360 },
-            fieldOrder: [title, "photos", "status", ...fields.map((f) => f.id).filter((id) => ![title, "photos", "status"].includes(id))],
-            hiddenFields: fields.map((f) => f.id).filter((id) => ![title, "photos", "status"].includes(id)),
-          }
-        : v,
+    views: database.views.map(
+      (v: { type: string; columnWidths?: Record<string, number> }) =>
+        v.type === "table"
+          ? {
+              ...v,
+              wrapCells: true,
+              columnWidths: {
+                ...v.columnWidths,
+                photos: ctx.phone ? 240 : 360,
+              },
+              fieldOrder: [
+                title,
+                "photos",
+                "status",
+                ...fields
+                  .map((f) => f.id)
+                  .filter((id) => ![title, "photos", "status"].includes(id)),
+              ],
+              hiddenFields: fields
+                .map((f) => f.id)
+                .filter((id) => ![title, "photos", "status"].includes(id)),
+            }
+          : v,
     ),
   });
   const upload = async (name: string, mimeType: string, buffer: Buffer) => {
-    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: db, file: { name, mimeType, buffer } } });
+    const response = await ctx.api.post("/api/upload", {
+      headers: { origin: ctx.origin },
+      multipart: { pageId: db, file: { name, mimeType, buffer } },
+    });
     return response.ok() ? ((await response.json()).url as string) : null;
   };
   // Each "angle" a different arrangement of the sample picture's regions.
   const photo = (i: number) =>
-    diagramPng(480, 480, DIAGRAM_REGIONS.map((r, k) => ({ ...r, x: (r.x + i * 0.17 + k * 0.03) % 0.75, y: (r.y + i * 0.11) % 0.7 })));
+    diagramPng(
+      480,
+      480,
+      DIAGRAM_REGIONS.map((r, k) => ({
+        ...r,
+        x: (r.x + i * 0.17 + k * 0.03) % 0.75,
+        y: (r.y + i * 0.11) % 0.7,
+      })),
+    );
   const products = [
     { title: "Desk lamp", status: "In progress" },
     { title: "Reading chair", status: "Done" },
@@ -545,25 +1032,54 @@ async function productPhotos(page: Page, ctx: SceneContext) {
   for (const [n, cells] of products.entries()) {
     const urls: string[] = [];
     for (let i = 0; i < 4; i++) {
-      const url = await upload(`${cells.title} ${i + 1}.png`, "image/png", photo(n * 4 + i));
+      const url = await upload(
+        `${cells.title} ${i + 1}.png`,
+        "image/png",
+        photo(n * 4 + i),
+      );
       if (url) urls.push(url);
     }
     if (n === 0) {
-      const pdf = await upload("Spec sheet.pdf", "application/pdf", Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"));
+      const pdf = await upload(
+        "Spec sheet.pdf",
+        "application/pdf",
+        Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+      );
       if (pdf) urls.push(pdf);
     }
-    await ctx.command({ action: "row.create", pageId: db, cells: { ...cells, photos: urls } });
+    await ctx.command({
+      action: "row.create",
+      pageId: db,
+      cells: { ...cells, photos: urls },
+    });
   }
   // Before the app loads (on about:blank localStorage throws).
-  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+  if (ctx.phone)
+    await page.addInitScript(() =>
+      localStorage.setItem("flowplan-phone-table", '["*"]'),
+    );
   await ctx.open(`#page=${db}`);
   return db;
 }
 // A few cards rated over the last days, for the statistics and counts.
 async function studied(ctx: SceneContext, db: string) {
-  const words = [["hola", "hello"], ["perro", "dog"], ["gato", "cat"], ["casa", "house"]];
+  const words = [
+    ["hola", "hello"],
+    ["perro", "dog"],
+    ["gato", "cat"],
+    ["casa", "house"],
+  ];
   const ids: string[] = [];
-  for (const [title, back] of words) ids.push((await ctx.command({ action: "row.create", pageId: db, cells: { title, back } })).id);
+  for (const [title, back] of words)
+    ids.push(
+      (
+        await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: { title, back },
+        })
+      ).id,
+    );
   const day = 86_400_000;
   // One batch (as the app sends ratings made offline), not one command per
   // rating: scenes running side by side ran into the rating limit (#346).
@@ -571,7 +1087,15 @@ async function studied(ctx: SceneContext, db: string) {
   for (let d = 4; d >= 0; d--)
     for (const [i, rowId] of ids.entries())
       if ((i + d) % 3 !== 0)
-        reviews.push({ pageId: db, rowId, sub: "", rating: (i + d) % 4 === 0 ? 1 : 3, id: crypto.randomUUID(), zone: "Europe/Berlin", reviewedAt: Date.now() - d * day - i * 1000 });
+        reviews.push({
+          pageId: db,
+          rowId,
+          sub: "",
+          rating: (i + d) % 4 === 0 ? 1 : 3,
+          id: crypto.randomUUID(),
+          zone: "Europe/Berlin",
+          reviewedAt: Date.now() - d * day - i * 1000,
+        });
   await ctx.command({ action: "study.reviews", reviews });
 }
 // A published deck (flashcards phase 7): a few cards of every kind of text,
@@ -585,7 +1109,11 @@ async function publishedDeck(ctx: SceneContext) {
     ["gracias", "thank you"],
     ["la casa", "the house"],
   ])
-    await ctx.command({ action: "row.create", pageId: db, cells: { title, back } });
+    await ctx.command({
+      action: "row.create",
+      pageId: db,
+      cells: { title, back },
+    });
   await ctx.command({ action: "page.publish", pageId: db, enabled: true });
   const { page } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   return page.public_token as string;
@@ -598,21 +1126,46 @@ async function publishedDeck(ctx: SceneContext) {
 // tests/nextcloud-embeds.test.ts) – nothing reaches a Nextcloud.
 const NEXTCLOUD_HANDLE = "0123456789abcdef0123456789abcdef";
 async function publishedNextcloud(page: Page, ctx: SceneContext) {
-  const pdf = "https://cloud.example.org/s/AbCdEf123456789?path=%2FReports&amp;files=Q3%20report.pdf";
+  const pdf =
+    "https://cloud.example.org/s/AbCdEf123456789?path=%2FReports&amp;files=Q3%20report.pdf";
   const locked = "https://cloud.example.org/index.php/s/LockToken1234";
   const id = await ctx.fixture({
     title: "Quarterly review",
     html: `<p>The figures for the third quarter, straight from our Nextcloud.</p><div class="nextcloud-embed" data-nextcloud-embed="${pdf}" data-title="Q3 report.pdf"><a href="${pdf}">Q3 report.pdf</a></div><div class="nextcloud-embed" data-nextcloud-embed="${locked}"><a href="${locked}">Nextcloud</a></div>`,
   });
   await ctx.command({ action: "page.publish", pageId: id, enabled: true });
-  const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page.public_token as string;
+  const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page
+    .public_token as string;
   await page.route(`**/api/share/${token}/nextcloud`, (route) => {
-    const body = route.request().postDataJSON() as { url: string; password?: string };
-    if (body.url.includes("LockToken")) return route.fulfill({ status: 401, json: { error: "password", code: "password" } });
-    return route.fulfill({ json: { src: `/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`, name: "Q3 report.pdf", size: 48_213, mime: "application/pdf", view: "pdf" } });
+    const body = route.request().postDataJSON() as {
+      url: string;
+      password?: string;
+    };
+    if (body.url.includes("LockToken"))
+      return route.fulfill({
+        status: 401,
+        json: { error: "password", code: "password" },
+      });
+    return route.fulfill({
+      json: {
+        src: `/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`,
+        name: "Q3 report.pdf",
+        size: 48_213,
+        mime: "application/pdf",
+        view: "pdf",
+      },
+    });
   });
   const { samplePdf } = await import("../../tests/helpers/pdf");
-  await page.route(`**/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`, (route) => route.fulfill({ status: 200, contentType: "application/pdf", body: samplePdf(["Q3 report – revenue up 12 %", "Costs"]) }));
+  await page.route(
+    `**/api/share/${token}/nextcloud/${NEXTCLOUD_HANDLE}`,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        body: samplePdf(["Q3 report – revenue up 12 %", "Costs"]),
+      }),
+  );
   return token;
 }
 // A published handbook with sub-pages (lib/public-site.ts): the side bar
@@ -624,19 +1177,40 @@ async function publishedSite(ctx: SceneContext) {
     title: "Team handbook",
     html: "<p>Everything new colleagues need in their first weeks: where things are, who to ask and how we work. The coffee machine is on the second floor.</p>",
   });
-  const create = async (title: string, parentId: string) => (await ctx.command({ action: "page.create", workspaceId, spaceId, parentId, title })).id as string;
+  const create = async (title: string, parentId: string) =>
+    (
+      await ctx.command({
+        action: "page.create",
+        workspaceId,
+        spaceId,
+        parentId,
+        title,
+      })
+    ).id as string;
   const onboarding = await create("Onboarding", root);
   const current = await ctx.fixture({
     title: "First day",
     html: "<h2>Before you arrive</h2><p>We send your laptop a week ahead. Bring your ID for the badge.</p><h2>In the morning</h2><p>Your buddy meets you at reception at nine and shows you the coffee corner.</p><h2>In the afternoon</h2><p>Set up your accounts with IT and join the team stand-up.</p>",
   });
-  await ctx.command({ action: "page.move", pageId: current, targetId: onboarding, placement: "inside" });
+  await ctx.command({
+    action: "page.move",
+    pageId: current,
+    targetId: onboarding,
+    placement: "inside",
+  });
   await create("Accounts and tools", onboarding);
   const processes = await create("Processes", root);
-  for (const title of ["Expenses", "Holidays", "Working from home"]) await create(title, processes);
+  for (const title of ["Expenses", "Holidays", "Working from home"])
+    await create(title, processes);
   await create("Contacts", root);
-  await ctx.command({ action: "page.publish", pageId: root, enabled: true, includeChildren: true });
-  const token = (await (await ctx.api.get(`/api/pages/${root}`)).json()).page.public_token as string;
+  await ctx.command({
+    action: "page.publish",
+    pageId: root,
+    enabled: true,
+    includeChildren: true,
+  });
+  const token = (await (await ctx.api.get(`/api/pages/${root}`)).json()).page
+    .public_token as string;
   await ctx.open(`/share/${token}/${current}`);
 }
 // The Anki deck of the import tests (tests/helpers/anki-fixture.ts) with
@@ -644,23 +1218,51 @@ async function publishedSite(ctx: SceneContext) {
 async function englishAnkiFixture() {
   const { sampleFixture } = await import("../../tests/helpers/anki-fixture");
   const fixture = sampleFixture();
-  const decks: Record<number, string> = { 10: "Spanish", 11: "Spanish::Lesson 1", 20: "Biology" };
+  const decks: Record<number, string> = {
+    10: "Spanish",
+    11: "Spanish::Lesson 1",
+    20: "Biology",
+  };
   const fields: Record<number, string[]> = {
     1: ["<b>hola</b>", "hello<script>alert(1)</script>"],
     2: ["perro", '<span style="color:red" onclick="x()">dog</span>'],
     3: ["gato", "cat"],
     4: ["la casa", "the house", "Mi casa es su casa.", "house", "just for me"],
-    5: ["The {{c1::mitochondria}} are the {{c2::powerhouses::picture}} of the cell. H<sub>2</sub>O", "Cell biology"],
-    6: ['What does the picture show? <img src="cell.png">', 'A cell [sound:cell.mp3] <img src="missing.png">'],
-    7: ["{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2}}", '<img src="cell.png">', "Organelles", "", ""],
+    5: [
+      "The {{c1::mitochondria}} are the {{c2::powerhouses::picture}} of the cell. H<sub>2</sub>O",
+      "Cell biology",
+    ],
+    6: [
+      'What does the picture show? <img src="cell.png">',
+      'A cell [sound:cell.mp3] <img src="missing.png">',
+    ],
+    7: [
+      "{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2}}",
+      '<img src="cell.png">',
+      "Organelles",
+      "",
+      "",
+    ],
     8: ["Formula?", "\\(E=mc^2\\)"],
   };
-  const tags: Record<string, string> = { gruss: "greeting", tiere: "animals", zelle: "cell" };
+  const tags: Record<string, string> = {
+    gruss: "greeting",
+    tiere: "animals",
+    zelle: "cell",
+  };
   return {
     ...fixture,
     decks: fixture.decks.map((d) => ({ ...d, name: decks[d.id] ?? d.name })),
-    notes: fixture.notes.map((n) => ({ ...n, fields: fields[n.id] ?? n.fields, ...(n.tags ? { tags: n.tags.map((t) => tags[t] ?? t) } : {}) })),
-    media: { "cell.png": fixture.media!["zelle.png"], "cell.mp3": fixture.media!["zelle.mp3"], "unused.png": fixture.media!["unbenutzt.png"] },
+    notes: fixture.notes.map((n) => ({
+      ...n,
+      fields: fields[n.id] ?? n.fields,
+      ...(n.tags ? { tags: n.tags.map((t) => tags[t] ?? t) } : {}),
+    })),
+    media: {
+      "cell.png": fixture.media!["zelle.png"],
+      "cell.mp3": fixture.media!["zelle.mp3"],
+      "unused.png": fixture.media!["unbenutzt.png"],
+    },
   };
 }
 // A small Excel workbook (.xlsx) with these sheets, built in memory like the
@@ -669,34 +1271,53 @@ async function englishAnkiFixture() {
 async function excelWorkbook(sheets: Record<string, string[][]>) {
   const { zip } = await import("../../tests/helpers/office-fixtures");
   const ns = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`;
-  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const rel =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const xml = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>${body}`;
-  const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const esc = (text: string) =>
+    text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const cell = (ref: string, value: string) =>
-    /^-?\d+(\.\d+)?$/.test(value) ? `<c r="${ref}"><v>${value}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${esc(value)}</t></is></c>`;
+    /^-?\d+(\.\d+)?$/.test(value)
+      ? `<c r="${ref}"><v>${value}</v></c>`
+      : `<c r="${ref}" t="inlineStr"><is><t>${esc(value)}</t></is></c>`;
   const names = Object.keys(sheets);
   const entries: Record<string, string> = {
-    "_rels/.rels": xml(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
-    "xl/workbook.xml": xml(`<workbook ${ns}><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`),
+    "_rels/.rels": xml(
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    ),
+    "xl/workbook.xml": xml(
+      `<workbook ${ns}><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
+    ),
     "xl/_rels/workbook.xml.rels": xml(
       `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`,
     ),
   };
   Object.values(sheets).forEach((rows, i) => {
-    const data = rows.map((cells, r) => `<row r="${r + 1}">${cells.map((v, c) => cell(`${String.fromCharCode(65 + c)}${r + 1}`, v)).join("")}</row>`).join("");
-    entries[`xl/worksheets/sheet${i + 1}.xml`] = xml(`<worksheet ${ns}><sheetData>${data}</sheetData></worksheet>`);
+    const data = rows
+      .map(
+        (cells, r) =>
+          `<row r="${r + 1}">${cells.map((v, c) => cell(`${String.fromCharCode(65 + c)}${r + 1}`, v)).join("")}</row>`,
+      )
+      .join("");
+    entries[`xl/worksheets/sheet${i + 1}.xml`] = xml(
+      `<worksheet ${ns}><sheetData>${data}</sheetData></worksheet>`,
+    );
   });
   return zip(entries);
 }
 const docPath = (c: SceneContext) => `#page=${c.ids.documentId}`;
 const dbPath = (c: SceneContext) => `#page=${c.ids.databaseId}`;
-const recordPath = (c: SceneContext) => `#page=${c.ids.databaseId}&row=${c.ids.rowId}`;
+const recordPath = (c: SceneContext) =>
+  `#page=${c.ids.databaseId}&row=${c.ids.rowId}`;
 
 // A view of the database by its tab, or from "More views" when the tabs do not fit.
 // A service desk form (#1269): a subject, an e-mail address and a long
 // text "Description" that takes formatting and pictures for the record's
 // document; public and anonymous. Returns the database and the form's token.
-async function richTextForm(ctx: SceneContext, requiredFields = ["title", "desc"]) {
+async function richTextForm(
+  ctx: SceneContext,
+  requiredFields = ["title", "desc"],
+) {
   const db = await ctx.fixture({ kind: "database", title: "Service desk" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
@@ -713,7 +1334,10 @@ async function richTextForm(ctx: SceneContext, requiredFields = ["title", "desc"
     // refused ("Duplicate property or view").
     views: database.views.some((v: { type: string }) => v.type === "form")
       ? database.views
-      : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+      : [
+          ...database.views,
+          { id: "form", name: "Form", type: "form", filters: [], sorts: [] },
+        ],
   });
   await ctx.command({
     action: "form.update",
@@ -721,9 +1345,15 @@ async function richTextForm(ctx: SceneContext, requiredFields = ["title", "desc"
     enabled: true,
     internal: false,
     anonymous: true,
-    config: { title: "Report a problem", questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" }, requiredFields },
+    config: {
+      title: "Report a problem",
+      questionStyles: { desc: "long", notes: "long" },
+      richText: { desc: "document" },
+      requiredFields,
+    },
   });
-  const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+  const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form
+    .token as string;
   return { db, token };
 }
 
@@ -743,24 +1373,48 @@ async function openView(page: Page, name: string) {
 // middle of the screen its menu opens beside the pointer, not under it.
 async function openSpaceMenu(page: Page, name: string) {
   const manage = button(page, `Manage space ${name}`).first();
-  await manage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await manage.evaluate((element) =>
+    element.scrollIntoView({ block: "center" }),
+  );
   await manage.click();
 }
 async function openDrawer(page: Page) {
-  await page.locator(".mobile-tab-bar, .topbar").getByRole("button", { name: "Open navigation", exact: true }).first().click();
+  await page
+    .locator(".mobile-tab-bar, .topbar")
+    .getByRole("button", { name: "Open navigation", exact: true })
+    .first()
+    .click();
   await page.locator(".nav-open .sidebar").waitFor();
 }
 
 // A folder (#1658) with two subfolders, a document below it and some files.
 // The files' dates are the day of the run: the scenes show a fixed one.
 async function folderFixture(ctx: SceneContext, title: string) {
-  const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+  const { diagramPng, DIAGRAM_REGIONS } =
+    await import("../../tests/helpers/png");
   const { samplePdf } = await import("../../tests/helpers/pdf");
   const id = await ctx.fixture({ kind: "folder", title });
   const below = async (kind: string, name: string) =>
-    (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: id, kind, title: name })).id as string;
-  const upload = async (pageId: string, name: string, mimeType: string, buffer: Buffer) => {
-    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
+    (
+      await ctx.command({
+        action: "page.create",
+        workspaceId: ctx.ids.workspaceId,
+        spaceId: ctx.ids.spaceId,
+        parentId: id,
+        kind,
+        title: name,
+      })
+    ).id as string;
+  const upload = async (
+    pageId: string,
+    name: string,
+    mimeType: string,
+    buffer: Buffer,
+  ) => {
+    const response = await ctx.api.post("/api/upload", {
+      headers: { origin: ctx.origin },
+      multipart: { pageId, file: { name, mimeType, buffer } },
+    });
     if (!response.ok()) throw new Error(`upload: ${response.status()}`);
     return (await response.json()) as { id: string; url: string };
   };
@@ -768,23 +1422,65 @@ async function folderFixture(ctx: SceneContext, title: string) {
   await below("folder", "Photos");
   await below("document", "What belongs here");
   await upload(contracts, "Lease.pdf", "application/pdf", samplePdf(["Lease"]));
-  const picture = (i: number) => diagramPng(480, 360, DIAGRAM_REGIONS.map((r, k) => ({ ...r, x: (r.x + i * 0.17 + k * 0.03) % 0.75, y: (r.y + i * 0.11) % 0.7 })));
+  const picture = (i: number) =>
+    diagramPng(
+      480,
+      360,
+      DIAGRAM_REGIONS.map((r, k) => ({
+        ...r,
+        x: (r.x + i * 0.17 + k * 0.03) % 0.75,
+        y: (r.y + i * 0.11) % 0.7,
+      })),
+    );
   const files = [
     await upload(id, "Floor plan.png", "image/png", picture(1)),
-    await upload(id, "Offer kitchen.pdf", "application/pdf", samplePdf(["Offer for the new kitchen"])),
-    await upload(id, "Costs 2026.csv", "text/csv", Buffer.from("Item,Amount\nPaint,240\nTiles,1180\n")),
-    await upload(id, "Living room before the renovation, seen from the hallway door.png", "image/png", picture(2)),
-    await upload(id, "Measurements.txt", "text/plain", Buffer.from("Hall 3.2 m\n")),
+    await upload(
+      id,
+      "Offer kitchen.pdf",
+      "application/pdf",
+      samplePdf(["Offer for the new kitchen"]),
+    ),
+    await upload(
+      id,
+      "Costs 2026.csv",
+      "text/csv",
+      Buffer.from("Item,Amount\nPaint,240\nTiles,1180\n"),
+    ),
+    await upload(
+      id,
+      "Living room before the renovation, seen from the hallway door.png",
+      "image/png",
+      picture(2),
+    ),
+    await upload(
+      id,
+      "Measurements.txt",
+      "text/plain",
+      Buffer.from("Hall 3.2 m\n"),
+    ),
   ];
   return { id, contracts, files };
 }
 async function folderDates(page: Page) {
   await page.locator(".folder-date").first().waitFor({ state: "attached" });
-  await page.locator(".folder-date").evaluateAll((dates) => dates.forEach((d, i) => (d.textContent = `9/${20 - i}/2026`)));
+  await page
+    .locator(".folder-date")
+    .evaluateAll((dates) =>
+      dates.forEach((d, i) => (d.textContent = `9/${20 - i}/2026`)),
+    );
 }
 // How a folder is shown is kept on the device: set before the page opens.
-const folderLook = (page: Page, view: "list" | "tiles") => page.addInitScript((value) => localStorage.setItem("flowplan.folder-look", value), JSON.stringify({ view, sort: "name", dir: "asc" }));
-const folderCovers = ["components/folder-view.tsx", "components/file-thumb.tsx", "components/item-menu.ts", "app/folder.css"];
+const folderLook = (page: Page, view: "list" | "tiles") =>
+  page.addInitScript(
+    (value) => localStorage.setItem("flowplan.folder-look", value),
+    JSON.stringify({ view, sort: "name", dir: "asc" }),
+  );
+const folderCovers = [
+  "components/folder-view.tsx",
+  "components/file-thumb.tsx",
+  "components/item-menu.ts",
+  "app/folder.css",
+];
 const folderScenes: Scene[] = [
   {
     id: "folder-list",
@@ -808,7 +1504,10 @@ const folderScenes: Scene[] = [
       const { id } = await folderFixture(ctx, "Renovation (tiles)");
       await folderLook(page, "tiles");
       await ctx.open(`#page=${id}`);
-      await page.locator(".folder-picture canvas, .folder-picture img").first().waitFor();
+      await page
+        .locator(".folder-picture canvas, .folder-picture img")
+        .first()
+        .waitFor();
       await folderDates(page);
     },
   },
@@ -818,7 +1517,9 @@ const folderScenes: Scene[] = [
     title: "Empty folder",
     covers: folderCovers,
     steps: async (page, ctx) => {
-      await ctx.open(`#page=${await ctx.fixture({ kind: "folder", title: "Receipts" })}`);
+      await ctx.open(
+        `#page=${await ctx.fixture({ kind: "folder", title: "Receipts" })}`,
+      );
       await page.getByText("The folder is empty").waitFor();
     },
   },
@@ -831,8 +1532,12 @@ const folderScenes: Scene[] = [
       const { id } = await folderFixture(ctx, "Renovation (selected)");
       await folderLook(page, "list");
       await ctx.open(`#page=${id}`);
-      await page.getByRole("checkbox", { name: "Select Floor plan.png" }).check({ force: true });
-      await page.getByRole("checkbox", { name: "Select Offer kitchen.pdf" }).check({ force: true });
+      await page
+        .getByRole("checkbox", { name: "Select Floor plan.png" })
+        .check({ force: true });
+      await page
+        .getByRole("checkbox", { name: "Select Offer kitchen.pdf" })
+        .check({ force: true });
       await folderDates(page);
       await button(page, "Actions for Offer kitchen.pdf").click();
       await page.getByRole("menuitem", { name: "Move …" }).waitFor();
@@ -844,11 +1549,25 @@ const folderScenes: Scene[] = [
     id: "folder-move",
     group: "Dialogs",
     title: "Move files to another folder",
-    covers: ["components/folder-target-dialog.tsx", "components/move-target-picker.tsx", "app/folder.css"],
+    covers: [
+      "components/folder-target-dialog.tsx",
+      "components/move-target-picker.tsx",
+      "app/folder.css",
+    ],
     steps: async (page, ctx) => {
-      const { id, contracts, files } = await folderFixture(ctx, `Renovation (${ctx.variant.id})`);
-      await ctx.fixture({ title: "Plan of the flat", html: `<p>The plan:</p><img src="${files[0].url}" alt="Floor plan">` });
-      await ctx.command({ action: "page.publish", pageId: contracts, enabled: true });
+      const { id, contracts, files } = await folderFixture(
+        ctx,
+        `Renovation (${ctx.variant.id})`,
+      );
+      await ctx.fixture({
+        title: "Plan of the flat",
+        html: `<p>The plan:</p><img src="${files[0].url}" alt="Floor plan">`,
+      });
+      await ctx.command({
+        action: "page.publish",
+        pageId: contracts,
+        enabled: true,
+      });
       await folderLook(page, "list");
       await ctx.open(`#page=${id}`);
       await button(page, "Actions for Floor plan.png").click();
@@ -856,7 +1575,12 @@ const folderScenes: Scene[] = [
       await waitDialog(page, "Move to a folder");
       await page.getByLabel("Search folder").fill("Contracts");
       // This run's own: the other variants have a folder of the same name.
-      await page.getByRole("option").filter({ hasText: `Renovation (${ctx.variant.id})` }).filter({ hasText: "Contracts" }).first().click();
+      await page
+        .getByRole("option")
+        .filter({ hasText: `Renovation (${ctx.variant.id})` })
+        .filter({ hasText: "Contracts" })
+        .first()
+        .click();
       await page.locator(".folder-effects").waitFor();
     },
   },
@@ -864,21 +1588,64 @@ const folderScenes: Scene[] = [
 
 // Versions of a file (#1659): a PDF with three contents, the second one
 // annotated. The days are the run's: the list shows fixed ones.
-const versionCovers = ["components/file-versions-dialog.tsx", "components/file-versions.tsx", "components/file-content.ts", "app/file-versions.css"];
-async function versionedPdf(page: Page, ctx: SceneContext, title: string, annotateLast = false) {
+const versionCovers = [
+  "components/file-versions-dialog.tsx",
+  "components/file-versions.tsx",
+  "components/file-content.ts",
+  "app/file-versions.css",
+];
+async function versionedPdf(
+  page: Page,
+  ctx: SceneContext,
+  title: string,
+  annotateLast = false,
+) {
   const { samplePdf } = await import("../../tests/helpers/pdf");
   const folder = await ctx.fixture({ kind: "folder", title });
   const send = async (fields: Record<string, string>, text: string) => {
-    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { ...fields, file: { name: "Offer kitchen.pdf", mimeType: "application/pdf", buffer: samplePdf([text]) } } });
-    if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+    const response = await ctx.api.post("/api/upload", {
+      headers: { origin: ctx.origin },
+      multipart: {
+        ...fields,
+        file: {
+          name: "Offer kitchen.pdf",
+          mimeType: "application/pdf",
+          buffer: samplePdf([text]),
+        },
+      },
+    });
+    if (!response.ok())
+      throw new Error(`upload: ${response.status()} ${await response.text()}`);
     return (await response.json()) as { id: string; url: string };
   };
   const annotate = async (id: string) => {
-    const doc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { "1": [{ id: "mark", type: "highlighter", color: "#ffd54a", width: 14, points: [70, 68, 0.5, 170, 68, 0.5, 260, 68, 0.5] }] } };
-    const response = await ctx.api.post(`/api/files/${id}/ink`, { headers: { origin: ctx.origin }, data: { base: 0, doc } });
-    if (!response.ok()) throw new Error(`ink: ${response.status()} ${await response.text()}`);
+    const doc = {
+      format: "flowplan-ink",
+      version: 1,
+      unit: "pt",
+      pages: {
+        "1": [
+          {
+            id: "mark",
+            type: "highlighter",
+            color: "#ffd54a",
+            width: 14,
+            points: [70, 68, 0.5, 170, 68, 0.5, 260, 68, 0.5],
+          },
+        ],
+      },
+    };
+    const response = await ctx.api.post(`/api/files/${id}/ink`, {
+      headers: { origin: ctx.origin },
+      data: { base: 0, doc },
+    });
+    if (!response.ok())
+      throw new Error(`ink: ${response.status()} ${await response.text()}`);
   };
-  const { id } = await send({ pageId: folder }, "Offer for the new kitchen: 8,400");
+  const { id } = await send(
+    { pageId: folder },
+    "Offer for the new kitchen: 8,400",
+  );
   const next = (text: string) => send({ purpose: "version", fileId: id }, text);
   await next("Offer for the new kitchen: 7,900");
   if (!annotateLast) await annotate(id);
@@ -887,7 +1654,11 @@ async function versionedPdf(page: Page, ctx: SceneContext, title: string, annota
   await page.route(`**/api/files/${id}/versions`, async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    if (Array.isArray(json.versions)) json.versions.forEach((v: { createdAt: string }, i: number) => (v.createdAt = `2026-09-${20 - 4 * i} 0${9 - i}:15:00`));
+    if (Array.isArray(json.versions))
+      json.versions.forEach(
+        (v: { createdAt: string }, i: number) =>
+          (v.createdAt = `2026-09-${20 - 4 * i} 0${9 - i}:15:00`),
+      );
     await route.fulfill({ response, json });
   });
   await folderLook(page, "list");
@@ -898,15 +1669,26 @@ async function versionedPdf(page: Page, ctx: SceneContext, title: string, annota
 }
 // A whole folder chosen on the computer (#1660): handed to the page as its
 // folder picker does, which phones do not have.
-async function pickTree(page: Page, folderId: string, spaceId: string, files: Record<string, string>) {
+async function pickTree(
+  page: Page,
+  folderId: string,
+  spaceId: string,
+  files: Record<string, string>,
+) {
   await page.evaluate(
     ({ folderId, spaceId, files }) => {
       const picked = Object.entries(files).map(([path, content]) => {
-        const file = new File([content], path.split("/").pop()!, { type: path.endsWith(".pdf") ? "application/pdf" : "text/plain" });
+        const file = new File([content], path.split("/").pop()!, {
+          type: path.endsWith(".pdf") ? "application/pdf" : "text/plain",
+        });
         Object.defineProperty(file, "webkitRelativePath", { value: path });
         return file;
       });
-      window.dispatchEvent(new CustomEvent("flowplan:folder-upload", { detail: { folderId, spaceId, files: [], tree: { picked } } }));
+      window.dispatchEvent(
+        new CustomEvent("flowplan:folder-upload", {
+          detail: { folderId, spaceId, files: [], tree: { picked } },
+        }),
+      );
     },
     { folderId, spaceId, files },
   );
@@ -915,22 +1697,36 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
 // visitor's page on a real link with the sending made up, so nothing depends
 // on the spam check's seconds.
 const collectOwnerCovers = ["components/collect-dialog.tsx", "app/collect.css"];
-const collectPageCovers = ["components/collect-client.tsx", "components/collect-frame.tsx", "components/form-proof.tsx", "app/collect.css"];
+const collectPageCovers = [
+  "components/collect-client.tsx",
+  "components/collect-frame.tsx",
+  "components/form-proof.tsx",
+  "app/collect.css",
+];
 const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
-async function collectLink(ctx: SceneContext, title: string, extra: Record<string, unknown> = {}) {
+async function collectLink(
+  ctx: SceneContext,
+  title: string,
+  extra: Record<string, unknown> = {},
+) {
   const pageId = await ctx.fixture({ kind: "folder", title });
   const link = (await ctx.command({
     action: "collect.create",
     pageId,
     title: "Photos of the summer party",
-    intro: "Please send your best pictures by the end of June.\nWe make a book out of them.",
+    intro:
+      "Please send your best pictures by the end of June.\nWe make a book out of them.",
     expiresAt: COLLECT_UNTIL,
     options: { types: ["image", "video"] },
     ...extra,
   })) as { id: string; url: string };
   return { pageId, id: link.id, path: new URL(link.url).pathname };
 }
-const collectFile = (name: string, kb: number, mimeType = "image/jpeg") => ({ name, mimeType, buffer: Buffer.alloc(kb * 1024, 1) });
+const collectFile = (name: string, kb: number, mimeType = "image/jpeg") => ({
+  name,
+  mimeType,
+  buffer: Buffer.alloc(kb * 1024, 1),
+});
 // Files whose name begins with "Way" stay on their way.
 async function collectAnswers(page: Page) {
   let last = 0;
@@ -940,7 +1736,10 @@ async function collectAnswers(page: Page) {
     const [, what, file] = new URL(request.url()).pathname.split("/").slice(3);
     const json = (body: unknown) => route.fulfill({ json: body });
     if (what === "challenge") return await json({ challenge: null });
-    if (what === "visit") return await json(request.method() === "GET" ? { files: [] } : { visit: "gallery" });
+    if (what === "visit")
+      return await json(
+        request.method() === "GET" ? { files: [] } : { visit: "gallery" },
+      );
     if (what === "done") return await json({ ok: true });
     if (!file) {
       const { name } = request.postDataJSON() as { name: string };
@@ -948,8 +1747,13 @@ async function collectAnswers(page: Page) {
       if (name.startsWith("Way")) onWay.add(id);
       return await json({ id, partSize: 8 * 1024 * 1024 });
     }
-    if (request.method() === "PUT") return onWay.has(file) ? undefined : await json({ received: 1 });
-    return await json({ id: file, name: file === "1" ? "Dance floor.jpg" : "Garland.jpg", size: file === "1" ? 2_400 * 1024 : 1_100 * 1024 });
+    if (request.method() === "PUT")
+      return onWay.has(file) ? undefined : await json({ received: 1 });
+    return await json({
+      id: file,
+      name: file === "1" ? "Dance floor.jpg" : "Garland.jpg",
+      size: file === "1" ? 2_400 * 1024 : 1_100 * 1024,
+    });
   });
 }
 async function collectStart(page: Page, ctx: SceneContext, title: string) {
@@ -960,23 +1764,47 @@ async function collectStart(page: Page, ctx: SceneContext, title: string) {
   await button(page, "On to the files").click();
   await page.getByText("Choose files", { exact: true }).waitFor();
 }
-const collectPick = (page: Page, files: ReturnType<typeof collectFile>[]) => page.locator('.collect-pick input[type="file"]').setInputFiles(files);
+const collectPick = (page: Page, files: ReturnType<typeof collectFile>[]) =>
+  page.locator('.collect-pick input[type="file"]').setInputFiles(files);
 const collectScenes: Scene[] = [
   {
     id: "collect-links",
     group: "Dialogs",
     title: "Collect files: a folder's links",
-    covers: [...collectOwnerCovers, "components/folder-view.tsx", "components/link-protection.tsx"],
+    covers: [
+      ...collectOwnerCovers,
+      "components/folder-view.tsx",
+      "components/link-protection.tsx",
+    ],
     steps: async (page, ctx) => {
       const { pageId } = await collectLink(ctx, "Party (links)");
-      const second = (await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null })) as { id: string };
-      await ctx.command({ action: "collect.update", pageId, id: second.id, enabled: false });
+      const second = (await ctx.command({
+        action: "collect.create",
+        pageId,
+        title: "Receipts for the tax return",
+        password: crypto.randomUUID(),
+        expiresAt: null,
+      })) as { id: string };
+      await ctx.command({
+        action: "collect.update",
+        pageId,
+        id: second.id,
+        enabled: false,
+      });
       await ctx.open(`#page=${pageId}`);
       await button(page, "Collect files …").first().click();
       await waitDialog(page, "Collect files");
       await dialog(page, "Collect files").getByText("paused").waitFor();
       // The addresses are new with every run.
-      await page.locator(".collect-url input").evaluateAll((inputs) => inputs.forEach((i, n) => ((i as HTMLInputElement).value = `https://flowplan.example/collect/${n + 1}`)));
+      await page
+        .locator(".collect-url input")
+        .evaluateAll((inputs) =>
+          inputs.forEach(
+            (i, n) =>
+              ((i as HTMLInputElement).value =
+                `https://flowplan.example/collect/${n + 1}`),
+          ),
+        );
     },
   },
   {
@@ -989,8 +1817,14 @@ const collectScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await button(page, "Collect files …").first().click();
       await waitDialog(page, "Collect files");
-      await button(dialog(page, "Collect files"), "New link to collect files").click();
-      await page.getByRole("textbox", { name: "Title" }).last().fill("Photos of the summer party");
+      await button(
+        dialog(page, "Collect files"),
+        "New link to collect files",
+      ).click();
+      await page
+        .getByRole("textbox", { name: "Title" })
+        .last()
+        .fill("Photos of the summer party");
       await page.getByRole("checkbox", { name: "Images" }).check();
       await page.getByText("Limits", { exact: true }).click();
     },
@@ -1005,8 +1839,12 @@ const collectScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
-      await dialog(page, "Share page").getByRole("tab", { name: /^Links/ }).click();
-      await dialog(page, "Share page").getByText("Collect files", { exact: true }).waitFor();
+      await dialog(page, "Share page")
+        .getByRole("tab", { name: /^Links/ })
+        .click();
+      await dialog(page, "Share page")
+        .getByText("Collect files", { exact: true })
+        .waitFor();
     },
   },
   {
@@ -1016,7 +1854,9 @@ const collectScenes: Scene[] = [
     signedOut: true,
     covers: collectPageCovers,
     steps: async (page, ctx) => {
-      const { path } = await collectLink(ctx, "Party (start)", { options: { types: ["image", "video"], email: "optional" } });
+      const { path } = await collectLink(ctx, "Party (start)", {
+        options: { types: ["image", "video"], email: "optional" },
+      });
       await collectAnswers(page);
       await ctx.open(path);
       await page.getByLabel("Your name").waitFor();
@@ -1030,11 +1870,22 @@ const collectScenes: Scene[] = [
     covers: collectPageCovers,
     steps: async (page, ctx) => {
       await collectStart(page, ctx, "Party (sending)");
-      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await collectPick(page, [
+        collectFile("Dance floor.jpg", 2_400),
+        collectFile("Garland.jpg", 1_100),
+      ]);
       await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
-      await collectPick(page, [collectFile("Way to the lake.jpg", 3_100), collectFile("Way back.mp4", 5_200, "video/mp4"), collectFile("Cake.jpg", 900), collectFile("Guest list.xlsx", 40)]);
+      await collectPick(page, [
+        collectFile("Way to the lake.jpg", 3_100),
+        collectFile("Way back.mp4", 5_200, "video/mp4"),
+        collectFile("Cake.jpg", 900),
+        collectFile("Guest list.xlsx", 40),
+      ]);
       await page.locator('.collect-files [data-state="refused"]').waitFor();
-      await page.locator('.collect-files [data-state="sending"]').nth(1).waitFor();
+      await page
+        .locator('.collect-files [data-state="sending"]')
+        .nth(1)
+        .waitFor();
     },
   },
   {
@@ -1045,10 +1896,15 @@ const collectScenes: Scene[] = [
     covers: collectPageCovers,
     steps: async (page, ctx) => {
       await collectStart(page, ctx, "Party (done)");
-      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await collectPick(page, [
+        collectFile("Dance floor.jpg", 2_400),
+        collectFile("Garland.jpg", 1_100),
+      ]);
       await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
       await button(page, "Done").click();
-      await page.getByRole("heading", { name: "Thank you, everything is there" }).waitFor();
+      await page
+        .getByRole("heading", { name: "Thank you, everything is there" })
+        .waitFor();
     },
   },
   {
@@ -1059,9 +1915,18 @@ const collectScenes: Scene[] = [
     covers: collectPageCovers,
     steps: async (page, ctx) => {
       const { pageId, id, path } = await collectLink(ctx, "Party (ended)");
-      await ctx.command({ action: "collect.update", pageId, id, enabled: false });
+      await ctx.command({
+        action: "collect.update",
+        pageId,
+        id,
+        enabled: false,
+      });
       await ctx.open(path);
-      await page.getByRole("heading", { name: "You can't send anything here right now" }).waitFor();
+      await page
+        .getByRole("heading", {
+          name: "You can't send anything here right now",
+        })
+        .waitFor();
     },
   },
   {
@@ -1071,45 +1936,120 @@ const collectScenes: Scene[] = [
     signedOut: true,
     covers: [...collectPageCovers, "components/share-password-form.tsx"],
     steps: async (page, ctx) => {
-      const { path } = await collectLink(ctx, "Party (password)", { password: crypto.randomUUID() });
+      const { path } = await collectLink(ctx, "Party (password)", {
+        password: crypto.randomUUID(),
+      });
       await ctx.open(path);
-      await page.getByRole("heading", { name: "This link is protected" }).waitFor();
+      await page
+        .getByRole("heading", { name: "This link is protected" })
+        .waitFor();
     },
   },
 ];
-// Editing office files (#1664). The gallery's server has no office server;
-// one for all would add its buttons to every other folder scene. So what the
-// app hears of it is made up here, scene by scene, and the editor is a sheet
-// of paper served from this origin.
-const officeCovers = ["components/office-edit-link.tsx", "lib/office-client.ts", "app/office-edit.css"];
-const officePageCovers = ["components/office-page.tsx", "app/office/[id]/page.tsx", "app/office-edit.css"];
-const OFFICE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const OFFICE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+// Editing office files (#1664). The gallery's server has no office server,
+// so Flowplan's own editors open the files. What the app hears of an office
+// server is made up here, scene by scene, and its editor is a sheet of paper
+// served from this origin; those scenes use an OpenDocument file, which the
+// own editors leave alone.
+const officeCovers = [
+  "components/office-edit-link.tsx",
+  "lib/office-client.ts",
+  "app/office-edit.css",
+];
+const officePageCovers = [
+  "components/office-page.tsx",
+  "app/office/[id]/page.tsx",
+  "app/office-edit.css",
+];
+const OFFICE_DOCX =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const OFFICE_ODT = "application/vnd.oasis.opendocument.text";
+const OFFICE_XLSX =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function officeUpload(
+  ctx: SceneContext,
+  pageId: string,
+  name: string,
+  mimeType: string,
+  buffer: Buffer,
+) {
+  const response = await ctx.api.post("/api/upload", {
+    headers: { origin: ctx.origin },
+    multipart: { pageId, file: { name, mimeType, buffer } },
+  });
+  if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+  return (await response.json()) as { id: string; url: string };
+}
+async function openDocument(ctx: SceneContext, title: string) {
+  const { odt } = await import("../../tests/helpers/office-fixtures");
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  return await officeUpload(
+    ctx,
+    pageId,
+    "Letter to the landlord.odt",
+    OFFICE_ODT,
+    await odt([{ heading: 1, text: "The kitchen" }]),
+  );
+}
 async function officeFiles(ctx: SceneContext, pageId: string) {
   const { docx } = await import("../../tests/helpers/office-fixtures");
-  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
-    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
-    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
-    return (await response.json()) as { id: string; url: string };
-  };
+  const upload = (name: string, mimeType: string, buffer: Buffer) =>
+    officeUpload(ctx, pageId, name, mimeType, buffer);
   return {
-    letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }])),
-    costs: await upload("Costs.xlsx", OFFICE_XLSX, await excelWorkbook({ Costs: [["Item", "Amount"], ["Paint", "240"], ["Tiles", "1180"]] })),
+    letter: await upload(
+      "Letter to the landlord.docx",
+      OFFICE_DOCX,
+      await docx([
+        { heading: 1, text: "The kitchen" },
+        {
+          text: "Dear Ms Jensen, we would like to renovate the kitchen in spring.",
+        },
+        { bullet: "New worktop" },
+        { bullet: "Tiles behind the sink" },
+      ]),
+    ),
+    costs: await upload(
+      "Costs.xlsx",
+      OFFICE_XLSX,
+      await excelWorkbook({
+        Costs: [
+          ["Item", "Amount"],
+          ["Paint", "240"],
+          ["Tiles", "1180"],
+        ],
+      }),
+    ),
   };
 }
 // Opens `hash` with an office server the app was told of.
 async function withOffice(page: Page, ctx: SceneContext, hash: string) {
-  const office = { edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], newFormat: "ooxml" };
-  const answer = async (route: Parameters<Parameters<Page["route"]>[1]>[0], patch: (json: any) => object) => {
+  const office = {
+    edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"],
+    view: ["doc", "xls", "ppt"],
+    newFormat: "ooxml",
+  };
+  const answer = async (
+    route: Parameters<Parameters<Page["route"]>[1]>[0],
+    patch: (json: any) => object,
+  ) => {
     const headers = { ...route.request().headers() };
     delete headers["if-none-match"];
     const response = await route.fetch({ headers });
     if (!response.ok()) return route.fulfill({ response });
     await route.fulfill({ response, json: patch(await response.json()) });
   };
-  await page.route("**/api/bootstrap?*", (route) => answer(route, (boot) => ({ ...boot, instance: { ...boot.instance, office } })));
-  await page.route("**/api/pages/*/folder?*", (route) => answer(route, (listing) => ({ ...listing, office: true })));
-  await page.route("**/api/files/*/name", (route) => answer(route, (file) => ({ ...file, office: "edit" })));
+  await page.route("**/api/bootstrap?*", (route) =>
+    answer(route, (boot) => ({
+      ...boot,
+      instance: { ...boot.instance, office },
+    })),
+  );
+  await page.route("**/api/pages/*/folder?*", (route) =>
+    answer(route, (listing) => ({ ...listing, office: true })),
+  );
+  await page.route("**/api/files/*/name", (route) =>
+    answer(route, (file) => ({ ...file, office: "edit" })),
+  );
   await ctx.open("#tasks");
   // The start page loads the bootstrap again, through this route.
   await Promise.all([
@@ -1122,11 +2062,26 @@ async function withOffice(page: Page, ctx: SceneContext, hash: string) {
     location.hash = h;
   }, hash);
 }
-async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode = "edit", minutes = 600 }: { mode?: "edit" | "view"; minutes?: number } = {}) {
-  const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title }));
+async function officeEditor(
+  page: Page,
+  ctx: SceneContext,
+  title: string,
+  {
+    mode = "edit",
+    minutes = 600,
+  }: { mode?: "edit" | "view"; minutes?: number } = {},
+) {
+  const letter = await openDocument(ctx, title);
   await page.route("**/api/office/open", async (route) =>
     route.fulfill({
-      json: { name: "Letter to the landlord.docx", mode, action: `${ctx.origin}/gallery-office-editor`, origin: ctx.origin, token: "gallery", ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000 },
+      json: {
+        name: "Letter to the landlord.odt",
+        mode,
+        action: `${ctx.origin}/gallery-office-editor`,
+        origin: ctx.origin,
+        token: "gallery",
+        ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000,
+      },
     }),
   );
   await page.route("**/gallery-office-editor", (route) =>
@@ -1136,16 +2091,164 @@ async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode
     }),
   );
   await ctx.open(`/office/${letter.id}`);
-  await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
+  await page
+    .frameLocator(".office-page-frame")
+    .getByRole("heading", { name: "The kitchen" })
+    .waitFor();
+}
+// Flowplan's own editors, with a file made in the folder or uploaded there.
+const ownOffice = ["components/office/office-screen.tsx", "app/office.css"];
+const ownSheet = [
+  ...ownOffice,
+  "components/office/sheet-editor.tsx",
+  "components/office/sheet/toolbar.tsx",
+  "components/office/sheet/tabs.tsx",
+  "components/office/sheet/overlay.tsx",
+  "app/office-sheet.css",
+];
+const ownSlides = [
+  ...ownOffice,
+  "components/office/slides-editor.tsx",
+  ...["canvas", "native", "rail", "text-editor", "tools", "view"].map(
+    (name) => `components/office/slides/${name}.tsx`,
+  ),
+  "app/office-slides.css",
+];
+const SHEET_ROWS = [
+  ["Item", "Amount", "Tax", "Total"],
+  ...[
+    ["Paint", 240],
+    ["Tiles", 1180],
+    ["Worktop", 860],
+    ["Lamps", 320],
+    ["Plumber", 1450],
+  ].map(([item, amount], i) => [
+    String(item),
+    String(amount),
+    `=B${i + 2}*0.19`,
+    `=B${i + 2}+C${i + 2}`,
+  ]),
+];
+async function ownSheetScene(page: Page, ctx: SceneContext, title: string) {
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  const response = await ctx.api.post("/api/office/new", {
+    headers: { origin: ctx.origin },
+    data: { pageId, kind: "sheet", name: "Costs" },
+  });
+  if (!response.ok()) throw new Error(`office/new: ${response.status()}`);
+  await ctx.open(`#office/${((await response.json()) as { id: string }).id}`);
+  await page
+    .locator(".office-screen[data-shown] .sheet-grid canvas")
+    .first()
+    .waitFor();
+  const cell = page.getByRole("textbox", { name: "Cell to go to" });
+  for (const [r, row] of SHEET_ROWS.entries())
+    for (const [c, text] of row.entries()) {
+      await cell.fill(`${"ABCD"[c]}${r + 1}`);
+      await cell.press("Enter");
+      await page.keyboard.type(text);
+      await page.keyboard.press("Enter");
+    }
+  await cell.fill("D2");
+  await cell.press("Enter");
+  await page
+    .locator(".office-state[data-state=saved]")
+    .waitFor({ state: "attached" });
+}
+async function ownSlidesScene(page: Page, ctx: SceneContext, title: string) {
+  const { pptx } = await import("../../tests/helpers/office-fixtures");
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  const file = await officeUpload(
+    ctx,
+    pageId,
+    "Kitchen.pptx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    await pptx([
+      {
+        title: "The new kitchen",
+        body: ["Paint in January", "Tiles in February", "Worktop in March"],
+        notes: ["Ask about the budget"],
+      },
+      {
+        title: "Costs",
+        table: [
+          ["Item", "Amount"],
+          ["Paint", "240"],
+          ["Tiles", "1180"],
+        ],
+      },
+      { title: "Questions?" },
+    ]),
+  );
+  await ctx.open(`#office/${file.id}`);
+  await page
+    .locator(".office-screen[data-shown] .os-slide-button")
+    .first()
+    .waitFor();
 }
 const officeScenes: Scene[] = [
+  {
+    id: "office-own-sheet",
+    group: "Pages",
+    title: "Flowplan's own spreadsheet editor",
+    covers: ownSheet,
+    steps: async (page, ctx) =>
+      await ownSheetScene(page, ctx, "Renovation (own sheet)"),
+  },
+  {
+    id: "office-own-sheet-functions",
+    group: "Pages",
+    title: "Flowplan's own spreadsheet editor: functions",
+    covers: ownSheet,
+    steps: async (page, ctx) => {
+      await ownSheetScene(page, ctx, "Renovation (own functions)");
+      await button(page, "Functions").first().click();
+      await page.getByRole("menu").first().waitFor();
+    },
+  },
+  {
+    id: "office-own-slides",
+    group: "Pages",
+    title: "Flowplan's own presentation editor",
+    covers: ownSlides,
+    steps: async (page, ctx) =>
+      await ownSlidesScene(page, ctx, "Renovation (own slides)"),
+  },
+  {
+    id: "office-own-slides-present",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: presenting",
+    covers: ["components/office/slides/present.tsx", "app/office-slides.css"],
+    steps: async (page, ctx) => {
+      await ownSlidesScene(page, ctx, "Renovation (own presenting)");
+      await button(page, "Present").first().click();
+      await page.locator(".os-present").first().waitFor();
+    },
+  },
+  {
+    id: "new-page-office",
+    group: "Dialogs",
+    title: "New page: a new spreadsheet",
+    path: "#new",
+    covers: ["components/new-page-dialog.tsx", "app/new-page-dialog.css"],
+    steps: async (page) => {
+      await waitDialog(page, "New page");
+      await dialog(page, "New page")
+        .getByRole("radio", { name: /^Spreadsheet/ })
+        .click();
+      await button(dialog(page, "New page"), "Create file").waitFor();
+    },
+  },
   {
     id: "office-folder-new",
     group: "Pages",
     title: "Folder with an office server: a new file",
     covers: [...officeCovers, "components/folder-view.tsx"],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ kind: "folder", title: "Renovation (office)" });
+      const id = await ctx.fixture({
+        kind: "folder",
+        title: "Renovation (office)",
+      });
       await officeFiles(ctx, id);
       await folderLook(page, "list");
       await withOffice(page, ctx, `page=${id}`);
@@ -1161,7 +2264,10 @@ const officeScenes: Scene[] = [
     title: "Folder with an office server: a file's menu",
     covers: [...officeCovers, "components/folder-view.tsx"],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ kind: "folder", title: "Renovation (edit)" });
+      const id = await ctx.fixture({
+        kind: "folder",
+        title: "Renovation (edit)",
+      });
       await officeFiles(ctx, id);
       await folderLook(page, "list");
       await withOffice(page, ctx, `page=${id}`);
@@ -1175,11 +2281,22 @@ const officeScenes: Scene[] = [
     id: "office-cards",
     group: "Pages",
     title: "Office files in a document, with Edit",
-    covers: [...officeCovers, "components/office-card.tsx", "components/sheet-card.tsx"],
+    covers: [
+      ...officeCovers,
+      "components/office-card.tsx",
+      "components/sheet-card.tsx",
+    ],
     steps: async (page, ctx) => {
-      const { letter, costs } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (files)" }));
-      const card = (kind: "office" | "sheet", url: string, name: string) => `<div data-${kind}-file="true" data-title="${name}" class="${kind}-block"><a href="${url}">${name}</a></div>`;
-      const id = await ctx.fixture({ title: "The kitchen", html: `<p>What we have so far:</p>${card("office", letter.url, "Letter to the landlord.docx")}${card("sheet", costs.url, "Costs.xlsx")}<p>Answer by Friday.</p>` });
+      const { letter, costs } = await officeFiles(
+        ctx,
+        await ctx.fixture({ kind: "folder", title: "Renovation (files)" }),
+      );
+      const card = (kind: "office" | "sheet", url: string, name: string) =>
+        `<div data-${kind}-file="true" data-title="${name}" class="${kind}-block"><a href="${url}">${name}</a></div>`;
+      const id = await ctx.fixture({
+        title: "The kitchen",
+        html: `<p>What we have so far:</p>${card("office", letter.url, "Letter to the landlord.docx")}${card("sheet", costs.url, "Costs.xlsx")}<p>Answer by Friday.</p>`,
+      });
       await withOffice(page, ctx, `page=${id}`);
       await page.locator("a.office-card-edit").nth(1).waitFor();
     },
@@ -1190,12 +2307,19 @@ const officeScenes: Scene[] = [
     title: "Preview of a text document, with Edit",
     covers: [...officeCovers, "components/office-viewer-dialog.tsx"],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ kind: "folder", title: "Renovation (preview)" });
+      const id = await ctx.fixture({
+        kind: "folder",
+        title: "Renovation (preview)",
+      });
       await officeFiles(ctx, id);
       await folderLook(page, "list");
       await withOffice(page, ctx, `page=${id}`);
-      await page.getByRole("link", { name: "Letter to the landlord.docx" }).click();
-      const viewer = page.getByRole("dialog", { name: "Letter to the landlord.docx" });
+      await page
+        .getByRole("link", { name: "Letter to the landlord.docx" })
+        .click();
+      const viewer = page.getByRole("dialog", {
+        name: "Letter to the landlord.docx",
+      });
       await viewer.getByText("New worktop").waitFor();
       await viewer.locator(".office-edit-tool").waitFor();
     },
@@ -1206,7 +2330,10 @@ const officeScenes: Scene[] = [
     title: "Preview of a spreadsheet, with Edit",
     covers: [...officeCovers, "components/sheet-viewer-dialog.tsx"],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ kind: "folder", title: "Renovation (sheet)" });
+      const id = await ctx.fixture({
+        kind: "folder",
+        title: "Renovation (sheet)",
+      });
       await officeFiles(ctx, id);
       await folderLook(page, "list");
       await withOffice(page, ctx, `page=${id}`);
@@ -1222,7 +2349,10 @@ const officeScenes: Scene[] = [
     title: "Files property with office files, with Edit",
     covers: [...officeCovers, "components/cell-input.tsx"],
     steps: async (page, ctx) => {
-      const db = await ctx.fixture({ kind: "database", title: "Renovation papers" });
+      const db = await ctx.fixture({
+        kind: "database",
+        title: "Renovation papers",
+      });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
       await ctx.command({
         action: "database.update",
@@ -1232,13 +2362,23 @@ const officeScenes: Scene[] = [
           { id: "title", name: "Name", type: "text" },
           { id: "papers", name: "Papers", type: "files" },
         ],
-        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
+        views: [
+          { id: "table", name: "Table", type: "table", filters: [], sorts: [] },
+        ],
       });
       const { letter, costs } = await officeFiles(ctx, db);
-      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Kitchen", papers: [letter.url, costs.url] } })) as { id: string };
+      const row = (await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: { title: "Kitchen", papers: [letter.url, costs.url] },
+      })) as { id: string };
       await withOffice(page, ctx, `page=${db}&row=${row.id}`);
       await button(page, /^Papers: .*, change$/).click();
-      await page.getByRole("group", { name: "Papers", exact: true }).locator("[data-office-edit]").nth(1).waitFor();
+      await page
+        .getByRole("group", { name: "Papers", exact: true })
+        .locator("[data-office-edit]")
+        .nth(1)
+        .waitFor();
     },
   },
   {
@@ -1246,7 +2386,8 @@ const officeScenes: Scene[] = [
     group: "Pages",
     title: "Office editor",
     covers: officePageCovers,
-    steps: async (page, ctx) => await officeEditor(page, ctx, "Renovation (editor)"),
+    steps: async (page, ctx) =>
+      await officeEditor(page, ctx, "Renovation (editor)"),
   },
   {
     // Only to look at, and shortly before the session ends.
@@ -1255,7 +2396,10 @@ const officeScenes: Scene[] = [
     title: "Office editor: view only, the session ends soon",
     covers: officePageCovers,
     steps: async (page, ctx) => {
-      await officeEditor(page, ctx, "Renovation (ending)", { mode: "view", minutes: 10 });
+      await officeEditor(page, ctx, "Renovation (ending)", {
+        mode: "view",
+        minutes: 10,
+      });
       await page.getByText("This session ends in a few minutes.").waitFor();
     },
   },
@@ -1266,7 +2410,7 @@ const officeScenes: Scene[] = [
     covers: officePageCovers,
     steps: async (page, ctx) => {
       // The gallery's server has no office server: its own answer.
-      const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (refused)" }));
+      const letter = await openDocument(ctx, "Renovation (refused)");
       await ctx.open(`/office/${letter.id}`);
       await button(page, "Try again").waitFor();
     },
@@ -1276,22 +2420,46 @@ const officeScenes: Scene[] = [
     id: "admin-office-server",
     group: "Admin",
     title: "Extensions & domains: the office server",
-    covers: ["components/settings/admin/office-server.tsx", "components/settings/admin/extensions.tsx", "app/office-edit.css"],
+    covers: [
+      "components/settings/admin/office-server.tsx",
+      "components/settings/admin/extensions.tsx",
+      "app/office-edit.css",
+    ],
     steps: async (page, ctx) => {
       await page.route("**/api/office/test", (route) =>
-        route.fulfill({ json: { product: "collabora", edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], signed: true, host: "flowplan.example.org" } }),
+        route.fulfill({
+          json: {
+            product: "collabora",
+            edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"],
+            view: ["doc", "xls", "ppt"],
+            signed: true,
+            host: "flowplan.example.org",
+          },
+        }),
       );
       await ctx.open("#settings/instance/extensions");
       const group = page.locator("#office-server");
       await group.scrollIntoViewIfNeeded();
-      await group.locator('input[type="url"]').fill("https://office.example.org");
+      await group
+        .locator('input[type="url"]')
+        .fill("https://office.example.org");
       await button(group, "Test connection").click();
       await group.getByText("Collabora Online answers.").waitFor();
     },
   },
 ];
-const treeCovers = ["components/folder-tree-upload.tsx", "components/folder-tree-uploads.tsx", "app/folder-tree.css"];
-const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
+const treeCovers = [
+  "components/folder-tree-upload.tsx",
+  "components/folder-tree-uploads.tsx",
+  "app/folder-tree.css",
+];
+const treeFiles = (n: number) =>
+  Object.fromEntries(
+    Array.from({ length: n }, (_, i) => [
+      `Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`,
+      `Report ${i + 1}\n`.repeat(4000),
+    ]),
+  );
 const folderTreeScenes: Scene[] = [
   {
     // The storage and the largest file are the server's: shown smaller here,
@@ -1304,7 +2472,8 @@ const folderTreeScenes: Scene[] = [
       const { id } = await folderFixture(ctx, "Renovation (tree)");
       await folderLook(page, "list");
       await page.route("**/api/command", async (route) => {
-        if (route.request().postDataJSON()?.action !== "folder.checkTree") return await route.continue();
+        if (route.request().postDataJSON()?.action !== "folder.checkTree")
+          return await route.continue();
         const response = await route.fetch();
         const json = await response.json();
         json.limits.maxFileBytes = 100_000;
@@ -1325,17 +2494,48 @@ const folderTreeScenes: Scene[] = [
     id: "folder-tree-names",
     group: "Dialogs",
     title: "Upload a whole folder: new version, keep both or skip",
-    covers: [...treeCovers, "components/file-versions-dialog.tsx", "app/file-versions.css"],
+    covers: [
+      ...treeCovers,
+      "components/file-versions-dialog.tsx",
+      "app/file-versions.css",
+    ],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "folder", title: "Archive" });
-      const { folders } = (await ctx.command({ action: "folder.createTree", spaceId: ctx.ids.spaceId, parentId: id, paths: ["Offers", "Offers/2026"] })) as unknown as { folders: { id: string }[] };
-      for (const [i, name] of ["Kitchen.txt", "Bathroom.txt", "Windows.txt"].entries())
-        await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: folders[i ? 1 : 0].id, file: { name, mimeType: "text/plain", buffer: Buffer.from("First offer\n") } } });
+      const { folders } = (await ctx.command({
+        action: "folder.createTree",
+        spaceId: ctx.ids.spaceId,
+        parentId: id,
+        paths: ["Offers", "Offers/2026"],
+      })) as unknown as { folders: { id: string }[] };
+      for (const [i, name] of [
+        "Kitchen.txt",
+        "Bathroom.txt",
+        "Windows.txt",
+      ].entries())
+        await ctx.api.post("/api/upload", {
+          headers: { origin: ctx.origin },
+          multipart: {
+            pageId: folders[i ? 1 : 0].id,
+            file: {
+              name,
+              mimeType: "text/plain",
+              buffer: Buffer.from("First offer\n"),
+            },
+          },
+        });
       await ctx.open(`#page=${id}`);
       await page.getByRole("link", { name: "Offers" }).first().waitFor();
-      await pickTree(page, id, ctx.ids.spaceId, { "Offers/Kitchen.txt": "Second offer\n", "Offers/2026/Bathroom.txt": "Second offer\n", "Offers/2026/Windows.txt": "First offer\n", "Offers/2026/Doors.txt": "New\n" });
+      await pickTree(page, id, ctx.ids.spaceId, {
+        "Offers/Kitchen.txt": "Second offer\n",
+        "Offers/2026/Bathroom.txt": "Second offer\n",
+        "Offers/2026/Windows.txt": "First offer\n",
+        "Offers/2026/Doors.txt": "New\n",
+      });
       await waitDialog(page, "Upload “Offers”");
-      await page.getByRole("radiogroup", { name: "For Offers/2026/Bathroom.txt" }).getByRole("radio", { name: "Skip" }).check();
+      await page
+        .getByRole("radiogroup", { name: "For Offers/2026/Bathroom.txt" })
+        .getByRole("radio", { name: "Skip" })
+        .check();
     },
   },
   {
@@ -1343,16 +2543,27 @@ const folderTreeScenes: Scene[] = [
     id: "folder-tree-progress",
     group: "Pages",
     title: "A whole folder on its way up",
-    covers: [...treeCovers, "components/file-page-uploads.tsx", "components/upload-bar.tsx"],
+    covers: [
+      ...treeCovers,
+      "components/file-page-uploads.tsx",
+      "components/upload-bar.tsx",
+    ],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ kind: "folder", title: "Photos of the year" });
+      const id = await ctx.fixture({
+        kind: "folder",
+        title: "Photos of the year",
+      });
       await ctx.open(`#page=${id}`);
       await page.getByText("The folder is empty").waitFor();
       let sent = 0;
-      await page.route("**/api/upload", async (route) => (++sent <= 9 ? await route.continue() : undefined));
+      await page.route("**/api/upload", async (route) =>
+        ++sent <= 9 ? await route.continue() : undefined,
+      );
       await pickTree(page, id, ctx.ids.spaceId, treeFiles(24));
       await waitDialog(page, "Upload “Building site”");
-      await dialog(page, "Upload “Building site”").getByRole("button", { name: "Upload", exact: true }).click();
+      await dialog(page, "Upload “Building site”")
+        .getByRole("button", { name: "Upload", exact: true })
+        .click();
       await page.getByText("9 of 24 files").waitFor();
       await page.getByRole("link", { name: "Building site" }).first().waitFor();
     },
@@ -1363,14 +2574,26 @@ const folderTreeScenes: Scene[] = [
     title: "A whole folder stops: the same refusal again and again",
     covers: treeCovers,
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ kind: "folder", title: "Photos of the summer" });
+      const id = await ctx.fixture({
+        kind: "folder",
+        title: "Photos of the summer",
+      });
       await ctx.open(`#page=${id}`);
       await page.getByText("The folder is empty").waitFor();
       let sent = 0;
-      await page.route("**/api/upload", async (route) => (++sent <= 3 ? await route.continue() : await route.fulfill({ status: 413, json: { error: "The storage of the workspace is full." } })));
+      await page.route("**/api/upload", async (route) =>
+        ++sent <= 3
+          ? await route.continue()
+          : await route.fulfill({
+              status: 413,
+              json: { error: "The storage of the workspace is full." },
+            }),
+      );
       await pickTree(page, id, ctx.ids.spaceId, treeFiles(12));
       await waitDialog(page, "Upload “Building site”");
-      await dialog(page, "Upload “Building site”").getByRole("button", { name: "Upload", exact: true }).click();
+      await dialog(page, "Upload “Building site”")
+        .getByRole("button", { name: "Upload", exact: true })
+        .click();
       await page.getByText("The upload is waiting").waitFor();
       await page.getByRole("link", { name: "Building site" }).first().waitFor();
     },
@@ -1399,8 +2622,15 @@ const fileVersionScenes: Scene[] = [
       const { samplePdf } = await import("../../tests/helpers/pdf");
       await versionedPdf(page, ctx, "Offers (annotated)", true);
       await button(page, "Actions for Offer kitchen.pdf").click();
-      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Upload new version …" }).click()]);
-      await chooser.setFiles({ name: "Offer kitchen final.pdf", mimeType: "application/pdf", buffer: samplePdf(["Final offer"]) });
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        page.getByRole("menuitem", { name: "Upload new version …" }).click(),
+      ]);
+      await chooser.setFiles({
+        name: "Offer kitchen final.pdf",
+        mimeType: "application/pdf",
+        buffer: samplePdf(["Final offer"]),
+      });
       await waitDialog(page, "Upload new version");
       await page.locator(".file-version-notes").waitFor();
     },
@@ -1409,11 +2639,19 @@ const fileVersionScenes: Scene[] = [
     id: "file-version-viewer",
     group: "Dialogs",
     title: "PDF viewer with annotations and versions",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-links.tsx"],
+    covers: [
+      "components/pdf-viewer-dialog.tsx",
+      "components/pdf-viewer.tsx",
+      "components/pdf-annotations.tsx",
+      "components/pdf-links.tsx",
+    ],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Versions", exact: true }).waitFor();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Versions", exact: true })
+        .waitFor();
       await page.getByRole("dialog").locator("canvas").first().waitFor();
     },
   },
@@ -1421,22 +2659,43 @@ const fileVersionScenes: Scene[] = [
     id: "folder-same-names",
     group: "Dialogs",
     title: "Files a folder already has: new version, keep both or skip",
-    covers: [...versionCovers, "components/file-page-uploads.tsx", "lib/same-names.ts"],
+    covers: [
+      ...versionCovers,
+      "components/file-page-uploads.tsx",
+      "lib/same-names.ts",
+    ],
     steps: async (page, ctx) => {
       const { id } = await folderFixture(ctx, "Renovation (again)");
       await folderLook(page, "list");
       await ctx.open(`#page=${id}`);
       await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
       await folderDates(page);
-      const text = (name: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from("New\n") });
+      const text = (name: string) => ({
+        name,
+        mimeType: "text/plain",
+        buffer: Buffer.from("New\n"),
+      });
       const { samplePdf } = await import("../../tests/helpers/pdf");
-      await page.getByTestId("folder-upload-input").setInputFiles([
-        text("Measurements.txt"),
-        { name: "Offer kitchen.pdf", mimeType: "application/pdf", buffer: samplePdf(["Second offer"]) },
-        { name: "Costs 2026.csv", mimeType: "text/csv", buffer: Buffer.from("Item,Amount\nPaint,260\n") },
-      ]);
+      await page
+        .getByTestId("folder-upload-input")
+        .setInputFiles([
+          text("Measurements.txt"),
+          {
+            name: "Offer kitchen.pdf",
+            mimeType: "application/pdf",
+            buffer: samplePdf(["Second offer"]),
+          },
+          {
+            name: "Costs 2026.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from("Item,Amount\nPaint,260\n"),
+          },
+        ]);
       await waitDialog(page, "3 files already exist here");
-      await page.getByRole("radiogroup", { name: "For Costs 2026.csv" }).getByRole("radio", { name: "Keep both" }).check();
+      await page
+        .getByRole("radiogroup", { name: "For Costs 2026.csv" })
+        .getByRole("radio", { name: "Keep both" })
+        .check();
     },
   },
   {
@@ -1446,7 +2705,9 @@ const fileVersionScenes: Scene[] = [
     covers: ["components/settings/admin/limits.tsx"],
     steps: async (page, ctx) => {
       await ctx.open(settingsHash({ area: "admin", section: "limits" }));
-      const field = page.getByText("Versions per file", { exact: true }).first();
+      const field = page
+        .getByText("Versions per file", { exact: true })
+        .first();
       await field.waitFor();
       await field.evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
@@ -1461,30 +2722,54 @@ async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
   if (ctx.phone && name === "Keyboard shortcuts") {
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByLabel("Search or command").fill(name);
-    await dialog(page, "Quick search").getByRole("option", { name }).first().click();
+    await dialog(page, "Quick search")
+      .getByRole("option", { name })
+      .first()
+      .click();
   } else if (ctx.phone) {
     await openDrawer(page);
     await page.locator("aside.sidebar .sidebar-more").click();
-    await dialog(page, "More").getByRole("button", { name, exact: true }).click();
-  } else await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name, exact: true }).click();
+    await dialog(page, "More")
+      .getByRole("button", { name, exact: true })
+      .click();
+  } else
+    await page
+      .locator("aside.sidebar .sidebar-tools")
+      .getByRole("button", { name, exact: true })
+      .click();
 }
 
 // An entry of the page's ⋯ menu.
 // The appearance entries sit in a submenu of the dropdown; the phone sheet
 // keeps them behind "Appearance …" and what is rarer behind "More …".
-const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
+const APPEARANCE = [
+  "Change icon",
+  "Change cover",
+  "Full width",
+  "Number captions",
+  "Change font",
+];
 async function pageAction(page: Page, item: string) {
   await button(page, "Page actions").click();
-  const sub = menu(page).getByRole("menuitem", { name: "Appearance", exact: true });
-  const entry = () => menu(page).getByRole("menuitem", { name: item, exact: true });
-  const level = menu(page).getByRole("menuitem", { name: APPEARANCE.includes(item) ? "Appearance …" : "More …", exact: true });
+  const sub = menu(page).getByRole("menuitem", {
+    name: "Appearance",
+    exact: true,
+  });
+  const entry = () =>
+    menu(page).getByRole("menuitem", { name: item, exact: true });
+  const level = menu(page).getByRole("menuitem", {
+    name: APPEARANCE.includes(item) ? "Appearance …" : "More …",
+    exact: true,
+  });
   if (!(await entry().count()) && (await level.count())) await level.click();
   else if (APPEARANCE.includes(item) && (await sub.count())) {
     await sub.click();
     // Over to the submenu the way a hand moves (a jump past its edge
     // closes it, as in every Radix menu).
     const box = (await entry().boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+      steps: 12,
+    });
   }
   await entry().click();
 }
@@ -1504,7 +2789,12 @@ async function accountMenu(page: Page, ctx: SceneContext) {
 }
 
 // A page of its own with the given HTML, opened, the editor ready.
-async function editorWith(page: Page, ctx: SceneContext, html: string, title = "Draft") {
+async function editorWith(
+  page: Page,
+  ctx: SceneContext,
+  html: string,
+  title = "Draft",
+) {
   const id = await ctx.fixture({ html, title });
   await ctx.open(`#page=${id}`);
   await editor(page).waitFor();
@@ -1521,7 +2811,11 @@ async function caretAfter(page: Page, text: string) {
 // The block handle of the block with this text (hover on desktop).
 async function blockMenu(page: Page, text: string) {
   await editor(page).getByText(text, { exact: true }).first().hover();
-  await page.getByRole("button", { name: new RegExp(`^Block actions: [^·]+ · ${text}$`) }).click();
+  await page
+    .getByRole("button", {
+      name: new RegExp(`^Block actions: [^·]+ · ${text}$`),
+    })
+    .click();
 }
 
 // Selects the words of a paragraph (the text menu shows above them).
@@ -1538,7 +2832,12 @@ async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   await withBootstrap(page, ctx, id, { pageComments: "above" });
 }
 type Boot = { modules: Record<string, unknown>; [key: string]: unknown };
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: Record<string, unknown> | ((boot: Boot) => Record<string, unknown>)) {
+async function withBootstrap(
+  page: Page,
+  ctx: SceneContext,
+  id: string,
+  patch: Record<string, unknown> | ((boot: Boot) => Record<string, unknown>),
+) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -1547,7 +2846,10 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
     const response = await route.fetch({ headers });
     if (!response.ok()) return route.fulfill({ response });
     const boot = (await response.json()) as Boot;
-    await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
+    await route.fulfill({
+      response,
+      json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) },
+    });
   });
   await ctx.open(`#page=${id}`);
   await documentReady(page);
@@ -1565,11 +2867,23 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
 
 // What a new account sees: the calm start (CALM_START_HIDDEN), in this
 // browser only – the seeded account shows every feature.
-const calmStart = (boot: Boot) => ({ modules: { ...boot.modules, hidden: CALM_START_HIDDEN, own: true } });
+const calmStart = (boot: Boot) => ({
+  modules: { ...boot.modules, hidden: CALM_START_HIDDEN, own: true },
+});
 // The checklist "Getting started" with `done` of its six steps ticked.
 const checklist = (...done: string[]) => {
-  const items = ["page", "task", "invite", "app", "search", "import"].map((id) => ({ id, done: done.includes(id) }));
-  return { gettingStarted: { hidden: false, goal: "personal", source: null, items, doneCount: done.length } };
+  const items = ["page", "task", "invite", "app", "search", "import"].map(
+    (id) => ({ id, done: done.includes(id) }),
+  );
+  return {
+    gettingStarted: {
+      hidden: false,
+      goal: "personal",
+      source: null,
+      items,
+      doneCount: done.length,
+    },
+  };
 };
 
 // "/query" + Enter in an empty line of a page of its own: the dialog of a
@@ -1591,7 +2905,12 @@ async function boardInsert(page: Page, name?: string) {
     .or(page.getByRole("button", { name: "More tools", exact: true }))
     .first()
     .click();
-  if (name) await page.locator(".wb-plus, .wb-sheet").getByRole("button", { name, exact: true }).first().click();
+  if (name)
+    await page
+      .locator(".wb-plus, .wb-sheet")
+      .getByRole("button", { name, exact: true })
+      .first()
+      .click();
 }
 
 // A whiteboard of its own with a table on it, selected (#455).
@@ -1618,7 +2937,8 @@ async function boardTable(page: Page, ctx: SceneContext) {
 async function boardMindMap(page: Page, ctx: SceneContext) {
   const id = await ctx.fixture({ kind: "whiteboard", title: "Mind map" });
   const Y = await import("yjs");
-  const { buildMindMap, LAUNCH_PLAN } = await import("../../tests/helpers/mind-map-board");
+  const { buildMindMap, LAUNCH_PLAN } =
+    await import("../../tests/helpers/mind-map-board");
   const { items, ids } = buildMindMap(LAUNCH_PLAN);
   const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
   const doc = new Y.Doc();
@@ -1626,17 +2946,27 @@ async function boardMindMap(page: Page, ctx: SceneContext) {
   const before = Y.encodeStateVector(doc);
   for (const { id: key, ...props } of items) {
     const map = new Y.Map<unknown>();
-    for (const [k, v] of Object.entries(props)) if (v !== undefined) map.set(k, v);
+    for (const [k, v] of Object.entries(props))
+      if (v !== undefined) map.set(k, v);
     doc.getMap("items").set(key, map);
   }
-  const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64");
-  await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update });
+  const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString(
+    "base64",
+  );
+  await ctx.command({
+    action: "whiteboard.sync",
+    pageId: id,
+    generation: data.whiteboard.generation,
+    update,
+  });
   if (ctx.phone) {
     // The whole map fitted on a phone is too small to read: the board opens
     // at the "Marketing" branch instead, as laid out on the board, in the
     // view the board remembers per page and device.
     const { applyMindLayout } = await import("../../lib/whiteboard-mindmap");
-    const branch = ["Marketing", "Newsletter", "Social media", "Press kit"].map((t) => ids.get(t));
+    const branch = ["Marketing", "Newsletter", "Social media", "Press kit"].map(
+      (t) => ids.get(t),
+    );
     const shown = applyMindLayout(items).filter((i) => branch.includes(i.id));
     const box = {
       x: Math.min(...shown.map((i) => i.x)),
@@ -1646,8 +2976,15 @@ async function boardMindMap(page: Page, ctx: SceneContext) {
     };
     const size = page.viewportSize() ?? { width: 390, height: 844 };
     const zoom = Math.min(1, (size.width - 48) / (box.r - box.x));
-    const view = { zoom, x: (box.x + box.r) / 2 - size.width / zoom / 2, y: (box.y + box.b) / 2 - size.height / zoom / 2 };
-    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [`flowplan-board-view:${id}`, JSON.stringify(view)] as const);
+    const view = {
+      zoom,
+      x: (box.x + box.r) / 2 - size.width / zoom / 2,
+      y: (box.y + box.b) / 2 - size.height / zoom / 2,
+    };
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [`flowplan-board-view:${id}`, JSON.stringify(view)] as const,
+    );
   }
   await ctx.open(`#page=${id}`);
   await loaded(page);
@@ -1675,12 +3012,22 @@ function seedMeetings(ctx: SceneContext): Promise<string[]> {
 }
 async function planMeetings(ctx: SceneContext): Promise<string[]> {
   const { workspaceId, spaceId } = ctx.ids;
-  await ctx.command({ action: "workspace.modules", workspaceId, turnOn: ["scheduling", "calls"] });
+  await ctx.command({
+    action: "workspace.modules",
+    workspaceId,
+    turnOn: ["scheduling", "calls"],
+  });
   const zone = "Europe/Berlin";
   const list = async () => {
     const from = Date.now() - 86_400_000;
-    const answer = await ctx.api.get(`/api/scheduling/meetings?workspace=${workspaceId}&from=${from}&to=${from + 28 * 86_400_000}`);
-    return ((await answer.json()).meetings ?? []) as { id: string; title: string; start: number }[];
+    const answer = await ctx.api.get(
+      `/api/scheduling/meetings?workspace=${workspaceId}&from=${from}&to=${from + 28 * 86_400_000}`,
+    );
+    return ((await answer.json()).meetings ?? []) as {
+      id: string;
+      title: string;
+      start: number;
+    }[];
   };
   const titles = ["Design review", "Sprint planning", "Weekly sync"];
   let meetings = await list();
@@ -1688,19 +3035,64 @@ async function planMeetings(ctx: SceneContext): Promise<string[]> {
     // A local time in the zone, `days` from today at `hour` (today: at least an hour from now).
     const local = (days: number, hour: number) => {
       const d = new Date(Date.now() + days * 86_400_000);
-      const day = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+      const day = new Intl.DateTimeFormat("en-CA", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d);
       return `${day}T${String(hour).padStart(2, "0")}:00`;
     };
-    const nowHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-    const today = nowHour < 21 ? { days: 0, hour: nowHour + 2 } : { days: 1, hour: 8 };
+    const nowHour = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: zone,
+        hour: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date()),
+    );
+    const today =
+      nowHour < 21 ? { days: 0, hour: nowHour + 2 } : { days: 1, hour: 8 };
     const plan = [
-      { title: titles[0], start: local(today.days, today.hour), duration: 45, agenda: "Walk through the new onboarding screens.\nDecide on the empty states." },
-      { title: titles[1], start: local(today.days + 1, 10), duration: 60, agenda: "Goals of the next sprint" },
-      { title: titles[2], start: local(today.days + 3, 14), duration: 30, rule: { freq: "weekly", interval: 1 } },
+      {
+        title: titles[0],
+        start: local(today.days, today.hour),
+        duration: 45,
+        agenda:
+          "Walk through the new onboarding screens.\nDecide on the empty states.",
+      },
+      {
+        title: titles[1],
+        start: local(today.days + 1, 10),
+        duration: 60,
+        agenda: "Goals of the next sprint",
+      },
+      {
+        title: titles[2],
+        start: local(today.days + 3, 14),
+        duration: 30,
+        rule: { freq: "weekly", interval: 1 },
+      },
     ];
     for (const m of plan)
       if (!meetings.some((x) => x.title === m.title))
-        await ctx.command({ action: "scheduling.create", workspaceId, spaceId, timeZone: zone, ...m }).catch(() => ctx.command({ action: "scheduling.create", workspaceId, spaceId, timeZone: zone, ...m, rule: undefined }));
+        await ctx
+          .command({
+            action: "scheduling.create",
+            workspaceId,
+            spaceId,
+            timeZone: zone,
+            ...m,
+          })
+          .catch(() =>
+            ctx.command({
+              action: "scheduling.create",
+              workspaceId,
+              spaceId,
+              timeZone: zone,
+              ...m,
+              rule: undefined,
+            }),
+          );
     meetings = await list();
   }
   return meetings.filter((m) => titles.includes(m.title)).map((m) => m.id);
@@ -1711,7 +3103,13 @@ async function planMeetings(ctx: SceneContext): Promise<string[]> {
 // three calendars and meetings, one of them running now.
 async function routeSidebarAgenda(page: Page) {
   // "Private" is a device calendar with its own colour (#1737).
-  const event = (title: string, day: string, from: string | null, to: string | null, calendar: string) => ({
+  const event = (
+    title: string,
+    day: string,
+    from: string | null,
+    to: string | null,
+    calendar: string,
+  ) => ({
     ...(calendar === "Private" ? { color: "#ff9500" } : {}),
     type: "event",
     title,
@@ -1723,7 +3121,13 @@ async function routeSidebarAgenda(page: Page) {
     url: "#home",
   });
   const items = [
-    event("Company holiday planning", "2026-10-15", null, null, "Team calendar"),
+    event(
+      "Company holiday planning",
+      "2026-10-15",
+      null,
+      null,
+      "Team calendar",
+    ),
     event("Dentist", "2026-10-15", "14:00", "15:00", "Private"),
     event("Lunch with Sam", "2026-10-16", "10:30", "11:30", "Private"),
     event("Release 2.4", "2026-10-16", null, null, "Roadmap"),
@@ -1731,13 +3135,37 @@ async function routeSidebarAgenda(page: Page) {
     event("Board meeting", "2026-10-21", "13:00", "14:30", "Team calendar"),
   ];
   await page.route("**/api/home/data", (route) => {
-    const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
-    const widget = body?.widgets?.find((w) => w.id === "sidebar-agenda" || w.id === "sidebar-day");
+    const body = route.request().postDataJSON() as {
+      widgets?: { id: string }[];
+    } | null;
+    const widget = body?.widgets?.find(
+      (w) => w.id === "sidebar-agenda" || w.id === "sidebar-day",
+    );
     if (!widget) return route.continue();
-    return route.fulfill({ json: { widgets: [{ id: widget.id, ok: true, data: { items: widget.id === "sidebar-agenda" ? items : [], calendars: 3, total: items.length } }] } });
+    return route.fulfill({
+      json: {
+        widgets: [
+          {
+            id: widget.id,
+            ok: true,
+            data: {
+              items: widget.id === "sidebar-agenda" ? items : [],
+              calendars: 3,
+              total: items.length,
+            },
+          },
+        ],
+      },
+    });
   });
   const at = (iso: string) => Date.parse(iso);
-  const meeting = (id: string, title: string, start: string, minutes: number, extra: Record<string, unknown> = {}) => ({
+  const meeting = (
+    id: string,
+    title: string,
+    start: string,
+    minutes: number,
+    extra: Record<string, unknown> = {},
+  ) => ({
     id,
     title,
     start: at(start),
@@ -1753,12 +3181,36 @@ async function routeSidebarAgenda(page: Page) {
     ...extra,
   });
   const meetings = [
-    meeting("00000000-0000-4000-8000-0000000000a1", "Design review", "2026-10-15T07:15:00Z", 45, { callRunning: true, call: true }),
-    meeting("00000000-0000-4000-8000-0000000000a2", "Weekly sync", "2026-10-15T12:00:00Z", 30, { series: true }),
-    meeting("00000000-0000-4000-8000-0000000000a3", "Sprint planning", "2026-10-16T08:00:00Z", 60),
-    meeting("00000000-0000-4000-8000-0000000000a4", "1:1 with Mara", "2026-10-20T09:00:00Z", 30),
+    meeting(
+      "00000000-0000-4000-8000-0000000000a1",
+      "Design review",
+      "2026-10-15T07:15:00Z",
+      45,
+      { callRunning: true, call: true },
+    ),
+    meeting(
+      "00000000-0000-4000-8000-0000000000a2",
+      "Weekly sync",
+      "2026-10-15T12:00:00Z",
+      30,
+      { series: true },
+    ),
+    meeting(
+      "00000000-0000-4000-8000-0000000000a3",
+      "Sprint planning",
+      "2026-10-16T08:00:00Z",
+      60,
+    ),
+    meeting(
+      "00000000-0000-4000-8000-0000000000a4",
+      "1:1 with Mara",
+      "2026-10-20T09:00:00Z",
+      30,
+    ),
   ];
-  await page.route("**/api/scheduling/meetings?*", (route) => route.fulfill({ json: { meetings } }));
+  await page.route("**/api/scheduling/meetings?*", (route) =>
+    route.fulfill({ json: { meetings } }),
+  );
 }
 
 // The Agenda widget's month (#1495): October 2026 with events on a few
@@ -1766,7 +3218,13 @@ async function routeSidebarAgenda(page: Page) {
 // and the widget's own when it pages). Other months come back empty.
 async function routeHomeMonth(page: Page) {
   // "Private" is a device calendar with its own colour (#1737).
-  const event = (title: string, day: string, from: string | null, to: string | null, calendar: string) => ({
+  const event = (
+    title: string,
+    day: string,
+    from: string | null,
+    to: string | null,
+    calendar: string,
+  ) => ({
     ...(calendar === "Private" ? { color: "#ff9500" } : {}),
     type: "event",
     title,
@@ -1779,27 +3237,80 @@ async function routeHomeMonth(page: Page) {
   });
   const items = [
     event("Team breakfast", "2026-10-02", "07:00", "08:00", "Team calendar"),
-    event("Company holiday planning", "2026-10-15", null, null, "Team calendar"),
+    event(
+      "Company holiday planning",
+      "2026-10-15",
+      null,
+      null,
+      "Team calendar",
+    ),
     event("Dentist", "2026-10-15", "14:00", "15:00", "Private"),
     event("Release 2.4", "2026-10-16", null, null, "Roadmap"),
     event("Lunch with Sam", "2026-10-16", "10:30", "11:30", "Private"),
-    { type: "task", title: "Send the release notes", day: "2026-10-16", start: "2026-10-16", end: "2026-10-16", timed: false, calendar: "Tasks", url: "#home" },
+    {
+      type: "task",
+      title: "Send the release notes",
+      day: "2026-10-16",
+      start: "2026-10-16",
+      end: "2026-10-16",
+      timed: false,
+      calendar: "Tasks",
+      url: "#home",
+    },
     event("Customer workshop", "2026-10-19", "08:00", "11:00", "Team calendar"),
     event("Board meeting", "2026-10-21", "13:00", "14:30", "Team calendar"),
     event("Autumn break", "2026-10-26", null, null, "Private"),
   ];
   await page.route("**/api/home/data", async (route) => {
-    const body = route.request().postDataJSON() as { widgets?: { id: string; kind: string; config?: { month?: string; display?: string } }[] } | null;
+    const body = route.request().postDataJSON() as {
+      widgets?: {
+        id: string;
+        kind: string;
+        config?: { month?: string; display?: string };
+      }[];
+    } | null;
     const widget = body?.widgets?.find((w) => w.id === "agenda-month");
     if (!widget) return route.continue();
     const month = widget.config?.month ?? "2026-10";
-    const shown = widget.config?.display === "month" ? (month === "2026-10" ? items : []) : [];
+    const shown =
+      widget.config?.display === "month"
+        ? month === "2026-10"
+          ? items
+          : []
+        : [];
     const counts: Record<string, number> = {};
     for (const i of shown) counts[i.day] = (counts[i.day] ?? 0) + 1;
     const others = (body?.widgets ?? []).filter((w) => w !== widget);
-    const rest = others.length ? ((await (await route.fetch({ postData: JSON.stringify({ ...body, widgets: others }) })).json()) as { widgets: unknown[] }).widgets : [];
+    const rest = others.length
+      ? (
+          (await (
+            await route.fetch({
+              postData: JSON.stringify({ ...body, widgets: others }),
+            })
+          ).json()) as { widgets: unknown[] }
+        ).widgets
+      : [];
     return route.fulfill({
-      json: { widgets: [{ id: widget.id, kind: "calendar", ok: true, data: { display: "month", month, from: `${month}-01`, to: `${month}-31`, calendars: 3, total: shown.length, items: shown, counts } }, ...rest] },
+      json: {
+        widgets: [
+          {
+            id: widget.id,
+            kind: "calendar",
+            ok: true,
+            data: {
+              display: "month",
+              month,
+              from: `${month}-01`,
+              to: `${month}-31`,
+              calendars: 3,
+              total: shown.length,
+              items: shown,
+              counts,
+            },
+          },
+          ...rest,
+        ],
+      },
     });
   });
 }
@@ -1807,41 +3318,155 @@ async function routeHomeMonth(page: Page) {
 // Meeting rooms (#1472): the instance's rooms belong to every scene, so
 // they are answered here – one free, one taken now and then, one taken.
 const GALLERY_ROOMS = [
-  { id: "00000000-0000-4000-8000-0000000000c1", name: "Alster", capacity: 8, equipment: ["screen", "camera", "whiteboard"], building: "Harbour house", floor: "3rd floor", checkinMin: 10, external: { staleSince: null } },
-  { id: "00000000-0000-4000-8000-0000000000c2", name: "Elbe", capacity: 4, equipment: ["screen"], building: "Harbour house", floor: "Ground floor", checkinMin: null, external: { staleSince: Date.UTC(2026, 9, 15, 5) } },
-  { id: "00000000-0000-4000-8000-0000000000c3", name: "Town hall", capacity: 60, equipment: ["screen", "microphone", "accessible"], building: "", floor: "", checkinMin: null, external: null },
+  {
+    id: "00000000-0000-4000-8000-0000000000c1",
+    name: "Alster",
+    capacity: 8,
+    equipment: ["screen", "camera", "whiteboard"],
+    building: "Harbour house",
+    floor: "3rd floor",
+    checkinMin: 10,
+    external: { staleSince: null },
+  },
+  {
+    id: "00000000-0000-4000-8000-0000000000c2",
+    name: "Elbe",
+    capacity: 4,
+    equipment: ["screen"],
+    building: "Harbour house",
+    floor: "Ground floor",
+    checkinMin: null,
+    external: { staleSince: Date.UTC(2026, 9, 15, 5) },
+  },
+  {
+    id: "00000000-0000-4000-8000-0000000000c3",
+    name: "Town hall",
+    capacity: 60,
+    equipment: ["screen", "microphone", "accessible"],
+    building: "",
+    floor: "",
+    checkinMin: null,
+    external: null,
+  },
 ];
 // Their external calendars: one with an overlap, one that stopped answering.
 const GALLERY_CALENDARS = [
-  { kind: "caldav", label: "Alster", host: "cloud.example.org", showDetails: true, writes: true, syncedAt: Date.UTC(2026, 9, 15, 7, 58), staleSince: null, error: null, skipped: 0, unwritten: 0, conflicts: [{ start: Date.UTC(2026, 9, 20, 8), end: Date.UTC(2026, 9, 20, 9), organizer: "Emma Fischer", running: false }, { start: Date.UTC(2026, 9, 15, 7), end: Date.UTC(2026, 9, 15, 8, 30), organizer: null, running: true }] },
-  { kind: "ics", label: "calendar.example.com", host: "calendar.example.com", showDetails: false, writes: false, syncedAt: Date.UTC(2026, 9, 15, 5), staleSince: Date.UTC(2026, 9, 15, 5), error: "unreachable", skipped: 1, unwritten: 0, conflicts: [] },
+  {
+    kind: "caldav",
+    label: "Alster",
+    host: "cloud.example.org",
+    showDetails: true,
+    writes: true,
+    syncedAt: Date.UTC(2026, 9, 15, 7, 58),
+    staleSince: null,
+    error: null,
+    skipped: 0,
+    unwritten: 0,
+    conflicts: [
+      {
+        start: Date.UTC(2026, 9, 20, 8),
+        end: Date.UTC(2026, 9, 20, 9),
+        organizer: "Emma Fischer",
+        running: false,
+      },
+      {
+        start: Date.UTC(2026, 9, 15, 7),
+        end: Date.UTC(2026, 9, 15, 8, 30),
+        organizer: null,
+        running: true,
+      },
+    ],
+  },
+  {
+    kind: "ics",
+    label: "calendar.example.com",
+    host: "calendar.example.com",
+    showDetails: false,
+    writes: false,
+    syncedAt: Date.UTC(2026, 9, 15, 5),
+    staleSince: Date.UTC(2026, 9, 15, 5),
+    error: "unreachable",
+    skipped: 1,
+    unwritten: 0,
+    conflicts: [],
+  },
 ];
 async function routeRooms(page: Page) {
-  const at = (hour: number, minute = 0) => Date.UTC(2026, 9, 15, hour - 2, minute);
+  const at = (hour: number, minute = 0) =>
+    Date.UTC(2026, 9, 15, hour - 2, minute);
   const busy = [
-    [[at(9), at(10)], [at(13), at(14, 30)]],
+    [
+      [at(9), at(10)],
+      [at(13), at(14, 30)],
+    ],
     [],
     [[at(8), at(18)]],
   ];
-  await page.route("**/api/rooms?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS } }));
-  await page.route("**/api/rooms/day?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, timeZone: "Europe/Berlin", busy: busy[i].map(([start, end]) => ({ start, end })) })) } }));
+  await page.route("**/api/rooms?*", (route) =>
+    route.fulfill({ json: { rooms: GALLERY_ROOMS } }),
+  );
+  await page.route("**/api/rooms/day?*", (route) =>
+    route.fulfill({
+      json: {
+        rooms: GALLERY_ROOMS.map((r, i) => ({
+          ...r,
+          timeZone: "Europe/Berlin",
+          busy: busy[i].map(([start, end]) => ({ start, end })),
+        })),
+      },
+    }),
+  );
   await page.route("**/api/rooms/available", (route) =>
     route.fulfill({
       json: {
         times: 1,
-        rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, times: i === 1 ? 10 : 1, taken: [0, 2, 1][i], conflicts: i ? [{ start: at(9), end: at(10) }] : [] })),
+        rooms: GALLERY_ROOMS.map((r, i) => ({
+          ...r,
+          times: i === 1 ? 10 : 1,
+          taken: [0, 2, 1][i],
+          conflicts: i ? [{ start: at(9), end: at(10) }] : [],
+        })),
       },
     }),
   );
   await page.route("**/api/rooms/admin", (route) =>
     route.fulfill({
       json: {
-        rooms: GALLERY_ROOMS.map(({ checkinMin, external: _external, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, guestQr: i ? [] : [{ title: "Guest Wi-Fi", text: "Network: Harbour guests", qr: "WIFI:T:WPA;S:Harbour guests;P:example;;" }], source: i < 2 ? "external" : "flowplan", calendar: GALLERY_CALENDARS[i] ?? null, upcoming: 3 })),
+        rooms: GALLERY_ROOMS.map(
+          ({ checkinMin, external: _external, ...r }, i) => ({
+            ...r,
+            allWorkspaces: i !== 1,
+            workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [],
+            timeZone: "Europe/Berlin",
+            checkin: !!checkinMin,
+            checkinMin: 10,
+            spontaneousMax: 60,
+            guestQr: i
+              ? []
+              : [
+                  {
+                    title: "Guest Wi-Fi",
+                    text: "Network: Harbour guests",
+                    qr: "WIFI:T:WPA;S:Harbour guests;P:example;;",
+                  },
+                ],
+            source: i < 2 ? "external" : "flowplan",
+            calendar: GALLERY_CALENDARS[i] ?? null,
+            upcoming: 3,
+          }),
+        ),
         workspaces: [
           { id: "00000000-0000-4000-8000-0000000000e1", name: "Sales" },
           { id: "00000000-0000-4000-8000-0000000000e2", name: "Studio" },
         ],
-        equipment: ["screen", "camera", "whiteboard", "phone", "microphone", "accessible"],
+        equipment: [
+          "screen",
+          "camera",
+          "whiteboard",
+          "phone",
+          "microphone",
+          "accessible",
+        ],
       },
     }),
   );
@@ -1850,13 +3475,24 @@ async function routeRooms(page: Page) {
 // The meetings page through the sidebar (or, on a phone, its address).
 async function openMeetings(page: Page, ctx: SceneContext) {
   await ctx.open("#home");
-  const link = page.locator("aside.sidebar").getByRole("button", { name: "Meetings", exact: true });
+  const link = page
+    .locator("aside.sidebar")
+    .getByRole("button", { name: "Meetings", exact: true });
   if (!ctx.phone) await link.click();
   // The address once the app has settled (set earlier, the start page may win).
   else
     for (let attempt = 0; attempt < 3; attempt++) {
       await page.evaluate(() => (location.hash = "#meetings"));
-      if (await page.locator(".meetings-screen").waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
+      if (
+        await page
+          .locator(".meetings-screen")
+          .waitFor({ timeout: 4000 })
+          .then(
+            () => true,
+            () => false,
+          )
+      )
+        break;
       await page.evaluate(() => (location.hash = "#home"));
     }
   await page.locator(".meetings-screen").waitFor();
@@ -1869,18 +3505,35 @@ async function openMeetings(page: Page, ctx: SceneContext) {
 // variants run in parallel, and one's reset must not land before another's
 // screenshot.
 let homeLayoutTurn: Promise<unknown> = Promise.resolve();
-async function withHomeLayout(ctx: SceneContext, widgets: object[], show: () => Promise<void>) {
+async function withHomeLayout(
+  ctx: SceneContext,
+  widgets: object[],
+  show: () => Promise<void>,
+) {
   const turn = homeLayoutTurn.then(async () => {
     await ctx.command({
       action: "home.save",
       workspaceId: ctx.ids.workspaceId,
-      layout: { version: 1, widgets, appearance: { header: { type: "none", value: "", position: 50 }, density: "comfortable", background: "none", icon: "", width: "normal" } },
+      layout: {
+        version: 1,
+        widgets,
+        appearance: {
+          header: { type: "none", value: "", position: 50 },
+          density: "comfortable",
+          background: "none",
+          icon: "",
+          width: "normal",
+        },
+      },
     });
     try {
       await show();
     } finally {
       // The seeded start page again for the scenes after this one.
-      await ctx.command({ action: "home.reset", workspaceId: ctx.ids.workspaceId });
+      await ctx.command({
+        action: "home.reset",
+        workspaceId: ctx.ids.workspaceId,
+      });
     }
   });
   homeLayoutTurn = turn.catch(() => {});
@@ -1890,21 +3543,52 @@ async function withHomeLayout(ctx: SceneContext, widgets: object[], show: () => 
 // Überwachung's overview as on a busy instance: the server's own answer
 // with the key figures' numbers and trends replaced (deterministic).
 async function busyMonitoring(page: Page) {
-  const wave = (n: number, base: number, swing: number) => Array.from({ length: n }, (_, i) => Math.round(base + swing * Math.sin(i * 1.3) + (i % 3) * swing * 0.2));
+  const wave = (n: number, base: number, swing: number) =>
+    Array.from({ length: n }, (_, i) =>
+      Math.round(base + swing * Math.sin(i * 1.3) + (i % 3) * swing * 0.2),
+    );
   await page.route("**/api/admin/monitoring?view=overview*", async (route) => {
     const response = await route.fetch();
     const d = await response.json();
     d.collecting = { ...d.collecting, enabled: true, since: 0 };
     d.kpis = { ...d.kpis, active24h: 83, activeNow: 16, activeToday: 74 };
     const people = wave(24, 30, 18);
-    d.active = (d.active?.length ? d.active : people.map((_, i) => ({ at: i }))).slice(-24).map((p: object, i: number) => ({ ...p, people: people[i] }));
-    d.storage = { ...d.storage, total: 1.8 * 1024 ** 3, weekDelta: 1.1 * 1024 ** 3, disk: { free: 77 * 1024 ** 3, total: 100 * 1024 ** 3 } };
+    d.active = (d.active?.length ? d.active : people.map((_, i) => ({ at: i })))
+      .slice(-24)
+      .map((p: object, i: number) => ({ ...p, people: people[i] }));
+    d.storage = {
+      ...d.storage,
+      total: 1.8 * 1024 ** 3,
+      weekDelta: 1.1 * 1024 ** 3,
+      disk: { free: 77 * 1024 ** 3, total: 100 * 1024 ** 3 },
+    };
     const sent = wave(7, 22, 9);
-    d.deliveries = { failed: 0, days: d.deliveries.days.map((x: object, i: number) => ({ ...x, webhooks: sent[i], push: 0, mail: 0 })) };
+    d.deliveries = {
+      failed: 0,
+      days: d.deliveries.days.map((x: object, i: number) => ({
+        ...x,
+        webhooks: sent[i],
+        push: 0,
+        mail: 0,
+      })),
+    };
     const tokens = wave(14, 46_000, 20_000);
-    d.ai = { ...d.ai, days: d.ai.days.map((x: object, i: number) => ({ ...x, tokensIn: Math.round(tokens[i] * 0.8), tokensOut: Math.round(tokens[i] * 0.2), requests: 12 + (i % 4) })) };
+    d.ai = {
+      ...d.ai,
+      days: d.ai.days.map((x: object, i: number) => ({
+        ...x,
+        tokensIn: Math.round(tokens[i] * 0.8),
+        tokensOut: Math.round(tokens[i] * 0.2),
+        requests: 12 + (i % 4),
+      })),
+    };
     d.health = { ...d.health, ai: { ...d.health.ai, enabled: true } };
-    d.errorsDay = { errors: 0, previous: { errors: 2 }, requests: 117_903, hourly: Array.from({ length: 24 }, () => 0) };
+    d.errorsDay = {
+      errors: 0,
+      previous: { errors: 2 },
+      requests: 117_903,
+      hourly: Array.from({ length: 24 }, () => 0),
+    };
     await route.fulfill({ response, json: d });
   });
 }
@@ -1914,7 +3598,12 @@ async function busyMonitoring(page: Page) {
 // gallery's server sends no e-mail).
 async function givenUpMail(page: Page) {
   const at = Date.UTC(2026, 11, 14, 9, 30);
-  const failure = (id: string, recipient: string, minutes: number, resolved?: { by: string | null; after: number }) => ({
+  const failure = (
+    id: string,
+    recipient: string,
+    minutes: number,
+    resolved?: { by: string | null; after: number },
+  ) => ({
     id,
     recipient,
     error: "connect ECONNREFUSED 10.0.0.25:587",
@@ -1938,8 +3627,26 @@ async function givenUpMail(page: Page) {
       sentWeek: 214,
       lastError: "connect ECONNREFUSED 10.0.0.25:587",
       failures: {
-        open: [failure("00000000-0000-4000-8000-0000000012a1", "le•••@example.org", 20), failure("00000000-0000-4000-8000-0000000012a2", "t•••@example.org", 45)],
-        resolved: [failure("00000000-0000-4000-8000-0000000012a3", "ma•••@example.org", 180, { by: "Gallery Admin", after: 60 })],
+        open: [
+          failure(
+            "00000000-0000-4000-8000-0000000012a1",
+            "le•••@example.org",
+            20,
+          ),
+          failure(
+            "00000000-0000-4000-8000-0000000012a2",
+            "t•••@example.org",
+            45,
+          ),
+        ],
+        resolved: [
+          failure(
+            "00000000-0000-4000-8000-0000000012a3",
+            "ma•••@example.org",
+            180,
+            { by: "Gallery Admin", after: 60 },
+          ),
+        ],
         openTotal: 2,
         resolvedTotal: 1,
       },
@@ -1954,7 +3661,13 @@ async function givenUpMail(page: Page) {
 // blocked until …" and "Unblock" in place of "Block address".
 async function blockedIncident(page: Page) {
   const at = Date.UTC(2026, 9, 15, 7, 10);
-  const blocked = { address: { id: "00000000-0000-4000-8000-0000000015b2", until: at + 24 * 3_600_000 }, network: null };
+  const blocked = {
+    address: {
+      id: "00000000-0000-4000-8000-0000000015b2",
+      until: at + 24 * 3_600_000,
+    },
+    network: null,
+  };
   const incident = {
     id: "00000000-0000-4000-8000-0000000015b1",
     rule: "credential_stuffing",
@@ -1976,9 +3689,30 @@ async function blockedIncident(page: Page) {
       if (route.request().method() !== "GET") return await route.fallback();
       const response = await route.fetch();
       const d = await response.json();
-      d.summary = { ...d.summary, openIncidents: d.summary.openIncidents + 1, criticalIncidents: d.summary.criticalIncidents + 1, blocks: d.summary.blocks + 1 };
-      d.incidents = { ...d.incidents, items: [incident, ...d.incidents.items], total: d.incidents.total + 1, open: d.incidents.open + 1 };
-      d.addresses = [{ network: incident.network, address: incident.address, failures: 12, accounts: 5, refused: 0, lastAt: incident.lastAt, blocked }, ...d.addresses];
+      d.summary = {
+        ...d.summary,
+        openIncidents: d.summary.openIncidents + 1,
+        criticalIncidents: d.summary.criticalIncidents + 1,
+        blocks: d.summary.blocks + 1,
+      };
+      d.incidents = {
+        ...d.incidents,
+        items: [incident, ...d.incidents.items],
+        total: d.incidents.total + 1,
+        open: d.incidents.open + 1,
+      };
+      d.addresses = [
+        {
+          network: incident.network,
+          address: incident.address,
+          failures: 12,
+          accounts: 5,
+          refused: 0,
+          lastAt: incident.lastAt,
+          blocked,
+        },
+        ...d.addresses,
+      ];
       await route.fulfill({ response, json: d });
     },
   );
@@ -1988,62 +3722,124 @@ async function blockedIncident(page: Page) {
 // comes, held on screen by a request that never answers – the page's data,
 // or the instance's data an administration section waits for. Opened from the start page (not by a reload), as
 // a click in the sidebar does.
-async function holdLoading(page: Page, ctx: SceneContext, url: string | RegExp, hash: string, placeholder: string) {
+async function holdLoading(
+  page: Page,
+  ctx: SceneContext,
+  url: string | RegExp,
+  hash: string,
+  placeholder: string,
+) {
   await page.route(url, () => {});
   await ctx.open("#home");
   await page.evaluate((target) => (location.hash = target), hash);
   await page.locator(placeholder).first().waitFor({ timeout: 20_000 });
 }
-const pagePlaceholder = (shape: string) => `.page-skeleton[data-skeleton="${shape}"]`;
+const pagePlaceholder = (shape: string) =>
+  `.page-skeleton[data-skeleton="${shape}"]`;
 const pageData = (id: string) => new RegExp(`/api/pages/${id}(\\?[^/]*)?$`);
 const loadingScenes: Scene[] = [
   {
     id: "loading-document",
     group: "Pages",
-    title: "A document while it opens – its column, head and text as placeholders",
+    title:
+      "A document while it opens – its column, head and text as placeholders",
     covers: ["components/page-skeleton.tsx"],
-    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.documentId), `page=${ctx.ids.documentId}`, pagePlaceholder("document")),
+    steps: (page, ctx) =>
+      holdLoading(
+        page,
+        ctx,
+        pageData(ctx.ids.documentId),
+        `page=${ctx.ids.documentId}`,
+        pagePlaceholder("document"),
+      ),
   },
   {
     // The stored text while the editor's code loads (components/document-preview.tsx):
     // the code requests made after the start page are held, the page's data comes.
     id: "loading-document-text",
     group: "Pages",
-    title: "A document while its editor loads – the stored text, inert, where the editor will draw it",
-    covers: ["components/document-preview.tsx", "app/page-loading.css", "components/document-block-controls.tsx"],
+    title:
+      "A document while its editor loads – the stored text, inert, where the editor will draw it",
+    covers: [
+      "components/document-preview.tsx",
+      "app/page-loading.css",
+      "components/document-block-controls.tsx",
+    ],
     steps: async (page, ctx) => {
       await ctx.open("#home");
       await page.route("**/_next/static/chunks/**", () => {});
-      await page.evaluate((target) => (location.hash = target), `page=${ctx.ids.documentId}`);
-      await page.locator("[data-document-preview]").first().waitFor({ timeout: 20_000 });
+      await page.evaluate(
+        (target) => (location.hash = target),
+        `page=${ctx.ids.documentId}`,
+      );
+      await page
+        .locator("[data-document-preview]")
+        .first()
+        .waitFor({ timeout: 20_000 });
     },
   },
   {
     id: "loading-database",
     group: "Databases",
-    title: "A database while it opens – head, view tabs, toolbar and table as placeholders",
+    title:
+      "A database while it opens – head, view tabs, toolbar and table as placeholders",
     covers: ["components/page-skeleton.tsx"],
-    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.databaseId), `page=${ctx.ids.databaseId}`, pagePlaceholder("database")),
+    steps: (page, ctx) =>
+      holdLoading(
+        page,
+        ctx,
+        pageData(ctx.ids.databaseId),
+        `page=${ctx.ids.databaseId}`,
+        pagePlaceholder("database"),
+      ),
   },
   {
     id: "loading-whiteboard",
     group: "Whiteboard",
-    title: "A whiteboard while it opens – the canvas with its tool rail and title card",
+    title:
+      "A whiteboard while it opens – the canvas with its tool rail and title card",
     covers: ["components/page-skeleton.tsx"],
-    steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.whiteboardId), `page=${ctx.ids.whiteboardId}`, pagePlaceholder("whiteboard")),
+    steps: (page, ctx) =>
+      holdLoading(
+        page,
+        ctx,
+        pageData(ctx.ids.whiteboardId),
+        `page=${ctx.ids.whiteboardId}`,
+        pagePlaceholder("whiteboard"),
+      ),
   },
   {
     id: "loading-settings",
     group: "Settings",
-    title: "A settings section while its data loads – its cards below its head, in the pane",
+    title:
+      "A settings section while its data loads – its cards below its head, in the pane",
     covers: ["components/page-skeleton.tsx", "components/skeleton.tsx"],
-    steps: (page, ctx) => holdLoading(page, ctx, /\/api\/admin(\?[^/]*)?$/, "settings/instance/export", ".settings-body .sk-settings-card"),
+    steps: (page, ctx) =>
+      holdLoading(
+        page,
+        ctx,
+        /\/api\/admin(\?[^/]*)?$/,
+        "settings/instance/export",
+        ".settings-body .sk-settings-card",
+      ),
   },
 ];
 
 const pages: Scene[] = [
-  { id: "home", group: "Pages", title: "Start page", path: "#home", covers: ["app/sidebar.css"] },
-  { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox", covers: ["app/inbox.css"] },
+  {
+    id: "home",
+    group: "Pages",
+    title: "Start page",
+    path: "#home",
+    covers: ["app/sidebar.css"],
+  },
+  {
+    id: "inbox",
+    group: "Pages",
+    title: "Inbox",
+    path: "#inbox",
+    covers: ["app/inbox.css"],
+  },
   // The chat (#951): switched on for the seeded workspace first.
   {
     id: "chat-overview",
@@ -2051,7 +3847,11 @@ const pages: Scene[] = [
     title: "Chat – all conversations",
     covers: ["components/chat/chat-view.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
       await ctx.open("#chat");
     },
   },
@@ -2060,11 +3860,25 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Chat – a space's General channel with a message",
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
+      const list = await (
+        await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)
+      ).json();
+      const general = list.channels.find(
+        (c: { general: boolean; spaceId: string }) =>
+          c.general && c.spaceId === ctx.ids.spaceId,
+      );
       if (!general) return;
-      if (!general.lastSeq) await ctx.command({ action: "chat.send", channelId: general.id, text: "**Willkommen** im Kanal – siehe die Roadmap." });
+      if (!general.lastSeq)
+        await ctx.command({
+          action: "chat.send",
+          channelId: general.id,
+          text: "**Willkommen** im Kanal – siehe die Roadmap.",
+        });
       await ctx.open(`#chat/${general.id}`);
     },
   },
@@ -2074,9 +3888,18 @@ const pages: Scene[] = [
     title: "Chat – a pasted picture in the message field",
     covers: ["components/chat/chat-composer.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
+      const list = await (
+        await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)
+      ).json();
+      const general = list.channels.find(
+        (c: { general: boolean; spaceId: string }) =>
+          c.general && c.spaceId === ctx.ids.spaceId,
+      );
       await ctx.open(`#chat/${general.id}`);
       const field = page.locator(".chat-composer textarea").first();
       await field.waitFor();
@@ -2086,7 +3909,10 @@ const pages: Scene[] = [
           ["screenshot.png", "#7c9cf5", "#c9d6ff"],
           ["plan.png", "#f2b36d", "#fbe6c9"],
         ]) {
-          const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 300 });
+          const canvas = Object.assign(document.createElement("canvas"), {
+            width: 480,
+            height: 300,
+          });
           const draw = canvas.getContext("2d")!;
           const fill = draw.createLinearGradient(0, 0, 480, 300);
           fill.addColorStop(0, from);
@@ -2096,10 +3922,18 @@ const pages: Scene[] = [
           draw.fillStyle = "#ffffff";
           draw.fillRect(150, 90, 180, 24);
           draw.fillRect(150, 138, 120, 24);
-          const png = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), "image/png"));
+          const png = await new Promise<Blob>((done) =>
+            canvas.toBlob((b) => done(b!), "image/png"),
+          );
           data.items.add(new File([png], name, { type: "image/png" }));
         }
-        el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        el.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
       });
       await page.locator(".chat-composer-files img").nth(1).waitFor();
     },
@@ -2110,9 +3944,16 @@ const pages: Scene[] = [
     title: "Chat – new channel",
     covers: ["components/chat/chat-dialogs.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
       await ctx.open("#chat");
-      await page.getByRole("button", { name: /Neuer Kanal|New channel/ }).first().click();
+      await page
+        .getByRole("button", { name: /Neuer Kanal|New channel/ })
+        .first()
+        .click();
       await page.getByRole("dialog").waitFor();
     },
   },
@@ -2123,9 +3964,18 @@ const pages: Scene[] = [
     title: "Chat – new direct message",
     covers: ["components/chat/chat-dialogs.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
       await ctx.open("#chat");
-      await page.getByRole("button", { name: /Neue Direktnachricht|New direct message/ }).first().click();
+      await page
+        .getByRole("button", {
+          name: /Neue Direktnachricht|New direct message/,
+        })
+        .first()
+        .click();
       await page.getByRole("dialog").waitFor();
     },
   },
@@ -2135,12 +3985,21 @@ const pages: Scene[] = [
     title: "Chat – new private channel with its member picker",
     covers: ["components/chat/chat-dialogs.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
       await ctx.open("#chat");
-      await page.getByRole("button", { name: /Neuer Kanal|New channel/ }).first().click();
+      await page
+        .getByRole("button", { name: /Neuer Kanal|New channel/ })
+        .first()
+        .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("checkbox", { name: /Privat|Private/ }).check();
-      await dialog.getByRole("combobox", { name: /Mitglieder|Members/ }).waitFor();
+      await dialog
+        .getByRole("combobox", { name: /Mitglieder|Members/ })
+        .waitFor();
     },
   },
   // A channel's settings (#951, schema 185): the section list and its
@@ -2149,14 +4008,36 @@ const pages: Scene[] = [
     id: "chat-channel-settings",
     group: "Dialogs",
     title: "Chat – channel settings (permissions)",
-    covers: ["components/chat/channel-settings.tsx", "components/settings-dialog.tsx"],
+    covers: [
+      "components/chat/channel-settings.tsx",
+      "components/settings-dialog.tsx",
+    ],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
+      const list = await (
+        await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)
+      ).json();
+      const known = list.channels.find(
+        (c: { name: string | null }) => c.name === "projekt-alpha",
+      ) as { id: string } | undefined;
+      const channel =
+        known ??
+        ((await ctx.command({
+          action: "chat.channel.create",
+          spaceId: ctx.ids.spaceId,
+          name: "projekt-alpha",
+          topic: "Alles rund um das Projekt",
+        })) as { id: string });
       await ctx.open(`#chat/${channel.id}`);
-      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      await page
+        .getByRole("button", {
+          name: /Einstellungen der Unterhaltung|Conversation settings/,
+        })
+        .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
     },
@@ -2168,13 +4049,26 @@ const pages: Scene[] = [
     id: "chat-members-status",
     group: "Dialogs",
     title: "Chat – channel members with the status from calendars",
-    covers: ["components/chat/channel-settings.tsx", "components/chat/presence.tsx"],
+    covers: [
+      "components/chat/channel-settings.tsx",
+      "components/chat/presence.tsx",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
-      const pageId = await ctx.fixture({ title: "Busy times", kind: "database" });
-      const { database } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
+      const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user
+        ?.id ?? "") as string;
+      const pageId = await ctx.fixture({
+        title: "Busy times",
+        kind: "database",
+      });
+      const { database } = await (
+        await ctx.api.get(`/api/pages/${pageId}`)
+      ).json();
       await ctx.command({
         action: "database.update",
         pageId,
@@ -2185,21 +4079,61 @@ const pages: Scene[] = [
           { id: "end", name: "End", type: "date" },
           { id: "people", name: "People", type: "person" },
         ],
-        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "start", endDateField: "end", calendar: { mode: "week", timeZone: "UTC" }, filters: [], sorts: [] }],
+        views: [
+          {
+            id: "cal",
+            name: "Calendar",
+            type: "calendar",
+            dateField: "start",
+            endDateField: "end",
+            calendar: { mode: "week", timeZone: "UTC" },
+            filters: [],
+            sorts: [],
+          },
+        ],
       });
-      const minute = (ms: number) => `${new Date(ms).toISOString().slice(0, 16)}Z`;
+      const minute = (ms: number) =>
+        `${new Date(ms).toISOString().slice(0, 16)}Z`;
       const hour = 3_600_000;
       const start = Math.floor(Date.now() / hour) * hour;
-      await ctx.command({ action: "row.create", pageId, cells: { title: "Workshop", start: minute(start), end: minute(start + 3 * hour), people: [me] } });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      await ctx.command({
+        action: "row.create",
+        pageId,
+        cells: {
+          title: "Workshop",
+          start: minute(start),
+          end: minute(start + 3 * hour),
+          people: [me],
+        },
+      });
+      const list = await (
+        await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)
+      ).json();
+      const known = list.channels.find(
+        (c: { name: string | null }) => c.name === "projekt-alpha",
+      ) as { id: string } | undefined;
+      const channel =
+        known ??
+        ((await ctx.command({
+          action: "chat.channel.create",
+          spaceId: ctx.ids.spaceId,
+          name: "projekt-alpha",
+          topic: "Alles rund um das Projekt",
+        })) as { id: string });
       await ctx.open(`#chat/${channel.id}`);
-      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      await page
+        .getByRole("button", {
+          name: /Einstellungen der Unterhaltung|Conversation settings/,
+        })
+        .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
       // The status is read with the presence, once a minute.
-      for (let attempt = 0; attempt < 4 && !(await dialog.locator(".cs-person-status").count()); attempt++) {
+      for (
+        let attempt = 0;
+        attempt < 4 && !(await dialog.locator(".cs-person-status").count());
+        attempt++
+      ) {
         await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
         await page.waitForTimeout(25_000);
         await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
@@ -2215,14 +4149,40 @@ const pages: Scene[] = [
     title: "Chat – channel settings (incoming webhooks)",
     covers: ["components/chat/channel-settings.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "monitoring") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "monitoring", topic: "Alarme und Deployments" })) as { id: string });
-      const hooks = await (await ctx.api.get(`/api/chat/webhooks?channel=${channel.id}`)).json();
-      if (!hooks.webhooks.length) await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
+      const list = await (
+        await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)
+      ).json();
+      const known = list.channels.find(
+        (c: { name: string | null }) => c.name === "monitoring",
+      ) as { id: string } | undefined;
+      const channel =
+        known ??
+        ((await ctx.command({
+          action: "chat.channel.create",
+          spaceId: ctx.ids.spaceId,
+          name: "monitoring",
+          topic: "Alarme und Deployments",
+        })) as { id: string });
+      const hooks = await (
+        await ctx.api.get(`/api/chat/webhooks?channel=${channel.id}`)
+      ).json();
+      if (!hooks.webhooks.length)
+        await ctx.command({
+          action: "chat.webhook.create",
+          channelId: channel.id,
+          name: "Alertmanager",
+        });
       await ctx.open(`#chat/${channel.id}`);
-      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      await page
+        .getByRole("button", {
+          name: /Einstellungen der Unterhaltung|Conversation settings/,
+        })
+        .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("tab", { name: /Webhooks/ }).click();
     },
@@ -2235,12 +4195,30 @@ const pages: Scene[] = [
     title: "Chat – a message of an incoming webhook",
     covers: ["components/chat/chat-message.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "alarme") as { id: string; lastSeq: number } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "alarme" })) as { id: string; lastSeq?: number });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
+      const list = await (
+        await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)
+      ).json();
+      const known = list.channels.find(
+        (c: { name: string | null }) => c.name === "alarme",
+      ) as { id: string; lastSeq: number } | undefined;
+      const channel =
+        known ??
+        ((await ctx.command({
+          action: "chat.channel.create",
+          spaceId: ctx.ids.spaceId,
+          name: "alarme",
+        })) as { id: string; lastSeq?: number });
       if (!channel.lastSeq) {
-        const made = (await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" })) as { url: string };
+        const made = (await ctx.command({
+          action: "chat.webhook.create",
+          channelId: channel.id,
+          name: "Alertmanager",
+        })) as { url: string };
         const token = made.url.split("/").pop();
         await ctx.api.post(`/api/chat/webhooks/${token}`, {
           headers: { "Content-Type": "application/json" },
@@ -2272,13 +4250,26 @@ const pages: Scene[] = [
     title: "Chat – start a call in a channel",
     covers: ["components/chat/chat-call.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat", "calls"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat", "calls"],
+      });
+      const list = await (
+        await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)
+      ).json();
+      const general = list.channels.find(
+        (c: { general: boolean; spaceId: string }) =>
+          c.general && c.spaceId === ctx.ids.spaceId,
+      );
       if (!general) return;
       await ctx.open(`#chat/${general.id}`);
       await page.locator(".chat-call-start").click();
-      await page.getByRole("dialog", { name: /Anruf im Kanal starten|Start a call in the channel/ }).waitFor();
+      await page
+        .getByRole("dialog", {
+          name: /Anruf im Kanal starten|Start a call in the channel/,
+        })
+        .waitFor();
     },
   },
   // The call log of conversations (lib/calls/history.ts): the dialog from
@@ -2290,7 +4281,11 @@ const pages: Scene[] = [
     devices: ["desktop"],
     covers: ["components/calls/call-history-views.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat", "calls"],
+      });
       await ctx.open("#chat");
       await page.locator(".call-log-button").first().click();
       await page.getByRole("dialog", { name: /Anrufliste|Call log/ }).waitFor();
@@ -2305,8 +4300,14 @@ const pages: Scene[] = [
     title: "Meetings – none planned yet",
     realTime: true,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
-      await page.route("**/api/scheduling/meetings?*", (route) => route.fulfill({ json: { meetings: [] } }));
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
+      await page.route("**/api/scheduling/meetings?*", (route) =>
+        route.fulfill({ json: { meetings: [] } }),
+      );
       await openMeetings(page, ctx);
     },
   },
@@ -2319,7 +4320,11 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().waitFor();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .waitFor();
     },
   },
   {
@@ -2330,7 +4335,11 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .click();
       await page.locator(".mv-top h1").first().waitFor();
     },
   },
@@ -2344,20 +4353,40 @@ const pages: Scene[] = [
     realTime: true,
     steps: async (page, ctx) => {
       const [id] = await seedMeetings(ctx);
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls", "guestlinks"] });
-      await ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" }).catch(() => {});
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls", "guestlinks"],
+      });
+      await ctx
+        .command({ action: "scheduling.guestLink", meetingId: id, mode: "on" })
+        .catch(() => {});
       await page.route("**/api/scheduling/meeting?*", async (route) => {
         const answer = await route.fetch();
         const m = await answer.json();
         const now = Date.now();
         m.waiting = [
-          { id: "00000000-0000-4000-8000-000000000001", name: "Gina Gast", since: now - 60_000, state: "waiting" },
-          { id: "00000000-0000-4000-8000-000000000002", name: "Theo Tester", since: now - 20_000, state: "waiting" },
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            name: "Gina Gast",
+            since: now - 60_000,
+            state: "waiting",
+          },
+          {
+            id: "00000000-0000-4000-8000-000000000002",
+            name: "Theo Tester",
+            since: now - 20_000,
+            state: "waiting",
+          },
         ];
         await route.fulfill({ response: answer, json: m });
       });
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .click();
       await page.locator(".mv .waiting-banner").waitFor();
     },
   },
@@ -2371,8 +4400,15 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().click();
-      await page.locator(".mv-top").getByRole("button", { name: /^(Join|Beitreten)$/ }).click();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .click();
+      await page
+        .locator(".mv-top")
+        .getByRole("button", { name: /^(Join|Beitreten)$/ })
+        .click();
       await page.locator(".pre-join").waitFor();
     },
   },
@@ -2412,15 +4448,25 @@ const pages: Scene[] = [
       };`);
       // A page and so a call of its own: the other variants' calls still run.
       const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["calls"],
+      });
       await ctx.open(`#page=${pageId}`);
       // Phones do not show the button (they join from a meeting or a chat).
       await page.locator(".call-start").first().dispatchEvent("click");
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+      await panel
+        .getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ })
+        .click();
       await panel.getByRole("tab", { name: /^(Tools|Werkzeuge)$/ }).click();
       await panel.locator(".call-caption-device").waitFor();
-      await panel.getByRole("checkbox", { name: /Live captions for everyone|Live-Untertitel für alle/ }).click();
+      await panel
+        .getByRole("checkbox", {
+          name: /Live captions for everyone|Live-Untertitel für alle/,
+        })
+        .click();
       await panel.locator(".call-captions-bar").waitFor();
       await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
     },
@@ -2430,20 +4476,43 @@ const pages: Scene[] = [
     id: "call-settings",
     group: "Dialogs",
     title: "Call – devices and settings",
-    covers: ["components/calls/call-settings.tsx", "components/calls/call-panel.tsx", "components/calls/call-media-settings.tsx", "components/calls/call-view-controls.tsx", "app/calls.css", "app/call-view.css"],
+    covers: [
+      "components/calls/call-settings.tsx",
+      "components/calls/call-panel.tsx",
+      "components/calls/call-media-settings.tsx",
+      "components/calls/call-view-controls.tsx",
+      "app/calls.css",
+      "app/call-view.css",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
       const pageId = await ctx.fixture({ title: "Weekly meeting" });
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["calls"],
+      });
       await ctx.open(`#page=${pageId}`);
       // Phones do not show the button (they join from a meeting or a chat).
       await page.locator(".call-start").first().dispatchEvent("click");
       const panel = page.locator(".side-panel-call");
-      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+      await panel
+        .getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ })
+        .click();
       await panel.getByRole("button", { name: /^(More|Mehr)$/ }).click();
-      await page.getByRole("menuitem", { name: /^(Devices and settings|Geräte und Einstellungen)$/ }).click();
-      const dialog = page.getByRole("dialog", { name: /^(Devices and settings|Geräte und Einstellungen)$/ });
-      await dialog.getByRole("tab", { name: /^(Video and background|Video und Hintergrund)$/ }).click();
+      await page
+        .getByRole("menuitem", {
+          name: /^(Devices and settings|Geräte und Einstellungen)$/,
+        })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: /^(Devices and settings|Geräte und Einstellungen)$/,
+      });
+      await dialog
+        .getByRole("tab", {
+          name: /^(Video and background|Video und Hintergrund)$/,
+        })
+        .click();
       await dialog.locator(".call-settings-preview").waitFor();
     },
   },
@@ -2452,15 +4521,34 @@ const pages: Scene[] = [
     id: "call-send-display",
     group: "Dialogs",
     title: "Call – send it to a display",
-    covers: ["components/calls/send-display.tsx", "components/calls/call-panel.tsx", "app/present-remote.css"],
+    covers: [
+      "components/calls/send-display.tsx",
+      "components/calls/call-panel.tsx",
+      "app/present-remote.css",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
       const list = sendList();
-      list.sent.push({ id: "sent", displayId: "bille", name: "Bille", own: false, by: "Anna Berg", joined: true, mayEnd: true });
+      list.sent.push({
+        id: "sent",
+        displayId: "bille",
+        name: "Bille",
+        own: false,
+        by: "Anna Berg",
+        joined: true,
+        mayEnd: true,
+      });
       await routeSend(page, list);
       await openSentCall(page, ctx);
-      await page.locator(".side-panel-call").getByRole("button", { name: /^(More|Mehr)$/ }).click();
-      await page.getByRole("menuitem", { name: /^(Send to a display|An Display senden)$/ }).click();
+      await page
+        .locator(".side-panel-call")
+        .getByRole("button", { name: /^(More|Mehr)$/ })
+        .click();
+      await page
+        .getByRole("menuitem", {
+          name: /^(Send to a display|An Display senden)$/,
+        })
+        .click();
       await page.getByRole("dialog").getByText("Living room").waitFor();
     },
   },
@@ -2471,10 +4559,29 @@ const pages: Scene[] = [
     covers: ["components/calls/call-people.tsx"],
     realTime: true,
     steps: async (page, ctx) => {
-      const there = (id: string, name: string, kind: string) => ({ id, name, media: { mic: false, cam: false, screen: false }, joinedAt: 1, room: 0, moderator: false, speaker: false, admitted: false, hand: null, guest: true, kind, sent: { id: "sent", by: "a" } });
-      await routeSend(page, sendList(), [there("bille", "Bille", "room"), there("living", "Anna Berg · Living room", "display")]);
+      const there = (id: string, name: string, kind: string) => ({
+        id,
+        name,
+        media: { mic: false, cam: false, screen: false },
+        joinedAt: 1,
+        room: 0,
+        moderator: false,
+        speaker: false,
+        admitted: false,
+        hand: null,
+        guest: true,
+        kind,
+        sent: { id: "sent", by: "a" },
+      });
+      await routeSend(page, sendList(), [
+        there("bille", "Bille", "room"),
+        there("living", "Anna Berg · Living room", "display"),
+      ]);
       await openSentCall(page, ctx);
-      await page.locator(".side-panel-call").getByRole("tab", { name: /^(People|Personen)/ }).click();
+      await page
+        .locator(".side-panel-call")
+        .getByRole("tab", { name: /^(People|Personen)/ })
+        .click();
       await page.locator(".call-roster").getByText("Living room").waitFor();
     },
   },
@@ -2487,12 +4594,24 @@ const pages: Scene[] = [
     title: "Call – incoming call",
     covers: ["app/call-button.css"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["calls"],
+      });
       await ctx.open("#home");
       await page.evaluate(
         (context) =>
           window.dispatchEvent(
-            new CustomEvent("flowplan:call-ring", { detail: { call: "00000000-0000-4000-8000-0000000000c1", context, by: "Kim", at: Date.now(), quiet: true } }),
+            new CustomEvent("flowplan:call-ring", {
+              detail: {
+                call: "00000000-0000-4000-8000-0000000000c1",
+                context,
+                by: "Kim",
+                at: Date.now(),
+                quiet: true,
+              },
+            }),
           ),
         `page:${ctx.ids.documentId}`,
       );
@@ -2505,12 +4624,25 @@ const pages: Scene[] = [
     id: "meetings-plan",
     group: "Dialogs",
     title: "Meetings – plan a meeting",
-    covers: ["components/scheduling/meeting-wizard.tsx", "components/step-dialog.tsx"],
+    covers: [
+      "components/scheduling/meeting-wizard.tsx",
+      "components/step-dialog.tsx",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByRole("button", {
+          name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/,
+        })
+        .first()
+        .click();
       await page.getByRole("dialog").waitFor();
     },
   },
@@ -2521,9 +4653,19 @@ const pages: Scene[] = [
     covers: ["components/scheduling/meeting-wizard.tsx"],
     realTime: true,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByRole("button", {
+          name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/,
+        })
+        .first()
+        .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
       await dialog.getByRole("button", { name: "Continue setting up" }).click();
@@ -2535,17 +4677,32 @@ const pages: Scene[] = [
     id: "meetings-plan-invitees",
     group: "Dialogs",
     title: "Meetings – plan a meeting, choosing who is invited",
-    covers: ["components/scheduling/meeting-wizard.tsx", "components/people-picker.tsx"],
+    covers: [
+      "components/scheduling/meeting-wizard.tsx",
+      "components/people-picker.tsx",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByRole("button", {
+          name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/,
+        })
+        .first()
+        .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
       await dialog.getByRole("button", { name: "Continue setting up" }).click();
       await dialog.getByRole("button", { name: "Next", exact: true }).click();
-      const invitees = dialog.getByRole("combobox", { name: /^(Invited|Eingeladen)$/ });
+      const invitees = dialog.getByRole("combobox", {
+        name: /^(Invited|Eingeladen)$/,
+      });
       await invitees.click();
       await invitees.fill("ada@example.org");
     },
@@ -2560,7 +4717,11 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       await page.getByRole("dialog").waitFor();
     },
@@ -2572,17 +4733,26 @@ const pages: Scene[] = [
     id: "meetings-edit-grid",
     group: "Dialogs",
     title: "Meetings – edit a meeting, the scheduling grid",
-    covers: ["components/scheduling/scheduling-grid.tsx", "components/scheduling/meeting-dialog.tsx"],
+    covers: [
+      "components/scheduling/scheduling-grid.tsx",
+      "components/scheduling/meeting-dialog.tsx",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "Find a time" }).click();
       await dialog.getByRole("grid").waitFor();
-      await dialog.getByRole("slider", { name: "Meeting time" }).scrollIntoViewIfNeeded();
+      await dialog
+        .getByRole("slider", { name: "Meeting time" })
+        .scrollIntoViewIfNeeded();
     },
   },
   // Meeting rooms (#1472): the choice in the planning steps with a taken
@@ -2591,17 +4761,35 @@ const pages: Scene[] = [
     id: "meetings-plan-room",
     group: "Dialogs",
     title: "Meetings – plan a meeting: choosing a room",
-    covers: ["components/rooms/room-picker.tsx", "components/rooms/room-data.ts", "components/scheduling/meeting-wizard.tsx", "app/rooms.css"],
+    covers: [
+      "components/rooms/room-picker.tsx",
+      "components/rooms/room-data.ts",
+      "components/scheduling/meeting-wizard.tsx",
+      "app/rooms.css",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
       await routeRooms(page);
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByRole("button", {
+          name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/,
+        })
+        .first()
+        .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
       await dialog.getByRole("button", { name: "Continue setting up" }).click();
-      const choice = dialog.getByRole("combobox", { name: "Room", exact: true });
+      const choice = dialog.getByRole("combobox", {
+        name: "Room",
+        exact: true,
+      });
       await choice.locator("option").nth(2).waitFor({ state: "attached" });
       await choice.selectOption(GALLERY_ROOMS[1].id);
       await dialog.locator(".room-show").last().scrollIntoViewIfNeeded();
@@ -2611,7 +4799,13 @@ const pages: Scene[] = [
     id: "meetings-edit-room-taken",
     group: "Dialogs",
     title: "Meetings – edit a meeting, its room is taken then",
-    covers: ["components/rooms/room-picker.tsx", "components/scheduling/meeting-dialog.tsx", "components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx", "app/scheduling.css"],
+    covers: [
+      "components/rooms/room-picker.tsx",
+      "components/scheduling/meeting-dialog.tsx",
+      "components/rooms/room-state.tsx",
+      "components/scheduling/meeting-view.tsx",
+      "app/scheduling.css",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -2619,22 +4813,41 @@ const pages: Scene[] = [
       await page.route("**/api/scheduling/meeting?*", async (route) => {
         const answer = await route.fetch();
         const m = await answer.json();
-        m.room = { id: GALLERY_ROOMS[2].id, name: GALLERY_ROOMS[2].name, show: true, mayShow: true, without: [], checkin: null };
+        m.room = {
+          id: GALLERY_ROOMS[2].id,
+          name: GALLERY_ROOMS[2].name,
+          show: true,
+          mayShow: true,
+          without: [],
+          checkin: null,
+        };
         await route.fulfill({ response: answer, json: m });
       });
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .click();
       await page.locator(".room-state-name").waitFor();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       await page.getByRole("dialog").locator(".room-taken").waitFor();
-      await page.getByRole("dialog").locator(".room-show").last().scrollIntoViewIfNeeded();
+      await page
+        .getByRole("dialog")
+        .locator(".room-show")
+        .last()
+        .scrollIntoViewIfNeeded();
     },
   },
   {
     id: "meetings-detail-room",
     group: "Pages",
     title: "Meetings – a meeting with its room, waiting for the check-in",
-    covers: ["components/rooms/room-state.tsx", "components/scheduling/meeting-view.tsx", "app/rooms.css"],
+    covers: [
+      "components/rooms/room-state.tsx",
+      "components/scheduling/meeting-view.tsx",
+      "app/rooms.css",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
@@ -2642,11 +4855,25 @@ const pages: Scene[] = [
       await page.route("**/api/scheduling/meeting?*", async (route) => {
         const answer = await route.fetch();
         const m = await answer.json();
-        m.room = { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: { id: "00000000-0000-4000-8000-0000000000d1", by: Date.UTC(2026, 9, 15, 8, 10) } };
+        m.room = {
+          id: GALLERY_ROOMS[0].id,
+          name: GALLERY_ROOMS[0].name,
+          show: false,
+          mayShow: true,
+          without: [],
+          checkin: {
+            id: "00000000-0000-4000-8000-0000000000d1",
+            by: Date.UTC(2026, 9, 15, 8, 10),
+          },
+        };
         await route.fulfill({ response: answer, json: m });
       });
       await openMeetings(page, ctx);
-      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page
+        .locator(".meetings-screen")
+        .getByText("Design review")
+        .first()
+        .click();
       await page.locator(".room-state-name").waitFor();
     },
   },
@@ -2654,27 +4881,55 @@ const pages: Scene[] = [
     id: "meetings-rooms-day",
     group: "Dialogs",
     title: "Meetings – when the rooms are taken",
-    covers: ["components/rooms/rooms-day.tsx", "components/scheduling/meeting-view.tsx", "app/rooms.css"],
+    covers: [
+      "components/rooms/rooms-day.tsx",
+      "components/scheduling/meeting-view.tsx",
+      "app/rooms.css",
+    ],
     realTime: true,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
       await routeRooms(page);
       await openMeetings(page, ctx);
       await page.getByRole("button", { name: "Rooms", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Rooms" });
       await dialog.getByLabel("Day", { exact: true }).fill("2026-10-15");
-      await dialog.locator(".rooms-day-track span").first().waitFor({ state: "attached" });
+      await dialog
+        .locator(".rooms-day-track span")
+        .first()
+        .waitFor({ state: "attached" });
     },
   },
   {
     id: "record-room",
     group: "Databases",
     title: "Record – booking a room for a calendar's event",
-    covers: ["components/rooms/record-room.tsx", "components/rooms/room-picker.tsx", "components/database-view.tsx"],
+    covers: [
+      "components/rooms/record-room.tsx",
+      "components/rooms/room-picker.tsx",
+      "components/database-view.tsx",
+    ],
     steps: async (page, ctx) => {
       await routeRooms(page);
       await page.route("**/api/rooms/booking?*", (route) =>
-        route.fulfill({ json: { room: { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: null }, meetingId: null, canBook: true } }),
+        route.fulfill({
+          json: {
+            room: {
+              id: GALLERY_ROOMS[0].id,
+              name: GALLERY_ROOMS[0].name,
+              show: false,
+              mayShow: true,
+              without: [],
+              checkin: null,
+            },
+            meetingId: null,
+            canBook: true,
+          },
+        }),
       );
       const db = await ctx.fixture({ kind: "database", title: "Workshops" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -2683,13 +4938,28 @@ const pages: Scene[] = [
         pageId: db,
         version: database.version,
         fields: database.fields,
-        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "date", calendar: { mode: "month", timeZone: "Europe/Berlin" }, filters: [], sorts: [] }],
+        views: [
+          {
+            id: "cal",
+            name: "Calendar",
+            type: "calendar",
+            dateField: "date",
+            calendar: { mode: "month", timeZone: "Europe/Berlin" },
+            filters: [],
+            sorts: [],
+          },
+        ],
       });
-      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" } });
+      const row = await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" },
+      });
       await ctx.open(`#page=${db}&row=${row.id}`);
       await waitDialog(page, "Record");
       // On a phone a record's properties start folded.
-      if (page.viewportSize()!.width < 600) await button(page, /^Expand properties/).click();
+      if (page.viewportSize()!.width < 600)
+        await button(page, /^Expand properties/).click();
       await page.locator(".record-room").getByRole("button").first().click();
       await page.locator(".room-show").last().waitFor();
     },
@@ -2698,7 +4968,12 @@ const pages: Scene[] = [
     id: "admin-rooms-list",
     group: "Admin",
     title: "Rooms – a few rooms",
-    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/room-calendar.tsx", "lib/settings-sections.ts", "app/rooms.css"],
+    covers: [
+      "components/settings/admin/rooms.tsx",
+      "components/settings/admin/room-calendar.tsx",
+      "lib/settings-sections.ts",
+      "app/rooms.css",
+    ],
     steps: async (page, ctx) => {
       await routeRooms(page);
       await ctx.open("#settings/instance/rooms");
@@ -2709,7 +4984,11 @@ const pages: Scene[] = [
     id: "admin-room-edit",
     group: "Admin",
     title: "Rooms – edit a room",
-    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/qr-codes.tsx", "app/rooms.css"],
+    covers: [
+      "components/settings/admin/rooms.tsx",
+      "components/settings/admin/qr-codes.tsx",
+      "app/rooms.css",
+    ],
     steps: async (page, ctx) => {
       await routeRooms(page);
       await ctx.open("#settings/instance/rooms");
@@ -2725,7 +5004,9 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await routeRooms(page);
       await ctx.open("#settings/instance/rooms");
-      await button(page, `External calendar of ${GALLERY_ROOMS[0].name}`).first().click();
+      await button(page, `External calendar of ${GALLERY_ROOMS[0].name}`)
+        .first()
+        .click();
       await waitDialog(page, `External calendar: ${GALLERY_ROOMS[0].name}`);
     },
   },
@@ -2737,16 +5018,38 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await routeRooms(page);
       await page.route("**/api/rooms/calendar", (route) =>
-        route.fulfill({ json: { calendars: [{ url: "https://cloud.example.org/cal/hall/", name: "Town hall", writable: true }, { url: "https://cloud.example.org/cal/all/", name: "Holidays", writable: false }] } }),
+        route.fulfill({
+          json: {
+            calendars: [
+              {
+                url: "https://cloud.example.org/cal/hall/",
+                name: "Town hall",
+                writable: true,
+              },
+              {
+                url: "https://cloud.example.org/cal/all/",
+                name: "Holidays",
+                writable: false,
+              },
+            ],
+          },
+        }),
       );
       await ctx.open("#settings/instance/rooms");
-      await button(page, `External calendar of ${GALLERY_ROOMS[2].name}`).first().click();
-      const form = dialog(page, `External calendar: ${GALLERY_ROOMS[2].name}`).first();
+      await button(page, `External calendar of ${GALLERY_ROOMS[2].name}`)
+        .first()
+        .click();
+      const form = dialog(
+        page,
+        `External calendar: ${GALLERY_ROOMS[2].name}`,
+      ).first();
       await form.getByLabel("Server address").fill("cloud.example.org");
       await form.getByLabel("Username").fill("rooms");
       await form.getByLabel("App password").fill("example");
       await form.getByRole("button", { name: "Find calendars" }).click();
-      await form.getByRole("combobox", { name: "The room's calendar" }).waitFor();
+      await form
+        .getByRole("combobox", { name: "The room's calendar" })
+        .waitFor();
     },
   },
   // Similar notifications collapsed into one row, opened.
@@ -2758,7 +5061,9 @@ const pages: Scene[] = [
     devices: ["desktop"],
     // The examples exist only on the gallery's own server (inbox-seed.ts).
     steps: async (page) => {
-      const similar = page.getByRole("button", { name: /security incidents/ }).first();
+      const similar = page
+        .getByRole("button", { name: /security incidents/ })
+        .first();
       if (await similar.count()) await similar.click();
     },
   },
@@ -2787,7 +5092,10 @@ const pages: Scene[] = [
     path: "#home",
     devices: ["desktop"],
     steps: async (page) => {
-      await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name: "Trash", exact: true }).click({ button: "right" });
+      await page
+        .locator("aside.sidebar .sidebar-tools")
+        .getByRole("button", { name: "Trash", exact: true })
+        .click({ button: "right" });
       await page.getByRole("menu", { name: "Actions for Trash" }).waitFor();
     },
   },
@@ -2797,15 +5105,28 @@ const pages: Scene[] = [
   ...([false, true] as const).map((inset) => ({
     id: inset ? "sidebar-narrow-desktop-app" : "sidebar-narrow",
     group: "Pages" as const,
-    title: inset ? "Sidebar – narrowest, desktop app's traffic lights" : "Sidebar – narrowest width",
+    title: inset
+      ? "Sidebar – narrowest, desktop app's traffic lights"
+      : "Sidebar – narrowest width",
     path: "#home",
     devices: ["desktop" as const],
     steps: async (page: Page) => {
       const handle = page.locator("aside.sidebar .sidebar-resize");
       await handle.press("Shift+ArrowLeft");
-      await page.waitForFunction(() => document.querySelector("aside.sidebar .sidebar-resize")?.getAttribute("aria-valuenow") === "200");
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector("aside.sidebar .sidebar-resize")
+            ?.getAttribute("aria-valuenow") === "200",
+      );
       await handle.blur();
-      if (inset) await page.evaluate(() => document.documentElement.setAttribute("data-desktop-titlebar", "inset"));
+      if (inset)
+        await page.evaluate(() =>
+          document.documentElement.setAttribute(
+            "data-desktop-titlebar",
+            "inset",
+          ),
+        );
     },
   })),
   // The desktop app's own title bar on Windows and Linux (#1374): the top
@@ -2820,8 +5141,14 @@ const pages: Scene[] = [
     covers: ["app/desktop-chrome.css"],
     steps: async (page) => {
       await page.evaluate(() => {
-        document.documentElement.setAttribute("data-desktop-titlebar", "overlay");
-        document.documentElement.style.setProperty("--desktop-titlebar-inset-right", "48px");
+        document.documentElement.setAttribute(
+          "data-desktop-titlebar",
+          "overlay",
+        );
+        document.documentElement.style.setProperty(
+          "--desktop-titlebar-inset-right",
+          "48px",
+        );
       });
     },
   },
@@ -2832,10 +5159,17 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Sidebar – Pages tab",
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Pages" }).click();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("tab", { name: "Pages" })
+        .click();
     },
   },
   {
@@ -2844,10 +5178,17 @@ const pages: Scene[] = [
     title: "Sidebar – Chat tab with filter and “Unread first”",
     covers: ["components/chat/chat-nav.tsx", "app/chat.css"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat"],
+      });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Chat" }).click();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("tab", { name: "Chat" })
+        .click();
       await page.locator("aside.sidebar [data-chat-nav]").waitFor();
     },
   },
@@ -2859,16 +5200,36 @@ const pages: Scene[] = [
   ...([false, true] as const).map((month) => ({
     id: month ? "sidebar-tab-calendar-month" : "sidebar-tab-calendar",
     group: "Pages" as const,
-    title: month ? "Sidebar – Calendar tab with the month open" : "Sidebar – Calendar tab: week strip and agenda",
-    covers: ["components/sidebar-calendar.tsx", "components/sidebar-calendar-data.ts", "app/sidebar-calendar.css", "lib/sidebar-month.ts"],
+    title: month
+      ? "Sidebar – Calendar tab with the month open"
+      : "Sidebar – Calendar tab: week strip and agenda",
+    covers: [
+      "components/sidebar-calendar.tsx",
+      "components/sidebar-calendar-data.ts",
+      "app/sidebar-calendar.css",
+      "lib/sidebar-month.ts",
+    ],
     steps: async (page: Page, ctx: SceneContext) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
       await routeSidebarAgenda(page);
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
-      await page.locator("aside.sidebar").getByRole("group", { name: "Week" }).waitFor();
-      await page.locator("aside.sidebar").getByRole("button", { name: "Join now" }).waitFor();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("tab", { name: "Calendar" })
+        .click();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("group", { name: "Week" })
+        .waitFor();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("button", { name: "Join now" })
+        .waitFor();
       if (month) {
         await page.locator("aside.sidebar .sidebar-month-name").click();
         await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
@@ -2880,15 +5241,34 @@ const pages: Scene[] = [
     id: "sidebar-tab-tasks-target",
     group: "Pages",
     title: "Sidebar – Tasks tab with the destination menu open",
-    covers: ["components/chip-popover.tsx", "components/sidebar-tasks.tsx", "components/sidebar-tabs.tsx"],
+    covers: [
+      "components/chip-popover.tsx",
+      "components/sidebar-tasks.tsx",
+      "components/sidebar-tabs.tsx",
+    ],
     steps: async (page, ctx) => {
       // Into this browser's bootstrap only, as in "sidebar-tabs-all".
       const id = await ctx.fixture({ title: "Tasks tab" });
-      await withBootstrap(page, ctx, id, { sidebarTabs: true, sidebarTabLayout: { order: ["pages", "tasks", "calendar", "chat", "mail", "favorites"], hidden: [] } });
+      await withBootstrap(page, ctx, id, {
+        sidebarTabs: true,
+        sidebarTabLayout: {
+          order: ["pages", "tasks", "calendar", "chat", "mail", "favorites"],
+          hidden: [],
+        },
+      });
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Tasks" }).click();
-      await page.locator("aside.sidebar .my-tasks-target button").first().click();
-      await page.locator(".my-tasks-target-panel .my-tasks-targets label").first().waitFor();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("tab", { name: "Tasks" })
+        .click();
+      await page
+        .locator("aside.sidebar .my-tasks-target button")
+        .first()
+        .click();
+      await page
+        .locator(".my-tasks-target-panel .my-tasks-targets label")
+        .first()
+        .waitFor();
     },
   },
   // "All calendars" (components/all-calendars.tsx, #1738), opened from the
@@ -2898,17 +5278,40 @@ const pages: Scene[] = [
     id: `all-calendars-${mode}`,
     group: "Pages" as const,
     title: `All calendars – ${mode}`,
-    covers: ["components/all-calendars.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts"],
+    covers: [
+      "components/all-calendars.tsx",
+      "app/all-calendars.css",
+      "components/database-calendar.tsx",
+      "lib/calendar-color.ts",
+    ],
     steps: async (page: Page, ctx: SceneContext) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["scheduling", "calls"],
+      });
       await routeSidebarAgenda(page);
       const calendars = [
         { id: "00000000-0000-4000-8000-00000000ca01", name: "Team calendar" },
-        { id: "00000000-0000-4000-8000-00000000ca02", name: "Home (iPhone)", color: "#ff9500" },
+        {
+          id: "00000000-0000-4000-8000-00000000ca02",
+          name: "Home (iPhone)",
+          color: "#ff9500",
+        },
         { id: "00000000-0000-4000-8000-00000000ca03", name: "Roadmap" },
-        { id: "00000000-0000-4000-8000-00000000ca04", name: "Birthdays", color: "#af52de" },
+        {
+          id: "00000000-0000-4000-8000-00000000ca04",
+          name: "Birthdays",
+          color: "#af52de",
+        },
       ];
-      const event = (n: number, calendar: number, title: string, start: string, end: string) => ({
+      const event = (
+        n: number,
+        calendar: number,
+        title: string,
+        start: string,
+        end: string,
+      ) => ({
         id: `event-${n}`,
         title,
         start,
@@ -2919,27 +5322,68 @@ const pages: Scene[] = [
       });
       const events = [
         event(1, 0, "Company holiday planning", "2026-10-15", "2026-10-16"),
-        event(2, 0, "Customer workshop", "2026-10-14T08:00:00Z", "2026-10-14T11:00:00Z"),
-        event(3, 0, "Board meeting", "2026-10-21T13:00:00Z", "2026-10-21T14:30:00Z"),
+        event(
+          2,
+          0,
+          "Customer workshop",
+          "2026-10-14T08:00:00Z",
+          "2026-10-14T11:00:00Z",
+        ),
+        event(
+          3,
+          0,
+          "Board meeting",
+          "2026-10-21T13:00:00Z",
+          "2026-10-21T14:30:00Z",
+        ),
         event(4, 1, "Dentist", "2026-10-15T14:00:00Z", "2026-10-15T15:00:00Z"),
-        event(5, 1, "Lunch with Sam", "2026-10-16T10:30:00Z", "2026-10-16T11:30:00Z"),
+        event(
+          5,
+          1,
+          "Lunch with Sam",
+          "2026-10-16T10:30:00Z",
+          "2026-10-16T11:30:00Z",
+        ),
         event(6, 1, "Weekend trip", "2026-10-23", "2026-10-25"),
         event(7, 2, "Release 2.4", "2026-10-13", "2026-10-13"),
         event(8, 3, "Grandma's birthday", "2026-10-17", "2026-10-17"),
       ];
       await page.route("**/api/home/calendars", (route) => {
-        const asked = route.request().postDataJSON() as { from: string; to: string; hidden: string[] };
-        return route.fulfill({ json: { from: asked.from, to: asked.to, calendars, events: events.filter((e) => !asked.hidden.includes(e.pageId)), capped: false } });
+        const asked = route.request().postDataJSON() as {
+          from: string;
+          to: string;
+          hidden: string[];
+        };
+        return route.fulfill({
+          json: {
+            from: asked.from,
+            to: asked.to,
+            calendars,
+            events: events.filter((e) => !asked.hidden.includes(e.pageId)),
+            capped: false,
+          },
+        });
       });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
-      await page.locator("aside.sidebar").getByRole("link", { name: "All calendars" }).click();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("tab", { name: "Calendar" })
+        .click();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("link", { name: "All calendars" })
+        .click();
       const screen = page.locator(".all-calendars");
       await screen.locator(".calendar-tinted").first().waitFor();
       if (mode === "week") {
-        if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
-        await screen.getByLabel("Calendar: view", { exact: true }).selectOption("week");
+        if (ctx.phone)
+          await screen
+            .getByRole("button", { name: "Calendar options" })
+            .click();
+        await screen
+          .getByLabel("Calendar: view", { exact: true })
+          .selectOption("week");
         if (ctx.phone) await screen.locator("summary").click();
         await screen.getByRole("checkbox", { name: "Birthdays" }).uncheck();
         await screen.locator(".calendar-time-event").first().waitFor();
@@ -2961,15 +5405,27 @@ const pages: Scene[] = [
     ],
     steps: async (page, ctx) => {
       await page.route("**/api/home/data", (route) => {
-        const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
+        const body = route.request().postDataJSON() as {
+          widgets?: { id: string }[];
+        } | null;
         // Never answered: the placeholder stays for the screenshot.
-        if (!body?.widgets?.some((w) => w.id === "sidebar-agenda")) return route.continue();
+        if (!body?.widgets?.some((w) => w.id === "sidebar-agenda"))
+          return route.continue();
       });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
-      await page.locator("aside.sidebar").getByRole("group", { name: "Week" }).waitFor();
-      await page.locator("aside.sidebar #sidebar-panel-calendar .skeleton").first().waitFor();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("tab", { name: "Calendar" })
+        .click();
+      await page
+        .locator("aside.sidebar")
+        .getByRole("group", { name: "Week" })
+        .waitFor();
+      await page
+        .locator("aside.sidebar #sidebar-panel-calendar .skeleton")
+        .first()
+        .waitFor();
     },
   },
   // The sidebar on the building blocks (#1354): "New" and the search field
@@ -2992,7 +5448,16 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Product roadmap" });
       const child = async (parentId: string, title: string) =>
-        (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId, kind: "document", title })).id as string;
+        (
+          await ctx.command({
+            action: "page.create",
+            workspaceId: ctx.ids.workspaceId,
+            spaceId: ctx.ids.spaceId,
+            parentId,
+            kind: "document",
+            title,
+          })
+        ).id as string;
       const planning = await child(id, "Q1 planning");
       await child(id, "Research");
       const checklist = await child(planning, "Launch checklist");
@@ -3000,7 +5465,9 @@ const pages: Scene[] = [
       await ctx.open(`#page=${checklist}`);
       await documentReady(page);
       if (ctx.phone) await openDrawer(page);
-      const row = page.locator(`aside.sidebar .page-nav[data-page-id="${checklist}"]`);
+      const row = page.locator(
+        `aside.sidebar .page-nav[data-page-id="${checklist}"]`,
+      );
       await row.waitFor();
       await row.scrollIntoViewIfNeeded();
     },
@@ -3044,12 +5511,18 @@ const pages: Scene[] = [
     steps: async (page) => {
       await page.getByRole("button", { name: /^Filters/ }).click();
       const filters = page.getByRole("dialog", { name: "Filters" });
-      await filters.locator(".my-tasks-source label", { hasText: "Documents" }).click();
-      await filters.locator(".my-tasks-range label", { hasText: "Next 7 days" }).click();
+      await filters
+        .locator(".my-tasks-source label", { hasText: "Documents" })
+        .click();
+      await filters
+        .locator(".my-tasks-range label", { hasText: "Next 7 days" })
+        .click();
       await page.keyboard.press("Escape");
       await filters.waitFor({ state: "detached" });
       // Without the focus ring Escape leaves on "Filters".
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.evaluate(() =>
+        (document.activeElement as HTMLElement | null)?.blur(),
+      );
       await page.getByRole("group", { name: "Filters set" }).waitFor();
     },
   },
@@ -3063,12 +5536,16 @@ const pages: Scene[] = [
     covers: ["components/my-task-repeat-dialog.tsx"],
     path: "#tasks",
     steps: async (page) => {
-      await page.getByRole("checkbox", { name: /^Book a room for the workshop/ }).focus();
+      await page
+        .getByRole("checkbox", { name: /^Book a room for the workshop/ })
+        .focus();
       await page.keyboard.press("Shift+F10");
       await page.getByRole("menuitem", { name: "Repeat …" }).click();
       const dialog = page.getByRole("dialog", { name: /^Repeat/ });
       await dialog.waitFor();
-      await dialog.getByRole("combobox", { name: "Repeat" }).selectOption("weekly");
+      await dialog
+        .getByRole("combobox", { name: "Repeat" })
+        .selectOption("weekly");
       await dialog.getByRole("button", { name: "Th", exact: true }).click();
     },
   },
@@ -3081,7 +5558,9 @@ const pages: Scene[] = [
     covers: ["components/my-task-assign-dialog.tsx"],
     path: "#tasks",
     steps: async (page) => {
-      await page.getByRole("checkbox", { name: /^Book a room for the workshop/ }).focus();
+      await page
+        .getByRole("checkbox", { name: /^Book a room for the workshop/ })
+        .focus();
       await page.keyboard.press("Shift+F10");
       await page.getByRole("menuitem", { name: "Assign …" }).click();
       const dialog = page.getByRole("dialog", { name: /^Assign/ });
@@ -3094,10 +5573,19 @@ const pages: Scene[] = [
     id: "tasks-postpone",
     group: "Pages",
     title: "My tasks – postpone a task",
-    covers: ["components/move-to-menu.tsx", "app/postpone-options.css", "app/mobile-ux.css"],
+    covers: [
+      "components/move-to-menu.tsx",
+      "app/postpone-options.css",
+      "app/mobile-ux.css",
+    ],
     path: "#tasks",
     steps: async (page) => {
-      await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
+      await page
+        .locator(".my-tasks-group li", {
+          hasText: "Book a room for the workshop",
+        })
+        .getByRole("button", { name: /^Move .* to …$/ })
+        .click();
       await page.getByRole("menu", { name: "Move to" }).waitFor();
     },
   },
@@ -3109,7 +5597,12 @@ const pages: Scene[] = [
     title: "My tasks – postpone to a picked date",
     path: "#tasks",
     steps: async (page) => {
-      await page.locator(".my-tasks-group li", { hasText: "Book a room for the workshop" }).getByRole("button", { name: /^Move .* to …$/ }).click();
+      await page
+        .locator(".my-tasks-group li", {
+          hasText: "Book a room for the workshop",
+        })
+        .getByRole("button", { name: /^Move .* to …$/ })
+        .click();
       await page.getByRole("menuitem", { name: "Pick a date …" }).click();
       await page.getByRole("dialog", { name: /^Pick a date/ }).waitFor();
     },
@@ -3134,14 +5627,30 @@ const pages: Scene[] = [
       // In "Filters" (#612): a panel on larger screens, a sheet on phones.
       await page.getByRole("button", { name: /^Filters/ }).click();
       const filters = page.getByRole("dialog", { name: "Filters" });
-      await filters.locator(".my-tasks-source label", { hasText: "Databases" }).click();
-      await filters.locator(".my-tasks-person label", { hasText: "All" }).click();
-      await filters.getByRole("group", { name: "Only for records from databases" }).waitFor();
+      await filters
+        .locator(".my-tasks-source label", { hasText: "Databases" })
+        .click();
+      await filters
+        .locator(".my-tasks-person label", { hasText: "All" })
+        .click();
+      await filters
+        .getByRole("group", { name: "Only for records from databases" })
+        .waitFor();
     },
   },
   { id: "graph", group: "Pages", title: "Graph", path: "#graph" },
   { id: "trash", group: "Pages", title: "Trash", path: "#trash" },
-  { id: "media", group: "Pages", title: "Media library", path: "#media", covers: ["components/media-library.tsx", "components/file-thumb.tsx", "components/item-menu.ts"] },
+  {
+    id: "media",
+    group: "Pages",
+    title: "Media library",
+    path: "#media",
+    covers: [
+      "components/media-library.tsx",
+      "components/file-thumb.tsx",
+      "components/item-menu.ts",
+    ],
+  },
   // A space shown as a library (#329): "New book" asks for a name only.
   {
     id: "library-new-book",
@@ -3150,9 +5659,26 @@ const pages: Scene[] = [
     covers: ["components/library-create-dialog.tsx"],
     steps: async (page, ctx) => {
       const name = `Handbook ${ctx.variant.id}`;
-      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id as string;
-      await ctx.command({ action: "space.update", spaceId, name, private: false, library: true });
-      await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, title: "Installation" });
+      const spaceId = (
+        await ctx.command({
+          action: "space.create",
+          workspaceId: ctx.ids.workspaceId,
+          name,
+        })
+      ).id as string;
+      await ctx.command({
+        action: "space.update",
+        spaceId,
+        name,
+        private: false,
+        library: true,
+      });
+      await ctx.command({
+        action: "page.create",
+        workspaceId: ctx.ids.workspaceId,
+        spaceId,
+        title: "Installation",
+      });
       await ctx.open(`#library/${spaceId}`);
       await button(page, "New book").click();
       await waitDialog(page, "New book");
@@ -3167,7 +5693,11 @@ const pages: Scene[] = [
     covers: ["components/settings/admin/directory-groups.tsx"],
     steps: async (page, ctx) => {
       const name = `Gallery Plus ${ctx.variant.id}`;
-      await ctx.command({ action: "admin.groupLimits", target: `dir:${name}`, limits: { storageMb: 25600 } });
+      await ctx.command({
+        action: "admin.groupLimits",
+        target: `dir:${name}`,
+        limits: { storageMb: 25600 },
+      });
       await ctx.open("#settings/instance/limits");
       await button(page, `Members of Directory · ${name}`).click();
       await waitDialog(page, `Members of “${name}”`);
@@ -3190,8 +5720,14 @@ const pages: Scene[] = [
           d.settings = {
             ...d.settings,
             enabled: true,
-            provider: { kind: "openai", baseUrl: "http://lemonade.lan:8000/api/v1", model: "local-model", embeddingModel: "" },
-            instructions: "Always write European Portuguese (PT-PT): “ficheiro”, not “arquivo”; “palavra-passe”, not “senha”; “estar a + infinitivo” instead of gerunds.",
+            provider: {
+              kind: "openai",
+              baseUrl: "http://lemonade.lan:8000/api/v1",
+              model: "local-model",
+              embeddingModel: "",
+            },
+            instructions:
+              "Always write European Portuguese (PT-PT): “ficheiro”, not “arquivo”; “palavra-passe”, not “senha”; “estar a + infinitivo” instead of gerunds.",
           };
           await route.fulfill({ response, json: d });
         },
@@ -3211,9 +5747,28 @@ const pages: Scene[] = [
         async (route) => {
           const response = await route.fetch();
           const d = await response.json();
-          d.instance = { ...d.instance, enabled: true, provider: true, instructions: true };
-          d.settings = { ...d.settings, enabled: true, instructions: "Use British spelling and keep sentences short." };
-          d.status = { ...d.status, enabled: true, provider: { kind: "ollama", model: "local-model", host: "ollama", source: "instance", local: true } };
+          d.instance = {
+            ...d.instance,
+            enabled: true,
+            provider: true,
+            instructions: true,
+          };
+          d.settings = {
+            ...d.settings,
+            enabled: true,
+            instructions: "Use British spelling and keep sentences short.",
+          };
+          d.status = {
+            ...d.status,
+            enabled: true,
+            provider: {
+              kind: "ollama",
+              model: "local-model",
+              host: "ollama",
+              source: "instance",
+              local: true,
+            },
+          };
           await route.fulfill({ response, json: d });
         },
       );
@@ -3269,7 +5824,10 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await blockedIncident(page);
       await ctx.open("#settings/instance/threats/incidents");
-      const card = page.locator(".security-incident").filter({ hasText: "Address blocked" }).first();
+      const card = page
+        .locator(".security-incident")
+        .filter({ hasText: "Address blocked" })
+        .first();
       await card.waitFor({ timeout: 20_000 });
       await card.scrollIntoViewIfNeeded();
     },
@@ -3296,7 +5854,10 @@ const pages: Scene[] = [
     realTime: true,
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/monitoring/errors");
-      const group = page.locator("#errors .mon-errgroup").filter({ hasText: "GalleryExampleError" }).first();
+      const group = page
+        .locator("#errors .mon-errgroup")
+        .filter({ hasText: "GalleryExampleError" })
+        .first();
       await group.locator("summary").click();
       await button(group, "Open GitHub issue").click();
       await waitDialog(page, "GitHub issue: preview");
@@ -3324,20 +5885,18 @@ const pages: Scene[] = [
       ["security", "Monitoring: errors & security", "#refused"],
       ["operations", "Monitoring: operations", "#queues"],
     ] as const
-  ).map(
-    ([tab, title, card]): Scene => ({
-      id: `admin-monitoring-${tab}`,
-      group: "Admin",
-      title,
-      realTime: true,
-      fullPage: true,
-      path: `#settings/instance/monitoring/${tab}`,
-      steps: async (page) => {
-        await page.locator(card).waitFor();
-        await page.locator(".live-badge.live").first().waitFor();
-      },
-    }),
-  ),
+  ).map(([tab, title, card]): Scene => ({
+    id: `admin-monitoring-${tab}`,
+    group: "Admin",
+    title,
+    realTime: true,
+    fullPage: true,
+    path: `#settings/instance/monitoring/${tab}`,
+    steps: async (page) => {
+      await page.locator(card).waitFor();
+      await page.locator(".live-badge.live").first().waitFor();
+    },
+  })),
   // Administration → Meldungen: one report on its own page with the
   // decision (lib/content-reports.ts) – reported through the public API.
   {
@@ -3347,15 +5906,33 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       const sent = await ctx.api.post("/api/report", {
         headers: { origin: ctx.origin },
-        data: { share: ctx.ids.publicDocToken, reason: "copyright", explanation: "The pictures in the second section are taken from my portfolio without permission.", name: "Gallery Notifier", email: "notifier@example.com", goodFaith: true },
+        data: {
+          share: ctx.ids.publicDocToken,
+          reason: "copyright",
+          explanation:
+            "The pictures in the second section are taken from my portfolio without permission.",
+          name: "Gallery Notifier",
+          email: "notifier@example.com",
+          goodFaith: true,
+        },
       });
       const { reference } = await sent.json();
-      const { items } = await (await ctx.api.get(`/api/admin/reports?status=all&q=${encodeURIComponent(reference)}`)).json();
+      const { items } = await (
+        await ctx.api.get(
+          `/api/admin/reports?status=all&q=${encodeURIComponent(reference)}`,
+        )
+      ).json();
       await ctx.open(`#settings/instance/reports/report/${items[0].id}`);
       await page.locator("#report-title").waitFor();
     },
   },
-  { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
+  {
+    id: "tags",
+    group: "Pages",
+    title: "Tags",
+    path: "#tags",
+    covers: ["components/tag-view.tsx"],
+  },
   {
     // Everyday words find a setting that calls itself something else.
     id: "settings-search",
@@ -3373,22 +5950,64 @@ const pages: Scene[] = [
     id: "related-pages",
     group: "Pages",
     title: "Related pages by title",
-    covers: ["components/related-pages.tsx", "lib/related-pages.ts", "lib/title-words.ts"],
+    covers: [
+      "components/related-pages.tsx",
+      "lib/related-pages.ts",
+      "lib/title-words.ts",
+    ],
     steps: async (page, ctx) => {
       await ctx.fixture({ title: "Lisbon: hotels and restaurants" });
       await ctx.fixture({ title: "Clean the whole house with the kids" });
-      const trip = await ctx.fixture({ title: "Trip to Lisbon with the whole family", html: "<p>Eight days in May, by train and with the children.</p>" });
+      const trip = await ctx.fixture({
+        title: "Trip to Lisbon with the whole family",
+        html: "<p>Eight days in May, by train and with the children.</p>",
+      });
       await ctx.open(`#page=${trip}`);
       const list = page.locator(".related-pages");
       // Earlier variants left pages of the same names: any of them will do.
-      await list.getByText(/Lisbon/).first().waitFor();
+      await list
+        .getByText(/Lisbon/)
+        .first()
+        .waitFor();
       await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
   },
   // Phones: the search and the list; its first entry leads to the cards.
-  { id: "settings-overview", group: "Pages", title: "Settings on a phone: the overview behind the list", path: "#settings/overview", devices: ["phone"], covers: ["components/settings/start.tsx", "lib/settings-back.ts"] },
-  { id: "settings-section", group: "Pages", title: "A settings section – on phones one named arrow back", path: "#settings/appearance", covers: ["components/settings/shell.tsx", "components/settings-back.tsx", "components/history-buttons.tsx", "app/settings-screen.css"] },
-  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/nav.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
+  {
+    id: "settings-overview",
+    group: "Pages",
+    title: "Settings on a phone: the overview behind the list",
+    path: "#settings/overview",
+    devices: ["phone"],
+    covers: ["components/settings/start.tsx", "lib/settings-back.ts"],
+  },
+  {
+    id: "settings-section",
+    group: "Pages",
+    title: "A settings section – on phones one named arrow back",
+    path: "#settings/appearance",
+    covers: [
+      "components/settings/shell.tsx",
+      "components/settings-back.tsx",
+      "components/history-buttons.tsx",
+      "app/settings-screen.css",
+    ],
+  },
+  {
+    id: "settings-home",
+    group: "Pages",
+    title: "Settings start page",
+    path: "#settings",
+    covers: [
+      "components/settings/start.tsx",
+      "components/settings/nav.tsx",
+      "components/settings/user/tiles.ts",
+      "components/settings.tsx",
+      "components/settings/registry.tsx",
+      "components/settings/user-context.tsx",
+      "components/settings/admin-context.tsx",
+    ],
+  },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
   // The setup wizards of the settings (step dialog): SSO / directory,
@@ -3421,14 +6040,23 @@ const pages: Scene[] = [
     id: "admin-backup-verify",
     group: "Admin",
     title: "Backups – overview and a verified backup",
-    covers: ["components/settings/admin/backup-catalog.tsx", "components/settings/admin/storage.tsx", "app/backup-restore.css"],
+    covers: [
+      "components/settings/admin/backup-catalog.tsx",
+      "components/settings/admin/storage.tsx",
+      "app/backup-restore.css",
+    ],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/storage");
       await button(page, "Back up now").click();
-      const verify = page.getByRole("button", { name: /^Verify flowplan-/ }).first();
+      const verify = page
+        .getByRole("button", { name: /^Verify flowplan-/ })
+        .first();
       await verify.waitFor({ timeout: 30_000 });
       await verify.click();
-      await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
+      await page
+        .locator(".backup-job.ok, .backup-job.error")
+        .first()
+        .waitFor({ timeout: 30_000 });
     },
   },
   {
@@ -3438,8 +6066,11 @@ const pages: Scene[] = [
     covers: ["components/settings/admin/backup-catalog.tsx"],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/storage");
-      const restore = page.getByRole("button", { name: /^Restore flowplan-/ }).first();
-      if (!(await restore.isVisible().catch(() => false))) await button(page, "Back up now").click();
+      const restore = page
+        .getByRole("button", { name: /^Restore flowplan-/ })
+        .first();
+      if (!(await restore.isVisible().catch(() => false)))
+        await button(page, "Back up now").click();
       await restore.waitFor({ timeout: 30_000 });
       await restore.click();
       await waitDialog(page, "Restore backup?");
@@ -3452,13 +6083,24 @@ const pages: Scene[] = [
     path: docPath,
     covers: ["components/domain-wizard.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "admin.settings", settings: { customDomains: true } });
-      await ctx.command({ action: "page.publish", pageId: ctx.ids.documentId, enabled: true });
+      await ctx.command({
+        action: "admin.settings",
+        settings: { customDomains: true },
+      });
+      await ctx.command({
+        action: "page.publish",
+        pageId: ctx.ids.documentId,
+        enabled: true,
+      });
       await page.reload();
       await openShare(page, ctx);
       const share = dialog(page, "Share page");
       await share.getByRole("tab", { name: /Web/ }).click();
-      await share.locator(".sh-opt-block").filter({ hasText: "Custom domain" }).locator("button.sh-value").click();
+      await share
+        .locator(".sh-opt-block")
+        .filter({ hasText: "Custom domain" })
+        .locator("button.sh-value")
+        .click();
       await button(share, "Set up a custom domain …").click();
       await waitDialog(page, "Set up a custom domain");
     },
@@ -3468,7 +6110,12 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Settings start page: instance at a glance",
     path: "#settings/instance",
-    covers: ["components/charts.tsx", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
+    covers: [
+      "components/charts.tsx",
+      "components/settings/admin/live-panels.tsx",
+      "components/settings/nav.tsx",
+      "app/settings-screen.css",
+    ],
     steps: async (page) => {
       await page.locator(".sv-start-instance .sv-start-tile").first().waitFor();
     },
@@ -3478,29 +6125,46 @@ const pages: Scene[] = [
   // trends, so a row too narrow for them shows (3 + 2 beside the settings'
   // list, 2 + 2 + 1 in a narrower window, five in a wide one; the phone).
   ...[
-    { id: "admin-monitoring-kpis", title: "Monitoring: key figures of a busy instance" },
-    { id: "admin-monitoring-kpis-narrow", title: "Monitoring: key figures, narrower window", viewport: { width: 1180, height: 800 }, devices: ["desktop"] as Device[] },
-    { id: "admin-monitoring-kpis-wide", title: "Monitoring: key figures, wide window", viewport: { width: 1920, height: 900 }, devices: ["desktop"] as Device[] },
-  ].map(
-    (s): Scene => ({
-      ...s,
-      group: "Admin",
-      covers: ["components/settings/admin/monitoring-overview.tsx", "components/settings/admin/use-live.ts"],
-      steps: async (page, ctx) => {
-        await busyMonitoring(page);
-        await ctx.open("#settings/instance/monitoring");
-        await page.locator("#kpis .mon-kpi .sparkline").first().waitFor();
-        await page.locator("#kpis").scrollIntoViewIfNeeded();
-      },
-    }),
-  ),
+    {
+      id: "admin-monitoring-kpis",
+      title: "Monitoring: key figures of a busy instance",
+    },
+    {
+      id: "admin-monitoring-kpis-narrow",
+      title: "Monitoring: key figures, narrower window",
+      viewport: { width: 1180, height: 800 },
+      devices: ["desktop"] as Device[],
+    },
+    {
+      id: "admin-monitoring-kpis-wide",
+      title: "Monitoring: key figures, wide window",
+      viewport: { width: 1920, height: 900 },
+      devices: ["desktop"] as Device[],
+    },
+  ].map((s): Scene => ({
+    ...s,
+    group: "Admin",
+    covers: [
+      "components/settings/admin/monitoring-overview.tsx",
+      "components/settings/admin/use-live.ts",
+    ],
+    steps: async (page, ctx) => {
+      await busyMonitoring(page);
+      await ctx.open("#settings/instance/monitoring");
+      await page.locator("#kpis .mon-kpi .sparkline").first().waitFor();
+      await page.locator("#kpis").scrollIntoViewIfNeeded();
+    },
+  })),
   // Überwachung → Fehler im Detail without errors: the buttons beside the
   // text, one line above the weekly summary.
   {
     id: "admin-monitoring-errors-empty",
     group: "Admin",
     title: "Monitoring: errors in detail, none in 14 days",
-    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+    covers: [
+      "components/settings/admin/monitoring-errors.tsx",
+      "app/admin-monitoring.css",
+    ],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/monitoring/errors");
       await page.locator("#errors").waitFor();
@@ -3515,12 +6179,25 @@ const pages: Scene[] = [
     title: "Monitoring: the System card with object storage and queues",
     covers: ["components/settings/admin/monitoring-operations.tsx"],
     steps: async (page, ctx) => {
-      await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
-        const response = await route.fetch();
-        const d = await response.json();
-        d.system = { ...d.system, objectStorage: { ...d.system.objectStorage, configured: true, host: "fsn1.your-objectstorage.com", bucket: "flowplan", check: null, retrying: false } };
-        await route.fulfill({ response, json: d });
-      });
+      await page.route(
+        "**/api/admin/monitoring?view=operations*",
+        async (route) => {
+          const response = await route.fetch();
+          const d = await response.json();
+          d.system = {
+            ...d.system,
+            objectStorage: {
+              ...d.system.objectStorage,
+              configured: true,
+              host: "fsn1.your-objectstorage.com",
+              bucket: "flowplan",
+              check: null,
+              retrying: false,
+            },
+          };
+          await route.fulfill({ response, json: d });
+        },
+      );
       await ctx.open("#settings/instance/monitoring/operations");
       await page.locator("#system .mon-value").first().waitFor();
       await page.locator("#system").scrollIntoViewIfNeeded();
@@ -3532,23 +6209,60 @@ const pages: Scene[] = [
     id: "admin-monitoring-warnings",
     group: "Admin",
     title: "Monitoring: server warnings with their thresholds",
-    covers: ["components/settings/admin/monitoring-warnings.tsx", "lib/ops-warnings.ts", "app/admin-monitoring.css"],
+    covers: [
+      "components/settings/admin/monitoring-warnings.tsx",
+      "lib/ops-warnings.ts",
+      "app/admin-monitoring.css",
+    ],
     steps: async (page, ctx) => {
-      await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
-        const response = await route.fetch();
-        const d = await response.json();
-        d.warnings = {
-          ...d.warnings,
-          active: [
-            { trigger: "disk", subject: "", level: "critical", since: Date.now() - 42 * 60_000, params: { trigger: "disk", level: "critical", state: "start", reason: "pace", free: 7.4 * 1024 ** 3, total: 80 * 1024 ** 3, share: 0.0925, hours: 4.6 } },
-            { trigger: "queues", subject: "mail", level: "warning", since: Date.now() - 5 * 60_000, params: { trigger: "queues", queue: "mail", level: "warning", state: "start", waiting: 12, minutes: 35 } },
-          ],
-        };
-        await route.fulfill({ response, json: d });
-      });
+      await page.route(
+        "**/api/admin/monitoring?view=operations*",
+        async (route) => {
+          const response = await route.fetch();
+          const d = await response.json();
+          d.warnings = {
+            ...d.warnings,
+            active: [
+              {
+                trigger: "disk",
+                subject: "",
+                level: "critical",
+                since: Date.now() - 42 * 60_000,
+                params: {
+                  trigger: "disk",
+                  level: "critical",
+                  state: "start",
+                  reason: "pace",
+                  free: 7.4 * 1024 ** 3,
+                  total: 80 * 1024 ** 3,
+                  share: 0.0925,
+                  hours: 4.6,
+                },
+              },
+              {
+                trigger: "queues",
+                subject: "mail",
+                level: "warning",
+                since: Date.now() - 5 * 60_000,
+                params: {
+                  trigger: "queues",
+                  queue: "mail",
+                  level: "warning",
+                  state: "start",
+                  waiting: 12,
+                  minutes: 35,
+                },
+              },
+            ],
+          };
+          await route.fulfill({ response, json: d });
+        },
+      );
       await ctx.open("#settings/instance/monitoring/warnings");
       await page.locator("#warnings .mon-warnings").waitFor();
-      await page.locator("#warnings").evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await page
+        .locator("#warnings")
+        .evaluate((e) => e.scrollIntoView({ block: "start" }));
     },
   },
   // "Instance status" among three other small widgets: the heading's link
@@ -3582,35 +6296,77 @@ const pages: Scene[] = [
   ...([false, true] as const).map((settings) => ({
     id: settings ? "home-month-settings" : "home-month-and-row",
     group: settings ? ("Dialogs" as const) : ("Pages" as const),
-    title: settings ? "Start page: Agenda settings with the Month display" : "Start page: Agenda as a month, Recently edited as a row",
-    covers: ["components/home/widgets.tsx", "components/home/home-editor.tsx", "app/home-month-row.css", "lib/home-month.ts"],
+    title: settings
+      ? "Start page: Agenda settings with the Month display"
+      : "Start page: Agenda as a month, Recently edited as a row",
+    covers: [
+      "components/home/widgets.tsx",
+      "components/home/home-editor.tsx",
+      "app/home-month-row.css",
+      "lib/home-month.ts",
+    ],
     steps: async (page: Page, ctx: SceneContext) => {
       await routeHomeMonth(page);
       await withHomeLayout(
         ctx,
         [
-          { id: "recent-row", kind: "recent", size: "full", config: { mode: "edited", style: "row", max: 24 } },
-          { id: "agenda-month", kind: "calendar", size: "m", config: { display: "month", range: "week", sources: [], tasks: true, max: 8 } },
+          {
+            id: "recent-row",
+            kind: "recent",
+            size: "full",
+            config: { mode: "edited", style: "row", max: 24 },
+          },
+          {
+            id: "agenda-month",
+            kind: "calendar",
+            size: "m",
+            config: {
+              display: "month",
+              range: "week",
+              sources: [],
+              tasks: true,
+              max: 8,
+            },
+          },
           { id: "notes", kind: "notes", size: "m", config: {} },
         ],
         async () => {
           await ctx.open("#home");
           await page.locator(".home-month-grid").waitFor();
-          await page.locator(".recent-row-track .recent-card").first().waitFor();
+          await page
+            .locator(".recent-row-track .recent-card")
+            .first()
+            .waitFor();
           if (settings) {
             await button(page, "Customize").click();
-            await page.getByRole("button", { name: "Settings of Agenda" }).click();
+            await page
+              .getByRole("button", { name: "Settings of Agenda" })
+              .click();
             await waitDialog(page, "Agenda settings");
             return;
           }
-          await page.locator('.home-month-grid [data-date="2026-10-16"]').click();
-          await page.locator(".home-month-list").getByText("Release 2.4").waitFor();
-          await page.locator('.home-month-grid [data-date="2026-10-16"]').blur();
+          await page
+            .locator('.home-month-grid [data-date="2026-10-16"]')
+            .click();
+          await page
+            .locator(".home-month-list")
+            .getByText("Release 2.4")
+            .waitFor();
+          await page
+            .locator('.home-month-grid [data-date="2026-10-16"]')
+            .blur();
         },
       );
     },
   })),
-  { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx"] },
+  {
+    id: "document",
+    group: "Pages",
+    title: "Document",
+    path: docPath,
+    steps: documentReady,
+    covers: ["app/sidebar.css", "components/page-tree-row.tsx"],
+  },
   {
     id: "document-reading",
     group: "Pages",
@@ -3625,7 +6381,12 @@ const pages: Scene[] = [
       }
     },
   },
-  { id: "database-table", group: "Pages", title: "Database (table)", path: dbPath },
+  {
+    id: "database-table",
+    group: "Pages",
+    title: "Database (table)",
+    path: dbPath,
+  },
   {
     id: "whiteboard",
     group: "Pages",
@@ -3636,10 +6397,36 @@ const pages: Scene[] = [
       await loaded(page);
     },
   },
-  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], steps: loaded },
-  { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
-  { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
-  { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx"], steps: loaded },
+  {
+    id: "journal",
+    group: "Pages",
+    title: "Journal",
+    path: (c) => `#page=${c.ids.journalId}`,
+    covers: ["components/journal-view.tsx", "components/journal-day.ts"],
+    steps: loaded,
+  },
+  {
+    id: "notebook",
+    group: "Pages",
+    title: "Notebook",
+    path: (c) => `#page=${c.ids.notebookId}`,
+    steps: loaded,
+  },
+  {
+    id: "dashboard",
+    group: "Pages",
+    title: "Dashboard",
+    path: (c) => `#page=${c.ids.dashboardId}`,
+    steps: loaded,
+  },
+  {
+    id: "workflow",
+    group: "Pages",
+    title: "Workflow",
+    path: (c) => `#page=${c.ids.workflowId}`,
+    covers: ["components/workflow/start.tsx"],
+    steps: loaded,
+  },
   {
     id: "record-full-page",
     group: "Pages",
@@ -3647,12 +6434,20 @@ const pages: Scene[] = [
     path: (c) => `#page=${c.ids.databaseId}&row=${c.ids.rowId}&full=1`,
     steps: loaded,
   },
-  { id: "welcome-page", group: "Pages", title: "Example page (Welcome)", steps: async (page, ctx) => {
-    await ctx.open("#home");
-    if (ctx.phone) await openDrawer(page);
-    await page.getByRole("tree").getByRole("button", { name: "Welcome to Flowplan", exact: true }).click();
-    await editor(page).waitFor();
-  } },
+  {
+    id: "welcome-page",
+    group: "Pages",
+    title: "Example page (Welcome)",
+    steps: async (page, ctx) => {
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page
+        .getByRole("tree")
+        .getByRole("button", { name: "Welcome to Flowplan", exact: true })
+        .click();
+      await editor(page).waitFor();
+    },
+  },
 ];
 
 const editorScenes: Scene[] = [
@@ -3701,7 +6496,11 @@ const editorScenes: Scene[] = [
     id: "new-database-in-page",
     group: "Documents & editor",
     title: "New database in the page (/kanban)",
-    covers: ["components/new-database-block.tsx", "components/linked-database.tsx", "components/sub-page-create.ts"],
+    covers: [
+      "components/new-database-block.tsx",
+      "components/linked-database.tsx",
+      "components/sub-page-create.ts",
+    ],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await caretAfter(page, "Bravo");
@@ -3709,8 +6508,13 @@ const editorScenes: Scene[] = [
       await page.keyboard.type("/kanban");
       await page.locator(".slash-menu").waitFor();
       await page.keyboard.press("Enter");
-      await page.getByRole("textbox", { name: "Database title" }).waitFor({ timeout: 20_000 });
-      await page.locator(".linked-database-body").first().waitFor({ timeout: 20_000 });
+      await page
+        .getByRole("textbox", { name: "Database title" })
+        .waitFor({ timeout: 20_000 });
+      await page
+        .locator(".linked-database-body")
+        .first()
+        .waitFor({ timeout: 20_000 });
       await ctx.settle();
     },
   },
@@ -3726,35 +6530,59 @@ const editorScenes: Scene[] = [
       await page.keyboard.type("/linked database");
       await page.locator(".slash-menu").waitFor();
       await page.keyboard.press("Enter");
-      await page.getByRole("dialog", { name: "Link database", exact: true }).waitFor();
+      await page
+        .getByRole("dialog", { name: "Link database", exact: true })
+        .waitFor();
       await ctx.settle();
     },
   },
   ...(
     [
       ["footnote", "footnote", "Footnote", "Insert footnote", ""],
-      ["synced-block", "insert synced", "Synced block", "Insert synced block", ""],
-      ["voice-note", "voice note", "Voice note", "Voice note", "components/voice-recorder.tsx"],
+      [
+        "synced-block",
+        "insert synced",
+        "Synced block",
+        "Insert synced block",
+        "",
+      ],
+      [
+        "voice-note",
+        "voice note",
+        "Voice note",
+        "Voice note",
+        "components/voice-recorder.tsx",
+      ],
       ["clip", "clip", "Clip", "Record a clip", "components/clip-recorder.tsx"],
       ["embed", "embed", "Embed", "Embed content", ""],
-      ["drawio", "draw.io", "draw.io diagram", "draw.io diagram", "components/drawio-editor.tsx"],
-      ["mermaid", "mermaid", "Mermaid diagram", "", "components/mermaid-editor.tsx"],
+      [
+        "drawio",
+        "draw.io",
+        "draw.io diagram",
+        "draw.io diagram",
+        "components/drawio-editor.tsx",
+      ],
+      [
+        "mermaid",
+        "mermaid",
+        "Mermaid diagram",
+        "",
+        "components/mermaid-editor.tsx",
+      ],
       ["math", "formula", "Equation", "", "components/math-editor.tsx"],
       ["citation", "cite", "Citation", "", "components/citation-dialog.tsx"],
     ] as const
-  ).map(
-    ([id, query, title, name, cover]): Scene => ({
-      id: `insert-${id}`,
-      group: "Documents & editor",
-      title: `Insert: ${title}`,
-      ...(cover ? { covers: [cover] } : {}),
-      steps: async (page, ctx) => {
-        await slashInsert(page, ctx, query);
-        if (name) await waitDialog(page, name);
-        else await page.getByRole("dialog").last().waitFor();
-      },
-    }),
-  ),
+  ).map(([id, query, title, name, cover]): Scene => ({
+    id: `insert-${id}`,
+    group: "Documents & editor",
+    title: `Insert: ${title}`,
+    ...(cover ? { covers: [cover] } : {}),
+    steps: async (page, ctx) => {
+      await slashInsert(page, ctx, query);
+      if (name) await waitDialog(page, name);
+      else await page.getByRole("dialog").last().waitFor();
+    },
+  })),
   // A query block just inserted: its settings open, a heading typed in
   // the one-line field (#1344).
   {
@@ -3766,7 +6594,9 @@ const editorScenes: Scene[] = [
       await slashInsert(page, ctx, "query");
       const settings = page.locator(".query-block .query-settings");
       await settings.waitFor();
-      await settings.getByRole("textbox", { name: "Heading", exact: true }).click();
+      await settings
+        .getByRole("textbox", { name: "Heading", exact: true })
+        .click();
       await page.keyboard.type("My pages");
       await ctx.settle();
     },
@@ -3777,9 +6607,16 @@ const editorScenes: Scene[] = [
     title: "Code block options",
     covers: ["components/code-block-menu.tsx"],
     steps: async (page, ctx) => {
-      await editorWith(page, ctx, '<p>Example</p><pre><code class="language-ts">const answer = 42;\nconsole.log(answer);</code></pre><p>End</p>');
+      await editorWith(
+        page,
+        ctx,
+        '<p>Example</p><pre><code class="language-ts">const answer = 42;\nconsole.log(answer);</code></pre><p>End</p>',
+      );
       await editor(page).locator("pre").hover();
-      await page.getByRole("button", { name: /Code block options/ }).first().click();
+      await page
+        .getByRole("button", { name: /Code block options/ })
+        .first()
+        .click();
     },
   },
   {
@@ -3789,8 +6626,15 @@ const editorScenes: Scene[] = [
     covers: ["components/code-block.tsx"],
     steps: async (page, ctx) => {
       // Over 25 lines: collapsed, with the fade at its bottom (#1418).
-      const code = Array.from({ length: 30 }, (_, i) => `console.log("line ${i + 1}");`).join("\n");
-      await editorWith(page, ctx, `<p>Example</p><pre><code class="language-ts">${code}</code></pre><p>End</p>`);
+      const code = Array.from(
+        { length: 30 },
+        (_, i) => `console.log("line ${i + 1}");`,
+      ).join("\n");
+      await editorWith(
+        page,
+        ctx,
+        `<p>Example</p><pre><code class="language-ts">${code}</code></pre><p>End</p>`,
+      );
       await editor(page).locator("pre").scrollIntoViewIfNeeded();
       await ctx.settle();
     },
@@ -3816,7 +6660,9 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await blockMenu(page, "Alpha");
-      await page.getByRole("searchbox", { name: "Search actions and block types" }).waitFor();
+      await page
+        .getByRole("searchbox", { name: "Search actions and block types" })
+        .waitFor();
     },
   },
   {
@@ -3827,7 +6673,10 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await blockMenu(page, "Alpha");
-      await page.getByRole("menuitem", { name: /^Turn into/ }).first().hover();
+      await page
+        .getByRole("menuitem", { name: /^Turn into/ })
+        .first()
+        .hover();
       await page.getByRole("menuitemradio").first().waitFor();
     },
   },
@@ -3864,8 +6713,13 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await page.locator(".text-menu.selection").getByRole("button", { name: "React to the paragraph" }).click();
-      await page.getByRole("menuitemcheckbox", { name: "React with 🎉" }).waitFor();
+      await page
+        .locator(".text-menu.selection")
+        .getByRole("button", { name: "React to the paragraph" })
+        .click();
+      await page
+        .getByRole("menuitemcheckbox", { name: "React with 🎉" })
+        .waitFor();
     },
   },
   {
@@ -3877,8 +6731,14 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await editor(page).getByText("We ship the new version in the autumn.", { exact: true }).first().click({ button: "right" });
-      await page.locator(".text-menu.context").getByRole("group", { name: "Clipboard" }).waitFor();
+      await editor(page)
+        .getByText("We ship the new version in the autumn.", { exact: true })
+        .first()
+        .click({ button: "right" });
+      await page
+        .locator(".text-menu.context")
+        .getByRole("group", { name: "Clipboard" })
+        .waitFor();
     },
   },
   {
@@ -3900,7 +6760,11 @@ const editorScenes: Scene[] = [
     title: "Date chip: change the date",
     covers: ["components/date-chip-dialog.tsx"],
     steps: async (page, ctx) => {
-      await editorWith(page, ctx, '<p>Review on <time data-date-chip datetime="2026-12-08T14:00+01:00" data-zone="Europe/Berlin">2026-12-08T14:00+01:00</time> with the team.</p>');
+      await editorWith(
+        page,
+        ctx,
+        '<p>Review on <time data-date-chip datetime="2026-12-08T14:00+01:00" data-zone="Europe/Berlin">2026-12-08T14:00+01:00</time> with the team.</p>',
+      );
       await editor(page).locator("time.date-chip").click();
       await waitDialog(page, "Change date");
     },
@@ -3913,7 +6777,10 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await page.locator(".text-menu.selection").getByRole("button", { name: "Link", exact: true }).click();
+      await page
+        .locator(".text-menu.selection")
+        .getByRole("button", { name: "Link", exact: true })
+        .click();
       await waitDialog(page, "Insert link");
     },
   },
@@ -3924,7 +6791,11 @@ const editorScenes: Scene[] = [
     devices: ["desktop"],
     covers: ["components/link-preview.tsx"],
     steps: async (page, ctx) => {
-      await editorWith(page, ctx, `<p>Everything else is in the <a href="/#page=${ctx.ids.documentId}">Project brief</a>.</p><p>End</p>`);
+      await editorWith(
+        page,
+        ctx,
+        `<p>Everything else is in the <a href="/#page=${ctx.ids.documentId}">Project brief</a>.</p><p>End</p>`,
+      );
       await editor(page).getByText("Project brief").hover();
       await page.locator(".link-preview").waitFor();
     },
@@ -3947,14 +6818,39 @@ const editorScenes: Scene[] = [
     title: "Tag suggestions after #",
     covers: ["components/tag-mention-suggest.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Launch", color: "teal", icon: "icon:Rocket" }).catch(() => undefined);
-      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Landing page", color: "purple" }).catch(() => undefined);
-      const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
+      await ctx
+        .command({
+          action: "tag.save",
+          workspaceId: ctx.ids.workspaceId,
+          name: "Launch",
+          color: "teal",
+          icon: "icon:Rocket",
+        })
+        .catch(() => undefined);
+      await ctx
+        .command({
+          action: "tag.save",
+          workspaceId: ctx.ids.workspaceId,
+          name: "Landing page",
+          color: "purple",
+        })
+        .catch(() => undefined);
+      const listing = (await (
+        await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)
+      ).json()) as { tags: { id: string; name: string }[] };
       const launch = listing.tags.find((x) => x.name === "Launch")!;
-      await editorWith(page, ctx, `<p>Plan for the <span data-tag="${launch.id}" class="tag-mention">#Launch</span> week.</p><p>Bravo</p>`);
+      await editorWith(
+        page,
+        ctx,
+        `<p>Plan for the <span data-tag="${launch.id}" class="tag-mention">#Launch</span> week.</p><p>Bravo</p>`,
+      );
       await caretAfter(page, "Bravo");
       await page.keyboard.type(" #La");
-      await page.locator(".tag-mention-suggest").getByRole("option").first().waitFor();
+      await page
+        .locator(".tag-mention-suggest")
+        .getByRole("option")
+        .first()
+        .waitFor();
     },
   },
   {
@@ -3965,8 +6861,18 @@ const editorScenes: Scene[] = [
     covers: ["components/tag-look-dialog.tsx"],
     steps: async (page, ctx) => {
       const name = "Launch";
-      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name, color: "teal", icon: "icon:Rocket" }).catch(() => undefined);
-      const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
+      await ctx
+        .command({
+          action: "tag.save",
+          workspaceId: ctx.ids.workspaceId,
+          name,
+          color: "teal",
+          icon: "icon:Rocket",
+        })
+        .catch(() => undefined);
+      const listing = (await (
+        await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)
+      ).json()) as { tags: { id: string; name: string }[] };
       const tag = listing.tags.find((x) => x.name === name)!;
       await ctx.open(`#tags/${tag.id}`);
       await button(page, "Color and icon").click();
@@ -3985,10 +6891,21 @@ const editorScenes: Scene[] = [
       const { diagramPng } = await import("../../tests/helpers/png");
       let url = "";
       for (const name of ["Old cover.png", "New cover.png"]) {
-        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: id, purpose: "cover", file: { name, mimeType: "image/png", buffer: diagramPng() } } });
+        const upload = await ctx.api.post("/api/upload", {
+          headers: { origin: ctx.origin },
+          multipart: {
+            pageId: id,
+            purpose: "cover",
+            file: { name, mimeType: "image/png", buffer: diagramPng() },
+          },
+        });
         url = (await upload.json()).url;
       }
-      await ctx.command({ action: "page.update", pageId: id, patch: { cover: url } });
+      await ctx.command({
+        action: "page.update",
+        pageId: id,
+        patch: { cover: url },
+      });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
       await pageAction(page, "Change cover");
@@ -4018,8 +6935,10 @@ const editorScenes: Scene[] = [
     title: "Google embed before loading",
     covers: ["components/consent-embed.tsx"],
     steps: async (page, ctx) => {
-      const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
-      const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      const doc =
+        "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      const sheet =
+        "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
       // Google Maps (#1220): the same player URL as tests/google-embeds.test.ts.
       const map =
         "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2427.9!2d13.3755!3d52.5163!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x47a851c655f20989%3A0x26bbfb4e84674c63!2sBrandenburger%20Tor!5e0!3m2!1sde!2sde!4v1700000000000!5m2!1sde!2sde";
@@ -4060,7 +6979,9 @@ const editorScenes: Scene[] = [
       await cards.nth(1).getByRole("button").first().click();
       await page.locator(".nextcloud-embed-password input").waitFor();
       await cards.first().getByRole("button").first().click();
-      await page.locator('.nextcloud-embed-live .pdf-inline[data-state="ready"]').waitFor();
+      await page
+        .locator('.nextcloud-embed-live .pdf-inline[data-state="ready"]')
+        .waitFor();
     },
   },
   {
@@ -4076,7 +6997,13 @@ const editorScenes: Scene[] = [
         const response = await route.fetch();
         const d = await response.json();
         if (!d.settings) return route.fulfill({ response, json: d });
-        d.settings = { ...d.settings, nextcloudServers: ["https://cloud.example.org", "https://example.org/nextcloud"] };
+        d.settings = {
+          ...d.settings,
+          nextcloudServers: [
+            "https://cloud.example.org",
+            "https://example.org/nextcloud",
+          ],
+        };
         await route.fulfill({ response, json: d });
       });
       await ctx.open("#settings/instance/extensions");
@@ -4133,13 +7060,31 @@ const editorScenes: Scene[] = [
     id: "image-crop",
     group: "Documents & editor",
     title: "Crop image",
-    covers: ["components/image-crop.tsx", "components/image-view-node.ts", "components/image-placeholder.ts"],
+    covers: [
+      "components/image-crop.tsx",
+      "components/image-view-node.ts",
+      "components/image-placeholder.ts",
+    ],
     steps: async (page, ctx) => {
       const { diagramPng } = await import("../../tests/helpers/png");
-      const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "diagram.png", mimeType: "image/png", buffer: diagramPng() } } });
+      const upload = await ctx.api.post("/api/upload", {
+        headers: { origin: ctx.origin },
+        multipart: {
+          pageId: ctx.ids.documentId,
+          file: {
+            name: "diagram.png",
+            mimeType: "image/png",
+            buffer: diagramPng(),
+          },
+        },
+      });
       if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
       const { url } = await upload.json();
-      await editorWith(page, ctx, `<p>The diagram:</p><img src="${url}" alt="diagram.png"><p>End</p>`);
+      await editorWith(
+        page,
+        ctx,
+        `<p>The diagram:</p><img src="${url}" alt="diagram.png"><p>End</p>`,
+      );
       const image = editor(page).locator("img").first();
       await image.waitFor();
       await image.click();
@@ -4155,7 +7100,12 @@ const editorScenes: Scene[] = [
     id: "ai-picture",
     group: "Documents & editor",
     title: "Use AI on a picture",
-    covers: ["components/ai-picture.tsx", "components/ai-picture-document.tsx", "components/ai-picture-image.ts", "components/image-tools.tsx"],
+    covers: [
+      "components/ai-picture.tsx",
+      "components/ai-picture-document.tsx",
+      "components/ai-picture-image.ts",
+      "components/image-tools.tsx",
+    ],
     steps: async (page, ctx) => {
       await aiPicture(page, ctx);
     },
@@ -4164,14 +7114,26 @@ const editorScenes: Scene[] = [
     id: "ai-picture-answer",
     group: "Documents & editor",
     title: "Use AI on a picture: the diagram to check",
-    covers: ["components/ai-picture.tsx", "components/ink/ai-convert.tsx", "components/whiteboard/ai-picture.tsx"],
+    covers: [
+      "components/ai-picture.tsx",
+      "components/ink/ai-convert.tsx",
+      "components/whiteboard/ai-picture.tsx",
+    ],
     steps: async (page, ctx) => {
       const asked = await aiPicture(page, ctx);
       await page.route("**/api/ai/picture", (route) =>
-        route.fulfill({ json: { kind: "diagram", source: 'flowchart LR\n  a["Request"] --> b["Review"]\n  b --> c["Approved"]\n  b --> d["Declined"]' } }),
+        route.fulfill({
+          json: {
+            kind: "diagram",
+            source:
+              'flowchart LR\n  a["Request"] --> b["Review"]\n  b --> c["Approved"]\n  b --> d["Declined"]',
+          },
+        }),
       );
       await button(asked, "Ask AI").click();
-      await asked.getByRole("img", { name: "Preview of the diagram" }).waitFor();
+      await asked
+        .getByRole("img", { name: "Preview of the diagram" })
+        .waitFor();
     },
   },
   {
@@ -4191,7 +7153,11 @@ const editorScenes: Scene[] = [
       const box = (await surface.boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.7);
       await page.mouse.down();
-      for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + box.width * (0.1 + i * 0.06), box.y + box.height * (0.7 - Math.sin(i / 3) * 0.4));
+      for (let i = 1; i <= 12; i++)
+        await page.mouse.move(
+          box.x + box.width * (0.1 + i * 0.06),
+          box.y + box.height * (0.7 - Math.sin(i / 3) * 0.4),
+        );
       await page.mouse.up();
     },
   },
@@ -4249,18 +7215,47 @@ const editorScenes: Scene[] = [
     id: "page-comments-above",
     group: "Documents & editor",
     title: "Page comments above the text, a text comment in the margin",
-    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx", "components/comment-hub-reply.tsx", "app/comment-content.css", "components/inline-comments.tsx", "lib/text-comments-button.ts", "components/inline-comment-thread.tsx", "components/comment-margin.tsx"],
+    covers: [
+      "components/page-comments-inline.tsx",
+      "components/comment-hub.tsx",
+      "components/comment-hub-reply.tsx",
+      "app/comment-content.css",
+      "components/inline-comments.tsx",
+      "lib/text-comments-button.ts",
+      "components/inline-comment-thread.tsx",
+      "components/comment-margin.tsx",
+    ],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p><p>Open questions are collected below.</p>" });
-      await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
-      await ctx.command({ action: "comment.create", pageId: id, body: "The release notes still need a screenshot of the new settings." });
+      const id = await ctx.fixture({
+        title: "Launch plan",
+        html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p><p>Open questions are collected below.</p>",
+      });
+      await ctx.command({
+        action: "comment.create",
+        pageId: id,
+        body: "Can we move the beta forward by a week?",
+      });
+      await ctx.command({
+        action: "comment.create",
+        pageId: id,
+        body: "The release notes still need a screenshot of the new settings.",
+      });
       await commentsAbove(page, ctx, id);
       // A text comment on the first sentence: in the margin (wide windows),
       // not above the text.
-      await selectText(page, "We ship the new version in the autumn, after the beta has run for four weeks.");
-      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
-      const form = page.locator(".inline-comment-new").filter({ visible: true });
-      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await selectText(
+        page,
+        "We ship the new version in the autumn, after the beta has run for four weeks.",
+      );
+      await page
+        .locator(".tiptap.document-editor")
+        .evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page
+        .locator(".inline-comment-new")
+        .filter({ visible: true });
+      await form
+        .getByLabel("Comment on the passage", { exact: true })
+        .fill("Four weeks or three?");
       await button(form, "Send comment").click();
       await page.locator(".inline-comment-mark").first().waitFor();
       await page.keyboard.press("Escape");
@@ -4273,10 +7268,13 @@ const editorScenes: Scene[] = [
         // "Reply" opens it (#1332).
         const card = page.locator(".comment-margin-card").first();
         await card.waitFor();
-        if (!(await card.evaluate((el) => el.classList.contains("active")))) await card.locator(".comment-margin-summary").click();
+        if (!(await card.evaluate((el) => el.classList.contains("active"))))
+          await card.locator(".comment-margin-summary").click();
         const open = page.locator(".comment-margin-card.active");
         await button(open, "Reply").click();
-        await open.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+        await open
+          .getByRole("textbox", { name: "Reply", exact: true })
+          .fill("Three should be enough.");
       }
       await page.evaluate(() => window.scrollTo(0, 0));
       await ctx.settle();
@@ -4289,21 +7287,38 @@ const editorScenes: Scene[] = [
     group: "Documents & editor",
     title: "Text comment on a phone: the compact reply",
     devices: ["phone"],
-    covers: ["components/inline-comment-thread.tsx", "components/comment-popover.tsx"],
+    covers: [
+      "components/inline-comment-thread.tsx",
+      "components/comment-popover.tsx",
+    ],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
+      const id = await ctx.fixture({
+        title: "Launch plan",
+        html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>",
+      });
       await ctx.open(`#page=${id}`);
       await documentReady(page);
       // selectText finds the whole paragraph text (exact match).
-      await selectText(page, "We ship the new version in the autumn, after the beta has run for four weeks.");
-      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
-      const form = page.locator(".inline-comment-new").filter({ visible: true });
-      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await selectText(
+        page,
+        "We ship the new version in the autumn, after the beta has run for four weeks.",
+      );
+      await page
+        .locator(".tiptap.document-editor")
+        .evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page
+        .locator(".inline-comment-new")
+        .filter({ visible: true });
+      await form
+        .getByLabel("Comment on the passage", { exact: true })
+        .fill("Four weeks or three?");
       await button(form, "Send comment").click();
       const sheet = page.locator(".comment-popover");
       await sheet.locator(".inline-comment-message").waitFor();
       await button(sheet, "Reply").click();
-      await sheet.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+      await sheet
+        .getByRole("textbox", { name: "Reply", exact: true })
+        .fill("Three should be enough.");
       await ctx.settle();
     },
   },
@@ -4312,14 +7327,27 @@ const editorScenes: Scene[] = [
   {
     id: "page-comments-above-overview",
     group: "Documents & editor",
-    title: "Page comments above the text: the speech bubble opens every discussion",
-    covers: ["components/page-comments-inline.tsx", "components/comment-hub.tsx"],
+    title:
+      "Page comments above the text: the speech bubble opens every discussion",
+    covers: [
+      "components/page-comments-inline.tsx",
+      "components/comment-hub.tsx",
+    ],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
-      await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
+      const id = await ctx.fixture({
+        title: "Launch plan",
+        html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>",
+      });
+      await ctx.command({
+        action: "comment.create",
+        pageId: id,
+        body: "Can we move the beta forward by a week?",
+      });
       await commentsAbove(page, ctx, id);
       await page.locator(".comments-button").click();
-      await page.locator(".page-comments-inline .comment-hub-filters").waitFor();
+      await page
+        .locator(".page-comments-inline .comment-hub-filters")
+        .waitFor();
       await page.evaluate(() => window.scrollTo(0, 0));
       await ctx.settle();
     },
@@ -4330,13 +7358,27 @@ const editorScenes: Scene[] = [
     id: "page-comments-compose",
     group: "Documents & editor",
     title: "Page comments above the text: writing a comment",
-    covers: ["components/comment-composer.tsx", "components/page-comment-form.tsx", "components/page-comment-field.tsx", "components/page-comments-inline.tsx"],
+    covers: [
+      "components/comment-composer.tsx",
+      "components/page-comment-form.tsx",
+      "components/page-comment-field.tsx",
+      "components/page-comments-inline.tsx",
+    ],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
-      await ctx.command({ action: "comment.create", pageId: id, body: "Can we move the beta forward by a week?" });
+      const id = await ctx.fixture({
+        title: "Launch plan",
+        html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>",
+      });
+      await ctx.command({
+        action: "comment.create",
+        pageId: id,
+        body: "Can we move the beta forward by a week?",
+      });
       await commentsAbove(page, ctx, id);
       const section = page.locator(".page-comments-inline");
-      await section.getByRole("textbox", { name: "Comment", exact: true }).fill("Yes, if the translations are done by Friday.");
+      await section
+        .getByRole("textbox", { name: "Comment", exact: true })
+        .fill("Yes, if the translations are done by Friday.");
       await section.locator(".comment-input").waitFor();
       await ctx.settle();
     },
@@ -4347,9 +7389,17 @@ const editorScenes: Scene[] = [
     id: "page-comments-add",
     group: "Documents & editor",
     title: "Page comments above the text: “Add a comment” in the header",
-    covers: ["components/page-chrome.tsx", "components/title-save.ts", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
+    covers: [
+      "components/page-chrome.tsx",
+      "components/title-save.ts",
+      "app/page-icon-inline.css",
+      "components/page-comments-inline.tsx",
+    ],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ title: "Delivery", html: "<p>The delivery arrives on Tuesday.</p>" });
+      const id = await ctx.fixture({
+        title: "Delivery",
+        html: "<p>The delivery arrives on Tuesday.</p>",
+      });
       await commentsAbove(page, ctx, id);
       if (!ctx.phone) await page.locator(".document-header").hover();
       await page.locator(".document-header .add-comment").waitFor();
@@ -4365,18 +7415,37 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Handbook" });
       const child = async (title: string) =>
-        (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: id, kind: "document", title })).id as string;
+        (
+          await ctx.command({
+            action: "page.create",
+            workspaceId: ctx.ids.workspaceId,
+            spaceId: ctx.ids.spaceId,
+            parentId: id,
+            kind: "document",
+            title,
+          })
+        ).id as string;
       const onboarding = await child("Onboarding");
       const travel = await child("Travel policy");
       await child("Equipment");
       await child("Holidays");
       const { htmlState } = await import("../../lib/document-server");
-      const { generation } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      const { generation } = await (
+        await ctx.api.get(`/api/pages/${id}`)
+      ).json();
       const html = `<p>New here? Start with <a href="#page=${onboarding}" data-page-link="">Onboarding</a>.</p><p>Before a trip, read the <a href="#page=${travel}">travel policy</a>.</p>`;
-      await ctx.command({ action: "document.sync", pageId: id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+      await ctx.command({
+        action: "document.sync",
+        pageId: id,
+        generation,
+        update: Buffer.from(htmlState(html)).toString("base64"),
+      });
       await ctx.open(`#page=${id}`);
       await documentReady(page);
-      await page.locator(".subpages").getByRole("button", { name: /Holidays/ }).waitFor();
+      await page
+        .locator(".subpages")
+        .getByRole("button", { name: /Holidays/ })
+        .waitFor();
       await page.locator(".subpages").scrollIntoViewIfNeeded();
     },
   },
@@ -4392,18 +7461,24 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       // The panel below the document: with the margin (wide windows) it
       // is not shown (#1332).
-      const id = await ctx.fixture({ title: "Draft", html: "<p>We ship the new version in the autumn.</p><p>Text 3<br>Text 4</p><p>Alpha</p>" });
+      const id = await ctx.fixture({
+        title: "Draft",
+        html: "<p>We ship the new version in the autumn.</p><p>Text 3<br>Text 4</p><p>Alpha</p>",
+      });
       await withBootstrap(page, ctx, id, { commentMargin: false });
       await editor(page).locator("p").first().waitFor();
       await selectText(page, "We ship the new version in the autumn.");
       await page.keyboard.press("ControlOrMeta+Alt+m");
-      await page.getByLabel("Comment on the passage", { exact: true }).fill("Does the date still work?");
+      await page
+        .getByLabel("Comment on the passage", { exact: true })
+        .fill("Does the date still work?");
       await button(page, "Send comment").click();
       await page.locator(".inline-comment-message").waitFor();
       // The first open thread brings "Text comments (1)": it opens the panel.
       const toggle = button(page, /^Text comments \(/);
       await toggle.waitFor();
-      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      if ((await toggle.getAttribute("aria-expanded")) !== "true")
+        await toggle.click();
       // Wide windows show the threads and the new comment in the margin
       // next to the text (no way back, no quote); narrower ones in the panel.
       const back = button(page, "← All text comments");
@@ -4411,13 +7486,22 @@ const editorScenes: Scene[] = [
       if (!margin) await back.click();
       await editor(page).locator("p").nth(1).click({ clickCount: 3 });
       await button(page, "New text comment").click();
-      if (margin) await page.getByLabel("Comment on the passage", { exact: true }).last().waitFor();
+      if (margin)
+        await page
+          .getByLabel("Comment on the passage", { exact: true })
+          .last()
+          .waitFor();
       else {
         await page.locator(".inline-comment-new blockquote").waitFor();
         await page.locator(".inline-thread-link").waitFor();
       }
       // The page context has no `ctx`: pass where to scroll as an argument.
-      await page.locator(".inline-comment-panel").evaluate((el, block: ScrollLogicalPosition) => el.scrollIntoView({ block }), (ctx.phone ? "start" : "center") as ScrollLogicalPosition);
+      await page
+        .locator(".inline-comment-panel")
+        .evaluate(
+          (el, block: ScrollLogicalPosition) => el.scrollIntoView({ block }),
+          (ctx.phone ? "start" : "center") as ScrollLogicalPosition,
+        );
     },
   },
   {
@@ -4451,7 +7535,11 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, RICH_HTML);
       await pageAction(page, "Remind me …");
       await waitDialog(page, "Remind me …");
-      await page.getByRole("dialog").last().getByRole("radio", { name: "Custom …" }).click();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByRole("radio", { name: "Custom …" })
+        .click();
     },
   },
   {
@@ -4466,7 +7554,11 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, RICH_HTML);
       await pageAction(page, "Remind me …");
       await waitDialog(page, "Remind me …");
-      await page.getByRole("dialog").last().getByRole("radio", { name: "Custom …" }).click();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByRole("radio", { name: "Custom …" })
+        .click();
       await button(page, "Open calendar: Date and time").click();
       await waitDialog(page, "Calendar for Date and time");
     },
@@ -4478,12 +7570,26 @@ const editorScenes: Scene[] = [
     title: "Template draft",
     covers: ["components/template-draft-bar.tsx"],
     steps: async (page, ctx) => {
-      const source = await ctx.fixture({ html: RICH_HTML, title: "Meeting notes" });
-      const template = await ctx.command({ action: "template.save", pageId: source, name: `Meeting notes ${ctx.variant.id}` });
-      const draft = await ctx.command({ action: "template.draft", workspaceId: ctx.ids.workspaceId, templateId: template.id });
+      const source = await ctx.fixture({
+        html: RICH_HTML,
+        title: "Meeting notes",
+      });
+      const template = await ctx.command({
+        action: "template.save",
+        pageId: source,
+        name: `Meeting notes ${ctx.variant.id}`,
+      });
+      const draft = await ctx.command({
+        action: "template.draft",
+        workspaceId: ctx.ids.workspaceId,
+        templateId: template.id,
+      });
       await ctx.open(`#page=${draft.id}`);
       await editor(page).waitFor();
-      await page.locator(".template-draft-bar").getByRole("button", { name: "Discard" }).click();
+      await page
+        .locator(".template-draft-bar")
+        .getByRole("button", { name: "Discard" })
+        .click();
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -4528,27 +7634,93 @@ const editorScenes: Scene[] = [
     title: "Results from a transcript",
     covers: ["components/ai-results.tsx", "app/ai-results.css"],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ title: "Weekly sync", html: "<p>[00:12] Ben sends the offer by Friday.</p><p>[01:23] We start in May.</p>" });
+      const id = await ctx.fixture({
+        title: "Weekly sync",
+        html: "<p>[00:12] Ben sends the offer by Friday.</p><p>[01:23] We start in May.</p>",
+      });
       const db = "00000000-0000-4000-8000-0000000000d1";
       const members = [
         { id: "00000000-0000-4000-8000-0000000000a1", name: "Ada Lovelace" },
         { id: "00000000-0000-4000-8000-0000000000b1", name: "Ben Becker" },
       ];
-      const item = (n: number, rest: Record<string, unknown>) => ({ id: String(n).padStart(32, "0"), ...rest });
+      const item = (n: number, rest: Record<string, unknown>) => ({
+        id: String(n).padStart(32, "0"),
+        ...rest,
+      });
       await page.route("**/api/ai/results/propose", (route) =>
         route.fulfill({
           json: {
-            source: { key: `page:${id}`, kind: "recording", title: "Weekly sync", date: "2026-11-11", pageId: id, summarized: false, pendingAssignees: false },
+            source: {
+              key: `page:${id}`,
+              kind: "recording",
+              title: "Weekly sync",
+              date: "2026-11-11",
+              pageId: id,
+              summarized: false,
+              pendingAssignees: false,
+            },
             items: [
-              item(1, { type: "task", text: "Send the offer to the customer", assignee: members[1].id, due: "2026-11-13", source: { start: 12 } }),
-              item(2, { type: "task", text: "Book a room for the workshop", assignee: null, due: null, source: { start: 95 } }),
-              item(3, { type: "task", text: "Share the slides", assignee: members[0].id, due: null, source: { start: 130 }, done: true }),
-              item(4, { type: "decision", text: "We start in May", reason: "The budget is approved then.", source: { start: 83 } }),
-              item(5, { type: "record", text: "Call Contoso about the renewal", databaseId: db, cells: { title: "Call Contoso about the renewal", owner: members[1].id }, source: { start: 150 } }),
-              item(6, { type: "followup", text: "Weekly sync", start: "2026-11-18T09:30", duration: 45, attendees: [members[1].id], source: { start: 170 } }),
-              item(7, { type: "page", text: "Launch concept", markdown: "# Launch concept\n\n- Beta in October\n- Release in May" }),
+              item(1, {
+                type: "task",
+                text: "Send the offer to the customer",
+                assignee: members[1].id,
+                due: "2026-11-13",
+                source: { start: 12 },
+              }),
+              item(2, {
+                type: "task",
+                text: "Book a room for the workshop",
+                assignee: null,
+                due: null,
+                source: { start: 95 },
+              }),
+              item(3, {
+                type: "task",
+                text: "Share the slides",
+                assignee: members[0].id,
+                due: null,
+                source: { start: 130 },
+                done: true,
+              }),
+              item(4, {
+                type: "decision",
+                text: "We start in May",
+                reason: "The budget is approved then.",
+                source: { start: 83 },
+              }),
+              item(5, {
+                type: "record",
+                text: "Call Contoso about the renewal",
+                databaseId: db,
+                cells: {
+                  title: "Call Contoso about the renewal",
+                  owner: members[1].id,
+                },
+                source: { start: 150 },
+              }),
+              item(6, {
+                type: "followup",
+                text: "Weekly sync",
+                start: "2026-11-18T09:30",
+                duration: 45,
+                attendees: [members[1].id],
+                source: { start: 170 },
+              }),
+              item(7, {
+                type: "page",
+                text: "Launch concept",
+                markdown:
+                  "# Launch concept\n\n- Beta in October\n- Release in May",
+              }),
             ],
-            targets: { tasks: { kind: "database", databaseId: db, fields: { title: "title", assignee: "owner", due: "due" } }, decisions: { kind: "page", pageId: id } },
+            targets: {
+              tasks: {
+                kind: "database",
+                databaseId: db,
+                fields: { title: "title", assignee: "owner", due: "due" },
+              },
+              decisions: { kind: "page", pageId: id },
+            },
             remembered: { tasks: true, decisions: false },
             catalog: {
               spaces: [{ id: ctx.ids.spaceId, name: "Product" }],
@@ -4568,14 +7740,27 @@ const editorScenes: Scene[] = [
               members,
             },
             spaceId: ctx.ids.spaceId,
-            types: ["task", "decision", "record", "followup", "page", "database"],
+            types: [
+              "task",
+              "decision",
+              "record",
+              "followup",
+              "page",
+              "database",
+            ],
             prepared: 1,
           },
         }),
       );
       await ctx.open(`#page=${id}`);
       await documentReady(page);
-      await page.evaluate((pageId) => window.dispatchEvent(new CustomEvent("flowplan:extract-results", { detail: { pageId } })), id);
+      await page.evaluate(
+        (pageId) =>
+          window.dispatchEvent(
+            new CustomEvent("flowplan:extract-results", { detail: { pageId } }),
+          ),
+        id,
+      );
       await page.locator(".ai-results-card").first().waitFor();
       await ctx.settle();
     },
@@ -4590,8 +7775,12 @@ const editorScenes: Scene[] = [
     covers: ["components/page-menu.tsx"],
     steps: async (page) => {
       await button(page, "Page actions").click();
-      await menu(page).getByRole("menuitem", { name: "Appearance", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Change icon", exact: true }).waitFor();
+      await menu(page)
+        .getByRole("menuitem", { name: "Appearance", exact: true })
+        .click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Change icon", exact: true })
+        .waitFor();
     },
   },
   {
@@ -4613,8 +7802,12 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await button(page, "Property").first().click();
-      await menu(page).getByRole("menuitem", { name: "New property …", exact: true }).click();
-      await page.getByRole("dialog", { name: "New property", exact: true }).waitFor();
+      await menu(page)
+        .getByRole("menuitem", { name: "New property …", exact: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "New property", exact: true })
+        .waitFor();
       await ctx.settle();
     },
   },
@@ -4655,7 +7848,10 @@ const databaseScenes: Scene[] = [
     id: "linked-database-reading",
     group: "Databases",
     title: "Linked database in reading mode",
-    covers: ["components/database-toolbar.tsx", "components/database-phone.tsx"],
+    covers: [
+      "components/database-toolbar.tsx",
+      "components/database-phone.tsx",
+    ],
     steps: async (page, ctx) => {
       await ctx.open(`#page=${await packingDocument(ctx)}`);
       await linkedReady(page);
@@ -4675,19 +7871,32 @@ const databaseScenes: Scene[] = [
     id: "linked-database-personal-filter",
     group: "Databases",
     title: "Linked database in reading mode with a personal filter",
-    covers: ["components/personal-filters.tsx", "components/linked-database.tsx"],
+    covers: [
+      "components/personal-filters.tsx",
+      "components/linked-database.tsx",
+    ],
     steps: async (page, ctx) => {
       const { db, views } = await packingList(ctx);
-      const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      const attr = (v: string) =>
+        v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
       const blockId = crypto.randomUUID();
       const block = `<div data-linked-database="${blockId}" data-linked-source="${db}" data-linked-version="1" data-linked-views="${attr(JSON.stringify(views))}">Linked database</div>`;
-      const doc = await ctx.fixture({ title: "Weekend hike", html: `<p>Everything for Saturday, packed the evening before.</p>${block}<p>Leave at seven.</p>` });
+      const doc = await ctx.fixture({
+        title: "Weekend hike",
+        html: `<p>Everything for Saturday, packed the evening before.</p>${block}<p>Leave at seven.</p>`,
+      });
       await ctx.command({
         action: "view.personalFilters",
         pageId: doc,
         blockId,
         viewId: "packing",
-        filters: { kind: "group", join: "and", rules: [{ kind: "condition", field: "packed", op: "unchecked", value: "" }] },
+        filters: {
+          kind: "group",
+          join: "and",
+          rules: [
+            { kind: "condition", field: "packed", op: "unchecked", value: "" },
+          ],
+        },
       });
       await ctx.open(`#page=${doc}`);
       await linkedReady(page);
@@ -4714,8 +7923,14 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { db } = await packingList(ctx);
       await ctx.open(`#page=${db}`);
-      await page.locator(".data-table tbody tr[data-row-id]").first().waitFor({ timeout: 20_000 });
-      await page.locator(".database-toolbar .toolbar-divider").first().waitFor();
+      await page
+        .locator(".data-table tbody tr[data-row-id]")
+        .first()
+        .waitFor({ timeout: 20_000 });
+      await page
+        .locator(".database-toolbar .toolbar-divider")
+        .first()
+        .waitFor();
       await loaded(page);
       await ctx.settle();
     },
@@ -4726,7 +7941,11 @@ const databaseScenes: Scene[] = [
     id: "database-link-check",
     group: "Databases",
     title: "Check links: results",
-    covers: ["components/link-check.tsx", "components/database-tools.tsx", "app/link-check.css"],
+    covers: [
+      "components/link-check.tsx",
+      "components/database-tools.tsx",
+      "app/link-check.css",
+    ],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Bookmarks" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -4742,23 +7961,71 @@ const databaseScenes: Scene[] = [
       });
       const results: Record<string, unknown>[] = [];
       for (const [title, value, result] of [
-        ["Sourdough for beginners", "https://bread.example.com/recipes/sourdough", { state: "ok", status: 200 }],
-        ["Trail map of the Harz", "http://trails.example.org/harz", { state: "redirected", status: 200, address: "https://trails.example.org/maps/harz" }],
-        ["Bike repair basics", "http://bikes.example.net/repair", { state: "redirected", status: 200, address: "https://bikes.example.net/workshop/repair" }],
-        ["Festival line-up", "https://festival.example.com/line-up", { state: "broken", reason: "gone", status: 404 }],
-        ["Old photo blog", "https://photos.example.net/", { state: "broken", reason: "name" }],
-        ["Course material", "https://campus.example.edu/course", { state: "unclear", reason: "login", status: 401 }],
-        ["Router", "http://192.168.0.1/", { state: "unclear", reason: "internal" }],
+        [
+          "Sourdough for beginners",
+          "https://bread.example.com/recipes/sourdough",
+          { state: "ok", status: 200 },
+        ],
+        [
+          "Trail map of the Harz",
+          "http://trails.example.org/harz",
+          {
+            state: "redirected",
+            status: 200,
+            address: "https://trails.example.org/maps/harz",
+          },
+        ],
+        [
+          "Bike repair basics",
+          "http://bikes.example.net/repair",
+          {
+            state: "redirected",
+            status: 200,
+            address: "https://bikes.example.net/workshop/repair",
+          },
+        ],
+        [
+          "Festival line-up",
+          "https://festival.example.com/line-up",
+          { state: "broken", reason: "gone", status: 404 },
+        ],
+        [
+          "Old photo blog",
+          "https://photos.example.net/",
+          { state: "broken", reason: "name" },
+        ],
+        [
+          "Course material",
+          "https://campus.example.edu/course",
+          { state: "unclear", reason: "login", status: 401 },
+        ],
+        [
+          "Router",
+          "http://192.168.0.1/",
+          { state: "unclear", reason: "internal" },
+        ],
       ] as const) {
-        const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title, url: value } })) as { id: string };
+        const row = (await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: { title, url: value },
+        })) as { id: string };
         results.push({ rowId: row.id, value, ...result });
       }
-      await page.route(`**/api/pages/${db}/link-check`, (route) => route.fulfill({ json: { results, later: [] } }));
+      await page.route(`**/api/pages/${db}/link-check`, (route) =>
+        route.fulfill({ json: { results, later: [] } }),
+      );
       await ctx.open(`#page=${db}`);
-      await page.getByRole("button", { name: /^(More tools|Weitere Werkzeuge)$/ }).click();
-      await page.getByRole("menuitem", { name: /^(Check links|Links prüfen) …$/ }).click();
+      await page
+        .getByRole("button", { name: /^(More tools|Weitere Werkzeuge)$/ })
+        .click();
+      await page
+        .getByRole("menuitem", { name: /^(Check links|Links prüfen) …$/ })
+        .click();
       const dialog = page.locator(".link-check-dialog");
-      await dialog.getByRole("button", { name: /^(Check links|Links prüfen)$/ }).click();
+      await dialog
+        .getByRole("button", { name: /^(Check links|Links prüfen)$/ })
+        .click();
       await dialog.locator(".link-check-list > li").nth(6).waitFor();
       await ctx.settle();
     },
@@ -4769,7 +8036,9 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Linked database without a border",
     steps: async (page, ctx) => {
-      await ctx.open(`#page=${await packingDocument(ctx, ' data-linked-border="none"')}`);
+      await ctx.open(
+        `#page=${await packingDocument(ctx, ' data-linked-border="none"')}`,
+      );
       await linkedReady(page);
       await page.locator(".linked-database.borderless").waitFor();
     },
@@ -4787,9 +8056,15 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { db } = await packingList(ctx);
       await ctx.open(`#page=${db}`);
-      await page.locator(".data-table tbody tr[data-row-id]").first().waitFor({ timeout: 20_000 });
+      await page
+        .locator(".data-table tbody tr[data-row-id]")
+        .first()
+        .waitFor({ timeout: 20_000 });
       await loaded(page);
-      const group = page.getByRole("checkbox", { name: "Select group Clothes", exact: true });
+      const group = page.getByRole("checkbox", {
+        name: "Select group Clothes",
+        exact: true,
+      });
       if (await group.isVisible()) await group.check();
       await ctx.settle();
     },
@@ -4800,15 +8075,26 @@ const databaseScenes: Scene[] = [
     id: "database-gallery-grouped",
     group: "Databases",
     title: "Grouped gallery",
-    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts"],
+    covers: [
+      "components/database-view.tsx",
+      "components/database-toolbar.tsx",
+      "lib/database-groups.ts",
+    ],
     steps: async (page, ctx) => {
       const { db } = await packingList(ctx, {
         type: "gallery",
         gallery: { cover: "none", fit: "cover", size: "small" },
-        groupSettings: { hideEmpty: true, sort: "manual", collapsed: ['"Documents"'] },
+        groupSettings: {
+          hideEmpty: true,
+          sort: "manual",
+          collapsed: ['"Documents"'],
+        },
       });
       await ctx.open(`#page=${db}`);
-      await page.locator(".database-gallery-group .record-card").first().waitFor({ timeout: 20_000 });
+      await page
+        .locator(".database-gallery-group .record-card")
+        .first()
+        .waitFor({ timeout: 20_000 });
       await loaded(page);
       await ctx.settle();
     },
@@ -4825,14 +8111,22 @@ const databaseScenes: Scene[] = [
     covers: ["components/database-view.tsx"],
     steps: async (page, ctx) => {
       if (ctx.phone) {
-        await ctx.open(`#page=${await packingDocument(ctx, "", { tableStyle: "minimal" })}`);
+        await ctx.open(
+          `#page=${await packingDocument(ctx, "", { tableStyle: "minimal" })}`,
+        );
         await linkedReady(page);
       } else {
         const { db } = await packingList(ctx, { tableStyle: "minimal" });
         await ctx.open(`#page=${db}`);
-        await page.locator(".data-table tbody tr[data-row-id]").first().waitFor({ timeout: 20_000 });
+        await page
+          .locator(".data-table tbody tr[data-row-id]")
+          .first()
+          .waitFor({ timeout: 20_000 });
         await loaded(page);
-        await page.locator(".database-tab-row").first().hover({ position: { x: 4, y: 4 } });
+        await page
+          .locator(".database-tab-row")
+          .first()
+          .hover({ position: { x: 4, y: 4 } });
       }
       await page.locator(".data-table.table-minimal").first().waitFor();
       await ctx.settle();
@@ -4849,9 +8143,15 @@ const databaseScenes: Scene[] = [
       const { db } = await packingList(ctx, { tableStyle: "minimal" });
       await ctx.open(`#page=${db}`);
       await loaded(page);
-      await page.getByTitle("View and properties", { exact: true }).first().click();
+      await page
+        .getByTitle("View and properties", { exact: true })
+        .first()
+        .click();
       await waitDialog(page, "Configure view");
-      const styles = dialog(page, "Configure view").getByRole("radiogroup", { name: "Table style", exact: true });
+      const styles = dialog(page, "Configure view").getByRole("radiogroup", {
+        name: "Table style",
+        exact: true,
+      });
       await styles.scrollIntoViewIfNeeded();
       await ctx.settle();
     },
@@ -4869,17 +8169,15 @@ const databaseScenes: Scene[] = [
       // The form designer – the docs' page on forms shows it (flowplan-docs#914).
       ["form", "Form"],
     ] as const
-  ).map(
-    ([id, name]): Scene => ({
-      id: `database-${id}`,
-      group: "Databases",
-      title: `View: ${name}`,
-      path: dbPath,
-      steps: async (page) => {
-        await openView(page, name);
-      },
-    }),
-  ),
+  ).map(([id, name]): Scene => ({
+    id: `database-${id}`,
+    group: "Databases",
+    title: `View: ${name}`,
+    path: dbPath,
+    steps: async (page) => {
+      await openView(page, name);
+    },
+  })),
   // The QR code of the form's link (#415): the seeded form is enabled.
   {
     id: "database-form-qr",
@@ -4900,12 +8198,25 @@ const databaseScenes: Scene[] = [
     title: "Survey builder – settings, turn back into a form",
     covers: ["components/survey-builder.tsx", "components/database-form.tsx"],
     steps: async (page, ctx) => {
-      const id = (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" })).id as string;
+      const id = (
+        await ctx.command({
+          action: "page.create",
+          workspaceId: ctx.ids.workspaceId,
+          spaceId: ctx.ids.spaceId,
+          title: "Team survey",
+          kind: "database",
+          starterTemplate: "survey",
+        })
+      ).id as string;
       await ctx.open(`#page=${id}`);
       await button(page, "Edit survey").click();
       await waitDialog(page, "Build survey");
-      await dialog(page, "Build survey").getByRole("tab", { name: "Settings" }).click();
-      await dialog(page, "Build survey").locator(".survey-to-form").scrollIntoViewIfNeeded();
+      await dialog(page, "Build survey")
+        .getByRole("tab", { name: "Settings" })
+        .click();
+      await dialog(page, "Build survey")
+        .locator(".survey-to-form")
+        .scrollIntoViewIfNeeded();
     },
   },
   // The form designer: "Formatting and pictures" of a long text question
@@ -4921,7 +8232,10 @@ const databaseScenes: Scene[] = [
       await openView(page, "Form");
       await button(page, "Design form").click();
       await waitDialog(page, "Design form");
-      await dialog(page, "Design form").locator(".form-rich-design").first().scrollIntoViewIfNeeded();
+      await dialog(page, "Design form")
+        .locator(".form-rich-design")
+        .first()
+        .scrollIntoViewIfNeeded();
     },
   },
   // QR codes of pages and records, the label sheet of a database (#448).
@@ -4944,7 +8258,9 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     steps: async (page) => {
       await button(page, "Export").click();
-      await menu(page).getByRole("menuitem", { name: "Print QR labels …", exact: true }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Print QR labels …", exact: true })
+        .click();
       await waitDialog(page, "Print QR labels");
     },
   },
@@ -4957,10 +8273,16 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     steps: async (page) => {
       await button(page, "Export").click();
-      await menu(page).getByRole("menuitem", { name: "PDF templates …", exact: true }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "PDF templates …", exact: true })
+        .click();
       await waitDialog(page, "PDF templates");
       // The preview of the starter template with sample data.
-      await page.locator(".pdf-template-page").first().waitFor({ timeout: 20_000 }).catch(() => {});
+      await page
+        .locator(".pdf-template-page")
+        .first()
+        .waitFor({ timeout: 20_000 })
+        .catch(() => {});
     },
   },
   // "Download PDF" of a view's records with the template choice (#1205, #1206).
@@ -4971,7 +8293,9 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     steps: async (page) => {
       await button(page, "Export").click();
-      await menu(page).getByRole("menuitem", { name: "PDF (current view)", exact: true }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "PDF (current view)", exact: true })
+        .click();
       await waitDialog(page, "Download PDF");
     },
   },
@@ -4999,14 +8323,24 @@ const databaseScenes: Scene[] = [
     steps: async (page) => {
       await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
         name: "Budget 2026.xlsx",
-        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         buffer: await excelWorkbook({
-          Expenses: [["Name", "Amount"], ["Rent", "950"], ["Power", "52.5"]],
-          Income: [["Name", "Amount"], ["Salary", "3200"]],
+          Expenses: [
+            ["Name", "Amount"],
+            ["Rent", "950"],
+            ["Power", "52.5"],
+          ],
+          Income: [
+            ["Name", "Amount"],
+            ["Salary", "3200"],
+          ],
           Notes: [["Checked in November"]],
         }),
       });
-      await dialog(page, "Import Excel").getByRole("group", { name: "Which sheet?" }).waitFor({ timeout: 15_000 });
+      await dialog(page, "Import Excel")
+        .getByRole("group", { name: "Which sheet?" })
+        .waitFor({ timeout: 15_000 });
     },
   },
   // A CSV whose columns the database does not have (#779): where each
@@ -5022,9 +8356,13 @@ const databaseScenes: Scene[] = [
       await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
         name: "Expenses.csv",
         mimeType: "text/csv",
-        buffer: Buffer.from('Item,Amount,Paid on,Done,Receipt,Content\nRent,950,2026-11-02,yes,https://example.org/rent,"Paid by transfer\nReceipt in the folder"\nPower,52.5,2026-11-05,no,,\n'),
+        buffer: Buffer.from(
+          'Item,Amount,Paid on,Done,Receipt,Content\nRent,950,2026-11-02,yes,https://example.org/rent,"Paid by transfer\nReceipt in the folder"\nPower,52.5,2026-11-05,no,,\n',
+        ),
       });
-      await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
+      await dialog(page, "Match the columns")
+        .getByRole("button", { name: "Import" })
+        .waitFor({ timeout: 15_000 });
     },
   },
   // Into a database with records (#1175): update existing ones by a key
@@ -5039,10 +8377,14 @@ const databaseScenes: Scene[] = [
       await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
         name: "Expenses.csv",
         mimeType: "text/csv",
-        buffer: Buffer.from("Item,Amount,Paid on\nRent,950,2026-11-02\nPower,52.5,2026-11-05\nRent,900,2026-12-02\n"),
+        buffer: Buffer.from(
+          "Item,Amount,Paid on\nRent,950,2026-11-02\nPower,52.5,2026-11-05\nRent,900,2026-12-02\n",
+        ),
       });
       const mapping = dialog(page, "Match the columns");
-      await mapping.getByRole("radio", { name: "Update existing ones (by a key column)" }).check({ timeout: 15_000 });
+      await mapping
+        .getByRole("radio", { name: "Update existing ones (by a key column)" })
+        .check({ timeout: 15_000 });
       await mapping.getByText(/ updated · /).waitFor({ timeout: 15_000 });
     },
   },
@@ -5064,9 +8406,13 @@ const databaseScenes: Scene[] = [
         ),
       });
       const mapping = dialog(page, "Match the columns");
-      await mapping.getByLabel("Link by (column “Requester”)").selectOption({ label: "E-mail" }, { timeout: 15_000 });
+      await mapping
+        .getByLabel("Link by (column “Requester”)")
+        .selectOption({ label: "E-mail" }, { timeout: 15_000 });
       await mapping.getByText("3 values found").waitFor({ timeout: 15_000 });
-      await mapping.getByText(/^Not found \(1, left empty\)/).scrollIntoViewIfNeeded();
+      await mapping
+        .getByText(/^Not found \(1, left empty\)/)
+        .scrollIntoViewIfNeeded();
     },
   },
   // Duplicates of a contacts database (#1444): two records of one person
@@ -5077,17 +8423,42 @@ const databaseScenes: Scene[] = [
     title: "Contacts: find and merge duplicates",
     covers: ["components/contact-duplicates.tsx", "components/contacts.tsx"],
     steps: async (page, ctx) => {
-      const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Customers" });
+      const { id } = await ctx.command({
+        action: "page.create",
+        workspaceId: ctx.ids.workspaceId,
+        spaceId: ctx.ids.spaceId,
+        parentId: ctx.ids.sandboxId,
+        kind: "database",
+        databaseKind: "contacts",
+        title: "Customers",
+      });
       for (const cells of [
-        { firstName: "Anna", lastName: "Schmidt", email: "anna@example.org", city: "Cologne" },
-        { firstName: "Anna", lastName: "Schmitt", email: "Anna@example.org", company: "Schmidt & Co", phone: "+49 221 123456" },
+        {
+          firstName: "Anna",
+          lastName: "Schmidt",
+          email: "anna@example.org",
+          city: "Cologne",
+        },
+        {
+          firstName: "Anna",
+          lastName: "Schmitt",
+          email: "Anna@example.org",
+          company: "Schmidt & Co",
+          phone: "+49 221 123456",
+        },
         { firstName: "Ben", lastName: "Okafor", email: "ben@example.org" },
       ])
         await ctx.command({ action: "row.create", pageId: id, cells });
       await ctx.open(`#page=${id}`);
-      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
+      await page
+        .getByTitle("Contacts: import, export, sync", { exact: true })
+        .filter({ visible: true })
+        .first()
+        .click();
       await page.getByRole("menuitem", { name: "Find duplicates …" }).click();
-      await dialog(page, "Find duplicates").getByRole("button", { name: "Merge" }).waitFor({ timeout: 15_000 });
+      await dialog(page, "Find duplicates")
+        .getByRole("button", { name: "Merge" })
+        .waitFor({ timeout: 15_000 });
     },
   },
   // The CardDAV address book (#1444): which properties the phone gets.
@@ -5097,11 +8468,29 @@ const databaseScenes: Scene[] = [
     title: "Contacts: subscribe as address book (CardDAV)",
     covers: ["components/contacts.tsx"],
     steps: async (page, ctx) => {
-      const { id } = await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: ctx.ids.sandboxId, kind: "database", databaseKind: "contacts", title: "Address book" });
+      const { id } = await ctx.command({
+        action: "page.create",
+        workspaceId: ctx.ids.workspaceId,
+        spaceId: ctx.ids.spaceId,
+        parentId: ctx.ids.sandboxId,
+        kind: "database",
+        databaseKind: "contacts",
+        title: "Address book",
+      });
       await ctx.open(`#page=${id}`);
-      await page.getByTitle("Contacts: import, export, sync", { exact: true }).filter({ visible: true }).first().click();
-      await page.getByRole("menuitem", { name: "Subscribe as address book (CardDAV) …" }).click();
-      await dialog(page, "Subscribe as address book").getByRole("checkbox", { name: "Notes" }).uncheck();
+      await page
+        .getByTitle("Contacts: import, export, sync", { exact: true })
+        .filter({ visible: true })
+        .first()
+        .click();
+      await page
+        .getByRole("menuitem", {
+          name: "Subscribe as address book (CardDAV) …",
+        })
+        .click();
+      await dialog(page, "Subscribe as address book")
+        .getByRole("checkbox", { name: "Notes" })
+        .uncheck();
     },
   },
   {
@@ -5121,7 +8510,11 @@ const databaseScenes: Scene[] = [
     title: "Filter menu",
     path: dbPath,
     steps: async (page) => {
-      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page
+        .locator("main")
+        .getByRole("button", { name: /^Filter/ })
+        .first()
+        .click();
     },
   },
   {
@@ -5131,7 +8524,11 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     covers: ["components/database-filter-editor.tsx"],
     steps: async (page) => {
-      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page
+        .locator("main")
+        .getByRole("button", { name: /^Filter/ })
+        .first()
+        .click();
       await button(page, "Advanced …").first().click();
       await waitDialog(page, "Edit filters");
     },
@@ -5151,7 +8548,10 @@ const databaseScenes: Scene[] = [
     title: "Group menu",
     path: dbPath,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Group/ }).first().click();
+      await page
+        .getByRole("button", { name: /^Group/ })
+        .first()
+        .click();
     },
   },
   {
@@ -5162,7 +8562,10 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       // Phones show the table's records as cards (#992); the chip is the table's.
       if (ctx.phone) await button(page, "Show as a table").click();
-      await page.getByRole("button", { name: /^Properties/ }).first().click();
+      await page
+        .getByRole("button", { name: /^Properties/ })
+        .first()
+        .click();
     },
   },
   {
@@ -5172,7 +8575,10 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     devices: ["desktop"],
     steps: async (page) => {
-      await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+      await page
+        .locator(".data-table th")
+        .getByRole("button", { name: "Status" })
+        .click();
       await waitDialog(page, "Edit property");
     },
   },
@@ -5200,7 +8606,10 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await formulaDateExample(ctx);
       await ctx.open(`#page=${db}`);
-      await page.locator(".data-table th").getByRole("button", { name: "Next birthday" }).click();
+      await page
+        .locator(".data-table th")
+        .getByRole("button", { name: "Next birthday" })
+        .click();
       await waitDialog(page, "Edit property");
     },
   },
@@ -5211,7 +8620,11 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Property settings – text becomes a select",
     devices: ["desktop"],
-    covers: ["components/database-view.tsx", "components/field-default-editor.tsx", "lib/select-conversion.ts"],
+    covers: [
+      "components/database-view.tsx",
+      "components/field-default-editor.tsx",
+      "lib/select-conversion.ts",
+    ],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Orders" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -5223,15 +8636,41 @@ const databaseScenes: Scene[] = [
           { id: "title", name: "Order", type: "text" },
           { id: "status", name: "Status", type: "text" },
         ],
-        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+        views: [
+          {
+            id: "table",
+            name: "Table",
+            type: "table",
+            filters: [],
+            sorts: [],
+            default: true,
+          },
+        ],
       });
-      for (const [title, status] of [["Paper", "Ordered"], ["Toner", "Delivered"], ["Chairs", "requested"], ["Desk", "Requested"], ["Lamp", "Cancelled"]])
-        await ctx.command({ action: "row.create", pageId: db, cells: { title, status } });
+      for (const [title, status] of [
+        ["Paper", "Ordered"],
+        ["Toner", "Delivered"],
+        ["Chairs", "requested"],
+        ["Desk", "Requested"],
+        ["Lamp", "Cancelled"],
+      ])
+        await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: { title, status },
+        });
       await ctx.open(`#page=${db}`);
-      await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
+      await page
+        .locator(".data-table th")
+        .getByRole("button", { name: "Status" })
+        .click();
       await waitDialog(page, "Edit property");
-      await page.getByRole("combobox", { name: "Property type" }).selectOption("select");
-      await page.getByText("The records' current values become options").waitFor();
+      await page
+        .getByRole("combobox", { name: "Property type" })
+        .selectOption("select");
+      await page
+        .getByText("The records' current values become options")
+        .waitFor();
     },
   },
   // A number typed with a decimal comma in a public form (#1411) and one
@@ -5241,7 +8680,11 @@ const databaseScenes: Scene[] = [
     group: "Public",
     title: "Form (public) – numbers with a decimal comma",
     signedOut: true,
-    covers: ["components/cell-input.tsx", "components/number-text-input.tsx", "components/form-questions.tsx"],
+    covers: [
+      "components/cell-input.tsx",
+      "components/number-text-input.tsx",
+      "components/form-questions.tsx",
+    ],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Expenses" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -5256,12 +8699,31 @@ const databaseScenes: Scene[] = [
         ],
         views: database.views.some((v: { type: string }) => v.type === "form")
           ? database.views
-          : [...database.views, { id: "form", name: "Form", type: "form", filters: [], sorts: [] }],
+          : [
+              ...database.views,
+              {
+                id: "form",
+                name: "Form",
+                type: "form",
+                filters: [],
+                sorts: [],
+              },
+            ],
       });
-      await ctx.command({ action: "form.update", pageId: db, enabled: true, internal: false, anonymous: true, config: { title: "Submit an expense" } });
-      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
+      await ctx.command({
+        action: "form.update",
+        pageId: db,
+        enabled: true,
+        internal: false,
+        anonymous: true,
+        config: { title: "Submit an expense" },
+      });
+      const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form
+        .token as string;
       await ctx.open(`/forms/${token}`);
-      await page.getByRole("textbox", { name: "What for" }).fill("Train to Hamburg");
+      await page
+        .getByRole("textbox", { name: "What for" })
+        .fill("Train to Hamburg");
       await page.getByRole("textbox", { name: "Amount" }).fill("199,99");
       await page.getByRole("textbox", { name: "Kilometres" }).fill("12 km?");
       await page.locator(".number-input-error").waitFor();
@@ -5275,25 +8737,59 @@ const databaseScenes: Scene[] = [
     title: "Relation picker – create a missing record",
     covers: ["components/cell-input.tsx", "lib/relation-search.ts"],
     steps: async (page, ctx) => {
-      const customers = await ctx.fixture({ kind: "database", title: "Customers" });
-      for (const title of ["Example Foundation", "Northwind", "Acme"]) await ctx.command({ action: "row.create", pageId: customers, cells: { title } });
+      const customers = await ctx.fixture({
+        kind: "database",
+        title: "Customers",
+      });
+      for (const title of ["Example Foundation", "Northwind", "Acme"])
+        await ctx.command({
+          action: "row.create",
+          pageId: customers,
+          cells: { title },
+        });
       const orders = await ctx.fixture({ kind: "database", title: "Orders" });
-      const { database } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+      const { database } = await (
+        await ctx.api.get(`/api/pages/${orders}`)
+      ).json();
       await ctx.command({
         action: "database.update",
         pageId: orders,
         version: database.version,
         fields: [
           { id: "title", name: "Order", type: "text" },
-          { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+          {
+            id: "customer",
+            name: "Customer",
+            type: "relation",
+            relationPage: customers,
+          },
         ],
-        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+        views: [
+          {
+            id: "table",
+            name: "Table",
+            type: "table",
+            filters: [],
+            sorts: [],
+            default: true,
+          },
+        ],
       });
-      const { id } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign" } });
+      const { id } = await ctx.command({
+        action: "row.create",
+        pageId: orders,
+        cells: { title: "Spring campaign" },
+      });
       await ctx.open(`#page=${orders}&row=${id}`);
-      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
-      await page.getByRole("searchbox", { name: "Customer: search records" }).fill("Example");
-      await page.getByRole("button", { name: "Create “Example” in Customers" }).waitFor();
+      await page
+        .getByRole("button", { name: /^Customer: .*, change$/ })
+        .click();
+      await page
+        .getByRole("searchbox", { name: "Customer: search records" })
+        .fill("Example");
+      await page
+        .getByRole("button", { name: "Create “Example” in Customers" })
+        .waitFor();
     },
   },
   // The picker's filter (#1694): two conditions, one open, and a linked
@@ -5314,17 +8810,25 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { orders, order } = await relationFilterExample(ctx);
       await ctx.open(`#page=${orders}&row=${order}`);
-      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page
+        .getByRole("button", { name: /^Customer: .*, change$/ })
+        .click();
       const picker = page.locator(".relation-picker");
       const condition = async (property: string, value: string) => {
         await picker.locator(".personal-filter-add").first().click();
-        await picker.getByLabel("Filter property").selectOption({ label: property });
-        await picker.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+        await picker
+          .getByLabel("Filter property")
+          .selectOption({ label: property });
+        await picker
+          .getByLabel("Filter value", { exact: true })
+          .selectOption({ label: value });
       };
       await condition("Status", "Active");
       await condition("Country", "Germany");
       await picker.getByText("· 2 matches").waitFor();
-      await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
+      await picker
+        .getByRole("group", { name: "Not matching the filter" })
+        .waitFor();
     },
   },
   // The filter the picker opens with (#1709), in the relation's settings.
@@ -5343,13 +8847,23 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { orders } = await relationFilterExample(ctx);
       await ctx.open(`#page=${orders}`);
-      await page.locator(".data-table th").getByRole("button", { name: "Customer" }).click();
+      await page
+        .locator(".data-table th")
+        .getByRole("button", { name: "Customer" })
+        .click();
       await waitDialog(page, "Edit property");
       const setting = page.getByRole("group", { name: "Filter when choosing" });
       const condition = async (property: string, value: string) => {
-        await setting.locator(".relation-filter-chips > .personal-filter-add").first().click();
-        await setting.getByLabel("Filter property").selectOption({ label: property });
-        await setting.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+        await setting
+          .locator(".relation-filter-chips > .personal-filter-add")
+          .first()
+          .click();
+        await setting
+          .getByLabel("Filter property")
+          .selectOption({ label: property });
+        await setting
+          .getByLabel("Filter value", { exact: true })
+          .selectOption({ label: value });
       };
       await condition("Status", "Active");
       await condition("Country", "Germany");
@@ -5361,14 +8875,36 @@ const databaseScenes: Scene[] = [
     id: "record-relation-default-filter",
     group: "Databases",
     title: "Relation picker – opened with the property's filter",
-    covers: ["components/cell-input.tsx", "components/use-relation-filter.ts", "lib/relation-default-filter.ts"],
+    covers: [
+      "components/cell-input.tsx",
+      "components/use-relation-filter.ts",
+      "lib/relation-default-filter.ts",
+    ],
     steps: async (page, ctx) => {
       const { orders, order } = await relationFilterExample(ctx);
-      const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
-      const pickerFilter = { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Active" }] };
-      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter } : f)) });
+      const { database: db } = await (
+        await ctx.api.get(`/api/pages/${orders}`)
+      ).json();
+      const pickerFilter = {
+        kind: "group",
+        join: "and",
+        rules: [
+          { kind: "condition", field: "status", op: "eq", value: "Active" },
+        ],
+      };
+      await ctx.command({
+        action: "database.update",
+        pageId: orders,
+        version: db.version,
+        views: db.views,
+        fields: db.fields.map((f: { id: string }) =>
+          f.id === "customer" ? { ...f, pickerFilter } : f,
+        ),
+      });
       await ctx.open(`#page=${orders}&row=${order}`);
-      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page
+        .getByRole("button", { name: /^Customer: .*, change$/ })
+        .click();
       await page.locator(".relation-picker").getByText("· 3 matches").waitFor();
     },
   },
@@ -5381,7 +8917,9 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { orders, order } = await relationFilterExample(ctx);
       await ctx.open(`#page=${orders}&row=${order}`);
-      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page
+        .getByRole("button", { name: /^Customer: .*, change$/ })
+        .click();
       await page.locator(".relation-picker .personal-filter-add").waitFor();
     },
   },
@@ -5393,7 +8931,10 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await formulaDateExample(ctx);
       await ctx.open(`#page=${db}&view=calendar`);
-      await page.getByText("entries can't be moved here", { exact: false }).first().waitFor();
+      await page
+        .getByText("entries can't be moved here", { exact: false })
+        .first()
+        .waitFor();
     },
   },
   {
@@ -5406,7 +8947,10 @@ const databaseScenes: Scene[] = [
       // install it in this workspace too, in no fixed order.
       await exampleFlowlet(ctx);
       await button(page, "Add view").click();
-      await page.locator(".view-type-card").filter({ hasText: "Flowlet" }).waitFor();
+      await page
+        .locator(".view-type-card")
+        .filter({ hasText: "Flowlet" })
+        .waitFor();
     },
   },
   {
@@ -5428,7 +8972,9 @@ const databaseScenes: Scene[] = [
     covers: ["components/database-tool-panels.tsx"],
     steps: async (page) => {
       await button(page, "More tools").first().click();
-      await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Automations", exact: true })
+        .click();
       await waitDialog(page, /^Automations ·/);
     },
   },
@@ -5440,7 +8986,9 @@ const databaseScenes: Scene[] = [
     covers: ["components/database-automations.tsx"],
     steps: async (page) => {
       await button(page, "More tools").first().click();
-      await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Automations", exact: true })
+        .click();
       await waitDialog(page, /^Automations ·/);
       const rules = dialog(page, /^Automations ·/).first();
       await button(rules, "Custom rule").click();
@@ -5457,7 +9005,9 @@ const databaseScenes: Scene[] = [
     covers: ["components/placeholder-picker.tsx"],
     steps: async (page) => {
       await button(page, "More tools").first().click();
-      await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Automations", exact: true })
+        .click();
       await waitDialog(page, /^Automations ·/);
       const rules = dialog(page, /^Automations ·/).first();
       await button(rules, "Custom rule").click();
@@ -5508,7 +9058,17 @@ const databaseScenes: Scene[] = [
           { id: "end", name: "End", type: "date" },
         ],
         views: [
-          { id: "day", name: "Day", type: "calendar", filters: [], sorts: [], default: true, dateField: "start", endDateField: "end", calendar: { mode: "day", timeZone: "UTC" } },
+          {
+            id: "day",
+            name: "Day",
+            type: "calendar",
+            filters: [],
+            sorts: [],
+            default: true,
+            dateField: "start",
+            endDateField: "end",
+            calendar: { mode: "day", timeZone: "UTC" },
+          },
         ],
       });
       // The gallery's fixed day (GALLERY_DAY in seed.ts, the day of FIXED_TIME):
@@ -5519,10 +9079,17 @@ const databaseScenes: Scene[] = [
         ["Admin", "09:45", "10:15"],
         ["Quick call with the printer", "10:30", "10:45"],
       ] as const)
-        await ctx.command({ action: "row.create", pageId: db, cells: { title, start: `${today}T${from}`, end: `${today}T${to}` } });
+        await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: { title, start: `${today}T${from}`, end: `${today}T${to}` },
+        });
       await ctx.open(`#page=${db}`);
       await page.locator(".calendar-time-event.tiny").waitFor();
-      await page.locator(".calendar-time-event").first().scrollIntoViewIfNeeded();
+      await page
+        .locator(".calendar-time-event")
+        .first()
+        .scrollIntoViewIfNeeded();
     },
   },
   // A database's issue sync (#1184), opened by its address
@@ -5538,7 +9105,11 @@ const databaseScenes: Scene[] = [
       const db = await issueSyncExample(ctx);
       await ctx.open(`#page=${db}&issueSync=1`);
       await page.getByRole("dialog").last().waitFor();
-      await page.getByRole("dialog").last().getByText("Create all missing (5)").waitFor();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByText("Create all missing (5)")
+        .waitFor();
     },
   },
   // A calendar of a phone brought in by the app (lib/device-calendars.ts):
@@ -5550,17 +9121,41 @@ const databaseScenes: Scene[] = [
     title: "Device calendar",
     covers: ["components/device-calendar-notice.tsx"],
     steps: async (page, ctx) => {
-      const event = (uid: string, title: string, start: string, end: string, allDay = false) => ({ uid, title, start, end, allDay });
+      const event = (
+        uid: string,
+        title: string,
+        start: string,
+        end: string,
+        allDay = false,
+      ) => ({ uid, title, start, end, allDay });
       const answer = await ctx.api.post("/api/device-calendars/sync", {
         headers: { origin: ctx.origin },
         data: {
           workspaceId: ctx.ids.workspaceId,
-          source: { deviceId: "gallery-iphone", deviceName: "Anna's iPhone", platform: "ios", calendarId: "gallery-home", title: "Home", color: "#ff9500", account: "iCloud" },
+          source: {
+            deviceId: "gallery-iphone",
+            deviceName: "Anna's iPhone",
+            platform: "ios",
+            calendarId: "gallery-home",
+            title: "Home",
+            color: "#ff9500",
+            account: "iCloud",
+          },
           range: { start: "2031-03-01T00:00:00Z", end: "2031-04-01T00:00:00Z" },
           events: [
-            event("dentist", "Dentist", "2031-03-10T08:00:00Z", "2031-03-10T09:00:00Z"),
+            event(
+              "dentist",
+              "Dentist",
+              "2031-03-10T08:00:00Z",
+              "2031-03-10T09:00:00Z",
+            ),
             event("trip", "Weekend trip", "2031-03-14", "2031-03-17", true),
-            event("dinner", "Dinner with Sam", "2031-03-20T18:30:00Z", "2031-03-20T21:00:00Z"),
+            event(
+              "dinner",
+              "Dinner with Sam",
+              "2031-03-20T18:30:00Z",
+              "2031-03-20T21:00:00Z",
+            ),
           ],
         },
       });
@@ -5577,26 +9172,57 @@ const databaseScenes: Scene[] = [
     title: `Device calendar – ${mode} in the calendar's colour`,
     covers: ["components/database-calendar.tsx", "lib/calendar-color.ts"],
     steps: async (page: Page, ctx: SceneContext) => {
-      const event = (uid: string, title: string, start: string, end: string, allDay = false) => ({ uid, title, start, end, allDay });
+      const event = (
+        uid: string,
+        title: string,
+        start: string,
+        end: string,
+        allDay = false,
+      ) => ({ uid, title, start, end, allDay });
       const answer = await ctx.api.post("/api/device-calendars/sync", {
         headers: { origin: ctx.origin },
         data: {
           workspaceId: ctx.ids.workspaceId,
-          source: { deviceId: "gallery-ipad", deviceName: "Anna's iPad", platform: "ios", calendarId: `gallery-family-${mode}`, title: "Family", color: "#34c759", account: "iCloud" },
+          source: {
+            deviceId: "gallery-ipad",
+            deviceName: "Anna's iPad",
+            platform: "ios",
+            calendarId: `gallery-family-${mode}`,
+            title: "Family",
+            color: "#34c759",
+            account: "iCloud",
+          },
           range: { start: "2031-03-01T00:00:00Z", end: "2031-04-01T00:00:00Z" },
           events: [
-            event("dentist", "Dentist", "2031-03-12T08:00:00Z", "2031-03-12T09:00:00Z"),
-            event("school", "School fair", "2031-03-13T13:00:00Z", "2031-03-13T16:00:00Z"),
+            event(
+              "dentist",
+              "Dentist",
+              "2031-03-12T08:00:00Z",
+              "2031-03-12T09:00:00Z",
+            ),
+            event(
+              "school",
+              "School fair",
+              "2031-03-13T13:00:00Z",
+              "2031-03-13T16:00:00Z",
+            ),
             event("trip", "Weekend trip", "2031-03-14", "2031-03-17", true),
           ],
         },
       });
       const { databaseId } = (await answer.json()) as { databaseId: string };
       await ctx.open(`#page=${databaseId}&view=calendar`);
-      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
-      await page.getByLabel("Calendar: date", { exact: true }).fill("2031-03-13");
-      if (mode === "week") await page.getByLabel("Calendar: view", { exact: true }).selectOption("week");
-      if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
+      if (ctx.phone)
+        await page.getByRole("button", { name: "Calendar options" }).click();
+      await page
+        .getByLabel("Calendar: date", { exact: true })
+        .fill("2031-03-13");
+      if (mode === "week")
+        await page
+          .getByLabel("Calendar: view", { exact: true })
+          .selectOption("week");
+      if (ctx.phone)
+        await page.getByRole("button", { name: "Calendar options" }).click();
       await page.locator(".calendar-tinted").first().waitFor();
     },
   })),
@@ -5610,11 +9236,23 @@ const databaseScenes: Scene[] = [
     id: "settings-connections-calendars",
     group: "Settings",
     title: "Calendars & issues – connected calendars and the iPhone picker",
-    covers: ["components/calendar-connections.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
+    covers: [
+      "components/calendar-connections.tsx",
+      "components/device-calendars-settings.tsx",
+      "components/caldav-profile.tsx",
+      "components/settings/user/connections.tsx",
+    ],
     steps: async (page, ctx) => {
       const hour = 3_600_000,
         now = Date.now();
-      const mapping = (id: string, connectionId: string, pageTitle: string, viewName: string, calendarName: string, extra: Record<string, unknown> = {}) => ({
+      const mapping = (
+        id: string,
+        connectionId: string,
+        pageTitle: string,
+        viewName: string,
+        calendarName: string,
+        extra: Record<string, unknown> = {},
+      ) => ({
         id,
         connectionId,
         pageId: "00000000-0000-4000-8000-00000000c001",
@@ -5642,14 +9280,36 @@ const databaseScenes: Scene[] = [
               { id: "caldav", configured: true },
             ],
             connections: [
-              { id: "c-google", provider: "google", account: "anna@example.com", lastError: null, createdAt: now - 40 * 24 * hour },
-              { id: "c-caldav", provider: "caldav", account: "anna@cloud.example.org", lastError: null, createdAt: now - 10 * 24 * hour },
-              { id: "c-ms", provider: "microsoft", account: "anna@contoso.example", lastError: null, createdAt: now - 2 * 24 * hour },
+              {
+                id: "c-google",
+                provider: "google",
+                account: "anna@example.com",
+                lastError: null,
+                createdAt: now - 40 * 24 * hour,
+              },
+              {
+                id: "c-caldav",
+                provider: "caldav",
+                account: "anna@cloud.example.org",
+                lastError: null,
+                createdAt: now - 10 * 24 * hour,
+              },
+              {
+                id: "c-ms",
+                provider: "microsoft",
+                account: "anna@contoso.example",
+                lastError: null,
+                createdAt: now - 2 * 24 * hour,
+              },
             ],
             mappings: [
               mapping("m1", "c-google", "Team calendar", "Month", "Work"),
               mapping("m2", "c-google", "Roadmap", "Releases", "Releases"),
-              mapping("m3", "c-caldav", "Private", "Calendar", "Personal", { lastError: "The server refused the sign-in (401).", failures: 3, nextAt: now + hour }),
+              mapping("m3", "c-caldav", "Private", "Calendar", "Personal", {
+                lastError: "The server refused the sign-in (401).",
+                failures: 3,
+                nextAt: now + hour,
+              }),
             ],
           },
         }),
@@ -5657,13 +9317,68 @@ const databaseScenes: Scene[] = [
       await page.route("**/api/device-calendars", (route) =>
         route.fulfill({
           json: [
-            { deviceId: "d1", deviceName: "Anna's iPhone", platform: "ios", calendarId: "home", title: "Home", account: "iCloud", color: "#ff9500", customColor: null, databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour / 4, count: 48 },
-            { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "birthdays", title: "Birthdays", account: null, color: "#34c759", customColor: "#af52de", databaseId: "00000000-0000-4000-8000-00000000c003", databaseTitle: "Birthdays", lastSync: now - 3 * hour, count: 1 },
-            { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "home", title: "Home", account: "iCloud", color: "#ff9500", customColor: null, databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour, count: 0, standby: true },
+            {
+              deviceId: "d1",
+              deviceName: "Anna's iPhone",
+              platform: "ios",
+              calendarId: "home",
+              title: "Home",
+              account: "iCloud",
+              color: "#ff9500",
+              customColor: null,
+              databaseId: "00000000-0000-4000-8000-00000000c002",
+              databaseTitle: "Home (iPhone)",
+              lastSync: now - hour / 4,
+              count: 48,
+            },
+            {
+              deviceId: "d2",
+              deviceName: "MacBook Air",
+              platform: "macos",
+              calendarId: "birthdays",
+              title: "Birthdays",
+              account: null,
+              color: "#34c759",
+              customColor: "#af52de",
+              databaseId: "00000000-0000-4000-8000-00000000c003",
+              databaseTitle: "Birthdays",
+              lastSync: now - 3 * hour,
+              count: 1,
+            },
+            {
+              deviceId: "d2",
+              deviceName: "MacBook Air",
+              platform: "macos",
+              calendarId: "home",
+              title: "Home",
+              account: "iCloud",
+              color: "#ff9500",
+              customColor: null,
+              databaseId: "00000000-0000-4000-8000-00000000c002",
+              databaseTitle: "Home (iPhone)",
+              lastSync: now - hour,
+              count: 0,
+              standby: true,
+            },
           ],
         }),
       );
-      const view = (n: number, page: string, viewName: string, space: string, workspace: string, syncing = false) => ({ pageId: `00000000-0000-4000-8000-0000000d${String(n).padStart(4, "0")}`, viewId: "calendar", page, view: viewName, space, workspace, syncing });
+      const view = (
+        n: number,
+        page: string,
+        viewName: string,
+        space: string,
+        workspace: string,
+        syncing = false,
+      ) => ({
+        pageId: `00000000-0000-4000-8000-0000000d${String(n).padStart(4, "0")}`,
+        viewId: "calendar",
+        page,
+        view: viewName,
+        space,
+        workspace,
+        syncing,
+      });
       await page.route("**/api/calendar-profile", (route) =>
         route.request().method() !== "GET"
           ? route.continue()
@@ -5671,7 +9386,14 @@ const databaseScenes: Scene[] = [
               json: {
                 calendars: [
                   view(1, "Busy times", "Calendar", "Design", "Acme", true),
-                  view(2, "Busy times", "Calendar", "Engineering", "Acme", true),
+                  view(
+                    2,
+                    "Busy times",
+                    "Calendar",
+                    "Engineering",
+                    "Acme",
+                    true,
+                  ),
                   view(3, "Busy times", "Calendar", "Marketing", "Acme"),
                   view(4, "Content plan", "Month", "Marketing", "Acme"),
                   view(5, "Releases", "Timeline", "Engineering", "Acme"),
@@ -5689,7 +9411,9 @@ const databaseScenes: Scene[] = [
       await ctx.open("#settings/connections");
       await page.getByRole("list", { name: "Connected calendars" }).waitFor();
       await page.getByText("Choose calendar views").click();
-      await page.getByRole("searchbox", { name: "Filter calendar views" }).waitFor();
+      await page
+        .getByRole("searchbox", { name: "Filter calendar views" })
+        .waitFor();
     },
   },
   // "Kalender verbinden" as steps (components/calendar-wizard.tsx), from the
@@ -5727,7 +9451,9 @@ const databaseScenes: Scene[] = [
     path: "#settings/connections",
     covers: ["components/calendar-wizard.tsx", "lib/native-app.ts"],
     steps: async (page) => {
-      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`);
+      await page.addInitScript(
+        `window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`,
+      );
       await page.reload();
       await button(page, "Connect a calendar").first().click();
       const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
@@ -5743,7 +9469,9 @@ const databaseScenes: Scene[] = [
     path: "#settings/devices",
     covers: ["components/settings/user/devices.tsx"],
     steps: async (page) => {
-      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`);
+      await page.addInitScript(
+        `window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`,
+      );
       await page.reload();
       await page.locator("#mobile-app").scrollIntoViewIfNeeded();
     },
@@ -5761,19 +9489,38 @@ const databaseScenes: Scene[] = [
         route.fulfill({
           json: {
             providers: [{ id: "caldav", configured: true }],
-            connections: [{ id: "00000000-0000-4000-8000-000000001752", provider: "caldav", account: "anna@cloud.example.org", lastError: null, createdAt: 0, sync: true }],
+            connections: [
+              {
+                id: "00000000-0000-4000-8000-000000001752",
+                provider: "caldav",
+                account: "anna@cloud.example.org",
+                lastError: null,
+                createdAt: 0,
+                sync: true,
+              },
+            ],
             mappings: [],
           },
         }),
       );
-      await page.route("**/api/calendar-sync/calendars?*", (route) => route.fulfill({ json: { calendars: [{ id: "/cal/work/", name: "Work", primary: true }] } }));
+      await page.route("**/api/calendar-sync/calendars?*", (route) =>
+        route.fulfill({
+          json: {
+            calendars: [{ id: "/cal/work/", name: "Work", primary: true }],
+          },
+        }),
+      );
       await button(page, "Connect a calendar").first().click();
       const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
       await wizard.locator('label[data-kind="account"]').click();
       await wizard.getByRole("button", { name: "Next", exact: true }).click();
-      await wizard.getByRole("combobox", { name: "Calendar", exact: true }).waitFor();
+      await wizard
+        .getByRole("combobox", { name: "Calendar", exact: true })
+        .waitFor();
       await wizard.getByRole("button", { name: "Next", exact: true }).click();
-      await wizard.getByRole("combobox", { name: "Database", exact: true }).selectOption("new");
+      await wizard
+        .getByRole("combobox", { name: "Database", exact: true })
+        .selectOption("new");
       await wizard.getByLabel("Name of the database").waitFor();
     },
   },
@@ -5797,15 +9544,30 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Reading list" });
       const rows = [];
-      for (const title of ["Deep Work", "The Mythical Man-Month", "Shape Up"]) rows.push(await ctx.command({ action: "row.create", pageId: db, cells: { title } }));
-      const notes = await ctx.fixture({ title: "Book club notes", html: "<p>Next month we read Fred Brooks.</p>" });
+      for (const title of ["Deep Work", "The Mythical Man-Month", "Shape Up"])
+        rows.push(
+          await ctx.command({
+            action: "row.create",
+            pageId: db,
+            cells: { title },
+          }),
+        );
+      const notes = await ctx.fixture({
+        title: "Book club notes",
+        html: "<p>Next month we read Fred Brooks.</p>",
+      });
       await ctx.open(`#page=${notes}`);
       await editor(page).waitFor();
-      await page.evaluate((hash) => (location.hash = hash), `#page=${db}&row=${rows[1].id}`);
+      await page.evaluate(
+        (hash) => (location.hash = hash),
+        `#page=${db}&row=${rows[1].id}`,
+      );
       const record = dialog(page, "Record");
       await record.waitFor();
       await record.locator(".record-came-from").waitFor();
-      await record.getByRole("button", { name: "Next record", exact: true }).waitFor();
+      await record
+        .getByRole("button", { name: "Next record", exact: true })
+        .waitFor();
     },
   },
   // The record's activity beside its comments (#1091): "Verlauf" (#1440)
@@ -5824,25 +9586,60 @@ const databaseScenes: Scene[] = [
         version: database.version,
         fields: [
           ...database.fields,
-          { id: "state", name: "State", type: "select", options: ["Planned", "In progress", "Done"], optionColors: { Planned: "gray", "In progress": "blue", Done: "green" } },
+          {
+            id: "state",
+            name: "State",
+            type: "select",
+            options: ["Planned", "In progress", "Done"],
+            optionColors: {
+              Planned: "gray",
+              "In progress": "blue",
+              Done: "green",
+            },
+          },
           { id: "due", name: "Due", type: "date" },
           { id: "notes", name: "Notes", type: "text" },
         ],
         views: database.views,
       });
-      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Press release", state: "Planned" } });
+      const row = await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: { title: "Press release", state: "Planned" },
+      });
       const update = async (cells: Record<string, unknown>) => {
-        const version = (await read()).rows.find((r: { id: string }) => r.id === row.id).version;
-        await ctx.command({ action: "row.update", pageId: db, rowId: row.id, version, cells });
+        const version = (await read()).rows.find(
+          (r: { id: string }) => r.id === row.id,
+        ).version;
+        await ctx.command({
+          action: "row.update",
+          pageId: db,
+          rowId: row.id,
+          version,
+          cells,
+        });
       };
       await update({ state: "In progress", due: "2026-11-20" });
-      await ctx.command({ action: "comment.create", pageId: db, rowId: row.id, body: "Draft is in the shared folder." });
-      await update({ notes: "Quotes from the beta testers still missing; ask the support team for two short statements before Friday." });
+      await ctx.command({
+        action: "comment.create",
+        pageId: db,
+        rowId: row.id,
+        body: "Draft is in the shared folder.",
+      });
+      await update({
+        notes:
+          "Quotes from the beta testers still missing; ask the support team for two short statements before Friday.",
+      });
       await ctx.open(`#page=${db}&row=${row.id}`);
       const record = dialog(page, "Record");
       await record.waitFor();
-      await record.getByRole("button", { name: "History", exact: true }).click();
-      await record.locator(".record-feed-day .activity-entry").first().waitFor();
+      await record
+        .getByRole("button", { name: "History", exact: true })
+        .click();
+      await record
+        .locator(".record-feed-day .activity-entry")
+        .first()
+        .waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
     },
   },
@@ -5861,17 +9658,52 @@ const databaseScenes: Scene[] = [
         action: "database.update",
         pageId: db,
         version: database.version,
-        fields: [...database.fields, { id: "estimate", name: "Estimate", type: "number" }, { id: "spent", name: "Time", type: "time", estimateField: "estimate" }],
+        fields: [
+          ...database.fields,
+          { id: "estimate", name: "Estimate", type: "number" },
+          {
+            id: "spent",
+            name: "Time",
+            type: "time",
+            estimateField: "estimate",
+          },
+        ],
         views: database.views,
       });
-      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Relaunch", estimate: 40 } });
-      for (const [day, minutes, note] of [["02", 45, ""], ["03", 150, "Wireframes"], ["04", 95, ""], ["05", 210, ""], ["06", 30, "Call with the client"], ["09", 125, ""], ["10", 80, "Draft"]] as const)
-        await ctx.command({ action: "time.add", pageId: db, rowId: row.id, fieldId: "spent", minutes, date: `2026-03-${day}`, note });
+      const row = await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: { title: "Relaunch", estimate: 40 },
+      });
+      for (const [day, minutes, note] of [
+        ["02", 45, ""],
+        ["03", 150, "Wireframes"],
+        ["04", 95, ""],
+        ["05", 210, ""],
+        ["06", 30, "Call with the client"],
+        ["09", 125, ""],
+        ["10", 80, "Draft"],
+      ] as const)
+        await ctx.command({
+          action: "time.add",
+          pageId: db,
+          rowId: row.id,
+          fieldId: "spent",
+          minutes,
+          date: `2026-03-${day}`,
+          note,
+        });
       await page.route(/\/api\/time-entries\?/, async (route) => {
         const answer = await route.fetch();
         const data = await answer.json();
-        data.people = [{ id: "00000000-0000-4000-8000-000000000001", name: "Robin Weber" }];
-        Object.assign(data.entries[0], { name: "Robin Weber", mine: false, addedBy: "Mia" });
+        data.people = [
+          { id: "00000000-0000-4000-8000-000000000001", name: "Robin Weber" },
+        ];
+        Object.assign(data.entries[0], {
+          name: "Robin Weber",
+          mine: false,
+          addedBy: "Mia",
+        });
         await route.fulfill({ response: answer, json: data });
       });
       await ctx.open(`#page=${db}&row=${row.id}`);
@@ -5917,7 +9749,9 @@ const databaseScenes: Scene[] = [
       const { db } = await slaExample(ctx);
       await ctx.open(`#page=${db}`);
       await button(page, "More tools").first().click();
-      await menu(page).getByRole("menuitem", { name: /^SLA \(deadlines\)/ }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: /^SLA \(deadlines\)/ })
+        .click();
       await waitDialog(page, /^SLA ·/);
     },
   },
@@ -5932,7 +9766,11 @@ const databaseScenes: Scene[] = [
       const flowlet = await exampleFlowlet(ctx);
       const id = await flowletPage(ctx, flowlet, true);
       await ctx.open(`#page=${id}`);
-      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page
+        .frameLocator(".flowlet-block .plugin-block-frame")
+        .first()
+        .getByText("Record the demo video")
+        .waitFor();
     },
   },
   {
@@ -5953,16 +9791,32 @@ const databaseScenes: Scene[] = [
     id: "flowlet-still-picture",
     group: "Documents & editor",
     title: "Flowlet – take its still picture",
-    covers: ["components/flowlet-snapshot-dialog.tsx", "components/flowlet-snapshots.ts", "app/flowlet-snapshots.css"],
+    covers: [
+      "components/flowlet-snapshot-dialog.tsx",
+      "components/flowlet-snapshots.ts",
+      "app/flowlet-snapshots.css",
+    ],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const id = await flowletPage(ctx, flowlet, true);
       await ctx.open(`#page=${id}`);
-      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
-      await button(page.locator(".flowlet-block").first(), "Refresh still picture").click();
-      await page.locator(".flowlet-snapshot-preview .flowlet-snapshot").waitFor();
+      await page
+        .frameLocator(".flowlet-block .plugin-block-frame")
+        .first()
+        .getByText("Record the demo video")
+        .waitFor();
+      await button(
+        page.locator(".flowlet-block").first(),
+        "Refresh still picture",
+      ).click();
+      await page
+        .locator(".flowlet-snapshot-preview .flowlet-snapshot")
+        .waitFor();
       // The dialog has a root of its own: in the reader's language too.
-      await button(page.locator(".flowlet-snapshot-dialog"), "Use still picture").waitFor();
+      await button(
+        page.locator(".flowlet-snapshot-dialog"),
+        "Use still picture",
+      ).waitFor();
     },
   },
   {
@@ -5974,8 +9828,16 @@ const databaseScenes: Scene[] = [
       const flowlet = await exampleFlowlet(ctx);
       const block = (id: string, label: string) =>
         `<div data-block-id="${id}" data-plugin="${flowlet.id}" data-plugin-type="tasks" data-plugin-label="${label}" data-plugin-data="null" class="plugin-block">${label}</div>`;
-      const id = await ctx.fixture({ title: "Launch week", html: `<p>Where we stand:</p>${block("still-1", "Task list")}<p>And the poll:</p>${block("still-2", "Team poll")}` });
-      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      const id = await ctx.fixture({
+        title: "Launch week",
+        html: `<p>Where we stand:</p>${block("still-1", "Task list")}<p>And the poll:</p>${block("still-2", "Team poll")}`,
+      });
+      await ctx.command({
+        action: "flowlet.approve",
+        pluginId: flowlet.id,
+        hash: flowlet.hash,
+        pageId: id,
+      });
       await ctx.api.post("/api/flowlets/snapshot", {
         headers: { origin: ctx.origin },
         data: {
@@ -5986,15 +9848,35 @@ const databaseScenes: Scene[] = [
           snapshot: {
             parts: [
               { type: "heading", text: "3 open tasks", level: 2 },
-              { type: "list", items: [{ text: "Write the release notes", checked: false }, { text: "Update the screenshots", checked: true }] },
-              { type: "bars", title: "Hours per day", unit: "h", items: [{ label: "Monday", value: 3 }, { label: "Tuesday", value: 5 }] },
-              { type: "table", columns: ["Task", "Due"], rows: [["Record the demo video", "2026-03-13"]] },
+              {
+                type: "list",
+                items: [
+                  { text: "Write the release notes", checked: false },
+                  { text: "Update the screenshots", checked: true },
+                ],
+              },
+              {
+                type: "bars",
+                title: "Hours per day",
+                unit: "h",
+                items: [
+                  { label: "Monday", value: 3 },
+                  { label: "Tuesday", value: 5 },
+                ],
+              },
+              {
+                type: "table",
+                columns: ["Task", "Due"],
+                rows: [["Record the demo video", "2026-03-13"]],
+              },
             ],
           },
         },
       });
       await ctx.command({ action: "page.publish", pageId: id, enabled: true });
-      const { page: data } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      const { page: data } = await (
+        await ctx.api.get(`/api/pages/${id}`)
+      ).json();
       await ctx.open(`/share/${data.public_token}`);
       await page.locator(".flowlet-snapshot").first().waitFor();
     },
@@ -6006,22 +9888,57 @@ const databaseScenes: Scene[] = [
     id: "home-flowlet-widget",
     group: "Pages",
     title: "Start page: a Flowlet widget and one whose Flowlet is gone",
-    covers: ["components/home/widgets.tsx", "components/home/meta.ts", "components/flowlet-menu.tsx", "components/flowlet-block.ts", "components/plugin-block.ts", "app/flowlets.css"],
+    covers: [
+      "components/home/widgets.tsx",
+      "components/home/meta.ts",
+      "components/flowlet-menu.tsx",
+      "components/flowlet-block.ts",
+      "components/plugin-block.ts",
+      "app/flowlets.css",
+    ],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const bindings = await flowletTasks(ctx);
-      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
+      await ctx.command({
+        action: "flowlet.approve",
+        pluginId: flowlet.id,
+        hash: flowlet.hash,
+        workspaceId: ctx.ids.workspaceId,
+      });
       await withHomeLayout(
         ctx,
         [
-          { id: "flowlet", kind: "flowlet", size: "m", config: { pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings: JSON.stringify(bindings) } },
-          { id: "gone", kind: "flowlet", size: "s", config: { pluginId: "00000000-0000-4000-8000-000000000001", blockType: "poll", label: "Team poll" } },
+          {
+            id: "flowlet",
+            kind: "flowlet",
+            size: "m",
+            config: {
+              pluginId: flowlet.id,
+              blockType: "tasks",
+              label: "Task list",
+              bindings: JSON.stringify(bindings),
+            },
+          },
+          {
+            id: "gone",
+            kind: "flowlet",
+            size: "s",
+            config: {
+              pluginId: "00000000-0000-4000-8000-000000000001",
+              blockType: "poll",
+              label: "Team poll",
+            },
+          },
           { id: "notes", kind: "notes", size: "s", config: {} },
         ],
         async () => {
           await ctx.open("#home");
           await page.locator(".home-flowlet-missing").waitFor();
-          await page.frameLocator(".home-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+          await page
+            .frameLocator(".home-flowlet .plugin-block-frame")
+            .first()
+            .getByText("Record the demo video")
+            .waitFor();
         },
       );
     },
@@ -6048,26 +9965,72 @@ const databaseScenes: Scene[] = [
     id: "flowlet-dashboard",
     group: "Pages",
     title: "Dashboard: a Flowlet tile and one whose Flowlet is gone",
-    covers: ["components/flowlet-host.tsx", "components/flowlet-menu.tsx", "components/dashboard-view.tsx", "app/flowlets.css"],
+    covers: [
+      "components/flowlet-host.tsx",
+      "components/flowlet-menu.tsx",
+      "components/dashboard-view.tsx",
+      "app/flowlets.css",
+    ],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const bindings = JSON.stringify(await flowletTasks(ctx));
-      const id = await ctx.fixture({ kind: "dashboard", title: "Launch board" });
-      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      const id = await ctx.fixture({
+        kind: "dashboard",
+        title: "Launch board",
+      });
+      await ctx.command({
+        action: "flowlet.approve",
+        pluginId: flowlet.id,
+        hash: flowlet.hash,
+        pageId: id,
+      });
       await ctx.command({
         action: "dashboard.save",
         pageId: id,
         tiles: [
-          { id: "tasks", type: "flowlet", size: "medium", title: "", pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings, data: "null" },
-          { id: "gone", type: "flowlet", size: "medium", title: "Team poll", pluginId: "00000000-0000-4000-8000-000000000001", blockType: "poll", label: "Team poll", bindings: "", data: "null" },
-          { id: "note", type: "text", size: "full", title: "Note", text: "Everything here is read with your own rights." },
+          {
+            id: "tasks",
+            type: "flowlet",
+            size: "medium",
+            title: "",
+            pluginId: flowlet.id,
+            blockType: "tasks",
+            label: "Task list",
+            bindings,
+            data: "null",
+          },
+          {
+            id: "gone",
+            type: "flowlet",
+            size: "medium",
+            title: "Team poll",
+            pluginId: "00000000-0000-4000-8000-000000000001",
+            blockType: "poll",
+            label: "Team poll",
+            bindings: "",
+            data: "null",
+          },
+          {
+            id: "note",
+            type: "text",
+            size: "full",
+            title: "Note",
+            text: "Everything here is read with your own rights.",
+          },
         ],
       });
       await ctx.open(`#page=${id}`);
-      await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page
+        .frameLocator(".flowlet-host .plugin-block-frame")
+        .first()
+        .getByText("Record the demo video")
+        .waitFor();
       await page.locator(".flowlet-host-note").waitFor();
       // The Flowlet's menu in the tile's heading (#1730).
-      await page.locator(".dashboard-tile .flowlet-menu-button").first().click();
+      await page
+        .locator(".dashboard-tile .flowlet-menu-button")
+        .first()
+        .click();
       await page.getByRole("menuitem").first().waitFor();
     },
   },
@@ -6079,8 +10042,15 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const { tasks } = await flowletTasks(ctx);
-      const { database } = await (await ctx.api.get(`/api/pages/${tasks.database}`)).json();
-      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: tasks.database });
+      const { database } = await (
+        await ctx.api.get(`/api/pages/${tasks.database}`)
+      ).json();
+      await ctx.command({
+        action: "flowlet.approve",
+        pluginId: flowlet.id,
+        hash: flowlet.hash,
+        pageId: tasks.database,
+      });
       await ctx.command({
         action: "database.update",
         pageId: tasks.database,
@@ -6088,39 +10058,105 @@ const databaseScenes: Scene[] = [
         fields: database.fields,
         views: [
           ...database.views,
-          { id: "flowlet", name: "Task list", type: "flowlet", filters: [], sorts: [{ field: "title", direction: "asc" }], flowlet: { pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings: JSON.stringify({ tasks: { ...tasks, view: "flowlet" } }), data: "null" } },
+          {
+            id: "flowlet",
+            name: "Task list",
+            type: "flowlet",
+            filters: [],
+            sorts: [{ field: "title", direction: "asc" }],
+            flowlet: {
+              pluginId: flowlet.id,
+              blockType: "tasks",
+              label: "Task list",
+              bindings: JSON.stringify({
+                tasks: { ...tasks, view: "flowlet" },
+              }),
+              data: "null",
+            },
+          },
         ],
       });
       await ctx.open(`#page=${tasks.database}&view=flowlet`);
-      await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page
+        .frameLocator(".flowlet-host .plugin-block-frame")
+        .first()
+        .getByText("Record the demo video")
+        .waitFor();
     },
   },
   {
     id: "flowlet-whiteboard",
     group: "Whiteboard",
     title: "A Flowlet on a whiteboard",
-    covers: ["components/whiteboard/flowlet-item.tsx", "components/flowlet-host.tsx", "app/whiteboard-board.css"],
+    covers: [
+      "components/whiteboard/flowlet-item.tsx",
+      "components/flowlet-host.tsx",
+      "app/whiteboard-board.css",
+    ],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const bindings = JSON.stringify(await flowletTasks(ctx));
-      const id = await ctx.fixture({ kind: "whiteboard", title: "Launch wall" });
-      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      const id = await ctx.fixture({
+        kind: "whiteboard",
+        title: "Launch wall",
+      });
+      await ctx.command({
+        action: "flowlet.approve",
+        pluginId: flowlet.id,
+        hash: flowlet.hash,
+        pageId: id,
+      });
       const Y = await import("yjs");
       const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
       const doc = new Y.Doc();
       Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
       const before = Y.encodeStateVector(doc);
       for (const [key, props] of Object.entries({
-        tasks: { type: "embed", x: 0, y: 0, w: 360, h: 340, z: 1, flowlet: { pluginId: flowlet.id, blockType: "tasks", label: "Task list" }, flowletBindings: bindings },
-        note: { type: "sticky", x: 0, y: 370, w: 160, h: 160, z: 2, text: "Who takes the video?" },
+        tasks: {
+          type: "embed",
+          x: 0,
+          y: 0,
+          w: 360,
+          h: 340,
+          z: 1,
+          flowlet: {
+            pluginId: flowlet.id,
+            blockType: "tasks",
+            label: "Task list",
+          },
+          flowletBindings: bindings,
+        },
+        note: {
+          type: "sticky",
+          x: 0,
+          y: 370,
+          w: 160,
+          h: 160,
+          z: 2,
+          text: "Who takes the video?",
+        },
       }))
         doc.getMap("items").set(key, new Y.Map<unknown>(Object.entries(props)));
-      const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64");
-      await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update });
+      const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString(
+        "base64",
+      );
+      await ctx.command({
+        action: "whiteboard.sync",
+        pageId: id,
+        generation: data.whiteboard.generation,
+        update,
+      });
       await ctx.open(`#page=${id}`);
       await loaded(page);
-      await page.frameLocator(".wb-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
-      await page.locator('[data-item="tasks"]').getByRole("button", { name: "Use" }).click();
+      await page
+        .frameLocator(".wb-flowlet .plugin-block-frame")
+        .first()
+        .getByText("Record the demo video")
+        .waitFor();
+      await page
+        .locator('[data-item="tasks"]')
+        .getByRole("button", { name: "Use" })
+        .click();
       await page.locator(".wb-flowlet.is-active").waitFor();
     },
   },
@@ -6143,12 +10179,27 @@ const databaseScenes: Scene[] = [
     id: "flowlet-editor",
     group: "Dialogs",
     title: "Flowlet editor – code, preview and AI",
-    covers: ["components/flowlet-editor.tsx", "components/flowlet-code-field.tsx", "components/flowlet-preview.ts", "components/flowlet-editor-host.tsx", "app/flowlets.css"],
+    covers: [
+      "components/flowlet-editor.tsx",
+      "components/flowlet-code-field.tsx",
+      "components/flowlet-preview.ts",
+      "components/flowlet-editor-host.tsx",
+      "app/flowlets.css",
+    ],
     steps: async (page, ctx) => {
       const editor = await flowletEditor(page, ctx);
-      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
-      if (ctx.phone) await editor.getByRole("button", { name: "Preview", exact: true }).click();
-      await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      await editor
+        .locator(".tok-keyword")
+        .first()
+        .waitFor({ state: "attached" });
+      if (ctx.phone)
+        await editor
+          .getByRole("button", { name: "Preview", exact: true })
+          .click();
+      await page
+        .frameLocator(".flowlet-preview .plugin-block-frame")
+        .getByText("Title 1", { exact: true })
+        .waitFor();
       await ctx.settle();
     },
   },
@@ -6160,7 +10211,10 @@ const databaseScenes: Scene[] = [
     covers: ["components/flowlet-code-field.tsx"],
     steps: async (page, ctx) => {
       const editor = await flowletEditor(page, ctx);
-      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
+      await editor
+        .locator(".tok-keyword")
+        .first()
+        .waitFor({ state: "attached" });
       await ctx.settle();
     },
   },
@@ -6171,10 +10225,19 @@ const databaseScenes: Scene[] = [
     covers: ["components/flowlet-editor.tsx"],
     steps: async (page, ctx) => {
       const editor = await flowletEditor(page, ctx);
-      if (ctx.phone) await editor.getByRole("button", { name: "Files", exact: true }).click();
-      await editor.getByRole("button", { name: "Manifest", exact: true }).click();
+      if (ctx.phone)
+        await editor
+          .getByRole("button", { name: "Files", exact: true })
+          .click();
+      await editor
+        .getByRole("button", { name: "Manifest", exact: true })
+        .click();
       await editor.locator(".flowlet-manifest").waitFor();
-      if (!ctx.phone) await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      if (!ctx.phone)
+        await page
+          .frameLocator(".flowlet-preview .plugin-block-frame")
+          .getByText("Title 1", { exact: true })
+          .waitFor();
       await ctx.settle();
     },
   },
@@ -6185,7 +10248,9 @@ const databaseScenes: Scene[] = [
     covers: ["components/flowlet-publish.tsx"],
     steps: async (page, ctx) => {
       const editor = await flowletEditor(page, ctx);
-      await editor.getByRole("button", { name: "Publish …", exact: true }).click();
+      await editor
+        .getByRole("button", { name: "Publish …", exact: true })
+        .click();
       await page.locator(".flowlet-publish").waitFor();
       await ctx.settle();
     },
@@ -6199,9 +10264,19 @@ const databaseScenes: Scene[] = [
       const flowlet = await exampleFlowlet(ctx);
       const id = await flowletPage(ctx, flowlet, true);
       await ctx.open(`#page=${id}`);
-      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
-      await page.locator(".flowlet-block").getByRole("button", { name: "Version", exact: true }).click();
-      await page.locator(".flowlet-bindings option").nth(1).waitFor({ state: "attached" });
+      await page
+        .frameLocator(".flowlet-block .plugin-block-frame")
+        .first()
+        .getByText("Record the demo video")
+        .waitFor();
+      await page
+        .locator(".flowlet-block")
+        .getByRole("button", { name: "Version", exact: true })
+        .click();
+      await page
+        .locator(".flowlet-bindings option")
+        .nth(1)
+        .waitFor({ state: "attached" });
     },
   },
   // Flowlets from the Marketplace: the gallery's server trusts no key, so
@@ -6213,19 +10288,47 @@ const databaseScenes: Scene[] = [
     covers: ["components/flowlet-settings.tsx", "app/flowlets.css"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
-      const from = (version: number) => ({ slug: "task-list", version, publisher: "mara" });
+      const from = (version: number) => ({
+        slug: "task-list",
+        version,
+        publisher: "mara",
+      });
       await page.route("**/api/plugins?workspace=*", async (route) => {
         const response = await route.fetch();
         const data = await response.json();
-        for (const p of data.plugins) if (p.id === flowlet.id) Object.assign(p, { publisher: "mara", marketplace: from(2) });
+        for (const p of data.plugins)
+          if (p.id === flowlet.id)
+            Object.assign(p, { publisher: "mara", marketplace: from(2) });
         await route.fulfill({ response, json: data });
       });
-      await page.route(`**/api/flowlets/versions?plugin=${flowlet.id}`, async (route) => {
-        const response = await route.fetch();
-        const data = await response.json();
-        const active = { ...data.versions.find((v: { hash: string }) => v.hash === data.active), marketplace: from(1) };
-        await route.fulfill({ response, json: { ...data, versions: [{ ...active, hash: "b".repeat(64), version: "1.1.0", marketplace: from(2) }, active] } });
-      });
+      await page.route(
+        `**/api/flowlets/versions?plugin=${flowlet.id}`,
+        async (route) => {
+          const response = await route.fetch();
+          const data = await response.json();
+          const active = {
+            ...data.versions.find(
+              (v: { hash: string }) => v.hash === data.active,
+            ),
+            marketplace: from(1),
+          };
+          await route.fulfill({
+            response,
+            json: {
+              ...data,
+              versions: [
+                {
+                  ...active,
+                  hash: "b".repeat(64),
+                  version: "1.1.0",
+                  marketplace: from(2),
+                },
+                active,
+              ],
+            },
+          });
+        },
+      );
       await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
       const updates = page.getByRole("link", { name: "Look for updates" });
       await updates.waitFor();
@@ -6239,9 +10342,15 @@ const databaseScenes: Scene[] = [
     group: "Dialogs",
     title: "Publish to the marketplace",
     path: (c) => `#page=${c.ids.workflowId}`,
-    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    covers: [
+      "components/marketplace.tsx",
+      "components/marketplace-direct.tsx",
+      "app/marketplace.css",
+    ],
     steps: async (page) => {
-      await page.getByRole("button", { name: "Publish to the marketplace …" }).click();
+      await page
+        .getByRole("button", { name: "Publish to the marketplace …" })
+        .click();
       await page.locator(".marketplace-direct").scrollIntoViewIfNeeded();
     },
   },
@@ -6250,14 +10359,28 @@ const databaseScenes: Scene[] = [
     group: "Dialogs",
     title: "Publish to the marketplace: connected, with licence and rights",
     path: (c) => `#page=${c.ids.workflowId}`,
-    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    covers: [
+      "components/marketplace.tsx",
+      "components/marketplace-direct.tsx",
+      "app/marketplace.css",
+    ],
     steps: async (page) => {
-      const publish = page.getByRole("button", { name: "Publish to the marketplace …" });
+      const publish = page.getByRole("button", {
+        name: "Publish to the marketplace …",
+      });
       await publish.waitFor();
       await page.evaluate(async () => {
         const { user, instance } = await (await fetch("/api/bootstrap")).json();
-        const grant = { origin: instance.marketplace.origin, token: `mpg_${"x".repeat(43)}`, expiresAt: Date.now() + 86_400_000, name: "Mara" };
-        localStorage.setItem(`flowplan-marketplace-grant:${user.id}`, JSON.stringify(grant));
+        const grant = {
+          origin: instance.marketplace.origin,
+          token: `mpg_${"x".repeat(43)}`,
+          expiresAt: Date.now() + 86_400_000,
+          name: "Mara",
+        };
+        localStorage.setItem(
+          `flowplan-marketplace-grant:${user.id}`,
+          JSON.stringify(grant),
+        );
       });
       await publish.click();
       await page.locator(".marketplace-account").waitFor();
@@ -6267,15 +10390,23 @@ const databaseScenes: Scene[] = [
   {
     id: "flowlet-marketplace-import",
     group: "Dialogs",
-    title: "Install a Flowlet from the Marketplace (an update that asks for more)",
-    covers: ["components/flowlet-import.tsx", "components/marketplace.tsx", "app/marketplace.css"],
+    title:
+      "Install a Flowlet from the Marketplace (an update that asks for more)",
+    covers: [
+      "components/flowlet-import.tsx",
+      "components/marketplace.tsx",
+      "app/marketplace.css",
+    ],
     steps: async (page, ctx) => {
       await page.route("**/api/marketplace/import", (route) =>
         route.fulfill({
           json: {
             kind: "flowlet",
             title: "Task list",
-            summary: { de: "", en: "Tasks of a database, to tick off right in the page." },
+            summary: {
+              de: "",
+              en: "Tasks of a database, to tick off right in the page.",
+            },
             tags: [],
             language: "en",
             minVersion: "0.16.0",
@@ -6298,13 +10429,26 @@ const databaseScenes: Scene[] = [
               publisher: "mara",
               problem: null,
               url: null,
-              workspaces: { [ctx.ids.workspaceId]: { state: "update", installed: "1.0.0", wider: ["network:https://api.example.org"], may: true } },
+              workspaces: {
+                [ctx.ids.workspaceId]: {
+                  state: "update",
+                  installed: "1.0.0",
+                  wider: ["network:https://api.example.org"],
+                  may: true,
+                },
+              },
             },
           },
         }),
       );
       await ctx.open(settingsHash({ area: "settings", section: "data" }));
-      await page.getByLabel("Import template from file …").setInputFiles({ name: "task-list.flowplan-template", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await page
+        .getByLabel("Import template from file …")
+        .setInputFiles({
+          name: "task-list.flowplan-template",
+          mimeType: "application/zip",
+          buffer: Buffer.from("PK"),
+        });
       await waitDialog(page, "Install Flowlet");
       await page.getByRole("button", { name: "Get the new version" }).waitFor();
     },
@@ -6333,8 +10477,21 @@ const databaseScenes: Scene[] = [
     covers: ["components/settings/user/group-edit.tsx"],
     steps: async (page, ctx) => {
       const name = "Flowlet builders";
-      const groups = (await (await ctx.api.get(`/api/settings?workspace=${ctx.ids.workspaceId}`)).json().catch(() => ({})))?.groups as { name: string }[] | undefined;
-      if (!groups?.some((g) => g.name === name)) await ctx.command({ action: "group.create", workspaceId: ctx.ids.workspaceId, name }).catch(() => {});
+      const groups = (
+        await (
+          await ctx.api.get(`/api/settings?workspace=${ctx.ids.workspaceId}`)
+        )
+          .json()
+          .catch(() => ({}))
+      )?.groups as { name: string }[] | undefined;
+      if (!groups?.some((g) => g.name === name))
+        await ctx
+          .command({
+            action: "group.create",
+            workspaceId: ctx.ids.workspaceId,
+            name,
+          })
+          .catch(() => {});
       await ctx.open(settingsHash({ area: "settings", section: "groups" }));
       await button(page, `Manage members of ${name}`).first().click();
       await page.getByText("Group permissions").first().waitFor();
@@ -6352,20 +10509,48 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Service desk" });
       const { workspaceId } = ctx.ids;
-      await ctx.command({ action: "inbound.save", workspaceId, pageId: db, label: "Support", senders: ["*", "@customer.example"], replies: true });
-      const listing = await (await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)).json();
-      const address = listing.addresses.find((a: { pageId: string }) => a.pageId === db);
+      await ctx.command({
+        action: "inbound.save",
+        workspaceId,
+        pageId: db,
+        label: "Support",
+        senders: ["*", "@customer.example"],
+        replies: true,
+      });
+      const listing = await (
+        await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)
+      ).json();
+      const address = listing.addresses.find(
+        (a: { pageId: string }) => a.pageId === db,
+      );
       await ctx.api.post(`/api/inbound-mail/${address.token}`, {
         headers: { origin: ctx.origin },
-        data: { from: "Kim <kim@customer.example>", to: "support@example.test", subject: "Printer on floor 2 is offline", text: "Hello, the printer on floor 2 has been offline since this morning.", messageId: `<gallery-${db}@customer.example>` },
+        data: {
+          from: "Kim <kim@customer.example>",
+          to: "support@example.test",
+          subject: "Printer on floor 2 is offline",
+          text: "Hello, the printer on floor 2 has been offline since this morning.",
+          messageId: `<gallery-${db}@customer.example>`,
+        },
       });
       // An unlisted sender without a passed sender check waits for review.
       await ctx.api.post(`/api/inbound-mail/${address.token}`, {
         headers: { origin: ctx.origin },
-        data: { from: "new.customer@elsewhere.example", to: "support@example.test", subject: "Question about my invoice", text: "Hi, …", messageId: `<gallery-review-${db}@elsewhere.example>` },
+        data: {
+          from: "new.customer@elsewhere.example",
+          to: "support@example.test",
+          subject: "Question about my invoice",
+          text: "Hi, …",
+          messageId: `<gallery-review-${db}@elsewhere.example>`,
+        },
       });
       const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-      await ctx.command({ action: "comment.create", pageId: db, rowId: rows[0].id, body: "Checked: the network cable was unplugged. Will reply to Kim." });
+      await ctx.command({
+        action: "comment.create",
+        pageId: db,
+        rowId: rows[0].id,
+        body: "Checked: the network cable was unplugged. Will reply to Kim.",
+      });
       await ctx.open(`#page=${db}&row=${rows[0].id}`);
       const record = dialog(page, "Record");
       await record.waitFor();
@@ -6384,23 +10569,50 @@ const databaseScenes: Scene[] = [
     covers: ["components/page-comment.tsx", "app/comment-content.css"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Service desk" });
-      const made = await ctx.command({ action: "token.create", name: "Gallery import", scope: "write" });
+      const made = await ctx.command({
+        action: "token.create",
+        name: "Gallery import",
+        scope: "write",
+      });
       try {
         const response = await ctx.api.post("/api/command", {
-          headers: { origin: ctx.origin, authorization: `Bearer ${made.token}` },
+          headers: {
+            origin: ctx.origin,
+            authorization: `Bearer ${made.token}`,
+          },
           data: {
             action: "row.create",
             pageId: db,
             cells: { title: "Create account for the new colleague" },
             createdAt: "2026-12-14T13:02:43+01:00",
             notes: [
-              { externalId: 2000006, authorName: "Person B", createdAt: "2026-12-14T13:02:43+01:00", text: "Hi, this also needs the **approval** of the team lead." },
-              { externalId: 2000007, authorName: "Person A", createdAt: "2026-12-14T13:30:00+01:00", text: "Asked the team lead, waiting for the OK.", internal: true },
-              { externalId: 2000008, authorName: "Person A", createdAt: "2026-12-14T14:54:04+01:00", text: "Person A closed this request", system: true },
+              {
+                externalId: 2000006,
+                authorName: "Person B",
+                createdAt: "2026-12-14T13:02:43+01:00",
+                text: "Hi, this also needs the **approval** of the team lead.",
+              },
+              {
+                externalId: 2000007,
+                authorName: "Person A",
+                createdAt: "2026-12-14T13:30:00+01:00",
+                text: "Asked the team lead, waiting for the OK.",
+                internal: true,
+              },
+              {
+                externalId: 2000008,
+                authorName: "Person A",
+                createdAt: "2026-12-14T14:54:04+01:00",
+                text: "Person A closed this request",
+                system: true,
+              },
             ],
           },
         });
-        if (!response.ok()) throw new Error(`row.create: ${response.status()} ${(await response.text()).slice(0, 200)}`);
+        if (!response.ok())
+          throw new Error(
+            `row.create: ${response.status()} ${(await response.text()).slice(0, 200)}`,
+          );
         const row = await response.json();
         await ctx.open(`#page=${db}&row=${row.id}`);
       } finally {
@@ -6419,7 +10631,10 @@ const databaseScenes: Scene[] = [
     id: "sharing-overview",
     group: "Settings",
     title: "Sharing – everything you shared",
-    covers: ["components/settings/user/sharing.tsx", "app/settings-sharing.css"],
+    covers: [
+      "components/settings/user/sharing.tsx",
+      "app/settings-sharing.css",
+    ],
     steps: async (page, ctx) => {
       await sharingExample(ctx);
       await ctx.open("#settings/sharing");
@@ -6442,14 +10657,34 @@ const databaseScenes: Scene[] = [
     group: "Settings",
     title: "Inbound e-mail – replies and review list",
     steps: async (page, ctx) => {
-      const db = await ctx.fixture({ kind: "database", title: "Support inbox" });
+      const db = await ctx.fixture({
+        kind: "database",
+        title: "Support inbox",
+      });
       const { workspaceId } = ctx.ids;
-      await ctx.command({ action: "inbound.save", workspaceId, pageId: db, label: "Support inbox", senders: ["*", "@customer.example"], replies: true });
-      const listing = await (await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)).json();
-      const address = listing.addresses.find((a: { pageId: string }) => a.pageId === db);
+      await ctx.command({
+        action: "inbound.save",
+        workspaceId,
+        pageId: db,
+        label: "Support inbox",
+        senders: ["*", "@customer.example"],
+        replies: true,
+      });
+      const listing = await (
+        await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)
+      ).json();
+      const address = listing.addresses.find(
+        (a: { pageId: string }) => a.pageId === db,
+      );
       await ctx.api.post(`/api/inbound-mail/${address.token}`, {
         headers: { origin: ctx.origin },
-        data: { from: "unknown@elsewhere.example", to: "support@example.test", subject: "Urgent: your account", text: "…", messageId: `<gallery-settings-${db}@elsewhere.example>` },
+        data: {
+          from: "unknown@elsewhere.example",
+          to: "support@example.test",
+          subject: "Urgent: your account",
+          text: "…",
+          messageId: `<gallery-settings-${db}@elsewhere.example>`,
+        },
       });
       await ctx.open("#settings/workspace");
       await page.locator(".inbound-review").first().waitFor();
@@ -6489,9 +10724,26 @@ const databaseScenes: Scene[] = [
           { id: "title", name: "Spanish", type: "text" },
           { id: "answer", name: "English", type: "text" },
         ],
-        views: [{ id: "study", name: "Study", type: "study", filters: [], sorts: [], default: true }],
+        views: [
+          {
+            id: "study",
+            name: "Study",
+            type: "study",
+            filters: [],
+            sorts: [],
+            default: true,
+          },
+        ],
       });
-      for (const [title, answer] of [["el perro", "the dog"], ["la ventana", "the window"]]) await ctx.command({ action: "row.create", pageId: db, cells: { title, answer } });
+      for (const [title, answer] of [
+        ["el perro", "the dog"],
+        ["la ventana", "the window"],
+      ])
+        await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: { title, answer },
+        });
       await ctx.open(`#page=${db}`);
       await waitDialog(page, "Set up cards");
     },
@@ -6512,10 +10764,34 @@ const databaseScenes: Scene[] = [
           { id: "title", name: "Front", type: "text" },
           { id: "back", name: "Back", type: "text" },
         ],
-        views: [{ id: "study", name: "Study", type: "study", filters: [], sorts: [], default: true }],
+        views: [
+          {
+            id: "study",
+            name: "Study",
+            type: "study",
+            filters: [],
+            sorts: [],
+            default: true,
+          },
+        ],
       });
-      await ctx.command({ action: "study.settings", pageId: db, settings: { version: 1, front: { field: "title" }, back: { field: "back" } } });
-      await ctx.command({ action: "row.create", pageId: db, cells: { title: "¿Dónde está la estación?", back: "Where is the station?" } });
+      await ctx.command({
+        action: "study.settings",
+        pageId: db,
+        settings: {
+          version: 1,
+          front: { field: "title" },
+          back: { field: "back" },
+        },
+      });
+      await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: {
+          title: "¿Dónde está la estación?",
+          back: "Where is the station?",
+        },
+      });
       await ctx.open(`#page=${db}`);
       await button(page, "Start studying").click();
       await button(dialog(page, /^Study: /), /^Show answer/).click();
@@ -6532,15 +10808,52 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await studyDeck(ctx, "Spanish A1", { leechThreshold: 4 });
       const rows: string[] = [];
-      for (const [title, back] of [["el perro", "the dog"], ["la ventana", "the window"], ["el gato", "the cat"], ["la casa", "the house"]])
-        rows.push((await ctx.command({ action: "row.create", pageId: db, cells: { title, back } })).id);
+      for (const [title, back] of [
+        ["el perro", "the dog"],
+        ["la ventana", "the window"],
+        ["el gato", "the cat"],
+        ["la casa", "the house"],
+      ])
+        rows.push(
+          (
+            await ctx.command({
+              action: "row.create",
+              pageId: db,
+              cells: { title, back },
+            })
+          ).id,
+        );
       const zone = "Europe/Berlin";
-      await ctx.command({ action: "study.review", pageId: db, rowId: rows[0], sub: "", rating: 4, id: crypto.randomUUID(), zone });
-      await ctx.command({ action: "study.card", pageId: db, op: "flag", flag: 1, cards: [{ rowId: rows[0], sub: "" }], zone });
-      await ctx.command({ action: "study.card", pageId: db, op: "suspend", cards: [{ rowId: rows[2], sub: "" }], zone });
+      await ctx.command({
+        action: "study.review",
+        pageId: db,
+        rowId: rows[0],
+        sub: "",
+        rating: 4,
+        id: crypto.randomUUID(),
+        zone,
+      });
+      await ctx.command({
+        action: "study.card",
+        pageId: db,
+        op: "flag",
+        flag: 1,
+        cards: [{ rowId: rows[0], sub: "" }],
+        zone,
+      });
+      await ctx.command({
+        action: "study.card",
+        pageId: db,
+        op: "suspend",
+        cards: [{ rowId: rows[2], sub: "" }],
+        zone,
+      });
       await ctx.open(`#page=${db}`);
       await button(page, "Card list").click();
-      await dialog(page, "Card list").locator(".study-list-table tbody tr").first().waitFor();
+      await dialog(page, "Card list")
+        .locator(".study-list-table tbody tr")
+        .first()
+        .waitFor();
     },
   },
   {
@@ -6550,13 +10863,33 @@ const databaseScenes: Scene[] = [
     covers: ["components/study/card-dialogs.tsx"],
     steps: async (page, ctx) => {
       const db = await studyDeck(ctx, "Spanish A1");
-      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "¿Dónde está la estación?", back: "Where is the station?" } })).id;
+      const row = (
+        await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: {
+            title: "¿Dónde está la estación?",
+            back: "Where is the station?",
+          },
+        })
+      ).id;
       const zone = "Europe/Berlin";
-      for (const rating of [3, 3]) await ctx.command({ action: "study.review", pageId: db, rowId: row, sub: "", rating, id: crypto.randomUUID(), zone });
+      for (const rating of [3, 3])
+        await ctx.command({
+          action: "study.review",
+          pageId: db,
+          rowId: row,
+          sub: "",
+          rating,
+          id: crypto.randomUUID(),
+          zone,
+        });
       await ctx.open(`#page=${db}`);
       await button(page, "Card list").click();
       const list = dialog(page, "Card list");
-      await button(list, /^Actions for /).first().click();
+      await button(list, /^Actions for /)
+        .first()
+        .click();
       await page.getByRole("menuitem", { name: "Card info" }).click();
       await dialog(page, "Card info").locator(".study-info-table").waitFor();
     },
@@ -6573,7 +10906,11 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${db}`);
       await button(page, "Import cards").click();
       const wizard = dialog(page, "Import cards");
-      await wizard.getByLabel("Text", { exact: true }).fill("Word\tTranslation\nhola\thello\nperro\tdog\ngato\t\nla casa\tthe house");
+      await wizard
+        .getByLabel("Text", { exact: true })
+        .fill(
+          "Word\tTranslation\nhola\thello\nperro\tdog\ngato\t\nla casa\tthe house",
+        );
       await wizard.locator(".study-import-preview").waitFor();
     },
   },
@@ -6588,8 +10925,17 @@ const databaseScenes: Scene[] = [
       await ctx.open("#study");
       await button(page, "Import from Anki").click();
       const wizard = dialog(page, "Import from Anki");
-      await wizard.getByLabel("Anki file").setInputFiles({ name: "Languages.apkg", mimeType: "application/octet-stream", buffer: await ankiPackage(await englishAnkiFixture()) });
-      await wizard.locator(".study-anki-notetype").first().waitFor({ timeout: 30_000 });
+      await wizard
+        .getByLabel("Anki file")
+        .setInputFiles({
+          name: "Languages.apkg",
+          mimeType: "application/octet-stream",
+          buffer: await ankiPackage(await englishAnkiFixture()),
+        });
+      await wizard
+        .locator(".study-anki-notetype")
+        .first()
+        .waitFor({ timeout: 30_000 });
     },
   },
   {
@@ -6599,7 +10945,14 @@ const databaseScenes: Scene[] = [
     covers: ["components/study/card-parts.tsx"],
     steps: async (page, ctx) => {
       const db = await studyDeck(ctx, "Geography");
-      await ctx.command({ action: "row.create", pageId: db, cells: { title: "{{c1::Paris}} lies on the {{c2::Seine::river}}.", back: "Capital of France" } });
+      await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: {
+          title: "{{c1::Paris}} lies on the {{c2::Seine::river}}.",
+          back: "Capital of France",
+        },
+      });
       await ctx.open(`#page=${db}`);
       await button(page, "Start studying").click();
       await page.locator(".cloze-gap").first().waitFor();
@@ -6618,10 +10971,14 @@ const databaseScenes: Scene[] = [
       await image.waitFor();
       await image.click();
       await button(page, "More image actions").first().click();
-      await page.getByRole("menuitem", { name: "Edit image occlusion (flashcards)" }).click();
+      await page
+        .getByRole("menuitem", { name: "Edit image occlusion (flashcards)" })
+        .click();
       const editor = dialog(page, "Edit image occlusion");
       await editor.locator(".occlusion-edit-layer").waitFor();
-      await editor.getByRole("button", { name: /^Card 2: select Rectangle/ }).click();
+      await editor
+        .getByRole("button", { name: /^Card 2: select Rectangle/ })
+        .click();
     },
   },
   {
@@ -6633,7 +10990,10 @@ const databaseScenes: Scene[] = [
       const { db } = await occlusionDeck(ctx, "Learn the map");
       await ctx.open(`#page=${db}`);
       await button(page, "Start studying").click();
-      await page.locator(".occlusion-card .occlusion-mask.asked").first().waitFor();
+      await page
+        .locator(".occlusion-card .occlusion-mask.asked")
+        .first()
+        .waitFor();
     },
   },
   {
@@ -6641,8 +11001,14 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Flashcards: typed answer",
     steps: async (page, ctx) => {
-      const db = await studyDeck(ctx, "Spanish typing", { type: { fixed: "typed" } });
-      await ctx.command({ action: "row.create", pageId: db, cells: { title: "la estación", back: "the station" } });
+      const db = await studyDeck(ctx, "Spanish typing", {
+        type: { fixed: "typed" },
+      });
+      await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: { title: "la estación", back: "the station" },
+      });
       await ctx.open(`#page=${db}`);
       await button(page, "Start studying").click();
       await page.getByLabel("Your answer").fill("the staton");
@@ -6655,9 +11021,20 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Flashcards: multiple choice",
     steps: async (page, ctx) => {
-      const db = await studyDeck(ctx, "Capitals", { type: { fixed: "choice" } });
-      for (const [title, back] of [["Capital of Spain?", "Madrid"], ["Capital of Italy?", "Rome"], ["Capital of Poland?", "Warsaw"], ["Capital of Portugal?", "Lisbon"]])
-        await ctx.command({ action: "row.create", pageId: db, cells: { title, back } });
+      const db = await studyDeck(ctx, "Capitals", {
+        type: { fixed: "choice" },
+      });
+      for (const [title, back] of [
+        ["Capital of Spain?", "Madrid"],
+        ["Capital of Italy?", "Rome"],
+        ["Capital of Poland?", "Warsaw"],
+        ["Capital of Portugal?", "Lisbon"],
+      ])
+        await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: { title, back },
+        });
       await ctx.open(`#page=${db}`);
       await button(page, "Start studying").click();
       await page.locator(".study-choice").first().click();
@@ -6685,19 +11062,42 @@ const databaseScenes: Scene[] = [
     title: "Flashcards: optimise FSRS parameters",
     covers: ["components/study/optimize.tsx"],
     steps: async (page, ctx) => {
-      const { syntheticReviews } = await import("../../tests/helpers/fsrs-synthetic");
+      const { syntheticReviews } =
+        await import("../../tests/helpers/fsrs-synthetic");
       const db = await studyDeck(ctx, "Spanish C1");
-      await ctx.command({ action: "rows.import", pageId: db, rows: Array.from({ length: 150 }, (_, i) => ({ title: `palabra ${i + 1}`, back: `word ${i + 1}` })) });
+      await ctx.command({
+        action: "rows.import",
+        pageId: db,
+        rows: Array.from({ length: 150 }, (_, i) => ({
+          title: `palabra ${i + 1}`,
+          back: `word ${i + 1}`,
+        })),
+      });
       const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-      const ids = (rows as { id: string; cells: { title: string } }[]).sort((a, b) => Number(a.cells.title.split(" ")[1]) - Number(b.cells.title.split(" ")[1])).map((r) => r.id);
+      const ids = (rows as { id: string; cells: { title: string } }[])
+        .sort(
+          (a, b) =>
+            Number(a.cells.title.split(" ")[1]) -
+            Number(b.cells.title.split(" ")[1]),
+        )
+        .map((r) => r.id);
       const reviews = syntheticReviews(db, ids);
-      for (let i = 0; i < reviews.length; i += 500) await ctx.command({ action: "study.reviews", reviews: reviews.slice(i, i + 500) });
+      for (let i = 0; i < reviews.length; i += 500)
+        await ctx.command({
+          action: "study.reviews",
+          reviews: reviews.slice(i, i + 500),
+        });
       await ctx.open(`#page=${db}`);
       await button(page.locator(".study-deck"), "My settings").click();
-      await button(dialog(page, "My settings"), "Optimize parameters …").click();
+      await button(
+        dialog(page, "My settings"),
+        "Optimize parameters …",
+      ).click();
       const optimize = dialog(page, "Optimize parameters");
       await button(optimize, "Optimize").click();
-      await optimize.locator(".study-optimize-result").waitFor({ timeout: 60_000 });
+      await optimize
+        .locator(".study-optimize-result")
+        .waitFor({ timeout: 60_000 });
     },
   },
   {
@@ -6718,11 +11118,24 @@ const databaseScenes: Scene[] = [
     title: "Start page: due cards",
     steps: async (page, ctx) => {
       const db = await studyDeck(ctx, "Spanish A1");
-      for (const [title, back] of [["hola", "hello"], ["perro", "dog"], ["gato", "cat"]]) await ctx.command({ action: "row.create", pageId: db, cells: { title, back } });
-      await withHomeLayout(ctx, [{ id: "cards", kind: "study", size: "m", config: {} }], async () => {
-        await ctx.open("#home");
-        await page.locator(".home-study-total").waitFor();
-      });
+      for (const [title, back] of [
+        ["hola", "hello"],
+        ["perro", "dog"],
+        ["gato", "cat"],
+      ])
+        await ctx.command({
+          action: "row.create",
+          pageId: db,
+          cells: { title, back },
+        });
+      await withHomeLayout(
+        ctx,
+        [{ id: "cards", kind: "study", size: "m", config: {} }],
+        async () => {
+          await ctx.open("#home");
+          await page.locator(".home-study-total").waitFor();
+        },
+      );
     },
   },
   {
@@ -6740,21 +11153,36 @@ const databaseScenes: Scene[] = [
         action: "database.update",
         pageId: db,
         version: database.version,
-        fields: [...database.fields, { id: "start", name: "Start", type: "date" }],
+        fields: [
+          ...database.fields,
+          { id: "start", name: "Start", type: "date" },
+        ],
         views: database.views,
       });
       const row = await ctx.command({
         action: "row.create",
         pageId: db,
-        cells: { title: "Weekly report", date: "2026-10-12T07:30:00Z", start: "2026-10-05" },
+        cells: {
+          title: "Weekly report",
+          date: "2026-10-12T07:30:00Z",
+          start: "2026-10-05",
+        },
       });
-      const version = (await read()).rows.find((r: { id: string }) => r.id === row.id).version;
+      const version = (await read()).rows.find(
+        (r: { id: string }) => r.id === row.id,
+      ).version;
       await ctx.command({
         action: "row.repeat",
         pageId: db,
         rowId: row.id,
         version,
-        repeat: { freq: "weekly", interval: 1, weekdays: [1], field: "date", timeZone: "UTC" },
+        repeat: {
+          freq: "weekly",
+          interval: 1,
+          weekdays: [1],
+          field: "date",
+          timeZone: "UTC",
+        },
       });
       await ctx.open(`#page=${db}&row=${row.id}`);
       await waitDialog(page, "Record");
@@ -6765,7 +11193,10 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Share a record",
     path: recordPath,
-    covers: ["components/record-share-dialog.tsx", "components/share-links.tsx"],
+    covers: [
+      "components/record-share-dialog.tsx",
+      "components/share-links.tsx",
+    ],
     steps: async (page) => {
       const record = dialog(page, "Record");
       await record.getByRole("button", { name: "Share" }).first().click();
@@ -6779,7 +11210,11 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     devices: ["desktop"],
     steps: async (page) => {
-      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "In progress" }).click();
+      await page
+        .locator(".data-table tbody tr")
+        .first()
+        .getByRole("gridcell", { name: "In progress" })
+        .click();
       await page.keyboard.press("Enter");
     },
   },
@@ -6792,7 +11227,11 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     covers: ["components/cell-popover.tsx"],
     steps: async (page) => {
-      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
+      await page
+        .locator(".data-table tbody tr")
+        .first()
+        .getByRole("gridcell", { name: "Oct 12, 2026" })
+        .click();
       await page.locator(".cell-popover input[type=date]").waitFor();
     },
   },
@@ -6802,8 +11241,15 @@ const databaseScenes: Scene[] = [
     title: "Date cell editor with a time",
     path: dbPath,
     steps: async (page) => {
-      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
-      await page.locator(".cell-popover").getByRole("button", { name: /^Time|^Add time/ }).click();
+      await page
+        .locator(".data-table tbody tr")
+        .first()
+        .getByRole("gridcell", { name: "Oct 12, 2026" })
+        .click();
+      await page
+        .locator(".cell-popover")
+        .getByRole("button", { name: /^Time|^Add time/ })
+        .click();
       await page.locator(".cell-popover input[type=time]").waitFor();
     },
   },
@@ -6815,7 +11261,11 @@ const databaseScenes: Scene[] = [
     title: "Date cell editor with the calendar",
     path: dbPath,
     steps: async (page) => {
-      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
+      await page
+        .locator(".data-table tbody tr")
+        .first()
+        .getByRole("gridcell", { name: "Oct 12, 2026" })
+        .click();
       await page.locator(".cell-popover .date-calendar-toggle").click();
       await page.locator(".cell-popover .dp-day.selected").waitFor();
     },
@@ -6833,14 +11283,34 @@ const databaseScenes: Scene[] = [
         action: "database.update",
         pageId: db,
         version: database.version,
-        fields: [...database.fields, { id: "notes", name: "Notes", type: "text" }],
-        views: database.views.map((v: { type: string }) => (v.type === "table" ? { ...v, wrapCells: true } : v)),
+        fields: [
+          ...database.fields,
+          { id: "notes", name: "Notes", type: "text" },
+        ],
+        views: database.views.map((v: { type: string }) =>
+          v.type === "table" ? { ...v, wrapCells: true } : v,
+        ),
       });
-      const long = "Check the migration on a copy of the production data first, then write down every step that needed a manual fix. ";
+      const long =
+        "Check the migration on a copy of the production data first, then write down every step that needed a manual fix. ";
       for (const cells of [
-        { title: "Prepare the release notes for the next version", status: "In progress", tags: ["Design", "Product", "Engineering"], notes: long.repeat(2) },
-        { title: "Short one", status: "Done", tags: ["Design"], notes: "Done." },
-        { title: "A very long note", status: "Not started", notes: long.repeat(8) },
+        {
+          title: "Prepare the release notes for the next version",
+          status: "In progress",
+          tags: ["Design", "Product", "Engineering"],
+          notes: long.repeat(2),
+        },
+        {
+          title: "Short one",
+          status: "Done",
+          tags: ["Design"],
+          notes: "Done.",
+        },
+        {
+          title: "A very long note",
+          status: "Not started",
+          notes: long.repeat(8),
+        },
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
@@ -6857,7 +11327,10 @@ const databaseScenes: Scene[] = [
     covers: ["components/file-thumbnails.tsx", "lib/file-thumbnails.ts"],
     steps: async (page, ctx) => {
       await productPhotos(page, ctx);
-      await page.locator(".data-table.wrap-cells .file-thumb img").nth(5).waitFor();
+      await page
+        .locator(".data-table.wrap-cells .file-thumb img")
+        .nth(5)
+        .waitFor();
     },
   },
   // A thumbnail opens the viewer with all of the record's photos (#1311).
@@ -6884,8 +11357,12 @@ const databaseScenes: Scene[] = [
     covers: ["lib/table-selection.ts", "components/database-view.tsx"],
     steps: async (page, ctx) => {
       await frozenTable(page, ctx, { zebra: true });
-      await page.getByRole("checkbox", { name: "Select all visible records" }).check();
-      await page.getByRole("button", { name: "Select all 45", exact: true }).waitFor();
+      await page
+        .getByRole("checkbox", { name: "Select all visible records" })
+        .check();
+      await page
+        .getByRole("button", { name: "Select all 45", exact: true })
+        .waitFor();
       await page.mouse.move(0, 0);
     },
   },
@@ -6897,7 +11374,9 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       await frozenTable(page, ctx);
       await page.locator(".data-table-scroll").evaluate((el) => {
-        el.scrollLeft = el.querySelector("th[data-field-id=status]")?.getBoundingClientRect().width ?? 180;
+        el.scrollLeft =
+          el.querySelector("th[data-field-id=status]")?.getBoundingClientRect()
+            .width ?? 180;
       });
       await page.waitForTimeout(200);
     },
@@ -6910,7 +11389,9 @@ const databaseScenes: Scene[] = [
     covers: ["components/column-header-menu.tsx"],
     steps: async (page, ctx) => {
       await frozenTable(page, ctx);
-      await page.locator(".configurable-table th[data-field-id=status]").click({ button: "right" });
+      await page
+        .locator(".configurable-table th[data-field-id=status]")
+        .click({ button: "right" });
       await page.getByRole("menuitem", { name: "Freeze column" }).waitFor();
     },
   },
@@ -6932,7 +11413,9 @@ const databaseScenes: Scene[] = [
       const { token } = await richTextForm(ctx, []);
       await ctx.open(`/forms/${token}`);
       await button(page, "Send answer").click();
-      await page.getByText("Please fill in at least one field.").scrollIntoViewIfNeeded();
+      await page
+        .getByText("Please fill in at least one field.")
+        .scrollIntoViewIfNeeded();
     },
   },
   // A long text question with formatting and a picture (#1269), next to a
@@ -6954,7 +11437,9 @@ const databaseScenes: Scene[] = [
       const { diagramPng } = await import("../../tests/helpers/png");
       const { token } = await richTextForm(ctx);
       await ctx.open(`/forms/${token}`);
-      await page.getByRole("textbox", { name: "Subject" }).fill("Printer on floor 2 is offline");
+      await page
+        .getByRole("textbox", { name: "Subject" })
+        .fill("Printer on floor 2 is offline");
       const editor = page.getByRole("textbox", { name: "Description" });
       await editor.waitFor();
       await editor.click();
@@ -6969,10 +11454,19 @@ const databaseScenes: Scene[] = [
       await page.keyboard.type("Checked the cable");
       await page.keyboard.press("Enter");
       await page.keyboard.press("Enter");
-      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(page, "Insert picture").click()]);
-      await chooser.setFiles({ name: "printer-display.png", mimeType: "image/png", buffer: diagramPng(480, 300) });
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        button(page, "Insert picture").click(),
+      ]);
+      await chooser.setFiles({
+        name: "printer-display.png",
+        mimeType: "image/png",
+        buffer: diagramPng(480, 300),
+      });
       await page.locator(".form-rich-image").waitFor();
-      await page.locator(".form-rich-image").evaluate((img: HTMLImageElement) => img.decode().catch(() => {}));
+      await page
+        .locator(".form-rich-image")
+        .evaluate((img: HTMLImageElement) => img.decode().catch(() => {}));
     },
   },
 ];
@@ -6988,7 +11482,10 @@ const whiteboardScenes: Scene[] = [
       await ctx.open(`#page=${ctx.ids.whiteboardId}`);
       await loaded(page);
       await boardInsert(page);
-      await page.locator(".wb-plus, .wb-sheet").getByRole("button", { name: "Flowlet", exact: true }).waitFor();
+      await page
+        .locator(".wb-plus, .wb-sheet")
+        .getByRole("button", { name: "Flowlet", exact: true })
+        .waitFor();
     },
   },
   {
@@ -7036,7 +11533,10 @@ const whiteboardScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "View and actions").click();
       await waitDialog(page, "View and actions");
-      await page.getByText("Export … (PNG, SVG, PDF)", { exact: true }).first().click();
+      await page
+        .getByText("Export … (PNG, SVG, PDF)", { exact: true })
+        .first()
+        .click();
       await waitDialog(page, "Export");
     },
   },
@@ -7064,28 +11564,47 @@ const whiteboardScenes: Scene[] = [
   },
   ...(
     [
-      ["media", "Search images and icons", "Images and symbols", "components/whiteboard/media-search.tsx"],
+      [
+        "media",
+        "Search images and icons",
+        "Images and symbols",
+        "components/whiteboard/media-search.tsx",
+      ],
       ["embed", "Embed", "Embed", "components/whiteboard/embed-dialog.tsx"],
-      ["mermaid", "Import Mermaid/PlantUML …", "Import Mermaid/PlantUML", "components/whiteboard/diagram-panels.tsx"],
-      ["racks", "Racks", "Racks and devices", "components/whiteboard/rack-panels.tsx"],
-      ["relations", "Relations as diagram …", "Relations as diagram", "components/whiteboard/relation-graph.tsx"],
+      [
+        "mermaid",
+        "Import Mermaid/PlantUML …",
+        "Import Mermaid/PlantUML",
+        "components/whiteboard/diagram-panels.tsx",
+      ],
+      [
+        "racks",
+        "Racks",
+        "Racks and devices",
+        "components/whiteboard/rack-panels.tsx",
+      ],
+      [
+        "relations",
+        "Relations as diagram …",
+        "Relations as diagram",
+        "components/whiteboard/relation-graph.tsx",
+      ],
       ["emoji", "Emoji", "Emoji", ""],
       ["stamp", "Stamp", "Stamps", ""],
     ] as const
-  ).map(
-    ([id, name, title, cover]): Scene => ({
-      id: `whiteboard-${id}`,
-      group: "Whiteboard",
-      title,
-      path: (c) => `#page=${c.ids.whiteboardId}`,
-      ...(cover ? { covers: [cover] } : {}),
-      steps: async (page) => {
-        await boardInsert(page, name);
-        // Stamps and emoji open a panel at the rail, the others a dialog.
-        if (id !== "stamp" && id !== "emoji") await page.getByRole("dialog").last().waitFor();
-      },
-    }),
-  ),
+  ).map(([id, name, title, cover]): Scene => ({
+    id: `whiteboard-${id}`,
+    group: "Whiteboard",
+    title,
+    path: (c) => `#page=${c.ids.whiteboardId}`,
+    ...(cover ? { covers: [cover] } : {}),
+    steps: async (page) => {
+      await boardInsert(page, name);
+      // Stamps and emoji open a panel at the rail, the others a dialog.
+      if (id !== "stamp" && id !== "emoji")
+        await page.getByRole("dialog").last().waitFor();
+    },
+  })),
   // Tables (#455): the colour popover of a table, and a video from a cell.
   {
     id: "whiteboard-table-colours",
@@ -7166,7 +11685,10 @@ const whiteboardScenes: Scene[] = [
     covers: ["components/whiteboard/board-color-picker.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
-      await page.locator(".wb-pen-menu").getByRole("button", { name: "Custom color", exact: true }).click();
+      await page
+        .locator(".wb-pen-menu")
+        .getByRole("button", { name: "Custom color", exact: true })
+        .click();
       await page.locator(".wb-own-color-panel .color-picker").waitFor();
     },
   },
@@ -7180,7 +11702,10 @@ const journalScenes: Scene[] = [
     path: (c) => `#page=${c.ids.journalId}`,
     realTime: true,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Today/ }).first().click();
+      await page
+        .getByRole("button", { name: /^Today/ })
+        .first()
+        .click();
       await editor(page).waitFor();
     },
   },
@@ -7192,7 +11717,10 @@ const journalScenes: Scene[] = [
     covers: ["components/journal-nav.tsx"],
     realTime: true,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Today/ }).first().click();
+      await page
+        .getByRole("button", { name: /^Today/ })
+        .first()
+        .click();
       await editor(page).waitFor();
       await page.getByRole("button", { name: /^Choose a day/ }).click();
       await waitDialog(page, "Choose a day in the journal");
@@ -7243,7 +11771,11 @@ const journalScenes: Scene[] = [
     id: "journal-lock-passkey",
     group: "Journal",
     title: "Journal locked with a PIN (passkey)",
-    covers: ["components/journal-parts.tsx", "components/passkey-unlock.ts", "components/lock-screen.tsx"],
+    covers: [
+      "components/journal-parts.tsx",
+      "components/passkey-unlock.ts",
+      "components/lock-screen.tsx",
+    ],
     steps: async (page, ctx) => {
       await lockedJournal(page, ctx, (locked) => {
         locked.passkey = true;
@@ -7259,11 +11791,18 @@ const journalScenes: Scene[] = [
     id: "protected-lock",
     group: "Pages",
     title: "Protected page locked (password and passkey)",
-    covers: ["components/protected-lock.tsx", "app/protected-pages.css", "components/lock-screen.tsx"],
+    covers: [
+      "components/protected-lock.tsx",
+      "app/protected-pages.css",
+      "components/lock-screen.tsx",
+    ],
     steps: async (page, ctx) => {
       const pageId = await ctx.fixture({ title: "Salaries 2027" });
-      const boot = (await (await ctx.api.get("/api/bootstrap")).json()) as { spaces?: { id: string; name: string }[] };
-      const spaceName = boot.spaces?.find((s) => s.id === ctx.ids.spaceId)?.name ?? "Team";
+      const boot = (await (await ctx.api.get("/api/bootstrap")).json()) as {
+        spaces?: { id: string; name: string }[];
+      };
+      const spaceName =
+        boot.spaces?.find((s) => s.id === ctx.ids.spaceId)?.name ?? "Team";
       await page.route(
         (url) => url.pathname === `/api/pages/${pageId}`,
         async (route) => {
@@ -7271,7 +11810,14 @@ const journalScenes: Scene[] = [
           const data = await response.json();
           data.locked = {
             journalId: "",
-            protected: { spaceId: ctx.ids.spaceId, spaceName, password: true, passkey: true, canReset: true, canManage: true },
+            protected: {
+              spaceId: ctx.ids.spaceId,
+              spaceName,
+              password: true,
+              passkey: true,
+              canReset: true,
+              canManage: true,
+            },
           };
           data.html = "";
           data.state = null;
@@ -7288,9 +11834,17 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-unlock",
     group: "Journal",
     title: "Journal locked with a PIN (Face ID in the app)",
-    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/lock-screen.tsx"],
+    covers: [
+      "components/journal-parts.tsx",
+      "components/app-unlock.tsx",
+      "components/lock-screen.tsx",
+    ],
     steps: async (page, ctx) => {
-      await lockedJournalWithApp(page, ctx, { allowed: true, key: true, ready: true });
+      await lockedJournalWithApp(page, ctx, {
+        allowed: true,
+        key: true,
+        ready: true,
+      });
       await button(page, "Unlock with Face ID").waitFor();
     },
   },
@@ -7299,10 +11853,20 @@ const journalScenes: Scene[] = [
     id: "journal-lock-app-offer",
     group: "Journal",
     title: "Journal locked with a PIN (offer Face ID in the app)",
-    covers: ["components/journal-parts.tsx", "components/app-unlock.tsx", "components/lock-screen.tsx"],
+    covers: [
+      "components/journal-parts.tsx",
+      "components/app-unlock.tsx",
+      "components/lock-screen.tsx",
+    ],
     steps: async (page, ctx) => {
-      await lockedJournalWithApp(page, ctx, { allowed: true, key: false, ready: false });
-      await page.getByLabel("Unlock with Face ID in this app from now on").waitFor();
+      await lockedJournalWithApp(page, ctx, {
+        allowed: true,
+        key: false,
+        ready: false,
+      });
+      await page
+        .getByLabel("Unlock with Face ID in this app from now on")
+        .waitFor();
     },
   },
   {
@@ -7316,7 +11880,9 @@ const journalScenes: Scene[] = [
       await waitDialog(page, "Set up journal");
       const settings = dialog(page, "Set up journal").first();
       await settings.getByRole("tab", { name: "Days" }).click();
-      await settings.getByRole("group", { name: "Day title" }).scrollIntoViewIfNeeded();
+      await settings
+        .getByRole("group", { name: "Day title" })
+        .scrollIntoViewIfNeeded();
     },
   },
   {
@@ -7335,7 +11901,10 @@ const journalScenes: Scene[] = [
     title: "Journal as a calendar",
     path: (c) => `#page=${c.ids.journalId}`,
     steps: async (page) => {
-      await page.getByRole("group", { name: "Display" }).getByRole("button", { name: "Calendar" }).click();
+      await page
+        .getByRole("group", { name: "Display" })
+        .getByRole("button", { name: "Calendar" })
+        .click();
     },
   },
 ];
@@ -7350,7 +11919,10 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill("Pro");
-      await dialog(page, "Quick search").getByText("Project brief").first().waitFor();
+      await dialog(page, "Quick search")
+        .getByText("Project brief")
+        .first()
+        .waitFor();
     },
   },
   {
@@ -7401,12 +11973,22 @@ const dialogScenes: Scene[] = [
     id: "command-palette-hidden-feature",
     group: "Dialogs",
     title: "Quick search: switch on a hidden feature",
-    covers: ["components/command-palette.tsx", "components/palette-features.ts"],
+    covers: [
+      "components/command-palette.tsx",
+      "components/palette-features.ts",
+    ],
     steps: async (page, ctx) => {
-      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await withBootstrap(
+        page,
+        ctx,
+        await ctx.fixture({ title: "Ideas" }),
+        calmStart,
+      );
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill("flashcards");
-      await dialog(page, "Quick search").getByText("Switch on “Flashcards”").waitFor();
+      await dialog(page, "Quick search")
+        .getByText("Switch on “Flashcards”")
+        .waitFor();
     },
   },
   {
@@ -7416,12 +11998,19 @@ const dialogScenes: Scene[] = [
     title: "New page: a new account, with “More features …”",
     covers: ["components/new-page-dialog.tsx"],
     steps: async (page, ctx) => {
-      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await withBootstrap(
+        page,
+        ctx,
+        await ctx.fixture({ title: "Ideas" }),
+        calmStart,
+      );
       await page.evaluate(() => {
         location.hash = "new";
       });
       await waitDialog(page, "New page");
-      await dialog(page, "New page").getByRole("link", { name: "More features …" }).waitFor();
+      await dialog(page, "New page")
+        .getByRole("link", { name: "More features …" })
+        .waitFor();
     },
   },
   {
@@ -7432,9 +12021,17 @@ const dialogScenes: Scene[] = [
     title: "Sidebar – getting started, open",
     covers: ["components/getting-started.tsx", "components/workspace-app.tsx"],
     steps: async (page, ctx) => {
-      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist());
+      await withBootstrap(
+        page,
+        ctx,
+        await ctx.fixture({ title: "Ideas" }),
+        checklist(),
+      );
       if (ctx.phone) await openDrawer(page);
-      await page.locator(".getting-started").getByRole("button", { name: "Write a first page" }).waitFor();
+      await page
+        .locator(".getting-started")
+        .getByRole("button", { name: "Write a first page" })
+        .waitFor();
     },
   },
   {
@@ -7442,11 +12039,21 @@ const dialogScenes: Scene[] = [
     id: "getting-started-folded",
     group: "Pages",
     title: "Sidebar – getting started, folded after the first step",
-    covers: ["components/getting-started.tsx", "components/active-page-scroll.ts"],
+    covers: [
+      "components/getting-started.tsx",
+      "components/active-page-scroll.ts",
+    ],
     steps: async (page, ctx) => {
-      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist("page"));
+      await withBootstrap(
+        page,
+        ctx,
+        await ctx.fixture({ title: "Ideas" }),
+        checklist("page"),
+      );
       if (ctx.phone) await openDrawer(page);
-      await page.locator(".getting-started-toggle[aria-expanded=false]").waitFor();
+      await page
+        .locator(".getting-started-toggle[aria-expanded=false]")
+        .waitFor();
     },
   },
   {
@@ -7468,7 +12075,9 @@ const dialogScenes: Scene[] = [
     path: "#new",
     steps: async (page) => {
       await waitDialog(page, "New page");
-      await dialog(page, "New page").getByRole("radio", { name: /^Database/ }).click();
+      await dialog(page, "New page")
+        .getByRole("radio", { name: /^Database/ })
+        .click();
       await page.locator(".np-kind").waitFor();
     },
   },
@@ -7489,14 +12098,36 @@ const dialogScenes: Scene[] = [
         ["Website", "url"],
       ];
       for (const [name, type, options] of properties)
-        await ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, name, type, ...(options ? { options } : {}) }).catch(() => undefined);
-      const source = await ctx.fixture({ title: "Kickoff {{Client}}", html: "<h1>Kickoff with {{Client}}</h1><p>Deal size {{Deal size}}, stage {{Stage}}.</p>" });
+        await ctx
+          .command({
+            action: "property.save",
+            workspaceId: ctx.ids.workspaceId,
+            name,
+            type,
+            ...(options ? { options } : {}),
+          })
+          .catch(() => undefined);
+      const source = await ctx.fixture({
+        title: "Kickoff {{Client}}",
+        html: "<h1>Kickoff with {{Client}}</h1><p>Deal size {{Deal size}}, stage {{Stage}}.</p>",
+      });
       await ctx.command({
         action: "page.properties",
         pageId: source,
-        values: { Client: "ACME", "Deal size": 1500, Stage: "Lead", "Kickoff date": "2026-05-04", Signed: true, Website: "https://acme.example" },
+        values: {
+          Client: "ACME",
+          "Deal size": 1500,
+          Stage: "Lead",
+          "Kickoff date": "2026-05-04",
+          Signed: true,
+          Website: "https://acme.example",
+        },
       });
-      const template = await ctx.command({ action: "template.save", pageId: source, name: `Customer kickoff ${ctx.variant.id}` });
+      const template = await ctx.command({
+        action: "template.save",
+        pageId: source,
+        name: `Customer kickoff ${ctx.variant.id}`,
+      });
       await ctx.open(`/?useTemplate=${template.id}#home`);
       await waitDialog(page, "New page");
       await page.locator(".np-props .np-prop").first().waitFor();
@@ -7512,17 +12143,32 @@ const dialogScenes: Scene[] = [
     covers: ["components/sheet-records-import.tsx"],
     steps: async (page) => {
       await waitDialog(page, "New page");
-      await dialog(page, "New page").getByRole("radio", { name: /^Database/ }).click();
-      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(dialog(page, "New page"), "Upload file …").click()]);
+      await dialog(page, "New page")
+        .getByRole("radio", { name: /^Database/ })
+        .click();
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        button(dialog(page, "New page"), "Upload file …").click(),
+      ]);
       await chooser.setFiles({
         name: "Budget 2026.xlsx",
-        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         buffer: await excelWorkbook({
-          Expenses: [["Item", "Amount"], ["Rent", "950"], ["Power", "52.5"]],
-          Income: [["Item", "Amount"], ["Salary", "3200"]],
+          Expenses: [
+            ["Item", "Amount"],
+            ["Rent", "950"],
+            ["Power", "52.5"],
+          ],
+          Income: [
+            ["Item", "Amount"],
+            ["Salary", "3200"],
+          ],
         }),
       });
-      await dialog(page, "“Budget 2026.xlsx” as a database").getByRole("group", { name: "Which sheet?" }).waitFor({ timeout: 15_000 });
+      await dialog(page, "“Budget 2026.xlsx” as a database")
+        .getByRole("group", { name: "Which sheet?" })
+        .waitFor({ timeout: 15_000 });
     },
   },
   {
@@ -7539,18 +12185,33 @@ const dialogScenes: Scene[] = [
           pageId: ctx.ids.documentId,
           file: {
             name: "Budget 2026.xlsx",
-            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            mimeType:
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             buffer: await excelWorkbook({
-              Expenses: [["Item", "Amount"], ["Rent", "950"], ["Power", "52.5"]],
-              Income: [["Item", "Amount"], ["Salary", "3200"]],
+              Expenses: [
+                ["Item", "Amount"],
+                ["Rent", "950"],
+                ["Power", "52.5"],
+              ],
+              Income: [
+                ["Item", "Amount"],
+                ["Salary", "3200"],
+              ],
             }),
           },
         },
       });
       if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
       const { url } = await upload.json();
-      await editorWith(page, ctx, `<p>Budget</p><div data-sheet-file="true" data-title="Budget 2026.xlsx"><a href="${url}">Budget 2026.xlsx</a></div><p>End</p>`);
-      const handle = page.getByRole("button", { name: "Block actions: Media · Budget 2026.xlsx", exact: true });
+      await editorWith(
+        page,
+        ctx,
+        `<p>Budget</p><div data-sheet-file="true" data-title="Budget 2026.xlsx"><a href="${url}">Budget 2026.xlsx</a></div><p>End</p>`,
+      );
+      const handle = page.getByRole("button", {
+        name: "Block actions: Media · Budget 2026.xlsx",
+        exact: true,
+      });
       if (ctx.phone) {
         // Phones show the handle of the block with the caret: up onto the card.
         await editor(page).getByText("End", { exact: true }).click();
@@ -7558,8 +12219,12 @@ const dialogScenes: Scene[] = [
         await page.keyboard.press("ArrowUp");
       } else await editor(page).locator(".sheet-block").hover();
       await handle.click();
-      await page.getByRole("menuitem", { name: "Convert to table", exact: true }).click();
-      await dialog(page, "Convert “Budget 2026.xlsx” to table").getByRole("group", { name: "Which sheet?" }).waitFor({ timeout: 15_000 });
+      await page
+        .getByRole("menuitem", { name: "Convert to table", exact: true })
+        .click();
+      await dialog(page, "Convert “Budget 2026.xlsx” to table")
+        .getByRole("group", { name: "Which sheet?" })
+        .waitFor({ timeout: 15_000 });
     },
   },
   {
@@ -7570,7 +12235,9 @@ const dialogScenes: Scene[] = [
     covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
-      await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Create workspace" })
+        .click();
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -7583,7 +12250,9 @@ const dialogScenes: Scene[] = [
     covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
-      await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Create workspace" })
+        .click();
       const wizard = page.getByRole("dialog").last();
       await wizard.getByLabel("Name").fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
@@ -7598,7 +12267,9 @@ const dialogScenes: Scene[] = [
     covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
-      await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Create workspace" })
+        .click();
       const wizard = page.getByRole("dialog").last();
       await wizard.getByLabel("Name").fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
@@ -7614,7 +12285,11 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Import",
     path: "#settings/data",
-    covers: ["components/import-wizard.tsx", "components/step-dialog.tsx", "app/mobile-ux.css"],
+    covers: [
+      "components/import-wizard.tsx",
+      "components/step-dialog.tsx",
+      "app/mobile-ux.css",
+    ],
     steps: async (page) => {
       await page.getByRole("button", { name: "Import …" }).click();
       await page.getByRole("dialog", { name: "Import" }).waitFor();
@@ -7631,8 +12306,17 @@ const dialogScenes: Scene[] = [
       const wizard = page.getByRole("dialog", { name: "Import" });
       await wizard
         .getByLabel("File to import")
-        .setInputFiles({ name: "Customers.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Revenue,Since\nACME,10,2024-01-02\nGlobex,20,2023-05-06\nInitech,7,2022-11-30\n") });
-      await wizard.getByRole("region", { name: "Preview of the import" }).getByText("3 records, 3 columns", { exact: false }).waitFor();
+        .setInputFiles({
+          name: "Customers.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from(
+            "Name,Revenue,Since\nACME,10,2024-01-02\nGlobex,20,2023-05-06\nInitech,7,2022-11-30\n",
+          ),
+        });
+      await wizard
+        .getByRole("region", { name: "Preview of the import" })
+        .getByText("3 records, 3 columns", { exact: false })
+        .waitFor();
     },
   },
   {
@@ -7644,7 +12328,10 @@ const dialogScenes: Scene[] = [
     // The menu (#1374) and, below, the sidebar's "Install the app" card.
     covers: ["components/workspace-app.tsx", "components/install-hint.tsx"],
     steps: async (page) => {
-      await page.getByRole("button", { name: /My workspace/ }).first().click();
+      await page
+        .getByRole("button", { name: /My workspace/ })
+        .first()
+        .click();
       await menu(page).waitFor();
     },
   },
@@ -7669,18 +12356,34 @@ const dialogScenes: Scene[] = [
     covers: ["components/page-people.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Travel plan" });
-      const shares = { manage: true, people: [], pending: [{ email: "lena@example.com", role: "viewer", inviteToken: "example" }] };
+      const shares = {
+        manage: true,
+        people: [],
+        pending: [
+          { email: "lena@example.com", role: "viewer", inviteToken: "example" },
+        ],
+      };
       await page.route("**/api/command", async (route) => {
-        const body = route.request().postDataJSON() as { action?: string } | null;
+        const body = route.request().postDataJSON() as {
+          action?: string;
+        } | null;
         if (body?.action !== "page.share") return route.fallback();
-        await route.fulfill({ json: { ...shares, status: "invited", mailed: false } });
+        await route.fulfill({
+          json: { ...shares, status: "invited", mailed: false },
+        });
       });
       await ctx.open(`#page=${id}`);
       await openShare(page, ctx);
       const share = dialog(page, "Share page");
-      await share.getByLabel("The person's e-mail address").fill("lena@example.com");
+      await share
+        .getByLabel("The person's e-mail address")
+        .fill("lena@example.com");
       await button(share, "Add").click();
-      await share.getByRole("button", { name: "Copy the invitation link for lena@example.com" }).waitFor();
+      await share
+        .getByRole("button", {
+          name: "Copy the invitation link for lena@example.com",
+        })
+        .waitFor();
     },
   },
   // The Web tab of a page published with its sub-pages: the side bar
@@ -7692,13 +12395,27 @@ const dialogScenes: Scene[] = [
     covers: ["components/share-dialog.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Team handbook" });
-      await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: id, title: "Onboarding" });
-      await ctx.command({ action: "page.publish", pageId: id, enabled: true, includeChildren: true, autoChildren: true });
+      await ctx.command({
+        action: "page.create",
+        workspaceId: ctx.ids.workspaceId,
+        spaceId: ctx.ids.spaceId,
+        parentId: id,
+        title: "Onboarding",
+      });
+      await ctx.command({
+        action: "page.publish",
+        pageId: id,
+        enabled: true,
+        includeChildren: true,
+        autoChildren: true,
+      });
       await ctx.open(`#page=${id}`);
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
       await page.getByRole("tab", { name: /Web/ }).click();
-      await page.getByRole("switch", { name: "Side bar with all published pages" }).waitFor();
+      await page
+        .getByRole("switch", { name: "Side bar with all published pages" })
+        .waitFor();
     },
   },
   // Switching "Publish on the web" off asks first (#1413): every link
@@ -7707,7 +12424,10 @@ const dialogScenes: Scene[] = [
     id: "share-web-unpublish",
     group: "Dialogs",
     title: "Share page: stop publishing asks first",
-    covers: ["components/share-dialog.tsx", "components/space-publish-dialog.tsx"],
+    covers: [
+      "components/share-dialog.tsx",
+      "components/space-publish-dialog.tsx",
+    ],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Client delivery" });
       await ctx.command({ action: "page.publish", pageId: id, enabled: true });
@@ -7726,15 +12446,33 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Publish a space on the web",
     devices: ["desktop"],
-    covers: ["components/space-publish-dialog.tsx", "components/workspace-app.tsx"],
+    covers: [
+      "components/space-publish-dialog.tsx",
+      "components/workspace-app.tsx",
+    ],
     steps: async (page, ctx) => {
       const name = `Company wiki ${ctx.variant.id}`;
-      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name, private: true })).id as string;
-      for (const title of ["Welcome", "Handbook", "Policies"]) await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, title });
+      const spaceId = (
+        await ctx.command({
+          action: "space.create",
+          workspaceId: ctx.ids.workspaceId,
+          name,
+          private: true,
+        })
+      ).id as string;
+      for (const title of ["Welcome", "Handbook", "Policies"])
+        await ctx.command({
+          action: "page.create",
+          workspaceId: ctx.ids.workspaceId,
+          spaceId,
+          title,
+        });
       await ctx.command({ action: "space.publish", spaceId, enabled: true });
       await ctx.open("#home");
       await page.getByRole("button", { name: `Manage space ${name}` }).click();
-      await page.getByRole("menuitem", { name: "Publish on the web …" }).click();
+      await page
+        .getByRole("menuitem", { name: "Publish on the web …" })
+        .click();
       await waitDialog(page, "Publish space on the web");
       await page.getByRole("textbox", { name: "Public link" }).waitFor();
     },
@@ -7808,7 +12546,10 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Keyboard shortcuts",
     path: "#home",
-    covers: ["components/keyboard-shortcuts.tsx", "components/shortcut-labels.ts"],
+    covers: [
+      "components/keyboard-shortcuts.tsx",
+      "components/shortcut-labels.ts",
+    ],
     steps: async (page, ctx) => {
       await sidebarTool(page, ctx, "Keyboard shortcuts");
       await waitDialog(page, "Keyboard shortcuts");
@@ -7842,7 +12583,11 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Introduction (onboarding)",
     path: "#settings/appearance/introduction",
-    covers: ["components/onboarding.tsx", "components/theme-swatch.tsx", "app/onboarding-migrate.css"],
+    covers: [
+      "components/onboarding.tsx",
+      "components/theme-swatch.tsx",
+      "app/onboarding-migrate.css",
+    ],
     steps: async (page) => {
       await button(page, "Start introduction").click();
       await waitDialog(page, "Welcome to Flowplan");
@@ -7877,7 +12622,9 @@ const dialogScenes: Scene[] = [
       const intro = dialog(page, "Welcome to Flowplan");
       await intro.waitFor();
       await button(intro, "Continue").click();
-      await intro.getByRole("heading", { name: "Where are you coming from?" }).waitFor();
+      await intro
+        .getByRole("heading", { name: "Where are you coming from?" })
+        .waitFor();
       await button(intro, "Continue").click();
       await intro.getByRole("radio", { name: "Projects & tickets" }).check();
     },
@@ -7891,15 +12638,26 @@ const dialogScenes: Scene[] = [
     title: "Introduction: set up the instance (first administrator)",
     covers: ["components/onboarding-admin.tsx", "components/onboarding.tsx"],
     steps: async (page, ctx) => {
-      await page.route((url) => url.pathname === "/", async (route) => {
-        const response = await route.fetch();
-        await route.fulfill({ response, body: (await response.text()).replace(/(\\?"onboarding\\?":)false/g, "$1true") });
-      });
+      await page.route(
+        (url) => url.pathname === "/",
+        async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            body: (await response.text()).replace(
+              /(\\?"onboarding\\?":)false/g,
+              "$1true",
+            ),
+          });
+        },
+      );
       await ctx.open("/");
       const intro = dialog(page, "Welcome to Flowplan");
       await intro.waitFor();
       await button(intro, "Continue").click();
-      await intro.getByRole("radiogroup", { name: "Who may create an account?" }).waitFor();
+      await intro
+        .getByRole("radiogroup", { name: "Who may create an account?" })
+        .waitFor();
     },
   },
   {
@@ -7942,7 +12700,10 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Terms for switchers",
     path: "#settings/about",
-    covers: ["components/migration-terms.tsx", "components/settings/user/about.tsx"],
+    covers: [
+      "components/migration-terms.tsx",
+      "components/settings/user/about.tsx",
+    ],
     steps: async (page) => {
       await button(page, "Show terms").click();
       const terms = dialog(page, "Terms for switchers");
@@ -7971,14 +12732,20 @@ const dialogScenes: Scene[] = [
     covers: ["components/space-git-export.tsx"],
     steps: async (page, ctx) => {
       const name = `Runbooks ${ctx.variant.id}`;
-      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name });
+      await ctx.command({
+        action: "space.create",
+        workspaceId: ctx.ids.workspaceId,
+        name,
+      });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
       await openSpaceMenu(page, name);
       await page.getByRole("menuitem", { name: "Edit space …" }).click();
       await waitDialog(page, "Manage space");
       await page.getByText("Git export", { exact: true }).click();
-      await page.getByRole("checkbox", { name: /Include sub-spaces/ }).scrollIntoViewIfNeeded();
+      await page
+        .getByRole("checkbox", { name: /Include sub-spaces/ })
+        .scrollIntoViewIfNeeded();
     },
   },
   {
@@ -7993,7 +12760,11 @@ const dialogScenes: Scene[] = [
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Content upkeep …" }).click();
       await waitDialog(page, "Content upkeep");
-      await page.getByRole("dialog").last().getByRole("tab", { name: "No owner" }).click();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByRole("tab", { name: "No owner" })
+        .click();
     },
   },
   {
@@ -8024,7 +12795,10 @@ const dialogScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Throwaway");
       await pageAction(page, "Move to trash");
-      await page.getByRole("status").filter({ hasText: "moved to the trash" }).waitFor();
+      await page
+        .getByRole("status")
+        .filter({ hasText: "moved to the trash" })
+        .waitFor();
     },
   },
   {
@@ -8034,7 +12808,11 @@ const dialogScenes: Scene[] = [
     path: "#home",
     steps: async (page) => {
       await button(page, "Customize").click();
-      await page.locator(".home-editor, [class*=home-edit]").getByRole("button").first().click();
+      await page
+        .locator(".home-editor, [class*=home-edit]")
+        .getByRole("button")
+        .first()
+        .click();
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -8047,12 +12825,25 @@ const dialogScenes: Scene[] = [
     steps: async (page, ctx) => {
       // With a sub-space: the dialog says that it comes along (#1708).
       const name = `Handbook export ${ctx.variant.id}`;
-      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id as string;
-      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "Safety", parentId: spaceId });
+      const spaceId = (
+        await ctx.command({
+          action: "space.create",
+          workspaceId: ctx.ids.workspaceId,
+          name,
+        })
+      ).id as string;
+      await ctx.command({
+        action: "space.create",
+        workspaceId: ctx.ids.workspaceId,
+        name: "Safety",
+        parentId: spaceId,
+      });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
       await openSpaceMenu(page, name);
-      await page.getByRole("menuitem", { name: "Export as Markdown …" }).click();
+      await page
+        .getByRole("menuitem", { name: "Export as Markdown …" })
+        .click();
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -8085,9 +12876,16 @@ const dialogScenes: Scene[] = [
       await editor.getByLabel("Name", { exact: true }).fill("Projects");
       const quick = editor.getByRole("group", { name: "Add a condition" });
       await quick.getByRole("button", { name: "Type", exact: true }).click();
-      await editor.getByRole("group", { name: "Type", exact: true }).getByRole("button", { name: "Document", exact: true }).click();
-      await quick.getByRole("button", { name: "Last changed", exact: true }).click();
-      await editor.getByRole("group", { name: "Last changed", exact: true }).waitFor();
+      await editor
+        .getByRole("group", { name: "Type", exact: true })
+        .getByRole("button", { name: "Document", exact: true })
+        .click();
+      await quick
+        .getByRole("button", { name: "Last changed", exact: true })
+        .click();
+      await editor
+        .getByRole("group", { name: "Last changed", exact: true })
+        .waitFor();
     },
   },
   {
@@ -8100,16 +12898,22 @@ const dialogScenes: Scene[] = [
     title: "Feature assistant for the instance",
     path: "#settings/instance/general/features",
     steps: async (page) => {
-      await page.locator("#modules-off").getByRole("button", { name: "Open assistant" }).click();
+      await page
+        .locator("#modules-off")
+        .getByRole("button", { name: "Open assistant" })
+        .click();
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
-      for (let i = 0; i < 10; i++) await button(assistant, "Next question").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
+      for (let i = 0; i < 10; i++)
+        await button(assistant, "Next question").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
       await assistant.getByText("Anyone", { exact: true }).click();
       await button(assistant, "Next question").click();
       await assistant.getByText("More than 100", { exact: true }).click();
       await button(assistant, "Show proposal").click();
-      await assistant.getByRole("group", { name: "Protective settings" }).waitFor();
+      await assistant
+        .getByRole("group", { name: "Protective settings" })
+        .waitFor();
     },
   },
   {
@@ -8122,7 +12926,10 @@ const dialogScenes: Scene[] = [
     // The cards themselves, with the mail client's block "Email".
     covers: ["components/feature-cards.tsx"],
     steps: async (page) => {
-      await page.locator("#modules").getByRole("switch", { name: "More views", exact: true }).click();
+      await page
+        .locator("#modules")
+        .getByRole("switch", { name: "More views", exact: true })
+        .click();
       await page.getByRole("alertdialog").last().waitFor();
     },
   },
@@ -8152,7 +12959,8 @@ const dialogScenes: Scene[] = [
       await button(page, "Open assistant").click();
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
-      const answer = async (text: string) => assistant.getByText(text, { exact: true }).click();
+      const answer = async (text: string) =>
+        assistant.getByText(text, { exact: true }).click();
       const next = async () => button(assistant, "Next question").click();
       await answer("Learning");
       await next();
@@ -8191,7 +12999,10 @@ const dialogScenes: Scene[] = [
     path: "#settings/members",
     covers: ["components/settings/user/members.tsx"],
     steps: async (page) => {
-      await page.getByRole("button", { name: /Invite member|Invite/ }).first().click();
+      await page
+        .getByRole("button", { name: /Invite member|Invite/ })
+        .first()
+        .click();
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -8202,7 +13013,10 @@ const dialogScenes: Scene[] = [
     path: "#settings/account/encryption",
     covers: ["components/e2ee.tsx"],
     steps: async (page) => {
-      await page.getByRole("button", { name: /Set up encryption/ }).first().click();
+      await page
+        .getByRole("button", { name: /Set up encryption/ })
+        .first()
+        .click();
       await waitDialog(page, "Set up encryption");
     },
   },
@@ -8213,10 +13027,17 @@ const dialogScenes: Scene[] = [
     path: "#settings/workspace",
     covers: ["components/workspace-icon.tsx"],
     steps: async (page) => {
-      await page.getByRole("button", { name: /Emoji or icon/ }).first().click();
+      await page
+        .getByRole("button", { name: /Emoji or icon/ })
+        .first()
+        .click();
       await page.getByRole("dialog").last().waitFor();
       // The emoji picker loads on demand ("Loading emojis …").
-      await page.getByRole("dialog").last().getByLabel(/Search emoji/).waitFor();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByLabel(/Search emoji/)
+        .waitFor();
     },
   },
   {
@@ -8225,10 +13046,17 @@ const dialogScenes: Scene[] = [
     title: "Confirm: empty the trash",
     covers: ["components/trash-view.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "page.delete", pageId: await ctx.fixture({ title: "Old draft" }) });
+      await ctx.command({
+        action: "page.delete",
+        pageId: await ctx.fixture({ title: "Old draft" }),
+      });
       await ctx.open("#trash");
       await button(page, "Empty trash").click();
-      await page.getByRole("dialog").or(page.getByRole("alertdialog")).last().waitFor();
+      await page
+        .getByRole("dialog")
+        .or(page.getByRole("alertdialog"))
+        .last()
+        .waitFor();
     },
   },
   {
@@ -8239,10 +13067,18 @@ const dialogScenes: Scene[] = [
     devices: ["desktop"],
     covers: ["components/record-transfer.tsx"],
     steps: async (page) => {
-      await page.getByRole("checkbox", { name: "Select Simplify onboarding" }).check();
-      await page.getByRole("checkbox", { name: "Select Mobile navigation" }).check();
+      await page
+        .getByRole("checkbox", { name: "Select Simplify onboarding" })
+        .check();
+      await page
+        .getByRole("checkbox", { name: "Select Mobile navigation" })
+        .check();
       await page.getByRole("button", { name: /Move/ }).first().click();
-      await page.getByRole("dialog").or(page.getByRole("menu")).last().waitFor();
+      await page
+        .getByRole("dialog")
+        .or(page.getByRole("menu"))
+        .last()
+        .waitFor();
     },
   },
   {
@@ -8253,7 +13089,9 @@ const dialogScenes: Scene[] = [
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
       await button(page, "Manage space Teamspace").click();
-      await page.getByRole("menu", { name: "Manage space Teamspace" }).waitFor();
+      await page
+        .getByRole("menu", { name: "Manage space Teamspace" })
+        .waitFor();
     },
   },
   // "Show all pages" in a space's menu opens the document list (#1374): it
@@ -8268,7 +13106,9 @@ const dialogScenes: Scene[] = [
       if (ctx.phone) await openDrawer(page);
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Show all pages" }).click();
-      await page.getByRole("complementary", { name: "Document list" }).waitFor();
+      await page
+        .getByRole("complementary", { name: "Document list" })
+        .waitFor();
     },
   },
   // The "?" (#846) with the instance's pages at its end (#1704).
@@ -8280,7 +13120,10 @@ const dialogScenes: Scene[] = [
     devices: ["desktop"],
     covers: ["components/help-menu.tsx"],
     steps: async (page) => {
-      await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name: "Help & feedback", exact: true }).click();
+      await page
+        .locator("aside.sidebar .sidebar-tools")
+        .getByRole("button", { name: "Help & feedback", exact: true })
+        .click();
       await page.getByRole("menu", { name: "Help" }).waitFor();
     },
   },
@@ -8294,9 +13137,15 @@ const dialogScenes: Scene[] = [
     covers: ["app/sidebar.css"],
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
-      const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
+      const toggle = page
+        .locator(".sidebar")
+        .getByRole("button", { name: "Filter pages" });
       if (await toggle.count()) await toggle.first().click();
-      await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("road");
+      await page
+        .locator(".sidebar")
+        .getByRole("searchbox", { name: "Filter pages" })
+        .first()
+        .fill("road");
     },
   },
   // A sub-space's menu in the sidebar (#909): right click on its row.
@@ -8309,9 +13158,16 @@ const dialogScenes: Scene[] = [
     covers: ["components/subspace-menu.tsx"],
     steps: async (page, ctx) => {
       const name = `Handbook ${ctx.variant.id}`;
-      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name, parentId: ctx.ids.spaceId });
+      await ctx.command({
+        action: "space.create",
+        workspaceId: ctx.ids.workspaceId,
+        name,
+        parentId: ctx.ids.spaceId,
+      });
       await ctx.open("#home");
-      await page.locator(`aside.sidebar [role="treeitem"][aria-label="${name}"]`).click({ button: "right" });
+      await page
+        .locator(`aside.sidebar [role="treeitem"][aria-label="${name}"]`)
+        .click({ button: "right" });
       await page.getByRole("menu", { name: `Actions for ${name}` }).waitFor();
     },
   },
@@ -8375,59 +13231,146 @@ const dialogScenes: Scene[] = [
   },
   // Flowlets in workflows (#1318): the event that starts it and the action
   // it runs, with the Flowlet of sdk/flowlet-cli/template.
-  ...(["Item completed", "Add a follow-up"] as const).map((label, i): Scene => ({
-    id: i ? "workflow-flowlet-action" : "workflow-flowlet-event",
-    group: "Dialogs",
-    title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
-    devices: ["desktop"],
-    covers: ["components/workflow/flowlet-config.tsx"],
-    steps: async (page, ctx) => {
-      const flowlet = await exampleFlowlet(ctx, "Checklist", "sdk/flowlet-cli/template");
-      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
-      const { tasks } = await flowletTasks(ctx);
-      const id = await ctx.fixture({ kind: "workflow", title: "Follow up on finished items" });
-      const node = (key: string, type: string, name: string, x: number, config: Record<string, unknown>) => ({ id: key, type, typeVersion: 1, label: name, note: "", position: { x, y: 0 }, disabled: false, config });
-      await ctx.command({
-        action: "workflow.draft",
-        pageId: id,
-        graph: {
-          nodes: [
-            node("n_event001", "trigger.flowlet.event", "Item completed", 0, { flowlet: flowlet.id, event: "completed", fields: [{ name: "title", label: "Title", type: "text" }] }),
-            node("n_action01", "action.flowlet.run", "Add a follow-up", 320, { flowlet: flowlet.id, action: "add", database: tasks.database, properties: { title: "title", done: "done" }, inputs: { title: "Follow up: {{n_event001.values.title}}" } }),
-          ],
-          edges: [{ id: "e_1", from: { node: "n_event001", port: "out" }, to: { node: "n_action01", port: "in" } }],
-        },
-      });
-      await ctx.open(`#page=${id}`);
-      await page.locator(".react-flow__node", { hasText: label }).click();
-      await page.locator(".wf-panel").getByLabel(i ? "Action *" : "Event *").waitFor();
-    },
-  })),
+  ...(["Item completed", "Add a follow-up"] as const).map(
+    (label, i): Scene => ({
+      id: i ? "workflow-flowlet-action" : "workflow-flowlet-event",
+      group: "Dialogs",
+      title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
+      devices: ["desktop"],
+      covers: ["components/workflow/flowlet-config.tsx"],
+      steps: async (page, ctx) => {
+        const flowlet = await exampleFlowlet(
+          ctx,
+          "Checklist",
+          "sdk/flowlet-cli/template",
+        );
+        await ctx.command({
+          action: "flowlet.approve",
+          pluginId: flowlet.id,
+          hash: flowlet.hash,
+          workspaceId: ctx.ids.workspaceId,
+        });
+        const { tasks } = await flowletTasks(ctx);
+        const id = await ctx.fixture({
+          kind: "workflow",
+          title: "Follow up on finished items",
+        });
+        const node = (
+          key: string,
+          type: string,
+          name: string,
+          x: number,
+          config: Record<string, unknown>,
+        ) => ({
+          id: key,
+          type,
+          typeVersion: 1,
+          label: name,
+          note: "",
+          position: { x, y: 0 },
+          disabled: false,
+          config,
+        });
+        await ctx.command({
+          action: "workflow.draft",
+          pageId: id,
+          graph: {
+            nodes: [
+              node("n_event001", "trigger.flowlet.event", "Item completed", 0, {
+                flowlet: flowlet.id,
+                event: "completed",
+                fields: [{ name: "title", label: "Title", type: "text" }],
+              }),
+              node("n_action01", "action.flowlet.run", "Add a follow-up", 320, {
+                flowlet: flowlet.id,
+                action: "add",
+                database: tasks.database,
+                properties: { title: "title", done: "done" },
+                inputs: { title: "Follow up: {{n_event001.values.title}}" },
+              }),
+            ],
+            edges: [
+              {
+                id: "e_1",
+                from: { node: "n_event001", port: "out" },
+                to: { node: "n_action01", port: "in" },
+              },
+            ],
+          },
+        });
+        await ctx.open(`#page=${id}`);
+        await page.locator(".react-flow__node", { hasText: label }).click();
+        await page
+          .locator(".wf-panel")
+          .getByLabel(i ? "Action *" : "Event *")
+          .waitFor();
+      },
+    }),
+  ),
   {
     // A booking as the trigger (#1657), the booking pages made up.
     id: "workflow-booking",
     group: "Dialogs",
     title: "Workflow: an appointment is booked",
     devices: ["desktop"],
-    covers: ["components/workflow/booking-config.tsx", "components/workflow/node-icon.tsx"],
+    covers: [
+      "components/workflow/booking-config.tsx",
+      "components/workflow/node-icon.tsx",
+    ],
     steps: async (page, ctx) => {
       const team = "00000000-0000-4000-8000-0000000000e1";
       const types = [
-        { id: "00000000-0000-4000-8000-0000000000e2", name: "First advice", questions: ["What is it about?"] },
-        { id: "00000000-0000-4000-8000-0000000000e3", name: "Job interview", questions: [] },
+        {
+          id: "00000000-0000-4000-8000-0000000000e2",
+          name: "First advice",
+          questions: ["What is it about?"],
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000e3",
+          name: "Job interview",
+          questions: [],
+        },
       ];
       await page.route("**/api/workflows/*/resources", async (route) => {
         const response = await route.fetch();
-        await route.fulfill({ response, json: { ...((await response.json()) as object), bookingPages: [{ id: "", name: "", types }, { id: team, name: "Advice team", types }] } });
+        await route.fulfill({
+          response,
+          json: {
+            ...((await response.json()) as object),
+            bookingPages: [
+              { id: "", name: "", types },
+              { id: team, name: "Advice team", types },
+            ],
+          },
+        });
       });
-      const id = await ctx.fixture({ kind: "workflow", title: "Prepare first advice" });
+      const id = await ctx.fixture({
+        kind: "workflow",
+        title: "Prepare first advice",
+      });
       await ctx.command({
         action: "workflow.draft",
         pageId: id,
-        graph: { nodes: [{ id: "n_booked01", type: "trigger.booking.made", typeVersion: 1, label: "Appointment booked", note: "", position: { x: 0, y: 0 }, disabled: false, config: { team, types: [types[0].id] } }], edges: [] },
+        graph: {
+          nodes: [
+            {
+              id: "n_booked01",
+              type: "trigger.booking.made",
+              typeVersion: 1,
+              label: "Appointment booked",
+              note: "",
+              position: { x: 0, y: 0 },
+              disabled: false,
+              config: { team, types: [types[0].id] },
+            },
+          ],
+          edges: [],
+        },
       });
       await ctx.open(`#page=${id}`);
-      await page.locator(".react-flow__node", { hasText: "Appointment booked" }).click();
+      await page
+        .locator(".react-flow__node", { hasText: "Appointment booked" })
+        .click();
       await page.locator(".wf-panel").getByLabel("First advice").waitFor();
     },
   },
@@ -8484,7 +13427,11 @@ const dialogScenes: Scene[] = [
     covers: ["components/notebook/notebook-insert.tsx"],
     steps: async (page) => {
       await button(page, "Insert picture or sticker").click();
-      await page.getByRole("dialog").or(page.getByRole("menu")).last().waitFor();
+      await page
+        .getByRole("dialog")
+        .or(page.getByRole("menu"))
+        .last()
+        .waitFor();
     },
   },
   // Settings → Appearance & language → Editor: where the page's comments go
@@ -8510,26 +13457,34 @@ const dialogScenes: Scene[] = [
   // "Corners" (#1374): the whole app sharp and round – the settings' panels,
   // buttons, fields and the sidebar; "Medium" is every other scene. Set on
   // the page only, so other scenes of the same account keep the default.
-  ...(["sharp", "round"] as const).map(
-    (corners): Scene => ({
-      id: `corners-${corners}`,
-      group: "Settings",
-      title: `Corners: ${corners}`,
-      path: "#settings/appearance/corners",
-      covers: ["components/settings/user/appearance.tsx", "components/install-hint.tsx"],
-      steps: async (page) => {
-        await page.locator(".corner-tiles").waitFor();
-        // The tile is chosen as a person would, but the choice is not saved:
-        // the other scenes share the account and keep the default corners.
-        await page.route("**/api/command", async (route) => {
-          if (route.request().postDataJSON()?.action === "profile.corners") await route.fulfill({ json: { ok: true } });
-          else await route.fallback();
-        });
-        await page.locator(`.corner-tile:has(.corner-tile-preview[data-corner="${corners}"])`).click();
-        await page.locator(`html[data-corners="${corners}"]`).waitFor({ state: "attached" });
-      },
-    }),
-  ),
+  ...(["sharp", "round"] as const).map((corners): Scene => ({
+    id: `corners-${corners}`,
+    group: "Settings",
+    title: `Corners: ${corners}`,
+    path: "#settings/appearance/corners",
+    covers: [
+      "components/settings/user/appearance.tsx",
+      "components/install-hint.tsx",
+    ],
+    steps: async (page) => {
+      await page.locator(".corner-tiles").waitFor();
+      // The tile is chosen as a person would, but the choice is not saved:
+      // the other scenes share the account and keep the default corners.
+      await page.route("**/api/command", async (route) => {
+        if (route.request().postDataJSON()?.action === "profile.corners")
+          await route.fulfill({ json: { ok: true } });
+        else await route.fallback();
+      });
+      await page
+        .locator(
+          `.corner-tile:has(.corner-tile-preview[data-corner="${corners}"])`,
+        )
+        .click();
+      await page
+        .locator(`html[data-corners="${corners}"]`)
+        .waitFor({ state: "attached" });
+    },
+  })),
   {
     id: "delete-account",
     group: "Dialogs",
@@ -8537,7 +13492,10 @@ const dialogScenes: Scene[] = [
     path: "#settings/account/delete-account",
     covers: ["components/delete-own-account.tsx"],
     steps: async (page) => {
-      await button(page, "Delete account …").or(button(page, "Delete account")).first().click();
+      await button(page, "Delete account …")
+        .or(button(page, "Delete account"))
+        .first()
+        .click();
       await waitDialog(page, "Delete your account?");
     },
   },
@@ -8550,10 +13508,16 @@ const dialogScenes: Scene[] = [
 const SECTION_COVERS: Record<string, string[]> = {
   "admin-threats": ["components/settings/admin/security-center.tsx"],
   "admin-mail": ["components/settings/admin/mail.tsx"],
-  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+  "admin-monitoring": [
+    "components/settings/admin/monitoring-errors.tsx",
+    "app/admin-monitoring.css",
+  ],
   "admin-general": ["components/settings/admin/branding.tsx"],
   "admin-extensions": ["components/settings/admin/flowlets.tsx"],
-  "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
+  "admin-users": [
+    "app/admin-users.css",
+    "components/settings/admin-context.tsx",
+  ],
   "admin-signin": ["components/settings/admin/signin.tsx"],
   "admin-storage": ["components/admin-storage.tsx"],
   "admin-audit": ["components/settings/admin/audit.tsx"],
@@ -8564,34 +13528,85 @@ const SECTION_COVERS: Record<string, string[]> = {
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
   "settings-appearance": ["components/settings/user/appearance.tsx"],
-  "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
+  "settings-usage": [
+    "components/settings/user/usage.tsx",
+    "components/settings/previews.tsx",
+  ],
   "settings-api": ["components/integration-settings.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
-  "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
-  "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
+  "settings-account": [
+    "components/settings/user/account.tsx",
+    "components/emergency-access.tsx",
+  ],
+  "settings-devices": [
+    "components/offline-settings.tsx",
+    "components/settings/user/devices.tsx",
+    "components/settings/user/displays.tsx",
+  ],
   "settings-connections": ["components/settings/user/connections.tsx"],
-  "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
+  "settings-drive": [
+    "components/settings/user/drive.tsx",
+    "app/network-drive.css",
+  ],
 };
 
 // A page's call of its own, joined.
 async function openSentCall(page: Page, ctx: SceneContext) {
   const pageId = await ctx.fixture({ title: "Weekly meeting" });
-  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+  await ctx.command({
+    action: "workspace.modules",
+    workspaceId: ctx.ids.workspaceId,
+    turnOn: ["calls"],
+  });
   await ctx.open(`#page=${pageId}`);
   // Phones do not show the button (they join from a meeting or a chat).
   await page.locator(".call-start").first().dispatchEvent("click");
-  await page.locator(".side-panel-call").getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+  await page
+    .locator(".side-panel-call")
+    .getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ })
+    .click();
 }
 // Paired displays (#1473): one online with a playlist and a schedule, one
 // offline, one signed out – stand-ins with times that never change.
 // `own`: those a member paired (#1516), with pairing switched on or off.
-async function pairedDisplays(page: Page, ctx: SceneContext, own: "" | "on" | "off" = "") {
-  const workspace = { id: "00000000-0000-4000-8000-0000000000aa", name: "Example GmbH", member: true };
-  const by = (name: string, mine: boolean) => ({ sharedBy: { id: name, name }, mine, unavailable: false });
+async function pairedDisplays(
+  page: Page,
+  ctx: SceneContext,
+  own: "" | "on" | "off" = "",
+) {
+  const workspace = {
+    id: "00000000-0000-4000-8000-0000000000aa",
+    name: "Example GmbH",
+    member: true,
+  };
+  const by = (name: string, mine: boolean) => ({
+    sharedBy: { id: name, name },
+    mine,
+    unavailable: false,
+  });
   const always = { power: [], slots: [] };
   const base = {
-    workspace, owner: { id: "a", name: "Anna Berg" }, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
-    showing: "", error: "", lang: null, present: true, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, screenShare: false, receiveCalls: true, message: null, items: [], schedule: always,
+    workspace,
+    owner: { id: "a", name: "Anna Berg" },
+    room: null,
+    platform: "tvos",
+    model: "Apple TV 4K",
+    appVersion: "1.5.0",
+    osVersion: "19.1",
+    lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
+    showing: "",
+    error: "",
+    lang: null,
+    present: true,
+    deviceLang: "en",
+    zone: "Europe/Berlin",
+    appearance: "dark",
+    rotateSeconds: 30,
+    screenShare: false,
+    receiveCalls: true,
+    message: null,
+    items: [],
+    schedule: always,
   };
   const days = [1, 2, 3, 4, 5];
   const view = {
@@ -8603,31 +13618,115 @@ async function pairedDisplays(page: Page, ctx: SceneContext, own: "" | "on" | "o
     rooms: [{ id: "r1", name: "Alster", workspaces: null }],
     displays: [
       {
-        ...base, id: "d1", name: "Reception", kind: "wall", status: "online", showing: "i1",
-        schedule: { power: [{ days, from: "07:00", to: "19:00" }], slots: [{ id: "am", name: "Morning", days, from: "07:00", to: "10:00" }] },
+        ...base,
+        id: "d1",
+        name: "Reception",
+        kind: "wall",
+        status: "online",
+        showing: "i1",
+        schedule: {
+          power: [{ days, from: "07:00", to: "19:00" }],
+          slots: [
+            { id: "am", name: "Morning", days, from: "07:00", to: "10:00" },
+          ],
+        },
         items: [
-          { id: "i1", type: "dashboard", config: { pageId: "p1" }, title: "Sales", seconds: 45, slot: "", ...by("Anna Berg", true) },
-          { id: "i2", type: "welcome", config: { headline: "Welcome", guests: ["Ms. Novak, ACME"], text: "" }, title: "Welcome", seconds: null, slot: "", ...by("Anna Berg", true) },
-          { id: "i3", type: "announcements", config: { pageId: "p2", viewId: "v1" }, title: "News", seconds: null, slot: "am", ...by("Ben Okafor", false) },
+          {
+            id: "i1",
+            type: "dashboard",
+            config: { pageId: "p1" },
+            title: "Sales",
+            seconds: 45,
+            slot: "",
+            ...by("Anna Berg", true),
+          },
+          {
+            id: "i2",
+            type: "welcome",
+            config: {
+              headline: "Welcome",
+              guests: ["Ms. Novak, ACME"],
+              text: "",
+            },
+            title: "Welcome",
+            seconds: null,
+            slot: "",
+            ...by("Anna Berg", true),
+          },
+          {
+            id: "i3",
+            type: "announcements",
+            config: { pageId: "p2", viewId: "v1" },
+            title: "News",
+            seconds: null,
+            slot: "am",
+            ...by("Ben Okafor", false),
+          },
         ],
       },
-      { ...base, id: "d2", name: "Meeting room Alster", kind: "room", room: { id: "r1", name: "Alster" }, status: "offline" },
-      { ...base, id: "d3", name: "Kitchen", kind: "wall", status: "signedOut", model: "", platform: "web", owner: { id: "b", name: "Ben Okafor" } },
+      {
+        ...base,
+        id: "d2",
+        name: "Meeting room Alster",
+        kind: "room",
+        room: { id: "r1", name: "Alster" },
+        status: "offline",
+      },
+      {
+        ...base,
+        id: "d3",
+        name: "Kitchen",
+        kind: "wall",
+        status: "signedOut",
+        model: "",
+        platform: "web",
+        owner: { id: "b", name: "Ben Okafor" },
+      },
     ],
   };
   if (own) {
-    const home = { owner: view.displays[0].owner, present: false, room: null, kind: "wall" };
+    const home = {
+      owner: view.displays[0].owner,
+      present: false,
+      room: null,
+      kind: "wall",
+    };
     const displays = [
       { ...view.displays[0], ...home, name: "Living room" },
-      { ...view.displays[1], ...home, name: "Kitchen tablet", platform: "web", model: "" },
+      {
+        ...view.displays[1],
+        ...home,
+        name: "Kitchen tablet",
+        platform: "web",
+        model: "",
+      },
     ];
-    await page.route("**/api/displays", (route) => route.fulfill({ json: { ...view, own: true, pairing: own === "on", mediaServer: false, rooms: [], displays } }));
-    await ctx.open(settingsHash({ area: "settings", section: "devices", anchor: "displays" }));
+    await page.route("**/api/displays", (route) =>
+      route.fulfill({
+        json: {
+          ...view,
+          own: true,
+          pairing: own === "on",
+          mediaServer: false,
+          rooms: [],
+          displays,
+        },
+      }),
+    );
+    await ctx.open(
+      settingsHash({
+        area: "settings",
+        section: "devices",
+        anchor: "displays",
+      }),
+    );
     await page.locator(".display-list li").first().waitFor();
     await page.locator("#displays").scrollIntoViewIfNeeded();
     return;
   }
-  await page.route("**/api/admin/displays", (route) => route.fulfill({ json: view }));
+  await page.route("**/api/admin/displays", (route) =>
+    route.fulfill({ json: view }),
+  );
   await ctx.open(settingsHash({ area: "admin", section: "displays" }));
   await page.locator(".display-list li").first().waitFor();
 }
@@ -8637,11 +13736,16 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   group: s.area === "admin" ? "Admin" : "Settings",
   title: s.title.en,
   path: settingsHash({ area: s.area, section: s.id }),
-  ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
+  ...(SECTION_COVERS[`${s.area}-${s.id}`]
+    ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] }
+    : {}),
   // Only there while the administration has it on (#1663).
   ...(s.id === "drive" ? { instanceSettings: { webdav: true } } : {}),
   steps: async (page: Page) => {
-    await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
+    await page
+      .getByRole("heading", { name: s.title.en, level: 1 })
+      .first()
+      .waitFor();
   },
 }));
 
@@ -8652,14 +13756,50 @@ const drivePasswords = {
   address: "https://flowplan.example.org/api/webdav/",
   username: "anna@example.org",
   spaces: [
-    { id: "00000000-0000-4000-8000-0000000000b1", name: "Projects", workspace: "Example GmbH" },
-    { id: "00000000-0000-4000-8000-0000000000b2", name: "Accounting", workspace: "Example GmbH" },
-    { id: "00000000-0000-4000-8000-0000000000b3", name: "Family", workspace: "Home" },
+    {
+      id: "00000000-0000-4000-8000-0000000000b1",
+      name: "Projects",
+      workspace: "Example GmbH",
+    },
+    {
+      id: "00000000-0000-4000-8000-0000000000b2",
+      name: "Accounting",
+      workspace: "Example GmbH",
+    },
+    {
+      id: "00000000-0000-4000-8000-0000000000b3",
+      name: "Family",
+      workspace: "Home",
+    },
   ],
   passwords: [
-    { id: "p1", name: "MacBook", scope: "write", spaces: null, createdAt: Date.UTC(2026, 9, 1), expiresAt: null, lastUsedAt: Date.UTC(2026, 10, 20, 9) },
-    { id: "p2", name: "Scanner in the hall with a rather long name", scope: "write", spaces: ["Accounting"], createdAt: Date.UTC(2026, 9, 3), expiresAt: Date.UTC(2099, 9, 3, 12), lastUsedAt: null },
-    { id: "p3", name: "Backup", scope: "read", spaces: ["Projects", "Family"], createdAt: Date.UTC(2025, 9, 3), expiresAt: Date.UTC(2026, 0, 3, 12), lastUsedAt: Date.UTC(2026, 0, 2, 12) },
+    {
+      id: "p1",
+      name: "MacBook",
+      scope: "write",
+      spaces: null,
+      createdAt: Date.UTC(2026, 9, 1),
+      expiresAt: null,
+      lastUsedAt: Date.UTC(2026, 10, 20, 9),
+    },
+    {
+      id: "p2",
+      name: "Scanner in the hall with a rather long name",
+      scope: "write",
+      spaces: ["Accounting"],
+      createdAt: Date.UTC(2026, 9, 3),
+      expiresAt: Date.UTC(2099, 9, 3, 12),
+      lastUsedAt: null,
+    },
+    {
+      id: "p3",
+      name: "Backup",
+      scope: "read",
+      spaces: ["Projects", "Family"],
+      createdAt: Date.UTC(2025, 9, 3),
+      expiresAt: Date.UTC(2026, 0, 3, 12),
+      lastUsedAt: Date.UTC(2026, 0, 2, 12),
+    },
   ],
 };
 const driveScenes: Scene[] = [
@@ -8671,16 +13811,31 @@ const driveScenes: Scene[] = [
     fullPage: true,
     covers: ["components/settings/user/drive.tsx", "app/network-drive.css"],
     steps: async (page, ctx) => {
-      await page.route("**/api/webdav-passwords", (route) => route.fulfill({ json: drivePasswords }));
+      await page.route("**/api/webdav-passwords", (route) =>
+        route.fulfill({ json: drivePasswords }),
+      );
       await page.route("**/api/command", async (route) =>
-        route.request().postDataJSON()?.action === "webdav.create" ? await route.fulfill({ json: { id: "p4", password: "only-an-example-0123456789abcdef", username: drivePasswords.username, address: drivePasswords.address } }) : await route.continue(),
+        route.request().postDataJSON()?.action === "webdav.create"
+          ? await route.fulfill({
+              json: {
+                id: "p4",
+                password: "only-an-example-0123456789abcdef",
+                username: drivePasswords.username,
+                address: drivePasswords.address,
+              },
+            })
+          : await route.continue(),
       );
       await ctx.open(settingsHash({ area: "settings", section: "drive" }));
       const group = page.locator("#drive-passwords");
-      await group.getByRole("textbox", { name: "Name", exact: true }).fill("MacBook");
+      await group
+        .getByRole("textbox", { name: "Name", exact: true })
+        .fill("MacBook");
       await button(group, "Create app password").click();
       await group.getByText("visible only now").waitFor();
-      await group.getByRole("combobox", { name: "App password spaces" }).selectOption("some");
+      await group
+        .getByRole("combobox", { name: "App password spaces" })
+        .selectOption("some");
       await group.getByRole("checkbox", { name: /^Accounting/ }).check();
     },
   },
@@ -8690,7 +13845,13 @@ const driveScenes: Scene[] = [
     title: "Extensions & domains: folders as a network drive",
     covers: ["components/settings/admin/extensions.tsx"],
     steps: async (page, ctx) => {
-      await ctx.open(settingsHash({ area: "admin", section: "extensions", anchor: "webdav" }));
+      await ctx.open(
+        settingsHash({
+          area: "admin",
+          section: "extensions",
+          anchor: "webdav",
+        }),
+      );
       await page.locator("#webdav").getByRole("switch").waitFor();
       await page.locator("#webdav").scrollIntoViewIfNeeded();
     },
@@ -8704,11 +13865,25 @@ const appUnlockScenes: Scene[] = [
     id: "settings-account-app-unlock",
     group: "Settings",
     title: "Account & security: unlocking in the app",
-    covers: ["components/app-unlocks.tsx", "components/settings/user/account.tsx"],
+    covers: [
+      "components/app-unlocks.tsx",
+      "components/settings/user/account.tsx",
+    ],
     steps: async (page, ctx) => {
       await page.route("**/api/auth/app-unlocks", (route) =>
         route.fulfill({
-          json: { keys: [{ id: "k1", label: "Flowplan app · iPhone", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), locks: 2, current: false }] },
+          json: {
+            keys: [
+              {
+                id: "k1",
+                label: "Flowplan app · iPhone",
+                createdAt: Date.UTC(2026, 10, 2, 9, 30),
+                lastUsedAt: Date.UTC(2026, 10, 20, 18, 5),
+                locks: 2,
+                current: false,
+              },
+            ],
+          },
         }),
       );
       await ctx.open(settingsHash({ area: "settings", section: "account" }));
@@ -8720,21 +13895,57 @@ const appUnlockScenes: Scene[] = [
     id: "settings-account-watches",
     group: "Settings",
     title: "Account: watches and quick actions",
-    covers: ["components/watch-devices.tsx", "components/settings/user/account.tsx"],
+    covers: [
+      "components/watch-devices.tsx",
+      "components/settings/user/account.tsx",
+    ],
     steps: async (page, ctx) => {
       // Asked for in the iPhone app only (#1580).
-      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.0" })`);
+      await page.addInitScript(
+        `window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.0" })`,
+      );
       await page.route("**/api/watch/devices", (route) =>
         route.fulfill({
-          json: { watches: [{ id: "w1", name: "Anna's Apple Watch", model: "Apple Watch Series 11", platform: "watchos", appVersion: "1.5.0", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), approvals: true }] },
+          json: {
+            watches: [
+              {
+                id: "w1",
+                name: "Anna's Apple Watch",
+                model: "Apple Watch Series 11",
+                platform: "watchos",
+                appVersion: "1.5.0",
+                createdAt: Date.UTC(2026, 10, 2, 9, 30),
+                lastUsedAt: Date.UTC(2026, 10, 20, 18, 5),
+                approvals: true,
+              },
+            ],
+          },
         }),
       );
       await page.route("**/api/watch/pins", (route) =>
         route.fulfill({
           json: {
             pins: [
-              { id: "p1", kind: "field", pageId: "00000000-0000-4000-8000-000000000001", rowId: "00000000-0000-4000-8000-000000000002", fieldId: "f1", label: "Water", database: "Health", field: "Glasses", createdAt: 0 },
-              { id: "p2", kind: "habits", pageId: "00000000-0000-4000-8000-000000000003", label: "", database: "Habits", field: "", createdAt: 0 },
+              {
+                id: "p1",
+                kind: "field",
+                pageId: "00000000-0000-4000-8000-000000000001",
+                rowId: "00000000-0000-4000-8000-000000000002",
+                fieldId: "f1",
+                label: "Water",
+                database: "Health",
+                field: "Glasses",
+                createdAt: 0,
+              },
+              {
+                id: "p2",
+                kind: "habits",
+                pageId: "00000000-0000-4000-8000-000000000003",
+                label: "",
+                database: "Habits",
+                field: "",
+                createdAt: 0,
+              },
             ],
           },
         }),
@@ -8749,7 +13960,12 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Instance: displays",
     instanceSettings: { displays: true },
-    covers: ["components/settings/admin/displays.tsx", "components/settings/admin/displays/shared.tsx", "components/settings/admin/displays/names.ts", "app/displays.css"],
+    covers: [
+      "components/settings/admin/displays.tsx",
+      "components/settings/admin/displays/shared.tsx",
+      "components/settings/admin/displays/names.ts",
+      "app/displays.css",
+    ],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx);
     },
@@ -8760,7 +13976,12 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Offline & devices: displays of one's own",
     instanceSettings: { displays: true },
-    covers: ["components/settings/user/displays.tsx", "components/settings/user/devices.tsx", "components/settings/admin/displays/shared.tsx", "app/displays.css"],
+    covers: [
+      "components/settings/user/displays.tsx",
+      "components/settings/user/devices.tsx",
+      "components/settings/admin/displays/shared.tsx",
+      "app/displays.css",
+    ],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx, "on");
     },
@@ -8770,14 +13991,34 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Offline & devices: pairing the TV at home",
     instanceSettings: { displays: true },
-    covers: ["components/settings/user/displays.tsx", "components/settings/admin/displays/shared.tsx"],
+    covers: [
+      "components/settings/user/displays.tsx",
+      "components/settings/admin/displays/shared.tsx",
+    ],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx, "on");
       await page.route("**/api/displays", (route) =>
-        route.request().method() === "POST" ? route.fulfill({ json: { device: { knownAs: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "en", expiresAt: 0 } } }) : route.fallback(),
+        route.request().method() === "POST"
+          ? route.fulfill({
+              json: {
+                device: {
+                  knownAs: null,
+                  platform: "tvos",
+                  model: "Apple TV 4K",
+                  appVersion: "1.5.0",
+                  osVersion: "19.1",
+                  lang: "en",
+                  expiresAt: 0,
+                },
+              },
+            })
+          : route.fallback(),
       );
       await page.getByLabel("Code on the display").fill("K7QM2WPD");
-      await page.locator("#pair").getByRole("button", { name: "Continue" }).click();
+      await page
+        .locator("#pair")
+        .getByRole("button", { name: "Continue" })
+        .click();
       await page.locator("#displays").getByLabel("Name").fill("Bedroom");
       await page.locator("#displays").scrollIntoViewIfNeeded();
     },
@@ -8795,7 +14036,8 @@ const appUnlockScenes: Scene[] = [
   {
     id: "settings-own-display-general",
     group: "Settings",
-    title: "Offline & devices: a display of one's own, without room and presenting",
+    title:
+      "Offline & devices: a display of one's own, without room and presenting",
     instanceSettings: { displays: true },
     covers: ["components/settings/admin/displays/edit.tsx"],
     steps: async (page, ctx) => {
@@ -8842,7 +14084,9 @@ const appUnlockScenes: Scene[] = [
       await pairedDisplays(page, ctx);
       await button(page, "Edit Meeting room Alster").click();
       await page.getByRole("tab", { name: "General" }).click();
-      await page.getByLabel("Laptops may share to this display").scrollIntoViewIfNeeded();
+      await page
+        .getByLabel("Laptops may share to this display")
+        .scrollIntoViewIfNeeded();
     },
   },
   {
@@ -8854,12 +14098,28 @@ const appUnlockScenes: Scene[] = [
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx);
       const png = diagramPng(640, 400);
-      const items = ["Foyer.png", "Fair stand.png", "Team.png"].map((name, i) => ({
-        id: `00000000-0000-4000-8000-0000000000f${i}`, name, mime: "image/png", size: 48_000, kind: "image", url: `/api/files/00000000-0000-4000-8000-0000000000f${i}`,
-        created_at: "2026-10-12T09:00:00Z", pageId: "00000000-0000-4000-8000-0000000000f9", pageTitle: "Pictures", unused: false, canDelete: false,
-      }));
-      await page.route("**/api/media?*", (route) => route.fulfill({ json: { items, total: items.length } }));
-      await page.route("**/api/files/00000000-0000-4000-8000-0000000000f*", (route) => route.fulfill({ contentType: "image/png", body: png }));
+      const items = ["Foyer.png", "Fair stand.png", "Team.png"].map(
+        (name, i) => ({
+          id: `00000000-0000-4000-8000-0000000000f${i}`,
+          name,
+          mime: "image/png",
+          size: 48_000,
+          kind: "image",
+          url: `/api/files/00000000-0000-4000-8000-0000000000f${i}`,
+          created_at: "2026-10-12T09:00:00Z",
+          pageId: "00000000-0000-4000-8000-0000000000f9",
+          pageTitle: "Pictures",
+          unused: false,
+          canDelete: false,
+        }),
+      );
+      await page.route("**/api/media?*", (route) =>
+        route.fulfill({ json: { items, total: items.length } }),
+      );
+      await page.route(
+        "**/api/files/00000000-0000-4000-8000-0000000000f*",
+        (route) => route.fulfill({ contentType: "image/png", body: png }),
+      );
       await button(page, "Edit Reception").click();
       await page.getByRole("tab", { name: "Content" }).click();
       await page.getByRole("button", { name: "Add content" }).first().click();
@@ -8873,7 +14133,10 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Instance: QR codes on a display, one too long",
     instanceSettings: { displays: true },
-    covers: ["components/settings/admin/qr-codes.tsx", "components/settings/admin/displays/item-form.tsx"],
+    covers: [
+      "components/settings/admin/qr-codes.tsx",
+      "components/settings/admin/displays/item-form.tsx",
+    ],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx);
       await button(page, "Edit Reception").click();
@@ -8882,7 +14145,10 @@ const appUnlockScenes: Scene[] = [
       await page.getByLabel("What", { exact: true }).selectOption("qr");
       const content = page.getByLabel("Content of the QR code").first();
       await content.fill(`https://flowplan.example/${"welcome/".repeat(30)}`);
-      await page.getByText(/^Too long for a QR code/).first().scrollIntoViewIfNeeded();
+      await page
+        .getByText(/^Too long for a QR code/)
+        .first()
+        .scrollIntoViewIfNeeded();
     },
   },
   {
@@ -8890,7 +14156,11 @@ const appUnlockScenes: Scene[] = [
     group: "Settings",
     title: "Instance: adding content to a display",
     instanceSettings: { displays: true },
-    covers: ["components/settings/admin/displays/item-form.tsx", "components/settings/admin/qr-codes.tsx", "app/settings-dialog.css"],
+    covers: [
+      "components/settings/admin/displays/item-form.tsx",
+      "components/settings/admin/qr-codes.tsx",
+      "app/settings-dialog.css",
+    ],
     steps: async (page, ctx) => {
       await pairedDisplays(page, ctx);
       await button(page, "Edit Reception").click();
@@ -8908,7 +14178,10 @@ const appUnlockScenes: Scene[] = [
     title: "Share a screen to a display: the code",
     path: "/share-screen/7K4M2QXP",
     signedOut: true,
-    covers: ["components/displays/share-screen.tsx", "app/share-screen/[[...code]]/page.tsx"],
+    covers: [
+      "components/displays/share-screen.tsx",
+      "app/share-screen/[[...code]]/page.tsx",
+    ],
     steps: async (page) => {
       await page.getByRole("heading", { name: "Share to a display" }).waitFor();
     },
@@ -8921,7 +14194,11 @@ const appUnlockScenes: Scene[] = [
     signedOut: true,
     covers: ["components/displays/share-screen.tsx"],
     steps: async (page) => {
-      await page.route("**/api/share-screen/open", (route) => route.fulfill({ json: { ticket: "t", display: "Meeting room Alster", expiresAt: 0 } }));
+      await page.route("**/api/share-screen/open", (route) =>
+        route.fulfill({
+          json: { ticket: "t", display: "Meeting room Alster", expiresAt: 0 },
+        }),
+      );
       await page.getByRole("button", { name: "Continue" }).click();
       await page.getByLabel("Your name").fill("Ben Okafor");
     },
@@ -8948,16 +14225,35 @@ const PRESENTED =
   '<h1>Numbers</h1><ul><li><p>12 new customers</p></li><li><p>€62,000 in open offers</p></li></ul><aside data-callout="note"><p>Pause here for questions.</p></aside>' +
   "<h1>Outlook</h1><p>Two hires in spring.</p>";
 async function onDisplay(page: Page, ctx: SceneContext) {
-  const display = await fakeDisplay(ctx.api, ctx.origin, ctx.ids.workspaceId, "Meeting room Alster");
+  const display = await fakeDisplay(
+    ctx.api,
+    ctx.origin,
+    ctx.ids.workspaceId,
+    "Meeting room Alster",
+  );
   // Not those of the scenes beside this one.
   await page.route("**/api/displays/present?page=*", async (route) => {
     const answer = await route.fetch();
-    const { displays } = (await answer.json()) as { displays: { id: string }[] };
-    await route.fulfill({ response: answer, json: { displays: displays.filter((d) => d.id === display.id) } });
+    const { displays } = (await answer.json()) as {
+      displays: { id: string }[];
+    };
+    await route.fulfill({
+      response: answer,
+      json: { displays: displays.filter((d) => d.id === display.id) },
+    });
   });
-  const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
+  const pageId = await ctx.fixture({
+    title: "Quarterly review",
+    html: PRESENTED,
+  });
   await ctx.open(`#page=${pageId}`);
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } })), pageId);
+  await page.evaluate(
+    (id) =>
+      window.dispatchEvent(
+        new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } }),
+      ),
+    pageId,
+  );
   await page.getByRole("dialog").getByText(display.name).first().waitFor();
   return display;
 }
@@ -8967,7 +14263,12 @@ const presentScenes: Scene[] = [
     group: "Dialogs",
     title: "Show on a display: choosing it",
     instanceSettings: { displays: true },
-    covers: ["components/displays/present-dialog.tsx", "components/displays/present-host.tsx", "components/displays/show-on-display.ts", "app/present-remote.css"],
+    covers: [
+      "components/displays/present-dialog.tsx",
+      "components/displays/present-host.tsx",
+      "components/displays/show-on-display.ts",
+      "app/present-remote.css",
+    ],
     steps: async (page, ctx) => {
       await (await onDisplay(page, ctx)).remove().catch(() => {});
     },
@@ -8977,14 +14278,33 @@ const presentScenes: Scene[] = [
     group: "Pages",
     title: "The remote of a presentation on a display",
     instanceSettings: { displays: true },
-    covers: ["components/displays/present-remote.tsx", "components/displays/remote-page.tsx", "components/displays/render-blocks.tsx", "app/remote/[id]/page.tsx", "app/present-remote.css"],
+    covers: [
+      "components/displays/present-remote.tsx",
+      "components/displays/remote-page.tsx",
+      "components/displays/render-blocks.tsx",
+      "app/remote/[id]/page.tsx",
+      "app/present-remote.css",
+    ],
     steps: async (page, ctx) => {
       const display = await onDisplay(page, ctx);
-      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
-      await page.locator(".present-remote-current").getByText("Where we stand").waitFor();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: display.name })
+        .first()
+        .click();
+      await page
+        .locator(".present-remote-current")
+        .getByText("Where we stand")
+        .waitFor();
       await page.locator(".present-remote-forward").click();
-      await page.locator(".present-remote-current").getByText("12 new customers").waitFor();
-      await page.locator(".present-remote-notes").getByText("Pause here").waitFor();
+      await page
+        .locator(".present-remote-current")
+        .getByText("12 new customers")
+        .waitFor();
+      await page
+        .locator(".present-remote-notes")
+        .getByText("Pause here")
+        .waitFor();
     },
   },
   {
@@ -8993,20 +14313,36 @@ const presentScenes: Scene[] = [
     title: "The remote of a presentation: control it with a phone",
     devices: ["desktop"],
     instanceSettings: { displays: true },
-    covers: ["components/displays/present-remote.tsx", "app/present-remote.css"],
+    covers: [
+      "components/displays/present-remote.tsx",
+      "app/present-remote.css",
+    ],
     steps: async (page, ctx) => {
       const display = await onDisplay(page, ctx);
       // The code holds the presentation's id: the same picture every night.
       const fixed = "00000000-0000-4000-8000-0000000000e1";
       let real = "";
       await page.route(/\/api\/displays\/present(\/|$)/, async (route) => {
-        if (route.request().url().endsWith("/events")) return await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
-        const answer = await route.fetch({ url: route.request().url().replace(fixed, real) });
+        if (route.request().url().endsWith("/events"))
+          return await route.fulfill({
+            contentType: "text/event-stream",
+            body: ": connected\n\n",
+          });
+        const answer = await route.fetch({
+          url: route.request().url().replace(fixed, real),
+        });
         const text = await answer.text();
         if (!real) real = (JSON.parse(text) as { id?: string }).id ?? "";
-        await route.fulfill({ response: answer, body: real ? text.replaceAll(real, fixed) : text });
+        await route.fulfill({
+          response: answer,
+          body: real ? text.replaceAll(real, fixed) : text,
+        });
       });
-      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: display.name })
+        .first()
+        .click();
       await page.getByRole("button", { name: "Control with a phone" }).click();
       await page.getByRole("img", { name: "QR code of the remote" }).waitFor();
     },
@@ -9016,21 +14352,39 @@ const presentScenes: Scene[] = [
 // Settings → Appointments (#1655): one's own booking page and its types,
 // the answers made up (the gallery's server sends no e-mail).
 // With connected calendars (#1666); `closed`: one of them not reached for over an hour.
-async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = false) {
+async function openAppointmentSettings(
+  page: Page,
+  ctx: SceneContext,
+  closed = false,
+) {
   // On for this page only: other scenes run in the same workspace.
   await page.route(/\/api\/bootstrap(\?|$)/, async (route) => {
     const response = await route.fetch();
-    const boot = (await response.json()) as { modules?: { workspaceOff?: string[] } };
-    if (boot.modules?.workspaceOff) boot.modules.workspaceOff = boot.modules.workspaceOff.filter((m) => !["scheduling", "appointments"].includes(m));
+    const boot = (await response.json()) as {
+      modules?: { workspaceOff?: string[] };
+    };
+    if (boot.modules?.workspaceOff)
+      boot.modules.workspaceOff = boot.modules.workspaceOff.filter(
+        (m) => !["scheduling", "appointments"].includes(m),
+      );
     await route.fulfill({ response, json: boot });
   });
-  const workday = [["09:00", "12:00"], ["13:00", "17:00"]];
+  const workday = [
+    ["09:00", "12:00"],
+    ["13:00", "17:00"],
+  ];
   const config = {
     description: "We talk about what you have in mind.",
     color: "teal",
     duration: 30,
     timeZone: "Europe/Berlin",
-    weekly: { "1": workday, "2": workday, "3": workday, "4": workday, "5": [["09:00", "12:00"]] },
+    weekly: {
+      "1": workday,
+      "2": workday,
+      "3": workday,
+      "4": workday,
+      "5": [["09:00", "12:00"]],
+    },
     exceptions: [{ date: "2026-12-24", ranges: [] }],
     bufferBefore: 0,
     bufferAfter: 10,
@@ -9039,105 +14393,367 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
     perDay: 4,
     place: { kind: "call", value: "" },
     roomId: null,
-    questions: [{ id: "topic", label: "What is it about?", kind: "short", required: true, options: [] }],
+    questions: [
+      {
+        id: "topic",
+        label: "What is it about?",
+        kind: "short",
+        required: true,
+        options: [],
+      },
+    ],
     confirm: true,
     reminders: [1440, 60],
     holidays: { country: "DE", region: "BY", open: [] },
-    after: { kind: "text", text: "How to find us: https://example.com/way", url: "" },
-    thanksMail: { on: true, text: "Thank you! Tell us how it was: [short survey](https://example.com/survey)", minutes: 1440 },
+    after: {
+      kind: "text",
+      text: "How to find us: https://example.com/way",
+      url: "",
+    },
+    thanksMail: {
+      on: true,
+      text: "Thank you! Tell us how it was: [short survey](https://example.com/survey)",
+      minutes: 1440,
+    },
     noShowMail: { on: true, text: "" },
     contact: { pageId: "00000000-0000-4000-8000-0000000000aa" },
   };
   // Databases visitors can be entered in (#1657).
-  const targets = [{ id: "00000000-0000-4000-8000-0000000000aa", title: "Contacts" }];
+  const targets = [
+    { id: "00000000-0000-4000-8000-0000000000aa", title: "Contacts" },
+  ];
   const start = Date.UTC(2026, 9, 20, 8);
   const google = "00000000-0000-4000-8000-0000000000c1",
     dav = "00000000-0000-4000-8000-0000000000c2";
   // A team booking page (#1656) one manages, and one that asks.
   const crew = [
-    { id: "00000000-0000-4000-8000-0000000000d1", name: "Mara Plan", hosts: true, agreed: true, manages: true },
-    { id: "00000000-0000-4000-8000-0000000000d2", name: "Jonas Weber", hosts: true, agreed: true, manages: false },
-    { id: "00000000-0000-4000-8000-0000000000d3", name: "Alexandra Konstantinidis-Brandt", hosts: true, agreed: false, manages: false },
+    {
+      id: "00000000-0000-4000-8000-0000000000d1",
+      name: "Mara Plan",
+      hosts: true,
+      agreed: true,
+      manages: true,
+    },
+    {
+      id: "00000000-0000-4000-8000-0000000000d2",
+      name: "Jonas Weber",
+      hosts: true,
+      agreed: true,
+      manages: false,
+    },
+    {
+      id: "00000000-0000-4000-8000-0000000000d3",
+      name: "Alexandra Konstantinidis-Brandt",
+      hosts: true,
+      agreed: false,
+      manages: false,
+    },
   ];
   const person = ({ id, name }: { id: string; name: string }) => ({ id, name });
   const teamPage = {
     id: "00000000-0000-4000-8000-0000000000e1",
-    page: { slug: "advice", title: "Advice team", intro: "One of us has time for you.", enabled: true, people: true, websites: [] },
+    page: {
+      slug: "advice",
+      title: "Advice team",
+      intro: "One of us has time for you.",
+      enabled: true,
+      people: true,
+      websites: [],
+    },
     targets,
     base: "https://flowplan.example.com/book/",
     owner: true,
     types: [
-      { id: "00000000-0000-4000-8000-0000000000e2", slug: "advice", name: "First advice", enabled: true, together: false, open: true, hosts: [{ id: crew[0].id, priority: 2 }, { id: crew[1].id, priority: 1 }], config },
-      { id: "00000000-0000-4000-8000-0000000000e3", slug: "interview", name: "Job interview", enabled: "link", together: true, open: false, hosts: crew.map((m) => ({ id: m.id, priority: 1 })), config: { ...config, color: "purple", duration: 60 } },
+      {
+        id: "00000000-0000-4000-8000-0000000000e2",
+        slug: "advice",
+        name: "First advice",
+        enabled: true,
+        together: false,
+        open: true,
+        hosts: [
+          { id: crew[0].id, priority: 2 },
+          { id: crew[1].id, priority: 1 },
+        ],
+        config,
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000000e3",
+        slug: "interview",
+        name: "Job interview",
+        enabled: "link",
+        together: true,
+        open: false,
+        hosts: crew.map((m) => ({ id: m.id, priority: 1 })),
+        config: { ...config, color: "purple", duration: 60 },
+      },
     ],
     members: crew,
-    candidates: [{ id: "00000000-0000-4000-8000-0000000000d4", name: "Noor Haddad" }],
+    candidates: [
+      { id: "00000000-0000-4000-8000-0000000000d4", name: "Noor Haddad" },
+    ],
     upcoming: [
-      { id: "t1", meetingId: "00000000-0000-4000-8000-0000000000f1", type: "First advice", name: "Eva Guest", start, end: start + 1_800_000, state: "confirmed", hosts: [person(crew[1])], others: [person(crew[0])] },
-      { id: "t2", meetingId: "00000000-0000-4000-8000-0000000000f2", type: "First advice", name: "Jo Visitor", start: start + 7_200_000, end: start + 9_000_000, state: "confirmed", hosts: [person(crew[0]), person(crew[1])], others: [person(crew[2])] },
+      {
+        id: "t1",
+        meetingId: "00000000-0000-4000-8000-0000000000f1",
+        type: "First advice",
+        name: "Eva Guest",
+        start,
+        end: start + 1_800_000,
+        state: "confirmed",
+        hosts: [person(crew[1])],
+        others: [person(crew[0])],
+      },
+      {
+        id: "t2",
+        meetingId: "00000000-0000-4000-8000-0000000000f2",
+        type: "First advice",
+        name: "Jo Visitor",
+        start: start + 7_200_000,
+        end: start + 9_000_000,
+        state: "confirmed",
+        hosts: [person(crew[0]), person(crew[1])],
+        others: [person(crew[2])],
+      },
     ],
     rooms: [],
     mail: true,
     calls: true,
     links: [],
-    numbers: [{ typeId: "00000000-0000-4000-8000-0000000000e2", type: "First advice", month: "2026-10", bookings: 31, cancellations: 3, moves: 4, noShows: 2 }],
+    numbers: [
+      {
+        typeId: "00000000-0000-4000-8000-0000000000e2",
+        type: "First advice",
+        month: "2026-10",
+        bookings: 31,
+        cancellations: 3,
+        moves: 4,
+        noShows: 2,
+      },
+    ],
   };
   await page.route("**/api/scheduling/appointments?*", (route) =>
     route.fulfill({
-      json: route.request().url().includes("team=") ? teamPage : {
-        teams: [
-          { id: "00000000-0000-4000-8000-0000000000e1", title: "Advice team", slug: "advice", enabled: true, people: true, manages: true, asked: false, agreed: true },
-          { id: "00000000-0000-4000-8000-0000000000e4", title: "Support", slug: "support", enabled: false, people: true, manages: false, asked: true, agreed: false },
-        ],
-        owner: true,
-        page: { slug: "mara", title: "Mara Plan", intro: "Nice to have you here.", enabled: true, websites: ["https://www.example.com", "https://example.org"] },
-        targets,
-        base: "https://flowplan.example.com/book/",
-        types: [
-          { id: "00000000-0000-4000-8000-0000000000a1", slug: "introduction", name: "Introduction", enabled: true, config },
-          { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: "link", config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
-        ],
-        upcoming: [
-          { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed", question: { found: "moved", start: start + 3_600_000, end: start + 5_400_000, canMove: true } },
-          { id: "b2", meetingId: null, type: "Introduction", name: "Jo Visitor", email: "jo@example.com", start: start + 7_200_000, end: start + 9_000_000, state: "held", question: null },
-        ],
-        rooms: [],
-        mail: true,
-        calls: true,
-        links: [
-          { id: "l1", typeId: "00000000-0000-4000-8000-0000000000a1", note: "For the application of Eva", expires: start + 9 * 86_400_000, state: "open" },
-          { id: "l2", typeId: "00000000-0000-4000-8000-0000000000a1", note: "", expires: start + 5 * 86_400_000, state: "used" },
-        ],
-        past: [
-          { id: "p1", type: "Introduction", name: "Kim Late", start: start - 86_400_000, end: start - 84_600_000, noShow: true, mailAt: null },
-          { id: "p2", type: "Introduction", name: "Robin There", start: start - 2 * 86_400_000, end: start - 171_000_000, noShow: false, mailAt: null },
-        ],
-        numbers: [
-          { typeId: "00000000-0000-4000-8000-0000000000a1", type: "Introduction", month: "2026-10", bookings: 18, cancellations: 2, moves: 3, noShows: 1 },
-          { typeId: "00000000-0000-4000-8000-0000000000a2", type: "Visit", month: "2026-10", bookings: 4, cancellations: 0, moves: 1, noShows: 0 },
-          { typeId: "00000000-0000-4000-8000-0000000000a1", type: "Introduction", month: "2026-09", bookings: 11, cancellations: 1, moves: 0, noShows: 0 },
-        ],
-        calendars: {
-          off: false,
-          providers: ["google", "microsoft", "caldav"],
-          accounts: [
-            { id: google, provider: "google", account: "mara@example.com", reads: true, enters: true, ended: false, synced: false },
-            { id: dav, provider: "caldav", account: "mara@cloud.example.org", reads: true, enters: true, ended: closed, synced: false },
-          ],
-          calendars: [
-            { connection: google, calendar: "main", name: "Mara Plan", busy: true, target: true, failing: false, closed: false },
-            { connection: dav, calendar: "https://cloud.example.org/cal/family/", name: "Family", busy: true, target: false, failing: closed, closed },
-          ],
-        },
-      },
+      json: route.request().url().includes("team=")
+        ? teamPage
+        : {
+            teams: [
+              {
+                id: "00000000-0000-4000-8000-0000000000e1",
+                title: "Advice team",
+                slug: "advice",
+                enabled: true,
+                people: true,
+                manages: true,
+                asked: false,
+                agreed: true,
+              },
+              {
+                id: "00000000-0000-4000-8000-0000000000e4",
+                title: "Support",
+                slug: "support",
+                enabled: false,
+                people: true,
+                manages: false,
+                asked: true,
+                agreed: false,
+              },
+            ],
+            owner: true,
+            page: {
+              slug: "mara",
+              title: "Mara Plan",
+              intro: "Nice to have you here.",
+              enabled: true,
+              websites: ["https://www.example.com", "https://example.org"],
+            },
+            targets,
+            base: "https://flowplan.example.com/book/",
+            types: [
+              {
+                id: "00000000-0000-4000-8000-0000000000a1",
+                slug: "introduction",
+                name: "Introduction",
+                enabled: true,
+                config,
+              },
+              {
+                id: "00000000-0000-4000-8000-0000000000a2",
+                slug: "visit",
+                name: "Visit",
+                enabled: "link",
+                config: {
+                  ...config,
+                  color: "orange",
+                  duration: 90,
+                  place: { kind: "address", value: "Main Street 1" },
+                },
+              },
+            ],
+            upcoming: [
+              {
+                id: "b1",
+                meetingId: "00000000-0000-4000-8000-0000000000b1",
+                type: "Introduction",
+                name: "Eva Guest",
+                email: "eva@example.com",
+                start,
+                end: start + 1_800_000,
+                state: "confirmed",
+                question: {
+                  found: "moved",
+                  start: start + 3_600_000,
+                  end: start + 5_400_000,
+                  canMove: true,
+                },
+              },
+              {
+                id: "b2",
+                meetingId: null,
+                type: "Introduction",
+                name: "Jo Visitor",
+                email: "jo@example.com",
+                start: start + 7_200_000,
+                end: start + 9_000_000,
+                state: "held",
+                question: null,
+              },
+            ],
+            rooms: [],
+            mail: true,
+            calls: true,
+            links: [
+              {
+                id: "l1",
+                typeId: "00000000-0000-4000-8000-0000000000a1",
+                note: "For the application of Eva",
+                expires: start + 9 * 86_400_000,
+                state: "open",
+              },
+              {
+                id: "l2",
+                typeId: "00000000-0000-4000-8000-0000000000a1",
+                note: "",
+                expires: start + 5 * 86_400_000,
+                state: "used",
+              },
+            ],
+            past: [
+              {
+                id: "p1",
+                type: "Introduction",
+                name: "Kim Late",
+                start: start - 86_400_000,
+                end: start - 84_600_000,
+                noShow: true,
+                mailAt: null,
+              },
+              {
+                id: "p2",
+                type: "Introduction",
+                name: "Robin There",
+                start: start - 2 * 86_400_000,
+                end: start - 171_000_000,
+                noShow: false,
+                mailAt: null,
+              },
+            ],
+            numbers: [
+              {
+                typeId: "00000000-0000-4000-8000-0000000000a1",
+                type: "Introduction",
+                month: "2026-10",
+                bookings: 18,
+                cancellations: 2,
+                moves: 3,
+                noShows: 1,
+              },
+              {
+                typeId: "00000000-0000-4000-8000-0000000000a2",
+                type: "Visit",
+                month: "2026-10",
+                bookings: 4,
+                cancellations: 0,
+                moves: 1,
+                noShows: 0,
+              },
+              {
+                typeId: "00000000-0000-4000-8000-0000000000a1",
+                type: "Introduction",
+                month: "2026-09",
+                bookings: 11,
+                cancellations: 1,
+                moves: 0,
+                noShows: 0,
+              },
+            ],
+            calendars: {
+              off: false,
+              providers: ["google", "microsoft", "caldav"],
+              accounts: [
+                {
+                  id: google,
+                  provider: "google",
+                  account: "mara@example.com",
+                  reads: true,
+                  enters: true,
+                  ended: false,
+                  synced: false,
+                },
+                {
+                  id: dav,
+                  provider: "caldav",
+                  account: "mara@cloud.example.org",
+                  reads: true,
+                  enters: true,
+                  ended: closed,
+                  synced: false,
+                },
+              ],
+              calendars: [
+                {
+                  connection: google,
+                  calendar: "main",
+                  name: "Mara Plan",
+                  busy: true,
+                  target: true,
+                  failing: false,
+                  closed: false,
+                },
+                {
+                  connection: dav,
+                  calendar: "https://cloud.example.org/cal/family/",
+                  name: "Family",
+                  busy: true,
+                  target: false,
+                  failing: closed,
+                  closed,
+                },
+              ],
+            },
+          },
     }),
   );
   await page.route("**/api/calendar-sync/account?*", (route) =>
     route.fulfill({
       json: {
         calendars: route.request().url().includes(google)
-          ? [{ id: "main", name: "Mara Plan", writable: true }, { id: "team", name: "Team holidays", writable: false }]
-          : [{ id: "https://cloud.example.org/cal/family/", name: "Family", writable: true }, { id: "https://cloud.example.org/cal/sports/", name: "Sports", writable: true }],
+          ? [
+              { id: "main", name: "Mara Plan", writable: true },
+              { id: "team", name: "Team holidays", writable: false },
+            ]
+          : [
+              {
+                id: "https://cloud.example.org/cal/family/",
+                name: "Family",
+                writable: true,
+              },
+              {
+                id: "https://cloud.example.org/cal/sports/",
+                name: "Sports",
+                writable: true,
+              },
+            ],
       },
     }),
   );
@@ -9145,12 +14761,30 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   await page.getByText("Eva Guest").waitFor();
   await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/page-settings.tsx", "components/appointments/team-list.tsx", "components/appointments/one-time-links.tsx", "components/appointments/embed-settings.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
-async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
+const appointmentSettingsCovers = [
+  "components/settings/user/appointments.tsx",
+  "components/appointments/calendar-settings.tsx",
+  "components/appointments/calendar-question.tsx",
+  "components/appointments/page-settings.tsx",
+  "components/appointments/team-list.tsx",
+  "components/appointments/one-time-links.tsx",
+  "components/appointments/embed-settings.tsx",
+  "components/appointments/past-bookings.tsx",
+  "lib/appointments/shared.ts",
+  "components/appointments/labels.ts",
+  "lib/settings-sections.ts",
+  "app/appointments.css",
+];
+async function openAppointmentType(
+  page: Page,
+  ctx: SceneContext,
+  tab?: string,
+) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
   await waitDialog(page, "Introduction");
-  if (tab) await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
+  if (tab)
+    await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
 }
 async function openTeamPage(page: Page, ctx: SceneContext) {
   await openAppointmentSettings(page, ctx);
@@ -9163,7 +14797,13 @@ const appointmentScenes: Scene[] = [
     group: "Settings",
     title: "Appointments – a team's booking page, handing a booking over",
     fullPage: true,
-    covers: ["components/appointments/team-page.tsx", "components/appointments/host-change.tsx", "components/appointments/page-settings.tsx", "components/appointments/embed-settings.tsx", "app/appointments.css"],
+    covers: [
+      "components/appointments/team-page.tsx",
+      "components/appointments/host-change.tsx",
+      "components/appointments/page-settings.tsx",
+      "components/appointments/embed-settings.tsx",
+      "app/appointments.css",
+    ],
     steps: async (page, ctx) => {
       await openTeamPage(page, ctx);
       await button(page, "Hand over: Jo Visitor").click();
@@ -9179,16 +14819,28 @@ const appointmentScenes: Scene[] = [
       await openTeamPage(page, ctx);
       await button(page, /^First advice/).click();
       await waitDialog(page, "First advice");
-      await dialog(page, "First advice").getByRole("tab", { name: "Team" }).click();
+      await dialog(page, "First advice")
+        .getByRole("tab", { name: "Team" })
+        .click();
     },
   },
-  { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: (page, ctx) => openAppointmentSettings(page, ctx) },
+  {
+    id: "settings-appointments-page",
+    group: "Settings",
+    title: "Appointments – your booking page",
+    fullPage: true,
+    covers: appointmentSettingsCovers,
+    steps: (page, ctx) => openAppointmentSettings(page, ctx),
+  },
   {
     id: "settings-appointment-calendars",
     group: "Settings",
     title: "Appointments – a calendar that is not reached, connecting CalDAV",
     fullPage: true,
-    covers: ["components/appointments/calendar-settings.tsx", "app/appointments.css"],
+    covers: [
+      "components/appointments/calendar-settings.tsx",
+      "app/appointments.css",
+    ],
     steps: async (page, ctx) => {
       await openAppointmentSettings(page, ctx, true);
       await button(page, "Connect CalDAV").click();
@@ -9206,7 +14858,13 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-times",
     group: "Settings",
     title: "Appointments – times of a type, public holidays",
-    covers: ["components/appointments/type-editor.tsx", "components/appointments/holiday-settings.tsx", "components/appointments/labels.ts", "lib/appointments/holidays.ts", "app/appointments.css"],
+    covers: [
+      "components/appointments/type-editor.tsx",
+      "components/appointments/holiday-settings.tsx",
+      "components/appointments/labels.ts",
+      "lib/appointments/holidays.ts",
+      "app/appointments.css",
+    ],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Times"),
   },
   {
@@ -9220,10 +14878,15 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-holidays",
     group: "Settings",
     title: "Appointments – public holidays, one by one",
-    covers: ["components/appointments/holiday-settings.tsx", "app/appointments.css"],
+    covers: [
+      "components/appointments/holiday-settings.tsx",
+      "app/appointments.css",
+    ],
     steps: async (page, ctx) => {
       await openAppointmentType(page, ctx, "Times");
-      await page.getByRole("list", { name: "Public holidays" }).scrollIntoViewIfNeeded();
+      await page
+        .getByRole("list", { name: "Public holidays" })
+        .scrollIntoViewIfNeeded();
     },
   },
   {
@@ -9237,7 +14900,10 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-after",
     group: "Settings",
     title: "Appointments – afterwards: thank-you page and e-mails",
-    covers: ["components/appointments/after-settings.tsx", "app/appointments.css"],
+    covers: [
+      "components/appointments/after-settings.tsx",
+      "app/appointments.css",
+    ],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Afterwards"),
   },
   {
@@ -9264,7 +14930,11 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-embed",
     group: "Settings",
     title: "Appointments – the code for one's own website",
-    covers: ["components/appointments/embed-settings.tsx", "lib/appointments/embed.ts", "app/appointments.css"],
+    covers: [
+      "components/appointments/embed-settings.tsx",
+      "lib/appointments/embed.ts",
+      "app/appointments.css",
+    ],
     steps: async (page, ctx) => {
       await openAppointmentSettings(page, ctx);
       await button(page, "Show code").click();
@@ -9275,12 +14945,25 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-link",
     group: "Settings",
     title: "Appointments – a link for one booking, just made",
-    covers: ["components/appointments/one-time-links.tsx", "app/appointments.css"],
+    covers: [
+      "components/appointments/one-time-links.tsx",
+      "app/appointments.css",
+    ],
     steps: async (page, ctx) => {
       await openAppointmentSettings(page, ctx);
       await page.route("**/api/command", async (route) => {
-        if ((route.request().postDataJSON() as { action?: string }).action !== "appointments.link") return await route.fallback();
-        await route.fulfill({ json: { id: "l3", url: "https://flowplan.example.com/book/link/Zq3vT8mLk2WxYb7NcR4sHd9JfGa1PeUo5iVtKy6MnQw", expires: Date.UTC(2026, 10, 19) } });
+        if (
+          (route.request().postDataJSON() as { action?: string }).action !==
+          "appointments.link"
+        )
+          return await route.fallback();
+        await route.fulfill({
+          json: {
+            id: "l3",
+            url: "https://flowplan.example.com/book/link/Zq3vT8mLk2WxYb7NcR4sHd9JfGa1PeUo5iVtKy6MnQw",
+            expires: Date.UTC(2026, 10, 19),
+          },
+        });
       });
       await button(page, "Create link").click();
       const made = page.getByText("Copy the link now");
@@ -9290,7 +14973,14 @@ const appointmentScenes: Scene[] = [
 ];
 
 const authScenes: Scene[] = [
-  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx"] },
+  {
+    id: "sign-in",
+    group: "Auth",
+    title: "Sign-in",
+    path: "/login",
+    signedOut: true,
+    covers: ["components/login.tsx"],
+  },
   // The language menu of the sign-in page: a popover, a sheet on phones.
   {
     id: "sign-in-language",
@@ -9317,42 +15007,117 @@ const authScenes: Scene[] = [
       await page.locator("input[name=email]").waitFor();
     },
   },
-  { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true },
-  { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true },
+  {
+    id: "register",
+    group: "Auth",
+    title: "Register",
+    path: "/register",
+    signedOut: true,
+  },
+  {
+    id: "reset",
+    group: "Auth",
+    title: "Reset password",
+    path: "/reset",
+    signedOut: true,
+  },
   // The links of a change of the e-mail address (#405): nothing happens before the button.
-  { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true },
-  { id: "email-change-cancel", group: "Auth", title: "Cancel e-mail address change", path: "/email-change?token=gallery-example&cancel=1", signedOut: true },
+  {
+    id: "email-change-confirm",
+    group: "Auth",
+    title: "Confirm new e-mail address",
+    path: "/email-change?token=gallery-example",
+    signedOut: true,
+  },
+  {
+    id: "email-change-cancel",
+    group: "Auth",
+    title: "Cancel e-mail address change",
+    path: "/email-change?token=gallery-example&cancel=1",
+    signedOut: true,
+  },
   // The links about a dormant account (lib/dormant-accounts.ts): nothing happens before the button.
-  { id: "reactivate", group: "Auth", title: "Reactivate a dormant account", path: "/reactivate?token=gallery-example", signedOut: true },
-  { id: "keep-account", group: "Auth", title: "Keep the account before its deletion", path: "/reactivate?token=gallery-example&keep=1", signedOut: true },
+  {
+    id: "reactivate",
+    group: "Auth",
+    title: "Reactivate a dormant account",
+    path: "/reactivate?token=gallery-example",
+    signedOut: true,
+  },
+  {
+    id: "keep-account",
+    group: "Auth",
+    title: "Keep the account before its deletion",
+    path: "/reactivate?token=gallery-example&keep=1",
+    signedOut: true,
+  },
 ];
 
 // The guest page of a meeting's link (/meet/<token>): the start with the
 // name and the device check, and the waiting room (its answers made up).
 async function openGuestPage(page: Page, ctx: SceneContext) {
   const [id] = await seedMeetings(ctx);
-  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls", "guestlinks"] });
-  const link = (await ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" })) as { url: string };
+  await ctx.command({
+    action: "workspace.modules",
+    workspaceId: ctx.ids.workspaceId,
+    turnOn: ["scheduling", "calls", "guestlinks"],
+  });
+  const link = (await ctx.command({
+    action: "scheduling.guestLink",
+    meetingId: id,
+    mode: "on",
+  })) as { url: string };
   await ctx.open(new URL(link.url).pathname);
   await page.locator(".meet-join").waitFor();
 }
 // A visitor's appointment (#1655) with made-up answers: the page itself is
 // real, the gallery's server sends no e-mail and so has no booking pages.
 const APPOINTMENT_START = Date.UTC(2026, 9, 20, 8);
-async function openAppointment(page: Page, ctx: SceneContext, state: "held" | "confirmed") {
+async function openAppointment(
+  page: Page,
+  ctx: SceneContext,
+  state: "held" | "confirmed",
+) {
   const half = 30 * 60_000;
   const lastDay = Date.UTC(2026, 11, 14);
-  const booking = { state, type: "Introduction", color: "teal", host: "Mara Plan", start: APPOINTMENT_START, end: APPOINTMENT_START + half, timeZone: "Europe/Berlin", place: "call", again: { page: "mara", type: "introduction" }, canMove: true, lastDay };
+  const booking = {
+    state,
+    type: "Introduction",
+    color: "teal",
+    host: "Mara Plan",
+    start: APPOINTMENT_START,
+    end: APPOINTMENT_START + half,
+    timeZone: "Europe/Berlin",
+    place: "call",
+    again: { page: "mara", type: "introduction" },
+    canMove: true,
+    lastDay,
+  };
   // Weekdays from 9:00 to 12:00 in Berlin (UTC+2 in October).
   const starts: number[] = [];
-  for (let day = Date.UTC(2026, 9, 16); day < Date.UTC(2026, 9, 24); day += 86_400_000)
-    if (![0, 6].includes(new Date(day).getUTCDay())) for (let i = 0; i < 6; i++) starts.push(day + 7 * 3_600_000 + i * half);
-  await page.route("**/api/book/booking?*", (route) => route.fulfill({ json: booking }));
-  await page.route("**/api/book/move-slots?*", (route) => route.fulfill({ json: { starts } }));
+  for (
+    let day = Date.UTC(2026, 9, 16);
+    day < Date.UTC(2026, 9, 24);
+    day += 86_400_000
+  )
+    if (![0, 6].includes(new Date(day).getUTCDay()))
+      for (let i = 0; i < 6; i++) starts.push(day + 7 * 3_600_000 + i * half);
+  await page.route("**/api/book/booking?*", (route) =>
+    route.fulfill({ json: booking }),
+  );
+  await page.route("**/api/book/move-slots?*", (route) =>
+    route.fulfill({ json: { starts } }),
+  );
   await ctx.open("/book/m/gallery-example");
   await page.locator(".booking-state").waitFor();
 }
-const appointmentCovers = ["components/appointments/booking-manage.tsx", "components/appointments/booking-head.tsx", "components/appointments/booking-frame.tsx", "app/book/m/[token]/page.tsx", "app/appointments.css"];
+const appointmentCovers = [
+  "components/appointments/booking-manage.tsx",
+  "components/appointments/booking-head.tsx",
+  "components/appointments/booking-frame.tsx",
+  "app/book/m/[token]/page.tsx",
+  "app/appointments.css",
+];
 const publicScenes: Scene[] = [
   {
     id: "appointment-confirm",
@@ -9368,19 +15133,43 @@ const publicScenes: Scene[] = [
     title: "Booking page – nothing to book here (a used one-time link, too)",
     path: "/book/link/used",
     signedOut: true,
-    covers: ["app/book/not-found.tsx", "components/theme-on-mount.tsx", "app/book/link/[token]/page.tsx", "components/appointments/booking-frame.tsx"],
+    covers: [
+      "app/book/not-found.tsx",
+      "components/theme-on-mount.tsx",
+      "app/book/link/[token]/page.tsx",
+      "components/appointments/booking-frame.tsx",
+    ],
   },
   {
     id: "appointment-after",
     group: "Public",
     title: "Appointment: firm, with the member's own words",
     signedOut: true,
-    covers: [...appointmentCovers, "components/appointments/after-booking.tsx", "lib/appointments/links.ts"],
+    covers: [
+      ...appointmentCovers,
+      "components/appointments/after-booking.tsx",
+      "lib/appointments/links.ts",
+    ],
     steps: async (page, ctx) => {
       await openAppointment(page, ctx, "held");
       await page.route("**/api/book/confirm", (route) =>
         route.fulfill({
-          json: { state: "confirmed", type: "Introduction", color: "teal", host: "Mara Plan", start: APPOINTMENT_START, end: APPOINTMENT_START + 30 * 60_000, timeZone: "Europe/Berlin", place: "call", again: null, canMove: true, lastDay: Date.UTC(2026, 11, 14), after: { text: "Good to know before we talk:\n[How to prepare](https://example.com/prepare)" } },
+          json: {
+            state: "confirmed",
+            type: "Introduction",
+            color: "teal",
+            host: "Mara Plan",
+            start: APPOINTMENT_START,
+            end: APPOINTMENT_START + 30 * 60_000,
+            timeZone: "Europe/Berlin",
+            place: "call",
+            again: null,
+            canMove: true,
+            lastDay: Date.UTC(2026, 11, 14),
+            after: {
+              text: "Good to know before we talk:\n[How to prepare](https://example.com/prepare)",
+            },
+          },
         }),
       );
       await button(page, "Confirm appointment").click();
@@ -9432,22 +15221,64 @@ const publicScenes: Scene[] = [
     signedOut: true,
     realTime: true,
     steps: async (page, ctx) => {
-      await page.route("**/api/meet/guest/knock", (route) => route.fulfill({ json: { guest: "00000000-0000-4000-8000-000000000001", key: "gallery", name: "Gina Gast" } }));
-      await page.route("**/api/meet/guest/wait?*", (route) => route.fulfill({ json: { state: "waiting", call: false, position: 2 } }));
-      await page.route("**/api/meet/guest/leave", (route) => route.fulfill({ json: { ok: true } }));
+      await page.route("**/api/meet/guest/knock", (route) =>
+        route.fulfill({
+          json: {
+            guest: "00000000-0000-4000-8000-000000000001",
+            key: "gallery",
+            name: "Gina Gast",
+          },
+        }),
+      );
+      await page.route("**/api/meet/guest/wait?*", (route) =>
+        route.fulfill({ json: { state: "waiting", call: false, position: 2 } }),
+      );
+      await page.route("**/api/meet/guest/leave", (route) =>
+        route.fulfill({ json: { ok: true } }),
+      );
       await openGuestPage(page, ctx);
       await page.locator(".meet-name input").fill("Gina Gast");
       await page.locator(".meet-join button[type=submit]").click();
       await page.locator(".meet-pulse").waitFor();
     },
   },
-  { id: "public-document", group: "Public", title: "Published document", path: (c) => `/share/${c.ids.publicDocToken}`, signedOut: true },
-  { id: "public-database", group: "Public", title: "Published database", path: (c) => `/share/${c.ids.publicDbToken}`, signedOut: true },
-  { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
-  { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true },
+  {
+    id: "public-document",
+    group: "Public",
+    title: "Published document",
+    path: (c) => `/share/${c.ids.publicDocToken}`,
+    signedOut: true,
+  },
+  {
+    id: "public-database",
+    group: "Public",
+    title: "Published database",
+    path: (c) => `/share/${c.ids.publicDbToken}`,
+    signedOut: true,
+  },
+  {
+    id: "share-link",
+    group: "Public",
+    title: "Share link (editor)",
+    path: (c) => `/share/${c.ids.shareLinkToken}`,
+    signedOut: true,
+  },
+  {
+    id: "public-templates",
+    group: "Public",
+    title: "Template gallery",
+    path: "/templates",
+    signedOut: true,
+  },
   // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
   // the link under a published page.
-  { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true },
+  {
+    id: "report-content",
+    group: "Public",
+    title: "Report content: form",
+    path: (c) => `/report?share=${c.ids.publicDocToken}`,
+    signedOut: true,
+  },
   // Copying a publication with a page a copy cannot hold (#1414): the
   // copy names it before it opens. The command's answer is set here, so
   // the gallery's workspace gets no copy.
@@ -9458,9 +15289,17 @@ const publicScenes: Scene[] = [
     covers: ["components/publication-copy.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/command", (route) => {
-        const body = route.request().postDataJSON() as { action?: string } | null;
+        const body = route.request().postDataJSON() as {
+          action?: string;
+        } | null;
         if (body?.action !== "publication.copy") return route.continue();
-        return route.fulfill({ json: { id: ctx.ids.workspaceId, pages: 3, skipped: [{ title: "Team dashboard", kind: "dashboard" }] } });
+        return route.fulfill({
+          json: {
+            id: ctx.ids.workspaceId,
+            pages: 3,
+            skipped: [{ title: "Team dashboard", kind: "dashboard" }],
+          },
+        });
       });
       await ctx.open(`/share/${ctx.ids.publicDocToken}`);
       await button(page, "Copy to my workspace").click();
@@ -9504,10 +15343,17 @@ const publicScenes: Scene[] = [
     group: "Public",
     title: "Published pages with side bar",
     signedOut: true,
-    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/document-outline.tsx"],
+    covers: [
+      "components/public-site-nav.tsx",
+      "components/public-page.tsx",
+      "components/document-outline.tsx",
+    ],
     steps: async (page, ctx) => {
       await publishedSite(ctx);
-      if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
+      if (!ctx.phone)
+        await page
+          .getByRole("navigation", { name: "Pages of the publication" })
+          .waitFor();
     },
   },
   // A published folder: its files read-only, the pages below it as links.
@@ -9517,13 +15363,26 @@ const publicScenes: Scene[] = [
     title: `Published folder as ${view === "list" ? "a list" : "tiles"}`,
     signedOut: true,
     fullPage: true,
-    covers: ["components/public-folder.tsx", "components/public-page.tsx", "components/file-thumb.tsx", "app/folder.css"],
+    covers: [
+      "components/public-folder.tsx",
+      "components/public-page.tsx",
+      "components/file-thumb.tsx",
+      "app/folder.css",
+    ],
     steps: async (page, ctx) => {
       const { id } = await folderFixture(ctx, "Renovation documents");
-      await ctx.command({ action: "page.publish", pageId: id, enabled: true, includeChildren: true });
-      const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page.public_token as string;
+      await ctx.command({
+        action: "page.publish",
+        pageId: id,
+        enabled: true,
+        includeChildren: true,
+      });
+      const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page
+        .public_token as string;
       await ctx.open(`/share/${token}${view === "tiles" ? "?view=tiles" : ""}`);
-      await page.getByRole("link", { name: "Floor plan.png", exact: true }).waitFor();
+      await page
+        .getByRole("link", { name: "Floor plan.png", exact: true })
+        .waitFor();
       await folderDates(page);
     },
   })),
@@ -9536,8 +15395,14 @@ const publicScenes: Scene[] = [
     steps: async (page, ctx) => {
       await publishedSite(ctx);
       if (ctx.phone) await button(page, "Show pages").click();
-      await page.getByRole("searchbox", { name: "Search pages" }).fill("coffee");
-      await page.getByRole("list", { name: "Search results" }).getByRole("link").first().waitFor();
+      await page
+        .getByRole("searchbox", { name: "Search pages" })
+        .fill("coffee");
+      await page
+        .getByRole("list", { name: "Search results" })
+        .getByRole("link")
+        .first()
+        .waitFor();
     },
   },
   {
@@ -9556,8 +15421,20 @@ const publicScenes: Scene[] = [
 ];
 
 const errorScenes: Scene[] = [
-  { id: "not-found", group: "Errors", title: "404", path: "/does-not-exist", signedOut: true, covers: ["app/not-found.tsx"] },
-  { id: "not-found-signed-in", group: "Errors", title: "404 (signed in)", path: "/does-not-exist" },
+  {
+    id: "not-found",
+    group: "Errors",
+    title: "404",
+    path: "/does-not-exist",
+    signedOut: true,
+    covers: ["app/not-found.tsx"],
+  },
+  {
+    id: "not-found-signed-in",
+    group: "Errors",
+    title: "404 (signed in)",
+    path: "/does-not-exist",
+  },
   {
     id: "unknown-page",
     group: "Errors",
@@ -9573,11 +15450,31 @@ const errorScenes: Scene[] = [
     // A stored copy from long ago (the gallery's clock stands at 15 October)
     // whose update fails (#1514).
     steps: async (page) => {
-      await page.context().route("**/api/offline/changes**", (route) => route.fulfill({ status: 503, body: "" }));
+      await page
+        .context()
+        .route("**/api/offline/changes**", (route) =>
+          route.fulfill({ status: 503, body: "" }),
+        );
       await page.evaluate(async () => {
-        const { user, workspace } = await (await fetch("/api/bootstrap")).json();
-        const marker = { user: user.id, workspace: workspace.id, since: Date.UTC(2026, 8, 28), lastRefresh: Date.UTC(2026, 8, 28), pages: 12, bytes: 1 };
-        await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }));
+        const { user, workspace } = await (
+          await fetch("/api/bootstrap")
+        ).json();
+        const marker = {
+          user: user.id,
+          workspace: workspace.id,
+          since: Date.UTC(2026, 8, 28),
+          lastRefresh: Date.UTC(2026, 8, 28),
+          pages: 12,
+          bytes: 1,
+        };
+        await (
+          await caches.open("flowplan-settings")
+        ).put(
+          "/__flowplan-offline",
+          new Response(JSON.stringify(marker), {
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
       });
       await page.reload();
       await page.locator(".offline-copy-warning").waitFor({ timeout: 30_000 });
@@ -9592,15 +15489,39 @@ const errorScenes: Scene[] = [
     // A copy updated just now without two pages and a large file (#1741).
     steps: async (page) => {
       await page.evaluate(async () => {
-        const { user, workspace, pages } = await (await fetch("/api/bootstrap")).json();
-        const [a, b, c] = pages.filter((p: { kind: string; title: string }) => p.kind === "document" && p.title);
+        const { user, workspace, pages } = await (
+          await fetch("/api/bootstrap")
+        ).json();
+        const [a, b, c] = pages.filter(
+          (p: { kind: string; title: string }) =>
+            p.kind === "document" && p.title,
+        );
         const failed = [
           { url: `/api/pages/${a.id}`, reason: "server", status: 500 },
           { url: `/api/pages/${b.id}`, reason: "failed" },
-          { url: "/api/files/00000000-0000-4000-8000-000000000001", reason: "size", page: c.id },
+          {
+            url: "/api/files/00000000-0000-4000-8000-000000000001",
+            reason: "size",
+            page: c.id,
+          },
         ];
-        const marker = { user: user.id, workspace: workspace.id, since: Date.now(), lastRefresh: Date.now(), pages: pages.length, bytes: 4_200_000, failed };
-        await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }));
+        const marker = {
+          user: user.id,
+          workspace: workspace.id,
+          since: Date.now(),
+          lastRefresh: Date.now(),
+          pages: pages.length,
+          bytes: 4_200_000,
+          failed,
+        };
+        await (
+          await caches.open("flowplan-settings")
+        ).put(
+          "/__flowplan-offline",
+          new Response(JSON.stringify(marker), {
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
       });
       await page.reload();
       await page.getByTestId("offline-missed").waitFor({ timeout: 30_000 });
@@ -9628,16 +15549,39 @@ const errorScenes: Scene[] = [
     path: docPath,
     // Two pages whose changes wait: one for the connection, one deleted (#1561).
     steps: async (page) => {
-      const user = await page.evaluate(async () => (await (await fetch("/api/bootstrap")).json()).user.id as string);
-      await page.route("**/api/command", (route) => (/\.sync"/.test(route.request().postData() || "") ? route.abort() : route.fallback()));
+      const user = await page.evaluate(
+        async () =>
+          (await (await fetch("/api/bootstrap")).json()).user.id as string,
+      );
+      await page.route("**/api/command", (route) =>
+        /\.sync"/.test(route.request().postData() || "")
+          ? route.abort()
+          : route.fallback(),
+      );
       await page.evaluate((userId) => {
         // Not due for a while: the sender would find no text for them.
         const at = Date.now() + 50_000;
         for (const [pageId, title, more] of [
           ["00000000-0000-4000-8000-000000000001", "Travel notes", {}],
-          ["00000000-0000-4000-8000-000000000002", "Old draft", { reason: "gone", tried: Date.now() }],
+          [
+            "00000000-0000-4000-8000-000000000002",
+            "Old draft",
+            { reason: "gone", tried: Date.now() },
+          ],
         ] as const)
-          localStorage.setItem(`flowplan:unsent:${userId}:${pageId}#scene`, JSON.stringify({ kind: "document", name: pageId, pageId, generation: "1", title, since: Date.now() - 60_000, at, ...more }));
+          localStorage.setItem(
+            `flowplan:unsent:${userId}:${pageId}#scene`,
+            JSON.stringify({
+              kind: "document",
+              name: pageId,
+              pageId,
+              generation: "1",
+              title,
+              since: Date.now() - 60_000,
+              at,
+              ...more,
+            }),
+          );
         window.dispatchEvent(new Event("flowplan:unsent"));
       }, user);
       await page.locator(".unsent-note-button").click({ timeout: 15_000 });
@@ -9659,7 +15603,9 @@ const mobileScenes: Scene[] = [
     covers: ["components/document-block-controls.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Handles");
-      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).waitFor();
+      await page
+        .getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ })
+        .waitFor();
     },
   },
   {
@@ -9670,8 +15616,12 @@ const mobileScenes: Scene[] = [
     covers: ["components/block-arrange.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Arrange");
-      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).click();
-      await page.getByRole("menuitem", { name: "Arrange blocks", exact: true }).click();
+      await page
+        .getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ })
+        .click();
+      await page
+        .getByRole("menuitem", { name: "Arrange blocks", exact: true })
+        .click();
       await waitDialog(page, "Arrange blocks");
     },
   },
@@ -9683,9 +15633,15 @@ const mobileScenes: Scene[] = [
     covers: ["components/document-block-controls.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Move to");
-      await page.getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ }).click();
-      await page.getByRole("menuitem", { name: "Move to …", exact: true }).click();
-      await page.getByRole("menuitem", { name: "To the end", exact: true }).waitFor();
+      await page
+        .getByRole("button", { name: /^Block actions: [^·]+ · Alpha$/ })
+        .click();
+      await page
+        .getByRole("menuitem", { name: "Move to …", exact: true })
+        .click();
+      await page
+        .getByRole("menuitem", { name: "To the end", exact: true })
+        .waitFor();
     },
   },
   {
@@ -9695,7 +15651,13 @@ const mobileScenes: Scene[] = [
     path: "#home",
     devices: ["phone"],
     // The drawer slides and the page dims with the tap (#1314).
-    covers: ["components/mobile-tab-bar.tsx", "components/phone-new-action.ts", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
+    covers: [
+      "components/mobile-tab-bar.tsx",
+      "components/phone-new-action.ts",
+      "components/drawer-swipe.ts",
+      "app/drawer-swipe.css",
+      "app/sidebar.css",
+    ],
     steps: async (page) => {
       await openDrawer(page);
     },
@@ -9703,7 +15665,7 @@ const mobileScenes: Scene[] = [
   {
     id: "phone-more",
     group: "Mobile-only",
-    title: "\"More\" sheet",
+    title: '"More" sheet',
     path: "#home",
     devices: ["phone"],
     covers: ["components/sidebar-tools.tsx"],
@@ -9720,7 +15682,10 @@ const mobileScenes: Scene[] = [
     path: "#home",
     devices: ["phone"],
     steps: async (page) => {
-      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New page" }).click();
+      await page
+        .locator(".mobile-tab-bar")
+        .getByRole("button", { name: "New page" })
+        .click();
       await waitDialog(page, "New page");
     },
   },
@@ -9745,8 +15710,12 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page) => {
       await button(page, "Page actions").click();
-      await menu(page).getByRole("menuitem", { name: "More …", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Copy link", exact: true }).waitFor();
+      await menu(page)
+        .getByRole("menuitem", { name: "More …", exact: true })
+        .click();
+      await menu(page)
+        .getByRole("menuitem", { name: "Copy link", exact: true })
+        .waitFor();
     },
   },
   {
@@ -9774,7 +15743,10 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Toolbar");
       await editor(page).getByText("Bravo", { exact: true }).tap();
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).waitFor();
+      await page
+        .getByRole("toolbar", { name: "Text formatting" })
+        .getByRole("button", { name: "More formatting" })
+        .waitFor();
     },
   },
   {
@@ -9782,11 +15754,18 @@ const mobileScenes: Scene[] = [
     group: "Mobile-only",
     title: "Formatting toolbar on a phone: More",
     devices: ["phone"],
-    covers: ["components/format-menus.tsx", "components/menu-sheet-chrome.tsx", "app/mobile-ux.css"],
+    covers: [
+      "components/format-menus.tsx",
+      "components/menu-sheet-chrome.tsx",
+      "app/mobile-ux.css",
+    ],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Toolbar");
       await editor(page).getByText("Bravo", { exact: true }).tap();
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).tap();
+      await page
+        .getByRole("toolbar", { name: "Text formatting" })
+        .getByRole("button", { name: "More formatting" })
+        .tap();
       await menu(page).waitFor();
     },
   },
@@ -9800,12 +15779,22 @@ const mobileScenes: Scene[] = [
     covers: ["components/cell-popover.tsx", "app/database-phone.css"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await page.getByRole("button", { name: "Show as a table", exact: true }).click();
-      const cell = page.locator(".data-table tbody tr").first().locator("td:has(.date-cell)").first();
-      await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
+      await page
+        .getByRole("button", { name: "Show as a table", exact: true })
+        .click();
+      const cell = page
+        .locator(".data-table tbody tr")
+        .first()
+        .locator("td:has(.date-cell)")
+        .first();
+      await cell.evaluate((el) =>
+        el.scrollIntoView({ block: "center", inline: "end" }),
+      );
       const box = (await cell.boundingBox())!;
       await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
-      await page.locator(".cell-popover.cell-popover-sheet input[type=date]").waitFor();
+      await page
+        .locator(".cell-popover.cell-popover-sheet input[type=date]")
+        .waitFor();
     },
   },
   {
@@ -9836,7 +15825,10 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx, { groupBy: "status" });
-      await page.locator(".phone-group-head button").filter({ hasText: "Done" }).click();
+      await page
+        .locator(".phone-group-head button")
+        .filter({ hasText: "Done" })
+        .click();
     },
   },
   {
@@ -9886,7 +15878,11 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       const box = (await page.locator(".phone-card").nth(1).boundingBox())!;
-      await touchSwipe(page, { x: box.x + box.width - 30, y: box.y + box.height / 2 }, { x: box.x + 40, y: box.y + box.height / 2 + 3 });
+      await touchSwipe(
+        page,
+        { x: box.x + box.width - 30, y: box.y + box.height / 2 },
+        { x: box.x + 40, y: box.y + box.height / 2 + 3 },
+      );
       await page.locator(".phone-card-wrap.revealed").waitFor();
     },
   },
@@ -9897,9 +15893,14 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
+      await page
+        .locator(".mobile-tab-bar")
+        .getByRole("button", { name: "New record", exact: true })
+        .click();
       await waitDialog(page, "New record");
-      await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
+      await dialog(page, "New record")
+        .getByLabel("Name", { exact: true })
+        .fill("Book the venue");
     },
   },
   {
@@ -9909,10 +15910,17 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
+      await page
+        .locator(".mobile-tab-bar")
+        .getByRole("button", { name: "New record", exact: true })
+        .click();
       await waitDialog(page, "New record");
-      await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
-      await dialog(page, "New record").getByRole("button", { name: /^Due/ }).click();
+      await dialog(page, "New record")
+        .getByLabel("Name", { exact: true })
+        .fill("Book the venue");
+      await dialog(page, "New record")
+        .getByRole("button", { name: /^Due/ })
+        .click();
       await page.locator(".phone-date").waitFor();
     },
   },
@@ -9924,7 +15932,10 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       const box = (await page.locator(".phone-card").first().boundingBox())!;
-      await touchHold(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      await touchHold(page, {
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+      });
       await page.locator(".phone-card-main").nth(2).click();
       await page.getByRole("toolbar", { name: "Selected records" }).waitFor();
     },
@@ -9935,8 +15946,13 @@ const mobileScenes: Scene[] = [
     title: "Filter sheet",
     devices: ["phone"],
     steps: async (page, ctx) => {
-      await phoneDatabase(page, ctx, { filters: [{ field: "status", op: "neq", value: "Done" }] });
-      await page.getByRole("toolbar", { name: "View tools" }).getByRole("button", { name: "Filter" }).click();
+      await phoneDatabase(page, ctx, {
+        filters: [{ field: "status", op: "neq", value: "Done" }],
+      });
+      await page
+        .getByRole("toolbar", { name: "View tools" })
+        .getByRole("button", { name: "Filter" })
+        .click();
       await waitDialog(page, "Filters");
     },
   },
@@ -9947,7 +15963,10 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx, { groupBy: "status" });
-      await page.getByRole("toolbar", { name: "View tools" }).getByRole("button", { name: "Group" }).click();
+      await page
+        .getByRole("toolbar", { name: "View tools" })
+        .getByRole("button", { name: "Group" })
+        .click();
       await waitDialog(page, "Grouping");
     },
   },
@@ -9961,8 +15980,14 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     covers: ["components/ui.tsx", "components/ui-kit/panels.tsx"],
     steps: async (page) => {
-      await page.getByRole("button", { name: /Invite member|Invite/ }).first().click();
-      await page.locator(".modal.modal-sheet > .sheet-handle + .modal-heading").last().waitFor();
+      await page
+        .getByRole("button", { name: /Invite member|Invite/ })
+        .first()
+        .click();
+      await page
+        .locator(".modal.modal-sheet > .sheet-handle + .modal-heading")
+        .last()
+        .waitFor();
     },
   },
   {
@@ -9974,7 +15999,9 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       await page.locator(".phone-card-more").first().click();
-      await page.locator(".menu-sheet > .sheet-handle + .modal-heading").waitFor();
+      await page
+        .locator(".menu-sheet > .sheet-handle + .modal-heading")
+        .waitFor();
       await ctx.settle();
     },
   },
@@ -9983,12 +16010,18 @@ const mobileScenes: Scene[] = [
     group: "Mobile-only",
     title: "A view's context menu as the sheet (long press)",
     devices: ["phone"],
-    covers: ["components/context-menu.tsx", "components/context-menu-sheet.tsx"],
+    covers: [
+      "components/context-menu.tsx",
+      "components/context-menu-sheet.tsx",
+    ],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       const chip = page.locator('.phone-view-chip[aria-current="true"]');
       const box = (await chip.boundingBox())!;
-      await touchHold(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      await touchHold(page, {
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+      });
       await page.locator(".context-menu-sheet").waitFor();
     },
   },
@@ -10002,20 +16035,37 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     covers: ["components/hide-keyboard-button.tsx"],
     steps: async (page, ctx) => {
-      const id = await ctx.fixture({ title: "Launch plan", html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>" });
+      const id = await ctx.fixture({
+        title: "Launch plan",
+        html: "<p>We ship the new version in the autumn, after the beta has run for four weeks.</p>",
+      });
       await ctx.open(`#page=${id}`);
       await documentReady(page);
-      await selectText(page, "We ship the new version in the autumn, after the beta has run for four weeks.");
-      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
-      const form = page.locator(".inline-comment-new").filter({ visible: true });
-      await form.getByLabel("Comment on the passage", { exact: true }).fill("Four weeks or three?");
+      await selectText(
+        page,
+        "We ship the new version in the autumn, after the beta has run for four weeks.",
+      );
+      await page
+        .locator(".tiptap.document-editor")
+        .evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
+      const form = page
+        .locator(".inline-comment-new")
+        .filter({ visible: true });
+      await form
+        .getByLabel("Comment on the passage", { exact: true })
+        .fill("Four weeks or three?");
       await button(form, "Send comment").click();
       const sheet = page.locator(".comment-popover");
       await sheet.locator(".inline-comment-message").waitFor();
       await button(sheet, "Reply").click();
-      await sheet.getByRole("textbox", { name: "Reply", exact: true }).fill("Three should be enough.");
+      await sheet
+        .getByRole("textbox", { name: "Reply", exact: true })
+        .fill("Three should be enough.");
       const size = page.viewportSize()!;
-      await page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.58) });
+      await page.setViewportSize({
+        width: size.width,
+        height: Math.round(size.height * 0.58),
+      });
       await page.locator(".hide-keyboard-fab").waitFor();
       await ctx.settle();
     },
@@ -10033,9 +16083,15 @@ const mobileScenes: Scene[] = [
       const box = (await page.locator(".inbox-header").boundingBox())!;
       const from = { x: box.x + box.width / 2, y: box.y + 10 };
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [from],
+      });
       for (let i = 1; i <= 12; i++) {
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y + (240 * i) / 12 }] });
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: from.x, y: from.y + (240 * i) / 12 }],
+        });
         await page.waitForTimeout(16);
       }
       await page.locator(".pull-refresh[data-armed]").waitFor();
@@ -10045,7 +16101,11 @@ const mobileScenes: Scene[] = [
 
 // An order overview with ticket, order number and customer frozen, in pages
 // of 20 (#1172, #1173); phones see the table, not cards.
-async function frozenTable(page: Page, ctx: SceneContext, view: Record<string, unknown> = {}) {
+async function frozenTable(
+  page: Page,
+  ctx: SceneContext,
+  view: Record<string, unknown> = {},
+) {
   const db = await ctx.fixture({ kind: "database", title: "Orders" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const title = database.fields[0].id as string;
@@ -10057,7 +16117,13 @@ async function frozenTable(page: Page, ctx: SceneContext, view: Record<string, u
       { ...database.fields[0], name: "Ticket" },
       { id: "order", name: "Order no.", type: "text" },
       { id: "customer", name: "Customer", type: "text" },
-      { id: "status", name: "Status", type: "select", options: ["New", "Shipped", "Returned"], optionColors: { New: "blue", Shipped: "green", Returned: "orange" } },
+      {
+        id: "status",
+        name: "Status",
+        type: "select",
+        options: ["New", "Shipped", "Returned"],
+        optionColors: { New: "blue", Shipped: "green", Returned: "orange" },
+      },
       { id: "amount", name: "Amount", type: "number" },
       { id: "city", name: "City", type: "text" },
       { id: "phone", name: "Phone", type: "text" },
@@ -10080,21 +16146,44 @@ async function frozenTable(page: Page, ctx: SceneContext, view: Record<string, u
     ],
   });
   const cities = ["Berlin", "Hamburg", "Munich", "Cologne", "Leipzig"];
-  const people = ["Anna Becker", "Jonas Weber", "Mia Schulz", "Lukas Fischer", "Lea Wagner", "Paul Hoffmann"];
+  const people = [
+    "Anna Becker",
+    "Jonas Weber",
+    "Mia Schulz",
+    "Lukas Fischer",
+    "Lea Wagner",
+    "Paul Hoffmann",
+  ];
   for (let i = 1; i <= 45; i++)
     await ctx.command({
       action: "row.create",
       pageId: db,
-      cells: { [title]: `T-${4100 + i}`, order: `A-${20260 + i * 7}`, customer: people[i % people.length], status: ["New", "Shipped", "Returned"][i % 3], amount: 40 + ((i * 37) % 260), city: cities[i % cities.length], phone: `+49 30 ${1000 + i * 13}`, notes: i % 4 ? "" : "Call back after delivery" },
+      cells: {
+        [title]: `T-${4100 + i}`,
+        order: `A-${20260 + i * 7}`,
+        customer: people[i % people.length],
+        status: ["New", "Shipped", "Returned"][i % 3],
+        amount: 40 + ((i * 37) % 260),
+        city: cities[i % cities.length],
+        phone: `+49 30 ${1000 + i * 13}`,
+        notes: i % 4 ? "" : "Call back after delivery",
+      },
     });
   // Before the app loads (the page is still about:blank here, where
   // localStorage throws and the scene ended with an empty screenshot).
-  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+  if (ctx.phone)
+    await page.addInitScript(() =>
+      localStorage.setItem("flowplan-phone-table", '["*"]'),
+    );
   await ctx.open(`#page=${db}`);
   await page.locator(".table-pager").waitFor();
 }
 // A task database of its own for the phone scenes (#992), opened as cards.
-async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string, unknown> = {}) {
+async function phoneDatabase(
+  page: Page,
+  ctx: SceneContext,
+  view: Record<string, unknown> = {},
+) {
   const db = await ctx.fixture({ kind: "database", title: "Launch plan" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
@@ -10103,45 +16192,111 @@ async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string,
     version: database.version,
     fields: [
       { id: "title", name: "Name", type: "text" },
-      { id: "status", name: "Status", type: "select", options: ["To do", "In progress", "Done"], optionColors: { "To do": "gray", "In progress": "blue", Done: "green" } },
+      {
+        id: "status",
+        name: "Status",
+        type: "select",
+        options: ["To do", "In progress", "Done"],
+        optionColors: { "To do": "gray", "In progress": "blue", Done: "green" },
+      },
       { id: "due", name: "Due", type: "date" },
-      { id: "tags", name: "Tags", type: "multiselect", options: ["Design", "Web", "Press"] },
+      {
+        id: "tags",
+        name: "Tags",
+        type: "multiselect",
+        options: ["Design", "Web", "Press"],
+      },
       { id: "notes", name: "Notes", type: "text" },
     ],
     views: [
-      { id: "table", name: "All tasks", type: "table", filters: [], sorts: [], default: true, ...view },
-      { id: "board", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status" },
-      { id: "calendar", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "due" },
+      {
+        id: "table",
+        name: "All tasks",
+        type: "table",
+        filters: [],
+        sorts: [],
+        default: true,
+        ...view,
+      },
+      {
+        id: "board",
+        name: "Board",
+        type: "board",
+        filters: [],
+        sorts: [],
+        groupBy: "status",
+      },
+      {
+        id: "calendar",
+        name: "Calendar",
+        type: "calendar",
+        filters: [],
+        sorts: [],
+        dateField: "due",
+      },
     ],
   });
   for (const [title, status, due, tags] of [
     ["Write the press release", "In progress", "2026-12-09", ["Press"]],
-    ["Final check of the landing page", "To do", "2026-12-11", ["Web", "Design"]],
+    [
+      "Final check of the landing page",
+      "To do",
+      "2026-12-11",
+      ["Web", "Design"],
+    ],
     ["Send invitations", "To do", "2026-12-14", []],
     ["Order the banners", "Done", "2026-12-02", ["Design"]],
     ["Book the photographer", "To do", "", []],
     ["Update the FAQ", "In progress", "2026-12-12", ["Web"]],
   ] as const)
-    await ctx.command({ action: "row.create", pageId: db, cells: { title, status, ...(due ? { due } : {}), tags, notes: "" } });
+    await ctx.command({
+      action: "row.create",
+      pageId: db,
+      cells: { title, status, ...(due ? { due } : {}), tags, notes: "" },
+    });
   await ctx.open(`#page=${db}`);
   await page.locator(".phone-card").first().waitFor();
 }
 // A one-finger swipe and a long press, as the touch screen sends them.
-async function touchSwipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+async function touchSwipe(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [from],
+  });
   for (let i = 1; i <= 12; i++) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }] });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        {
+          x: from.x + ((to.x - from.x) * i) / 12,
+          y: from.y + ((to.y - from.y) * i) / 12,
+        },
+      ],
+    });
     await page.waitForTimeout(16);
   }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
   await page.waitForTimeout(350);
 }
 async function touchHold(page: Page, at: { x: number; y: number }) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [at],
+  });
   await page.waitForTimeout(800);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
   await page.waitForTimeout(200);
 }
 
@@ -10154,7 +16309,13 @@ const designSystemScenes: Scene[] = [
     title: "UI building blocks",
     path: "/ui-kit",
     fullPage: true,
-    covers: ["components/ui-kit/controls.tsx", "components/ui-kit/rows.tsx", "components/ui-kit/panels.tsx", "components/ui-kit/gallery.tsx", "app/ui-kit.css"],
+    covers: [
+      "components/ui-kit/controls.tsx",
+      "components/ui-kit/rows.tsx",
+      "components/ui-kit/panels.tsx",
+      "components/ui-kit/gallery.tsx",
+      "app/ui-kit.css",
+    ],
     steps: async (page) => {
       await page.locator(".ui-kit-page").waitFor();
     },
@@ -10169,7 +16330,14 @@ const designSystemScenes: Scene[] = [
 // made at run time).
 // The mail client (off by default) only for these scenes.
 const MAIL_ON = { mailClient: true, mailClientAi: true };
-const MAIL_FILES = ["components/mail/mail-view.tsx", "components/mail/mail-sidebar.tsx", "components/mail/runtime.ts", "components/mail/use-mail.ts", "components/mail/folder-icon.tsx", "app/mail.css"];
+const MAIL_FILES = [
+  "components/mail/mail-view.tsx",
+  "components/mail/mail-sidebar.tsx",
+  "components/mail/runtime.ts",
+  "components/mail/use-mail.ts",
+  "components/mail/folder-icon.tsx",
+  "app/mail.css",
+];
 // A contact for the CRM scenes (#1439, #1440): a record with an e-mail
 // property and a mail attached on purpose (its card, lib/mail-card.ts).
 async function crmContact(ctx: SceneContext) {
@@ -10179,12 +16347,37 @@ async function crmContact(ctx: SceneContext) {
     action: "database.update",
     pageId: db,
     version: database.version,
-    fields: [...database.fields, { id: "company", name: "Company", type: "text" }, { id: "email", name: "Email", type: "email" }],
+    fields: [
+      ...database.fields,
+      { id: "company", name: "Company", type: "text" },
+      { id: "email", name: "Email", type: "email" },
+    ],
     views: database.views,
   });
-  const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Anna Berger", company: "Berger Design", email: "anna@berger-design.example" } });
-  const card = { account: "gallery01", folder: "0123456789abcdef", message: "fedcba9876543210", uid: 812, subject: "Quote for the new website", from: "Anna Berger <anna@berger-design.example>", date: "2026-11-03T09:15:00.000Z", excerpt: "Thanks for the call. Here is the quote we talked about, valid until the end of the month." };
-  await ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "attachMail", pageId: db, rowId: row.id, card } });
+  const row = await ctx.command({
+    action: "row.create",
+    pageId: db,
+    cells: {
+      title: "Anna Berger",
+      company: "Berger Design",
+      email: "anna@berger-design.example",
+    },
+  });
+  const card = {
+    account: "gallery01",
+    folder: "0123456789abcdef",
+    message: "fedcba9876543210",
+    uid: 812,
+    subject: "Quote for the new website",
+    from: "Anna Berger <anna@berger-design.example>",
+    date: "2026-11-03T09:15:00.000Z",
+    excerpt:
+      "Thanks for the call. Here is the quote we talked about, valid until the end of the month.",
+  };
+  await ctx.api.post("/api/record-history", {
+    headers: { origin: ctx.origin },
+    data: { action: "attachMail", pageId: db, rowId: row.id, card },
+  });
   return { db, row: row.id as string };
 }
 
@@ -10198,23 +16391,67 @@ const mailScenes: Scene[] = [
     group: "Databases",
     title: "CRM – last contact and next step",
     devices: ["desktop"],
-    covers: ["components/field-type-icon.tsx", "components/database-view.tsx", "lib/record-contact-server.ts"],
+    covers: [
+      "components/field-type-icon.tsx",
+      "components/database-view.tsx",
+      "lib/record-contact-server.ts",
+    ],
     steps: async (page, ctx) => {
       const { db, row } = await crmContact(ctx);
-      await ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "add", pageId: db, rowId: row, kind: "call", at: "2026-11-05T14:30:00.000Z", text: "Quote" } });
-      await ctx.command({ action: "row.create", pageId: db, cells: { title: "Ben Okafor", company: "Okafor & Partner", email: "ben@okafor.example" } });
-      const read = async (pageId: string) => (await (await ctx.api.get(`/api/pages/${pageId}`)).json()).database;
-      const table = (views: { type: string }[]) => views.filter((v) => v.type === "table").slice(0, 1);
-      const meetings = await ctx.fixture({ kind: "database", title: "Meetings" });
+      await ctx.api.post("/api/record-history", {
+        headers: { origin: ctx.origin },
+        data: {
+          action: "add",
+          pageId: db,
+          rowId: row,
+          kind: "call",
+          at: "2026-11-05T14:30:00.000Z",
+          text: "Quote",
+        },
+      });
+      await ctx.command({
+        action: "row.create",
+        pageId: db,
+        cells: {
+          title: "Ben Okafor",
+          company: "Okafor & Partner",
+          email: "ben@okafor.example",
+        },
+      });
+      const read = async (pageId: string) =>
+        (await (await ctx.api.get(`/api/pages/${pageId}`)).json()).database;
+      const table = (views: { type: string }[]) =>
+        views.filter((v) => v.type === "table").slice(0, 1);
+      const meetings = await ctx.fixture({
+        kind: "database",
+        title: "Meetings",
+      });
       const theirs = await read(meetings);
       await ctx.command({
         action: "database.update",
         pageId: meetings,
         version: theirs.version,
-        fields: [theirs.fields[0], { id: "when", name: "When", type: "date" }, { id: "contact", name: "Contact", type: "relation", relationPage: db }],
+        fields: [
+          theirs.fields[0],
+          { id: "when", name: "When", type: "date" },
+          {
+            id: "contact",
+            name: "Contact",
+            type: "relation",
+            relationPage: db,
+          },
+        ],
         views: table(theirs.views),
       });
-      await ctx.command({ action: "row.create", pageId: meetings, cells: { title: "Kick-off workshop", when: "2030-01-15T10:00", contact: [row] } });
+      await ctx.command({
+        action: "row.create",
+        pageId: meetings,
+        cells: {
+          title: "Kick-off workshop",
+          when: "2030-01-15T10:00",
+          contact: [row],
+        },
+      });
       // Only the contact's own columns, so both new ones are in the picture.
       const database = await read(db);
       await ctx.command({
@@ -10242,26 +16479,67 @@ const mailScenes: Scene[] = [
     instanceSettings: MAIL_ON,
     group: "Databases",
     title: "Record – history of a contact",
-    covers: ["components/record-history.tsx", "components/record-activity.tsx", "lib/record-contact.ts", "app/record-crm.css"],
+    covers: [
+      "components/record-history.tsx",
+      "components/record-activity.tsx",
+      "lib/record-contact.ts",
+      "app/record-crm.css",
+    ],
     steps: async (page, ctx) => {
       const { db, row } = await crmContact(ctx);
-      const entry = (kind: string, at: string, text: string) => ctx.api.post("/api/record-history", { headers: { origin: ctx.origin }, data: { action: "add", pageId: db, rowId: row, kind, at, text } });
-      await entry("call", "2026-11-05T14:30:00.000Z", "Talked through the quote; she wants a second option without the shop.");
-      await entry("note", "2026-11-06T08:00:00.000Z", "Prefers short mails, decides with her partner.");
-      const meetings = await ctx.fixture({ kind: "database", title: "Meetings" });
-      const { database } = await (await ctx.api.get(`/api/pages/${meetings}`)).json();
+      const entry = (kind: string, at: string, text: string) =>
+        ctx.api.post("/api/record-history", {
+          headers: { origin: ctx.origin },
+          data: { action: "add", pageId: db, rowId: row, kind, at, text },
+        });
+      await entry(
+        "call",
+        "2026-11-05T14:30:00.000Z",
+        "Talked through the quote; she wants a second option without the shop.",
+      );
+      await entry(
+        "note",
+        "2026-11-06T08:00:00.000Z",
+        "Prefers short mails, decides with her partner.",
+      );
+      const meetings = await ctx.fixture({
+        kind: "database",
+        title: "Meetings",
+      });
+      const { database } = await (
+        await ctx.api.get(`/api/pages/${meetings}`)
+      ).json();
       await ctx.command({
         action: "database.update",
         pageId: meetings,
         version: database.version,
-        fields: [...database.fields, { id: "when", name: "When", type: "date" }, { id: "contact", name: "Contact", type: "relation", relationPage: db }],
+        fields: [
+          ...database.fields,
+          { id: "when", name: "When", type: "date" },
+          {
+            id: "contact",
+            name: "Contact",
+            type: "relation",
+            relationPage: db,
+          },
+        ],
         views: database.views,
       });
-      await ctx.command({ action: "row.create", pageId: meetings, cells: { title: "Kick-off workshop", when: "2026-11-12T10:00", contact: [row] } });
+      await ctx.command({
+        action: "row.create",
+        pageId: meetings,
+        cells: {
+          title: "Kick-off workshop",
+          when: "2026-11-12T10:00",
+          contact: [row],
+        },
+      });
       await ctx.open(`#page=${db}&row=${row}`);
       const record = dialog(page, "Record");
       await record.waitFor();
-      await record.getByRole("button", { name: "History", exact: true }).click();
+      await record
+        .getByRole("button", { name: "History", exact: true })
+        .click();
       await record.locator(".record-history .history-entry").first().waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
     },
@@ -10273,7 +16551,12 @@ const mailScenes: Scene[] = [
     instanceSettings: MAIL_ON,
     group: "Databases",
     title: "Record – mails with a contact",
-    covers: ["components/record-mail.tsx", "components/record-mail-live.ts", "components/record-entries-store.ts", "app/record-crm.css"],
+    covers: [
+      "components/record-mail.tsx",
+      "components/record-mail-live.ts",
+      "components/record-entries-store.ts",
+      "app/record-crm.css",
+    ],
     steps: async (page, ctx) => {
       const { db, row } = await crmContact(ctx);
       await ctx.open(`#page=${db}&row=${row}`);
@@ -10293,7 +16576,9 @@ const mailScenes: Scene[] = [
     covers: ["components/workspace-app.tsx"],
     steps: async (page, ctx) => {
       await ctx.open("#mail");
-      await page.getByRole("heading", { name: "The mail client is switched off" }).waitFor();
+      await page
+        .getByRole("heading", { name: "The mail client is switched off" })
+        .waitFor();
       await button(page, /Switch on the mail client/).waitFor();
     },
   },
@@ -10304,7 +16589,11 @@ const mailScenes: Scene[] = [
     title: "Mail: set up (passphrase and recovery key)",
     covers: ["components/mail/vault-screens.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
-      await page.route("**/api/mail/vault", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { vault: null } }) : route.fallback()));
+      await page.route("**/api/mail/vault", (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({ json: { vault: null } })
+          : route.fallback(),
+      );
       await ctx.open("#mail");
       await page.getByRole("heading", { name: "Set up mail" }).waitFor();
       await page.getByLabel("Mail passphrase").fill("correct horse battery");
@@ -10317,20 +16606,48 @@ const mailScenes: Scene[] = [
     instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail: unlock with Face ID in the app",
-    covers: ["components/mail/vault-screens.tsx", "components/app-unlock.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/vault-screens.tsx",
+      "components/app-unlock.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
-      const wrap = { alg: "HKDF-SHA256/AES-256-GCM", v: 1, salt: "AA==", iv: "AA==", ct: "AA==" };
+      const wrap = {
+        alg: "HKDF-SHA256/AES-256-GCM",
+        v: 1,
+        salt: "AA==",
+        iv: "AA==",
+        ct: "AA==",
+      };
       const vault = {
         version: 1,
         updatedAt: 0,
         format: 1,
-        passphrase: { alg: "PBKDF2-SHA256/AES-256-GCM", v: 1, salt: "AA==", iterations: 600000, iv: "AA==", ct: "AA==" },
+        passphrase: {
+          alg: "PBKDF2-SHA256/AES-256-GCM",
+          v: 1,
+          salt: "AA==",
+          iterations: 600000,
+          iv: "AA==",
+          ct: "AA==",
+        },
         recovery: wrap,
         prf: [],
-        devices: [{ id: "gallery-iphone", label: "Flowplan app · iPhone", createdAt: 0, wrap }],
+        devices: [
+          {
+            id: "gallery-iphone",
+            label: "Flowplan app · iPhone",
+            createdAt: 0,
+            wrap,
+          },
+        ],
         data: { alg: "AES-256-GCM", v: 1, iv: "AA==", ct: "AA==" },
       };
-      await page.route("**/api/mail/vault", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { vault } }) : route.fallback()));
+      await page.route("**/api/mail/vault", (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({ json: { vault } })
+          : route.fallback(),
+      );
       await fakeBiometricApp(page, ["mail"]);
       await ctx.open("#mail");
       await page.getByRole("heading", { name: "Unlock mail" }).waitFor();
@@ -10356,10 +16673,17 @@ const mailScenes: Scene[] = [
     title: "Mail: reading a conversation with an attachment",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-actions.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-reader.tsx",
+      "components/mail/mail-actions.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator("a")
+        .click();
       await page.locator(".mail-attachment").first().waitFor();
     },
   },
@@ -10376,7 +16700,10 @@ const mailScenes: Scene[] = [
     covers: ["lib/mail-app/threads.ts", "lib/mail-app/inbox.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator(".mail-row-count").waitFor();
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator(".mail-row-count")
+        .waitFor();
     },
   },
   {
@@ -10386,12 +16713,23 @@ const mailScenes: Scene[] = [
     title: "Mail: a conversation open",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-thread.tsx", "components/mail/mail-reader.tsx", "lib/mail-app/quotes.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-thread.tsx",
+      "components/mail/mail-reader.tsx",
+      "lib/mail-app/quotes.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator("a")
+        .click();
       await page.locator(".mail-thread .mail-thread-line").first().waitFor();
-      await page.locator(".mail-thread .mail-text").first().waitFor({ timeout: 20_000 });
+      await page
+        .locator(".mail-thread .mail-text")
+        .first()
+        .waitFor({ timeout: 20_000 });
     },
   },
   {
@@ -10404,7 +16742,10 @@ const mailScenes: Scene[] = [
     covers: ["components/mail/mail-reader.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "New in December" }).locator("a").click();
+      await page
+        .locator(".mail-row", { hasText: "New in December" })
+        .locator("a")
+        .click();
       await page.getByText("External images were blocked").waitFor();
     },
   },
@@ -10417,11 +16758,21 @@ const mailScenes: Scene[] = [
     title: "Mail: context menu of a row",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-row-menu.tsx", "components/context-menu.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-row-menu.tsx",
+      "components/context-menu.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click({ button: "right" });
-      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Download as .eml" }).waitFor();
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator("a")
+        .click({ button: "right" });
+      await page
+        .getByRole("menu", { name: /Website relaunch proposal/ })
+        .getByRole("menuitem", { name: "Download as .eml" })
+        .waitFor();
     },
   },
   {
@@ -10434,8 +16785,14 @@ const mailScenes: Scene[] = [
     covers: ["components/mail/mail-compose.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
-      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      await page
+        .locator(".mail-row", { hasText: "Retro on Thursday" })
+        .locator("a")
+        .click();
+      await page
+        .getByRole("button", { name: /^Reply/ })
+        .first()
+        .click();
       await page.getByTestId("mail-compose").waitFor();
     },
   },
@@ -10448,11 +16805,22 @@ const mailScenes: Scene[] = [
     title: "Mail: a reply with signature and text snippets",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-compose.tsx", "components/mail/compose-helpers.tsx", "lib/mail-app/compose.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-compose.tsx",
+      "components/mail/compose-helpers.tsx",
+      "lib/mail-app/compose.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
-      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      await page
+        .locator(".mail-row", { hasText: "Retro on Thursday" })
+        .locator("a")
+        .click();
+      await page
+        .getByRole("button", { name: /^Reply/ })
+        .first()
+        .click();
       const compose = page.getByTestId("mail-compose");
       const body = compose.getByLabel("Text of the mail");
       await body.press("Control+Home");
@@ -10470,13 +16838,27 @@ const mailScenes: Scene[] = [
     title: "Mail: serial mail to a database view",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/serial-mail-dialog.tsx", "lib/mail-app/serial.ts", "lib/mail-app/placeholders.ts", "app/serial-mail.css", "components/database-view.tsx", "lib/mail-known.ts", "components/mail/background.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/serial-mail-dialog.tsx",
+      "lib/mail-app/serial.ts",
+      "lib/mail-app/placeholders.ts",
+      "app/serial-mail.css",
+      "components/database-view.tsx",
+      "lib/mail-known.ts",
+      "components/mail/background.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       const fake = galleryMailServer();
-      if (!fake) throw new Error("No fake mail server: run the gallery with --dist .next-e2e (and openssl).");
+      if (!fake)
+        throw new Error(
+          "No fake mail server: run the gallery with --dist .next-e2e (and openssl).",
+        );
       await galleryMailVault(ctx);
       await page.addInitScript((pem) => {
-        (window as unknown as Record<string, string>).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
+        (
+          window as unknown as Record<string, string>
+        ).__FLOWPLAN_E2E_MAIL_ROOTS__ = pem;
       }, fake.caPem);
       const db = await ctx.fixture({ kind: "database", title: "Leads" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -10494,9 +16876,25 @@ const mailScenes: Scene[] = [
         views: database.views,
       });
       for (const cells of [
-        { title: "Grace Hopper", first: "Grace", company: "Navy Labs", mail: "grace@example.org" },
-        { title: "Alan Turing", first: "Alan", company: "", mail: "alan@example.org" },
-        { title: "Katherine Johnson", first: "Katherine", company: "Langley", mail: "katherine@example.org", out: true },
+        {
+          title: "Grace Hopper",
+          first: "Grace",
+          company: "Navy Labs",
+          mail: "grace@example.org",
+        },
+        {
+          title: "Alan Turing",
+          first: "Alan",
+          company: "",
+          mail: "alan@example.org",
+        },
+        {
+          title: "Katherine Johnson",
+          first: "Katherine",
+          company: "Langley",
+          mail: "katherine@example.org",
+          out: true,
+        },
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
@@ -10507,11 +16905,21 @@ const mailScenes: Scene[] = [
       await box.getByRole("button", { name: "Unlock", exact: true }).click();
       await box.getByTestId("serial-mail-count").waitFor({ timeout: 30_000 });
       await box.getByLabel("Template").selectOption({ label: "newsletter" });
-      await box.getByTestId("serial-mail-preview-subject").getByText("News for Navy Labs").waitFor();
+      await box
+        .getByTestId("serial-mail-preview-subject")
+        .getByText("News for Navy Labs")
+        .waitFor();
     },
   },
   // The unsubscribe link of a serial mail, signed out (nothing happens before the button).
-  { id: "serial-unsubscribe", group: "Auth", title: "Unsubscribe from serial mail", path: "/unsubscribe?token=gallery-example-token-0000", signedOut: true, covers: ["components/serial-unsubscribe.tsx", "app/unsubscribe/page.tsx"] },
+  {
+    id: "serial-unsubscribe",
+    group: "Auth",
+    title: "Unsubscribe from serial mail",
+    path: "/unsubscribe?token=gallery-example-token-0000",
+    signedOut: true,
+    covers: ["components/serial-unsubscribe.tsx", "app/unsubscribe/page.tsx"],
+  },
   {
     id: "mail-signature",
     instanceSettings: MAIL_ON,
@@ -10524,7 +16932,11 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("tab", { name: "Mail" }).click();
-      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page
+        .locator(".mail-sidebar")
+        .getByRole("button", { name: /^Actions for / })
+        .first()
+        .click();
       await page.getByRole("menuitem", { name: "Edit account" }).click();
       await waitDialog(page, "Edit account");
       const edit = dialog(page, "Edit account");
@@ -10540,14 +16952,24 @@ const mailScenes: Scene[] = [
     e2eBuild: true,
     realTime: true,
     devices: ["desktop"],
-    covers: ["components/mail/account-dialog.tsx", "lib/mail-app/accounts.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/account-dialog.tsx",
+      "lib/mail-app/accounts.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("tab", { name: "Mail" }).click();
-      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page
+        .locator(".mail-sidebar")
+        .getByRole("button", { name: /^Actions for / })
+        .first()
+        .click();
       await page.getByRole("menuitem", { name: "Edit account" }).click();
       await waitDialog(page, "Edit account");
-      await dialog(page, "Edit account").getByLabel("More sender addresses (aliases)").scrollIntoViewIfNeeded();
+      await dialog(page, "Edit account")
+        .getByLabel("More sender addresses (aliases)")
+        .scrollIntoViewIfNeeded();
     },
   },
   // A saved draft opened from its address: the reader offers "Edit"
@@ -10559,7 +16981,12 @@ const mailScenes: Scene[] = [
     title: "Mail: a saved draft with Edit",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/mail-compose.tsx", "lib/mail-app/draft.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-reader.tsx",
+      "components/mail/mail-compose.tsx",
+      "lib/mail-app/draft.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       // Delivered once per run: a second copy (the next variant's) would
@@ -10570,9 +16997,14 @@ const mailScenes: Scene[] = [
         `From: Ada Lovelace <ada@mail-gallery.flowplan.test>\nTo: Jonas Weber <jonas@team.test>\nSubject: Budget 2027\nDate: ${new Date().toUTCString()}\nMessage-ID: <draft-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n\nHi Jonas,\n\nhere is the first part of the budget.\n`,
         ["\\Draft", "\\Seen"],
       );
-      await page.evaluate((uid) => (location.hash = `mail/gallery1/Drafts/${uid}`), draft.uid);
+      await page.evaluate(
+        (uid) => (location.hash = `mail/gallery1/Drafts/${uid}`),
+        draft.uid,
+      );
       // Enabled once the draft is loaded.
-      await page.locator(".mail-reader-bar button.ui-button-primary:enabled").waitFor({ timeout: 20_000 });
+      await page
+        .locator(".mail-reader-bar button.ui-button-primary:enabled")
+        .waitFor({ timeout: 20_000 });
     },
   },
   {
@@ -10585,7 +17017,10 @@ const mailScenes: Scene[] = [
     covers: ["components/mail/mail-actions.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page
+        .locator(".mail-row", { hasText: "Retro on Thursday" })
+        .locator("a")
+        .click();
       await page.getByRole("button", { name: "Summarize" }).click();
       await waitDialog(page, "AI for mail");
     },
@@ -10602,7 +17037,10 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("tab", { name: "Mail" }).click();
-      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Inbox" }).first().waitFor();
+      await page
+        .locator(".mail-sidebar .ui-list-row", { hasText: "Inbox" })
+        .first()
+        .waitFor();
     },
   },
   {
@@ -10620,7 +17058,9 @@ const mailScenes: Scene[] = [
       await page.getByRole("tab", { name: "Mail" }).click();
       await page.getByText("Add account").last().click();
       await waitDialog(page, "Add account");
-      await dialog(page, "Add account").getByLabel("E-mail address").fill("ada@example.org");
+      await dialog(page, "Add account")
+        .getByLabel("E-mail address")
+        .fill("ada@example.org");
     },
   },
   // Passkeys made easy to find: the lock screen's hint while none unlocks
@@ -10631,12 +17071,19 @@ const mailScenes: Scene[] = [
     instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail: unlock, with the hint to set up a passkey",
-    covers: ["components/mail/passkey-offer.tsx", "lib/mail-app/passkey-offer.ts", "components/mail/vault-screens.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/passkey-offer.tsx",
+      "lib/mail-app/passkey-offer.ts",
+      "components/mail/vault-screens.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await stubPlatformAuthenticator(page);
       await galleryMailVault(ctx);
       await ctx.open("#mail");
-      await page.getByRole("heading", { name: "Unlock mail" }).waitFor({ timeout: 20_000 });
+      await page
+        .getByRole("heading", { name: "Unlock mail" })
+        .waitFor({ timeout: 20_000 });
       await page.getByTestId("mail-passkey-hint").waitFor();
     },
   },
@@ -10647,7 +17094,11 @@ const mailScenes: Scene[] = [
     title: "Mail: after unlocking, the offer to unlock with Touch ID next time",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/passkey-offer.tsx", "lib/mail-app/passkey-offer.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/passkey-offer.tsx",
+      "lib/mail-app/passkey-offer.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await stubPlatformAuthenticator(page);
       await openGalleryMail(page, ctx);
@@ -10661,7 +17112,11 @@ const mailScenes: Scene[] = [
     title: "Mail: settings",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-settings.tsx", "components/mail/compose-helpers.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-settings.tsx",
+      "components/mail/compose-helpers.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();
@@ -10679,12 +17134,19 @@ const mailScenes: Scene[] = [
     title: "Mail: a filter rule",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/organise-ui.tsx", "components/mail/organise.ts", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/organise-ui.tsx",
+      "components/mail/organise.ts",
+      "components/mail/mail-settings.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();
       await page.getByRole("button", { name: "Filter rules …" }).click();
-      await dialog(page, "Filter rules").getByRole("button", { name: "New rule" }).click();
+      await dialog(page, "Filter rules")
+        .getByRole("button", { name: "New rule" })
+        .click();
       const editor = dialog(page, "New rule");
       await editor.getByLabel("Text of condition 1").fill("newsletter.test");
       await editor.getByLabel("Mark as read").check();
@@ -10699,10 +17161,17 @@ const mailScenes: Scene[] = [
     title: "Mail: scheduled, snoozed and reminders",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/organise-ui.tsx", "components/mail/organise.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/organise-ui.tsx",
+      "components/mail/organise.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.getByRole("button", { name: /^Scheduled/ }).first().click();
+      await page
+        .getByRole("button", { name: /^Scheduled/ })
+        .first()
+        .click();
       await waitDialog(page, "Scheduled");
     },
   },
@@ -10713,16 +17182,29 @@ const mailScenes: Scene[] = [
     title: "Mail: send later",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-compose.tsx", "components/mail/organise-ui.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-compose.tsx",
+      "components/mail/organise-ui.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
-      await page.getByRole("button", { name: /^Reply/ }).first().click();
+      await page
+        .locator(".mail-row", { hasText: "Retro on Thursday" })
+        .locator("a")
+        .click();
+      await page
+        .getByRole("button", { name: /^Reply/ })
+        .first()
+        .click();
       // Opened with the keyboard: on phones the menu rises as a sheet under
       // the button at the bottom edge, and the mouse button's release (a
       // click; a real finger's is held back, components/menu-sheet-chrome.tsx)
       // would choose the sheet's last item, "After 14 days".
-      await page.getByTestId("mail-compose").getByRole("button", { name: "More send options" }).press("Enter");
+      await page
+        .getByTestId("mail-compose")
+        .getByRole("button", { name: "More send options" })
+        .press("Enter");
       await page.getByRole("menuitem", { name: "Send later …" }).click();
       await waitDialog(page, "Send later");
     },
@@ -10734,10 +17216,17 @@ const mailScenes: Scene[] = [
     title: "Mail: snooze a mail",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-reader.tsx", "components/mail/organise-ui.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-reader.tsx",
+      "components/mail/organise-ui.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Retro on Thursday" }).locator("a").click();
+      await page
+        .locator(".mail-row", { hasText: "Retro on Thursday" })
+        .locator("a")
+        .click();
       await page.getByRole("button", { name: "More actions" }).click();
       await page.getByRole("menuitem", { name: "Snooze …" }).click();
       await waitDialog(page, "Snooze until …");
@@ -10750,10 +17239,17 @@ const mailScenes: Scene[] = [
     title: "Mail: unsubscribe from a newsletter",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-extras.tsx", "components/mail/mail-reader.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-extras.tsx",
+      "components/mail/mail-reader.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "New in December" }).locator("a").click();
+      await page
+        .locator(".mail-row", { hasText: "New in December" })
+        .locator("a")
+        .click();
       await page.getByRole("button", { name: "Unsubscribe" }).click();
       await waitDialog(page, "Unsubscribe");
     },
@@ -10765,11 +17261,21 @@ const mailScenes: Scene[] = [
     title: "Mail: an invitation as a card",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-extras.tsx", "components/mail/mail-reader.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-extras.tsx",
+      "components/mail/mail-reader.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
-      await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).waitFor();
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator("a")
+        .click();
+      await page
+        .getByRole("region", { name: "Invitation" })
+        .getByRole("button", { name: "Add to calendar" })
+        .waitFor();
     },
   },
   // In the desktop app (docs/specs/mail.md "Desktop watch"): the switch per
@@ -10783,7 +17289,12 @@ const mailScenes: Scene[] = [
     e2eBuild: true,
     realTime: true,
     devices: ["desktop"],
-    covers: ["components/mail/mail-settings.tsx", "components/mail/desktop-watch.ts", "lib/mail-desktop-watch.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-settings.tsx",
+      "components/mail/desktop-watch.ts",
+      "lib/mail-desktop-watch.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       // As text (fakeBiometricApp above): tsx wraps arrow functions in
       // `__name(…)`, which the page lacks, so a function threw and the page
@@ -10807,8 +17318,16 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
       await page.getByRole("button", { name: "Mail settings" }).first().click();
       await waitDialog(page, "Mail settings");
-      await page.getByTestId("mail-desktop-watch").getByRole("checkbox").first().check();
-      await page.getByTestId("mail-desktop-watch").getByText("active").first().waitFor();
+      await page
+        .getByTestId("mail-desktop-watch")
+        .getByRole("checkbox")
+        .first()
+        .check();
+      await page
+        .getByTestId("mail-desktop-watch")
+        .getByText("active")
+        .first()
+        .waitFor();
     },
   },
   // "Add to calendar" with the attendees matched to a contacts database
@@ -10820,13 +17339,30 @@ const mailScenes: Scene[] = [
     title: "Mail: an invitation's attendees linked to contacts",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/invite-contacts.tsx", "components/mail/mail-extras.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/invite-contacts.tsx",
+      "components/mail/mail-extras.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
-      const database = async (title: string, fields: Record<string, unknown>[], rows: Record<string, unknown>[] = []) => {
+      const database = async (
+        title: string,
+        fields: Record<string, unknown>[],
+        rows: Record<string, unknown>[] = [],
+      ) => {
         const id = await ctx.fixture({ kind: "database", title });
-        const { database: db } = await (await ctx.api.get(`/api/pages/${id}`)).json();
-        await ctx.command({ action: "database.update", pageId: id, version: db.version, fields, views: db.views });
-        for (const cells of rows) await ctx.command({ action: "row.create", pageId: id, cells });
+        const { database: db } = await (
+          await ctx.api.get(`/api/pages/${id}`)
+        ).json();
+        await ctx.command({
+          action: "database.update",
+          pageId: id,
+          version: db.version,
+          fields,
+          views: db.views,
+        });
+        for (const cells of rows)
+          await ctx.command({ action: "row.create", pageId: id, cells });
         return id;
       };
       const clients = await database(
@@ -10840,11 +17376,22 @@ const mailScenes: Scene[] = [
       const meetings = await database("Client meetings", [
         { id: "title", name: "Title", type: "text" },
         { id: "when", name: "When", type: "date" },
-        { id: "people", name: "Contacts", type: "relation", relationPage: clients },
+        {
+          id: "people",
+          name: "Contacts",
+          type: "relation",
+          relationPage: clients,
+        },
       ]);
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
-      await page.getByRole("region", { name: "Invitation" }).getByRole("button", { name: "Add to calendar" }).click();
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator("a")
+        .click();
+      await page
+        .getByRole("region", { name: "Invitation" })
+        .getByRole("button", { name: "Add to calendar" })
+        .click();
       const add = dialog(page, "Add to calendar");
       await add.getByLabel(/^Database/).selectOption(meetings);
       await add.getByLabel("Contacts database").selectOption(clients);
@@ -10863,11 +17410,19 @@ const mailScenes: Scene[] = [
     e2eBuild: true,
     realTime: true,
     devices: ["desktop"],
-    covers: ["components/mail/share-dialog.tsx", "lib/mail-shares.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/share-dialog.tsx",
+      "lib/mail-shares.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.getByRole("tab", { name: "Mail" }).click();
-      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page
+        .locator(".mail-sidebar")
+        .getByRole("button", { name: /^Actions for / })
+        .first()
+        .click();
       await page.getByRole("menuitem", { name: "Share …" }).click();
       const share = page.getByRole("dialog");
       // People appear once a name is typed; the first one found is ticked.
@@ -10885,12 +17440,18 @@ const mailScenes: Scene[] = [
     e2eBuild: true,
     realTime: true,
     devices: ["desktop"],
-    covers: ["components/mail/mail-sidebar.tsx", "components/mail/share-dialog.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-sidebar.tsx",
+      "components/mail/share-dialog.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await routeGallerySharedMailbox(page, ctx);
       await openGalleryMail(page, ctx);
       await page.getByRole("tab", { name: "Mail" }).click();
-      await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
+      await page
+        .getByRole("heading", { name: "Shared mailboxes" })
+        .waitFor({ timeout: 20_000 });
       await page.getByText("Shared by Grace Hopper").waitFor();
     },
   },
@@ -10905,7 +17466,12 @@ const mailScenes: Scene[] = [
     title: "Mail: team inbox of a shared mailbox",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/team-views.tsx", "components/mail/team-inbox.tsx", "lib/mail-app/team-inbox.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/team-views.tsx",
+      "components/mail/team-inbox.tsx",
+      "lib/mail-app/team-inbox.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await routeGallerySharedMailbox(page, ctx, { team: galleryTeamInbox });
       await openGalleryMail(page, ctx);
@@ -10913,8 +17479,14 @@ const mailScenes: Scene[] = [
         location.hash = "mail/gallery2/INBOX";
       });
       await page.locator(".mail-team-views").waitFor({ timeout: 20_000 });
-      await page.locator(".mail-row .mail-row-team").first().waitFor({ timeout: 20_000 });
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page
+        .locator(".mail-row .mail-row-team")
+        .first()
+        .waitFor({ timeout: 20_000 });
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator("a")
+        .click();
       await page.locator(".mail-team").waitFor({ timeout: 20_000 });
       await page.getByRole("button", { name: /Internal notes/ }).click();
       await page.locator(".mail-team-notes li").first().waitFor();
@@ -10928,12 +17500,18 @@ const mailScenes: Scene[] = [
     e2eBuild: true,
     realTime: true,
     devices: ["desktop"],
-    covers: ["components/mail/mail-sidebar.tsx", "components/mail/team-views.tsx", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-sidebar.tsx",
+      "components/mail/team-views.tsx",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await routeGallerySharedMailbox(page, ctx, { team: galleryTeamInbox });
       await openGalleryMail(page, ctx);
       await page.getByRole("tab", { name: "Mail" }).click();
-      await page.getByRole("button", { name: "1 conversation assigned to you" }).waitFor({ timeout: 20_000 });
+      await page
+        .getByRole("button", { name: "1 conversation assigned to you" })
+        .waitFor({ timeout: 20_000 });
     },
   },
   // Mail cards in pages (docs/specs/mail.md "Mail cards"): the dialog of
@@ -10945,16 +17523,27 @@ const mailScenes: Scene[] = [
     title: "Mail: insert a mail card into a page",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/mail-actions.tsx", "lib/mail-card.ts", ...MAIL_FILES],
+    covers: [
+      "components/mail/mail-actions.tsx",
+      "lib/mail-card.ts",
+      ...MAIL_FILES,
+    ],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page
+        .locator(".mail-row", { hasText: "Website relaunch proposal" })
+        .locator("a")
+        .click();
       // The menu's Flowplan items come once the mail is loaded.
       await page.locator(".mail-attachment").first().waitFor();
       await page.getByRole("button", { name: "More actions" }).first().click();
-      await page.getByRole("menuitem", { name: "Insert into a page …" }).click();
+      await page
+        .getByRole("menuitem", { name: "Insert into a page …" })
+        .click();
       await waitDialog(page, "Insert into a page");
-      await dialog(page, "Insert into a page").getByLabel("Show a short excerpt of the text").check();
+      await dialog(page, "Insert into a page")
+        .getByLabel("Show a short excerpt of the text")
+        .check();
     },
   },
   {
@@ -10962,7 +17551,13 @@ const mailScenes: Scene[] = [
     instanceSettings: MAIL_ON,
     group: "Pages",
     title: "Mail card in a document",
-    covers: ["components/mail-card-view.ts", "lib/mail-card.ts", "lib/mail-known.ts", "lib/document-schema.ts", "components/editor.tsx"],
+    covers: [
+      "components/mail-card-view.ts",
+      "lib/mail-card.ts",
+      "lib/mail-known.ts",
+      "lib/document-schema.ts",
+      "components/editor.tsx",
+    ],
     steps: async (page, ctx) => {
       const card = await mailCardFor({
         account: "gallery1",
@@ -10972,7 +17567,8 @@ const mailScenes: Scene[] = [
         subject: "Website relaunch proposal",
         from: "Grace Hopper <grace@example.org>",
         date: new Date(Date.UTC(2026, 10, 18, 9, 30)),
-        excerpt: "Here is the proposal for the relaunch: three phases, the first one starts in January.",
+        excerpt:
+          "Here is the proposal for the relaunch: three phases, the first one starts in January.",
       });
       const id = await ctx.fixture({
         title: "Relaunch notes",
@@ -10989,52 +17585,117 @@ const mailScenes: Scene[] = [
   // (200 px: icons only, sharing the row) and the phone's drawer. The
   // layout goes into this browser's bootstrap only (the account's layout
   // stays as the other scenes expect it).
-  ...([
-    { id: "sidebar-tabs-all", title: "Sidebar – all six tabs on: icons, the chosen tab named", width: 320, devices: undefined },
-    { id: "sidebar-tabs-all-narrow", title: "Sidebar – all six tabs on, narrow sidebar: icons only", width: 200, devices: ["desktop"] as Device[] },
-  ] as const).map(
-    (v): Scene => ({
-      id: v.id,
-      instanceSettings: MAIL_ON,
-      group: "Pages",
-      title: v.title,
-      ...(v.devices ? { devices: v.devices } : {}),
-      covers: ["components/sidebar-tabs.tsx", "lib/sidebar-tabs.ts", "app/mobile-ux.css"],
-      steps: async (page, ctx) => {
-        await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat", "scheduling"] });
-        await page.addInitScript((width) => localStorage.setItem("flowplan-sidebar-width", String(width)), v.width);
-        const id = await ctx.fixture({ title: "Tab strip" });
-        await withBootstrap(page, ctx, id, {
-          sidebarTabs: true,
-          sidebarTabLayout: { order: ["pages", "chat", "calendar", "tasks", "favorites", "mail"], hidden: [] },
-        });
-        if (ctx.phone) await openDrawer(page);
-        const tablist = page.locator("aside.sidebar").getByRole("tablist", { name: "Sidebar" });
-        await tablist.locator("[data-sidebar-tab=mail]").waitFor();
-        await tablist.locator("[data-sidebar-tab=calendar]").click();
-        await page.locator("aside.sidebar #sidebar-panel-calendar").waitFor();
-        await page.waitForFunction(() => !!document.querySelector<HTMLElement>("aside.sidebar [role=tablist][data-labels]"));
+  ...(
+    [
+      {
+        id: "sidebar-tabs-all",
+        title: "Sidebar – all six tabs on: icons, the chosen tab named",
+        width: 320,
+        devices: undefined,
       },
-    }),
-  ),
+      {
+        id: "sidebar-tabs-all-narrow",
+        title: "Sidebar – all six tabs on, narrow sidebar: icons only",
+        width: 200,
+        devices: ["desktop"] as Device[],
+      },
+    ] as const
+  ).map((v): Scene => ({
+    id: v.id,
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: v.title,
+    ...(v.devices ? { devices: v.devices } : {}),
+    covers: [
+      "components/sidebar-tabs.tsx",
+      "lib/sidebar-tabs.ts",
+      "app/mobile-ux.css",
+    ],
+    steps: async (page, ctx) => {
+      await ctx.command({
+        action: "workspace.modules",
+        workspaceId: ctx.ids.workspaceId,
+        turnOn: ["chat", "scheduling"],
+      });
+      await page.addInitScript(
+        (width) =>
+          localStorage.setItem("flowplan-sidebar-width", String(width)),
+        v.width,
+      );
+      const id = await ctx.fixture({ title: "Tab strip" });
+      await withBootstrap(page, ctx, id, {
+        sidebarTabs: true,
+        sidebarTabLayout: {
+          order: ["pages", "chat", "calendar", "tasks", "favorites", "mail"],
+          hidden: [],
+        },
+      });
+      if (ctx.phone) await openDrawer(page);
+      const tablist = page
+        .locator("aside.sidebar")
+        .getByRole("tablist", { name: "Sidebar" });
+      await tablist.locator("[data-sidebar-tab=mail]").waitFor();
+      await tablist.locator("[data-sidebar-tab=calendar]").click();
+      await page.locator("aside.sidebar #sidebar-panel-calendar").waitFor();
+      await page.waitForFunction(
+        () =>
+          !!document.querySelector<HTMLElement>(
+            "aside.sidebar [role=tablist][data-labels]",
+          ),
+      );
+    },
+  })),
 ];
 
 // The display in a browser (#1474, /display): the server's answers come from
 // scripts/gallery/display-seed.ts. "auto" follows the variant's light or dark.
-const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store", "call"].map((name) => `lib/displays/web/client/${name}.ts`);
-const DISPLAY_FILES = [...DISPLAY_CLIENT, "lib/displays/web/client/display.css", "lib/displays/web/page.ts", "lib/displays/web/texts.ts", "app/display/route.ts"];
-function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null, more: (page: Page, server: DisplayServer) => Promise<void> = async () => {}): Scene[] {
+const DISPLAY_CLIENT = [
+  "main",
+  "scene",
+  "clock",
+  "dom",
+  "media",
+  "api",
+  "events",
+  "store",
+  "call",
+].map((name) => `lib/displays/web/client/${name}.ts`);
+const DISPLAY_FILES = [
+  ...DISPLAY_CLIENT,
+  "lib/displays/web/client/display.css",
+  "lib/displays/web/page.ts",
+  "lib/displays/web/texts.ts",
+  "app/display/route.ts",
+];
+function displayScene(
+  id: string,
+  title: string,
+  seen: string,
+  make: () => DisplayState | null,
+  covers: string[],
+  upright = false,
+  notes: DisplayServer["notes"] = null,
+  more: (page: Page, server: DisplayServer) => Promise<void> = async () => {},
+): Scene[] {
   const scene: Scene = {
     id,
     group: "Public",
     title,
     devices: ["desktop"],
-    viewport: upright ? { width: 800, height: 1280 } : { width: 1280, height: 720 },
+    viewport: upright
+      ? { width: 800, height: 1280 }
+      : { width: 1280, height: 720 },
     signedOut: true,
-    covers: [...DISPLAY_FILES, ...covers.map((name) => `lib/displays/web/client/${name}.ts`)],
+    covers: [
+      ...DISPLAY_FILES,
+      ...covers.map((name) => `lib/displays/web/client/${name}.ts`),
+    ],
     steps: async (page, ctx) => {
       const state = make();
-      const server = await routeDisplay(page, state && { ...state, appearance: "auto" });
+      const server = await routeDisplay(
+        page,
+        state && { ...state, appearance: "auto" },
+      );
       server.notes = notes;
       await more(page, server);
       await ctx.open("/display");
@@ -11044,34 +17705,216 @@ function displayScene(id: string, title: string, seen: string, make: () => Displ
   return [scene];
 }
 const displayScenes: Scene[] = [
-  ...displayScene("display-pair", "Display in a browser: the pairing code", "K7QM 2WPD", () => null, ["pair"]),
-  ...displayScene("display-room", "Display in a browser: a room in use", "Sprint planning", () => displayState({ room: displayRoom(displayBooking()) }), ["room"]),
-  ...displayScene("display-door", "Display in a browser: a tablet beside the door", "Free until 11:30", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(null) }), ["room"], true),
-  ...displayScene("display-door-checkin", "Display in a browser: check-in beside the door", "Please check in by", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(displayBooking({ checkin: { required: true, done: false, by: DISPLAY_AT + 360_000 } })) }), ["room"], true),
-  ...displayScene("display-dashboard", "Display in a browser: a dashboard", "Requests per day", () => displayState({}, ["dashboard"]), ["content", "charts"]),
-  ...displayScene("display-board", "Display in a browser: a team board", "Release 2.4", () => displayState({}, ["board"]), ["content"]),
-  ...displayScene("display-calendar", "Display in a browser: the next days", "Trade fair", () => displayState({}, ["calendar"]), ["content"]),
-  ...displayScene("display-news", "Display in a browser: announcements", "Summer party on Thursday", () => displayState({}, ["announcements"]), ["content"]),
-  ...displayScene("display-welcome", "Display in a browser: the welcome screen", "Mr. Lind, ACME", () => displayState({}, ["welcome"]), ["content"]),
-  ...displayScene("display-page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
-  ...displayScene("display-present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
-  ...displayScene("display-notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
+  ...displayScene(
+    "display-pair",
+    "Display in a browser: the pairing code",
+    "K7QM 2WPD",
+    () => null,
+    ["pair"],
+  ),
+  ...displayScene(
+    "display-room",
+    "Display in a browser: a room in use",
+    "Sprint planning",
+    () => displayState({ room: displayRoom(displayBooking()) }),
+    ["room"],
+  ),
+  ...displayScene(
+    "display-door",
+    "Display in a browser: a tablet beside the door",
+    "Free until 11:30",
+    () =>
+      displayState({
+        display: { id: "d", name: "Door", kind: "door" },
+        room: displayRoom(null),
+      }),
+    ["room"],
+    true,
+  ),
+  ...displayScene(
+    "display-door-checkin",
+    "Display in a browser: check-in beside the door",
+    "Please check in by",
+    () =>
+      displayState({
+        display: { id: "d", name: "Door", kind: "door" },
+        room: displayRoom(
+          displayBooking({
+            checkin: { required: true, done: false, by: DISPLAY_AT + 360_000 },
+          }),
+        ),
+      }),
+    ["room"],
+    true,
+  ),
+  ...displayScene(
+    "display-dashboard",
+    "Display in a browser: a dashboard",
+    "Requests per day",
+    () => displayState({}, ["dashboard"]),
+    ["content", "charts"],
+  ),
+  ...displayScene(
+    "display-board",
+    "Display in a browser: a team board",
+    "Release 2.4",
+    () => displayState({}, ["board"]),
+    ["content"],
+  ),
+  ...displayScene(
+    "display-calendar",
+    "Display in a browser: the next days",
+    "Trade fair",
+    () => displayState({}, ["calendar"]),
+    ["content"],
+  ),
+  ...displayScene(
+    "display-news",
+    "Display in a browser: announcements",
+    "Summer party on Thursday",
+    () => displayState({}, ["announcements"]),
+    ["content"],
+  ),
+  ...displayScene(
+    "display-welcome",
+    "Display in a browser: the welcome screen",
+    "Mr. Lind, ACME",
+    () => displayState({}, ["welcome"]),
+    ["content"],
+  ),
+  ...displayScene(
+    "display-page",
+    "Display in a browser: a document, with a message below",
+    "Fourth rule",
+    () =>
+      displayState(
+        {
+          message: {
+            id: "m",
+            text: "Fresh fruit in the kitchen",
+            level: "info",
+            until: null,
+          },
+        },
+        ["page"],
+      ),
+    ["content", "blocks"],
+  ),
+  ...displayScene(
+    "display-present",
+    "Display in a browser: somebody presents",
+    "12 new customers",
+    () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }),
+    ["present", "blocks"],
+  ),
+  ...displayScene(
+    "display-notes",
+    "Display in a browser: the meeting's notes in the room",
+    "Send the offer to ACME",
+    () =>
+      displayState({
+        room: displayRoom(displayBooking()),
+        features: { book: true, checkin: true, notes: true },
+      }),
+    ["notes", "room"],
+    false,
+    DISPLAY_NOTES,
+  ),
   // Calls and laptops (#1475, #1477), with a stand-in for the media server.
-  ...displayScene("display-room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "7K4M 2QXP", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
-  ...withVideo(displayScene("display-laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
-  ...inCall("display-call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
-  ...inCall("display-call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
-  ...sentHere("display-sent-room", "Display in a browser: a call somebody sent to the room, nothing switched on yet", false),
-  ...sentHere("display-sent-own", "Display in a browser: a call sent to one's own display, with a shared screen", true),
+  ...displayScene(
+    "display-room-call",
+    "Display in a browser: a room whose call can be joined, with the code to share a screen",
+    "7K4M 2QXP",
+    () =>
+      displayState({
+        room: displayRoom(callBooking()),
+        features: CALL_FEATURES,
+        share: displayShare(),
+      }),
+    ["room"],
+  ),
+  ...withVideo(
+    displayScene(
+      "display-laptop",
+      "Display in a browser: a laptop's screen",
+      "Stop sharing",
+      () =>
+        displayState({
+          room: displayRoom(callBooking()),
+          features: CALL_FEATURES,
+          share: displayShare("Laptop of Ben"),
+        }),
+      [],
+      false,
+      null,
+      (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }),
+    ),
+  ),
+  ...inCall(
+    "display-call",
+    "Display in a browser: the room in a call that somebody wants to record",
+    { recording: { status: "asking", kind: "av", by: "Ben Short" } },
+  ),
+  ...inCall(
+    "display-call-screen",
+    "Display in a browser: the room in a call with a shared screen",
+    {},
+    true,
+  ),
+  ...sentHere(
+    "display-sent-room",
+    "Display in a browser: a call somebody sent to the room, nothing switched on yet",
+    false,
+  ),
+  ...sentHere(
+    "display-sent-own",
+    "Display in a browser: a call sent to one's own display, with a shared screen",
+    true,
+  ),
 ];
 // A call somebody sent here (#1518): it began by itself.
 function sentHere(id: string, title: string, listens: boolean): Scene[] {
-  const make = () => displayState({ sent: displaySent({ listens }), features: CALL_FEATURES, ...(listens ? { display: { id: "d", name: "Living room", kind: "wall" as const } } : { room: displayRoom(displayBooking({ private: true, title: undefined, organizer: undefined, checkin: null })) }) });
+  const make = () =>
+    displayState({
+      sent: displaySent({ listens }),
+      features: CALL_FEATURES,
+      ...(listens
+        ? { display: { id: "d", name: "Living room", kind: "wall" as const } }
+        : {
+            room: displayRoom(
+              displayBooking({
+                private: true,
+                title: undefined,
+                organizer: undefined,
+                checkin: null,
+              }),
+            ),
+          }),
+    });
   return withVideo(
-    displayScene(id, title, "Sent by Ben Short", make, ["call", "live"], false, null, async (page, server) => {
-      await routeLive(page, { me: listens ? "Living room" : "Alster", quiet: true, people: ["Ben Short", "Cem Yilmaz", "Dora Lind"], cameras: ["Ben Short", "Cem Yilmaz"], speaking: "Ben Short", screens: listens ? [{ name: "Ben Short" }] : [] });
-      server.answer = (path) => (path === "call/join" ? { status: 200, json: joinedSent(!listens, { me: "me" }) } : null);
-    }),
+    displayScene(
+      id,
+      title,
+      "Sent by Ben Short",
+      make,
+      ["call", "live"],
+      false,
+      null,
+      async (page, server) => {
+        await routeLive(page, {
+          me: listens ? "Living room" : "Alster",
+          quiet: true,
+          people: ["Ben Short", "Cem Yilmaz", "Dora Lind"],
+          cameras: ["Ben Short", "Cem Yilmaz"],
+          speaking: "Ben Short",
+          screens: listens ? [{ name: "Ben Short" }] : [],
+        });
+        server.answer = (path) =>
+          path === "call/join"
+            ? { status: 200, json: joinedSent(!listens, { me: "me" }) }
+            : null;
+      },
+    ),
   );
 }
 // Taken when the picture is there.
@@ -11085,11 +17928,37 @@ function withVideo([scene]: Scene[]): Scene[] {
   };
   return [shown];
 }
-function inCall(id: string, title: string, more: Record<string, unknown>, screen = false): Scene[] {
-  const [scene] = displayScene(id, title, "Join the meeting", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), [], false, null, async (page, server) => {
-    await routeLive(page, { me: "Alster", people: ["Ben Short", "Cem Yilmaz", "Dora Lind", "Eva Novak"], cameras: ["Ben Short", "Cem Yilmaz", "Dora Lind"], speaking: "Cem Yilmaz", screens: screen ? [{ name: "Ben Short" }] : [] });
-    server.answer = (path) => (path === "call/join" ? { status: 200, json: joined(more) } : null);
-  });
+function inCall(
+  id: string,
+  title: string,
+  more: Record<string, unknown>,
+  screen = false,
+): Scene[] {
+  const [scene] = displayScene(
+    id,
+    title,
+    "Join the meeting",
+    () =>
+      displayState({
+        room: displayRoom(callBooking()),
+        features: CALL_FEATURES,
+        share: displayShare(),
+      }),
+    [],
+    false,
+    null,
+    async (page, server) => {
+      await routeLive(page, {
+        me: "Alster",
+        people: ["Ben Short", "Cem Yilmaz", "Dora Lind", "Eva Novak"],
+        cameras: ["Ben Short", "Cem Yilmaz", "Dora Lind"],
+        speaking: "Cem Yilmaz",
+        screens: screen ? [{ name: "Ben Short" }] : [],
+      });
+      server.answer = (path) =>
+        path === "call/join" ? { status: 200, json: joined(more) } : null;
+    },
+  );
   const inIt: Scene = {
     ...scene,
     steps: async (page, ctx) => {
@@ -11111,17 +17980,37 @@ const SHIPPED_THEMES: [string, ThemeFile][] = [
   ["lagoon", LAGOON_THEME],
   ["atelier", ATELIER_THEME],
 ];
-async function withTheme(page: Page, ctx: SceneContext, id: string, theme: ThemeFile, hash: string) {
+async function withTheme(
+  page: Page,
+  ctx: SceneContext,
+  id: string,
+  theme: ThemeFile,
+  hash: string,
+) {
   const patch = {
-    uiTheme: { id, source: "person", theme, choice: id, workspaceDefault: null, background: themeBackground(theme), fonts: [] },
-    formattingToolbar: switchesOf(theme.switches).formattingToolbar === "on-demand" ? "hide" : "show",
+    uiTheme: {
+      id,
+      source: "person",
+      theme,
+      choice: id,
+      workspaceDefault: null,
+      background: themeBackground(theme),
+      fonts: [],
+    },
+    formattingToolbar:
+      switchesOf(theme.switches).formattingToolbar === "on-demand"
+        ? "hide"
+        : "show",
   };
   await page.route("**/api/bootstrap?*", async (route) => {
     const headers = { ...route.request().headers() };
     delete headers["if-none-match"];
     const response = await route.fetch({ headers });
     if (!response.ok()) return route.fulfill({ response });
-    await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), ...patch },
+    });
   });
   await ctx.open("#tasks");
   await Promise.all([
@@ -11137,14 +18026,24 @@ async function withTheme(page: Page, ctx: SceneContext, id: string, theme: Theme
     }, hash);
   await ctx.settle();
 }
-const THEME_COVERS = ["app/ui-theme.css", "components/ui-theme-style.tsx", "components/topbar-edited.tsx", "components/page-starters.tsx"];
+const THEME_COVERS = [
+  "app/ui-theme.css",
+  "components/ui-theme-style.tsx",
+  "components/topbar-edited.tsx",
+  "components/page-starters.tsx",
+];
 const themeScenes: Scene[] = [
   {
     id: "settings-themes",
     group: "Settings",
     title: "Appearance: themes",
     path: "#settings/appearance/theme-gallery",
-    covers: ["components/settings/user/themes.tsx", "components/theme-swatch.tsx", "app/theme-swatch.css", "app/themes.css"],
+    covers: [
+      "components/settings/user/themes.tsx",
+      "components/theme-swatch.tsx",
+      "app/theme-swatch.css",
+      "app/themes.css",
+    ],
     steps: async (page) => {
       await page.locator(".theme-list .theme-card").first().waitFor();
     },
@@ -11154,9 +18053,16 @@ const themeScenes: Scene[] = [
     group: "Settings",
     title: "Appearance: theme editor with live preview",
     path: "#settings/appearance/theme-gallery",
-    covers: ["components/settings/user/theme-editor.tsx", "components/settings/user/theme-preview.tsx", "app/themes.css"],
+    covers: [
+      "components/settings/user/theme-editor.tsx",
+      "components/settings/user/theme-preview.tsx",
+      "app/themes.css",
+    ],
     steps: async (page) => {
-      await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Duplicate and edit Clear" }).click();
+      await page
+        .locator('.theme-card[data-theme-id="clear"]')
+        .getByRole("button", { name: "Duplicate and edit Clear" })
+        .click();
       await page.locator(".theme-editor .theme-preview-pane").first().waitFor();
     },
   },
@@ -11198,7 +18104,10 @@ const themeScenes: Scene[] = [
     steps: async (page, ctx) => {
       await withTheme(page, ctx, "clear", CLEAR_THEME, "home");
       if (ctx.phone) return openDrawer(page);
-      await page.locator("aside.sidebar .page-nav:has(> button.tree-toggle)").first().hover();
+      await page
+        .locator("aside.sidebar .page-nav:has(> button.tree-toggle)")
+        .first()
+        .hover();
     },
   },
   // The screen of the knote fork the Notion-style theme follows (the
@@ -11227,9 +18136,12 @@ let secretFolder: Promise<{ id: string; contracts: string }> | null = null;
 function secretFolderFixture(ctx: SceneContext) {
   return (secretFolder ??= (async () => {
     const e2ee = await import("../../lib/e2ee");
-    const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+    const { diagramPng, DIAGRAM_REGIONS } =
+      await import("../../tests/helpers/png");
     const { samplePdf } = await import("../../tests/helpers/pdf");
-    const { user } = (await (await ctx.api.get("/api/bootstrap")).json()) as { user: { id: string } };
+    const { user } = (await (await ctx.api.get("/api/bootstrap")).json()) as {
+      user: { id: string };
+    };
     const made = await e2ee.createIdentity(SECRET_PASSPHRASE);
     await ctx.command({ action: "e2ee.identity.setup", ...made.identity });
     const spaceId = crypto.randomUUID();
@@ -11240,16 +18152,41 @@ function secretFolderFixture(ctx: SceneContext) {
       id: spaceId,
       name: "Vault",
       private: true,
-      encrypted: { key: await e2ee.sealKey(key.raw, made.identity.publicKey, e2ee.spaceKeyContext(spaceId, 1, user.id)), encryptTitles: false },
+      encrypted: {
+        key: await e2ee.sealKey(
+          key.raw,
+          made.identity.publicKey,
+          e2ee.spaceKeyContext(spaceId, 1, user.id),
+        ),
+        encryptTitles: false,
+      },
     });
-    const folder = async (title: string, parentId: string | null) => (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, parentId, kind: "folder", title })).id as string;
+    const folder = async (title: string, parentId: string | null) =>
+      (
+        await ctx.command({
+          action: "page.create",
+          workspaceId: ctx.ids.workspaceId,
+          spaceId,
+          parentId,
+          kind: "folder",
+          title,
+        })
+      ).id as string;
     const id = await folder("Family documents", null);
     const contracts = await folder("Contracts", id);
     const files: [string, string, Uint8Array][] = [
       ["Passport Anna.png", "image/png", diagramPng(480, 360, DIAGRAM_REGIONS)],
       ["Tax return 2025.pdf", "application/pdf", samplePdf(["Tax return"])],
-      ["Account numbers.txt", "text/plain", Buffer.from("Savings: DE00 0000 0000\n")],
-      ["Living will and power of attorney, signed copy of March.pdf", "application/pdf", samplePdf(["Living will"])],
+      [
+        "Account numbers.txt",
+        "text/plain",
+        Buffer.from("Savings: DE00 0000 0000\n"),
+      ],
+      [
+        "Living will and power of attorney, signed copy of March.pdf",
+        "application/pdf",
+        samplePdf(["Living will"]),
+      ],
     ];
     for (const [name, mimeType, bytes] of files) {
       const fileId = crypto.randomUUID();
@@ -11259,29 +18196,67 @@ function secretFolderFixture(ctx: SceneContext) {
           pageId: id,
           purpose: "e2ee",
           fileId,
-          cipher: await e2ee.encryptFileMeta(key, spaceId, fileId, { name, mime: mimeType, size: bytes.length }),
-          file: { name: "encrypted.bin", mimeType: "application/octet-stream", buffer: Buffer.from(await e2ee.encryptFolderFile(key, spaceId, fileId, new Uint8Array(bytes))) },
+          cipher: await e2ee.encryptFileMeta(key, spaceId, fileId, {
+            name,
+            mime: mimeType,
+            size: bytes.length,
+          }),
+          file: {
+            name: "encrypted.bin",
+            mimeType: "application/octet-stream",
+            buffer: Buffer.from(
+              await e2ee.encryptFolderFile(
+                key,
+                spaceId,
+                fileId,
+                new Uint8Array(bytes),
+              ),
+            ),
+          },
         },
       });
       if (!response.ok()) throw new Error(`upload: ${response.status()}`);
       // The app draws the small picture when it uploads.
-      if (mimeType.startsWith("image/")) await ctx.command({ action: "e2ee.file.meta", pageId: id, fileId, version: 1, thumb: await e2ee.encryptThumb(key, spaceId, fileId, new Uint8Array(bytes)) });
+      if (mimeType.startsWith("image/"))
+        await ctx.command({
+          action: "e2ee.file.meta",
+          pageId: id,
+          fileId,
+          version: 1,
+          thumb: await e2ee.encryptThumb(
+            key,
+            spaceId,
+            fileId,
+            new Uint8Array(bytes),
+          ),
+        });
     }
     return { id, contracts };
   })());
 }
-async function openSecretFolder(page: Page, ctx: SceneContext, view: "list" | "tiles") {
+async function openSecretFolder(
+  page: Page,
+  ctx: SceneContext,
+  view: "list" | "tiles",
+) {
   const { id } = await secretFolderFixture(ctx);
   await folderLook(page, view);
   await ctx.open(`#page=${id}`);
-  await page.locator(".e2ee-gate").getByRole("button", { name: "Unlock" }).click();
+  await page
+    .locator(".e2ee-gate")
+    .getByRole("button", { name: "Unlock" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Unlock encrypted spaces" });
   await dialog.getByLabel("Passphrase").fill(SECRET_PASSPHRASE);
   await dialog.getByRole("button", { name: "Unlock", exact: true }).click();
   await page.getByText("Passport Anna.png").waitFor({ timeout: 20_000 });
   await folderDates(page);
 }
-const secretCovers = ["components/encrypted-folder.tsx", "components/encrypted-files.ts", "app/folder.css"];
+const secretCovers = [
+  "components/encrypted-folder.tsx",
+  "components/encrypted-files.ts",
+  "app/folder.css",
+];
 const secretScenes: Scene[] = [
   {
     id: "encrypted-folder",
@@ -11303,7 +18278,10 @@ const secretScenes: Scene[] = [
     id: "encrypted-folder-versions",
     group: "Dialogs",
     title: "Versions of a file in an encrypted folder",
-    covers: ["components/encrypted-folder-dialogs.tsx", "app/file-versions.css"],
+    covers: [
+      "components/encrypted-folder-dialogs.tsx",
+      "app/file-versions.css",
+    ],
     instanceSettings: {},
     steps: async (page, ctx) => {
       await openSecretFolder(page, ctx, "list");
@@ -11324,11 +18302,18 @@ const secretScenes: Scene[] = [
       const target = `Shared papers (${ctx.variant.id})`;
       await ctx.fixture({ kind: "folder", title: target });
       await openSecretFolder(page, ctx, "list");
-      await button(page, "Actions for Living will and power of attorney, signed copy of March.pdf").click();
+      await button(
+        page,
+        "Actions for Living will and power of attorney, signed copy of March.pdf",
+      ).click();
       await page.getByRole("menuitem", { name: "Copy to folder …" }).click();
       await waitDialog(page, "Copy to a folder");
       await page.getByLabel("Search folder").fill(target);
-      await page.getByRole("option").filter({ hasText: target }).first().click();
+      await page
+        .getByRole("option")
+        .filter({ hasText: target })
+        .first()
+        .click();
       await page.getByText("stored readable").waitFor();
     },
   },
