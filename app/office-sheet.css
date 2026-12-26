@@ -102,7 +102,11 @@
   font-weight: 600;
   line-height: 1;
 }
-.ui-icon-button .sheet-digits svg {
+.sheet-toolbar .ui-icon-button > svg {
+  width: 16px;
+  height: 16px;
+}
+.sheet-toolbar .ui-icon-button .sheet-digits svg {
   width: 12px;
   height: 6px;
 }

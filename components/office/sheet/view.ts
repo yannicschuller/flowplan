@@ -44,6 +44,9 @@ export class SheetView {
   private told = false;
   // Rows and columns others inserted or deleted while a cell is written in.
   private since: { ids: string[]; ops: Structural[] } | null = null;
+  get shifted() {
+    return !!this.since?.ops.some((op) => isShift(op) && op.s === this.sheet);
+  }
   private crossing = "";
 
   constructor(
@@ -178,7 +181,9 @@ export class SheetView {
   }
   // "B12", "Team!A1:C3", a name; false: there is no such place.
   goTo(text: string): boolean {
-    const [, sheet, cell] = /^(?:(?:'((?:[^']|'')+)'|([^'!]+))!)?(.*)$/.exec(text.trim())?.slice(0, 4).map((x, i, all) => (i === 1 ? (all[1] ?? all[2]) : i === 2 ? all[3] : x)) ?? [];
+    const parts = /^(?:(?:'((?:[^']|'')+)'|([^'!]+))!)?(.*)$/.exec(text.trim()),
+      sheet = parts?.[1] ?? parts?.[2],
+      cell = parts?.[3];
     const of = (name: string | undefined) => (name ? this.book.sheets().find((one) => one.name.toLowerCase() === name.replace(/''/g, "'").toLowerCase())?.id : this.sheet);
     let s = of(sheet),
       a = cell ? areaOf(cell) : null;
@@ -311,6 +316,8 @@ export class SheetView {
           { font, fill } = got.style;
         font.sz = Math.round(font.sz * POINT * 100) / 100;
         if (view.dark && !fill.color && font.color) font.color = readable(font.color, view.live);
+        // Bars behind light text: dark ones.
+        if (view.dark && !fill.color && got.data_bar) got.data_bar = { ...got.data_bar, is_gradient: false, positive_color: dimmed(got.data_bar.positive_color, view.live), negative_color: dimmed(got.data_bar.negative_color, view.live) };
         return got;
       },
       getCellContent: (sheet: number, row: number, column: number) => (sheet === view.index ? view.typed(row, column) : unmarked(view.live.getCellContent(sheet, row, column))),
@@ -486,4 +493,9 @@ function readable(color: Color, model: Model): Color {
   }
   lightened.set(hex, out);
   return out;
+}
+function dimmed(color: Color, model: Model): Color {
+  const hex = typeof color === "string" ? color : color && model.resolveColor(color);
+  if (!hex || !/^#[\da-f]{6}$/i.test(hex)) return color;
+  return `#${[1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.45 + parseInt(DARK_PAPER.slice(at, at + 2), 16) * 0.55).toString(16).padStart(2, "0")).join("")}`;
 }

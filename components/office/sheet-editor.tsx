@@ -163,6 +163,18 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       view.still = false;
     };
     view.font = getComputedStyle(host).getPropertyValue("--palette-sheet-default-cell-font-family").trim() || "sans-serif";
+    // Others moved the cell somebody writes in: its field goes along.
+    const along = view.onPlace(() => {
+      const field = host.querySelector<HTMLElement>(".ic-worksheet-editor-wrapper");
+      if (!field) return;
+      field.style.translate = "";
+      const { r, c } = view.selection(),
+        at = view.shifted && view.box([r, c, r, c]),
+        area = at && host.querySelector(".ic-worksheet-wrapper")?.getBoundingClientRect();
+      if (!at || !area) return;
+      const now = field.getBoundingClientRect();
+      field.style.translate = `${Math.round(area.left + at.left - now.left)}px ${Math.round(area.top + at.top - now.top)}px`;
+    });
     const measure = () => {
       const area = host.querySelector(".ic-worksheet-wrapper");
       if (!area) return;
@@ -176,6 +188,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     grid.focus();
     return () => {
       watch.disconnect();
+      along();
       view.redraw = () => {};
     };
   }, [host, view, grid]);
@@ -488,7 +501,8 @@ function NameBox({ view, grid }: { view: SheetView; grid: Grid }) {
       onFocus={(event) => {
         setText(name);
         const field = event.currentTarget;
-        requestAnimationFrame(() => field.select());
+        // Selecting takes the focus back when it is gone already.
+        requestAnimationFrame(() => document.activeElement === field && field.select());
       }}
       onBlur={() => {
         setText(null);
