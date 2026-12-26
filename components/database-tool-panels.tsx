@@ -9,6 +9,7 @@ import { Modal } from "./ui";
 import { DatabaseAutomations } from "./database-automations";
 import { DatabaseWorkflow } from "./database-workflow";
 import { DatabaseSla } from "./database-sla";
+import { DatabaseVocabulary } from "./database-vocabulary";
 import type { Database, Page, User } from "@/lib/types";
 import type { ToolPanel } from "./database-tools";
 
@@ -75,6 +76,9 @@ export default function DatabaseToolPanels({
             }}
           />
         )}
+      </Modal>
+      <Modal open={panel === "vocabulary"} onClose={() => setPanel(null)} title={t(`Vokabular · ${page.title}`, `Vocabulary · ${page.title}`)} sheet>
+        {panel === "vocabulary" && <DatabaseVocabulary fields={database.fields} vocabulary={settings.vocabulary} editable={editable} save={save} />}
       </Modal>
     </>
   );

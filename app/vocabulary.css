@@ -1,0 +1,234 @@
+/* Vocabularies (#1799, lib/vocabulary.ts): the marks on terms, the card
+   that explains one, the database's settings and adding a term. */
+
+/* ---- The marks ----
+   A thin line under the word, or a quiet fill. Never changes how wide the
+   text runs, so nothing moves when marks come or go. */
+.vocabulary-mark {
+  --vocabulary-line: color-mix(in srgb, var(--opt-line, var(--opt-fg, var(--secondary))) 75%, transparent);
+  text-decoration-line: underline;
+  text-decoration-color: var(--vocabulary-line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  text-decoration-skip-ink: none;
+}
+.vocabulary-solid { text-decoration-style: solid; }
+.vocabulary-dashed { text-decoration-style: dashed; }
+.vocabulary-dotted { text-decoration-style: dotted; }
+.vocabulary-wavy { text-decoration-style: wavy; text-decoration-thickness: 1px; }
+.vocabulary-background {
+  text-decoration-line: none;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--opt-bg, var(--secondary)) var(--vocabulary-fill, 100%), transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.vocabulary-background:not([class*="opt-"]) { --vocabulary-fill: 18%; }
+/* Not in a link, whatever drew it. */
+a .vocabulary-mark {
+  text-decoration-line: none;
+  background: none;
+}
+@media (hover: hover) {
+  .vocabulary-mark:hover { text-decoration-color: var(--opt-line, var(--opt-fg, var(--secondary))); }
+}
+.vocabulary-mark:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+/* The option colours' text is dark in both themes; lines need a light one. */
+[data-theme="dark"] .vocabulary-mark.opt-gray { --opt-line: #b9bdc9; }
+[data-theme="dark"] .vocabulary-mark.opt-blue { --opt-line: #8ab4ff; }
+[data-theme="dark"] .vocabulary-mark.opt-green { --opt-line: #7fd3a0; }
+[data-theme="dark"] .vocabulary-mark.opt-red { --opt-line: #f79b96; }
+[data-theme="dark"] .vocabulary-mark.opt-yellow { --opt-line: #e5c35c; }
+[data-theme="dark"] .vocabulary-mark.opt-orange { --opt-line: #f5ae7c; }
+[data-theme="dark"] .vocabulary-mark.opt-purple { --opt-line: #c3a3fb; }
+[data-theme="dark"] .vocabulary-mark.opt-pink { --opt-line: #f0a0c8; }
+[data-theme="dark"] .vocabulary-mark.opt-teal { --opt-line: #79d2c7; }
+/* On a whiteboard the text stands on any fill: the line leans on its colour. */
+.wb-text .vocabulary-mark {
+  --vocabulary-line: color-mix(in srgb, var(--opt-line, var(--opt-fg, currentColor)) 55%, currentColor);
+}
+.wb-text .vocabulary-background { --vocabulary-fill: 45%; }
+@media print {
+  .vocabulary-mark {
+    text-decoration-line: none;
+    background: none;
+  }
+}
+
+/* ---- The card ---- */
+.link-preview.vocabulary-preview {
+  top: var(--vocabulary-top, 0);
+  left: var(--vocabulary-left, 0);
+  display: block;
+  width: 340px;
+  max-height: var(--vocabulary-max, 360px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-lg);
+  pointer-events: auto;
+  text-align: start;
+}
+.vocabulary-preview:focus { outline: none; }
+.vocabulary-preview:focus-visible { border-color: var(--focus-border); }
+.vocabulary-preview-body {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+.vocabulary-preview-head {
+  display: grid;
+  gap: 2px;
+}
+.vocabulary-preview-head strong {
+  display: block;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.vocabulary-preview-text,
+.vocabulary-preview .document-editor.vocabulary-preview-text {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.vocabulary-preview-text strong { display: inline; }
+.vocabulary-preview p {
+  display: block;
+  margin: 0;
+  overflow: visible;
+}
+.vocabulary-preview-text > * + * { margin-top: 6px; }
+.vocabulary-preview-text > :first-child { margin-top: 0; }
+.vocabulary-preview-text > :last-child { margin-bottom: 0; }
+.vocabulary-preview-text :is(h1, h2, h3, h4) { font-size: var(--text-lg); }
+.vocabulary-preview-text img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+.vocabulary-preview-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.vocabulary-preview-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+.vocabulary-preview-foot a:hover { text-decoration: underline; }
+.vocabulary-preview-foot small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.vocabulary-preview-foot small span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vocabulary-preview-foot small svg { flex: none; }
+@media (pointer: coarse) {
+  .vocabulary-preview-foot a { min-height: 32px; }
+}
+
+/* ---- The database's settings ---- */
+.vocabulary-settings {
+  display: grid;
+  gap: 16px;
+}
+.vocabulary-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vocabulary-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.vocabulary-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vocabulary-styles label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.vocabulary-styles label[data-active] { border-color: var(--focus-border); }
+.vocabulary-styles input {
+  width: auto;
+  margin: 0;
+}
+.vocabulary-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.option-swatch.vocabulary-color {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.vocabulary-color:not([class*="opt-"]) {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.vocabulary-color[aria-checked="true"],
+.vocabulary-color:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.vocabulary-field {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+/* ---- Adding a term ---- */
+.modal.vocabulary-add { width: min(460px, calc(100% - 32px)); }
+.vocabulary-add-form {
+  display: grid;
+  gap: 14px;
+}
+.vocabulary-add-form p { margin: 0; }
+.vocabulary-add-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+@media (max-width: 600px) {
+  .modal.modal-sheet.vocabulary-add { width: 100%; }
+}

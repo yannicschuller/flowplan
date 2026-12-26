@@ -36,18 +36,44 @@ export function findRanges(root: Node, query: string): Range[] {
       return NodeFilter.FILTER_ACCEPT;
     },
   });
+  // A vocabulary's mark (#1799) cuts a text in pieces: they are searched as
+  // the one text they are, so a match may begin or end inside a term.
+  const outer = (node: Node) => node.parentElement?.closest("[data-vocabulary]") ?? node;
+  let pieces: { node: Node; at: number }[] = [];
+  let whole = "";
+  const search = () => {
+    // The place in the pieces: a start in the later one, an end in the earlier.
+    const place = (offset: number, end: boolean) => {
+      let i = pieces.length - 1;
+      while (i > 0 && (end ? pieces[i].at >= offset : pieces[i].at > offset)) i--;
+      return { node: pieces[i].node, offset: offset - pieces[i].at };
+    };
+    const text = whole.toLocaleLowerCase();
+    for (let at = text.indexOf(needle); at >= 0 && ranges.length < MAX; at = text.indexOf(needle, at + needle.length)) {
+      const from = place(at, false),
+        to = place(at + needle.length, true);
+      const range = document.createRange();
+      range.setStart(from.node, from.offset);
+      range.setEnd(to.node, to.offset);
+      ranges.push(range);
+    }
+    pieces = [];
+    whole = "";
+  };
   for (let node = walker.nextNode(); node && ranges.length < MAX; node = walker.nextNode()) {
     const parent = node.parentElement!;
     // Text in a folded section counts: going to the match unfolds it.
     if (typeof parent.checkVisibility === "function" && !parent.checkVisibility() && !isFolded(parent)) continue;
-    const text = (node.nodeValue || "").toLocaleLowerCase();
-    for (let at = text.indexOf(needle); at >= 0 && ranges.length < MAX; at = text.indexOf(needle, at + needle.length)) {
-      const range = document.createRange();
-      range.setStart(node, at);
-      range.setEnd(node, at + needle.length);
-      ranges.push(range);
+    const before = pieces[pieces.length - 1]?.node;
+    if (before) {
+      const a = outer(before),
+        b = outer(node);
+      if (a !== b && !((a !== before || b !== node) && a.nextSibling === b)) search();
     }
+    pieces.push({ node, at: whole.length });
+    whole += node.nodeValue || "";
   }
+  if (pieces.length) search();
   return ranges;
 }
 

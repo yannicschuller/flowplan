@@ -128,6 +128,8 @@ export function pictureData(href: string) {
 export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { inline?: boolean; copy?: <T>(copy: () => T) => T; only?: Set<string> } = {}) {
   const clone = (options.copy ?? ((copy) => copy()))(() => {
     const copy = node.cloneNode(true) as SVGSVGElement;
+    // Vocabulary marks (#1799) are for the screen: the text without them.
+    for (const mark of copy.querySelectorAll("[data-vocabulary]")) mark.replaceWith(...mark.childNodes);
     // PDF pages are canvases: their pixels do not travel with a copy.
     const sources = [...node.querySelectorAll("canvas")];
     [...copy.querySelectorAll("canvas")].forEach((canvas, i) => {
