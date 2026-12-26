@@ -423,7 +423,7 @@ async function blockChildren(ctx: Context, id: string, page?: string) {
 
 // A page's (or record's) blocks as editor HTML. `page` is the key the
 // report names.
-async function renderBlocks(ctx: Context, blocks: Json[], page: string, depth = 0, top = false): Promise<string> {
+async function renderBlocks(ctx: Context, blocks: Json[], page: string, depth = 0): Promise<string> {
   const out: string[] = [];
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
@@ -443,18 +443,14 @@ async function renderBlocks(ctx: Context, blocks: Json[], page: string, depth = 
       i = j - 1;
       continue;
     }
-    // Toggle headings at the top of the page become headings (which fold in
-    // Flowplan) when their content is exactly the heading's section – as
-    // with the export (lib/importers/notion-html.ts) –, else toggles.
+    // Toggle headings stay toggle headings of their level (#1834), with
+    // their content inside – as with the export (notion-html.ts).
     const heading = HEADING.exec(type);
     if (heading && block[type]?.is_toggleable) {
       const level = Number(heading[1]);
       const inner = block.has_children && depth < MAX_DEPTH ? await blockChildren(ctx, block.id, page) : [];
-      const next = blocks[i + 1];
-      const nextLevel = next && HEADING.exec(next.type)?.[1];
-      const fits = top && (!next || (nextLevel && Number(nextLevel) <= level)) && !inner.some((b: Json) => Number(HEADING.exec(b.type)?.[1] || 9) <= level);
       const content = await renderBlocks(ctx, inner, page, depth + 1);
-      out.push(fits ? `<h${level}>${richText(ctx, block[type].rich_text)}</h${level}>${content}` : `<details><summary>${esc(plain(block[type].rich_text))}</summary><div>${content || "<p></p>"}</div></details>`);
+      out.push(`<details data-heading="${level}"><summary>${esc(plain(block[type].rich_text))}</summary><div>${content || "<p></p>"}</div></details>`);
       continue;
     }
     out.push(await renderBlock(ctx, block, page, depth));
@@ -949,7 +945,7 @@ async function readPage(ctx: Context, id: string, parent: string | null) {
     const cover = await fileFor(ctx, key, page.cover, ct("Titelbild", "Cover"));
     if (cover && !("external" in cover)) entry.cover = cover.key;
   }
-  entry.html = await renderBlocks(ctx, blocks, key, 0, true);
+  entry.html = await renderBlocks(ctx, blocks, key);
 }
 
 // A database with its records; when Notion does not deliver its schema or
@@ -1003,7 +999,7 @@ async function readRecords(ctx: Context, id: string, key: string, raw: Json[], s
     for (const [name, value] of Object.entries((row.properties || {}) as Record<string, Json>))
       if (value?.type === "relation" && value.has_more) row.properties[name] = await propertyItems(ctx, row.id, value, String(value.id));
     // The record's text; sub-pages of a record go below the database.
-    const html = await renderBlocks(ctx, await blockChildren(ctx, row.id, rowKey), rowKey, 0, true);
+    const html = await renderBlocks(ctx, await blockChildren(ctx, row.id, rowKey), rowKey);
     raw.push({ ...row, __html: html });
     for (const p of ctx.pages) if (p.parent === rowKey) p.parent = key;
     for (const q of ctx.queue) if (q.parent === rowKey) q.parent = key;

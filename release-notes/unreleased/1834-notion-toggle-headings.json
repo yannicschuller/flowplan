@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Import aus Notion: Aufklappbare Überschriften bleiben aufklappbare Überschriften ihrer Ebene.",
+  "en": "Import from Notion: toggle headings stay toggle headings of their level.",
+  "fr": "Import depuis Notion : les titres dépliants restent des titres dépliants de leur niveau.",
+  "zh": "从 Notion 导入：折叠标题保持为同级的折叠标题。",
+  "issues": [
+    1834
+  ]
+}

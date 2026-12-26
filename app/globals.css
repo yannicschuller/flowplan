@@ -3639,6 +3639,23 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .board::-webkit-scrollbar-track {
   background: transparent;
 }
+/* Every other place that scrolls (inherited): a quiet bar without the
+   system's grey track, where scroll bars take room (Windows, Linux, a Mac
+   with a mouse). In dialogs and their lists it is narrow too. The bars drawn
+   above keep their own look: a scrollbar-color would switch it off. */
+html {
+  scrollbar-color: color-mix(in srgb, var(--text) 30%, transparent) transparent;
+}
+.data-table-scroll,
+.table-hscroll,
+.board {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+/* Weighs nothing: strips that hide their bar still do. */
+:where(.modal, .modal *) {
+  scrollbar-width: thin;
+}
 @supports not selector(::-webkit-scrollbar) {
   .data-table-scroll,
   .table-hscroll,

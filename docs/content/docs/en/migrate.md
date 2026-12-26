@@ -66,7 +66,7 @@ For all sources:
 What it turns into:
 
 - Every HTML or Markdown file becomes a page, every folder named like a page holds its sub-pages. The IDs Notion appends to file and folder names are dropped.
-- From the HTML export: toggles become [toggles](/documents#toggles), toggle headings become headings that fold (or, where their content does not reach the next heading, toggles with the heading as their title). Text and background colours, tasks, nested lists, tables, formulas and image captions are kept.
+- From the HTML export: toggles become [toggles](/documents#toggles), toggle headings become toggle headings of the same level. Text and background colours, tasks, nested lists, tables, formulas and image captions are kept.
 - Every CSV file becomes a database. When both versions are there, Flowplan takes `Name_all.csv` (all records) instead of the current view.
 - Properties get their type. From the HTML export, Flowplan reads it from the tables' icons and the rows of the record pages: select and status, multi-select with Notion's colours, date with time and ranges, number with its format, checkbox, URL, e-mail, phone, person (when every name is a member of the workspace); created and last edited time become the record's timestamps. Without HTML, Flowplan recognises numbers, checkboxes, dates (also in Notion's formats such as "September 24, 2026" or "24 septembre 2026"), selects, multi-selects, links, e-mails and relations from the values. {since=0.9.7}
 - **Relations** point to the imported records – through the record pages' paths, Notion addresses or titles, also between databases of the same export. The export holds formulas and rollups only as values: they come as text and are listed in the [import report](#import-report). {since=0.9.7}

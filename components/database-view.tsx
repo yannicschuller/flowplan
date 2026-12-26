@@ -1930,7 +1930,7 @@ function DatabaseViewBody({
           printRoot={() => document.querySelector<HTMLElement>(pageRecord ? ".record-page .row-detail" : ".modal .row-detail")}
           onError={onError}
           onToPage={editable && row.role !== "viewer" ? () => setToPage(row.id) : undefined}
-          onApplyTemplate={editable && row.role !== "viewer" && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined}
+          onApplyTemplate={editable && row.role !== "viewer" && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined}
           onQr={() => setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
           onSuggestTitle={
             editable && row.role !== "viewer" && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
@@ -2024,8 +2024,11 @@ function DatabaseViewBody({
     ];
     const look: SheetAction[] = changes
       ? [
+          // Icon and cover not while reading (#1836).
+          ...(rowReading(row) ? [] : [
           { id: "icon", icon: <Smiley size={18} />, label: row.icon ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: () => setRowIconPicker(true) },
           { id: "cover", icon: <ImageIcon size={18} />, label: row.cover ? t("Cover ändern", "Change cover") : t("Cover hinzufügen", "Add cover"), run: () => setRowCoverPicker(true) },
+          ]),
           ...(allowFieldChanges
             ? [
                 { id: "arrange", icon: <ArrowsDownUp size={18} />, label: t("Eigenschaften anordnen", "Arrange properties"), active: phoneArrange, run: () => setPhoneArrange((v) => !v) },
@@ -2078,7 +2081,7 @@ function DatabaseViewBody({
             printRoot: () => document.querySelector<HTMLElement>(".modal .row-detail"),
             onError,
             onToPage: changes ? () => setToPage(row.id) : undefined,
-            onApplyTemplate: changes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
+            onApplyTemplate: changes && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
             onQr: () => setRecordQr({ id: row.id, title }),
             onSuggestTitle:
               changes && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
@@ -2086,7 +2089,7 @@ function DatabaseViewBody({
                 : undefined,
           }}
           danger={
-            rowEditable(row)
+            rowEditable(row) && !rowReading(row)
               ? {
                   id: "delete",
                   icon: <Trash size={18} />,
@@ -9737,7 +9740,7 @@ function DatabaseViewBody({
                   const credit = coverCredit(selected.cover, data.images);
                   return credit && <CoverCreditLine credit={credit} t={t} />;
                 })()}
-                {selectedEditable && (
+                {selectedEditable && !readingRecord && (
                   <button
                     className="button compact cover-change"
                     onClick={() => setRowCoverPicker(true)}
@@ -9770,7 +9773,7 @@ function DatabaseViewBody({
                   act={act}
                 />
               )}
-            {selectedEditable && !phoneRecord && (
+            {selectedEditable && !readingRecord && !phoneRecord && (
               <div className="row-title-tools">
                 <button
                   className={`text-button${selected.icon ? "" : " row-icon-add"}`}
@@ -10084,7 +10087,8 @@ function DatabaseViewBody({
                 {!commentsFirst && recordComments}
               </div>
             </div>
-            {selectedEditable && !phoneRecord && (
+            {/* Not while reading (#1837): back to editing first. */}
+            {selectedEditable && !readingRecord && !phoneRecord && (
               <button
                 className="button danger"
                 onClick={() => {
