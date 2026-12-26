@@ -1,3 +1,4 @@
+import { OWN_OFFICE_OFFER } from "../lib/office-edit";
 import { aboutInfo } from "../lib/about";
 import { backendDiagnostics } from "../lib/diagnostics";
 import { test } from "node:test";
@@ -80,6 +81,7 @@ test("admins configure the instance; stored values override the environment", as
     inviteLinks: true,
     googleEmbeds: true,
     nextcloudServers: [],
+    office: OWN_OFFICE_OFFER,
     // No IMPRINT_URL or PRIVACY_URL set.
     legal: {},
     // No FLOWPLAN_MARKETPLACE_URL: the public marketplace (lib/marketplace-config.ts).
