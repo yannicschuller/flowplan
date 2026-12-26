@@ -3,6 +3,8 @@
 // everybody ends with the same deck: a change names fields of one element or
 // slide, and the last one to write a field wins.
 
+import type { Transition } from "./transition";
+
 // ---- What a deck is made of ----
 
 // Sizes and places are in pixels of a slide drawn 1920 wide (or 1080 high);
@@ -47,7 +49,7 @@ export type NativeEl = Common & { kind: "native"; native: unknown };
 export type OtherEl = Common & { kind: "other"; what: "smartart" | "chart" | "object" | "hidden" };
 export type El = ShapeEl | ImageEl | LineEl | TableEl | GroupEl | NativeEl | OtherEl;
 
-export type Slide = { id: string; src?: string; from?: string; layout: string; bg?: string; plain?: boolean; hidden?: boolean; notes: string; els: El[] };
+export type Slide = { id: string; src?: string; from?: string; layout: string; bg?: string; plain?: boolean; hidden?: boolean; tr?: Transition; notes: string; els: El[] };
 // `colours`: background, text, second background, second text, six accents.
 export type DeckTheme = { colours: string[]; font: string; heading: string; table: TableLook };
 export type Layout = { theme: DeckTheme; id: string; name: string; type: string; bg: string; back: El[]; places: ShapeEl[] };

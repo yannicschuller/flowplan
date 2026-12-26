@@ -14,11 +14,19 @@ import { useT } from "../i18n";
 import { useMedia } from "../use-media";
 import { OfficeAwareness } from "./document/awareness";
 import { exportDocx, inText, openView, record, replay, type DocView, type Recorded } from "./document/view";
+import { documentFormats } from "./document/formats";
 import { DocumentShell } from "./document/shell";
 import "superdoc/style.css";
 import "@/app/office-document.css";
 
 type Shown = DocView & { awareness: OfficeAwareness | null; stopRecording?: () => void };
+
+// The file as the server has it.
+const stored = async ({ id, version }: { id: string; version: number }) => {
+  const answer = await fetch(`/api/files/${id}?v=${version}`, { credentials: "same-origin", cache: "no-store" });
+  if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+  return await answer.blob();
+};
 
 export default function DocumentEditor(props: OfficeEditorProps) {
   const t = useT();
@@ -106,6 +114,14 @@ export default function DocumentEditor(props: OfficeEditorProps) {
             saving = made.catch(() => {});
             return { state: room!.state(), file: () => made };
           },
+          formats: documentFormats(next),
+        });
+      // Only looking: the file is the stored one.
+      else
+        register({
+          flush() {},
+          capture: () => ({ state: new Uint8Array(), file: () => stored(opened.file) }),
+          formats: documentFormats(next),
         });
     };
     // One after another: a view that is just opening is finished first.
@@ -135,10 +151,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
         },
         "state" in start ? start.state : null,
       ));
-      const bytes: ArrayBuffer = file ?? (await fetch(`/api/files/${opened.file.id}?v=${opened.file.version}`, { credentials: "same-origin", cache: "no-store" }).then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.arrayBuffer();
-      }));
+      const bytes: ArrayBuffer = file ?? (await (await stored(opened.file)).arrayBuffer());
       file = bytes;
       if (over) return;
       if (!readOnly) void docxLosses(new Uint8Array(bytes), t).then((losses) => over || onLosses(losses));

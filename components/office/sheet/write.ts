@@ -3,11 +3,14 @@
 // – charts, pictures, comments, rules, tables, pivot tables, print settings –
 // is taken over from there, moved along with the rows and columns that came
 // and went since.
-import type { CellStyle, Color } from "@ironcalc/wasm";
-import { areaName, areaOf, cellName, columnName, LAST_COLUMN, LAST_ROW, movedArea, movedSpan, shiftFormula, type Structural } from "./ops";
+import type { CellStyle, CfRuleInput, Color, Dxf } from "@ironcalc/wasm";
+import { areaName, areaOf, cellName, columnName, LAST_COLUMN, LAST_ROW, movedArea, movedSpan, shiftFormula, type Area, type Structural } from "./ops";
 import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, zip, type Parts } from "./package";
 import { borderName, BUILT_IN, colourOf, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
 import type { Book } from "./book";
+import { listOf, listXml } from "./lists";
+import { corner, type List, type Rule } from "./own";
+import { areaList, areaNames, dxfXml, ruleOf, ruleXml } from "./rules";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
   REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
@@ -108,6 +111,14 @@ class Looks {
     }
     return at;
   }
+  // The look of a rule among the file's (their numbers stay).
+  private dxfs: string[] | null = null;
+  rule(dxf: Dxf): number {
+    this.dxfs ??= pieces(this.xml.parts.find((p) => p.name === "dxfs")?.raw ?? "<dxfs/>").parts.map((p) => p.raw);
+    const raw = dxfXml(dxf),
+      at = this.dxfs.indexOf(raw);
+    return at < 0 ? this.dxfs.push(raw) - 1 : at;
+  }
   // The cell nobody has touched (the engine's own look).
   plain(style: CellStyle) {
     const { font: f } = style;
@@ -147,6 +158,7 @@ class Looks {
     const group = (name: string, list: string[]) => (list.length ? `<${name} count="${list.length}">${list.join("")}</${name}>` : "");
     const own: Record<string, string> = { ...Object.fromEntries(Object.entries(this.groups).map(([name, list]) => [name, group(name, list)])), cellXfs: group("cellXfs", this.xfs) };
     const old = Object.fromEntries(this.xml.parts.map((p) => [p.name, p.raw]));
+    if (this.dxfs?.length) own.dxfs = group("dxfs", this.dxfs);
     old.cellStyleXfs ??= '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>';
     return DECLARATION + this.xml.root + ["numFmts", "fonts", "fills", "borders", "cellStyleXfs", "cellXfs", "cellStyles", "dxfs", "tableStyles", "colors", "extLst"].map((name) => own[name] ?? old[name] ?? "").join("") + "</styleSheet>";
   }
@@ -212,6 +224,71 @@ function boxes(xml: string, by: Structural): string {
   });
 }
 
+// Marks the file's rules while they follow their cells (own.ts, `src`).
+const SOURCE = "flowplan-src";
+// The rules of a sheet: those of the file as they stand there, with the cells
+// they are for now, new and changed ones written; what the engine does not
+// know stays as it was. Gone ones go from the newer list at the end, too.
+function conditional(frame: Frame, rules: Rule[], looks: Looks) {
+  const id = (raw: string) => /<(?:\w+:)?id>([^<]*)<\/(?:\w+:)?id>/.exec(raw)?.[1];
+  const known = new Map<number, { raw: string; areas: Area[] }>(),
+    out: string[] = [],
+    ends = frame.parts.find((p) => p.name === "extLst");
+  let more = rules.length;
+  for (const part of frame.parts.filter((p) => p.name === "conditionalFormatting")) {
+    const { root, parts } = pieces(part.raw);
+    const others = parts.map(({ name, raw }) => {
+      const clean = raw.replace(new RegExp(` ${SOURCE}="\\d+"`), "");
+      if (name !== "cfRule") return clean;
+      if (!ruleOf(parse(raw), [])) return clean.replace(/\spriority="\d+"/, () => ` priority="${++more}"`);
+      known.set(+attributes(raw.slice(0, raw.indexOf(">")))[SOURCE], { raw: clean, areas: areaList(attributes(root).sqref ?? "") });
+      return "";
+    }).join("");
+    if (/<cfRule\b/.test(others)) out.push(`${root}${others}</conditionalFormatting>`);
+  }
+  rules.forEach((rule, n) => {
+    const old = rule.src === undefined ? undefined : known.get(rule.src),
+      says = (one: CfRuleInput | null) => JSON.stringify({ ...one, format: {} });
+    const raw = old && !old.raw.includes("#REF!") && String(corner(old.areas)) === String(corner(rule.areas)) && says(ruleOf(parse(old.raw), [])) === says(rule.rule) ? old.raw : null;
+    if (raw) known.delete(rule.src!);
+    const xml = raw ? raw.replace(/^(<cfRule\b[^>]*?)\spriority="\d+"/, `$1 priority="${n + 1}"`) : ruleXml(rule, n + 1, fileFormula, (dxf) => looks.rule(dxf));
+    // Without the newer list there is nothing it could point at.
+    if (xml) out.push(`<conditionalFormatting sqref="${areaNames(rule.areas)}">${raw && !ends ? xml.replace(/<extLst>[\s\S]*?<\/extLst>/, "") : xml}</conditionalFormatting>`);
+  });
+  for (const { raw } of known.values()) {
+    const name = id(raw);
+    if (name && ends) ends.raw = ends.raw.replace(new RegExp(`<(\\w+:)?cfRule\\b[^>]*\\sid="${name.replace(/[{}]/g, "\\$&")}"[^>]*(?:/>|>[\\s\\S]*?</\\1cfRule>)`), "").replace(/<(\w+:)?conditionalFormatting\b[^>]*>\s*(?:<\w+:sqref>[^<]*<\/\w+:sqref>)?\s*<\/\1conditionalFormatting>/g, "");
+  }
+  if (ends) {
+    ends.raw = ends.raw.replace(/<ext\b[^>]*>\s*<(\w+:)?conditionalFormattings\b[^>]*>\s*<\/\1conditionalFormattings>\s*<\/ext>/g, "");
+    if (!/<ext\b/.test(ends.raw)) frame.parts = frame.parts.filter((p) => p !== ends);
+  }
+  frame.parts = frame.parts.filter((p) => p.name !== "conditionalFormatting");
+  frame.parts.push(...out.map((raw) => ({ name: "conditionalFormatting", raw })));
+}
+
+// The dropdown lists of a sheet, all in one place; its other validations stay.
+function chosen(frame: Frame, lists: List[], all: boolean) {
+  const rest = (raw: string) => {
+    const { root, parts } = pieces(raw);
+    const kept = parts.filter((p) => !/(^|:)dataValidation$/.test(p.name) || (!(all && listOf(parse(p.raw))) && !/\ssqref="\s*"/.test(p.raw)));
+    return { root, kept: kept.map((p) => p.raw) };
+  };
+  const old = frame.parts.find((p) => p.name === "dataValidations"),
+    { root, kept } = old ? rest(old.raw) : { root: "<dataValidations>", kept: [] };
+  frame.parts = frame.parts.filter((p) => p !== old);
+  const own = [...kept, ...lists.map((list) => listXml(list, fileFormula))];
+  if (own.length) frame.parts.push({ name: "dataValidations", raw: `${root.replace(/\scount="\d*"/, "").replace(/>$/, ` count="${own.length}">`)}${own.join("")}</dataValidations>` });
+  const ends = frame.parts.find((p) => p.name === "extLst");
+  if (!ends || !all) return;
+  ends.raw = ends.raw.replace(/<ext\b[^>]*>\s*(<(\w+:)?dataValidations\b[\s\S]*?<\/\2dataValidations>)\s*<\/ext>/g, (ext, inner: string) => {
+    const { root, kept } = rest(inner);
+    if (!kept.length) return "";
+    return ext.replace(inner, () => `${root.replace(/\scount="\d*"/, ` count="${kept.length}"`)}${kept.join("")}${/<\/[^>]*>$/.exec(inner)![0]}`);
+  });
+  if (!/<ext\b/.test(ends.raw)) frame.parts = frame.parts.filter((p) => p !== ends);
+}
+
 type Frame = { path: string; root: string; parts: { name: string; raw: string }[]; rows: Record<number, string>; columns: Record<number, string>; relations: string };
 const renumber = (list: Record<number, string>, by: Structural, rows: boolean) => {
   if (by.k === "name" || (by.k === "ir" || by.k === "dr") !== rows) return list;
@@ -221,7 +298,9 @@ const renumber = (list: Record<number, string>, by: Structural, rows: boolean) =
   }));
 };
 
-export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<void> = async () => {}): Promise<Uint8Array[]> {
+// `readLists`: its dropdown lists were read, too (sessions from before that keep
+// what the file has).
+export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<void> = async () => {}, readLists = true): Promise<Uint8Array[]> {
   const m = book.model,
     parts: Parts = new Map(kept.parts);
   const text = (path: string) => read(parts, path),
@@ -237,7 +316,9 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
   const tags = children(child(parse(text(office)), "sheets"), "sheet");
   for (const [id, sheet] of Object.entries(kept.sheets)) {
     const { root, parts: list } = pieces(text(sheet.path));
-    frames[id] = { ...sheet, root, parts: list.filter((p) => p.name !== "cols" && p.name !== "sheetData"), relations: text(relationsPath(sheet.path)) };
+    let src = 0;
+    const numbered = (p: { name: string; raw: string }) => (p.name === "conditionalFormatting" ? { ...p, raw: p.raw.replace(/<cfRule\b/g, (tag) => `${tag} ${SOURCE}="${src++}"`) } : p);
+    frames[id] = { ...sheet, root, parts: list.filter((p) => p.name !== "cols" && p.name !== "sheetData").map(numbered), relations: text(relationsPath(sheet.path)) };
     names[id] = tags.find((t) => links.get(t.at["r:id"] ?? t.at.id)?.target === sheet.path)?.at.name ?? "";
   }
   const everywhere = [...parts.keys()].filter((path) => /\/(charts|pivotCache)\/[^/]+\.xml$/.test(path));
@@ -306,6 +387,8 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
       [rows, columns] = book.size(id);
     for (let n = m.getConditionalFormattingList(i).length; n > 0; n--) m.deleteConditionalFormatting(i, 0);
     const frame = (frames[id] ??= { path: `${folder}worksheets/sheet${free++}.xml`, root: `<worksheet xmlns="${NS}">`, parts: [], rows: {}, columns: {}, relations: "" });
+    conditional(frame, book.info.rules?.[id] ?? [], looks);
+    chosen(frame, book.info.lists?.[id] ?? [], readLists);
     const hiddenRows = new Set<number>(),
       hiddenColumns = new Set<number>();
     for (let c = 1; c <= columns; c++) if (m.getColumnWidth(i, c) === 0) hiddenColumns.add(c);

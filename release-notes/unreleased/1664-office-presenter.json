@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Präsentationen: Die Referentenansicht zeigt dir in einem zweiten Fenster die nächste Folie, deine Notizen und die Zeit. Dazu Übergänge zwischen den Folien, die auch in der PowerPoint-Datei stehen",
+  "en": "Presentations: the presenter view shows you the next slide, your notes and the time in a second window. Plus transitions between slides, which are in the PowerPoint file too",
+  "fr": "Présentations : le mode présentateur affiche dans une deuxième fenêtre la diapositive suivante, vos notes et le temps. S’y ajoutent des transitions entre les diapositives, également enregistrées dans le fichier PowerPoint",
+  "zh": "演示文稿：演示者视图在第二个窗口中显示下一张幻灯片、备注和时间。另有幻灯片切换效果，也会保存在 PowerPoint 文件中",
+  "issues": [
+    1664
+  ]
+}

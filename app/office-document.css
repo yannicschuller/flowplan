@@ -366,6 +366,15 @@
   background: var(--blue-light);
   color: var(--blue);
 }
+/* All pages for the print dialog (document/print.ts): laid out, not seen. */
+.office-doc-print {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 4000px;
+  visibility: hidden;
+  pointer-events: none;
+}
 
 /* ---------- Search ---------- */
 .office-doc-find {

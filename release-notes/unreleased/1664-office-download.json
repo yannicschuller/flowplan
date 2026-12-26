@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Office-Dateien in anderen Formaten herunterladen: PDF für alle, Markdown, HTML und Text für Dokumente, CSV und OpenDocument für Tabellen, PNG-Bilder für Folien",
+  "en": "Download office files in other formats: PDF for all, Markdown, HTML and text for documents, CSV and OpenDocument for spreadsheets, PNG pictures for slides",
+  "fr": "Télécharger les fichiers Office dans d’autres formats : PDF pour tous, Markdown, HTML et texte pour les documents, CSV et OpenDocument pour les classeurs, images PNG pour les diapositives",
+  "zh": "以其他格式下载 Office 文件：全部支持 PDF，文档支持 Markdown、HTML 和纯文本，表格支持 CSV 和 OpenDocument，幻灯片支持 PNG 图片",
+  "issues": [
+    1664
+  ]
+}

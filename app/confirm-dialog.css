@@ -45,6 +45,26 @@ label.confirm-dialog-text {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+/* A few ways to make what is named, in one row where they fit. */
+.confirm-prompt-choices {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.confirm-prompt-choices legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+/* Four do not fit in a row on a phone: two and two. */
+@media (max-width: 767.98px) {
+  .confirm-prompt-choices label:first-child:nth-last-child(4),
+  .confirm-prompt-choices label:first-child:nth-last-child(4) ~ label {
+    flex-basis: 40%;
+  }
+}
 .confirm-prompt-problem {
   margin: 6px 0 0;
 }

@@ -159,3 +159,13 @@ test("changes and states count for the person and the workspace, and a full stor
   await assert.rejects(live.storeOfficeState(editor, file, g, 2, Buffer.alloc(2 * 1024 * 1024)), refusal(413));
   await setUserLimits(editor.id, {});
 });
+
+test("a new file starts with what was chosen, only what fits its kind", async () => {
+  const made = await newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Haushalt", start: "budget" });
+  const empty = await newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Leer" });
+  const size = async (file: string) => (await one<{ size: number }>("SELECT size FROM files WHERE id=?", file))!.size;
+  assert.ok((await size(made.id)) > (await size(empty.id)));
+  await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "slides", name: "Falsch", start: "budget" }), refusal(400));
+  await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Falsch", start: "../budget" }));
+  await assert.rejects(newOfficeFile(viewer, { pageId: folder, kind: "sheet", name: "Falsch", start: "budget" }), (e: { status?: number }) => e.status! >= 400);
+});

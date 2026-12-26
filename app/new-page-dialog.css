@@ -221,6 +221,10 @@
   margin: 16px 0 0;
   font-weight: 400;
 }
+/* A longer label: above its choices. */
+.np-row.np-start {
+  grid-template-columns: minmax(0, 1fr);
+}
 .np-options .np-row,
 .np-options .np-kind {
   margin: 0;

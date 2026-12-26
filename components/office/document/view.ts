@@ -84,8 +84,11 @@ type ViewOptions = {
   readOnly: boolean;
   phone: boolean;
   label: string;
+  // Only to be printed (print.ts): every page is there, in its own size, and
+  // tracked changes look accepted.
+  printed?: boolean;
 };
-export async function openView({ host, file, room, me, color, readOnly, phone, label }: ViewOptions): Promise<DocView> {
+export async function openView({ host, file, room, me, color, readOnly, phone, label, printed }: ViewOptions): Promise<DocView> {
   const [{ SuperDoc }, { createSuperDocUI }] = await Promise.all([import("superdoc"), import("superdoc/ui")]);
   const element = host.appendChild(document.createElement("div"));
   element.className = "office-doc-view";
@@ -98,14 +101,16 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
       documents: [{ id: "document", type: "docx", name: "document.docx", data: new File([file], "document.docx", { type: DOCX }), isNewFile: true }],
       documentMode: readOnly ? "viewing" : "editing",
       allowSelectionInViewMode: true,
-      comments: { visible: true },
+      comments: { visible: !printed },
       // The name alone: an address (or an account's id) would go into the file.
       user: { name: me.name, email: "", color },
       telemetry: { enabled: false },
       // Flowplan's own is pointer-menu.tsx; the one behind "/" goes with it.
       disableContextMenu: true,
       uiDisplayFallbackFont: "var(--font-ui)",
-      zoom: { mode: "fit-width", fitWidth: { min: 25, max: 100, padding: phone ? 16 : 48 } },
+      ...(printed
+        ? { zoom: { mode: "manual", initial: 100 }, layoutEngineOptions: { virtualization: { enabled: false } } }
+        : { zoom: { mode: "fit-width", fitWidth: { min: 25, max: 100, padding: phone ? 16 : 48 } } }),
       modules: {
         // Off they would not reach the others. Its own column and window
         // for them are out of sight (office-document.css), review.tsx shows
@@ -113,7 +118,7 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
         comments: { displayMode: "inline" },
         whiteboard: false,
         links: { popoverResolver: () => ({ type: "none" }) },
-        trackChanges: { visible: true },
+        trackChanges: printed ? { visible: true, mode: "final" } : { visible: true },
         ...(room ? { collaboration: { ydoc: room.doc, provider: gate as never } } : {}),
       } as never,
       onEditorCreate: ({ editor }) => {

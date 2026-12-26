@@ -4,7 +4,7 @@
 // the page with the editor (/office/<id>), always in a tab of its own.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fileIdOf } from "./file-cells";
-import { officeHash, officeModeFor, officePageUrl, type OfficeKind, type OfficeMode, type OfficeOffer } from "./office-edit";
+import { officeHash, officeModeFor, officePageUrl, type OfficeKind, type OfficeMode, type OfficeOffer, type OfficeStart } from "./office-edit";
 import { PAGE_LOCALE } from "./locale-tag";
 import { loadServerMessages, serverMessage } from "./server-message";
 
@@ -65,6 +65,6 @@ async function post<T>(action: string, body: unknown): Promise<T> {
   return answer;
 }
 // Into a folder, or into the folder "Office" of a space.
-export const newOfficeFile = (where: { pageId: string } | { spaceId: string }, kind: OfficeKind, name: string) => post<{ id: string; name: string; pageId: string }>("new", { ...where, kind, name });
+export const newOfficeFile = (where: { pageId: string } | { spaceId: string }, kind: OfficeKind, name: string, start?: OfficeStart | null) => post<{ id: string; name: string; pageId: string }>("new", { ...where, kind, name, ...(start ? { start } : {}) });
 export const openOfficeFile = (fileId: string, dark: boolean) => post<import("./office-sessions").OfficeSession>("open", { fileId, dark });
 export const testOfficeServer = (url?: string) => post<import("./office-server").OfficeCheck>("test", url === undefined ? {} : { url });

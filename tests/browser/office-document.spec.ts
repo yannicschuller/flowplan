@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { zipEntries } from "../../lib/office-doc-losses";
@@ -239,4 +240,51 @@ test("a text document: outline to jump with", async ({ page: tab }, info) => {
     await expect(nav).toHaveCount(0);
   }
   await done();
+});
+
+test("a text document downloads in other formats, with what is only just typed", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  page.context().setDefaultTimeout(15_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Export ${info.project.name}${Date.now()}` });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "document", name: "Angebot" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  // Nothing goes to a printer.
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await page.goto(`/#office/${((await made.json()) as { id: string }).id}`);
+  await ready(page);
+  const pick = async (item: RegExp) => {
+    await page.getByRole("button", { name: "Herunterladen" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  const file = async (item: RegExp) => {
+    const download = page.waitForEvent("download", { timeout: 30_000 });
+    await pick(item);
+    const got = await download;
+    return { name: got.suggestedFilename(), data: readFileSync((await got.path())!) };
+  };
+
+  await pages(page).locator(".superdoc-line").first().click();
+  await page.keyboard.type("Unser Angebot 中文");
+  await expect(pages(page)).toContainText("Unser Angebot 中文");
+  const text = await file(/^Nur Text/);
+  expect(text.name).toBe("Angebot.txt");
+  expect(text.data.toString()).toContain("Unser Angebot 中文");
+  expect((await file(/^Markdown/)).data.toString()).toContain("Unser Angebot 中文");
+  expect((await file(/^Webseite/)).data.toString()).toContain("Unser Angebot 中文</");
+  expect((await file(/^Word/)).name).toBe("Angebot.docx");
+  // The PDF is a page of real text for the print dialog.
+  await pick(/^PDF/);
+  await expect(page.frameLocator("iframe.print-frame").locator(".print-leaf")).toContainText("Unser Angebot 中文", { timeout: 45_000 });
+  await expect(page.locator(".office-doc-print")).toHaveCount(0);
+  await command({ action: "page.delete", pageId: id });
 });
