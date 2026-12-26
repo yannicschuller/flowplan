@@ -158,7 +158,7 @@ test("add filter from a column header: the column is chosen, the value has the f
   await open();
   await page.keyboard.type("ab");
   await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
-  await expect.poll(conditions).toMatchObject([{ field: "short", op: "eq", value: "ab" }]);
+  await expect.poll(conditions).toMatchObject([{ field: "short", op: "contains", value: "ab" }]);
   expect(before).toBeLessThan((await page.request.get(`/api/pages/${db.id}`).then((r) => r.json())).database.version);
   await page.keyboard.press("Escape");
   // The next one comes after it; the chip itself adds none.
