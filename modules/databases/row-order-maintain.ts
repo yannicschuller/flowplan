@@ -40,8 +40,16 @@ export async function maintainRowOrders(
   pageId: string,
   copies?: Map<string, string>,
 ) {
-  const d = await schema(pageId),
-    rows = await records(pageId),
+  const d = await schema(pageId);
+  // Without a manual order nothing depends on the records: a delete in a
+  // large database must not read all of them.
+  if (!d.views.some((v) => v.rowOrder || v.groupRowOrder)) return;
+  // Every record of the database, but never its cells; ties at a position in
+  // the order of the records themselves (modules/database-model/ui/page-rows.ts).
+  const rows = await all<Pick<Row, "id" | "position">>(
+      "SELECT id,position FROM rows WHERE page_id=? ORDER BY position,id",
+      pageId,
+    ),
     ids = new Set(rows.map((r) => r.id)),
     copied = new Set(copies?.values());
   const views = d.views.map((v) => {

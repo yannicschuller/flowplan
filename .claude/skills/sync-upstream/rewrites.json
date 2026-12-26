@@ -59823,6 +59823,16 @@
     {
       "from": "modules/databases/row-order-server.ts",
       "names": [
+        "maintainRowOrders"
+      ],
+      "to": [
+        "modules/databases/row-order-maintain.ts"
+      ],
+      "note": "Return without reading the records when no view has a manual order (rowOrder or groupRowOrder); otherwise read only id and position, ordered by position and id. The resulting orders are the same."
+    },
+    {
+      "from": "modules/databases/row-order-server.ts",
+      "names": [
         "moveRow"
       ],
       "to": [
