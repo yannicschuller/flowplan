@@ -3,6 +3,7 @@
 // again when they are read (older or hand-edited JSON never breaks a page).
 import { z } from "zod";
 import { flowletPlacement } from "./flowlet-surfaces";
+import { tileLookSchema } from "./tile-look";
 
 export const tileSizes = ["small", "medium", "large", "full"] as const;
 export type TileSize = (typeof tileSizes)[number];
@@ -30,6 +31,8 @@ export const tileSchema = z.discriminatedUnion("type", [
     aggregate: z.enum(["count", "sum", "average", "min", "max"]).default("count"),
     field: fieldId,
     target: z.number().finite().nullable().default(null),
+    // Icon, colour and colour rules (#1809); absent: the plain tile.
+    look: tileLookSchema.optional(),
   }),
   // A chart over a property, drawn like the chart view.
   z.object({

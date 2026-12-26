@@ -176,6 +176,24 @@ function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
   });
 }
 type FlowletInfo = { id: string; kind?: string; name: string; hash: string };
+// A dashboard with metric tiles in the looks of #1809.
+async function metricLooks(ctx: SceneContext) {
+  const source = ctx.ids.databaseId;
+  const id = await ctx.fixture({ kind: "dashboard", title: "Household budget" });
+  const tile = (tileId: string, title: string, look?: Record<string, unknown>) => ({ id: tileId, type: "number", size: "small", title, source, view: "", aggregate: "count", field: "", target: null, ...(look ? { look } : {}) });
+  await ctx.command({
+    action: "dashboard.save",
+    pageId: id,
+    tiles: [
+      tile("plain", "Records"),
+      tile("purple", "Available", { icon: "icon:Star", color: "purple", hideSource: true }),
+      tile("rule", "Open budget", { icon: "🎯", color: "green", rules: [{ op: "below", value: 1000, color: "red" }, { op: "from", value: 5000, color: "teal" }] }),
+      tile("green", "Transfers", { icon: "icon:Star", color: "green" }),
+    ],
+  });
+  return id;
+}
+
 async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "examples/flowlet-tasks"): Promise<FlowletInfo> {
   const find = async () =>
     ((await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json()).plugins as FlowletInfo[]).find((p) => p.kind === "bundle" && p.name === name);
@@ -8993,6 +9011,33 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "Add the first tile").click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // The look of metric tiles (#1809): coloured tiles, and the settings.
+  {
+    id: "dashboard-metric-looks",
+    group: "Pages",
+    title: "Dashboard: metric tiles with icons, colours and rules",
+    covers: ["components/tile-look-fields.tsx", "components/dashboard-view.tsx", "lib/tile-look.ts", "app/tile-look.css"],
+    steps: async (page, ctx) => {
+      const id = await metricLooks(ctx);
+      await ctx.open(`#page=${id}`);
+      await page.locator(".dashboard-tile.colored").first().waitFor();
+    },
+  },
+  {
+    id: "dashboard-metric-settings",
+    group: "Dialogs",
+    title: "Dashboard: the appearance of a metric tile",
+    covers: ["components/tile-look-fields.tsx", "app/tile-look.css"],
+    steps: async (page, ctx) => {
+      const id = await metricLooks(ctx);
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit").first().click();
+      await page.locator(".dashboard-tile").nth(2).getByRole("button", { name: "Tile menu" }).click();
+      await page.getByRole("menuitem", { name: "Configure" }).click();
+      await page.locator(".tile-look-rule").first().scrollIntoViewIfNeeded();
+      await page.locator(".tile-look-add").scrollIntoViewIfNeeded();
     },
   },
   {

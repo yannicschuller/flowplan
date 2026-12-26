@@ -24,6 +24,8 @@ import { useT } from "./i18n";
 import { useMasonry } from "./use-masonry";
 import { Modal, PageIcon, api } from "./ui";
 import { Select } from "./select";
+import { TagSymbol } from "./tag-symbol";
+import { TileLookFields, lookFromDraft, type LookDraft } from "./tile-look-fields";
 import { FlowletMenu } from "./flowlet-menu";
 import type { FlowletMenuState } from "./flowlet-block";
 import { FlowletSelect, newPlacement, useSurfaceBlocks } from "./flowlet-picker";
@@ -34,6 +36,7 @@ import { localToday } from "@/lib/task-due";
 import { dueDay } from "@/lib/task-order";
 import { deviceZone } from "@/lib/person-day";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { compactLook, tileColor } from "@/lib/tile-look";
 import { chartGroupField, chartNumberField } from "@/lib/database-chart";
 import { tileTypes, tileSizes, type Tile, type TileSize, type TileType } from "@/lib/dashboard-schema";
 import type { DashboardSources } from "@/lib/dashboard";
@@ -226,7 +229,7 @@ export default function DashboardView({
         {tiles.map((tile, index) => (
           <section
             key={tile.id}
-            className={`dashboard-tile size-${tile.size} type-${tile.type}${dragged === tile.id ? " dragging" : ""}`}
+            className={`dashboard-tile size-${tile.size} type-${tile.type}${lookClass(tile, dashboard.data[tile.id])}${dragged === tile.id ? " dragging" : ""}`}
             aria-label={tile.title || typeNames[tile.type]}
             draggable={canEdit}
             onDragStart={(e) => {
@@ -248,6 +251,7 @@ export default function DashboardView({
           >
             <header className="dashboard-tile-header">
               {canEdit && <DotsSixVertical size={16} className="dashboard-grip" aria-hidden="true" />}
+              {tile.type === "number" && tile.look?.icon && <TagSymbol icon={tile.look.icon} size={18} />}
               <h2>{tile.title || defaultTitle(tile, dashboard.data[tile.id], typeNames)}</h2>
               {tile.type === "flowlet" && !canEdit && <FlowletMenu menu={flowletMenus[tile.id] ?? null} />}
               {canEdit && (
@@ -343,6 +347,13 @@ export default function DashboardView({
   );
 }
 
+// The colour of a metric tile (#1809): its own or the one its value asks for.
+function lookClass(tile: Tile, data: TileData | undefined) {
+  if (tile.type !== "number" || !data?.available) return "";
+  const color = tileColor(tile.look, data.value);
+  return color ? ` colored opt-${color}` : "";
+}
+
 function defaultTitle(tile: Tile, data: TileData | undefined, names: Record<TileType, string>) {
   if (data?.available && data.title && (tile.type === "view" || tile.type === "chart" || tile.type === "journal"))
     return tile.type === "view" && data.viewName ? `${data.title} · ${data.viewName}` : data.title;
@@ -427,7 +438,7 @@ function TileBody({
               </small>
             </>
           )}
-          <small className="dashboard-muted">{[data.source, data.view as string, data.field].filter(Boolean).join(" · ")}</small>
+          {!tile.look?.hideSource && <small className="dashboard-muted">{[data.source, data.view as string, data.field].filter(Boolean).join(" · ")}</small>}
         </div>
       );
     case "chart":
@@ -658,6 +669,7 @@ function TileEditor({
     (type !== "journal" || sources.journals.some((j) => j.id === draft.source)) &&
     (type !== "number" || draft.aggregate === "count" || !!draft.field);
   function build(): Tile {
+    const look = compactLook(lookFromDraft((draft.look as LookDraft | undefined) ?? {}));
     const base = { id: String(draft.id), size: draft.size as TileSize, title: String(draft.title || "").slice(0, 120) };
     switch (type) {
       case "view":
@@ -671,6 +683,7 @@ function TileEditor({
           aggregate: draft.aggregate as "count",
           field: draft.aggregate === "count" ? "" : String(draft.field),
           target: typeof draft.target === "number" && Number.isFinite(draft.target) ? draft.target : null,
+          ...(look ? { look } : {}),
         };
       case "chart":
         return {
@@ -836,6 +849,7 @@ function TileEditor({
                 />
               </label>
             )}
+            {type === "number" && <TileLookFields look={(draft.look as LookDraft | undefined) ?? {}} onChange={(look) => set({ look })} />}
           </>
         )}
         {type === "journal" && (

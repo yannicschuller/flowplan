@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Page, View } from "../lib/types";
+import type { TileLook } from "../lib/tile-look";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-dashboard-"));
 const { id, run, one } = await import("../lib/db");
@@ -12,6 +13,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { htmlState } = await import("../lib/document-server");
 const { rollJournal } = await import("../lib/journal");
 const { tilesSchema, parseTiles, MAX_TILES } = await import("../lib/dashboard-schema");
+const { compactLook, tileColor } = await import("../lib/tile-look");
 const { dashboardData, dashboardSummary } = await import("../lib/dashboard");
 const { exportMarkdown } = await import("../lib/markdown-export");
 const { currentStreak } = await import("../components/journal-view");
@@ -70,6 +72,21 @@ test("tiles are validated: known types, defaults, unique ids, a maximum", () => 
     ["y"],
   );
   assert.deepEqual(parseTiles("{broken"), []);
+});
+
+test("a metric's look (#1809): checked, optional, the first rule that applies sets the colour", () => {
+  const tile = { id: "a", type: "number", source: tickets };
+  const look = { icon: "icon:Star", color: "green", hideSource: true, rules: [{ op: "below", value: 0, color: "red" }, { op: "from", value: 100, color: "teal" }] };
+  assert.deepEqual((tilesSchema.parse([{ ...tile, look }])[0] as { look?: unknown }).look, look);
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { color: "#ff0000" } }]));
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { icon: "<b>" } }]));
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { rules: Array(4).fill(look.rules[0]) } }]));
+  const color = (value: number | null) => tileColor(look as TileLook, value);
+  assert.deepEqual([-0.01, 0, 99.9, 100, null].map(color), ["red", "green", "green", "teal", "green"]);
+  assert.equal(tileColor(undefined, 5), undefined);
+  // Nothing chosen: the tile is stored without a look.
+  assert.equal(compactLook({ icon: "", hideSource: false, rules: [] }), undefined);
+  assert.deepEqual(compactLook({ icon: "🎯", hideSource: false }), { icon: "🎯" });
 });
 
 test("a new dashboard page starts empty with the gauge icon", async () => {

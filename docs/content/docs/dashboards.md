@@ -56,6 +56,17 @@ Die Einstellungen einer Kachel bieten nur an, was du selbst lesen darfst: die Da
 | **Zuletzt geändert** | Die **Anzahl Seiten** (1 bis 20, sechs von sich aus). Das Dashboard selbst und Seiten, die du nicht lesen darfst, fehlen. |
 | **Text** | Den **Text (Markdown)**. |
 
+### Aussehen einer Kennzahl {since=0.17.0}
+
+Damit wichtige Zahlen auffallen, hat die Kennzahl in ihren Einstellungen den Bereich **Aussehen**. Ohne Angaben bleibt die Kachel schlicht.
+
+- **Symbol**: ein Emoji oder ein Symbol aus der Auswahl vor dem Titel.
+- **Farbe**: färbt den Wert und tönt die Kachel leicht, in Hell und Dunkel lesbar.
+- **Zeile mit der Quelle ausblenden**: lässt Datenbank, Ansicht und Eigenschaft unter dem Wert weg.
+- **Farbe nach Wert**: bis zu drei Regeln wie **unter** 0 in Rot oder **ab** 1000 in Grün. Die erste passende Regel gilt, sonst die Farbe der Kachel.
+
+Das Zahlenformat kommt von der Eigenschaft. Auf [Displays](/displays) erscheinen die Kacheln ohne Symbol und Farbe.
+
 **Meine fälligen Aufgaben** braucht keine Quelle: Die Kachel zeigt bis zu zwölf deiner eigenen Aufgaben, die heute fällig oder überfällig sind, mit einem Link zu **Alle Aufgaben**.
 
 ## Anordnen und Größe

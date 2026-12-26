@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Kennzahl-Kacheln auf Dashboards bekommen auf Wunsch ein Symbol und eine Farbe, auch nach Wert, etwa „unter 0“ in Rot. Die Zeile mit der Quelle lässt sich ausblenden.",
+  "en": "Metric tiles on dashboards can have an icon and a colour, also by value, such as “below 0” in red. The line with the source can be hidden.",
+  "issues": [1809]
+}

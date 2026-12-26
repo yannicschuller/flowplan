@@ -56,6 +56,17 @@ The settings of a tile offer only what you may read yourself: the databases and 
 | **Recently changed** | The **Number of pages** (1 to 20, six by default). The dashboard itself and pages you may not read are left out. |
 | **Text** | The **Text (Markdown)**. |
 
+### Appearance of a metric {since=0.17.0}
+
+To make important numbers stand out, a metric has the section **Appearance** in its settings. Left alone, the tile stays plain.
+
+- **Icon**: an emoji or an icon from the selection in front of the title.
+- **Colour**: colours the value and gives the tile a light tint, readable in light and dark.
+- **Hide the line with the source**: leaves out the database, view and property below the value.
+- **Colour by value**: up to three rules such as **below** 0 in red or **at least** 1000 in green. The first rule that applies counts, otherwise the tile's colour.
+
+The number format comes from the property. On [displays](/displays) the tiles appear without icon and colour.
+
 **My due tasks** needs no source: it shows up to twelve of your own tasks due today or overdue, with a link to **All tasks**.
 
 ## Arranging and sizing

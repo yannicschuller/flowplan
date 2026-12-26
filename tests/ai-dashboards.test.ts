@@ -244,6 +244,13 @@ test("validation: at most 48 tiles, ids kept only for current tiles, locked tile
   assert.doesNotMatch(cleanTileText("<scr<script>ipt>alert(1)</scr</script>ipt>"), /[<>]/);
 });
 
+test("validation: a metric keeps the look the person gave it (#1809)", () => {
+  const source = meta.databases[0].id;
+  const metric: Tile = { id: "m1", type: "number", size: "small", title: "Offen", source, view: "", aggregate: "count", field: "", target: null, look: { color: "red" } };
+  const refined = sanitizeDashboardProposal({ tiles: [{ id: "m1", type: "number", title: "Tickets", source }, { type: "number", title: "Neu", source }] }, meta, { tiles: [metric], locked: [] });
+  assert.deepEqual(refined.tiles.map((t) => (t.type === "number" ? t.look : null)), [{ color: "red" }, undefined]);
+});
+
 test("follow-up: the current tiles go back, kept tiles keep their ids, locked ones stay out of the prompt", async () => {
   const kept: Tile = { id: "prio1", type: "chart", size: "medium", title: "Nach Priorität", source: tickets, view: "", kind: "bar", xField: "prio", aggregate: "count", yField: "" };
   const lockedTile: Tile = { id: "lock1", type: "number", size: "small", title: "Akten", source: closed, view: "", aggregate: "count", field: "", target: null };

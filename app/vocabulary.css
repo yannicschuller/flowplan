@@ -38,15 +38,15 @@ a .vocabulary-mark {
   border-radius: var(--radius-xs);
 }
 /* The option colours' text is dark in both themes; lines need a light one. */
-[data-theme="dark"] .vocabulary-mark.opt-gray { --opt-line: #b9bdc9; }
-[data-theme="dark"] .vocabulary-mark.opt-blue { --opt-line: #8ab4ff; }
-[data-theme="dark"] .vocabulary-mark.opt-green { --opt-line: #7fd3a0; }
-[data-theme="dark"] .vocabulary-mark.opt-red { --opt-line: #f79b96; }
-[data-theme="dark"] .vocabulary-mark.opt-yellow { --opt-line: #e5c35c; }
-[data-theme="dark"] .vocabulary-mark.opt-orange { --opt-line: #f5ae7c; }
-[data-theme="dark"] .vocabulary-mark.opt-purple { --opt-line: #c3a3fb; }
-[data-theme="dark"] .vocabulary-mark.opt-pink { --opt-line: #f0a0c8; }
-[data-theme="dark"] .vocabulary-mark.opt-teal { --opt-line: #79d2c7; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-gray { --opt-line: #b9bdc9; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-blue { --opt-line: #8ab4ff; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-green { --opt-line: #7fd3a0; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-red { --opt-line: #f79b96; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-yellow { --opt-line: #e5c35c; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-orange { --opt-line: #f5ae7c; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-purple { --opt-line: #c3a3fb; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-pink { --opt-line: #f0a0c8; }
+[data-theme="dark"] :is(.vocabulary-mark, .dashboard-tile).opt-teal { --opt-line: #79d2c7; }
 /* On a whiteboard the text stands on any fill: the line leans on its colour. */
 .wb-text .vocabulary-mark {
   --vocabulary-line: color-mix(in srgb, var(--opt-line, var(--opt-fg, currentColor)) 55%, currentColor);

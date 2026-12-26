@@ -189,6 +189,8 @@ export function sanitizeDashboardProposal(
   const known = new Set([...current.tiles, ...current.locked].map((t) => t.id));
   const locked = new Map(current.locked.map((t) => [t.id, t]));
   const used = new Set<string>();
+  // A metric keeps the look the person gave it (#1809): the AI does not set it.
+  const looks = new Map(current.tiles.flatMap((t) => (t.type === "number" && t.look ? [[t.id, t.look] as const] : [])));
   const tiles: Tile[] = [];
   for (const raw of answer.tiles) {
     const rawId = typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
@@ -239,7 +241,7 @@ export function sanitizeDashboardProposal(
           aggregate = "count";
         }
         const target = typeof raw.target === "number" ? raw.target : typeof raw.target === "string" && raw.target.trim() ? Number(raw.target) : NaN;
-        tile = { ...base, type, source: db.id, view: view?.id || "", aggregate, field: field?.id || "", target: Number.isFinite(target) ? target : null };
+        tile = { ...base, type, source: db.id, view: view?.id || "", aggregate, field: field?.id || "", target: Number.isFinite(target) ? target : null, ...(looks.has(id) ? { look: looks.get(id) } : {}) };
       } else {
         const kindName = fold(raw.kind);
         const kind = CHART_KINDS[kindName] || "bar";
