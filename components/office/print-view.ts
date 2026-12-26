@@ -82,7 +82,23 @@ export function usedStyles(elements: Element[]): string {
   const values = [...names].map((name) => [name, look.getPropertyValue(name).trim()]).filter(([, value]) => value);
   const inherited = ["font-family", "font-size", "font-weight", "line-height", "letter-spacing", "color", "text-align", "white-space", "font-feature-settings", "font-optical-sizing", "font-synthesis", "font-variant-ligatures"].map((name) => `${name}: ${look.getPropertyValue(name)};`);
   const named = `${css};${own};${values.map(([, value]) => value).join()};${inherited.join("")}`.toLowerCase();
-  const fonts = faces.filter((face) => named.includes(face.style.getPropertyValue("font-family").replace(/["']/g, "").toLowerCase())).map((face) => absolute(face.cssText, face.parentStyleSheet?.href));
-  return `${fonts.join("\n")}\n:root { ${values.map(([name, value]) => `${name}: ${value};`).join(" ")} }\n.print-leaf { ${inherited.join(" ")} }\n${css}`;
+  return `${written(faces, named)}\n:root { ${values.map(([name, value]) => `${name}: ${value};`).join(" ")} }\n.print-leaf { ${inherited.join(" ")} }\n${css}`;
+}
+// The page's own fonts that a text names.
+const written = (faces: CSSFontFaceRule[], named: string) =>
+  faces
+    .filter((face) => named.includes(face.style.getPropertyValue("font-family").replace(/["']/g, "").toLowerCase()))
+    .map((face) => absolute(face.cssText, face.parentStyleSheet?.href))
+    .join("\n");
+export function fontFaces(families: string): string {
+  const faces: CSSFontFaceRule[] = [];
+  for (const sheet of document.styleSheets) {
+    try {
+      for (const rule of sheet.cssRules) if (rule instanceof CSSFontFaceRule) faces.push(rule);
+    } catch {
+      // From elsewhere: not ours.
+    }
+  }
+  return written(faces, families.toLowerCase());
 }
 const absolute = (css: string, base: string | null | undefined) => css.replace(/url\("?([^")]+)"?\)/g, (all, url: string) => (url.startsWith("data:") ? all : `url("${new URL(url, base ?? location.href).href}")`));

@@ -1,5 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import init, { Model } from "@ironcalc/wasm";
+import { read, utils, write } from "xlsx";
+import { sheetCsv } from "@/components/office/sheet/csv";
+import { bookOds, odfFormat } from "@/components/office/sheet/ods";
+import { openFile, writeFile, type Workbook } from "@/components/office/sheet/file";
+import { read as part, unzip } from "@/components/office/sheet/package";
+import { Session } from "@/components/office/sheet/session";
+import { SheetView } from "@/components/office/sheet/view";
 import { docHtml, docMarkdown, docText, type DocSource } from "@/lib/office-doc-text";
 
 type Json = DocSource["doc"];
@@ -86,5 +95,61 @@ test("a text document as plain text", () => {
   assert.equal(
     docText(source(p([run("Titel")], styled("Titel")), p([run("Eins")], item("•", [1], 0)), p([run("b")], item("b)", [1, 2], 1, "lowerLetter")), { type: "table", content: [{ type: "tableRow", content: [cell("A"), cell("B")] }] }, p([run("Ende"), { type: "run", content: [{ type: "footnoteReference", attrs: { id: "7" } }] }]))),
     "Titel\n\n• Eins\n  b) b\n\nA\tB\n\nEnde[1]\n\n[1] Quelle hier\n",
+  );
+});
+
+// ---- Tables ----
+
+await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
+const engine = { fromBytes: (bytes: Uint8Array, language: string) => Model.fromBytes(bytes, language) };
+async function table(language: string) {
+  const model = new Model("x", "en", "UTC", "en");
+  const cells: Record<string, string> = { "1:1": "Posten; Art", "1:2": "Preis", "2:1": "'=1+1", "2:2": "1234.5", "3:1": "'+49 30", "3:2": "=B2/3", "4:1": "-", "4:2": "-0.195", "5:1": "=1/0", "5:2": "46000" };
+  for (const [at, text] of Object.entries(cells)) model.setUserInput(0, ...(at.split(":").map(Number) as [number, number]), text);
+  const style = (r: number, path: string, value: string) => model.updateRangeStyle({ sheet: 0, row: r, column: 2, width: 1, height: 1 }, path, value);
+  style(2, "num_fmt", '#,##0.00 "€"');
+  style(3, "num_fmt", "0.0");
+  style(4, "num_fmt", "0.0%");
+  style(5, "num_fmt", "dd.mm.yyyy");
+  style(2, "fill.color", "#FFEE00");
+  model.newSheet();
+  model.setUserInput(1, 1, 1, "geheim");
+  model.hideSheet(1);
+  model.setSelectedSheet(0);
+  const info = { ids: ["s1", "s2"], dims: { s1: [5, 2], s2: [1, 1] } as Record<string, [number, number]>, trace: [], order: { past: [], behind: {} } };
+  const session = new Session(engine, model.toBytes(), info, language, 0, "a", () => {});
+  return new SheetView(session, language, (error) => assert.fail(String(error)));
+}
+
+test("CSV is what a spreadsheet of the language reads, and runs nothing", async () => {
+  assert.equal(sheetCsv(await table("de")), "\ufeff\"Posten; Art\";Preis\r\n'=1+1;1234,5\r\n'+49 30;411,5\r\n'-;-19,5%\r\n#DIV/0!;09.12.2025\r\n");
+  assert.equal(sheetCsv(await table("en")).split("\r\n")[1], "'=1+1,1234.5");
+});
+
+test("OpenDocument keeps values, formulas, looks and what is hidden", async () => {
+  const view = await table("de"),
+    base = await openFile(new Uint8Array(write({ SheetNames: ["Sheet1"], Sheets: { Sheet1: utils.aoa_to_sheet([["x"]]) } }, { type: "array" }) as ArrayBuffer));
+  const made = await bookOds(view, () => writeFile({ ...base, ...view.session.capture() } as Workbook));
+  assert.ok("file" in made);
+  const bytes = new Uint8Array(await made.file.arrayBuffer()),
+    book = read(bytes);
+  assert.deepEqual(book.SheetNames, ["Sheet1", "Sheet2"]);
+  assert.equal(book.Sheets.Sheet1.B2.v, 1234.5);
+  assert.equal(book.Sheets.Sheet1.B3.f, "B2/3");
+  assert.equal(utils.sheet_to_json<string[]>(book.Sheets.Sheet1, { header: 1 })[1][0], "=1+1");
+  const xml = part(await unzip(bytes), "content.xml")!;
+  assert.match(xml, /fo:background-color="#FFEE00"/i);
+  assert.equal(xml.match(/table:style-name="hiddenSheet"/g)?.length, 1);
+  assert.match(xml, /office:value="46000"/);
+});
+
+test("number formats as OpenDocument says them", () => {
+  assert.equal(odfFormat("General", "f"), "");
+  assert.equal(odfFormat("dd.mm.yyyy", "f"), '<number:date-style style:name="f"><number:day number:style="long"/><number:text>.</number:text><number:month number:style="long"/><number:text>.</number:text><number:year number:style="long"/></number:date-style>');
+  assert.equal(odfFormat("[h]:mm", "f"), '<number:time-style style:name="f" number:truncate-on-overflow="false"><number:hours/><number:text>:</number:text><number:minutes number:style="long"/></number:time-style>');
+  const euro = '<number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/><number:text> €</number:text>';
+  assert.equal(
+    odfFormat('#,##0.00 "€";[Red]-#,##0.00 [$€-407]', "f"),
+    `<number:number-style style:name="fP0" style:volatile="true">${euro}</number:number-style><number:number-style style:name="f"><style:text-properties fo:color="#ff0000"/><number:text>-</number:text>${euro}<style:map style:condition="value()&gt;=0" style:apply-style-name="fP0"/></number:number-style>`,
   );
 });

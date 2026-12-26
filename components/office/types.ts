@@ -7,7 +7,8 @@ import type { OpenedOffice } from "@/lib/office-live";
 // names them): a finished file, or a page to print, of which the browser's
 // print dialog makes the PDF – with real text, every font and every script.
 export type OfficeFormat = "pdf" | "md" | "html" | "txt" | "csv" | "ods" | "png";
-export type OfficeExport = { file: Blob; extension: string } | { print: string };
+// `note` says what of the file is not in it.
+export type OfficeExport = { file: Blob; extension: string; note?: string } | { print: string };
 // More than a page to print can hold.
 export class TooLarge extends Error {}
 export type OfficeFormats = Partial<Record<OfficeFormat, (name: string) => Promise<OfficeExport>>>;

@@ -36,7 +36,7 @@ export function DownloadMenu({ file, editor, copy }: { file: OpenedOffice["file"
     ["html", t("Webseite (HTML)", "Web page (HTML)"), <FileHtml key="i" aria-hidden />, ".html"],
     ["txt", t("Nur Text", "Plain text"), <FileTxt key="i" aria-hidden />, ".txt"],
     ["csv", t("CSV, nur dieses Blatt", "CSV, this sheet only"), <FileCsv key="i" aria-hidden />, ".csv"],
-    ["ods", "OpenDocument", <Table key="i" aria-hidden />, t(".ods, ohne Farben und Rahmen", ".ods, without colors and borders")],
+    ["ods", "OpenDocument", <Table key="i" aria-hidden />, ".ods"],
     ["png", t("Bilder der Folien", "Pictures of the slides"), <Images key="i" aria-hidden />, "PNG"],
   ];
   const base = file ? file.name.replace(/\.[^.]*$/, "") || file.name : "";
@@ -51,7 +51,10 @@ export function DownloadMenu({ file, editor, copy }: { file: OpenedOffice["file"
       // Somebody who has gone on does not want a dialog any more.
       if (!here.current) return;
       if ("print" in made) (await import("../print-page")).printDocument(made.print);
-      else downloadBlob(`${base}.${made.extension}`, made.file);
+      else {
+        downloadBlob(`${base}.${made.extension}`, made.file);
+        if (made.note) showToast({ text: made.note });
+      }
     } catch (error) {
       console.error(error);
       showToast({
