@@ -2186,7 +2186,49 @@ async function ownSlidesScene(page: Page, ctx: SceneContext, title: string) {
     .first()
     .waitFor();
 }
+const ownDocument = [
+  ...ownOffice,
+  "components/office/document-editor.tsx",
+  ...["find-bar", "pointer-menu", "review", "shell", "toolbar"].map(
+    (name) => `components/office/document/${name}.tsx`,
+  ),
+  "app/office-document.css",
+];
+async function ownDocumentScene(page: Page, ctx: SceneContext, title: string) {
+  const { letter } = await officeFiles(
+    ctx,
+    await ctx.fixture({ kind: "folder", title }),
+  );
+  await ctx.open(`#office/${letter.id}`);
+  await page
+    .locator(".office-screen[data-shown] .superdoc-line")
+    .first()
+    .waitFor();
+}
 const officeScenes: Scene[] = [
+  {
+    id: "office-own-document",
+    group: "Pages",
+    title: "Flowplan's own text document editor",
+    covers: ownDocument,
+    steps: async (page, ctx) =>
+      await ownDocumentScene(page, ctx, "Renovation (own document)"),
+  },
+  {
+    id: "office-own-document-review",
+    group: "Pages",
+    title: "Flowplan's own text document editor: comments and changes",
+    covers: ownDocument,
+    steps: async (page, ctx) => {
+      await ownDocumentScene(page, ctx, "Renovation (own review)");
+      await button(page, /^Comments and changes/)
+        .first()
+        .click();
+      await page
+        .getByText("This document has no comments and no tracked changes.")
+        .waitFor();
+    },
+  },
   {
     id: "office-own-sheet",
     group: "Pages",
@@ -2676,21 +2718,19 @@ const fileVersionScenes: Scene[] = [
         buffer: Buffer.from("New\n"),
       });
       const { samplePdf } = await import("../../tests/helpers/pdf");
-      await page
-        .getByTestId("folder-upload-input")
-        .setInputFiles([
-          text("Measurements.txt"),
-          {
-            name: "Offer kitchen.pdf",
-            mimeType: "application/pdf",
-            buffer: samplePdf(["Second offer"]),
-          },
-          {
-            name: "Costs 2026.csv",
-            mimeType: "text/csv",
-            buffer: Buffer.from("Item,Amount\nPaint,260\n"),
-          },
-        ]);
+      await page.getByTestId("folder-upload-input").setInputFiles([
+        text("Measurements.txt"),
+        {
+          name: "Offer kitchen.pdf",
+          mimeType: "application/pdf",
+          buffer: samplePdf(["Second offer"]),
+        },
+        {
+          name: "Costs 2026.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from("Item,Amount\nPaint,260\n"),
+        },
+      ]);
       await waitDialog(page, "3 files already exist here");
       await page
         .getByRole("radiogroup", { name: "For Costs 2026.csv" })
@@ -10442,13 +10482,11 @@ const databaseScenes: Scene[] = [
         }),
       );
       await ctx.open(settingsHash({ area: "settings", section: "data" }));
-      await page
-        .getByLabel("Import template from file …")
-        .setInputFiles({
-          name: "task-list.flowplan-template",
-          mimeType: "application/zip",
-          buffer: Buffer.from("PK"),
-        });
+      await page.getByLabel("Import template from file …").setInputFiles({
+        name: "task-list.flowplan-template",
+        mimeType: "application/zip",
+        buffer: Buffer.from("PK"),
+      });
       await waitDialog(page, "Install Flowlet");
       await page.getByRole("button", { name: "Get the new version" }).waitFor();
     },
@@ -10925,13 +10963,11 @@ const databaseScenes: Scene[] = [
       await ctx.open("#study");
       await button(page, "Import from Anki").click();
       const wizard = dialog(page, "Import from Anki");
-      await wizard
-        .getByLabel("Anki file")
-        .setInputFiles({
-          name: "Languages.apkg",
-          mimeType: "application/octet-stream",
-          buffer: await ankiPackage(await englishAnkiFixture()),
-        });
+      await wizard.getByLabel("Anki file").setInputFiles({
+        name: "Languages.apkg",
+        mimeType: "application/octet-stream",
+        buffer: await ankiPackage(await englishAnkiFixture()),
+      });
       await wizard
         .locator(".study-anki-notetype")
         .first()
@@ -12304,15 +12340,13 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.getByRole("button", { name: "Import …" }).click();
       const wizard = page.getByRole("dialog", { name: "Import" });
-      await wizard
-        .getByLabel("File to import")
-        .setInputFiles({
-          name: "Customers.csv",
-          mimeType: "text/csv",
-          buffer: Buffer.from(
-            "Name,Revenue,Since\nACME,10,2024-01-02\nGlobex,20,2023-05-06\nInitech,7,2022-11-30\n",
-          ),
-        });
+      await wizard.getByLabel("File to import").setInputFiles({
+        name: "Customers.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Name,Revenue,Since\nACME,10,2024-01-02\nGlobex,20,2023-05-06\nInitech,7,2022-11-30\n",
+        ),
+      });
       await wizard
         .getByRole("region", { name: "Preview of the import" })
         .getByText("3 records, 3 columns", { exact: false })

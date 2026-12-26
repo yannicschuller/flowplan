@@ -38,6 +38,15 @@ Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel un
 
 Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. **Kopie herunterladen** gibt dir den Stand von jetzt.
 
+### Textdokumente
+
+Seiten wie auf Papier, mit Absatzformaten, Schriften, Listen, Tabellen, Bildern, Links, Kopf- und Fußzeilen. **Im Dokument suchen** ersetzt auch.
+
+- **Kommentare**: Text auswählen und **Auswahl kommentieren**. Rechts stehen alle Kommentare mit Antworten.
+- **Änderungen verfolgen** markiert, was du schreibst und löschst. Andere nehmen es unter **Kommentare und Änderungen** an oder lehnen es ab, auch später in Word.
+- **Rückgängig** nimmt nur deine eigenen Änderungen zurück.
+- Links auf Bildern und eine digitale Signatur gehen beim Speichern verloren.
+
 ### Tabellen
 
 Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. **Funktionen** schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht.

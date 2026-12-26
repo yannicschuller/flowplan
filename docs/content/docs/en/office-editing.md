@@ -38,6 +38,15 @@ The editors are new. They do the usual things, not everything Word, Excel and Po
 
 At the top you see whether everything is saved and who else is in the file. **Download a copy** gives you the file as it is right now.
 
+### Text documents
+
+Pages as on paper, with paragraph styles, fonts, lists, tables, pictures, links, headers and footers. **Find in the document** replaces, too.
+
+- **Comments**: select text and choose **Comment on the selection**. All comments and their replies are on the right.
+- **Track changes** marks what you write and delete. Others accept or reject it under **Comments and changes**, or later in Word.
+- **Undo** takes back only your own changes.
+- Links on pictures and a digital signature are lost when saving.
+
 ### Spreadsheets
 
 Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. **Functions** suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language.

@@ -14996,6 +14996,19 @@
   {
    "slug": "office-editing",
    "page": "Office-Dateien bearbeiten",
+   "heading": "Textdokumente",
+   "anchor": "textdokumente",
+   "paragraphs": [
+    "Seiten wie auf Papier, mit Absatzformaten, Schriften, Listen, Tabellen, Bildern, Links, Kopf- und Fußzeilen. Im Dokument suchen ersetzt auch.",
+    "– Kommentare: Text auswählen und Auswahl kommentieren. Rechts stehen alle Kommentare mit Antworten.",
+    "– Änderungen verfolgen markiert, was du schreibst und löschst. Andere nehmen es unter Kommentare und Änderungen an oder lehnen es ab, auch später in Word.",
+    "– Rückgängig nimmt nur deine eigenen Änderungen zurück.",
+    "– Links auf Bildern und eine digitale Signatur gehen beim Speichern verloren."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Office-Dateien bearbeiten",
    "heading": "Tabellen",
    "anchor": "tabellen",
    "paragraphs": [
@@ -37294,6 +37307,19 @@
    "paragraphs": [
     "The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.",
     "At the top you see whether everything is saved and who else is in the file. Download a copy gives you the file as it is right now."
+   ]
+  },
+  {
+   "slug": "office-editing",
+   "page": "Editing office files",
+   "heading": "Text documents",
+   "anchor": "text-documents",
+   "paragraphs": [
+    "Pages as on paper, with paragraph styles, fonts, lists, tables, pictures, links, headers and footers. Find in the document replaces, too.",
+    "– Comments: select text and choose Comment on the selection. All comments and their replies are on the right.",
+    "– Track changes marks what you write and delete. Others accept or reject it under Comments and changes, or later in Word.",
+    "– Undo takes back only your own changes.",
+    "– Links on pictures and a digital signature are lost when saving."
    ]
   },
   {
