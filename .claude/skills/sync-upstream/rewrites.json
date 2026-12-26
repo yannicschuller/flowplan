@@ -105,7 +105,7 @@
       "to": [
         "tests/browser/whiteboard-mindmap.spec.ts"
       ],
-      "note": "Use typed browser fixtures and guard DOM reads."
+      "note": "Use typed browser fixtures and guard DOM reads. Sync cbe065cc: the order test parses the board's items with zod."
     },
     {
       "from": "tests/helpers/mind-map-board.ts",
@@ -137,7 +137,7 @@
       "to": [
         "tests/browser/block-phone-move.spec.ts"
       ],
-      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Use typed browser fixtures and guard DOM reads. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Use typed browser fixtures and guard DOM reads. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked). Sync cbe065cc: the new drag helper waits for a frame between touch moves instead of 16 ms."
     },
     {
       "from": "tests/whiteboard-mindmap-readers.test.ts",
@@ -17078,7 +17078,7 @@
       "to": [
         "tests/scheduling-wizards.test.ts"
       ],
-      "note": "Untangle (scheduling): the assertion that the wizard's limits equal the server's is gone, both are MEETING_LIMITS of modules/shared/meeting-rules.ts. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Validate the string id returned by successful scheduling.create commands with createdResult before reading it."
+      "note": "Untangle (scheduling): the assertion that the wizard's limits equal the server's is gone, both are MEETING_LIMITS of modules/shared/meeting-rules.ts. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Validate the string id returned by successful scheduling.create commands with createdResult before reading it. Sync cbe065cc: openSettings counts in a block body."
     },
     {
       "from": "modules/scheduling/meeting-wizard.ts",
@@ -40956,7 +40956,7 @@
       "to": [
         "tests/my-tasks-batch.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate batch counts and undo entries without stripping their payloads, and check documented action literals."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate batch counts and undo entries without stripping their payloads, and check documented action literals. Sync cbe065cc: the date range test reads typed answers and builds its settings without an empty spread."
     },
     {
       "from": "tests/nested-tags-1045.test.ts",
@@ -67260,7 +67260,7 @@
       "to": [
         "tests/settings-sections.test.ts"
       ],
-      "note": "Narrow each legacy settings area before checking all existing destinations and redirects. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "Narrow each legacy settings area before checking all existing destinations and redirects. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync cbe065cc: openSettings counts in a block body."
     },
     {
       "from": "tests/users-live-1056.test.ts",
@@ -77887,7 +77887,7 @@
       "to": [
         "tests/browser/calls-media.spec.ts"
       ],
-      "note": "Cast the existing browser API directly to the test override type. Use createdResult in Playwright setup to check that page.create returns a string ID. Type the display media request log and preserve the existing fallback on pages without media devices. Type the video and audio callbacks from the explicit media tag selectors. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Cast the existing browser API directly to the test override type. Use createdResult in Playwright setup to check that page.create returns a string ID. Type the display media request log and preserve the existing fallback on pages without media devices. Type the video and audio callbacks from the explicit media tag selectors. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync cbe065cc: the new settings dialog test has no test.setTimeout."
     },
     {
       "from": "tests/browser/limits-file.spec.ts",
@@ -78499,7 +78499,7 @@
       "to": [
         "tests/browser/ai-model-choice.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Settle group policy cleanup before the instance model reset in both scenarios so either cleanup can fail without masking the model assertions. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. After each rule change the open tab picks up the new default with the workspace's timed refresh (a 60 s interval, LIVE_REFRESH_MS): the page clock (page.clock.install, fastForward) moves past it instead of waiting it out, and the file's test.setTimeout goes."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Settle group policy cleanup before the instance model reset in both scenarios so either cleanup can fail without masking the model assertions. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. After each rule change the open tab picks up the new default with the workspace's timed refresh (a 60 s interval, LIVE_REFRESH_MS): the page clock (page.clock.install, fastForward) moves past it instead of waiting it out, and the file's test.setTimeout goes. Sync cbe065cc: upstream's reloads are not needed, because the fork's spec moves the page's clock past the minute."
     },
     {
       "from": "tests/browser/ai-page-list-links.spec.ts",
@@ -78669,7 +78669,7 @@
       "to": [
         "tests/browser/comments-module.spec.ts"
       ],
-      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout. The comments panel opens from the Discussions popover: the top bar's button, then See all."
+      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout. The comments panel opens from the Discussions popover: the top bar's button, then See all. Sync cbe065cc: upstream's retry around focus and selection, with the fork's typed editor."
     },
     {
       "from": "tests/browser/cover-unused.spec.ts",
@@ -78877,7 +78877,7 @@
       "to": [
         "tests/browser/my-tasks-select.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync cbe065cc: the long list's 25 tasks are added at once, so the test needs no test.setTimeout. The workspace id is read with bootstrapId."
     },
     {
       "from": "tests/browser/my-tasks-target-journal.spec.ts",
@@ -79115,7 +79115,7 @@
       "to": [
         "tests/browser/time-tracking.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync cbe065cc: the new test's command takes JsonMembers."
     },
     {
       "from": "tests/browser/view-settings-save.spec.ts",
@@ -79349,7 +79349,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter is always shown (the magnifier beside the tabs is the Chat tab's only). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): only the two tabs Start and Meetings (data-sidebar-tab home, meetings), no menu items to show or hide tabs; the reorder is saved with profile.sidebarLayout and the bootstrap's older sidebarTabLayout follows (Pages/Calendar), afterEach also resets profile.sidebarLayout; the phone's chips are the Start tab's rows (.main-nav.sidebar-shortcuts.drawer-chips). The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. profile.sidebarLayout needs a base, so the reset reads profile.sidebarLayoutState first. P2: \"Als Tabs anzeigen\" of a stacked section heading is in that section's row menu, named after it (\"Chat: Menü\") instead of \"Seitenleiste\". Assert active fill, no underline and 44px phone targets. Upstream's Mail tab (sync ddf2104c) is not in the fork's sidebar tabs, so the saved layout stays the fork's. Sync 2778fd2c: upstream's test of the compact labels is left out with that redesign."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter is always shown (the magnifier beside the tabs is the Chat tab's only). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork sidebar layout (e7603ba64, P1 of the Notion-style sidebar): only the two tabs Start and Meetings (data-sidebar-tab home, meetings), no menu items to show or hide tabs; the reorder is saved with profile.sidebarLayout and the bootstrap's older sidebarTabLayout follows (Pages/Calendar), afterEach also resets profile.sidebarLayout; the phone's chips are the Start tab's rows (.main-nav.sidebar-shortcuts.drawer-chips). The chosen tab is kept under flowplan.sidebar-tab-id (the older flowplan.sidebar-tab is read once and removed), so the spec clears both keys. profile.sidebarLayout needs a base, so the reset reads profile.sidebarLayoutState first. P2: \"Als Tabs anzeigen\" of a stacked section heading is in that section's row menu, named after it (\"Chat: Menü\") instead of \"Seitenleiste\". Assert active fill, no underline and 44px phone targets. Upstream's Mail tab (sync ddf2104c) is not in the fork's sidebar tabs, so the saved layout stays the fork's. Sync 2778fd2c: upstream's test of the compact labels is left out with that redesign. Sync cbe065cc: upstream's test of equally wide, named tabs (#1742) is left out: K-Note's tabs are as wide as their names; its test of the Tasks tab's destination menu (#1735) too: K-Note's sidebar shows no Tasks tab."
     },
     {
       "from": "tests/browser/sidebar-tabs.spec.ts",
@@ -79558,7 +79558,7 @@
       "to": [
         "tests/browser/calendar-wizard.spec.ts"
       ],
-      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync cbe065cc: the app's openSettings reports through exposeFunction instead of a window member read with a cast. The databases of the bootstrap are parsed with zod."
     },
     {
       "from": "tests/browser/calendar-caldav.spec.ts",
@@ -93340,7 +93340,7 @@
       "to": [
         "tests/mail-app.test.ts"
       ],
-      "note": "Strict lint: storage setItem with a block body."
+      "note": "Strict lint: storage setItem with a block body. Sync cbe065cc: upstream's alias tests are taken over unchanged."
     },
     {
       "from": "tests/mail-passkey-offer.test.ts",
@@ -93444,7 +93444,7 @@
       "to": [
         "tests/device-calendars.test.ts"
       ],
-      "note": "Calls go through syncInput.parse as the route does; lastSync checked with Number.isFinite, route answer with zod, headers without conditional spread. Strict lint: the account satisfies Identity, stored cells and the route's list are parsed with zod, the views are the database's own type, and the device calendar is read through the page answer's own field."
+      "note": "Calls go through syncInput.parse as the route does; lastSync checked with Number.isFinite, route answer with zod, headers without conditional spread. Strict lint: the account satisfies Identity, stored cells and the route's list are parsed with zod, the views are the database's own type, and the device calendar is read through the page answer's own field. Sync cbe065cc: the new colour and merge tests parse their inputs with the module's schemas and read answers without as T."
     },
     {
       "from": "tests/app-unlock.test.ts",
@@ -93540,7 +93540,7 @@
       "to": [
         "tests/browser/settings-calendar-list.spec.ts"
       ],
-      "note": "Context options without conditional spread; no raised timeout. Strict lint: the mapping extras are typed and the sync request body is parsed with zod."
+      "note": "Context options without conditional spread; no raised timeout. Strict lint: the mapping extras are typed and the sync request body is parsed with zod. Sync cbe065cc: the bodies of the merge and colour requests are parsed with zod."
     },
     {
       "from": "tests/browser/sidebar-calendar-agenda.spec.ts",
@@ -93556,7 +93556,7 @@
       "to": [
         "tests/browser/sidebar-tab-loading.spec.ts"
       ],
-      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings), the first tab is Start. Strict lint: the request body is parsed with zod."
+      "note": "No raised test.setTimeout (anti-slop/no-flake-masking). K-Note: the calendar tab is the Meetings preset (tab /^Meetings/, panel #sidebar-panel-meetings), the first tab is Start. Strict lint: the request body is parsed with zod. Sync cbe065cc: the page's render count is read through the typed window member."
     },
     {
       "from": "tests/browser/mail.spec.ts",
@@ -93564,7 +93564,7 @@
       "to": [
         "tests/browser/mail.spec.ts"
       ],
-      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build. Strict lint: the e2e hosts file is parsed with zod, the error message is read with instanceof, and the newsletter's remote picture is blocked with route.abort instead of a made-up 204 (no-test-doubles; the test checks the banner and the frame's policy, not the picture). The passkey without PRF has PublicKeyCredential.prototype, because the client now checks the created credential with instanceof (strict lint, modules/mail/ui/runtime.ts). Sync 2778fd2c: Strict lint: await fake.untilSent(n) instead of polling sent.length, no test.setTimeout in the new conversation, organise and draft tests."
+      "note": "Strict lint: await fake.untilSent(1) instead of polling sent.length; window global and credential stubs via Object.assign. K-Note offers Mail as a \"+\" preset tab: setUpMail adds it to the layout (tests/browser/mail-tab.ts, addMailTab) and reloads. No test.setTimeout (anti-slop/no-flake-masking): each test runs in under 10 s on the build. Strict lint: the e2e hosts file is parsed with zod, the error message is read with instanceof, and the newsletter's remote picture is blocked with route.abort instead of a made-up 204 (no-test-doubles; the test checks the banner and the frame's policy, not the picture). The passkey without PRF has PublicKeyCredential.prototype, because the client now checks the created credential with instanceof (strict lint, modules/mail/ui/runtime.ts). Sync 2778fd2c: Strict lint: await fake.untilSent(n) instead of polling sent.length, no test.setTimeout in the new conversation, organise and draft tests. Sync cbe065cc: the alias test waits with fake.untilSent and has no test.setTimeout."
     },
     {
       "from": "tests/browser/mail-share.spec.ts",
@@ -94787,7 +94787,7 @@
       "to": [
         "tests/browser/themes.spec.ts"
       ],
-      "note": "A theme changes colours, sizes and the toolbar's default, not K-Note's sidebar, top bar or empty page; Lagune is applied because Klar's page is as white as K-Note's. No test.setTimeout. Sync f8bbb720: upstream's checks of pageStartersPlace, documentListButton, defaultPageIcon, subpageButton, quietTree and Klar's greeting are left out, because K-Note keeps these switches in a theme's file but does not apply them. The test of the quiet page tree is left out with quietTree (#1704)."
+      "note": "A theme changes colours, sizes and the toolbar's default, not K-Note's sidebar, top bar or empty page; Lagune is applied because Klar's page is as white as K-Note's. No test.setTimeout. Sync f8bbb720: upstream's checks of pageStartersPlace, documentListButton, defaultPageIcon, subpageButton, quietTree and Klar's greeting are left out, because K-Note keeps these switches in a theme's file but does not apply them. The test of the quiet page tree is left out with quietTree (#1704). Sync cbe065cc: upstream's checks of Klar's own navigation (Home as a row, the quiet grey, #1778) are left out: K-Note's sidebar does not change with the theme."
     },
     {
       "from": "tests/text-size-pref.test.ts",
@@ -104339,7 +104339,7 @@
       "to": [
         "tests/browser/calm-start.spec.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts. The introduction names K-Note; the raised timeouts are gone. In the sidebar \"Neue Seite\" makes a page at once; with Shift it asks for the kind."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts. The introduction names K-Note; the raised timeouts are gone. In the sidebar \"Neue Seite\" makes a page at once; with Shift it asks for the kind. Sync cbe065cc: the page's render count is read through the typed window member."
     },
     {
       "from": "tests/browser/collect-links.spec.ts",
@@ -105253,6 +105253,665 @@
         "modules/settings/ui/settings.tsx"
       ],
       "note": "Sync 2fbe7c77: a space before the interpolated phone classes, or Tailwind never extracts main-narrow:items-stretch and a folded list shrinks."
+    },
+    {
+      "from": "app/api/device-calendars/[[...path]]/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/device-calendars/[[...path]]/handler.ts"
+      ],
+      "note": "Sync cbe065cc: each path parses its body with the schema of modules/calendar/device-calendars.ts and answers with Response.json."
+    },
+    {
+      "from": "app/api/mcp/upload/[token]/handler.ts",
+      "names": [
+        "PUT"
+      ],
+      "to": [
+        "app/api/mcp/upload/[token]/handler.ts"
+      ],
+      "note": "Sync cbe065cc: Response.json instead of NextResponse; no Next.js route config."
+    },
+    {
+      "from": "modules/auth/api-tokens.ts",
+      "names": [
+        "tokenRow",
+        "identityOf",
+        "apiTokenIdentity"
+      ],
+      "to": [
+        "modules/auth/api-tokens.ts"
+      ],
+      "note": "Sync cbe065cc: Drizzle: the row of a token and its identity are shared by the bearer check and the upload links' check of the token behind a link."
+    },
+    {
+      "from": "modules/calendar/calendar-connect.ts",
+      "names": [
+        "mappingPayload"
+      ],
+      "to": [
+        "modules/calendar/calendar-connect.ts"
+      ],
+      "note": "Sync cbe065cc: optional members are spread with && instead of an empty object."
+    },
+    {
+      "from": "modules/calendar/calendar-database.ts",
+      "names": [
+        "api",
+        "calendarDatabaseSetup",
+        "createCalendarDatabase"
+      ],
+      "to": [
+        "modules/calendar/calendar-database.ts"
+      ],
+      "note": "Sync cbe065cc: the database is made through registeredCommandRunner instead of importing the api, its answer parsed with zod; fields and views are checked with satisfies."
+    },
+    {
+      "from": "modules/calendar/device-calendars.ts",
+      "names": [
+        "setDeviceCalendarColor",
+        "mergeDeviceCalendars",
+        "unlinkDeviceCalendar"
+      ],
+      "to": [
+        "modules/calendar/device-calendars.ts"
+      ],
+      "note": "Sync cbe065cc: typed inputs, parsed by the route; the command runner comes from the platform slot; the SQL stays raw."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-wizard.tsx",
+      "names": [
+        "KindStep"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-wizard.tsx"
+      ],
+      "note": "Sync cbe065cc: the device tile is one more kind of the fork's tiles; the wizard's close takes what comes after it (the app's own settings), once an account made here is disconnected."
+    },
+    {
+      "from": "modules/calendar/ui/device-calendars-settings.tsx",
+      "names": [
+        "ColorField",
+        "DeviceCalendarRows"
+      ],
+      "to": [
+        "modules/calendar/ui/device-calendars-settings.tsx"
+      ],
+      "note": "Sync cbe065cc: the colour field, the merge and the disconnect use the fork's row menu, confirm dialog and utilities."
+    },
+    {
+      "from": "modules/calls/ui/call-settings.tsx",
+      "names": [
+        "CallSettings",
+        "Problem",
+        "NoDevices",
+        "DeviceRow",
+        "Preview"
+      ],
+      "to": [
+        "modules/calls/ui/call-settings.tsx"
+      ],
+      "note": "Sync cbe065cc: the dialog is the fork's SettingsDialog with utilities, error toasts and K-Note's texts; call-settings-preview stays as a hook."
+    },
+    {
+      "from": "modules/calls/ui/call-media-settings.tsx",
+      "names": [
+        "CallBackgroundSettings",
+        "CallSoundSettings"
+      ],
+      "to": [
+        "modules/calls/ui/call-media-settings.tsx"
+      ],
+      "note": "Sync cbe065cc: settings groups of settings-kit with the fork's utilities and error toasts."
+    },
+    {
+      "from": "modules/calls/ui/call-view-controls.tsx",
+      "names": [
+        "CallViewSettings",
+        "useCallKeys"
+      ],
+      "to": [
+        "modules/calls/ui/call-view-controls.tsx"
+      ],
+      "note": "Sync cbe065cc: settings groups; the full-screen key is ignored while any .modal is open, not only the settings."
+    },
+    {
+      "from": "modules/calls/ui/call-panel.tsx",
+      "names": [
+        "SettingsArrow",
+        "CallPanel",
+        "Controls",
+        "MoreMenu"
+      ],
+      "to": [
+        "modules/calls/ui/call-panel.tsx"
+      ],
+      "note": "Sync cbe065cc: the split buttons are utilities (SPLIT, SPLIT_CONTROL, SPLIT_ARROW); the open section is dropped while rendering without a call, not in an effect."
+    },
+    {
+      "from": "modules/calls/ui/calls.css",
+      "prefixes": [
+        "call-settings-",
+        "call-split",
+        "call-effect"
+      ],
+      "to": [
+        "modules/calls/ui/call-settings.tsx",
+        "modules/calls/ui/call-panel.tsx",
+        "modules/calls/ui/call-media-settings.tsx"
+      ],
+      "note": "Sync cbe065cc: Tailwind: the settings dialog, the split buttons and the backgrounds are utilities."
+    },
+    {
+      "from": "modules/home/all-calendars.ts",
+      "names": [
+        "allCalendars"
+      ],
+      "to": [
+        "modules/home/all-calendars.ts"
+      ],
+      "note": "Sync cbe065cc: typed input, and the limit goes to the fork's sourceEvents, which has one more argument."
+    },
+    {
+      "from": "modules/home/ui/widgets.tsx",
+      "names": [
+        "AgendaEntry",
+        "FlowletWidget"
+      ],
+      "to": [
+        "modules/home/ui/widgets.tsx"
+      ],
+      "note": "Sync cbe065cc: the calendar's colour is a typed custom property; the Flowlet's menu is in the fork's Heading action."
+    },
+    {
+      "from": "modules/mail/mail-app/accounts.ts",
+      "names": [
+        "parseAliases",
+        "normalizeAccount"
+      ],
+      "to": [
+        "modules/mail/mail-app/accounts.ts"
+      ],
+      "note": "Sync cbe065cc: validEmail filters directly; stored aliases are read with the account's zod schema."
+    },
+    {
+      "from": "modules/mail/ui/mail-compose.tsx",
+      "names": [
+        "MailCompose"
+      ],
+      "to": [
+        "modules/mail/ui/mail-compose.tsx"
+      ],
+      "note": "Sync cbe065cc: From is always shown in the fork's form; the saved draft is dropped when the account changes, not the alias."
+    },
+    {
+      "from": "modules/mcp/mcp-page-properties.ts",
+      "names": [
+        "available",
+        "pageMetaAnswer",
+        "setPageProperties",
+        "FrontmatterPlan",
+        "applyFrontmatter"
+      ],
+      "to": [
+        "modules/mcp/mcp-page-properties.ts"
+      ],
+      "note": "Sync cbe065cc: Drizzle and zod; commands run through registeredCommandRunner."
+    },
+    {
+      "from": "modules/mcp/mcp-upload-answer.ts",
+      "names": [
+        "uploadPage",
+        "Stored",
+        "uploadAnswer"
+      ],
+      "to": [
+        "modules/mcp/mcp-upload-answer.ts",
+        "modules/mcp/mcp-page-access.ts"
+      ],
+      "note": "Sync cbe065cc: uploadPage is changeablePage in mcp-page-access.ts; uploadAnswer reads the typed upload and throws when it has no name or type."
+    },
+    {
+      "from": "modules/mcp/mcp-upload-links.ts",
+      "names": [
+        "LinkRow",
+        "createUploadLink",
+        "receiveUploadLink"
+      ],
+      "to": [
+        "modules/mcp/mcp-upload-links.ts"
+      ],
+      "note": "Sync cbe065cc: Drizzle: the links are read and written with mcpUploadLinksTable; the page is checked with changeablePage."
+    },
+    {
+      "from": "modules/offline/offline-plan.ts",
+      "names": [
+        "OfflineFailed",
+        "withFailed"
+      ],
+      "to": [
+        "modules/offline/offline-plan.ts",
+        "modules/shared/offline-keys.ts"
+      ],
+      "note": "Sync cbe065cc: OfflineFailed is the inferred type of the stored marker's schema in modules/shared/offline-keys.ts."
+    },
+    {
+      "from": "modules/offline/offline-missed.ts",
+      "names": [
+        "Missed",
+        "group",
+        "missedItems"
+      ],
+      "to": [
+        "modules/offline/offline-missed.ts"
+      ],
+      "note": "Sync cbe065cc: named result type, the optional status without an empty spread."
+    },
+    {
+      "from": "modules/offline/ui/offline.ts",
+      "names": [
+        "refreshNow",
+        "backgroundRefresh"
+      ],
+      "to": [
+        "modules/offline/ui/offline.ts"
+      ],
+      "note": "Sync cbe065cc: a staged root page that is not stored is recorded as failed \"/\"; a stored page that cannot be read is recorded as well."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrateDeviceCalendars"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Sync cbe065cc: column checks through pragmaColumnNames."
+    },
+    {
+      "from": "modules/screens/ui/all-calendars.tsx",
+      "names": [
+        "Entry",
+        "AllCalendarsScreen"
+      ],
+      "to": [
+        "modules/screens/ui/all-calendars.tsx"
+      ],
+      "note": "Sync cbe065cc: utilities instead of all-calendars.css; the answer is parsed with zod and loaded through useAbortableTask; all-calendars stays as a hook."
+    },
+    {
+      "from": "modules/screens/ui/all-calendars.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/screens/ui/all-calendars.tsx"
+      ],
+      "note": "Sync cbe065cc: Tailwind: the screen's rules are utilities; the sheet is deleted."
+    },
+    {
+      "from": "modules/screens/ui/database-calendar.tsx",
+      "names": [
+        "DatabaseCalendar"
+      ],
+      "to": [
+        "modules/screens/ui/database-calendar.tsx"
+      ],
+      "note": "Sync cbe065cc: the read-only overview and the calendars' colours in the fork's calendar with its toolbar, drafts and phone day list."
+    },
+    {
+      "from": "modules/settings/ui/user/devices.tsx",
+      "names": [
+        "DevicesSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/devices.tsx"
+      ],
+      "note": "Sync cbe065cc: the workspace's name goes to the offline settings, failures are said with settingsError, and the text names K-Note."
+    },
+    {
+      "from": "modules/settings/ui/nav.tsx",
+      "names": [
+        "SettingsNav"
+      ],
+      "to": [
+        "modules/settings/ui/nav.tsx",
+        "modules/settings/ui/nav-dialog.tsx"
+      ],
+      "note": "Sync cbe065cc: the app's own settings entry in both of the fork's navigations."
+    },
+    {
+      "from": "modules/shared/calendar-color.ts",
+      "names": [
+        "valid",
+        "parseAllCalendarsPrefs"
+      ],
+      "to": [
+        "modules/shared/calendar-color.ts"
+      ],
+      "note": "Sync cbe065cc: the stored choice is read with zod, a broken part falls back alone."
+    },
+    {
+      "from": "modules/shared/sidebar-month.ts",
+      "names": [
+        "agendaDays"
+      ],
+      "to": [
+        "modules/shared/sidebar-month.ts"
+      ],
+      "note": "Sync cbe065cc: the entry's colour is set after building it (no empty spread)."
+    },
+    {
+      "from": "modules/tasks/due-move.ts",
+      "names": [
+        "dueCells",
+        "rangeOther"
+      ],
+      "to": [
+        "modules/tasks/due-move.ts"
+      ],
+      "note": "Sync cbe065cc: typed cells instead of unknown."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks.tsx",
+      "names": [
+        "Personal",
+        "MyTasks"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks.tsx",
+        "modules/tasks/ui/my-tasks-data.ts",
+        "modules/tasks/ui/my-tasks-add.tsx",
+        "modules/tasks/ui/my-tasks-filters.tsx"
+      ],
+      "note": "Sync cbe065cc: the personal target's title and the bar at the bottom edge are in the fork's parts of the screen."
+    },
+    {
+      "from": "modules/timetracking/time-tracking.ts",
+      "names": [
+        "assertAddsFor"
+      ],
+      "to": [
+        "modules/timetracking/time-tracking.ts"
+      ],
+      "note": "Sync cbe065cc: Drizzle: the member and the right to the record are read with the query builder."
+    },
+    {
+      "from": "modules/timetracking/ui/record-time.tsx",
+      "names": [
+        "SHOWN_ENTRIES",
+        "RecordTime"
+      ],
+      "to": [
+        "modules/timetracking/ui/record-time.tsx"
+      ],
+      "note": "Sync cbe065cc: the newest five entries and the person's choice with utilities."
+    },
+    {
+      "from": "modules/whiteboards/ui/mindmap.tsx",
+      "names": [
+        "MindDrag",
+        "useMindView",
+        "useMindMap"
+      ],
+      "to": [
+        "modules/whiteboards/ui/mindmap.tsx"
+      ],
+      "note": "Sync cbe065cc: a dropped topic keeps the stored items of that moment and its preview ends when they change, instead of an effect."
+    },
+    {
+      "from": "modules/whiteboards/ui/whiteboard.tsx",
+      "names": [
+        "Whiteboard",
+        "Gesture"
+      ],
+      "to": [
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "Sync cbe065cc: the topic gesture in the fork's pointer handling; a second finger ends it."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-block.ts",
+      "names": [
+        "FlowletMount",
+        "mountFlowlet",
+        "FlowletMenuState"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-block.ts"
+      ],
+      "note": "Sync cbe065cc: the caption's icon buttons and the heading's menu share one list of actions; the fork's icon buttons stay where no menu is shown."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-host.tsx",
+      "names": [
+        "FlowletHost"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-host.tsx"
+      ],
+      "note": "Sync cbe065cc: onMenu is called through an effect event."
+    },
+    {
+      "from": "modules/ui/ui/chip-popover.tsx",
+      "names": [
+        "ChipPopover"
+      ],
+      "to": [
+        "modules/ui/ui/chip-popover.tsx"
+      ],
+      "note": "Sync cbe065cc: inside the sidebar the panel opens in the browser's top layer, with the fork's phone sheet and focus handling."
+    },
+    {
+      "from": "modules/forms/ui/survey-builder.tsx",
+      "names": [
+        "SurveyBuilder"
+      ],
+      "to": [
+        "modules/forms/ui/survey-builder.tsx"
+      ],
+      "note": "Sync cbe065cc: Turn back into a form with a caught act; survey-to-form stays as a hook."
+    },
+    {
+      "from": "playwright.config.ts",
+      "names": [
+        "default"
+      ],
+      "to": [
+        "playwright.config.ts"
+      ],
+      "note": "Sync cbe065cc: Chromium comes from scripts/chromium.mjs; upstream's TEST_EXPECT_TIMEOUT_MS is taken over."
+    },
+    {
+      "from": "app/flowlets.css",
+      "names": [
+        ".flowlet-bare > .plugin-block-body"
+      ],
+      "to": [
+        "app/flowlets.css"
+      ],
+      "note": "Sync cbe065cc: the fork frames a Flowlet's body only on pages and in previews, so a card needs no reset of it.",
+      "selectors": [
+        ".flowlet-bare .flowlet-unbound"
+      ]
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".sidebar-tab-name",
+        ".sidebar-tabs[data-labels=\"all\"] .sidebar-tab > .sidebar-tab-name, .sidebar-tabs:not([data-labels=\"icons\"]) .sidebar-tab.active > .sidebar-tab-name",
+        ".sidebar-tabs[data-labels=\"all\"] > .sidebar-tab",
+        "@media (hover: hover) › .sidebar-tabs[data-labels=\"all\"] .sidebar-tab:focus-visible::after, .sidebar-tabs:not([data-labels=\"icons\"]) .sidebar-tab.active:focus-visible::after"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync cbe065cc: modules/app-shell/ui/sidebar-tabs.tsx: K-Note's tabs show their names at their own width (data-icons-only hides them); the strip around them only groups (display: contents).",
+      "selectors": [
+        ".sidebar-tab-strip",
+        ".sidebar-tabs"
+      ]
+    },
+    {
+      "from": "app/globals.css",
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync cbe065cc: the fork's compact label in the calendar's options.",
+      "selectors": [
+        ".calendar-options > .checkbox-label"
+      ]
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".chip-panel.my-tasks-target-search"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks-add.tsx"
+      ],
+      "note": "Sync cbe065cc: Tailwind: the target's search panel is utilities."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".calendar-list-color"
+      ],
+      "prefixes": [
+        "calendar-list"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-list.tsx",
+        "modules/calendar/ui/device-calendars-settings.tsx"
+      ],
+      "note": "Sync cbe065cc: Tailwind: the calendars' list in the settings is utilities."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".survey-to-form"
+      ],
+      "to": [
+        "modules/forms/ui/survey-builder.tsx"
+      ],
+      "note": "Sync cbe065cc: the button's class is a hook; the fork's fieldset places it."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".row-detail .record-time .record-time-add",
+        ".row-detail .record-time .record-time-add.with-person",
+        ".record-time-add > *",
+        "@container record-time (max-width: 600px) › .row-detail .record-time .record-time-add, .row-detail .record-time .record-time-add.with-person",
+        "@container record-time (max-width: 600px) › .record-time-add.with-person > input:nth-of-type(3)",
+        "@container record-time (max-width: 600px) › .record-time-entries li",
+        "@container record-time (max-width: 600px) › .record-time-entries li > span.muted",
+        "@container record-time (max-width: 600px) › .record-time-entries li > span.muted:empty"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync cbe065cc: Tailwind: the form with the person, its narrow columns and the narrow entries are utilities in modules/timetracking/ui/record-time.tsx; .record-time stays the container."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".record-time-more"
+      ],
+      "inlineUtilities": true,
+      "to": [
+        "modules/timetracking/ui/record-time.tsx"
+      ],
+      "note": "Sync cbe065cc: Tailwind: Show all is utilities."
+    },
+    {
+      "from": "app/mobile-ux.css",
+      "names": [
+        "@media (pointer: coarse) and (min-width: 768px) › :where(.sidebar-tabs > .sidebar-tab)::after",
+        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact] .sidebar-tab-strip:not(:has(> .sidebar-filter-toggle))",
+        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact] .sidebar-tabs",
+        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact] .sidebar-tabs[data-labels=\"all\"] > .sidebar-tab"
+      ],
+      "to": [
+        "app/mobile-ux.css"
+      ],
+      "note": "Sync cbe065cc: the touch areas are on the fork's .sidebar-tab-list; the tabs are as wide as their names, so no place is kept for a missing filter button."
+    },
+    {
+      "from": "app/whiteboard-board.css",
+      "names": [
+        "@media (prefers-reduced-motion: no-preference) › .wb-mind-glide path"
+      ],
+      "to": [
+        "app/whiteboard-board.css"
+      ],
+      "note": "Sync cbe065cc: the movement also stops with K-Note's own setting (data-motion)."
+    },
+    {
+      "from": "tests/all-calendars.test.ts",
+      "names": [],
+      "to": [
+        "tests/all-calendars.test.ts"
+      ],
+      "note": "Sync cbe065cc: typed rows, views and answers (zod, satisfies) instead of as T; inputs parsed by the module's schemas."
+    },
+    {
+      "from": "tests/browser/all-calendars.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/all-calendars.spec.ts"
+      ],
+      "note": "Sync cbe065cc: K-Note's tab is called Meetings, dates read YYYY-MM-DD; requests are parsed with zod; no test.setTimeout."
+    },
+    {
+      "from": "tests/browser/offline-missed.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-missed.spec.ts"
+      ],
+      "note": "Sync cbe065cc: no test.setTimeout; the copy of the demo workspace is waited for at most 30 s. The last refresh is parsed with zod."
+    },
+    {
+      "from": "tests/calendar-new-database.test.ts",
+      "names": [],
+      "to": [
+        "tests/calendar-new-database.test.ts"
+      ],
+      "note": "Sync cbe065cc: typed command answers (zod) instead of as T."
+    },
+    {
+      "from": "tests/due-move.test.ts",
+      "names": [],
+      "to": [
+        "tests/due-move.test.ts"
+      ],
+      "note": "Sync cbe065cc: typed fields, views and cells (satisfies) instead of as T."
+    },
+    {
+      "from": "tests/mcp-page-properties.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-page-properties.test.ts"
+      ],
+      "note": "Sync cbe065cc: answers are parsed with zod and people are typed instead of as T."
+    },
+    {
+      "from": "tests/mcp-upload-links.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-upload-links.test.ts"
+      ],
+      "note": "Sync cbe065cc: answers are parsed with zod and people are typed instead of as T."
+    },
+    {
+      "from": "tests/offline-stuck.test.ts",
+      "names": [],
+      "to": [
+        "tests/offline-stuck.test.ts"
+      ],
+      "note": "Sync cbe065cc: typed fixtures for the service worker, the caches and the app bridge; five tests of the fork for a root page or a stored page that cannot be read and a copy that is too large."
     }
   ]
 }
