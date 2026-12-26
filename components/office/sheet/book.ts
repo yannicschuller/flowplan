@@ -2,7 +2,7 @@
 // ops.ts: the same records in the same order give the same workbook for
 // everybody. Also works out what undoes a record. No interface here.
 import type { CellStyle, Model } from "@ironcalc/wasm";
-import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, shiftFormula, touched, type Area, type Op, type Shift } from "./ops";
+import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativeFormula, shiftFormula, touched, type Area, type Op, type Shift } from "./ops";
 import { after, holds, restoring, type Own, type Rule } from "./own";
 import { addRules, areaList } from "./rules";
 
@@ -132,7 +132,7 @@ export class Book {
     try {
       if (this.index(op.s) < 0 && op.k !== "add" && op.k !== "copy") return false;
       // The engine stumbles over references to nowhere outside of English.
-      const language = op.k === "dr" || op.k === "dc" ? "en" : "l" in op && LANGUAGES.includes(op.l) ? op.l : this.language,
+      const language = op.k === "dr" || op.k === "dc" || op.k === "sort" ? "en" : "l" in op && LANGUAGES.includes(op.l) ? op.l : this.language,
         foreign = language !== this.language;
       if (foreign) this.speak(language);
       const { rules } = this.info,
@@ -194,7 +194,7 @@ export class Book {
   }
   // Some records work on the selection; the person's own stays.
   private restore(view: ReturnType<Model["getSelectedView"]>, op: Op) {
-    if (op.k !== "cells" && op.k !== "brush" && op.k !== "paste" && op.k !== "fill") return;
+    if (op.k !== "cells" && op.k !== "brush" && op.k !== "paste" && op.k !== "fill" && op.k !== "sort") return;
     this.look(view);
   }
   private look(view: ReturnType<Model["getSelectedView"]>) {
@@ -244,6 +244,8 @@ export class Book {
         });
         return;
       }
+      case "sort":
+        return this.sort(i, op);
       case "clear": {
         const go = op.what === "contents" ? m.rangeClearContents : op.what === "formatting" ? m.rangeClearFormatting : m.rangeClearAll;
         return go.call(m, i, ...op.a);
@@ -343,6 +345,63 @@ export class Book {
         return this.open(at);
       }
     }
+  }
+  // Whole rows of an area in another order: contents, looks and links.
+  // What a formula says of its own sheet moves along as in a copy.
+  private sort(i: number, { s, a, order }: Extract<Op, { k: "sort" }>) {
+    const m = this.model,
+      [r1, c1, r2, c2] = a;
+    if (movable(m, i, a) !== true || order.length !== r2 - r1 + 1 || new Set(order).size !== order.length || order.some((n) => !Number.isInteger(n) || n < 0 || n >= order.length)) throw new Error("cannot be sorted");
+    const looks = this.looks(s),
+      styles = new Map<string, CellStyle>();
+    const look = Array.from({ length: c2 - c1 + 1 }, (_, x) =>
+      order.map((_, y) => {
+        const { style } = looks.getCellStyle(i, r1 + y, c1 + x),
+          key = JSON.stringify(style);
+        if (!styles.has(key)) styles.set(key, style);
+        return key;
+      }),
+    );
+    // Dates are read whole as plain numbers only.
+    m.updateRangeStyle({ sheet: i, row: r1, column: c1, width: c2 - c1 + 1, height: r2 - r1 + 1 }, "num_fmt", "general");
+    const texts = order.map((_, y) => look.map((_, x) => m.getCellContent(i, r1 + y, c1 + x)));
+    const heights = order.map((_, y) => m.getRowHeight(i, r1 + y));
+    const links = m.getLinks(i).filter((one) => !one.dynamic && one.row >= r1 && one.row <= r2 && one.column >= c1 && one.column <= c2);
+    for (const { row, column } of links) m.deleteCellLink(i, row, column);
+    order.forEach((from, y) => {
+      if (from === y) return;
+      texts[from].forEach((text, x) => {
+        const [r, c] = [r1 + y, c1 + x];
+        if (text) m.setUserInput(i, r, c, text.startsWith("=") ? nowhere(relativeFormula(text, y - from, 0, true), "en") : text);
+        else if (texts[y][x]) m.rangeClearContents(i, r, c, r, c);
+      });
+    });
+    const to = new Map(order.map((from, y) => [from, y]));
+    for (const { row, column, dynamic, ...link } of links) if (!dynamic) m.setCellLink(i, r1 + to.get(row - r1)!, column, link as never);
+    look.forEach((keys, x) => {
+      for (let y = 0; y < order.length; y++) {
+        const from = y,
+          key = keys[order[y]];
+        while (y + 1 < order.length && keys[order[y + 1]] === key) y++;
+        this.select(i, [r1 + from, c1 + x, r1 + y, c1 + x]);
+        m.onPasteStyles([[styles.get(key)!]]);
+      }
+    });
+    heights.forEach((px, y) => px && m.getRowHeight(i, r1 + y) !== px && m.setRowsHeight(i, r1 + y, r1 + y, px));
+  }
+  // What a cell holds; dates and times as the whole number they are, which
+  // the engine shortens to what is shown.
+  exact(i: number, r: number, c: number): string {
+    const m = this.model,
+      text = m.getCellContent(i, r, c);
+    if (!text || text.startsWith("=") || m.getCellType(i, r, c) !== 1 || /^\d+$/.test(text)) return text;
+    const format = m.getCellStyle(i, r, c).style.num_fmt;
+    if (!/[dmyhs]/i.test(format.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, ""))) return text;
+    const cell = { sheet: i, row: r, column: c, width: 1, height: 1 };
+    m.updateRangeStyle(cell, "num_fmt", "general");
+    const whole = m.getCellContent(i, r, c);
+    m.updateRangeStyle(cell, "num_fmt", format);
+    return whole;
   }
   // Names of cells stay where they were in the engine; here they go along.
   private names(op: Shift) {
@@ -479,6 +538,14 @@ export class Book {
         const cells = this.cells(s, touched(op)!.a);
         return cells && [cells];
       }
+      case "sort": {
+        // The same way back, unless a formula lost what it spoke of.
+        const back: number[] = [];
+        op.order.forEach((from, y) => (back[from] = y));
+        if (op.order.every((from, y) => from === y || m.getColumnsWithData(i, op.a[0] + from).every((c) => c < op.a[1] || c > op.a[3] || lasting(m.getCellContent(i, op.a[0] + from, c), y - from)))) return [[{ ...op, order: back }]];
+        const cells = this.cells(s, op.a);
+        return cells && [[...cells, ...m.getLinks(i).flatMap(({ row, column, dynamic, ...link }): Op[] => (!dynamic && row >= op.a[0] && row <= op.a[2] && column >= op.a[1] && column <= op.a[3] ? [{ k: "link", s, r: row, c: column, link }] : []))]];
+      }
       case "array":
       case "fill":
       case "brush":
@@ -562,7 +629,7 @@ export class Book {
     return [{ k: "cells", s, r: r1, c: c1, t, y, styles, l: this.language }, ...arrays];
   }
   private content(i: number, r: number, c: number, s: string, arrays: Op[]): string | null {
-    const text = this.model.getCellContent(i, r, c);
+    const text = this.exact(i, r, c);
     if (!text) return "";
     const array = this.model.getCellArrayStructure(i, r, c);
     if (typeof array === "string" || "DynamicAnchor" in array) return text;
@@ -642,6 +709,19 @@ export type Undo = { parts: (Op[] | (() => Op[]))[] };
 const dropRules = (model: Model, i: number) => {
   for (let n = model.getConditionalFormattingList(i).length; n > 0; n--) model.deleteConditionalFormatting(i, 0);
 };
+
+const lasting = (text: string, by: number) => !text.startsWith("=") || relativeFormula(relativeFormula(text, by, 0, true), -by, 0, true) === text;
+// Whether rows can change places: no merged cells, nothing one formula fills.
+export function movable(m: Model, i: number, a: Area): "merged" | "filled" | true {
+  if (m.getMergedCells(i).some((b) => b.row <= a[2] && b.row + b.height > a[0] && b.column <= a[3] && b.column + b.width > a[1])) return "merged";
+  for (let r = a[0]; r <= a[2]; r++)
+    for (const c of m.getColumnsWithData(i, r)) {
+      if (c < a[1] || c > a[3]) continue;
+      const array = m.getCellArrayStructure(i, r, c);
+      if (typeof array !== "string" && !("DynamicAnchor" in array && array.DynamicAnchor.every((n) => n === 1))) return "filled";
+    }
+  return true;
+}
 
 function styleValue(style: CellStyle, path: string): string {
   const [group, key] = path.split(".");

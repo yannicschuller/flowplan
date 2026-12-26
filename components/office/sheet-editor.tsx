@@ -23,6 +23,7 @@ import { areaName, LAST_COLUMN, LAST_ROW } from "./sheet/ops";
 import { Overlay } from "./sheet/overlay";
 import type { Loss, Unseen } from "./sheet/read";
 import type { Shown } from "./sheet/panel";
+import { FindBar } from "./sheet/find-bar";
 import { RulesPanel } from "./sheet/rules-panel";
 import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
@@ -121,6 +122,8 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [noted, setNoted] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
+  // Open, and whether for replacing.
+  const [finding, setFinding] = useState<"find" | "replace" | null>(null);
   const close = () => {
     setShown(null);
     grid.focus();
@@ -316,6 +319,15 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     }
   };
 
+  const shortcuts = (event: KeyboardEvent) => {
+    const key = event.key.toLowerCase();
+    if (view.still || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || (key !== "f" && (key !== "h" || readOnly || event.metaKey))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    grid.settle();
+    setFinding(key === "h" ? "replace" : "find");
+    host?.closest(".sheet-editor")?.querySelector<HTMLInputElement>(".sheet-find input")?.select();
+  };
   const context = (event: MouseEvent) => {
     release();
     // In a field the browser's own menu, never the library's.
@@ -384,12 +396,12 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   };
   const component = useMemo(() => host && <IronCalc ref={library} model={view.model} rootContainer={host} canEdit={!readOnly} />, [host, view, readOnly]);
   return (
-    <div className="sheet-editor" data-readonly={readOnly || undefined}>
+    <div className="sheet-editor" data-readonly={readOnly || undefined} onKeyDownCapture={shortcuts}>
       {/* While the focus is in here, the grid does not take it back: it
           spares elements of this class. */}
       {!readOnly && (
         <div className="ic-border-picker sheet-part">
-          <Toolbar view={view} grid={grid} show={setShown} />
+          <Toolbar view={view} grid={grid} show={setShown} find={() => setFinding("find")} />
         </div>
       )}
       {unseen.length > 0 && !noted && (
@@ -399,6 +411,19 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           <button type="button" className="icon-button" onClick={() => setNoted(true)} aria-label={t("Hinweis schließen", "Close this note")}>
             <X size={16} />
           </button>
+        </div>
+      )}
+      {finding && (
+        <div className="ic-border-picker sheet-part">
+          <FindBar
+            view={view}
+            replace={finding === "replace"}
+            readOnly={readOnly}
+            close={() => {
+              setFinding(null);
+              grid.focus();
+            }}
+          />
         </div>
       )}
       <div className="sheet-work">

@@ -8,7 +8,10 @@ import { openFile, writeFile, engine, type Workbook } from "@/components/office/
 import { bytesOf, read, unzip, zip } from "@/components/office/sheet/package";
 import { after, joined, restoring, without, type Own } from "@/components/office/sheet/own";
 import { Session } from "@/components/office/sheet/session";
-import type { Area, Op, Shift } from "@/components/office/sheet/ops";
+import { heading, region, sort, sorting } from "@/components/office/sheet/sort";
+import { nextHit, replaceAll, search, type Search } from "@/components/office/sheet/find";
+import { SheetView } from "@/components/office/sheet/view";
+import { fit, spare, type Area, type Op, type Shift } from "@/components/office/sheet/ops";
 
 await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
 const EMPTY = { past: [], behind: {} };
@@ -202,4 +205,226 @@ test("rules of a file: shown, kept word for word, changed and written", async ()
   const again = await openFile(bytes);
   assert.deepEqual(again.info.rules!.s1.map((r) => r.rule.type), ["TimePeriod", "Formula", "DataBar", "ColorScale", "Bottom10", "DuplicateValues", "Text", "CellIs"]);
   assert.deepEqual((again.info.rules!.s1[7].rule as { format: unknown }).format, { font: { b: true, color: "#9C0006" }, fill: { color: "#FFC7CE" } });
+});
+
+// ---- Sorting ----
+
+const boom = (error: unknown) => {
+  throw error;
+};
+// A workbook of these cells, looked at in German.
+function sheetOf(rows: string[][], prepare: (m: Model) => void = () => {}) {
+  const model = new Model("x", "en", "UTC", "en");
+  model.renameSheet(0, "Sheet1");
+  model.setLanguage("de");
+  model.setLocale("de");
+  rows.forEach((line, r) => line.forEach((t, c) => t && model.setUserInput(0, r + 1, c + 1, t)));
+  prepare(model);
+  const net = new Net({ bytes: model.toBytes(), info: { ids: ["s1"], dims: { s1: [rows.length, rows[0].length] }, trace: [], order: EMPTY } });
+  const s = net.join("a", "de"),
+    view = new SheetView(s, "de", boom);
+  return { net, s, view, column: (c: number, n = rows.length) => Array.from({ length: n }, (_, r) => s.live.model.getFormattedCellValue(0, r + 1, c)), select: (a: Area, r = a[0], c = a[1]) => (s.live.model.setSelectedCell(r, c), s.live.model.setSelectedRange(...a)) };
+}
+const bold = (m: Model, r: number, c: number) => m.updateRangeStyle({ sheet: 0, row: r, column: c, width: 1, height: 1 }, "font.b", "true");
+const format = (m: Model, r: number, c: number, f: string) => m.updateRangeStyle({ sheet: 0, row: r, column: c, width: 1, height: 1 }, "num_fmt", f);
+
+test("sorting: rows move with their looks, formulas, dates and links, and back", () => {
+  const { net, s, view, column, select } = sheetOf(
+    [
+      ["Name", "Menge", "Doppelt", "Wann", "Fest"],
+      ["Birne", "10", "=B2*2", "46381,55", "=$B$2"],
+      ["apfel", "2,5", "=B3*2", "46380", "=Sheet1!B3"],
+      ["", "", "", "", ""],
+      ["Äpfel 10", "", "", "46382", ""],
+      ["Äpfel 9", "WAHR", "=B6*2", "", ""],
+      ["Zimt", "Text", "", "46300", ""],
+    ],
+    (m) => {
+      bold(m, 3, 1);
+      for (let r = 2; r <= 7; r++) format(m, r, 4, "mmm-yy");
+      m.setCellLink(0, 2, 1, { type: "External", target: "https://example.org" } as never);
+    },
+  );
+  select([1, 1, 7, 5], 1, 2);
+  const now = sorting(view);
+  assert.deepEqual(now, { a: [1, 1, 7, 5], column: 2, header: true });
+  const before = all(s);
+  assert.equal(sort(view, now, false), null);
+  assert.deepEqual(column(1), ["Name", "apfel", "Birne", "Zimt", "Äpfel 9", "", "Äpfel 10"]);
+  const m = s.live.model;
+  // Its own row goes along, a fixed cell and a named sheet stay.
+  assert.deepEqual([m.getCellContent(0, 3, 3), m.getCellContent(0, 3, 5), m.getCellContent(0, 2, 5)], ["=B3*2", "=$B$2", "=Sheet1!B3"]);
+  assert.equal(m.getCellStyle(0, 2, 1).style.font.b, true);
+  assert.ok(!m.getCellStyle(0, 3, 1).style.font.b);
+  assert.deepEqual(m.getLinks(0).map((one) => [one.row, one.column]), [[3, 1]]);
+  assert.equal(s.live.exact(0, 3, 4), "46381,55");
+  assert.equal(m.getCellStyle(0, 3, 4).style.num_fmt, "mmm-yy");
+  s.undo();
+  assert.equal(all(s), before);
+  assert.equal(s.live.exact(0, 2, 4), "46381,55");
+  s.redo();
+  assert.equal(sort(view, { a: [1, 1, 7, 5], column: 1, header: true }, true), null);
+  assert.deepEqual(column(1), ["Name", "Zimt", "Birne", "Äpfel 10", "Äpfel 9", "apfel", ""]);
+  net.all();
+  s.undo();
+  s.undo();
+  net.all();
+  assert.equal(all(s), before);
+});
+
+test("sorting: what belongs together, headings, and what cannot be sorted", () => {
+  const { view, select } = sheetOf(
+    [
+      ["Titel", "", "", ""],
+      ["", "", "", ""],
+      ["Name", "Zahl", "", "weit weg"],
+      ["b", "2", "", ""],
+      ["a", "1", "", ""],
+      ["", "", "", ""],
+      ["Summe", "", "", ""],
+      ["b", "a", "", ""],
+      ["x", "y", "", ""],
+    ],
+    (m) => {
+      m.mergeCells({ sheet: 0, row: 7, column: 1, width: 2, height: 1 });
+    },
+  );
+  assert.deepEqual(region(view, 4, 2), [3, 1, 5, 2]);
+  assert.equal(heading(view, [3, 1, 5, 2]), true);
+  assert.equal(heading(view, [8, 1, 9, 2]), false);
+  select([8, 1, 8, 1]);
+  const now = sorting(view);
+  assert.deepEqual(now.a, [7, 1, 9, 2]);
+  assert.equal(sort(view, { ...now, header: false }, false), "merged");
+  assert.equal(sort(view, { a: [1, 1, 1, 1], column: 1, header: false }, false), "little");
+});
+
+test("sorting beside others: rows that came or went, and their own changes", () => {
+  const op: Op = { k: "sort", s: "s1", a: [2, 1, 5, 2], order: [3, 1, 0, 2] };
+  const names = () => "Sheet1";
+  assert.deepEqual((fit(op, shift("ir", 4, 2) as Shift, names) as typeof op).order, [5, 1, 2, 3, 0, 4]);
+  assert.deepEqual(fit(op, shift("dr", 1, 2) as Shift, names), { ...op, a: [1, 1, 3, 2], order: [2, 0, 1] });
+  assert.deepEqual(fit(op, shift("dr", 3) as Shift, names), { ...op, a: [2, 1, 4, 2], order: [2, 0, 1] });
+  assert.equal(spare(op, { s: "s1", a: [4, 2, 4, 2] }), op);
+  assert.equal(spare(op, { s: "s1", a: [4, 2, 4, 2], sorted: true }), null);
+  const net = new Net(),
+    a = net.join("a"),
+    b = net.join("b", "de");
+  a.change([{ k: "sort", s: "s1", a: [1, 1, 4, 5], order: [3, 1, 0, 2] }]);
+  b.change([shift("ir", 3)]);
+  net.all();
+  assert.equal(all(a), all(b));
+  // Somebody else's cell stays theirs when the rows go back.
+  b.change([type(1, 1, "99")]);
+  net.all();
+  a.undo();
+  net.all();
+  assert.equal(all(a), all(b));
+  assert.equal(a.live.model.getCellContent(0, 5, 1), "99");
+});
+
+// ---- Searching ----
+
+test("search and replace: values, formulas, whole cells, all sheets, one step back", () => {
+  const { s, view } = sheetOf([
+    ["Haus", "haus 12", "=VERKETTEN(\"Haus\";1)", "1200"],
+    ["Hausboot", "", "1200,5", "25.12.2026"],
+    ["a+b", "'12", "", ""],
+  ], (m) => format(m, 1, 4, '#,##0.00 "€"'));
+  const plain: Search = { query: "haus", exact: false, whole: false, formulas: false, everywhere: false };
+  const at = (what: Partial<Search>) => search(view, { ...plain, ...what }).map((hit) => `${hit.r}:${hit.c}`);
+  assert.deepEqual(at({}), ["1:1", "1:2", "1:3", "2:1"]);
+  assert.deepEqual(at({ exact: true }), ["1:2"]);
+  assert.deepEqual(at({ whole: true }), ["1:1"]);
+  assert.deepEqual(at({ query: "1.200" }), ["1:4"]);
+  assert.deepEqual(at({ query: "1200" }), ["1:4", "2:3"]);
+  assert.deepEqual(at({ query: "verketten" }), []);
+  assert.deepEqual(at({ query: "verketten", formulas: true }), ["1:3"]);
+  const hits = search(view, plain);
+  assert.equal(nextHit(view, hits, false), 1);
+  assert.equal(nextHit(view, hits, true), 3);
+  const before = all(s);
+  assert.deepEqual(replaceAll(view, hits, plain, "Hof"), { done: 3, kept: 1 });
+  const read = (r: number, c: number) => s.live.model.getCellContent(0, r, c);
+  assert.deepEqual([read(1, 1), read(1, 2), read(2, 1)], ["Hof", "Hof 12", "Hofboot"]);
+  s.undo();
+  assert.equal(all(s), before);
+  replaceAll(view, search(view, { ...plain, query: "2026" }), { ...plain, query: "2026" }, "2027");
+  assert.equal(read(2, 4), "25.12.2027");
+  const signs = { ...plain, query: "a+b" };
+  replaceAll(view, search(view, signs), signs, "$&");
+  assert.equal(read(3, 1), "$&");
+  const quoted = { ...plain, query: "12", whole: true };
+  replaceAll(view, search(view, quoted), quoted, "13");
+  assert.equal(read(3, 2), "'13");
+  const inside = { ...plain, formulas: true };
+  assert.equal(replaceAll(view, search(view, inside), inside, "Hof").kept, 0);
+  assert.equal(s.live.model.getFormattedCellValue(0, 1, 3), "Hof1");
+});
+
+// ---- All at once ----
+
+const random = (seed: number) => () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+test("three people with rules and sorting end with the same workbook, and undo everything alone", () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const rand = random(seed),
+      n = (to: number) => 1 + Math.floor(rand() * to),
+      net = new Net();
+    const people = ["a", "b", "c"].map((name, i) => net.join(name, i === 1 ? "de" : "en"));
+    const area = (): Area => {
+      const [r, c] = [n(10), n(5)];
+      return [r, c, r + n(4) - 1, c + n(3) - 1];
+    };
+    const one = (s: Session): Op => {
+      const i = n(10),
+        name = s.live.name("s1");
+      if (i <= 2) return type(n(12), n(5), String(n(99)));
+      if (i === 3) return { ...(shift(rand() < 0.5 ? "ir" : "dr", n(9), n(2)) as Shift), name };
+      if (i === 4) return { ...(shift(rand() < 0.5 ? "ic" : "dc", n(4)) as Shift), name };
+      if (i <= 6) return { k: "rule", s: "s1", id: `r${n(3)}`, rule: rand() < 0.2 ? null : { areas: [area(), area()], rule: rand() < 0.5 ? above(String(n(9)), []).rule : { type: "Formula", formula: `$A${n(9)}>B${n(9)}`, format: RED, stop_if_true: false } }, at: n(3) - 1 };
+      if (i <= 8) {
+        const a = area(),
+          order = Array.from({ length: a[2] - a[0] + 1 }, (_, y) => y).sort(() => rand() - 0.5);
+        return { k: "sort", s: "s1", a, order };
+      }
+      if (i === 9) return { k: "fill", s: "s1", a: area(), to: 16, by: "rows" };
+      const fa = area();
+      return { k: "paste", s: "s1", a: [n(12), n(5), 1, 1], from: "s1", fa, cells: [], cut: rand() < 0.3, l: "en" };
+    };
+    for (let step = 0; step < 30; step++) {
+      const s = people[n(3) - 1],
+        what = rand();
+      if (what < 0.12) s.undo();
+      else if (what < 0.16) s.redo();
+      else {
+        const op = one(s);
+        if (op.k === "paste") op.a = [op.a[0], op.a[1], op.a[0] + op.fa[2] - op.fa[0], op.a[1] + op.fa[3] - op.fa[1]];
+        s.change([op]);
+      }
+      if (rand() < 0.5) net.order();
+      for (const person of net.people) if (rand() < 0.5) net.hear(person);
+    }
+    net.all();
+    const [a, b, c] = people.map(all);
+    assert.equal(b, a, `seed ${seed}`);
+    assert.equal(c, a, `seed ${seed}`);
+  }
+  // Alone, everything comes back.
+  for (let seed = 1; seed <= 15; seed++) {
+    const rand = random(seed + 100),
+      n = (to: number) => 1 + Math.floor(rand() * to),
+      net = new Net(),
+      s = net.join("a");
+    const before = all(s);
+    for (let i = 0; i < 12; i++) {
+      const r = n(6),
+        order = Array.from({ length: 5 }, (_, y) => y).sort(() => rand() - 0.5);
+      s.change([[{ k: "sort", s: "s1", a: [r, 1, r + 4, 5], order } as Op, type(n(12), 1, "7"), shift(rand() < 0.5 ? "dr" : "ir", n(9)), { k: "rule", s: "s1", id: `r${n(3)}`, rule: above("3", [[r, 1, r + 3, 2]]) } as Op][n(4) - 1]]);
+    }
+    while (s.canUndo) s.undo();
+    assert.equal(all(s), before, `seed ${seed}`);
+  }
 });

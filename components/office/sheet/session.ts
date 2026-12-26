@@ -17,7 +17,7 @@ export type SessionInfo = BookInfo & { order: Order };
 const PAST = 300;
 
 type Pending = { o: Op[] };
-type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area } } | { rule: { s: string; id: string } })[]; shape: Structural[]; at: { s: string; a: Area } | null };
+type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area; sorted?: boolean } } | { rule: { s: string; id: string } })[]; shape: Structural[]; at: { s: string; a: Area } | null };
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 export const decodeMessage = (data: Uint8Array) => JSON.parse(new TextDecoder().decode(data)) as Message;
 
@@ -108,7 +108,10 @@ export class Session {
   // Somebody else's change under the own steps: they give way.
   private yield(ops: Op[], steps: Step[]) {
     let moves = ops.filter(structural);
-    const areas = ops.flatMap((op) => touched(op) ?? []);
+    const areas = ops.flatMap((op) => {
+      const at = touched(op);
+      return at ? [{ ...at, sorted: op.k === "sort" }] : [];
+    });
     // A rule somebody else has changed since stays as they made it.
     for (const op of ops) if (op.k === "rule") for (const step of steps) step.after.push({ rule: { s: op.s, id: op.id } });
     for (let i = steps.length - 1; i >= 0 && (moves.length || areas.length); i--) {

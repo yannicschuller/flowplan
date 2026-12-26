@@ -19,6 +19,8 @@ export type Op =
   | { k: "array"; s: string; a: Area; t: string; l: string }
   // Cells as they are to be: content (null: stays) and style (index, -1: stays).
   | { k: "cells"; s: string; r: number; c: number; t: (string | null)[][]; y: number[][]; styles: CellStyle[]; l: string }
+  // Rows of an area in another order: which of them (from 0) comes first ….
+  | { k: "sort"; s: string; a: Area; order: number[] }
   | { k: "clear"; s: string; a: Area; what: "contents" | "formatting" | "all" }
   | { k: "style"; s: string; a: Area; p: string; v: string }
   | { k: "border"; s: string; a: Area; b: BorderArea }
@@ -166,7 +168,8 @@ export function edged(text: string, own: string, by: Shift): boolean {
 const NOWHERE: Record<string, string> = { de: "#BEZUG!", es: "#¡REF!", it: "#RIF!" };
 export const nowhere = (text: string, language: string) => (text.startsWith("=") && text.includes("#REF!") ? text.replace(/("(?:[^"]|"")*")|(?:(?:'(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?#REF!/gu, (_, string) => string ?? NOWHERE[language] ?? "#REF!") : text);
 // The same formula some rows down and columns to the right: a shared one.
-export function relativeFormula(text: string, dr: number, dc: number): string {
+// `near`: only what it says of its own sheet moves.
+export function relativeFormula(text: string, dr: number, dc: number, near = false): string {
   if (!dr && !dc) return text;
   const go = ([c, r]: [string, string]): [string, string] | null => {
     const nc = c === "" || c.startsWith("$") ? c : columnNumber(c) + dc,
@@ -175,6 +178,7 @@ export function relativeFormula(text: string, dr: number, dc: number): string {
     return [typeof nc === "number" ? columnName(nc) : nc, String(nr)];
   };
   return references(text, (f) => {
+    if (near && f.sheet) return f;
     const from = go(f.from),
       to = f.to && go(f.to);
     return from && (to || !f.to) ? { ...f, from, to } : null;
@@ -226,6 +230,10 @@ export function fit(op: Op, by: Structural, names: (s: string) => string): Op | 
       const a = movedArea(op.a, by);
       return a && { ...op, a };
     }
+    case "sort": {
+      const a = movedArea(op.a, by);
+      return a && { ...op, a, order: row ? fitOrder(op, by) : op.order };
+    }
     case "brush": {
       const a = movedArea(op.a, by);
       return a && a[2] - a[0] === op.a[2] - op.a[0] && a[3] - a[1] === op.a[3] - op.a[1] ? { ...op, a } : null;
@@ -261,6 +269,16 @@ export function fit(op: Op, by: Structural, names: (s: string) => string): Op | 
     default:
       return op;
   }
+}
+// Rows that came in between stay where they are, deleted ones are left out.
+function fitOrder({ a, order }: Extract<Op, { k: "sort" }>, by: Shift): number[] {
+  const at = by.at - a[0];
+  if (by.k === "ir") {
+    if (at <= 0 || at >= order.length) return order;
+    const moved = order.map((n) => (n >= at ? n + by.n : n));
+    return [...moved.slice(0, at), ...Array.from({ length: by.n }, (_, n) => at + n), ...moved.slice(at)];
+  }
+  return order.flatMap((n) => (n < at ? n : n < at + by.n ? [] : n - by.n)).map((n) => (at < 0 ? n - at : n));
 }
 type Texts = Extract<Op, { k: "in" | "array" | "cells" | "paste" }>;
 function fitTexts(op: Texts, own: string, by: Structural): Texts {
@@ -372,13 +390,16 @@ export function touched(op: Op): { s: string; a: Area } | null {
     case "merge":
     case "unmerge":
     case "array":
+    case "sort":
       return { s: op.s, a: op.a };
     default:
       return null;
   }
 }
-// Without the cells somebody else has changed since.
-export function spare(op: Op, other: { s: string; a: Area }): Op | null {
+// Without the cells somebody else has changed since. Rows they put in another
+// order cannot be put back.
+export function spare(op: Op, other: { s: string; a: Area; sorted?: boolean }): Op | null {
+  if (op.k === "sort" && other.sorted && op.s === other.s && op.a[0] <= other.a[2] && op.a[2] >= other.a[0] && op.a[1] <= other.a[3] && op.a[3] >= other.a[1]) return null;
   if (op.k !== "cells" || op.s !== other.s) return op;
   const [r1, c1, r2, c2] = other.a;
   const last = [op.r + op.t.length - 1, op.c + (op.t[0]?.length ?? 0) - 1];
