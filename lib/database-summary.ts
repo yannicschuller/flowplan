@@ -1,5 +1,5 @@
 import { LOCALE_TAG } from "./locale-tag";
-import { UNIT_SPACE, fieldUnit, formatFieldDate, formatFieldNumber } from "./field-format";
+import { UNIT_SPACE, fieldUnit, calculatedNumberText, formatFieldDate, formatFieldNumber, formulaNumberFormat } from "./field-format";
 import type { Field, Row } from "./types";
 import { isFormulaError } from "./formula";
 import { z } from "zod";
@@ -238,7 +238,9 @@ export function summaryText(
           (field.format || field.decimals !== undefined) &&
           valued
         ? formatFieldNumber(result.value, field)
-        : typeof result.value === "number"
+        : typeof result.value === "number" && field?.type === "formula" && formulaNumberFormat(field) && valued
+          ? calculatedNumberText(result.value, field, LOCALE_TAG, 4)
+          : typeof result.value === "number"
           ? new Intl.NumberFormat(LOCALE_TAG, {
               maximumFractionDigits: 4,
               ...(percentAggregate(result.calculation)

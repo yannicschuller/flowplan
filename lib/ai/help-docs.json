@@ -4602,7 +4602,7 @@
    "paragraphs": [
     "Kachel Zeigt",
     "Datenbankansicht Eine Ansicht einer Datenbank, wie sie die verknüpfte Datenbank im Dokument zeigt. Mit Einträge hier bearbeitbar lassen sich Einträge direkt im Dashboard ändern, sonst nur lesen.",
-    "Kennzahl Die Anzahl der Einträge einer Ansicht (mit ihren Filtern) oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Mit einem Ziel erscheint ein Fortschrittsbalken.",
+    "Kennzahl Die Anzahl der Einträge einer Ansicht (mit ihren Filtern) oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft oder einer Formel mit Zahl-Ergebnis, im Format der Eigenschaft (etwa Euro). Mit einem Ziel erscheint ein Fortschrittsbalken.",
     "Diagramm Säulen, Balken, Linie oder Donut über eine Eigenschaft – gezeichnet wie die Diagrammansicht; ein Klick auf einen Eintrag öffnet ihn. Auswertung als CSV lädt die Werte je Gruppe herunter, berechnet aus den Einträgen, die du lesen darfst. Eingestellt wird die Kachel über Einstellen … im Kachel-Menü, nicht über „Diagramm konfigurieren“. {since=0.13.0}",
     "Journal-Serie Wie viele Tage in Folge du in einem Journal geschrieben hast, dazu der heutige Eintrag oder Heute schreiben.",
     "Meine fälligen Aufgaben Deine Aufgaben aus Meine Aufgaben, die heute fällig oder überfällig sind.",
@@ -27061,7 +27061,7 @@
    "paragraphs": [
     "Tile Shows",
     "Database view A view of a database, as the linked database in a document shows it. With Records editable here records can be changed right on the dashboard, otherwise they are read-only.",
-    "Metric The number of records of a view (with its filters) or the sum, average, minimum or maximum of a number property. With a target a progress bar appears.",
+    "Metric The number of records of a view (with its filters) or the sum, average, minimum or maximum of a number property or a formula with a number result, in the format of the property (such as euros). With a target a progress bar appears.",
     "Chart Columns, bars, line or donut over a property – drawn like the chart view; a click on a record opens it. Results as CSV downloads the value per group, calculated from the records you may read. The tile is set up with Configure … in the tile menu, not with “Configure chart”. {since=0.13.0}",
     "Journal streak How many days in a row you have written in a journal, plus today's entry or Write today.",
     "My due tasks Your tasks from My tasks that are due today or overdue.",

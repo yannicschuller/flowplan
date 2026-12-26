@@ -254,6 +254,10 @@ function numeric(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
+// The reader's language for the texts a chart writes itself ("Ohne Wert",
+// "Summe von …", #1804); German where no reader is known.
+export type ChartTexts = (de: string, en: string) => string;
+const german: ChartTexts = (de) => de;
 type Group = { key: string; label: string; rows: Row[] };
 // Groups rows by a property; multi-value cells count once in each group.
 function chartGroups(
@@ -263,10 +267,11 @@ function chartGroups(
   includeEmpty: boolean,
   related: Record<string, Row[]>,
   members: Pick<User, "id" | "name">[],
+  t: ChartTexts,
 ) {
   const groups = new Map<string, Group>();
   for (const row of rows) {
-    const raw = field ? row.cells[field.id] : "Alle Einträge";
+    const raw = field ? row.cells[field.id] : t("Alle Einträge", "All records");
     const values = Array.isArray(raw)
       ? raw.length
         ? [...new Set(raw)]
@@ -286,24 +291,24 @@ function chartGroups(
       if (added.has(key)) continue;
       added.add(key);
       if (!groups.has(key)) {
-        let label = empty ? "Ohne Wert" : cellText(value);
+        let label = empty ? t("Ohne Wert", "No value") : cellText(value);
         if (!empty && field?.type === "relation")
           label =
             cellText(
               related[field.relationPage || ""]?.find((r) => r.id === value)
                 ?.cells.title,
-            ) || "Nicht verfügbar";
+            ) || t("Nicht verfügbar", "Not available");
         if (
           !empty &&
           field &&
           ["person", "created_by", "updated_by"].includes(field.type)
         )
           label =
-            members.find((m) => m.id === value)?.name || "Unbekannte Person";
+            members.find((m) => m.id === value)?.name || t("Unbekannte Person", "Unknown person");
         if (!empty && field?.type === "checkbox")
-          label = value ? "Abgehakt" : "Nicht abgehakt";
+          label = value ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked");
         if (!empty && chartDateField(field) && config.dateBucket === "week")
-          label = `Woche ab ${label}`;
+          label = t(`Woche ab ${label}`, `Week of ${label}`);
         groups.set(key, { key, label, rows: [] });
       }
       groups.get(key)!.rows.push(row);
@@ -346,6 +351,7 @@ export function chartPoints(
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
+  t: ChartTexts = german,
 ): ChartPoint[] {
   if (chartConfigError(config, fields)) return [];
   const field = fields.find((f) => f.id === config.xField);
@@ -356,6 +362,7 @@ export function chartPoints(
     config.includeEmpty,
     related,
     members,
+    t,
   ).map((g) => ({ ...g, ...aggregateRows(g.rows, config) }));
   const direction = config.order.endsWith("desc") ? -1 : 1;
   return points.sort((a, b) => {
@@ -383,18 +390,28 @@ export const canStack = (config: ChartConfig) =>
 // Splits every group into series. The largest MAX_SERIES - 1 series stay
 // separate, the remainder is merged into "Weitere".
 // Name of one value: "Summe von Umsatz", "Anzahl Einträge".
-export function measureLabel(aggregate: ChartConfig["aggregate"], fieldId: string | undefined, fields: Field[]) {
-  return aggregate === "count"
-    ? chartAggregates.count
-    : `${chartAggregates[aggregate]} von ${fields.find((f) => f.id === fieldId)?.name || "?"}`;
+export function measureLabel(aggregate: ChartConfig["aggregate"], fieldId: string | undefined, fields: Field[], t: ChartTexts = german) {
+  const name = fields.find((f) => f.id === fieldId)?.name || "?";
+  switch (aggregate) {
+    case "count":
+      return t("Anzahl Einträge", "Number of records");
+    case "sum":
+      return t(`Summe von ${name}`, `Sum of ${name}`);
+    case "average":
+      return t(`Mittelwert von ${name}`, `Average of ${name}`);
+    case "min":
+      return t(`Minimum von ${name}`, `Minimum of ${name}`);
+    case "max":
+      return t(`Maximum von ${name}`, `Maximum of ${name}`);
+  }
 }
 // Main value plus the further values, each as a series.
-function measureSeries(points: ChartPoint[], fields: Field[], config: ChartConfig) {
+function measureSeries(points: ChartPoint[], fields: Field[], config: ChartConfig, t: ChartTexts) {
   const measures = [
     { aggregate: config.aggregate, field: config.yField },
     ...(config.measures || []).map((m) => ({ aggregate: m.aggregate, field: m.field as string | undefined })),
   ];
-  const series = measures.map((m, i) => ({ key: `m${i}`, label: measureLabel(m.aggregate, m.field, fields) }));
+  const series = measures.map((m, i) => ({ key: `m${i}`, label: measureLabel(m.aggregate, m.field, fields, t) }));
   const values = new Map<string, Map<string, SeriesValue>>();
   for (const point of points)
     values.set(
@@ -414,9 +431,10 @@ export function chartSeries(
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
+  t: ChartTexts = german,
 ) {
   if (config.measures?.length && !chartConfigError(config, fields))
-    return measureSeries(points, fields, config);
+    return measureSeries(points, fields, config, t);
   const field = fields.find((f) => f.id === config.seriesField);
   if (!field || chartConfigError(config, fields))
     return {
@@ -426,7 +444,7 @@ export function chartSeries(
   const all = [
     ...new Map(points.flatMap((p) => p.rows).map((r) => [r.id, r])).values(),
   ];
-  let groups = chartGroups(all, field, config, true, related, members).sort(
+  let groups = chartGroups(all, field, config, true, related, members, t).sort(
     (a, b) =>
       b.rows.length - a.rows.length ||
       a.label.localeCompare(b.label, "de", { numeric: true }),
@@ -437,7 +455,7 @@ export function chartSeries(
       ...groups.slice(0, MAX_SERIES - 1),
       {
         key: OTHER_SERIES,
-        label: "Weitere",
+        label: t("Weitere", "Other"),
         rows: [
           ...new Map(
             rest.flatMap((g) => g.rows).map((r) => [r.id, r]),
@@ -485,12 +503,13 @@ export function chartFlows(
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
+  t: ChartTexts = german,
 ): { flows: ChartFlow[]; graph: FlowGraph & { dropped: number } } {
   const empty = { flows: [], graph: flowGraph([]) };
   if (config.kind !== "flow" || chartConfigError(config, fields)) return empty;
   const labels = (fieldId: string | undefined) => {
     const byRow = new Map<string, string[]>();
-    for (const group of chartGroups(rows, fields.find((f) => f.id === fieldId), config, config.includeEmpty, related, members))
+    for (const group of chartGroups(rows, fields.find((f) => f.id === fieldId), config, config.includeEmpty, related, members, t))
       for (const row of group.rows) byRow.set(row.id, [...(byRow.get(row.id) || []), group.label]);
     return byRow;
   };
