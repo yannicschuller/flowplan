@@ -3,13 +3,15 @@
 // swipe turns the page, Escape ends it. The notes are in the presenter's
 // window (presenter-link.ts), or below the slide where there can be no second
 // window, once somebody asks for them.
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CornersOut, Notepad, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { enterFullscreen, fullscreenElement, leaveFullscreen } from "@/lib/fullscreen";
-import type { Deck } from "./model";
+import { prefersReducedMotion } from "@/lib/motion";
+import type { Deck, Slide } from "./model";
 import { slideText } from "./model";
+import { played } from "./transition";
 import { type Ask, type Face, type Shown, picturesOf, usePresenterLink } from "./presenter-link";
 import { type Frame, Pictures, SlideView, css } from "./view";
 
@@ -17,12 +19,26 @@ import { type Frame, Pictures, SlideView, css } from "./view";
 // whether this device can have a second window at all.
 export type Presenting = { presenter: { id: string; opened: boolean } | null };
 
+const Layer = memo(function Layer({ slide, deck, frame, scale, coming }: { slide: Slide; deck: Deck; frame: Omit<Frame, "number">; scale: number; coming: boolean }) {
+  const number = deck.slides.indexOf(slide) + 1;
+  const own = useMemo((): Frame => ({ ...frame, mode: "view", number }), [frame, number]);
+  return (
+    <div className={coming ? "os-layer os-in" : "os-layer os-out"}>
+      <div className="os-scaled" ref={css({ transform: `scale(${scale})` })}>
+        <SlideView slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout)} frame={own} />
+      </div>
+    </div>
+  );
+});
+
 export default function Present({ deck, start, frame, fonts, presenter, second, onClose }: Presenting & { deck: Deck; start: string; frame: Omit<Frame, "number">; fonts: Face[]; second: boolean; onClose: (slide: string) => void }) {
   const t = useT();
   const stage = useRef<HTMLDivElement>(null),
     view = useRef<HTMLDivElement>(null);
   const shown = deck.slides.filter((s) => !s.hidden || s.id === start),
-    [id, setId] = useState(start);
+    [id, setId] = useState(start),
+    // The slide the one on the screen is taking the place of.
+    [from, setFrom] = useState<string | null>(null);
   const at = Math.max(0, shown.findIndex((s) => s.id === id)),
     [ended, setEnded] = useState(false),
     [size, setSize] = useState({ w: 0, h: 0 }),
@@ -30,9 +46,9 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
     [full, setFull] = useState(false),
     [spoken, setSpoken] = useState(false),
     [startedAt, setStartedAt] = useState(() => Date.now());
-  const slide = shown[at],
-    number = deck.slides.indexOf(slide) + 1;
-  const own = useMemo((): Frame => ({ ...frame, mode: "view", number }), [frame, number]);
+  const slide = shown[at];
+  const play = from === null ? null : played(slide.tr),
+    before = play && deck.slides.find((s) => s.id === from && s !== slide);
   const go = useCallback(
     (by: number) => {
       if (ended) {
@@ -41,12 +57,17 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         return;
       }
       if (at + by >= shown.length) setEnded(true);
-      else if (at + by >= 0) setId(shown[at + by].id);
+      else if (at + by >= 0) {
+        // Going back happens at once, as everywhere.
+        setFrom(by > 0 && !prefersReducedMotion() ? slide.id : null);
+        setId(shown[at + by].id);
+      }
     },
     [at, ended, onClose, shown, slide],
   );
   const jump = (to: number) => {
     setEnded(false);
+    setFrom(null);
     setId(shown[to].id);
   };
   // ---- The presenter's window ----
@@ -167,10 +188,10 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         {ended ? (
           <p className="os-end">{t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.")}</p>
         ) : (
-          <div className="os-screen" aria-hidden ref={css({ width: deck.w * scale, height: deck.h * scale })}>
-            <div className="os-scaled" ref={css({ transform: `scale(${scale})` })}>
-              <SlideView slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout)} frame={own} />
-            </div>
+          <div className="os-screen" aria-hidden data-play={before ? play.k : undefined} data-way={before ? play.d : undefined} onAnimationEnd={(event) => (event.target as HTMLElement).classList.contains("os-in") && setFrom(null)} ref={css({ width: deck.w * scale, height: deck.h * scale, "--os-ms": before ? `${play.ms}ms` : undefined })}>
+            {[...(before ? [before] : []), slide].map((s) => (
+              <Layer key={s.id} slide={s} deck={deck} frame={frame} scale={scale} coming={s === slide} />
+            ))}
           </div>
         )}
       </div>

@@ -87,7 +87,7 @@ test("a presentation: made in a folder, written by two people, presented", async
   await expect(room(tab)).toContainText("Unser Plan für alle");
   await other.context().close();
 
-  await tab.getByRole("button", { name: "Präsentieren" }).click();
+  await tab.getByRole("button", { name: "Präsentieren", exact: true }).click();
   const show = tab.locator(".os-present");
   await expect(show).toContainText("Unser Plan für alle");
   await tab.keyboard.press("ArrowRight");
@@ -137,7 +137,7 @@ test("presenting with the notes: a second window on a computer, below the slide 
   const beside = page.getByRole("button", { name: "Mit Referentenansicht präsentieren" });
   if (isMobile) {
     await expect(beside).toHaveCount(0);
-    await page.getByRole("button", { name: "Präsentieren" }).click();
+    await page.getByRole("button", { name: "Präsentieren", exact: true }).click();
     await expect(show).not.toContainText("Alle begrüßen");
     await show.getByRole("button", { name: "Notizen" }).click();
     await expect(show.getByRole("region", { name: "Notizen" })).toContainText("Alle begrüßen");
@@ -168,5 +168,47 @@ test("presenting with the notes: a second window on a computer, below the slide 
   await expect(count).toHaveText("2 / 2");
   await page.keyboard.press("Escape");
   await expect(show).toHaveCount(0);
+  await tidy();
+});
+
+test("transitions: chosen for a slide, for all of them, taken back and played", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const tidy = await made(page, "Übergänge");
+  await twoSlides(page);
+  const menu = page.getByRole("button", { name: "Übergang zu dieser Folie" });
+  const entry = (name: string) => page.getByRole("menuitem", { name });
+  // Nothing on the slide is chosen: the bar is the slide's.
+  await room(page).focus();
+  await page.keyboard.press("Escape");
+  await menu.click();
+  await entry("Schieben").click();
+  await menu.click();
+  await entry("Für alle Folien übernehmen").click();
+  await menu.click();
+  await expect(entry("Für alle Folien übernehmen")).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  const screen = page.locator(".os-present .os-screen");
+  const played = () =>
+    page.evaluate(() => {
+      const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
+      document.addEventListener("animationstart", (e) => seen.push(e.animationName));
+    });
+  await played();
+  await page.getByRole("button", { name: "Präsentieren", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(screen).toContainText("Zweite Folie");
+  await expect(screen.locator(".os-layer")).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toContain("os-push-in");
+  await page.keyboard.press("Escape");
+
+  // For all in one step back; the first slide still has its own.
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await page.locator(".os-slide-button").nth(1).click();
+  await menu.click();
+  await expect(entry("Für alle Folien übernehmen")).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
   await tidy();
 });

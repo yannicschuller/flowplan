@@ -723,6 +723,62 @@
   position: relative;
   overflow: hidden;
 }
+.os-layer {
+  position: absolute;
+  inset: 0;
+}
+/* From one slide to the next: where the movement goes, as steps. */
+.os-screen[data-way="l"] {
+  --os-x: -100%;
+  --os-cut: inset(0 0 0 100%);
+}
+.os-screen[data-way="r"] {
+  --os-x: 100%;
+  --os-cut: inset(0 100% 0 0);
+}
+.os-screen[data-way="u"] {
+  --os-y: -100%;
+  --os-cut: inset(100% 0 0 0);
+}
+.os-screen[data-way="d"] {
+  --os-y: 100%;
+  --os-cut: inset(0 0 100% 0);
+}
+.os-screen[data-play] .os-in {
+  animation: os-fade-in var(--os-ms) ease-in-out both;
+}
+.os-screen[data-play="push"] .os-in {
+  animation-name: os-push-in;
+}
+.os-screen[data-play="push"] .os-out {
+  animation: os-push-out var(--os-ms) ease-in-out both;
+}
+.os-screen[data-play="wipe"] .os-in {
+  animation-name: os-wipe-in;
+}
+@keyframes os-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes os-push-in {
+  from {
+    transform: translate(calc(-1 * var(--os-x, 0%)), calc(-1 * var(--os-y, 0%)));
+  }
+}
+@keyframes os-push-out {
+  to {
+    transform: translate(var(--os-x, 0%), var(--os-y, 0%));
+  }
+}
+@keyframes os-wipe-in {
+  from {
+    clip-path: var(--os-cut);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
 /* The notes below the slide, on a phone. */
 .os-spoken {
   flex-shrink: 0;

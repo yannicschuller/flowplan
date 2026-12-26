@@ -32,6 +32,7 @@ import {
   Play,
   Plus,
   Rows,
+  Slideshow,
   Shapes,
   StackSimple,
   Table,
@@ -55,6 +56,7 @@ import { ToolbarDropdown } from "../../format-menus";
 import { Select } from "../../select";
 import { Button, IconButton } from "../../ui-kit";
 import type { Align, DeckTheme, Layout, Line, RunStyle } from "./model";
+import { TRANSITIONS, type Transition } from "./transition";
 import { type Frame, Miniature, css } from "./view";
 import { SHAPES, outline } from "./shapes";
 
@@ -293,7 +295,7 @@ export type Format = {
   // Back to the text when a menu has closed.
   back: () => void;
 };
-export type SlideTools = { background?: string; setBackground: (colour: string | null) => void; hidden: boolean; setHidden: (hidden: boolean) => void; duplicate: () => void; remove: (() => void) | null };
+export type SlideTools = { background?: string; setBackground: (colour: string | null) => void; hidden: boolean; setHidden: (hidden: boolean) => void; duplicate: () => void; remove: (() => void) | null; transition?: Transition; setTransition: (k: (typeof TRANSITIONS)[number]) => void; transitionForAll: (() => void) | null };
 const SIZES = [8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60, 72, 96];
 
 export function FormatBar({ format, slide, theme, fonts }: { format: Format | null; slide: SlideTools; theme: DeckTheme; fonts: string[] }) {
@@ -303,6 +305,22 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
       <div className="os-bar os-bar-format" role="toolbar" aria-label={t("Folie", "Slide")}>
         <div className="os-bar-scroll">
           <ColourMenu label={t("Hintergrund der Folie", "Slide background")} icon={<PaintRoller aria-hidden />} value={slide.background} theme={theme} none={t("Vom Layout", "From the layout")} onPick={slide.setBackground} />
+          <Menu label={t("Übergang zu dieser Folie", "Transition to this slide")} text={t("Übergang", "Transition")} icon={<Slideshow aria-hidden />}>
+            {slide.transition?.k === "other" && (
+              <Item checked disabled onSelect={() => {}}>
+                {t("Aus der Datei", "From the file")}
+              </Item>
+            )}
+            {TRANSITIONS.map((k) => (
+              <Item key={k} checked={(slide.transition?.k ?? "none") === k} onSelect={() => slide.setTransition(k)}>
+                {{ none: t("Kein Übergang", "No transition"), fade: t("Überblenden", "Fade"), push: t("Schieben", "Push"), wipe: t("Wischen", "Wipe") }[k]}
+              </Item>
+            ))}
+            <Dropdown.Separator className="dropdown-separator" />
+            <Item disabled={!slide.transitionForAll} onSelect={() => slide.transitionForAll?.()}>
+              {t("Für alle Folien übernehmen", "Apply to all slides")}
+            </Item>
+          </Menu>
           <Button variant="ghost" icon={<Copy />} onClick={slide.duplicate}>
             {t("Folie duplizieren", "Duplicate slide")}
           </Button>

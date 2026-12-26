@@ -12,6 +12,7 @@
 import type { Deck as LibraryDeck, SlideElement } from "@textcortex/slidewise";
 import { type XNode, attr, copyNode, deep, find, fragment, isNode, isOn, make, named, nodes, num, parseXml, setAttr, textOf, writeXml } from "./xml";
 import { Zip, type Rel, relsOf, resolveTarget } from "./zip";
+import { readTransition } from "./transition";
 import type { Align, Cell, Deck, El, Layout, Level, Line, Para, ParaStyle, Run, RunStyle, ShapeEl, Slide, TableLook } from "./model";
 
 // ---- Relationships ----
@@ -643,6 +644,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
         bg: find(page.root, "p:cSld", "p:bg") ? background(page, from.background) : undefined,
         plain: attr(page.root, "showMasterSp") === "0" || undefined,
         hidden: attr(page.root, "show") === "0" || undefined,
+        tr: readTransition(page.root),
         notes: named(find(notes?.node, "p:txBody"), "a:p").map((p) => nodes(p).map((k) => (k.name === "a:br" ? "\n" : textOf(find(k, "a:t")))).join("")).join("\n"),
         els,
       }),

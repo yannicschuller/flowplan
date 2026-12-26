@@ -16,6 +16,7 @@ import Present, { type Presenting } from "./slides/present";
 import { openPresenter, presenterId } from "./slides/presenter-link";
 import Rail from "./slides/rail";
 import { type Span, indent, levelOf, setParas, styled, toggleList, whole } from "./slides/text";
+import { sameTransition, transitionOf } from "./slides/transition";
 import TextEditor, { type Change, type TextControl } from "./slides/text-editor";
 import { type Format, FormatBar, type Insert, InsertBar } from "./slides/tools";
 import { type EditSlot, type Frame, Pictures, css } from "./slides/view";
@@ -312,7 +313,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     endEditing();
     setPresenting({ presenter });
   };
-  const newSlide = (from: Layout): Slide => ({ id: newId(), layout: from.id, notes: "", els: from.places.map((p, i) => ({ ...p, id: newId(), z: i + 1 })) });
+  const newSlide = (from: Layout): Slide => ({ id: newId(), layout: from.id, notes: "", ...(slide.tr && slide.tr.k !== "other" ? { tr: slide.tr } : {}), els: from.places.map((p, i) => ({ ...p, id: newId(), z: i + 1 })) });
   const insert: Insert = {
     slide: (from) => {
       flush.current();
@@ -688,6 +689,9 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
               setBackground: (bg) => commit([{ o: "slide=", id: slide.id, set: { bg } }], "bg"),
               hidden: !!slide.hidden,
               setHidden: (hidden) => commit([{ o: "slide=", id: slide.id, set: { hidden: hidden || null } }]),
+              transition: slide.tr,
+              setTransition: (k) => k !== (slide.tr?.k ?? "none") && commit([{ o: "slide=", id: slide.id, set: { tr: transitionOf(k) } }]),
+              transitionForAll: slide.tr?.k === "other" || deck.slides.every((s) => sameTransition(s.tr, slide.tr)) ? null : () => commit(deck.slides.filter((s) => !sameTransition(s.tr, slide.tr)).map((s) => ({ o: "slide=", id: s.id, set: { tr: slide.tr ?? transitionOf("none") } }))),
               duplicate: () => duplicateSlide(slide.id),
               remove: deck.slides.length > 1 ? () => deleteSlide(slide.id) : null,
             }}
