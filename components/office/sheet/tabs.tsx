@@ -145,7 +145,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
         </p>
       )}
       {menu && chosen && (
-        <Dropdown.Root key={`${menu.x}:${menu.y}:${menu.colours}`} open modal={false} onOpenChange={(isOpen) => !isOpen && setMenu(null)}>
+        <Dropdown.Root key={`${menu.x}:${menu.y}`} open modal={false} onOpenChange={(isOpen) => !isOpen && setMenu(null)}>
           <Dropdown.Trigger asChild>
             <span className="context-anchor" ref={(el) => void (el && ((el.style.left = `${menu.x}px`), (el.style.top = `${menu.y}px`)))} aria-hidden="true" />
           </Dropdown.Trigger>

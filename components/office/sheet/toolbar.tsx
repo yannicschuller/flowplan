@@ -39,7 +39,7 @@ import { useT } from "../../i18n";
 import { ColorPicker } from "../../ink/color-picker";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
-import { IconButton } from "../../ui-kit";
+import { Button, IconButton } from "../../ui-kit";
 import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
 import type { SheetView } from "./view";
 
@@ -48,7 +48,7 @@ export type Grid = {
   // Finishes what is being written in a cell.
   settle: () => void;
   focus: () => void;
-  // Starts writing in the chosen cell.
+  // Starts writing in the chosen cell, once the menu gives the focus back.
   write: (text: string) => void;
 };
 
@@ -115,16 +115,26 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
   const one = (colour: string) => (
     <Dropdown.Item key={colour} className="sheet-swatch" ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
   );
+  if (own)
+    return (
+      <div className="sheet-own-colour" onKeyDown={(event) => event.key !== "Escape" && event.key !== "Tab" && event.stopPropagation()}>
+        <ColorPicker value={picked} onChange={setPicked} recent={recent} />
+        <Dropdown.Item asChild onSelect={() => onPick(picked.toUpperCase())}>
+          <Button variant="primary" onClick={() => setRecent(rememberColor(picked))}>
+            {t("Übernehmen", "Apply")}
+          </Button>
+        </Dropdown.Item>
+      </div>
+    );
   return (
     <>
-      <Dropdown.Item className="dropdown-item" onSelect={() => onPick("")}>
-        <Eraser />
+      <Item icon={<Eraser />} onSelect={() => onPick("")}>
         {none}
-      </Dropdown.Item>
+      </Item>
       <div className="sheet-swatches" role="group" aria-label={t("Farben", "Colours")}>
         {COLOURS.flat().map(one)}
       </div>
-      {recent.length > 0 && !own && (
+      {recent.length > 0 && (
         <>
           <Label>{t("Zuletzt verwendet", "Recently used")}</Label>
           <div className="sheet-swatches" role="group" aria-label={t("Zuletzt verwendet", "Recently used")}>
@@ -132,26 +142,9 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
           </div>
         </>
       )}
-      {own ? (
-        <div className="sheet-own-colour" onKeyDown={(event) => event.key !== "Escape" && event.key !== "Tab" && event.stopPropagation()}>
-          <ColorPicker value={picked} onChange={setPicked} recent={recent} />
-          <button
-            type="button"
-            className="ui-button ui-button-primary ui-size-md"
-            onClick={(event) => {
-              setRecent(rememberColor(picked));
-              onPick(picked.toUpperCase());
-              event.currentTarget.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-            }}
-          >
-            {t("Übernehmen", "Apply")}
-          </button>
-        </div>
-      ) : (
-        <Item icon={<Eyedropper />} keep onSelect={() => setOwn(true)}>
-          {t("Eigene Farbe …", "Other colour …")}
-        </Item>
-      )}
+      <Item icon={<Eyedropper />} keep onSelect={() => setOwn(true)}>
+        {t("Eigene Farbe …", "Other colour …")}
+      </Item>
     </>
   );
 }

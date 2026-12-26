@@ -126,15 +126,16 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       const el = document.activeElement;
       return el instanceof HTMLTextAreaElement && host?.contains(el) ? el : null;
     };
+    let begun: string | null = null;
     view.writing = () => !!writing();
     return {
       settle: () => writing()?.blur(),
-      focus: () => root()?.focus({ preventScroll: true }),
-      write(text) {
-        writing()?.blur();
+      focus() {
         const el = root();
-        if (!el) return;
-        el.focus({ preventScroll: true });
+        el?.focus({ preventScroll: true });
+        const text = begun;
+        begun = null;
+        if (!el || text === null) return;
         // As if the person began with "=".
         el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "=", bubbles: true, cancelable: true }));
         requestAnimationFrame(() => {
@@ -145,6 +146,9 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           field.dispatchEvent(new Event("input", { bubbles: true }));
           field.focus({ preventScroll: true });
         });
+      },
+      write(text) {
+        begun = text;
       },
     };
   }, [host, view]);

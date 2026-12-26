@@ -2,7 +2,7 @@
 // ops.ts: the same records in the same order give the same workbook for
 // everybody. Also works out what undoes a record. No interface here.
 import type { CellStyle, Model } from "@ironcalc/wasm";
-import { isShift, LAST_COLUMN, LAST_ROW, touched, type Area, type Op, type Shift } from "./ops";
+import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, shiftFormula, touched, type Area, type Op, type Shift } from "./ops";
 
 export type Engine = { fromBytes: (bytes: Uint8Array, language: string) => Model };
 // What happened to rows, columns and names since the file was read: the parts
@@ -94,8 +94,10 @@ export class Book {
     const view = this.model.getSelectedView();
     try {
       if (this.index(op.s) < 0 && op.k !== "add" && op.k !== "copy") return false;
-      const foreign = "l" in op && op.l !== this.language && LANGUAGES.includes(op.l);
-      if (foreign) this.speak(op.l);
+      // The engine stumbles over references to nowhere outside of English.
+      const language = op.k === "dr" || op.k === "dc" ? "en" : "l" in op && LANGUAGES.includes(op.l) ? op.l : this.language,
+        foreign = language !== this.language;
+      if (foreign) this.speak(language);
       try {
         this.run(op);
       } finally {
@@ -136,15 +138,15 @@ export class Book {
     const box = ([r1, c1, r2, c2]: Area) => ({ sheet: i, row: r1, column: c1, width: c2 - c1 + 1, height: r2 - r1 + 1 });
     switch (op.k) {
       case "in":
-        return m.setUserInput(i, op.r, op.c, op.t);
+        return m.setUserInput(i, op.r, op.c, nowhere(op.t, op.l));
       case "array":
-        return m.setUserArrayFormula(i, op.a[0], op.a[1], op.a[3] - op.a[1] + 1, op.a[2] - op.a[0] + 1, op.t);
+        return m.setUserArrayFormula(i, op.a[0], op.a[1], op.a[3] - op.a[1] + 1, op.a[2] - op.a[0] + 1, nowhere(op.t, op.l));
       case "cells": {
         op.t.forEach((line, y) =>
           line.forEach((t, x) => {
             if (t === null) return;
             try {
-              if (t) m.setUserInput(i, op.r + y, op.c + x, t);
+              if (t) m.setUserInput(i, op.r + y, op.c + x, nowhere(t, op.l));
               else if (m.getCellContent(i, op.r + y, op.c + x)) m.rangeClearContents(i, op.r + y, op.c + x, op.r + y, op.c + x);
             } catch (error) {
               if (crashed(error)) throw error;
@@ -204,10 +206,10 @@ export class Book {
         m.insertColumns(i, op.at, op.n);
         return void this.info.trace.push(op);
       case "dr":
-        m.deleteRows(i, op.at, op.n);
+        this.cutting(op, () => m.deleteRows(i, op.at, op.n));
         return void this.info.trace.push(op);
       case "dc":
-        m.deleteColumns(i, op.at, op.n);
+        this.cutting(op, () => m.deleteColumns(i, op.at, op.n));
         return void this.info.trace.push(op);
       case "add": {
         if (i >= 0) return;
@@ -257,6 +259,29 @@ export class Book {
         this.info.ids.splice(to, 0, ...this.info.ids.splice(i, 1));
         return this.open(at);
       }
+    }
+  }
+  // Without its first or last row a range is shorter; the engine would lose
+  // it: =SUM(A1:#REF!).
+  private cutting(op: Shift, go: () => void) {
+    const m = this.model,
+      mended: { i: number; r: number; c: number; t: string; array: [number, number] | null }[] = [];
+    this.sheets().forEach((sheet, i) => {
+      for (let r = 1; r <= this.size(sheet.id)[0]; r++)
+        for (const c of m.getColumnsWithData(i, r)) {
+          const text = m.getCellContent(i, r, c);
+          if (!text.startsWith("=") || !text.includes(":") || !edged(text, sheet.name, op)) continue;
+          const at = sheet.id !== op.s ? [r, c] : op.k === "dr" ? [moved(r, op), c] : [r, moved(c, op)];
+          if (at[0] === null || at[1] === null) continue;
+          const array = m.getCellArrayStructure(i, r, c);
+          if (typeof array !== "string" && ("DynamicChild" in array || "ArrayChild" in array)) continue;
+          mended.push({ i, r: at[0], c: at[1], t: shiftFormula(text, sheet.name, op), array: typeof array !== "string" && "ArrayAnchor" in array ? array.ArrayAnchor : null });
+        }
+    });
+    go();
+    for (const { i, r, c, t, array } of mended) {
+      if (array) m.setUserArrayFormula(i, r, c, array[0], array[1], t);
+      else m.setUserInput(i, r, c, t);
     }
   }
   // Shows the sheet, or the next one that is not hidden.

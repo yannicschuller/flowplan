@@ -5,7 +5,7 @@
 // becomes a record for everybody.
 import type { BorderArea, CellStyle, Color, Model } from "@ironcalc/wasm";
 import { Session } from "./session";
-import { areaOf, isShift, LAST_COLUMN, LAST_ROW, moved, shiftFormula, structural, type Area, type Op, type Structural } from "./ops";
+import { areaOf, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, shiftFormula, structural, type Area, type Op, type Structural } from "./ops";
 import { contrast } from "@/lib/workspace-theme";
 
 export type Selection = { s: string; r: number; c: number; a: Area };
@@ -118,7 +118,7 @@ export class SheetView {
     const i = this.index,
       text = this.live.getCellContent(i, r, c);
     if (text && !text.startsWith("=") && this.live.getCellType(i, r, c) === 1 && /h:mm/i.test(this.live.getCellStyle(i, r, c).style.num_fmt) && !/[dy]/i.test(this.live.getCellStyle(i, r, c).style.num_fmt)) return this.live.getFormattedCellValue(i, r, c);
-    return unmarked(text);
+    return unmarked(nowhere(text, this.language));
   }
 
   // ---- Changing ----

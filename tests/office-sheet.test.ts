@@ -59,7 +59,7 @@ const row = (k: Shift["k"], n: number, count = 1): Op => ({ k, s: "s1", at: n, n
 test("references follow inserted and deleted rows, strings and other sheets do not", () => {
   const by = (k: Shift["k"], n: number, count = 1) => row(k, n, count) as Shift;
   assert.equal(shiftFormula('=SUM(A1:A5)+$B$3&"A3"+Other!A3+LOG10(3)', "Sheet1", by("ir", 3, 2)), '=SUM(A1:A7)+$B$5&"A3"+Other!A3+LOG10(3)');
-  assert.equal(shiftFormula("=A3+'Sheet1'!A4", "Else", by("dr", 4)), "=A3+'Sheet1'!#REF!");
+  assert.equal(shiftFormula("=A3+'Sheet1'!A4", "Else", by("dr", 4)), "=A3+#REF!");
   assert.equal(shiftFormula("=SUM(A3:A9)", "Sheet1", by("dr", 2, 3)), "=SUM(A2:A6)");
   assert.equal(shiftFormula("=SUM(B:D)*AB1", "Sheet1", by("dc", 3)), "=SUM(B:C)*AA1");
   assert.equal(shiftFormula("=Sheet1!A1+'Sheet1'!B2", "x", { k: "name", s: "s1", from: "Sheet1", to: "My plan" }), "='My plan'!A1+'My plan'!B2");

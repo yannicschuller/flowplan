@@ -5,7 +5,7 @@
 // when it is written (write.ts). The same file gives the same workbook in
 // every browser: people who open it at once each read it themselves.
 import type { CellStyle, CfRuleInput, Cfvo, Color, Dxf, Model } from "@ironcalc/wasm";
-import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, relativeFormula, type Area } from "./ops";
+import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./ops";
 import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Parts, type Tag } from "./package";
 import type { BookInfo } from "./book";
 
@@ -305,9 +305,9 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
           }
           if (text) {
             const range = f.t === "array" && f.ref ? areaOf(f.ref) : null;
-            if (range && at.cm === undefined && (range[2] > range[0] || range[3] > range[1])) model.setUserArrayFormula(i, r, c, range[3] - range[1] + 1, range[2] - range[0] + 1, `=${text}`);
+            if (range && at.cm === undefined && (range[2] > range[0] || range[3] > range[1])) model.setUserArrayFormula(i, r, c, range[3] - range[1] + 1, range[2] - range[0] + 1, nowhere(`=${text}`, "en"));
             else {
-              model.setUserInput(i, r, c, `=${text}`);
+              model.setUserInput(i, r, c, nowhere(`=${text}`, "en"));
               if (at.cm === undefined && f.t !== "array" && /[A-Za-z]\$?\d*:|\d:\$?\d/.test(text)) plainCells.push([r, c, text]);
             }
           } else if (value) model.setUserInput(i, r, c, unescape(value));

@@ -112,7 +112,7 @@ function references(text: string, change: (found: Found) => Found | null): strin
       to: c1 ? (c2 ? [c2, r2!] : null) : cc1 ? [cc2!, ""] : ["", rr2!],
     };
     const next = change(found);
-    if (!next) return `${sheet ?? ""}#REF!`;
+    if (!next) return "#REF!";
     return `${next.sheet ?? ""}${next.from.join("")}${next.to ? `:${next.to.join("")}` : ""}`;
   });
 }
@@ -147,6 +147,20 @@ export function shiftFormula(text: string, own: string, by: Structural): string 
     return { ...f, from: put(f.from, from), to: f.to && put(f.to, to) };
   });
 }
+// Whether a range in it loses its first or last row or column, but not all.
+export function edged(text: string, own: string, by: Shift): boolean {
+  const i = rows(by.k) ? 1 : 0,
+    gone = (part: string) => part !== "" && ((n) => n >= by.at && n < by.at + by.n)(i ? number(part) : columnNumber(part.replace("$", "")));
+  let found = false;
+  references(text, (f) => {
+    if (f.to && same(f.sheet ? plain(f.sheet) : own, by.name) && gone(f.from[i]) !== gone(f.to[i])) found = true;
+    return f;
+  });
+  return found;
+}
+// "=SUM(Team!#REF!)" as the engine takes it in a language.
+const NOWHERE: Record<string, string> = { de: "#BEZUG!", es: "#¡REF!", it: "#RIF!" };
+export const nowhere = (text: string, language: string) => (text.startsWith("=") && text.includes("#REF!") ? text.replace(/("(?:[^"]|"")*")|(?:(?:'(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?#REF!/gu, (_, string) => string ?? NOWHERE[language] ?? "#REF!") : text);
 // The same formula some rows down and columns to the right: a shared one.
 export function relativeFormula(text: string, dr: number, dc: number): string {
   if (!dr && !dc) return text;
