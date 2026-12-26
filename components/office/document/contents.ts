@@ -7,14 +7,14 @@ import { oneStep } from "./shared";
 import type { DocCore, DocView } from "./view";
 
 type Address = { kind: "block"; nodeType: "tableOfContents"; nodeId: string };
-type Block = { kind: "block"; nodeType: "paragraph"; nodeId: string };
+type Block = { kind: "block"; nodeType: "paragraph" | "heading" | "listItem"; nodeId: string };
 export type TocApi = {
   toc: { list: () => { items: { address: Address }[] }; update: (input: { target: Address; mode: "all" | "pageNumbers" }) => unknown; remove: (input: { target: Address }) => unknown };
   create: { tableOfContents: (input: { at: { kind: "documentStart" } | { kind: "before"; target: Block }; config: { rightAlignPageNumbers: boolean } }) => { success: boolean } };
 };
 type Paragraph = { type: { name: string }; attrs: Record<string, unknown> & { sdBlockId?: string; paragraphProperties?: Record<string, unknown> & { styleId?: string; tabStops?: unknown[] } }; nodeSize: number };
 type Tree = Paragraph & { forEach: (each: (node: Tree, offset: number) => void) => void };
-type Editable = { setNodeMarkup: (pos: number, type: undefined, attrs: unknown) => unknown; docChanged: boolean };
+type Editable = { setNodeMarkup: (pos: number, type: undefined, attrs: unknown) => unknown; removeMark: (from: number, to: number, mark: unknown) => unknown; docChanged: boolean };
 
 const INDENT = 220;
 // Layout runs after the change; the numbers are known once it has.
@@ -43,7 +43,10 @@ function neaten(core: DocCore) {
   const width = twips((last?.pageSetup?.width ?? 8.5) - (last?.margins?.left ?? 1) - (last?.margins?.right ?? 1));
   const styles = new Map([...levels(core, "toc")].map(([id, level]) => [level, id]));
   const tr = core.state.tr as typeof core.state.tr & Editable;
-  for (const { toc, at } of tables(core))
+  const { bold } = (core.schema as unknown as { marks: Record<string, unknown> }).marks;
+  for (const { toc, at } of tables(core)) {
+    // Bold is how the headings look, not something said about these words.
+    tr.removeMark(at, at + toc.nodeSize, bold);
     toc.forEach((entry, offset) => {
       const properties = entry.attrs.paragraphProperties ?? {},
         level = Number(/^TOC(\d)$/.exec(properties.styleId ?? "")?.[1]);
@@ -55,6 +58,7 @@ function neaten(core: DocCore) {
       };
       if (JSON.stringify(next) !== JSON.stringify(properties)) tr.setNodeMarkup(at + 1 + offset, undefined, { ...entry.attrs, paragraphProperties: next });
     });
+  }
   if (tr.docChanged) core.view.dispatch(tr.setMeta("skipTrackChanges", true));
 }
 // The library finds headings by an English style id or by this property. It is
@@ -81,16 +85,25 @@ function withHeadings<T>(view: DocView, act: () => T): T {
 
 export const hasContents = (core: DocCore) => core.doc.toc.list().items.length > 0;
 
-// Before the paragraph with the caret.
+// Before the paragraph with the caret (of a table: the one before it).
 export async function insertContents(view: DocView) {
   const core = view.core();
   const { from } = core.state.selection;
-  let target: Block | null = null;
+  let nodeId = "";
   (core.state.doc as unknown as Tree).forEach((node, offset) => {
-    if (offset < from && from <= offset + node.nodeSize && node.type.name === "paragraph" && node.attrs.sdBlockId) target = { kind: "block", nodeType: "paragraph", nodeId: node.attrs.sdBlockId };
+    if (offset < from && node.type.name === "paragraph" && node.attrs.sdBlockId) nodeId = node.attrs.sdBlockId;
   });
-  const made = oneStep(core, () => withHeadings(view, () => core.doc.create.tableOfContents({ at: target ? { kind: "before", target } : { kind: "documentStart" }, config: { rightAlignPageNumbers: true } })));
-  if (made.success) await updateContents(view);
+  const make = (at: { kind: "documentStart" } | { kind: "before"; target: Block }) => core.doc.create.tableOfContents({ at, config: { rightAlignPageNumbers: true } }).success;
+  // The library refuses a paragraph under any but its own name for it.
+  const before = (nodeType: Block["nodeType"]) => {
+    try {
+      return make({ kind: "before", target: { kind: "block", nodeType, nodeId } });
+    } catch {
+      return false;
+    }
+  };
+  const made = oneStep(core, () => withHeadings(view, () => (!!nodeId && (["paragraph", "heading", "listItem"] as const).some(before)) || make({ kind: "documentStart" })));
+  if (made) await updateContents(view);
 }
 export async function updateContents(view: DocView) {
   const core = view.core();
