@@ -71,13 +71,14 @@ test("a section's setup is written in the order Word wants", () => {
 });
 
 test("headings by the style's name, not its id", () => {
-  const node = (styleId: string | undefined, textContent: string, more = {}) => ({ type: { name: "paragraph" }, attrs: { sdBlockId: textContent, paragraphProperties: { styleId, ...more } }, textContent });
+  const node = (styleId: string | undefined, textContent: string, more = {}) => ({ type: { name: "paragraph" }, attrs: { sdBlockId: textContent, paragraphProperties: { styleId, ...more } }, textContent, descendants: (each: (node: unknown, pos: number) => void) => each({ isText: true }, 1) });
   const nodes = [node("berschrift1", "Eins"), node("berschrift2", " "), node(undefined, "Text"), node("Heading2", "Zwei"), node(undefined, "Drei", { outlineLvl: 2 }), node("berschrift1", "Vier", { outlineLvl: 9 })];
   const core = {
     converter: { linkedStyles: [{ id: "berschrift1", type: "paragraph", definition: { attrs: { name: "heading 1" } } }, { id: "berschrift2", type: "paragraph", definition: { attrs: { name: "heading 2" } } }] },
     state: { doc: { descendants: (each: (node: unknown, pos: number) => void) => nodes.forEach((n, i) => each(n, i)) } },
   } as unknown as DocCore;
   assert.deepEqual(headings(core).map(({ level, text }) => [level, text]), [[1, "Eins"], [2, "Zwei"], [3, "Drei"], [1, "Vier"]]);
+  assert.equal(headings(core)[1].start, 3 + 2);
 });
 
 test("a part that comes together with text is told after the text", () => {

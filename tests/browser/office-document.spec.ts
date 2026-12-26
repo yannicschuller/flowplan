@@ -210,3 +210,33 @@ test("a text document: footnotes written, changed and deleted", async ({ page: t
   await expect(pages(tab)).toContainText("Eine Behauptung");
   await done();
 });
+
+test("a text document: outline to jump with", async ({ page: tab }, info) => {
+  test.setTimeout(120_000);
+  const { done } = await fresh(tab, info, "Gliederung");
+  await chapters(tab, ["Lage"]);
+  for (let i = 0; i < 2; i++) await insert(tab, "Seitenumbruch (Strg+↵)");
+  await chapters(tab, ["Ausblick"]);
+  const toggle = tab.getByRole("button", { name: "Gliederung", exact: true });
+  const nav = tab.getByRole("navigation", { name: "Gliederung" });
+  const top = () => tab.locator(".office-doc-stage").evaluate((el) => el.scrollTop);
+  await toggle.click();
+  await nav.getByRole("button", { name: "Lage" }).click();
+  await expect.poll(top).toBeLessThan(400);
+  if (info.project.name === "mobile") {
+    // A sheet over the pages: gone once it has done its work.
+    await expect(nav).toHaveCount(0);
+    await toggle.click();
+  }
+  await nav.getByRole("button", { name: "Ausblick" }).click();
+  await expect.poll(top).toBeGreaterThan(600);
+  if (info.project.name !== "mobile") {
+    await expect(nav.getByRole("button", { name: "Ausblick" })).toHaveAttribute("aria-current", "location");
+    await tab.reload();
+    await ready(tab);
+    await expect(nav).toBeVisible();
+    await toggle.click();
+    await expect(nav).toHaveCount(0);
+  }
+  await done();
+});

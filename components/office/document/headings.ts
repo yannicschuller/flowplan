@@ -3,9 +3,10 @@
 // name in the file counts, not its id.
 import type { DocCore } from "./view";
 
-export type Heading = { pos: number; level: number; text: string; id: string };
+// `start`: where its words begin, behind the borders of what holds them.
+export type Heading = { pos: number; start: number; level: number; text: string; id: string };
 type Properties = { styleId?: string; outlineLvl?: number };
-type Node = { type: { name: string }; attrs: { sdBlockId?: string; paraId?: string; paragraphProperties?: Properties }; textContent: string };
+type Node = { type: { name: string }; attrs: { sdBlockId?: string; paraId?: string; paragraphProperties?: Properties }; textContent: string; isText?: boolean } & Tree;
 type Tree = { descendants: (each: (node: Node, pos: number) => boolean) => void };
 
 // Style id → level (1 to 9), for the file's paragraph styles called `name` n.
@@ -20,14 +21,20 @@ export function levels(core: DocCore, name: "heading" | "toc") {
 export function headings(core: DocCore, each?: (properties: Properties, level: number) => void): Heading[] {
   const styles = levels(core, "heading");
   const found: Heading[] = [];
-  (core.state.doc as unknown as Tree).descendants(({ type, attrs, textContent }, pos) => {
+  (core.state.doc as unknown as Tree).descendants((node, pos) => {
+    const { type, attrs, textContent } = node;
     if (type.name === "tableOfContents") return false;
     if (type.name !== "paragraph") return true;
     const { styleId = "", outlineLvl } = attrs.paragraphProperties ?? {};
     const level = typeof outlineLvl === "number" && outlineLvl < 9 ? outlineLvl + 1 : (styles.get(styleId) ?? Number(/^heading([1-9])$/i.exec(styleId)?.[1] ?? 0));
     const text = level ? textContent.replace(/\s+/g, " ").trim() : "";
     if (text) {
-      found.push({ pos, level, text, id: attrs.sdBlockId ?? attrs.paraId ?? String(pos) });
+      let start = 0;
+      node.descendants(({ isText }, at) => {
+        if (isText) start ||= pos + 1 + at;
+        return !start;
+      });
+      found.push({ pos, start, level, text, id: attrs.sdBlockId ?? attrs.paraId ?? String(pos) });
       each?.(attrs.paragraphProperties!, level);
     }
     return false;

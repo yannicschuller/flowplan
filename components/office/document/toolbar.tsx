@@ -32,6 +32,7 @@ import {
   TextTSlash,
   TextUnderline,
   Trash,
+  TreeStructure,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
 import { Select } from "../../select";
@@ -60,6 +61,7 @@ export function Toolbar({
   run,
   asked,
   review,
+  outline,
   find,
   comment,
 }: {
@@ -69,6 +71,7 @@ export function Toolbar({
   run: Run;
   asked: { what: ToolbarAsk; at: number } | null;
   review: { open: boolean; total: number; toggle: () => void };
+  outline: { open: boolean; toggle: () => void };
   find: () => void;
   comment: () => void;
 }) {
@@ -82,6 +85,7 @@ export function Toolbar({
   );
   const end = (
     <div className="office-doc-group office-doc-tools-end">
+      <IconButton icon={<TreeStructure />} label={t("Gliederung", "Outline")} disabled={!view} pressed={outline.open} onClick={outline.toggle} />
       <IconButton icon={<MagnifyingGlass />} label={keyed(readOnly ? t("Suchen", "Find") : t("Suchen und ersetzen", "Find and replace"), "F")} disabled={!view} onClick={find} />
       <span className="office-doc-review-toggle" data-count={review.total || undefined}>
         <IconButton icon={<Chats />} label={t("Kommentare und Änderungen", "Comments and changes")} disabled={!view} pressed={review.open} onClick={review.toggle} />
