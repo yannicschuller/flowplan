@@ -11,6 +11,9 @@ import { tcpAddress } from "./helpers/tcp-address";
 // Refused addresses are recorded as security events: in a data folder of this run.
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-probe-"));
 const { probeUrl } = await import("../modules/platform/safe-fetch");
+// Opened beforehand: the first event opened the database inside a probe, and on
+// a slow machine that took the whole deadline.
+await (await import("../modules/platform/db-driver")).startOpening();
 
 const routes = new Map<string, (res: ServerResponse) => void>(Object.entries({
   "/ok": (res) => res.end("hello"),

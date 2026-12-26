@@ -247,7 +247,11 @@ function startInstance(name: string, extra: Record<string, string> = {}): Instan
   return instance;
 }
 const settle = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// Loading the code takes a slow CI machine more than 10 s: not part of what
+// the tests measure.
+const started = (instance: Instance) => instance.waitFor((m) => m.started === true, 45_000);
 async function oneLeader(list: Instance[], ms = 10_000) {
+  await Promise.all(list.map(started));
   const until = Date.now() + ms;
   while (Date.now() < until) {
     const leaders = list.filter((i) => i.leader);
@@ -305,15 +309,16 @@ test("two instances: one leader, heartbeats of both, live updates and rate limit
   assert.ok(allowed >= 6);
 
   // The leader stops gracefully: the other takes over within a round.
-  const started = Date.now();
+  const stopping = Date.now();
   await leader.send({ op: "stop" });
   await follower.waitFor((m) => m.leader === true, 10_000);
-  assert.ok(Date.now() - started < 5000, `took over after ${Date.now() - started} ms`);
+  assert.ok(Date.now() - stopping < 5000, `took over after ${Date.now() - stopping} ms`);
 
   // A third instance joins; the new leader is killed outright (no
   // goodbye): PostgreSQL frees the lock with its connection, and the third
   // takes over.
   const c = startInstance("instance-c");
+  await started(c);
   await settle(1500);
   assert.equal(c.leader, false, "the lock is held");
   follower.child.kill("SIGKILL");

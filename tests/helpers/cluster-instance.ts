@@ -9,7 +9,8 @@
 //   {"op":"duty","name":"…","ms":n}        → {"dutyStarted":name} once it runs, then {"ran":bool}
 //   {"op":"term"}                         → {"term":n|null}
 //   {"op":"stop"}                         → graceful stop, then exit
-// Leadership changes come as {"leader":bool}.
+// Leadership changes come as {"leader":bool}; {"started":true} once its code is
+// loaded and it takes part in the election.
 import { z } from "zod";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { createInterface } from "node:readline";
@@ -43,6 +44,7 @@ onLeadership((leader) => say({ leader }));
 await startBus();
 startLeaderElection();
 startHeartbeat();
+say({ started: true });
 // Keeps the process alive (the cluster connections are unref'd).
 const alive = setInterval(() => {}, 1000);
 
