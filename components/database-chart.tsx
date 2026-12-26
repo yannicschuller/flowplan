@@ -50,30 +50,58 @@ const short = (s: string, max = 22) =>
 const COLUMN_MIN = 650,
   BAR_WIDTH = 720;
 const columnWidth = (room: number | undefined, groups: number, step: number, least: number, left: number) =>
-  fittedWidth(room, Math.max(COLUMN_MIN, groups * step + 110), groups, least, left + 35);
+  fittedWidth(room, Math.max(COLUMN_MIN, groups * step + 110), groups, least, left + EDGE);
+// Free space right of the plot.
+const EDGE = 12;
 // Values are written into the graphic only where all of them have space: a
 // few among many would lie on the line and on the neighbours.
 const valueRoom = (points: ChartPoint[], format: NumberText) => widestText(points.map((p) => format(p.value))) + 6;
 // Labels at 30°: this much space from one to the next.
 const LABEL_STEP = 28;
-// Labels left out for want of space: those between, and one at the right
+// How the groups' labels stand: level where they fit (dates leave some out),
+// otherwise slanted.
+function groupLabels(texts: string[], slot: number, dates: boolean, bucket: ChartConfig["dateBucket"]) {
+  const widest = widestText(texts.map((x) => short(x)));
+  const level = dates || widest + 10 <= slot;
+  const every = labelEvery(slot, level ? widest + 14 : LABEL_STEP);
+  // Months in steps people count in: quarters, half years, years.
+  return { level, every: level && dates && bucket === "month" ? ([1, 2, 3, 6, 12, 24, 60].find((n) => n >= every) ?? every) : every };
+}
+// One group's label below the plot.
+function GroupLabel({ text, x, width, level }: { text: string; x: number; width: number; level: boolean }) {
+  if (!level)
+    return (
+      <text transform={`translate(${x + 4},282) rotate(-30)`} textAnchor="end">
+        {slanted(text, x - 4)}
+      </text>
+    );
+  const half = chartTextWidth(short(text)) / 2;
+  return half <= width - x + EDGE ? (
+    <text x={Math.max(half, Math.min(x, width - half))} y="285" textAnchor="middle">
+      {short(text)}
+    </text>
+  ) : null;
+}
+// Labels left out for want of space: those between, and one at the left
 // edge that would be cut to a few letters.
 const labelShown = (i: number, every: number, text: string, room: number) =>
   i % every === 0 && (every === 1 || room / 0.87 >= Math.min(60, chartTextWidth(short(text))));
 // The dots of a line: smaller where they are close together.
-const dotSize = (slot: number, most: number) => Math.max(1.5, Math.min(most, slot * 0.28));
+const dotSize = (slot: number, most: number) => Math.max(1, Math.min(most, slot * 0.18));
 // `values`: the numbers written behind the bars, `title`: an axis title
-// left of the labels.
-function barLayout(room: number | undefined, values: string[] = [], title = false) {
+// left of the labels, `below`: the numbers left of the bars below zero.
+function barLayout(room: number | undefined, values: string[] = [], title = false, below: string[] = []) {
   const width = room && room < BAR_WIDTH ? Math.max(300, room) : BAR_WIDTH,
     left = (width < 560 ? 100 : 165) + (title ? 14 : 0),
     right = Math.min(width * 0.35, Math.max(75, widestText(values) + 12));
-  return { width, left, extent: width - left - right, label: left - 12 - (title ? 22 : 0) };
+  // Beside the labels, so that a number never covers one.
+  const beside = below.length ? Math.min(width * 0.25, widestText(below) + 12) : 0;
+  return { width, left: left + beside, extent: width - left - beside - right, label: left - 12 - (title ? 22 : 0), names: left - 10 };
 }
 // Left of a value axis: its numbers and, before them, the axis title.
-const axisRoom = (ticks: string[], title?: string) => Math.max(70, widestText(ticks.map((tick) => short(tick))) + 12 + (title ? 24 : 0));
-// Labels below the columns run down to the right (30°): as long as the
-// graphic is wide enough there, and high enough.
+const axisRoom = (ticks: string[], title?: string) => Math.max(36, widestText(ticks.map((tick) => short(tick))) + 12 + (title ? 24 : 0));
+// Labels below the columns run up to their column (30°): as long as there is
+// room left of it, and high enough.
 const slanted = (text: string, room: number) => fitChartText(short(text), Math.min(room / 0.87, 135));
 // Optional axis titles; the value axis is vertical except in bar charts.
 function AxisTitles({
@@ -128,6 +156,7 @@ export function ChartGraphic({
   room,
   format = plainNumber,
   axisFormat = format,
+  timeline = false,
 }: {
   points: ChartPoint[];
   config: ChartConfig;
@@ -138,6 +167,8 @@ export function ChartGraphic({
   // How values are written, and the whole or broken steps of the axis.
   format?: NumberText;
   axisFormat?: (n: number, whole: boolean) => string;
+  // The groups are dates: one colour, and labels that leave some out.
+  timeline?: boolean;
 }) {
   const t = useT();
   const colors = paletteOf(config);
@@ -244,7 +275,8 @@ export function ChartGraphic({
     );
   }
   if (config.kind === "horizontal") {
-    const { width, left, extent, label: labelMax } = barLayout(room, config.showValues ? available.map((p) => format(p.value)) : [], !!config.groupAxisLabel),
+    const written = (below: boolean) => (config.showValues ? available.filter((p) => (p.value ?? 0) < 0 === below).map((p) => format(p.value)) : []);
+    const { width, left, extent, label: labelMax, names } = barLayout(room, written(false), !!config.groupAxisLabel, written(true)),
       height = Math.max(150, available.length * 42 + 50);
     const x = (v: number) => left + scale(v) * extent,
       zero = x(0);
@@ -281,7 +313,7 @@ export function ChartGraphic({
               height="40"
               fill="transparent"
             />
-            <text x={left - 10} y={i * 42 + 36} textAnchor="end">
+            <text x={names} y={i * 42 + 34} textAnchor="end">
               {fitChartText(short(p.label), labelMax)}
             </text>
             <rect
@@ -309,14 +341,14 @@ export function ChartGraphic({
   const left = axisRoom(ticks.map(axis), config.valueAxisLabel),
     valueWidth = config.showValues ? valueRoom(available, format) : 0,
     width = columnWidth(room, available.length, Math.max(85, valueWidth), config.kind === "line" ? 0 : 4, left),
-    height = 365,
     plot = 235,
     bottom = 265;
   const y = (v: number) => bottom - scale(v) * plot,
-    step = (width - left - 35) / available.length;
+    step = (width - left - EDGE) / available.length;
   const x = (i: number) => left + step * (i + 0.5),
     zero = y(0);
-  const everyLabel = labelEvery(step, LABEL_STEP),
+  const labels = groupLabels(available.map((p) => p.label), step, timeline, config.dateBucket),
+    height = labels.level ? (config.groupAxisLabel ? 320 : 298) : 365,
     showValues = config.showValues && valueWidth <= step;
   return (
     <svg
@@ -332,13 +364,13 @@ export function ChartGraphic({
         plotTop={bottom - plot}
         plotBottom={bottom}
         plotLeft={left}
-        plotRight={width - 20}
+        plotRight={width - EDGE + 4}
       />
       {ticks.map((tick) => (
         <g key={tick}>
           <line
             x1={left}
-            x2={width - 20}
+            x2={width - EDGE + 4}
             y1={y(tick)}
             y2={y(tick)}
             className="chart-grid"
@@ -350,11 +382,18 @@ export function ChartGraphic({
       ))}
       <line
         x1={left}
-        x2={width - 20}
+        x2={width - EDGE + 4}
         y1={zero}
         y2={zero}
         className="chart-axis"
       />
+      {config.kind === "line" && available.length > 1 && available.every((p) => p.value !== null) && (
+        <path
+          d={`M ${x(0)} ${zero} ${available.map((p, i) => `L ${x(i)} ${y(p.value!)}`).join(" ")} L ${x(available.length - 1)} ${zero} Z`}
+          fill={colors[0]}
+          fillOpacity="0.1"
+        />
+      )}
       {config.kind === "line" &&
         available.map((p, i) =>
           i > 0 && p.value !== null && available[i - 1].value !== null ? (
@@ -365,7 +404,8 @@ export function ChartGraphic({
               y1={y(available[i - 1].value!)}
               y2={y(p.value)}
               stroke={colors[0]}
-              strokeWidth="3"
+              strokeWidth="2"
+              strokeLinecap="round"
             />
           ) : null,
         )}
@@ -381,15 +421,15 @@ export function ChartGraphic({
           />
           {p.value !== null &&
             (config.kind === "line" ? (
-              <circle cx={x(i)} cy={y(p.value)} r={dotSize(step, 6)} fill={colors[0]} />
+              <circle cx={x(i)} cy={y(p.value)} r={dotSize(step, 4)} fill={colors[0]} />
             ) : (
               <rect
                 x={x(i) - Math.min(44, step * 0.6) / 2}
                 y={Math.min(zero, y(p.value))}
                 width={Math.min(44, step * 0.6)}
                 height={Math.max(1, Math.abs(y(p.value) - zero))}
-                rx="3"
-                fill={colors[i % colors.length]}
+                rx={Math.min(3, step * 0.15)}
+                fill={colors[timeline ? 0 : i % colors.length]}
               />
             ))}
           {showValues && (
@@ -401,10 +441,8 @@ export function ChartGraphic({
               {format(p.value)}
             </text>
           )}
-          {labelShown(i, everyLabel, p.label, width - x(i) - 4) && (
-            <text transform={`translate(${x(i)},288) rotate(30)`} textAnchor="start">
-              {slanted(p.label, width - x(i) - 4)}
-            </text>
+          {(labels.level ? i % labels.every === 0 : labelShown(i, labels.every, p.label, x(i) - 4)) && (
+            <GroupLabel text={p.label} x={x(i)} width={width} level={labels.level} />
           )}
         </g>
       ))}
@@ -422,6 +460,7 @@ function SeriesGraphic({
   format,
   formatOf,
   axisFormat,
+  timeline,
 }: {
   points: ChartPoint[];
   series: ChartSeries[];
@@ -433,6 +472,7 @@ function SeriesGraphic({
   // Further values keep the format of their own property.
   formatOf: (series: string) => NumberText;
   axisFormat: (n: number, whole: boolean) => string;
+  timeline: boolean;
 }) {
   const t = useT();
   const colors = paletteOf(config);
@@ -559,15 +599,15 @@ function SeriesGraphic({
   const left = axisRoom(ticks.map(axis), config.valueAxisLabel),
     valueWidth = config.showValues && stacked ? valueRoom(available, format) : 0,
     width = columnWidth(room, available.length, Math.max(step, valueWidth), config.kind === "line" ? 0 : stacked ? 4 : series.length * 3 + 2, left),
-    height = 365,
     plot = 235,
     bottom = 265;
   const y = (v: number) => bottom - scale(v) * plot,
-    slot = (width - left - 35) / available.length;
+    slot = (width - left - EDGE) / available.length;
   const svgWidth = width;
   const x = (i: number) => left + slot * (i + 0.5),
     zero = y(0);
-  const everyLabel = labelEvery(slot, LABEL_STEP),
+  const labels = groupLabels(available.map((p) => p.label), slot, timeline, config.dateBucket),
+    height = labels.level ? (config.groupAxisLabel ? 320 : 298) : 365,
     showValues = config.showValues && stacked && valueWidth <= slot;
   return (
     <svg
@@ -587,13 +627,13 @@ function SeriesGraphic({
         plotTop={bottom - plot}
         plotBottom={bottom}
         plotLeft={left}
-        plotRight={width - 20}
+        plotRight={width - EDGE + 4}
       />
       {ticks.map((tick) => (
         <g key={tick}>
           <line
             x1={left}
-            x2={width - 20}
+            x2={width - EDGE + 4}
             y1={y(tick)}
             y2={y(tick)}
             className="chart-grid"
@@ -605,7 +645,7 @@ function SeriesGraphic({
       ))}
       <line
         x1={left}
-        x2={width - 20}
+        x2={width - EDGE + 4}
         y1={zero}
         y2={zero}
         className="chart-axis"
@@ -616,7 +656,8 @@ function SeriesGraphic({
             key={s.key}
             fill="none"
             stroke={color(si)}
-            strokeWidth="2.5"
+            strokeWidth="2"
+            strokeLinejoin="round"
             points={available
               .map((p, i) =>
                 cell(p, s).value === null
@@ -640,7 +681,7 @@ function SeriesGraphic({
               v === null ? null : config.kind === "line" ? (
                 <g key={s.key} {...interaction(p, s)}>
                   <title>{label(p, s)}</title>
-                  <circle cx={x(i)} cy={y(v)} r={dotSize(slot, 5)} fill={color(si)} />
+                  <circle cx={x(i)} cy={y(v)} r={dotSize(slot, 4)} fill={color(si)} />
                   {/* Small dots stay easy to hit. */}
                   <circle cx={x(i)} cy={y(v)} r="6" fill="transparent" />
                 </g>
@@ -663,10 +704,8 @@ function SeriesGraphic({
                 {format(p.value)}
               </text>
             )}
-            {labelShown(i, everyLabel, p.label, svgWidth - x(i) - 4) && (
-              <text transform={`translate(${x(i)},288) rotate(30)`} textAnchor="start">
-                {slanted(p.label, svgWidth - x(i) - 4)}
-              </text>
+            {(labels.level ? i % labels.every === 0 : labelShown(i, labels.every, p.label, x(i) - 4)) && (
+              <GroupLabel text={p.label} x={x(i)} width={svgWidth} level={labels.level} />
             )}
           </g>
         );
@@ -1152,6 +1191,7 @@ export default function DatabaseChart({
   // the sortable labels and plain numbers.
   const groupField = fields.find((f) => f.id === config.xField),
     seriesDate = fields.find((f) => f.id === config.seriesField);
+  const timeline = !flow && chartDateField(groupField);
   const shownPoints = flow ? points : points.map((p) => ({ ...p, label: chartDateLabel(p.key, p.label, groupField, config.dateBucket, t) }));
   const shownSeries = config.measures?.length ? series : series.map((x) => ({ ...x, label: chartDateLabel(x.key, x.label, seriesDate, config.dateBucket, t) }));
   const number: NumberText = (n) => chartNumberText(n, config.aggregate, config.yField, fields);
@@ -1195,10 +1235,11 @@ export default function DatabaseChart({
     setEntryPage(0);
   };
   return (
-    <section className="database-chart" aria-label={t("Datenbankdiagramm", "Database chart")}>
+    <section className={`database-chart${valuesFolded ? " in-tile" : ""}`} aria-label={t("Datenbankdiagramm", "Database chart")}>
       <div className="chart-heading">
         <div>
-          <h3>{title}</h3>
+          {/* In a tile with several values the legend names them. */}
+          {!(valuesFolded && measured) && <h3>{title}</h3>}
           <p className="muted">
             {rows.length} {t("Einträge ·", "records ·")}{" "}{points.length} {flow ? t("Flüsse", "Flows") : t("Gruppen", "Groups")}
           </p>
@@ -1213,7 +1254,9 @@ export default function DatabaseChart({
             </button>
           )}
           <button
-            className="button compact"
+            className={valuesFolded ? "icon-button" : "button compact"}
+            aria-label={t("Auswertung als CSV", "Results as CSV")}
+            title={valuesFolded ? t("Auswertung als CSV", "Results as CSV") : undefined}
             disabled={!!invalid || !points.length}
             onClick={() =>
               download(
@@ -1224,7 +1267,7 @@ export default function DatabaseChart({
             }
           >
             <DownloadSimple size={16} />
-            {t("Auswertung als CSV", "Results as CSV")}
+            {!valuesFolded && t("Auswertung als CSV", "Results as CSV")}
           </button>
         </div>
       </div>
@@ -1253,13 +1296,14 @@ export default function DatabaseChart({
                 format={number}
                 formatOf={numberOf}
                 axisFormat={axisNumber}
+                timeline={timeline}
                 values={values}
                 config={config}
                 onSelect={select}
                 room={room}
               />
             ) : (
-              <ChartGraphic points={shownPoints} config={config} onSelect={select} room={room} format={number} axisFormat={axisNumber} />
+              <ChartGraphic points={shownPoints} config={config} onSelect={select} room={room} format={number} axisFormat={axisNumber} timeline={timeline} />
             )}
           </div>
           {withSeries && config.showLegend !== false && (
@@ -1303,12 +1347,8 @@ export default function DatabaseChart({
                     <tr key={p.key}>
                       <td>
                         <button onClick={() => select(p.key)}>
-                          <span
-                            className="chart-swatch"
-                            style={{
-                              background: colors[(page * 50 + i) % colors.length],
-                            }}
-                          />
+                          {/* The colour of the group's own mark, where it has one. */}
+                          {!timeline && !shownSeries.length && <span className="chart-swatch" style={{ background: colors[(page * 50 + i) % colors.length] }} />}
                           {p.label}
                         </button>
                       </td>

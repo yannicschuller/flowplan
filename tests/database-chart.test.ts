@@ -555,8 +555,18 @@ test("an axis that counts records has whole steps and ends on one", async () => 
   }
   // A range set by hand stays, with whole steps in it.
   assert.deepEqual(ticks([3], { ...count, valueMax: 7 }), [0, 2, 4, 6]);
-  // Sums and averages keep their quarters.
-  assert.deepEqual(ticks([7], { ...count, aggregate: "sum" }), [0, 1.75, 3.5, 5.25, 7]);
+  // Sums and averages: round steps, and the axis ends on one (#1813).
+  const sum = { ...count, aggregate: "sum" } as ChartConfig;
+  assert.deepEqual(ticks([7], sum), [0, 2, 4, 6, 8]);
+  assert.deepEqual(ticks([2299], sum), [0, 500, 1000, 1500, 2000, 2500]);
+  assert.deepEqual(ticks([0.3], sum), [0, 0.1, 0.2, 0.3]);
+  assert.deepEqual(ticks([-120, 260], sum), [-200, -100, 0, 100, 200, 300]);
+  assert.deepEqual(ticks([2299], { ...sum, valueMin: 1500, valueMax: 2400 }), [1600, 1800, 2000, 2200, 2400]);
+  for (const max of [1e-9, 0.07, 1, 33.3, 999, 1e6 + 1, 8.4e15, 1e308]) {
+    const domain = chartDomain([max], sum);
+    assert.ok(domain.ticks.every(Number.isFinite) && domain.ticks.length >= 2 && domain.ticks.length <= 7, String(max));
+    assert.ok(domain.ticks.at(-1)! >= max * (1 - 1e-9), String(max));
+  }
 });
 
 // #1813: dates and numbers as the property and the reader's language write them.

@@ -46,6 +46,15 @@ export const chartSchema = z.object({
 // the data including zero. Values outside are clipped to the plot.
 // The step of an axis that counts whole things: 1, 2 or 5 times a power of
 // ten, about four steps over `span`.
+function roundStep(span: number) {
+  const raw = span / 5,
+    power = 10 ** Math.floor(Math.log10(raw));
+  // Nothing to divide, or numbers at the end of what a number can hold.
+  if (!(raw > 0) || !(power > 0) || span > 1e300) return 0;
+  return roundTo([1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw * (1 - 1e-9))!);
+}
+// Without the noise of binary fractions (0.30000000000000004).
+const roundTo = (n: number) => Number(n.toPrecision(12));
 function wholeStep(span: number) {
   const raw = span / 4;
   if (raw <= 1) return 1;
@@ -61,6 +70,13 @@ export function chartDomain(extents: number[], config: ChartConfig) {
   if (whole && config.valueMax === undefined && max > 0) {
     const step = wholeStep(max - Math.min(config.valueMin ?? 0, max));
     max = Math.ceil(max / step) * step;
+  }
+  // Sums and averages: round steps too (0, 500, 1,000 …), and the axis ends
+  // on one of them where the person set no limit.
+  const step = whole ? 0 : roundStep(Math.max(max, config.valueMax ?? max) - Math.min(min, config.valueMin ?? min));
+  if (step) {
+    if (config.valueMax === undefined) max = roundTo(Math.ceil(max / step - 1e-9) * step);
+    if (config.valueMin === undefined) min = roundTo(Math.floor(min / step + 1e-9) * step);
   }
   const fixedMin = config.valueMin ?? min,
     fixedMax = config.valueMax ?? max;
@@ -83,6 +99,11 @@ export function chartDomain(extents: number[], config: ChartConfig) {
     const steps = Array.from({ length: Math.max(0, Math.floor(to / step) - first + 1) }, (_, i) => (first + i) * step);
     // A range without a whole number in it (0.2 to 0.8) keeps its quarters.
     if (steps.length) ticks = steps;
+  } else {
+    const every = roundStep(to - from),
+      first = Math.ceil(from / every - 1e-9);
+    const steps = every ? Array.from({ length: Math.max(0, Math.floor(to / every + 1e-9) - first + 1) }, (_, i) => roundTo((first + i) * every)) : [];
+    if (steps.length > 1) ticks = steps;
   }
   return {
     lo,
