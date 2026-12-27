@@ -8,6 +8,8 @@ import * as Y from "yjs";
 import { Schema } from "prosemirror-model";
 import type { ChannelUpdate } from "@/lib/office-channel";
 import { DocSync, pack, unpack } from "@/lib/office-doc-sync";
+import { EditorState, Plugin, type Transaction } from "prosemirror-state";
+import { record, replay, type DocView, type Recorded } from "@/components/office/document/view";
 import { keepEndnotes, repairDocument, type DocJson } from "@/lib/office-doc-repair";
 import { docxLosses, pictureIn, zipEntries } from "@/lib/office-doc-losses";
 import { orderedStyles, styleName } from "@/lib/office-doc-format";
@@ -149,6 +151,65 @@ test("two who begin at the same moment end with one text and both changes", asyn
   room.deliver();
   await cleo.settled();
   assert.equal(text(cleo.document()).toString().replace(/x+$/, ""), all[0]);
+});
+
+test("a window that goes before its seed is answered sends what was written behind it", async () => {
+  const room = new Room();
+  const anna = await person(room, null, 9000),
+    ben = await person(room, null, 9000);
+  room.online = false;
+  anna.type("A");
+  ben.type("B");
+  await wait(200);
+  anna.sync.send(true);
+  ben.sync.send(true);
+  assert.deepEqual([anna.channel.pending, ben.channel.pending], [2, 2]);
+  // Anna is gone for good; Ben, who comes second, stayed after all.
+  room.windows.shift();
+  room.online = true;
+  anna.channel.send();
+  ben.channel.send();
+  await wait(300);
+  const cleo = new DocSync({ channel: new Window(room), onSeed: () => {} });
+  room.deliver();
+  await cleo.settled();
+  assert.deepEqual([ben.doc, ben.sync.server, cleo.server].map((doc) => text(doc).toString().replace(/x+$/, "")).map((all) => [...all.replace("base", "")].sort().join("")), ["AB", "AB", "AB"]);
+});
+
+test("changes taken along to another view: every letter, though the library adds to each transaction", () => {
+  const schema = new Schema({ nodes: { doc: { content: "p" }, p: { content: "(run|text)*" }, run: { content: "text*", inline: true, group: "run" }, text: {} } });
+  // As the library does it: letters without a run get one.
+  const wrap = new Plugin({
+    appendTransaction: (_all, _old, { tr, doc }) => {
+      doc.firstChild!.forEach((node, at) => void (node.isText && tr.replaceWith(at + 1, at + 1 + node.nodeSize, schema.node("run", null, [node]))));
+      return tr.docChanged ? tr : null;
+    },
+  });
+  const view = () => {
+    const heard = new Set<(event: { transaction: Transaction }) => void>();
+    const core = {
+      schema,
+      state: EditorState.create({ schema, doc: schema.node("doc", null, [schema.node("p")]), plugins: [wrap] }),
+      on: (_event: string, listener: (event: { transaction: Transaction }) => void) => heard.add(listener),
+      off: () => {},
+      view: {
+        dispatch: (tr: Transaction) => {
+          core.state = core.state.apply(tr);
+          heard.forEach((listener) => listener({ transaction: tr }));
+        },
+      },
+    };
+    return core;
+  };
+  const from = view(),
+    to = view(),
+    steps: Recorded = [];
+  const as = (core: typeof from) => ({ core: () => core }) as unknown as Pick<DocView, "core">;
+  record(as(from), steps, () => true);
+  for (const letter of "Wort") from.view.dispatch(from.state.tr.insertText(letter, from.state.doc.firstChild!.childCount ? from.state.doc.content.size - 2 : 1));
+  assert.equal(from.state.doc.textContent, "Wort");
+  replay(as(to), steps);
+  assert.equal(to.state.doc.textContent, "Wort");
 });
 
 test("the state has what the server has and nothing that still waits here", async () => {

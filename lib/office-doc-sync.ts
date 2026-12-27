@@ -186,15 +186,19 @@ export class DocSync {
       this.send();
     }, HOLD_MS);
   }
-  // What is still held here goes out now.
-  send() {
+  // What is still held here goes out now. `leaving`: the window may be gone
+  // before the own seed is answered, so what was written on it goes right
+  // behind it. When another seed was first, nobody can use it: it stays
+  // without effect, and here onSeed takes the changes along as ever.
+  send(leaving = false) {
     clearTimeout(this.timer);
     this.timer = undefined;
     if (!this.touched || !this.held.length || this.stopped) return;
     if (!this.seed) {
-      if (!this.ownSeed || this.seeding) return;
+      if (!this.ownSeed) return;
+      if (!this.seeding) this.options.channel.push(this.packedSeed ?? packPlain({ seed: true, data: this.ownSeed }));
       this.seeding = true;
-      return this.options.channel.push(this.packedSeed ?? packPlain({ seed: true, data: this.ownSeed }));
+      if (!leaving) return;
     }
     const data = this.held.length === 1 ? this.held[0] : Y.mergeUpdates(this.held);
     this.held = [];

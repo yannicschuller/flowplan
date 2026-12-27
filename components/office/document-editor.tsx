@@ -99,9 +99,9 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       keepNote.current = next.keepNote;
       if (!readOnly)
         register({
-          flush: () => {
+          flush: (last) => {
             next.keepNote();
-            room?.send();
+            room?.send(last);
           },
           copy: () => {
             const made = exportDocx(next);
