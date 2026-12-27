@@ -3,6 +3,8 @@
 // into a line (lib/safe-commands.ts, lib/code-block.ts, lib/inline-text.ts).
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { caretIn, closeWindow, editorOf, outline, placeOf, positionOf, selectNode, type TestEditor } from "./helpers/document-editor";
 import { blockToMath, blockToToggle } from "../lib/block-turn";
 
@@ -105,4 +107,18 @@ test("chips keep their text where a block becomes plain", () => {
     assert.match(outline(editor.state.doc), /^codeBlock\(Ask @Ann about Plan\)/);
     assert.equal(placeOf(editor.state.doc, "@Ann"), 5);
   }
+});
+
+// The page's editor lists its extensions itself instead of taking
+// documentExtensions: the commands were missing there at first.
+test("every editor has the safe commands", () => {
+  const root = join(import.meta.dirname, "..");
+  const without: string[] = [];
+  for (const folder of ["components", "lib"])
+    for (const entry of readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })) {
+      if (!/\.tsx?$/.test(entry)) continue;
+      const text = readFileSync(join(root, folder, entry), "utf8");
+      if (/StarterKit\.configure\(|\bStarterKit,/.test(text) && !/^\s*SafeCommands,/m.test(text)) without.push(`${folder}/${entry}`);
+    }
+  assert.deepEqual(without, [], "add SafeCommands (lib/safe-commands.ts) to its extensions");
 });

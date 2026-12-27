@@ -27,6 +27,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import { Extension, Mark, Node, type JSONContent } from "@tiptap/core";
 import { Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
@@ -473,6 +474,7 @@ export default function RichTextEditor({
     content: parse(value),
     extensions: [
       SingleParagraph,
+      SafeCommands,
       StarterKit.configure({
         document: false,
         blockquote: false,

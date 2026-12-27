@@ -173,6 +173,7 @@ import { ReplaceStep } from "@tiptap/pm/transform";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { CLIP_TYPE, clipFileName, clipHref, getClip, registerClipTarget, trackClipTarget, type PdfClip } from "@/lib/pdf-clip";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import TaskList from "@tiptap/extension-task-list";
 import {
   TableCell,
@@ -1112,6 +1113,7 @@ function DocumentEditor({
       immediatelyRender: false,
       editable,
       extensions: [
+        SafeCommands,
         StarterKit.configure({
           code: false,
           codeBlock: false,

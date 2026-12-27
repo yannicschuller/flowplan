@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import TaskList from "@tiptap/extension-task-list";
 import { FlowTaskItem } from "@/lib/document-schema";
 import { TaskStatusMenu, type TaskStatusTarget } from "./task-status-menu";
@@ -181,6 +182,7 @@ export default function EncryptedEditor({
       immediatelyRender: false,
       editable,
       extensions: [
+        SafeCommands,
         StarterKit.configure({ code: false, undoRedo: false, link: { openOnClick: false, HTMLAttributes: { rel: "noopener noreferrer", spellcheck: "false" } } }),
         FlowCode,
         TaskList,

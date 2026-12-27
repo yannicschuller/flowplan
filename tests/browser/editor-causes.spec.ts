@@ -55,6 +55,16 @@ test("⌫ and ⌦ around a toggle move into its title, which stays", async ({ pa
   await expect(editor.getByText("Danach", { exact: true })).toBeVisible();
 });
 
+test("turning text inside a toggle into a heading keeps the toggle", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Selecting with a mouse: desktop.");
+  const { editor } = await open(page, `Umwandeln ${Date.now()}`, TOGGLE);
+  await editor.getByText("Inhalt", { exact: true }).dblclick();
+  await page.locator(".text-menu.selection").getByRole("button", { name: "Umwandeln in: Text" }).click();
+  await page.getByRole("menuitem", { name: /Überschrift 2/ }).or(page.getByRole("menuitemradio", { name: /Überschrift 2/ })).first().click();
+  await expect(editor.locator("details h2")).toHaveText("Inhalt");
+  await expect(editor.locator(".toggle-title")).toHaveText("Titel");
+});
+
 test("a second picture does not replace the first one", async ({ page }) => {
   const { editor } = await open(page, `Bilder ${Date.now()}`, "<p>Text</p>");
   await editor.getByText("Text", { exact: true }).click();
