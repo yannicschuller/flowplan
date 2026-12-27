@@ -6,6 +6,8 @@ keywords: vocabulary, glossary, terms, term, definition, explanation, synonyms, 
 
 A vocabulary collects your team's terms and explains them where they stand: Flowplan marks them in documents, records and whiteboards and shows the explanation on hover.
 
+The first step is always to turn a database into a vocabulary. Only then can you also add terms straight from a text.
+
 ## Create a vocabulary {since=0.17.0}
 
 Any database can be a vocabulary. In the database, open **⋯ → Vocabulary** and switch on **This database is a vocabulary** (editing rights needed). Every record is then a term:
@@ -30,7 +32,9 @@ Hover over a marked term, or tap it on a phone or tablet. The card shows the ter
 
 ## Add a term from a text {since=0.17.0}
 
-Select a word or a short phrase in the document and choose **Add to vocabulary** in the text menu. You can write the explanation right there, or continue in the record with **Add and open**. With several vocabularies you pick one. If the term already exists, the entry reads **Open in vocabulary**. You only see it when you may add records to at least one vocabulary.
+For this, the workspace needs [a vocabulary](#create-a-vocabulary) first: a database with **This database is a vocabulary** switched on. Without one, the entry is missing from the text menu.
+
+Then select a word or a short phrase in the document and choose **Add to vocabulary** in the text menu. You can write the explanation right there, or continue in the record with **Add and open**. With several vocabularies you pick one. If the term already exists, the entry reads **Open in vocabulary**. If the entry is missing although there is a vocabulary, you may not add records to any of them.
 
 The explanation goes into the first text property that everyone may read. If the vocabulary has none, you write it in the record.
 

@@ -6,6 +6,8 @@ keywords: Vokabular, Glossar, Begriffe, Begriff, Definition, Erklärung, Synonym
 
 Ein Vokabular sammelt die Begriffe deines Teams und erklärt sie dort, wo sie stehen: Flowplan markiert sie in Dokumenten, Einträgen und Whiteboards und zeigt beim Überfahren die Erklärung.
 
+Der erste Schritt ist immer, eine Datenbank zum Vokabular zu machen. Erst danach kannst du Begriffe auch direkt aus einem Text aufnehmen.
+
 ## Vokabular anlegen {since=0.17.0}
 
 Jede Datenbank kann ein Vokabular sein. Öffne in der Datenbank das Menü **⋯ → Vokabular** und schalte **Diese Datenbank ist ein Vokabular** ein (Bearbeitungsrecht nötig). Jeder Eintrag ist dann ein Begriff:
@@ -30,7 +32,9 @@ Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy od
 
 ## Begriff aus einem Text aufnehmen {since=0.17.0}
 
-Markiere im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü **Zum Vokabular hinzufügen**. Du kannst die Erklärung gleich dazuschreiben oder mit **Hinzufügen und öffnen** im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag **Im Vokabular öffnen**. Du siehst ihn nur, wenn du in mindestens einem Vokabular Einträge anlegen darfst.
+Dafür braucht der Arbeitsbereich schon [ein Vokabular](#vokabular-anlegen), also eine Datenbank, in der **Diese Datenbank ist ein Vokabular** eingeschaltet ist. Ohne eines fehlt der Eintrag im Textmenü.
+
+Markiere dann im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü **Zum Vokabular hinzufügen**. Du kannst die Erklärung gleich dazuschreiben oder mit **Hinzufügen und öffnen** im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag **Im Vokabular öffnen**. Fehlt der Eintrag trotz Vokabular, darfst du in keinem davon Einträge anlegen.
 
 Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Hat das Vokabular keine, schreibst du sie im Eintrag.
 
