@@ -94,7 +94,7 @@ test("Convert to table: keep the file (table below the card), then replace it (t
   await page.goto(`/#page=${doc}`);
   await dismissWelcome(page);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  await expect(editor.getByRole("button", { name: "Vorschau von „umsatz.xlsx“ öffnen" })).toBeVisible({ timeout: 20_000 });
+  await expect(editor.getByRole("button", { name: /^umsatz\.xlsx .*Vorschau öffnen/ })).toBeVisible({ timeout: 20_000 });
   // The kinds of the document's blocks, in order.
   const outline = () =>
     editor.locator(":scope > *").evaluateAll((els) =>
@@ -196,7 +196,7 @@ test("a right click on a spreadsheet card opens its block menu", async ({ page }
   await page.goto(`/#page=${doc}`);
   await dismissWelcome(page);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  const card = editor.getByRole("button", { name: "Vorschau von „liste.csv“ öffnen" });
+  const card = editor.getByRole("button", { name: /^liste\.csv .*Vorschau öffnen/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.click({ button: "right" });
   const item = page.getByRole("menuitem", { name: "In Tabelle umwandeln", exact: true });

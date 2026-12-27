@@ -58,7 +58,7 @@ const subscribe = (listener: () => void) => {
 // dropdown (which closes now), the dropdown's trigger.
 function focusOrigin() {
   const active = document.activeElement as HTMLElement | null;
-  const menu = active?.closest<HTMLElement>("[role=menu]");
+  const menu = active?.closest<HTMLElement>("[role=menu], [data-radix-menu-content]");
   if (menu) {
     const trigger = menu.getAttribute("aria-labelledby");
     return trigger ? document.getElementById(trigger) : null;

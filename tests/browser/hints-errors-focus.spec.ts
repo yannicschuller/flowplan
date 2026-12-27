@@ -253,7 +253,7 @@ test("visible keyboard focus: record title, flashcard answer, AI writer question
     el.dispatchEvent(new DragEvent("dragover", at));
     el.dispatchEvent(new DragEvent("drop", at));
   }, "Stadt;Einwohner\nKöln;1084831\nBonn;336465\n");
-  const card = page.getByLabel("Dokumentinhalt", { exact: true }).getByRole("button", { name: "Vorschau von „staedte.csv“ öffnen" });
+  const card = page.getByLabel("Dokumentinhalt", { exact: true }).getByRole("button", { name: /^staedte\.csv .*Vorschau öffnen/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.click();
   const viewer = page.getByRole("dialog", { name: "staedte.csv" });

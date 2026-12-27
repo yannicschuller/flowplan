@@ -427,6 +427,7 @@ export function MathEditorDialog({
       )}
       <div
         className="math-preview"
+        role="group"
         aria-label={t("Formelvorschau", "Formula preview")}
         {...(math ? { dangerouslySetInnerHTML: { __html: math.renderMath(expression, inline) } } : { children: expression })}
       />

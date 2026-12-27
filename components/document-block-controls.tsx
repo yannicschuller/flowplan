@@ -1627,7 +1627,7 @@ export function DocumentBlockControls({
       return;
     }
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("input, textarea, select, [contenteditable='true'], [role='menu'], [role='dialog'] [role='dialog']")) return;
+    if (target?.closest("input, textarea, select, [contenteditable='true'], [role='menu'], [data-layer], [role='dialog'] [role='dialog']")) return;
     if (key === "Escape") {
       done();
       endSelection(false);
@@ -1720,7 +1720,7 @@ export function DocumentBlockControls({
     };
     const down = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest(".document-block-handle, .document-block-add, [role='menu'], .block-menu-sheet, .block-select-band")) return;
+      if (target?.closest(".document-block-handle, .document-block-add, [role='menu'], [data-layer], .block-menu-sheet, .block-select-band")) return;
       // Inside the text: the caret goes there (the editor does that).
       endSelection(false);
       // The editor's own selection is still the one from before the choice
@@ -1843,7 +1843,7 @@ export function DocumentBlockControls({
       if (editor.view.dom.contains(target)) return;
       if (
         target.closest(
-          "button, a, input, textarea, select, label, summary, [role='button'], [role='menu'], [role='dialog'] [role='dialog'], [contenteditable], .dropdown, .editor-toolbar, [draggable='true'], .page-header, .row-document-heading",
+          "button, a, input, textarea, select, label, summary, [role='button'], [role='menu'], [data-layer], [role='dialog'] [role='dialog'], [contenteditable], .dropdown, .editor-toolbar, [draggable='true'], .page-header, .row-document-heading",
         )
       )
         return;

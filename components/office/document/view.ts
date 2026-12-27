@@ -150,6 +150,9 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
     throw error;
   }
   const ui = createSuperDocUI({ superdoc: superdoc as never });
+  // The library calls it a document, whose attributes (several lines, read
+  // only) belong to a text field – and that is what it is.
+  core().view.dom.setAttribute("role", "textbox");
   core().view.dom.setAttribute("aria-label", label);
   // The caret begins at the top; at the end, as the library has it, the first
   // change somebody else makes would scroll there.

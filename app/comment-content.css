@@ -326,7 +326,7 @@
    line of the other tool reads like the record's activity – muted, an icon
    instead of the avatar, the text first and smaller. */
 .comment-kind-internal {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .comment-internal {
   border-left: 3px solid var(--border);

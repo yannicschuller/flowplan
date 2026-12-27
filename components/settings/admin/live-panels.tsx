@@ -572,7 +572,7 @@ export function InstanceLive({ problems, notices: tileNotices, version, uptimeSe
           <div className={`sv-glance-grid${expanded ? " expanded" : ""}`} id="sv-glance-panels">
             {panels.map((panel) => (
               <div key={panel.id} className={`sv-glance-panel${panel.alert ? " alert" : ""}${panel.wide ? " wide" : ""}`} data-panel={panel.id} role="group" aria-labelledby={`sv-glance-${panel.id}`}>
-                <h3 id={`sv-glance-${panel.id}`}>
+                <h2 id={`sv-glance-${panel.id}`}>
                   <a href={settingsHash({ area: "admin", section: panel.section, anchor: panel.anchor })}>
                     <span className="sv-start-icon" aria-hidden>
                       <panel.Icon size={17} />
@@ -580,7 +580,7 @@ export function InstanceLive({ problems, notices: tileNotices, version, uptimeSe
                     <span className="sv-glance-title">{panel.title}</span>
                     <CaretRight size={14} className="sv-start-caret" aria-hidden />
                   </a>
-                </h3>
+                </h2>
                 {panel.value !== undefined && (
                   <p className="sv-glance-value">
                     <strong>{panel.value}</strong> <span>{panel.unit}</span>

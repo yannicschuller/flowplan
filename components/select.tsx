@@ -336,6 +336,7 @@ export function Select({
       ref={wrapper}
       className={`fp-select${props.disabled ? " disabled" : ""}${open ? " open" : ""} ${className}`}
       style={style}
+      aria-disabled={props.disabled || undefined}
       onPointerDown={(e) => {
         // Events from the list arrive here through the portal.
         if (e.button !== 0 || list.current?.contains(e.target as Node)) return;

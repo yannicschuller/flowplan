@@ -345,7 +345,7 @@ export default function SidebarCalendar({
 
   return (
     <div className="sidebar-calendar">
-      <section className="sidebar-month" aria-label={t("Kalender", "Calendar")}>
+      <section className="sidebar-month" aria-label={t("Kalender in der Seitenleiste", "Calendar in the sidebar")}>
         <div className="sidebar-month-head">
           <button type="button" className="sidebar-month-name" aria-expanded={monthOpen} aria-controls="sidebar-calendar-dates" onClick={toggleMonth}>
             <span aria-live="polite">{monthName}</span>
@@ -410,9 +410,7 @@ export default function SidebarCalendar({
                   {dayButton(
                     day,
                     <>
-                      <span className="sidebar-week-letter" aria-hidden>
-                        {weekday(new Date(`${day}T12:00:00`).getDay())}
-                      </span>
+                      <span className="sidebar-week-letter" data-letter={weekday(new Date(`${day}T12:00:00`).getDay())} aria-hidden />
                       <span>{Number(day.slice(8))}</span>
                     </>,
                   )}

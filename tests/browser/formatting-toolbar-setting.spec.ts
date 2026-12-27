@@ -85,7 +85,7 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     // "Turn into": the second paragraph becomes a heading.
     await selectWord(page, second, "Umwandeln");
     await expect(menu).toBeVisible();
-    await menu.getByRole("button", { name: "Umwandeln in: Text" }).click();
+    await menu.getByRole("menuitem", { name: "Umwandeln in: Text" }).click();
     await page.getByRole("menuitem", { name: "Überschrift 2" }).click();
     await expect(editor.locator("h2")).toHaveText("Zweiter Absatz zum Umwandeln.");
 
@@ -95,7 +95,7 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     await page.keyboard.press("Shift+ArrowLeft");
     await page.keyboard.press("Shift+ArrowLeft");
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("button", { name: "Umwandeln in: Überschrift 2" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Umwandeln in: Überschrift 2" })).toBeVisible();
 
     // Shown again: the toolbar is back; what only the menu had is in it.
     await command({ action: "profile.formattingToolbar", formattingToolbar: "show" });

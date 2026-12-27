@@ -213,6 +213,8 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   useEffect(() => {
     if (!host) return;
     library.current?.setLanguage(LIBRARY[view.language] ?? "en-US");
+    // The library's own field has no name.
+    host.querySelector(".ic-worksheet-editor-wrapper textarea")?.setAttribute("aria-label", t("Inhalt der Zelle", "Cell content"));
     view.redraw = () => {
       const root = host.querySelector(".ic-workbook-container");
       if (!root || view.still) return;

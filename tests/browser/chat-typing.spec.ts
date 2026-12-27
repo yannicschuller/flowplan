@@ -53,10 +53,10 @@ test("typing indicator: shown while one writes, gone after sending", async ({ br
     await expect(bNav).toBeVisible({ timeout: 60_000 });
     await bNav.getByRole("link", { name: /^Allgemein/ }).click();
     const bTyping = b.page.locator("[data-chat-typing]").first();
-    await expect(b.page.getByRole("combobox", { name: "Nachricht an #Allgemein" })).toBeVisible();
+    await expect(b.page.getByRole("textbox", { name: "Nachricht an #Allgemein" })).toBeVisible();
 
     // Olga types: Ben sees it.
-    const oField = o.page.getByRole("combobox", { name: "Nachricht an #Allgemein" });
+    const oField = o.page.getByRole("textbox", { name: "Nachricht an #Allgemein" });
     await oField.pressSequentially("Gleich kommt");
     await expect(bTyping).toHaveText("Olga Ost schreibt …", { timeout: 30_000 });
     // She sends: the line goes, the message is there.

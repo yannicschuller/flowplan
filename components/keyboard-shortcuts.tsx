@@ -553,7 +553,7 @@ export function KeyboardShortcuts({
       )}
       <div className="shortcut-groups">
         {(actions.length > 0 || !searching) && (
-        <section className="shortcut-group shortcut-group-editable" aria-label={t("Überall", "Everywhere")}>
+        <section className="shortcut-group shortcut-group-editable">
           <h3>{t("Überall", "Everywhere")}</h3>
           {editable && !searching && (
             <p className="muted small shortcut-intro">

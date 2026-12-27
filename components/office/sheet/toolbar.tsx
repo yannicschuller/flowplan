@@ -512,8 +512,7 @@ const example = (which: "short" | "long" | "time" | "both", language: string) =>
 };
 function Digits({ text, way }: { text: string; way: "less" | "more" }) {
   return (
-    <span className="sheet-digits" aria-hidden>
-      {text}
+    <span className="sheet-digits" data-text={text} aria-hidden>
       <svg viewBox="0 0 12 6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
         <path d={way === "less" ? "M11 3H1M3 1 1 3l2 2" : "M1 3h10M9 1l2 2-2 2"} />
       </svg>

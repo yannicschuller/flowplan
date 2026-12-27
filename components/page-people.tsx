@@ -202,7 +202,7 @@ export function PagePeople({
               <CopyButton
                 className="button compact"
                 title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
-                aria-label={t(`Einladungslink für ${p.email} kopieren`, `Copy the invitation link for ${p.email}`)}
+                aria-label={t(`Einladungslink für ${p.email} kopieren`, `Copy invitation link for ${p.email}`)}
                 icon={<LinkSimple size={14} aria-hidden />}
                 value={() => `${location.origin}/?invite=${p.inviteToken}`}
               >

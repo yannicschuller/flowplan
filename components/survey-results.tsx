@@ -106,7 +106,9 @@ export function SurveyResults({ survey, fields, rows }: { survey: Survey; fields
             <table className="result-matrix">
               <thead>
                 <tr>
-                  <th scope="col" />
+                  <th scope="col">
+                    <span className="sr-only">{t("Zeile", "Row")}</span>
+                  </th>
                   {r.columns.map((c) => (
                     <th scope="col" key={c}>
                       {c}

@@ -95,7 +95,7 @@ export function RelatedPages({
   if (fold || pageFold)
     return (
       <section className={`related-pages foldable${collapsed ? " collapsed" : ""}`} aria-label={heading}>
-        <h3>
+        <h2>
           <button
             type="button"
             className="related-pages-toggle"
@@ -113,7 +113,7 @@ export function RelatedPages({
               <Sparkle size={12} aria-hidden /> {t("nach Bedeutung", "by meaning")}
             </small>
           )}
-        </h3>
+        </h2>
         <ul id={bodyId} hidden={collapsed}>
           {data.items.map((item) => (
             <li key={`${item.pageId}/${item.rowId || ""}`}>

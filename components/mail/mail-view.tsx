@@ -34,6 +34,7 @@ import { listKey, type MailRuntime, type SendJob } from "./runtime";
 import type { Organiser } from "./organise";
 import { labelsOf } from "@/lib/mail-app/organise";
 import { MailCtx, mailErrorText, useMail, useMailContext, type MailContext } from "./use-mail";
+import { ScreenHeading } from "../screen-heading";
 import { MailLoadFailed, MailSetup, MailUnlock } from "./vault-screens";
 import { PasskeyOffer } from "./passkey-offer";
 import { TeamBadge, TeamViews, teamItemOf, useConversationKeys } from "./team-views";
@@ -96,6 +97,7 @@ function MailScreen({ place }: { place: MailPlace }) {
     );
   return (
     <div className="mail-screen" data-phase={snapshot.phase}>
+      {snapshot.phase !== "unlocked" && <ScreenHeading title={t("Mail", "Mail")} />}
       {content}
     </div>
   );
@@ -583,6 +585,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   if (!accounts.length)
     return (
       <>
+        <ScreenHeading title={t("Mail", "Mail")} />
         <EmptyState
           icon={<EnvelopeSimple />}
           title={t("Noch kein Mailkonto", "No mail account yet")}
@@ -625,6 +628,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   return (
     <div className="mail-workspace" data-reader={place.uid ? "" : undefined}>
+      {phoneReader && <ScreenHeading title={title} />}
       {!phoneReader && (
         <section className="mail-list-pane" aria-label={title}>
           <div className="mail-list-head">

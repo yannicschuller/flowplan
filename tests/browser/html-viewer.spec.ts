@@ -86,7 +86,7 @@ test("an HTML file opens in a sandboxed preview: content shown, script not run",
     await page.goto(`/#page=${p.id}`);
   }
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  const card = editor.getByRole("button", { name: "Vorschau von „bericht.html“ öffnen" });
+  const card = editor.getByRole("button", { name: /^bericht\.html .*Vorschau öffnen/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText("HTML · Vorschau öffnen");
   // The app's own title, once it names the open page (not the document's

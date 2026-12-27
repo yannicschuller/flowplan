@@ -50,7 +50,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     const oNav = o.page.locator("[data-chat-nav]");
     await expect(oNav).toBeVisible({ timeout: 60_000 });
     await oNav.getByRole("link", { name: /^Allgemein/ }).click();
-    const oField = o.page.getByRole("combobox", { name: "Nachricht an #Allgemein" });
+    const oField = o.page.getByRole("textbox", { name: "Nachricht an #Allgemein" });
     await oField.fill("Hallo @Ben");
     await o.page.getByRole("option", { name: /@Ben Bauer/ }).click();
     await oField.pressSequentially("schau mal **hier**");
@@ -112,7 +112,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await dialog.getByRole("option", { name: /Ben Bauer/ }).click();
     await expect(dialog.getByRole("button", { name: "Ben Bauer entfernen" })).toBeVisible();
     await dialog.getByRole("button", { name: "Unterhaltung starten" }).click();
-    const dmField = o.page.getByRole("combobox", { name: "Nachricht an Ben Bauer" });
+    const dmField = o.page.getByRole("textbox", { name: "Nachricht an Ben Bauer" });
     await dmField.fill("Nur für dich");
     await dmField.press("Enter");
     await expect(o.page.locator("[data-chat-message]").filter({ hasText: "Nur für dich" })).toBeVisible();
@@ -126,7 +126,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     // A file from Ben's device goes into the conversation; Olga sees it live.
     await b.page.locator(".chat-composer input[type=file]").first().setInputFiles({ name: "notiz.txt", mimeType: "text/plain", buffer: Buffer.from("Hallo Olga") });
     await expect(b.page.locator(".chat-composer-files")).toContainText("notiz.txt", { timeout: 30_000 });
-    const bDm = b.page.getByRole("combobox", { name: "Nachricht an Olga Ost" });
+    const bDm = b.page.getByRole("textbox", { name: "Nachricht an Olga Ost" });
     await bDm.fill("Die Notiz");
     await bDm.press("Enter");
     const withFile = o.page.locator("[data-chat-message]").filter({ hasText: "Die Notiz" });

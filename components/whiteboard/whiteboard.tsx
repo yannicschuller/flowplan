@@ -4608,7 +4608,7 @@ export default function Whiteboard({
         <Minus size={16} />
       </button>
       <button
-        aria-label={t("Zoom zurücksetzen", "Reset zoom")}
+        aria-label={`${Math.round(view.zoom * 100)} %, ${t("Zoom zurücksetzen", "Reset zoom")}`}
         className="wb-zoom-value"
         onClick={resetZoom}
       >
@@ -4703,7 +4703,7 @@ export default function Whiteboard({
                 key={a.key}
                 className={a.active ? "active" : undefined}
                 aria-pressed={a.pressed}
-                aria-label={a.label}
+                aria-label={tiles ? a.label : undefined}
                 title={a.title}
                 onClick={() => pickPanelItem(a)}
               >
@@ -4820,6 +4820,7 @@ export default function Whiteboard({
       ref={container}
       className={`whiteboard${shownDark ? ` ${DARK_CANVAS_CLASS}` : ""}${fullscreen ? " wb-fullscreen" : ""}${layout.dock ? " wb-layout-dock" : ""}${layout.menu ? " wb-layout-menu" : ""}${showCables ? "" : " wb-cables-hidden"}`}
       tabIndex={0}
+      role="group"
       aria-label={t("Whiteboard", "Whiteboard")}
       {...mind.boardProps}
       // Each press and each command key begins an undo step of its own:

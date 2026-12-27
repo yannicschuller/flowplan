@@ -148,7 +148,7 @@ export function qrCode(content: string): Element | null {
   try {
     const modules = qrModules(content);
     const size = modules.length + 8;
-    return h("div", "qr", svg("svg", { viewBox: `0 0 ${size} ${size}`, role: "img" }, svg("path", { d: qrPath(modules), transform: "translate(4 4)", "shape-rendering": "crispEdges" })));
+    return h("div", "qr", svg("svg", { viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": "QR code" }, svg("path", { d: qrPath(modules), transform: "translate(4 4)", "shape-rendering": "crispEdges" })));
   } catch {
     return null;
   }

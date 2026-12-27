@@ -83,8 +83,11 @@ test("a dropdown menu is the sheet on a phone: same handle and heading, a tap be
   await command({ action: "row.create", pageId: id, cells: { title: "Angebot schreiben" } });
   await page.goto(`/#page=${id}`);
   await page.locator(".phone-card-more").first().click();
-  const menu = page.getByRole("menu").last();
-  await expect(menu).toHaveClass(/menu-sheet/);
+  // The sheet is a dialog, the menu in it holds only the entries.
+  const menu = page.locator(".menu-sheet").last();
+  await expect(menu).toHaveRole("dialog");
+  await expect(menu.getByRole("menu").getByRole("menuitem").first()).toBeVisible();
+  await expect(menu.getByRole("menu").getByRole("heading")).toHaveCount(0);
   await settled(page, ".menu-sheet");
   await expect(menu.locator(":scope > .sheet-handle + .modal-heading h2")).toHaveText("Aktionen für „Angebot schreiben“");
   const box = (await menu.boundingBox())!;

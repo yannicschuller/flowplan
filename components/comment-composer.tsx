@@ -254,7 +254,8 @@ export function CommentComposer({
         class: "comment-input",
         role: "textbox",
         "aria-autocomplete": "list",
-        "aria-expanded": mention ? "true" : "false",
+        // (aria-expanded belongs to a combobox, which a text of several
+        // lines is not; the list is announced through these.)
         ...(mention ? { "aria-controls": listId } : {}),
         ...(mention && choices[choice]
           ? { "aria-activedescendant": `${listId}-${choices[choice].id}` }

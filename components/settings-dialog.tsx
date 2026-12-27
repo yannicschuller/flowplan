@@ -194,9 +194,9 @@ export function SettingsGroup({
   const inner = (
     <>
       {title && (
-        <h4 className="sd-group-title" id={titleId}>
+        <h3 className="sd-group-title" id={titleId}>
           {title}
-        </h4>
+        </h3>
       )}
       {children}
     </>

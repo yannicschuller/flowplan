@@ -69,7 +69,7 @@ test("a Numbers file in a document: the card, the viewer with its sheets, Conver
   // Dropped in: a spreadsheet card.
   await drop(page, [{ name: "Haushalt 2026.numbers", type: "application/vnd.apple.numbers", data: NUMBERS_BOOK }]);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  const card = editor.getByRole("button", { name: "Vorschau von „Haushalt 2026.numbers“ öffnen" });
+  const card = editor.getByRole("button", { name: /^Haushalt 2026\.numbers .*Vorschau öffnen/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText("Tabelle · Vorschau öffnen");
 

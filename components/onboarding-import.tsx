@@ -189,7 +189,7 @@ export function TermsTable({ source }: { source: Exclude<OnboardingSource, "fres
   const label = { same: t("gleich", "the same"), similar: t("ähnlich", "similar"), none: t("keine Entsprechung", "no counterpart") };
   return (
     <>
-      <div className="onboarding-terms-wrap">
+      <div className="onboarding-terms-wrap" tabIndex={0} role="group" aria-label={t(`Begriffe aus ${tool.name} und in Flowplan`, `Terms in ${tool.name} and in Flowplan`)}>
         <table className="onboarding-terms">
           <caption className="sr-only">{t(`Begriffe aus ${tool.name} und in Flowplan`, `Terms in ${tool.name} and in Flowplan`)}</caption>
           <thead>

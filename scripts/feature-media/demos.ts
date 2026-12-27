@@ -711,7 +711,7 @@ export const DEMOS: Demo[] = [
       await ctx.settle();
     },
     play: async (page, ctx) => {
-      const field = page.getByRole("combobox", { name: rx(ctx.tx("Nachricht an #", "Message #")) });
+      const field = page.getByRole("textbox", { name: rx(ctx.tx("Nachricht an #", "Message #")) });
       await clickOn(page, field, { pause: 250 });
       // A mention: @Le, the suggestion, Enter.
       await typeText(page, "@Le", 60);

@@ -26,18 +26,18 @@ export function SheetCard({ node, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={`sheet-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-sheet-file="true" data-title={title} contentEditable={false}>
       {kind === "xls" ? (
-        <a className="model-card sheet-card" href={src} download={name} aria-label={t(`„${name}“ herunterladen`, `Download “${name}”`)}>
+        <a className="model-card sheet-card" href={src} download={name}>
           {icon}
           <span className="model-card-text">
-            <span className="model-card-name">{name}</span>
+            <span className="model-card-name">{name}</span>{" "}
             <small>Excel 97–2003 · {t("nur Download", "download only")}</small>
           </span>
         </a>
       ) : (
-        <button type="button" className="model-card sheet-card" onClick={() => openSheet(src, name)} aria-label={t(`Vorschau von „${name}“ öffnen`, `Open preview of “${name}”`)}>
+        <button type="button" className="model-card sheet-card" onClick={() => openSheet(src, name)}>
           {icon}
           <span className="model-card-text">
-            <span className="model-card-name">{name}</span>
+            <span className="model-card-name">{name}</span>{" "}
             <small>
               {t("Tabelle", "Spreadsheet")} · {t("Vorschau öffnen", "Open preview")}
             </small>

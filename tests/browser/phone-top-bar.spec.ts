@@ -96,7 +96,7 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
   await expect(panel).toContainText("Passt das Datum?");
   await panel.getByRole("button", { name: "Kommentare schließen", exact: true }).click();
   // With a comment the bar shows the button and its count.
-  const comments = bar.getByRole("button", { name: "Kommentare (1)", exact: true });
+  const comments = bar.getByRole("button", { name: "Kommentare, 1", exact: true });
   await expect(comments).toBeVisible();
   await expect(comments).toContainText("1");
   await (await openPageMenu(page)).getByRole("menuitemcheckbox", { name: "Favorit", exact: true }).waitFor();

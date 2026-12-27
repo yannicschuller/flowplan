@@ -241,7 +241,9 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
                 </colgroup>
                 <thead>
                   <tr className="sheet-letters">
-                    <th className="sheet-corner" aria-label={t("Zeile", "Row")} />
+                    <th className="sheet-corner">
+                      <span className="sr-only">{t("Zeile", "Row")}</span>
+                    </th>
                     {colWidths.map((_, c) => {
                       const sorted = sort?.column === c ? (sort.descending ? "descending" : "ascending") : undefined;
                       return (

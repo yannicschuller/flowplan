@@ -1238,7 +1238,7 @@ export default function DatabaseChart({
     setEntryPage(0);
   };
   return (
-    <section className={`database-chart${valuesFolded ? " in-tile" : ""}`} aria-label={t("Datenbankdiagramm", "Database chart")}>
+    <section className={`database-chart${valuesFolded ? " in-tile" : ""}`} aria-label={`${t("Datenbankdiagramm", "Database chart")}: ${view.name}, ${title}`}>
       <div className="chart-heading">
         <div>
           {/* In a tile with several values the legend names them. */}
@@ -1290,7 +1290,7 @@ export default function DatabaseChart({
             className={`chart-scroll ${config.showGrid === false ? "no-grid" : ""}`}
             tabIndex={0}
             role="region"
-            aria-label={t("Diagramm, bei Bedarf horizontal scrollen", "Chart, scroll horizontally if needed")}
+            aria-label={`${view.name}, ${title}: ${t("Diagramm, bei Bedarf horizontal scrollen", "Chart, scroll horizontally if needed")}`}
           >
             {flowData ? (
               <FlowGraphic data={flowData} config={config} />

@@ -60,6 +60,10 @@
   flex: 1;
   min-width: 0;
 }
+/* On --raised, which is lighter than the page in the dark. */
+.call-ring-text small {
+  color: var(--secondary);
+}
 /* On phones above the tab bar instead of over it, across the width. */
 @media (max-width: 767.98px) {
   .call-ring {

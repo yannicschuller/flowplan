@@ -125,6 +125,11 @@
     box-shadow: var(--shadow);
     animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
   }
+  /* The entries (role menu, components/menu-sheet.tsx) lie in the sheet as
+     if they were its own children. */
+  .menu-sheet > .menu-sheet-items {
+    display: contents;
+  }
   .menu-sheet > .modal-heading {
     margin-bottom: var(--space-2);
   }

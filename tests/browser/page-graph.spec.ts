@@ -34,7 +34,7 @@ test("the graph shows linked pages; unlinked mentions become links", async ({ pa
   await expect(page.locator(".backlinks")).toContainText(`Quelle ${stamp}`);
 
   await page.goto("/#graph");
-  const canvas = page.getByRole("img", { name: /Graph mit/ });
+  const canvas = page.getByRole("group", { name: /Graph mit/ });
   await expect(canvas).toBeVisible();
   const node = canvas.getByRole("link", { name: `Zielseite ${stamp}` });
   await expect(node).toBeAttached();
@@ -84,7 +84,7 @@ test("records have unlinked mentions, a dot in the graph and link texts that fol
 
   await page.goto("about:blank");
   await page.goto("/#graph");
-  const node = page.getByRole("img", { name: /Graph mit/ }).getByRole("link", { name: `${title} · Kunden ${stamp}` });
+  const node = page.getByRole("group", { name: /Graph mit/ }).getByRole("link", { name: `${title} · Kunden ${stamp}` });
   await expect(node).toBeAttached();
   await node.focus();
   await page.keyboard.press("Enter");
@@ -105,7 +105,7 @@ test("wheel over the graph zooms it without scrolling the page", async ({ page }
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto("/#graph");
-  const canvas = page.getByRole("img", { name: /Graph mit/ });
+  const canvas = page.getByRole("group", { name: /Graph mit/ });
   await expect(canvas).toBeVisible();
   // The window and every scrolling ancestor of the canvas stay put.
   const scrolls = () =>

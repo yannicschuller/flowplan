@@ -123,8 +123,8 @@ test("SectionHeader: a plain label, or a toggle with aria-expanded; actions at t
 test("EmptyState: icon hidden, title as heading, text, action", () => {
   const empty = html(h(EmptyState, { icon, title: "No tags yet", text: "Add one.", action: h(Button, null, "Add"), role: "status" }));
   assert.match(empty, /^<div class="ui-empty-state" role="status"><span class="ui-empty-state-icon" aria-hidden="true">/);
-  assert.match(empty, /<h3 class="ui-empty-state-title">No tags yet<\/h3><p class="ui-empty-state-text">Add one.<\/p><div class="ui-empty-state-action">/);
-  assert.match(html(h(EmptyState, { title: "Empty", size: "sm" })), /^<div class="ui-empty-state ui-empty-state-sm"><h3/);
+  assert.match(empty, /<h2 class="ui-empty-state-title">No tags yet<\/h2><p class="ui-empty-state-text">Add one.<\/p><div class="ui-empty-state-action">/);
+  assert.match(html(h(EmptyState, { title: "Empty", size: "sm" })), /^<div class="ui-empty-state ui-empty-state-sm"><h2/);
 });
 
 test("DialogHeader draws the Modal's heading markup; SheetHeader adds the grab handle", () => {

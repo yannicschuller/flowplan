@@ -724,12 +724,12 @@ export default function DatabaseCalendar({
           >
             <CaretRight />
           </button>
-          <h3>
+          <h2>
             {Temporal.PlainDate.from(anchor).toLocaleString(LOCALE_TAG, {
               month: "long",
               year: "numeric",
             })}
-          </h3>
+          </h2>
         </div>
         <button
           className={`icon-button calendar-options-toggle${optionsOpen ? " active" : ""}`}
@@ -1057,7 +1057,8 @@ export default function DatabaseCalendar({
                                 day.start + i * 3600000,
                               ),
                               label = at.toZonedDateTimeISO(zone),
-                              text = calendarClock(at, zone, start?.timeFormat);
+                              // "8 AM", not "8:00 AM": events start 40px in.
+                              text = calendarClock(at, zone, start?.timeFormat).replace(/:00(?= [AP]M$)/, "");
                             return (
                               <button
                                 key={i}
@@ -1080,9 +1081,8 @@ export default function DatabaseCalendar({
                                   })
                                 }
                               >
-                                {/* "8 AM", not "8:00 AM": events start 40px in. */}
                                 <span>
-                                  {text.replace(/:00(?= [AP]M$)/, "")}
+                                  {text}
                                   {day.minutes !== 1440 && (
                                     <small>{label.offset}</small>
                                   )}
@@ -1158,7 +1158,6 @@ export default function DatabaseCalendar({
                               >
                                 <button
                                   className="calendar-time-body"
-                                  aria-label={label}
                                   aria-disabled={busy}
                                   title={label}
                                   style={{
@@ -1213,7 +1212,7 @@ export default function DatabaseCalendar({
                                       );
                                   }}
                                 >
-                                  <strong>{name}</strong>
+                                  <strong>{name}</strong>{" "}
                                   <span>
                                     {calendarClock(segment.range.start, zone, start?.timeFormat)}
                                     –

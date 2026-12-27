@@ -5080,8 +5080,8 @@ function DatabaseViewBody({
             {chip && isTagField(groupField!) && <TagSymbol icon={tagByName(tagOptions.tags, group.label).icon} />}
             {group.label}
           </span>
-          <span className="muted">{group.rows.length}</span>
         </button>
+        <span className="muted group-count">{group.rows.length}</span>
         <span className="group-summary">{summaries(group.rows)}</span>
         {groupMoveButtons(group)}
         {editable && canGroupEdit && (

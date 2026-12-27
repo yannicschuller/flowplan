@@ -9,8 +9,9 @@
   --hover: #ebe8e0;
   --border: #e4e0d6;
   --text: #1d1c22;
-  /* Captions and hints: at least 4.5:1 on the page and sidebar backgrounds. */
-  --muted: #6f6b78;
+  /* Captions and hints: at least 4.5:1 on the page and sidebar backgrounds,
+     and on a hovered (--hover) or selected (--blue-light) row. */
+  --muted: #696572;
   --secondary: #5e5a66;
   --blue: #3b3fd8;
   --blue-light: #ecebfc;
@@ -226,6 +227,11 @@ textarea,
 :is(select, .fp-select) {
   -webkit-tap-highlight-color: transparent;
 }
+/* A hidden button (a form's submit for Enter) stays hidden whatever its
+   class shows it as. */
+button[hidden] {
+  display: none;
+}
 button {
   cursor: pointer;
   background: none;
@@ -381,6 +387,15 @@ a {
 }
 p {
   margin: 0 0 16px;
+}
+/* A link inside a sentence shows as one without its colour as well. */
+p.muted > a:not([class]),
+.property-type-note a,
+.content-report-facts a,
+.marketplace-choice a,
+.booking-text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 h1,
 h2,
@@ -1412,7 +1427,8 @@ a.icon-button {
 .page-select {
   width: 14px;
   height: 14px;
-  margin: 0 2px 0 0;
+  /* Room of its own beside the arrow that opens the page. */
+  margin: 0 5px;
   flex-shrink: 0;
 }
 .page-selection-bar {
@@ -1496,11 +1512,13 @@ a.icon-button {
 .sidebar-tools {
   display: flex;
   justify-content: space-between;
-  gap: 2px;
+  gap: 1px;
   padding: 6px 0;
 }
 .sidebar-tools > button {
   flex: 1;
+  /* All of them in the narrowest sidebar, none too small to hit. */
+  min-width: 24px;
   height: 34px;
   max-width: 44px;
   padding: 0;
@@ -2009,7 +2027,7 @@ a.icon-button {
   align-items: center;
   gap: 8px;
   font-size: var(--text-xs);
-  color: var(--paint-grey-75);
+  color: var(--muted);
 }
 .home-footnote > .kbd-hint {
   margin-left: auto;
@@ -4628,9 +4646,11 @@ tr:hover .row-open,
 }
 .calendar-time-event > .calendar-edit {
   position: absolute;
-  top: 6px;
+  /* Above the strips that change the start and the end. */
+  z-index: 4;
+  top: 5px;
   right: 0;
-  height: 22px;
+  height: 24px;
 }
 .calendar-time-resize {
   position: absolute;
@@ -4687,7 +4707,7 @@ tr:hover .row-open,
 .calendar-time-event.short > .calendar-edit {
   top: 50%;
   translate: 0 -50%;
-  height: 20px;
+  height: 24px;
   min-height: 0;
 }
 .calendar-time-event.short .calendar-time-resize {
@@ -4719,7 +4739,7 @@ tr:hover .row-open,
   min-width: 0;
   margin-right: auto;
 }
-.calendar-controls h3 {
+.calendar-controls h2 {
   margin: 0 0 0 6px;
   font-size: var(--text-lg);
   white-space: nowrap;
@@ -4754,7 +4774,7 @@ tr:hover .row-open,
   .calendar-nav {
     flex: 1 1 0;
   }
-  .calendar-controls .calendar-nav h3 {
+  .calendar-controls .calendar-nav h2 {
     min-width: 0;
     line-height: 1.2;
     white-space: normal;
@@ -4778,7 +4798,7 @@ tr:hover .row-open,
   .calendar-nav {
     flex: 1 1 0;
   }
-  .calendar-controls .calendar-nav h3 {
+  .calendar-controls .calendar-nav h2 {
     min-width: 0;
     line-height: 1.2;
     white-space: normal;
@@ -5342,8 +5362,12 @@ tr:hover .row-open,
 .timeline-range.milestone.critical::before {
   background: var(--paint-red-60-3);
 }
+/* A little more to hit than the diamond. */
 .timeline-range.milestone .timeline-range-body {
-  position: relative;
+  position: absolute;
+  inset: -4px;
+  width: auto;
+  height: auto;
   padding: 0;
 }
 .timeline-range.milestone.label-right .timeline-range-label {
@@ -5587,9 +5611,10 @@ tr:hover .row-open,
 .empty-state :is(.button, button) svg {
   color: currentColor;
 }
-.empty-state h3 {
+.empty-state :is(h2, h3) {
   color: var(--secondary);
   margin: 0;
+  font-size: var(--text-base);
 }
 .app-error-actions {
   display: flex;
@@ -6451,6 +6476,9 @@ kbd.shortcut-badge {
   gap: 6px;
   margin-bottom: 12px;
 }
+.icon-tabs-list {
+  display: contents;
+}
 .icon-tabs .chip {
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
@@ -6684,6 +6712,9 @@ kbd.shortcut-badge {
 .cell-link {
   color: var(--blue);
   text-decoration: none;
+}
+a.cell-link {
+  min-height: 24px;
 }
 .cell-link:hover {
   text-decoration: underline;
@@ -7995,7 +8026,7 @@ mark[data-color],
 }
 .search-results mark {
   background: color-mix(in srgb, var(--paint-yellow-85) 45%, transparent);
-  color: inherit;
+  color: var(--text);
   border-radius: 2px;
 }
 .search-results > button {
@@ -8225,12 +8256,15 @@ mark[data-color],
 .checkbox-label {
   flex-direction: row;
   align-items: center;
+  min-height: 24px;
   font-size: var(--text-md);
   font-weight: 400;
   gap: 9px;
 }
 .checkbox-label input {
+  flex: none;
   width: 16px;
+  height: 16px;
 }
 /* A checkbox with an explanation: the text stacks, the box sits on the
    first line. */
@@ -9569,7 +9603,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --hover: #29272f;
   --border: #2e2c35;
   --text: #ecebf1;
-  --muted: #8e8a98;
+  --muted: #9995a3;
   --secondary: #b3afbd;
   --blue: #959bff;
   --blue-light: #2a2a55;
@@ -9816,9 +9850,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
        change's view transition captures the page meanwhile
        (lib/view-transition.ts): the screen-wide drawer then took taps
        while out of sight – the sidebar and back buttons at the top left
-       stopped reacting. It stays visible to scripts and focus (the search
-       field in it is focused from elsewhere), only the pointer goes
-       through. */
+       stopped reacting. The keyboard passes it too: it is inert meanwhile
+       (components/workspace-app.tsx). */
     pointer-events: none;
     transition: transform var(--drawer-duration) var(--drawer-ease);
     /* Its own layer for good: WebKit (iOS, the app's web view) otherwise
@@ -10163,7 +10196,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     gap: 3px;
     flex-wrap: wrap;
   }
-  .calendar-controls h3 {
+  .calendar-controls h2 {
     font-size: var(--text-lg);
     min-width: 140px;
   }
@@ -10438,7 +10471,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     gap: 3px;
     flex-wrap: wrap;
   }
-  .calendar-controls h3 {
+  .calendar-controls h2 {
     font-size: var(--text-lg);
     min-width: 140px;
   }
@@ -13329,7 +13362,7 @@ tr.order-drop-after > td {
     margin-left: 25px;
   }
   /* The totals below the name and the buttons, not between them. */
-  .database-gallery-group .group-toggle {
+  .database-gallery-group .group-count {
     margin-right: auto;
   }
   .database-gallery-group .group-summary:not(:empty) {
@@ -13351,7 +13384,7 @@ tr.order-drop-after > td {
     margin-left: 25px;
   }
   /* The totals below the name and the buttons, not between them. */
-  .database-gallery-group .group-toggle {
+  .database-gallery-group .group-count {
     margin-right: auto;
   }
   .database-gallery-group .group-summary:not(:empty) {
@@ -13556,6 +13589,7 @@ tr.order-drop-after > td {
    settings dialogs (.sd-group-title). */
 .cover-group-title,
 .cover-images legend.cover-group-title {
+  line-height: inherit;
   margin: 16px 0 8px;
   padding: 0;
   color: var(--muted);
@@ -13791,6 +13825,9 @@ tr.order-drop-after > td {
   color: var(--muted);
 }
 .linked-database-header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--blue);
 }
 /* The title of a database just made in the page, written in the header. */
@@ -20144,7 +20181,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   --chart-5: #e87ba4;
   --chart-other: #a29fab;
   --chart-grid: #ebe8e0;
-  --chart-text: #6f6b78;
+  --chart-text: #696572;
   --chart-wash: 0.12;
 }
 [data-theme="dark"] {
@@ -22576,6 +22613,7 @@ th[data-field-drop] {
 }
 .journal-completed a {
   color: var(--text);
+  padding-block: 2.5px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -22995,6 +23033,9 @@ th[data-field-drop] {
   display: inline-block;
   font-size: var(--badge-text);
   line-height: 1;
+}
+.my-tasks-group button.task-due {
+  height: 24px;
 }
 button.task-due,
 label.task-due {
@@ -24035,7 +24076,10 @@ button.task-assignee {
     grid-row: 1;
     grid-column: 1;
     align-self: start;
-    margin-right: 7px;
+    /* Large enough for a finger, the text where it was. */
+    width: 24px;
+    height: 24px;
+    margin: -1px 3px -4px -4px;
   }
   .my-tasks-group li:not(.my-record) > .my-task-text {
     grid-row: 1;
@@ -27658,7 +27702,7 @@ h3 .block-reactions {
   margin: 0 auto;
   padding: 72px 20px 48px;
 }
-.page-missing h3 {
+.page-missing h2 {
   font-size: var(--text-lg);
   line-height: 1.35;
   text-wrap: balance;
@@ -37033,7 +37077,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 /* Below a record: a chevron and "Verwandte Seiten · 3" that
    folds the list, the same look as "Eigenschaften" above it
    (app/page-properties.css .record-properties-toggle). */
-.related-pages.foldable h3 {
+.related-pages.foldable :is(h2, h3) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -37041,7 +37085,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   font-size: inherit;
   font-weight: inherit;
 }
-.related-pages.foldable.collapsed h3 {
+.related-pages.foldable.collapsed :is(h2, h3) {
   margin-bottom: 0;
 }
 .related-pages-toggle {
@@ -37079,7 +37123,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .related-pages-label {
   font-weight: 500;
 }
-.related-pages.foldable h3 small {
+.related-pages.foldable :is(h2, h3) small {
   font-size: var(--text-sm);
 }
 @media (max-width: 600px), (pointer: coarse) {
@@ -37441,6 +37485,10 @@ td.ai-filled {
   max-height: min(52vh, 480px);
   overflow: auto;
   scroll-padding: 8px 0;
+}
+/* The listbox inside it: only the options. */
+.palette-options-list {
+  display: contents;
 }
 .palette-list .search-results,
 .palette-list .command-actions {
@@ -40012,6 +40060,11 @@ tr:hover .row-open-mark,
     line-height: 1;
     font-variant-numeric: tabular-nums;
     box-sizing: border-box;
+  }
+  /* The number is a mark beside the words, which the button's name tells in
+     full ("Posteingang, 3 ungelesen"). */
+  .mobile-tab-badge::before {
+    content: attr(data-count);
   }
   /* "New page" as a round "+", like the add buttons of other note apps (#297). */
   .mobile-tab-new-icon {
@@ -42750,7 +42803,7 @@ html.split-resizing.split-resizing-stacked * {
   gap: 6px;
   max-width: 320px;
 }
-.setting-group a.button {
+.setting-group a.button:not(.primary) {
   color: var(--text);
   text-decoration: none;
 }

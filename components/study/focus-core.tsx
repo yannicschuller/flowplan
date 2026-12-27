@@ -816,7 +816,7 @@ export function FocusSession({
       )}
       {phase === "loading" && <p className="study-focus-loading muted">{t("Karten werden geladen …", "Loading cards …")}</p>}
       {phase === "card" && shown && deck && (
-        <main className="study-focus-main">
+        <section className="study-focus-main">
           <div
             className={`study-card${shown.revealed ? " revealed" : ""}${swipe ? ` swipe-${swipe} rating-${swipe}` : ""}${scratch ? " with-scratchpad" : ""}`}
             ref={cardRef}
@@ -851,7 +851,7 @@ export function FocusSession({
                   <OcclusionImage occlusion={shown.card.occlusion} reveal={shown.revealed} zoom={zoomGate} />
                 </div>
               ) : shown.card.kind === "cloze" && shown.revealed ? (
-                <div className="study-side study-front study-back" ref={backRef} tabIndex={-1} aria-label={t("Antwort", "Answer")}>
+                <div className="study-side study-front study-back" ref={backRef} tabIndex={-1} role="group" aria-label={t("Antwort", "Answer")}>
                   {sideTools("back", shown.card.back, backRef)}
                   <Side side={shown.card.back} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                 </div>
@@ -912,7 +912,7 @@ export function FocusSession({
               {shown.revealed && (
                 <div className="study-answer-in">
                   {shown.card.typed && shown.result && <TypedVerdict result={shown.result} typed={shown.typed} />}
-                  <div className="study-side study-back" ref={shown.card.kind === "cloze" ? undefined : backRef} tabIndex={-1} aria-label={t("Antwort", "Answer")}>
+                  <div className="study-side study-back" ref={shown.card.kind === "cloze" ? undefined : backRef} tabIndex={-1} role="group" aria-label={t("Antwort", "Answer")}>
                     {/* A typed or choice card whose back is just the expected
                         answer: shown once (the comparison, the marked option). */}
                     {shown.card.kind !== "cloze" && !shown.card.occlusion && !repeats && (
@@ -981,14 +981,14 @@ export function FocusSession({
                         key={r}
                         className={`button study-rate rating-${r}${shown.suggested === r ? " suggested" : ""}`}
                         onClick={() => void rate(r)}
-                        aria-label={
-                          (interval ? (practice ? `${labels[r]}, ${interval.long}` : t(`${labels[r]}, nächste Wiederholung ${interval.long}`, `${labels[r]}, next review ${interval.long}`)) : labels[r]) +
-                          (shown.suggested === r ? t(" (Vorschlag)", " (suggested)") : "")
-                        }
                         aria-keyshortcuts={String(r)}
                       >
                         <span className="study-rate-label">
-                          <kbd>{r}</kbd> {labels[r]}
+                          <kbd aria-hidden>{r}</kbd> {labels[r]}
+                          <span className="sr-only">
+                            {interval && (practice ? `, ${interval.long}` : t(`, nächste Wiederholung ${interval.long}`, `, next review ${interval.long}`))}
+                            {shown.suggested === r && t(" (Vorschlag)", " (suggested)")}
+                          </span>
                         </span>
                         {interval && (
                           <span className="study-rate-interval" aria-hidden>
@@ -1002,10 +1002,10 @@ export function FocusSession({
               </>
             )}
           </div>
-        </main>
+        </section>
       )}
       {phase === "wait" && deck?.nextDue && (
-        <main className="study-focus-main study-summary study-wait" aria-labelledby="study-wait-title">
+        <section className="study-focus-main study-summary study-wait" aria-labelledby="study-wait-title">
           <Hourglass size={34} aria-hidden />
           <h2 id="study-wait-title">
             {(() => {
@@ -1029,10 +1029,10 @@ export function FocusSession({
               {t("Früher zeigen", "Show sooner")}
             </button>
           </div>
-        </main>
+        </section>
       )}
       {phase === "done" && (
-        <main className="study-focus-main study-summary" aria-labelledby="study-summary-title">
+        <section className="study-focus-main study-summary" aria-labelledby="study-summary-title">
           <h2 id="study-summary-title">{backend.custom ? t("Sitzung beendet", "Session finished") : deck?.nextDue ? t("Für jetzt geschafft", "Done for now") : t("Geschafft für heute", "Done for today")}</h2>
           {reviewed > 0 && (
             <>
@@ -1123,7 +1123,7 @@ export function FocusSession({
               </button>
             )}
           </div>
-        </main>
+        </section>
       )}
     </div>
   );

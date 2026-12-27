@@ -28,20 +28,20 @@ export function OfficeCard({ node, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={`office-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-office-file="true" data-title={title} contentEditable={false}>
       {kind === "ppt" || kind === "doc" ? (
-        <a className="model-card office-card" href={src} download={name} aria-label={t(`„${name}“ herunterladen`, `Download “${name}”`)}>
+        <a className="model-card office-card" href={src} download={name}>
           {icon}
           <span className="model-card-text">
-            <span className="model-card-name">{name}</span>
+            <span className="model-card-name">{name}</span>{" "}
             <small>
               {kind === "ppt" ? "PowerPoint 97–2003" : "Word 97–2003"} · {t("nur Download", "download only")}
             </small>
           </span>
         </a>
       ) : (
-        <button type="button" className="model-card office-card" onClick={() => openOffice(src, name)} aria-label={t(`Vorschau von „${name}“ öffnen`, `Open preview of “${name}”`)}>
+        <button type="button" className="model-card office-card" onClick={() => openOffice(src, name)}>
           {icon}
           <span className="model-card-text">
-            <span className="model-card-name">{name}</span>
+            <span className="model-card-name">{name}</span>{" "}
             <small>
               {slides ? t("Präsentation", "Presentation") : t("Textdokument", "Text document")} · {t("Vorschau öffnen", "Open preview")}
             </small>

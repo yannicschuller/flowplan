@@ -271,7 +271,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
           />
         </div>
       )}
-      <div className="pdf-viewer-pages-area" ref={scroller} onScroll={onScroll}>
+      <div className="pdf-viewer-pages-area" ref={scroller} onScroll={onScroll} tabIndex={0} role="group" aria-label={t("Seiten", "Pages")}>
         {error ? (
           <p className="pdf-viewer-message" role="alert">
             {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}

@@ -154,7 +154,7 @@ test("OKLCH round trip and the WCAG contrast formula", () => {
 });
 
 test("the text colours keep their contrast on every background preset", () => {
-  const text = { light: { text: "#1d1c22", muted: "#6f6b78", secondary: "#5e5a66" }, dark: { text: "#ecebf1", muted: "#8e8a98", secondary: "#b3afbd" } };
+  const text = { light: { text: "#1d1c22", muted: "#696572", secondary: "#5e5a66" }, dark: { text: "#ecebf1", muted: "#9995a3", secondary: "#b3afbd" } };
   for (const preset of theme.BACKGROUND_PRESETS)
     for (const mode of ["light", "dark"] as const)
       for (const [name, colour] of Object.entries(text[mode]))

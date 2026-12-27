@@ -189,8 +189,8 @@ export default function DatabaseStudy({
   const filters = filterCount(effectiveFilterGroup(view));
   return (
     <div className="study-overview">
-      <section className="study-today" aria-labelledby={`study-today-${view.id}`}>
-        <h3 id={`study-today-${view.id}`}>{t("Heute", "Today")}</h3>
+      <section className="study-today">
+        <h3>{t("Heute", "Today")}</h3>
         {error && <p className="study-error" role="alert">{error}</p>}
         <StudyPendingNote count={pending} />
         {overview?.blocked === "hidden" && (

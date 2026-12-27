@@ -254,7 +254,8 @@ export function PageGraph({
         <svg
           ref={svg}
           className="graph-canvas"
-          role="img"
+          // A group, not an image: its pages are links.
+          role="group"
           aria-label={t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
           onPointerDown={(e) => {
             if ((e.target as Element).closest("[data-node]")) return;

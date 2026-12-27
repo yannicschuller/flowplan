@@ -997,9 +997,9 @@
 /* Microphone and camera with the arrow to their settings beside them. */
 .call-split {
   display: flex;
-  flex: 0 1 68px;
+  flex: 0 1 70px;
   align-items: center;
-  min-width: 58px;
+  min-width: 60px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--surface);
@@ -1018,7 +1018,7 @@
   flex: none;
   place-items: center;
   align-self: stretch;
-  width: 22px;
+  width: 24px;
   padding: 0;
   border: 0;
   border-radius: 0 var(--radius-full) var(--radius-full) 0;

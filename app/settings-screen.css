@@ -373,7 +373,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--chart-3) 16%, transparent);
-  color: color-mix(in srgb, var(--chart-3) 75%, var(--text));
+  color: var(--ok);
   font-size: var(--text-xs);
   font-weight: 600;
 }
@@ -392,7 +392,7 @@
 }
 .sv-state.on {
   background: color-mix(in srgb, var(--chart-3) 16%, transparent);
-  color: color-mix(in srgb, var(--chart-3) 70%, var(--text));
+  color: var(--ok);
 }
 .sv-state.off {
   background: var(--hover);
@@ -1188,12 +1188,12 @@
   gap: 2px 16px;
   font-size: var(--text-md);
 }
-.sv-glance-panel h3 {
+.sv-glance-panel h2 {
   margin: 0 0 2px;
   font-size: var(--text-base);
   font-weight: 600;
 }
-.sv-glance-panel h3 a {
+.sv-glance-panel h2 a {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1205,7 +1205,7 @@
   color: var(--text);
   text-decoration: none;
 }
-.sv-glance-panel h3 a:hover {
+.sv-glance-panel h2 a:hover {
   background: var(--hover);
 }
 .sv-glance-title {
@@ -1509,7 +1509,7 @@
     gap: 6px;
     min-height: 44px;
   }
-  .sv-glance-panel h3 a {
+  .sv-glance-panel h2 a {
     min-height: 44px;
   }
   .sv-glance-state {

@@ -26,7 +26,7 @@ Dekoration, die beim Arbeiten stört.
 | `--border` | `#e4e0d6` | `#2e2c35` | Linien, Rahmen |
 | `--text` | `#1d1c22` | `#ecebf1` | Fließtext, Titel |
 | `--secondary` | `#5e5a66` | `#b3afbd` | Beschreibungen, sekundäre Beschriftung |
-| `--muted` | `#8a8691` | `#8e8a98` | Metadaten, Platzhalter |
+| `--muted` | `#696572` | `#9995a3` | Metadaten, Platzhalter (4,5:1 auch auf `--hover` und `--blue-light`) |
 | `--blue` (Akzent) | `#3b3fd8` | `#959bff` | Hauptknöpfe, Auswahl, Links, Fokus |
 | `--blue-light` | `#ecebfc` | `#2a2a55` | aktive Einträge, Hinweisflächen |
 | `--accent-strong` | `#2c2fb5` | `#b9bcff` | Akzent auf Akzentflächen, Hover des Hauptknopfs |

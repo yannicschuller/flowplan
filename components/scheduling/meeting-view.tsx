@@ -185,7 +185,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
       {items !== null && !any && !selected ? (
         <div className="empty-state meetings-empty">
           <CalendarCheck size={38} aria-hidden />
-          <h3>{t("Noch keine Meetings geplant", "No meetings planned yet")}</h3>
+          <h2>{t("Noch keine Meetings geplant", "No meetings planned yet")}</h2>
           <p>
             {t(
               "Ein Meeting bringt Einladung, Agenda und Protokollseite zusammen – mit einem Anruf zum Beitreten, auf Wunsch als Serie. Steht die Zeit noch nicht fest, stimmen alle ab.",
@@ -236,7 +236,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             </nav>
           )}
           {selected && (
-            <main className="meeting-detail">
+            <div className="meeting-detail">
               <a
                 className="button compact meetings-back"
                 href={meetingHash()}
@@ -248,7 +248,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
                 <CaretLeft size={14} aria-hidden /> {t("Alle Meetings", "All meetings")}
               </a>
               <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={() => void load()} navigate={navigate} openPage={openPage} />
-            </main>
+            </div>
           )}
         </div>
       )}

@@ -114,7 +114,6 @@
 }
 .dp-day.outside {
   color: var(--muted);
-  opacity: 0.6;
 }
 .dp-day.today {
   background: var(--surface);

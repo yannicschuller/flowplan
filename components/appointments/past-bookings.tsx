@@ -86,7 +86,7 @@ export function BookingNumbers({ numbers, team = false }: { numbers: Numbers[]; 
         </div>
         {[...rows].map(([key, n]) => (
           <section key={key} aria-label={n.type}>
-            <h4>{n.type}</h4>
+            <h3>{n.type}</h3>
             <dl>
               {(
                 [

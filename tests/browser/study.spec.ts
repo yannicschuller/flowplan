@@ -81,7 +81,7 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   else await page.keyboard.press("Space");
   await expect(focus.locator(".study-back")).toContainText("hallo");
   // The intervals come with the buttons; Easy goes straight to review.
-  await expect(focus.getByRole("button", { name: /^Leicht, nächste Wiederholung / })).toBeVisible();
+  await expect(focus.getByRole("button", { name: /^Leicht ?, nächste Wiederholung / })).toBeVisible();
   if (mobile) await swipe(page, 0, -300);
   else await page.keyboard.press("4");
   await expect(focus.getByRole("region", { name: /^Karte 2 von/ })).toContainText("perro");
@@ -169,7 +169,7 @@ test("a reader studies with their own state but cannot set up the cards", async 
     await other.getByRole("button", { name: "Lernen starten" }).click();
     const focus = other.getByRole("dialog", { name: /^Lernen: / });
     await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
-    await focus.getByRole("button", { name: /^Leicht, / }).click();
+    await focus.getByRole("button", { name: /^Leicht ?, / }).click();
     await expect(focus.getByRole("heading", { name: "Geschafft für heute" })).toBeVisible();
     await focus.getByRole("button", { name: "Zurück zum Stapel" }).click();
     await expect(other.locator(".study-today .study-count.new strong")).toHaveText("0");

@@ -232,7 +232,7 @@ export function StudyImport({
             </div>
             {preview.length > 0 && (
               <div className="study-import-preview">
-                <h4>{t("Vorschau", "Preview")}</h4>
+                <h3>{t("Vorschau", "Preview")}</h3>
                 <ol>
                   {preview.map((cells, i) => (
                     <li key={i}>

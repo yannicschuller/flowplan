@@ -126,7 +126,9 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, busy, onC
           <legend>{t("Farben", "Colours")}</legend>
           <div className="theme-editor-colors" role="table" aria-label={t("Farben für hell und dunkel", "Colours for light and dark")}>
             <span role="row" className="theme-editor-colors-head">
-              <span role="columnheader" />
+              <span role="columnheader">
+                <span className="sr-only">{t("Farbe", "Colour")}</span>
+              </span>
               <span role="columnheader">{t("Hell", "Light")}</span>
               <span role="columnheader">{t("Dunkel", "Dark")}</span>
             </span>

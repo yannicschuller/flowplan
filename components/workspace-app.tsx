@@ -432,6 +432,7 @@ import { clearUiSwitches, setUiSwitchesLocal, useUiSwitches } from "@/lib/ui-the
 import { switchAttributes } from "@/lib/ui-theme-switches";
 import { WorkspaceFavicon } from "./workspace-favicon";
 import { DocumentTitle } from "./document-title";
+import { ScreenHeading } from "./screen-heading";
 import { tabTitle, type TabPlace } from "@/lib/tab-title";
 import { shownLook as lookShown } from "@/lib/workspace-theme";
 import { setAutoLinkRules } from "@/lib/auto-link-active";
@@ -1098,6 +1099,21 @@ export default function WorkspaceApp({
       release?.();
     };
   }, []);
+  // Closed on a phone the drawer is only moved out of view: without this the
+  // Tab key went through every row of it, unseen. (Collapsed on wider
+  // windows it is hidden, app/globals.css.) With the change itself, not with
+  // `mobile`, which follows later.
+  useLayoutEffect(() => {
+    const sidebar = shellRef.current?.querySelector<HTMLElement>(":scope > .sidebar");
+    if (!sidebar || !phone) return;
+    const apply = () => void (sidebar.inert = !navDrawerShown());
+    apply();
+    const off = subscribeNavDrawer(apply);
+    return () => {
+      off();
+      sidebar.inert = false;
+    };
+  }, [phone]);
   // The tab's cache of recent pages belongs to this person (another one
   // empties it) – before the first page opens.
   useState(() => {
@@ -7336,7 +7352,7 @@ export default function WorkspaceApp({
       <aside
         className="sidebar"
         tabIndex={mobile ? -1 : undefined}
-        aria-label={mobile ? t("Navigation", "Navigation") : undefined}
+        aria-label={t("Navigation", "Navigation")}
         // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
         // fields of the tabs stay folded until the magnifier opens them.
         data-drawer-compact={chipNav ? "" : undefined}
@@ -7352,6 +7368,8 @@ export default function WorkspaceApp({
           <a
             href="#home"
             className="brand"
+            // The words go in a narrow sidebar, the logo stays.
+            aria-label={[boot.branding?.logo || brandLogo ? boot.workspace.name : "flowplan", boot.instance?.name].filter(Boolean).join(" ")}
             onClick={(e) => {
               e.preventDefault();
               go("home");
@@ -7366,7 +7384,7 @@ export default function WorkspaceApp({
                 <BrandMark size={28} />
                 <span>flowplan</span>
               </>
-            )}
+            )}{" "}
             {boot.instance?.name && (
               <small className="instance-name">{boot.instance.name}</small>
             )}
@@ -8305,7 +8323,7 @@ export default function WorkspaceApp({
               {!data.encrypted && commentsShown && (
                 <button
                   title={t("Kommentare", "Comments")}
-                  aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
+                  aria-label={openComments ? `${t("Kommentare", "Comments")}, ${openComments}` : t("Kommentare", "Comments")}
                   className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
                   onClick={() => setComments(!comments)}
                 >
@@ -9011,6 +9029,8 @@ export default function WorkspaceApp({
               }
             />
           )}
+          {/* The title itself is a field to write in (components/page-chrome.tsx). */}
+          {screen === "page" && <ScreenHeading title={missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openingTitle || t("Seite", "Page")} />}
           {screen === "page" && busy && <SlowLoad key={pageId} onRetry={openAgain} />}
           {screen === "page" && (busy || !data) ? (
             busy ? (
@@ -9620,6 +9640,7 @@ export default function WorkspaceApp({
           )}
           {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
           {screen === "mail" && mailPlace && mailCtx && <MailView ctx={mailCtx} place={mailPlace} />}
+          {screen === "mail" && !mailCtx && <ScreenHeading title={t("Mail", "Mail")} />}
           {screen === "mail" && !mailCtx && (
             <EmptyState
               icon={<EnvelopeSimple />}

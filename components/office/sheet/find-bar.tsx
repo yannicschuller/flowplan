@@ -82,7 +82,7 @@ export function FindBar({ view, replace, readOnly, close }: { view: SheetView; r
     input.current?.focus();
   };
   const option = (on: boolean, set: (on: boolean) => void, sign: string, label: string) => (
-    <button type="button" className="sheet-find-option" aria-pressed={on} aria-label={label} title={label} onClick={() => set(!on)}>
+    <button type="button" className="sheet-find-option" aria-pressed={on} aria-label={sign === "Aa" ? label : `${sign}, ${label}`} title={label} onClick={() => set(!on)}>
       {sign}
     </button>
   );

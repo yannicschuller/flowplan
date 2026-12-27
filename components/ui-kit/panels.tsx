@@ -34,7 +34,7 @@ export function EmptyState({ icon, title, text, action, size = "md", role, class
           {icon}
         </span>
       )}
-      <h3 className="ui-empty-state-title">{title}</h3>
+      <h2 className="ui-empty-state-title">{title}</h2>
       {text && <p className="ui-empty-state-text">{text}</p>}
       {action && <div className="ui-empty-state-action">{action}</div>}
     </div>

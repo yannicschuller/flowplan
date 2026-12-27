@@ -76,11 +76,11 @@ test("spreadsheets dropped into a document: cards, the viewer with sheets, filte
   // One at a time, so the cards come in this order.
   await drop(page, [{ name: "umsatz.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data: await workbook() }]);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
-  const book = editor.getByRole("button", { name: "Vorschau von „umsatz.xlsx“ öffnen" });
+  const book = editor.getByRole("button", { name: /^umsatz\.xlsx .*Vorschau öffnen/ });
   await expect(book).toBeVisible({ timeout: 20_000 });
   await expect(book).toContainText("Tabelle · Vorschau öffnen");
   await drop(page, [{ name: "staedte.csv", type: "text/csv", data: CSV }]);
-  const list = editor.getByRole("button", { name: "Vorschau von „staedte.csv“ öffnen" });
+  const list = editor.getByRole("button", { name: /^staedte\.csv .*Vorschau öffnen/ });
   await expect(list).toBeVisible({ timeout: 20_000 });
   await drop(page, [{ name: "alt.xls", type: "application/vnd.ms-excel", data: Buffer.from("d0cf11e0a1b11ae1", "hex") }]);
   // The old format: only the download, which the card says.
@@ -149,7 +149,7 @@ test("spreadsheets dropped into a document: cards, the viewer with sheets, filte
 
   // A long CSV: cut at 5,000 rows with a note; only the rows in view are there.
   await drop(page, [{ name: "lang.csv", type: "text/csv", data: LONG }]);
-  const long = editor.getByRole("button", { name: "Vorschau von „lang.csv“ öffnen" });
+  const long = editor.getByRole("button", { name: /^lang\.csv .*Vorschau öffnen/ });
   await expect(long).toBeVisible({ timeout: 20_000 });
   await long.click();
   const big = page.getByRole("dialog", { name: "lang.csv" });
