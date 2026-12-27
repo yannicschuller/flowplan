@@ -307,6 +307,26 @@ test("offline queue replay: the queued change goes with the key of the failed at
   assert.equal(await comments(), start + 1);
 });
 
+test("offline queue: a saved record change sent again with its base answers 422 and is applied once", async () => {
+  const rowId = createdResult(await command(owner.user, { action: "row.create", pageId: dbId, cells: { title: "Alt" } })).id;
+  const row = async () => {
+    const stored = (await one<{ cells: string; version: number }>("SELECT cells,version FROM rows WHERE id=?", rowId))!;
+    return { title: JSON.parse(stored.cells).title, version: stored.version };
+  };
+  const plain = { action: "row.update", pageId: dbId, rowId, version: 1, cells: { title: "Neu" } };
+  const key = randomUUID();
+  assert.equal((await post(plain, owner.auth, key)).status, 200);
+  const again = await post({ ...plain, base: { title: "Alt" } }, owner.auth, key);
+  assert.equal(again.status, 422);
+  assert.equal((await again.json()).code, K.IDEMPOTENCY_CODES.mismatch);
+  assert.deepEqual(await row(), { title: "Neu", version: 2 });
+  const refused = randomUUID();
+  const stale = { ...plain, cells: { title: "Neuer" } };
+  assert.equal((await post(stale, owner.auth, refused)).status, 409);
+  assert.equal((await post({ ...stale, base: { title: "Neu" } }, owner.auth, refused)).status, 200);
+  assert.deepEqual(await row(), { title: "Neuer", version: 3 });
+});
+
 test("widget actions through the route: one record per tap, the device's own scope", async () => {
   const { deviceToken } = await registerMobileDevice(owner.user, sha(owner.cookie), { installationId: randomUUID(), platform: "ios" });
   const ctx = { params: Promise.resolve({ action: "action" }) };

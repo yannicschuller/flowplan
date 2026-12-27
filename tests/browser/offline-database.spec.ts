@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { endInlineTitle } from "./database-controls";
 
 test("database records are edited offline and conflicts are resolved on reconnect", async ({
@@ -130,4 +130,141 @@ test("database records are edited offline and conflicts are resolved on reconnec
   await other.close();
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });
+});
+
+async function openRecord(page: Page, testInfo: TestInfo) {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async <Input extends { action: string }>(data: Input) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const db = await command({
+    action: "page.create",
+    workspaceId: boot.workspace.id,
+    spaceId: boot.spaces[0].id,
+    title: `Offline queue ${testInfo.project.name} ${Date.now()}`,
+    kind: "database",
+  });
+  const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: (await read()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "note", name: "Notiz", type: "text" },
+      { id: "place", name: "Ort", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "In Arbeit", "Review"] },
+    ],
+    views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }],
+  });
+  const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha", note: "Alt", place: "Berlin", status: "Offen" } });
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".title-cell")).toHaveText(["Alpha"], { timeout: 30_000 });
+  const stored = async () => {
+    const { cells, version } = (await read()).rows.find((r: { id: string }) => r.id === row.id);
+    return { note: cells.note, place: cells.place, status: cells.status, version };
+  };
+  return { command, db, stored };
+}
+const cell = (page: Page, column: number) => page.locator("tr[data-row-id]").first().locator("td").nth(column);
+async function typeCell(page: Page, column: number, name: string, value: string) {
+  await cell(page, column).click();
+  const input = cell(page, column).getByLabel(name, { exact: true });
+  await expect(input).toBeFocused();
+  await input.fill(value);
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+  await expect(cell(page, column)).toHaveText(value);
+}
+async function chooseStatus(page: Page, value: string) {
+  await cell(page, 4).click();
+  await page.getByRole("option", { name: value, exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(cell(page, 4)).toContainText(value);
+}
+const conflictDialog = (page: Page) => page.getByRole("dialog", { name: "Konflikt mit Offline-Änderungen" });
+const waiting = (page: Page) => page.locator(".offline-pending");
+
+test("a record edited several times offline is sent without loading its database in between", async ({ page, context }, testInfo) => {
+  const { command, db, stored } = await openRecord(page, testInfo);
+  await command({
+    action: "database.settings",
+    pageId: db.id,
+    settings: { workflow: { field: "status", transitions: { Offen: ["In Arbeit"], "In Arbeit": ["Review"] } } },
+  });
+  await context.setOffline(true);
+  await typeCell(page, 2, "Notiz", "Eins");
+  await typeCell(page, 2, "Notiz", "Zwei");
+  await typeCell(page, 3, "Ort", "Hamburg");
+  await chooseStatus(page, "In Arbeit");
+  await chooseStatus(page, "Review");
+  await expect(waiting(page)).toContainText("5 Offline-Änderungen warten");
+
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (request.method() === "POST" && url.pathname === "/api/command" && request.postDataJSON()?.action === "row.update") sent.push("row.update");
+    else if (url.pathname === `/api/pages/${db.id}` && !url.search) sent.push("database");
+  });
+  await context.setOffline(false);
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15000 });
+  expect(sent.slice(0, sent.lastIndexOf("row.update") + 1)).toEqual(Array(5).fill("row.update"));
+  expect(await stored()).toEqual({ note: "Zwei", place: "Hamburg", status: "Review", version: 6 });
+  await expect(conflictDialog(page)).toHaveCount(0);
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("a change that was saved but whose answer was lost is not reported as discarded", async ({ page }, testInfo) => {
+  const { command, db, stored } = await openRecord(page, testInfo);
+  let lose = true;
+  await page.route("**/api/command", async (route) => {
+    if (!lose || route.request().postDataJSON()?.action !== "row.update") return await route.continue();
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await typeCell(page, 2, "Notiz", "Angekommen");
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  expect(await stored()).toMatchObject({ note: "Angekommen", version: 2 });
+
+  lose = false;
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/command") && r.request().postDataJSON()?.action === "row.update");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  expect((await answered).status()).toBe(422);
+  await expect(waiting(page)).toHaveCount(0);
+  await expect(page.getByText("Offline-Änderung verworfen")).toHaveCount(0);
+  await expect(conflictDialog(page)).toHaveCount(0);
+  expect(await stored()).toMatchObject({ note: "Angekommen", version: 2 });
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("two tabs send the same waiting changes once and without a conflict", async ({ page, context }, testInfo) => {
+  const { command, db, stored } = await openRecord(page, testInfo);
+  await context.setOffline(true);
+  await typeCell(page, 2, "Notiz", "Eins");
+  await typeCell(page, 2, "Notiz", "Zwei");
+  await expect(waiting(page)).toContainText("2 Offline-Änderungen warten");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/command", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await context.setOffline(false);
+  const second = await context.newPage();
+  await second.goto(`/#page=${db.id}`);
+  await expect.poll(async () => await stored(), { timeout: 30_000 }).toMatchObject({ note: "Zwei", version: 3 });
+  await expect(waiting(second)).toHaveCount(0);
+  release();
+  await expect(waiting(page)).toHaveCount(0);
+  for (const tab of [page, second]) {
+    await expect(conflictDialog(tab)).toHaveCount(0);
+    await expect(tab.getByText("Offline-Änderung verworfen")).toHaveCount(0);
+  }
+  expect(await stored()).toMatchObject({ note: "Zwei", version: 3 });
+  await command({ action: "page.delete", pageId: db.id });
 });

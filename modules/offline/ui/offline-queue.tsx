@@ -14,6 +14,7 @@ import {
   queueKeys,
   queueableActions,
   retryLater,
+  updateCommand,
   withoutConflict,
   type Conflict,
   type OfflinePageChange,
@@ -49,6 +50,7 @@ class HttpFailure extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message);
   }
@@ -74,11 +76,12 @@ async function answer(response: Response, url: string) {
   // The server briefly unreachable: sent again later, not discarded.
   if (retryLater(response.status)) throw new NotYet();
   if (!response.ok)
-    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status);
+    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status, result?.code);
   return result ?? {};
 }
 type SyncRequest =
   | ReturnType<typeof createCommand>
+  | ReturnType<typeof updateCommand>
   | NonNullable<ReturnType<typeof afterCreate>>
   | { action: "document.sync" | "whiteboard.sync" | "row.document.sync"; pageId: string; rowId?: string; generation: string; update: string }
   | { action: "row.create"; pageId: string; rowId?: string; cells: Row["cells"]; templateId: null; createdAt?: number; timeZone?: string; documentGeneration?: string }
@@ -542,13 +545,8 @@ export function useOfflineQueue<SyncResult>({
                 if (!(e instanceof HttpFailure && e.status === 404)) throw e;
               });
             } else {
-              await post({
-                action: "row.update",
-                pageId: change.pageId,
-                rowId: change.rowId,
-                version: change.version,
-                cells: change.cells,
-              }, key).catch(async (e) => {
+              await post(updateCommand(change), key).catch(async (e) => {
+                if (e instanceof HttpFailure && e.code === IDEMPOTENCY_CODES.mismatch) return;
                 if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
                   throw e;
                 const current = (await currentRows(change.pageId)).find(

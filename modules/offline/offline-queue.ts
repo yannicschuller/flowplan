@@ -180,6 +180,14 @@ export function applyQueue(
   }
   return result;
 }
+export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>) => ({
+  action: "row.update" as const,
+  pageId: change.pageId,
+  rowId: change.rowId,
+  version: change.version,
+  cells: change.cells,
+  base: change.base,
+});
 // Decides how a waiting change is sent against the record as it is now.
 export function mergeChange(
   change: Extract<QueuedChange, { kind: "update" }>,

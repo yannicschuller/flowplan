@@ -9,6 +9,7 @@ import {
   mergeChange,
   recreatedCells,
   retryLater,
+  updateCommand,
   withoutConflict,
   type Conflict,
   type QueuedChange,
@@ -124,6 +125,14 @@ test("changes merge with foreign edits of other fields and report conflicts", ()
     undefined,
   );
   assert.ok("conflict" in gone && gone.conflict.current === null);
+});
+
+test("a waiting change is sent with the values it was made on", () => {
+  const change = { ...update({ status: "Done" }, { status: null }), snapshot: { title: "A" } };
+  const sent = { action: "row.update", pageId: "p", rowId: "r", version: 1, cells: { status: "Done" } };
+  assert.deepEqual(updateCommand(change), { ...sent, base: { status: null } });
+  const { base: _, ...old } = JSON.parse(JSON.stringify(change));
+  assert.equal(JSON.stringify(updateCommand(old)), JSON.stringify(sent));
 });
 
 test("records created offline keep their id and repeats are harmless", async () => {
