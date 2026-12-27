@@ -1,8 +1,8 @@
 {
   "section": "fixes",
-  "de": "**Code-Blöcke:** Auf langsamen Geräten und in Safari konnte die erste Zeile eines Blocks ganz in der Farbe ihres ersten Worts erscheinen, bis man den Code änderte. Sie ist jetzt von Anfang an richtig eingefärbt.",
-  "en": "**Code blocks:** On slow devices and in Safari, the first line of a block could appear entirely in the colour of its first word until the code was edited. It is now coloured correctly from the start.",
-  "fr": "**Blocs de code :** sur les appareils lents et dans Safari, la première ligne d’un bloc pouvait apparaître entièrement dans la couleur de son premier mot jusqu’à ce que le code soit modifié. Elle est désormais colorée correctement dès le début.",
-  "zh": "**代码块：** 在较慢的设备和 Safari 中，代码块的第一行可能整行显示为首个单词的颜色，直到修改代码为止。现在从一开始就会正确着色。",
+  "de": "Code-Blöcke: Auf langsamen Geräten und in Safari hatte die erste Zeile manchmal nur eine Farbe. Sie ist jetzt von Anfang an richtig eingefärbt.",
+  "en": "Code blocks: On slow devices and in Safari, the first line sometimes had only one colour. It is now coloured correctly from the start.",
+  "fr": "Blocs de code : sur les appareils lents et dans Safari, la première ligne n’avait parfois qu’une seule couleur. Elle est désormais bien colorée dès le début.",
+  "zh": "代码块： 在较慢的设备和 Safari 中，代码块的第一行可能整行显示为首个单词的颜色，直到修改代码为止。现在从一开始就会正确着色。",
   "issues": []
 }

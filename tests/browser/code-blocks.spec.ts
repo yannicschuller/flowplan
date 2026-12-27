@@ -49,7 +49,10 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();
-  await page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first().click();
+  // A finger on a phone: a mouse pressed there takes the focus from the search
+  // field, and the sheet moves with the keyboard before the button is let go.
+  const entry = page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first();
+  await (info.project.name === "mobile" ? entry.tap() : entry.click());
   const block = page.locator(".code-block-view"),
     code = block.locator("pre code");
   await expect(block).toBeVisible();

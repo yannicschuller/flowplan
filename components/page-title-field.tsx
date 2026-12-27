@@ -21,7 +21,9 @@ export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaEl
     fit();
     let width = el.clientWidth;
     const observer = new ResizeObserver(() => {
-      if (el.clientWidth === width) return;
+      // Hidden (a board being presented) it has no width, and no lines to
+      // measure: it comes back as high as it was.
+      if (!el.clientWidth || el.clientWidth === width) return;
       width = el.clientWidth;
       fit();
     });

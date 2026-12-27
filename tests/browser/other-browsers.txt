@@ -1,4 +1,5 @@
 zz-probe.spec.ts
 whiteboard.spec.ts
 code-blocks.spec.ts
-document-blocks.spec.ts
+office-document.spec.ts
+offline-sync-status.spec.ts

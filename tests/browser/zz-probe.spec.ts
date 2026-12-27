@@ -135,7 +135,7 @@ test("add a block on a phone", async ({ page }, info) => {
     watch();
     for (const t of ["pointerdown", "mousedown", "pointerup", "click", "focusin", "focusout"]) addEventListener(t, (e) => w.ev.push(`${t} ${(e.target as Element).tagName}.${String((e.target as Element).className).slice(0, 40)} "${((e.target as Element).textContent || "").slice(0, 20)}" y ${(e as MouseEvent).clientY} ${at()}`), true);
   });
-  await page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first().click();
+  await page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first().tap();
   for (const ms of [50, 500, 2000]) {
     await page.waitForTimeout(ms);
     await state(`picked +${ms}`);
