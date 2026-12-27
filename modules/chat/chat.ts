@@ -16,7 +16,8 @@ import type { ChannelSummary, NotifyLevel } from "@/modules/chat/channel-summary
 export type { ChannelSummary } from "@/modules/chat/channel-summary";
 import { z } from "zod";
 import { and, eq, isNull, ne, sql as q } from "drizzle-orm";
-import { all, audit, id, one, run, sql } from "@/modules/platform/db";
+import { all, audit, database, id, inTransaction, one, run, sql } from "@/modules/platform/db";
+import { poolSize } from "@/modules/platform/db-driver";
 import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
 import { captureTargetsTable } from "@/modules/platform/db-schema/capture-targets";
@@ -36,6 +37,7 @@ import { chatsChanged } from "@/modules/workspaces/workspace-live";
 import { channelRules, effectiveRetention, retentionAllowed, CALL_RULES, MENTION_RULES, POST_RULES, SLOW_MODE_MAX, SLOW_MODE_MIN } from "./chat-rules";
 import { asUser, CHAT_TEXTS, chatAccess, chatEnabled, chatRole, channelRow, fail, isMember, MANAGE_MIN, messageLink, rank, readableAccess, readers, requireChannel, requireChatPerson, requireMessage, spaceRow, userIds, uuid, type ChatAccess, type ChatChannel, type ChatMessageRow } from "./chat-access";
 import { CHAT_LIMITS } from "./chat-client";
+import { takeTurns } from "./list-turns";
 import {
   cipherText,
   defaultLevel,
@@ -446,10 +448,15 @@ async function summaries(user: Identity, workspaceId: string, conversations: { c
 }
 const summary = async (user: Identity, channel: ChatChannel, access: ChatAccess) => (await summaries(user, channel.workspace_id, [{ channel, access }]))[0];
 
+const listTurn = takeTurns(Math.min(5, Math.ceil(poolSize() / 2)), 10_000);
 // GET /api/chat/channels: the conversations of the workspace this person
 // may read – the channels of the spaces (each space's "Allgemein" made
 // when chat is on) and the direct conversations – with unread counts.
 export async function listChannels(user: Identity, workspaceId: string) {
+  const read = async () => await readChannels(user, workspaceId);
+  return database().backend === "postgres" && !inTransaction() ? await listTurn(read) : await read();
+}
+async function readChannels(user: Identity, workspaceId: string) {
   await requireChatPerson(user, uuid.parse(workspaceId));
   const enabled = await chatEnabled(workspaceId);
   const stored = async () => await all<ChatChannel>("SELECT * FROM chat_channels WHERE workspace_id=? ORDER BY kind,general DESC,lower(COALESCE(name,'')),created_at,id", workspaceId);
