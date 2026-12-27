@@ -225,6 +225,7 @@ import {
   assertFieldsWritable,
   hasFieldAccess,
   hiddenFieldsFor,
+  readableDatabase,
   mergeHiddenFields,
   publicHiddenFieldIds,
   readOnlyFieldIds,
@@ -1012,7 +1013,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       present,
       backlinks,
       // Properties hidden from this person are left out (lib/field-access.ts).
-      database: { ...data, fields: await visibleFields(user, p, data.fields) },
+      database: await readableDatabase(user, p, data),
       // Visible properties this person may not change.
       readOnlyFields: await readOnlyFieldIds(user, p, data.fields),
       relationPairs: await relationPairs(pid),
@@ -5209,7 +5210,7 @@ async function runCommand(
       case "study.settings": {
         const p = await write();
         if (p.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
-        result = await saveStudySettings(p, b);
+        result = await saveStudySettings(user, p, b);
         break;
       }
       // Image occlusion cards from a notebook's tape (#814): a record in
@@ -5240,7 +5241,7 @@ async function runCommand(
         const p = await write();
         if (p.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
         await autoDatabaseSnapshot(user, p);
-        result = await saveSurvey(p, b);
+        result = await saveSurvey(p, b, await hiddenFieldsFor(user, p));
         break;
       }
       case "recordView.save":
@@ -5281,7 +5282,7 @@ async function runCommand(
         let preview: Awaited<ReturnType<typeof conversionPreview>> | undefined;
         if (b.fieldId !== undefined) {
           const f = d.fields.find((x) => x.id === b.fieldId);
-          if (!f || !TAKEOVER_TYPES.includes(f.type)) throw new HttpError(400, "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.");
+          if (!f || !TAKEOVER_TYPES.includes(f.type) || (await hiddenFieldsFor(user, p, d.fields)).has(f.id)) throw new HttpError(400, "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.");
           preview = await conversionPreview(pid(), f, d.fields);
         } else if (b.numbers !== undefined)
           preview = await importPreview(pid(), z.array(z.union([z.number(), z.string().max(40), z.null()])).max(100_000).parse(b.numbers));
