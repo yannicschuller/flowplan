@@ -7,6 +7,7 @@ import type { Field, Row } from "@/modules/shared/types";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { browserZone } from "@/modules/shared/date-values";
 import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 
 // `key`: the Idempotency-Key the change is sent with, also on every later
 // attempt (modules/platform/idempotency-key.ts) – the one of the online attempt that
@@ -136,6 +137,20 @@ export const queueableActions = new Set([
   "row.delete",
   "capture.record",
 ]);
+type SentCommand = Parameters<CommandRunner>[1];
+const NOT_QUEUED = new Map([
+  ["row.update", ["databaseVersion"]],
+  ["row.create", ["filterCells", "match", "notes", "rawTemplate"]],
+  ["capture.record", ["url", "article", "templateId"]],
+]);
+export const queuedAsSent = (b: SentCommand) =>
+  (b.action !== "row.create" || b.templateId === null) && (NOT_QUEUED.get(String(b.action)) ?? []).every((key) => b[key] === undefined);
+const overtaking = new Set(["row.update", "row.delete", "row.schedule"]);
+export function waitsBehind(queue: QueuedChange[], b: SentCommand) {
+  const bulk = b.action === "rows.bulk" && b.operation === "update" && Array.isArray(b.rows) ? b.rows.map((r) => r.id) : [];
+  const records = new Set<unknown>(overtaking.has(String(b.action)) ? [b.rowId] : bulk);
+  return queue.some((c) => "rowId" in c && c.pageId === b.pageId && records.has(c.rowId) && !(c.kind === "create" && c.sent));
+}
 const same = (a: Row["cells"][string], b: Row["cells"][string]) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 

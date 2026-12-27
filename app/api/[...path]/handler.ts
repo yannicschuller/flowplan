@@ -50,6 +50,7 @@ import { notebookPeers, sheetTrash } from "@/modules/notebooks/notebook-organize
 import { storageOverview } from "@/modules/admin/storage-overview";
 import { backendDiagnostics, installMethod } from "@/modules/admin/diagnostics";
 import { offlineChanges, parseSince } from "@/modules/offline/offline-changes";
+import { queuedAsSent } from "@/modules/offline/offline-queue";
 import { offlineAssets } from "@/modules/offline/offline-assets-server";
 import { notificationFeed } from "@/modules/notifications/notification-feed";
 import { notificationAction } from "@/modules/notifications/notification-actions";
@@ -283,8 +284,8 @@ function error(cause: unknown) {
     { status },
   );
 }
-function sendAgain(cause: unknown): never {
-  if (!rolledBackConflict(cause)) throw cause;
+function sendAgain(cause: unknown, body: Parameters<typeof queuedAsSent>[0]): never {
+  if (!rolledBackConflict(cause) || !queuedAsSent(body)) throw cause;
   serverError(cause);
   console.error(cause);
   throw new HttpError(503, "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
@@ -2378,7 +2379,7 @@ async function handlePOST(
       // The editor's cursor carried in its save (#418): checked before,
       // applied after it; its answer brings the others' cursors.
       const cursor = carriedPresence(body);
-      const result = await command(user, body, false, idempotencyHook()).catch(sendAgain);
+      const result = await command(user, body, false, idempotencyHook()).catch((cause) => sendAgain(cause, body));
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);
       return Response.json(peers ? { ...storedObject.parse(result), peers } : result);

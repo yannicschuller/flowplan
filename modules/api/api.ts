@@ -4068,6 +4068,9 @@ async function runCommand(
       }
       case "row.update": {
         const p = await write();
+        await autoDatabaseSnapshot(user, p);
+        const lists = Object.fromEntries(Object.entries(commandFields(b.cells) ?? {}).filter(([, value]) => Array.isArray(value) && value.length <= 100));
+        if (Object.keys(lists).length && !(await isGuest(user, p.workspace_id))) await tagCells(user, p, (await database(pid())).fields, lists, false);
         // Optional (#1176): the update holds only under this database schema
         // version; locking the database row after write() keeps the lock order
         // of database.update, which then waits for this commit.
@@ -4076,9 +4079,6 @@ async function runCommand(
           if (!schema || Number(schema.version) !== z.number().int().parse(b.databaseVersion))
             throw new HttpError(409, "Die Datenbank wurde geändert. Bitte erneut prüfen.");
         }
-        await autoDatabaseSnapshot(user, p);
-        const lists = Object.fromEntries(Object.entries(commandFields(b.cells) ?? {}).filter(([, value]) => Array.isArray(value) && value.length <= 100));
-        if (Object.keys(lists).length && !(await isGuest(user, p.workspace_id))) await tagCells(user, p, (await database(pid())).fields, lists, false);
         // The whole row goes to assertRowAccess(): raw.
         const rid = uuid.parse(b.rowId),
           row = await one<{

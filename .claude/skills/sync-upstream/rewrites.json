@@ -18783,7 +18783,7 @@
       "to": [
         "app/api/[...path]/handler.ts"
       ],
-      "note": "/api/command answers 503 instead of 500 when PostgreSQL has undone the command after a deadlock, a serialization failure or a lock timeout (sendAgain, rolledBackConflict; 2026-12-27), so the offline queue keeps the edit. Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "/api/command answers 503 instead of 500 when PostgreSQL has undone the command after a deadlock, a serialization failure or a lock timeout (sendAgain, rolledBackConflict; 2026-12-27), so the offline queue keeps the edit; a command the queue would send with less than it had (queuedAsSent) keeps its 500. Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/marketplace/ui/marketplace-signin-receiver.tsx",
@@ -40067,7 +40067,7 @@
       "to": [
         "modules/api/api.ts"
       ],
-      "note": "Ticket numbers: reject ticket.numbers previews of hidden properties and preserve the source property’s access rules on takeover copies. Call assertFieldsWritable for ticket.next, ticketTakeover and ticketFloor, and validateTicketPrefix before saving updated or imported ticket fields. Derive command input and output from the schema and CommandRunner, narrow nested identifiers and keep mail dispatch detached after commit. row.update (2026-12-27) reads the record with sql.forNoKeyUpdate(), so two edits of different properties at the same moment both stay on PostgreSQL and rows that refer to the record can still be stored; before that lock come the automatic version (autoDatabaseSnapshot) and the tags a new list value names (tagCells, not for guests, who create none), in the order tags, database, record that database.update has."
+      "note": "Ticket numbers: reject ticket.numbers previews of hidden properties and preserve the source property’s access rules on takeover copies. Call assertFieldsWritable for ticket.next, ticketTakeover and ticketFloor, and validateTicketPrefix before saving updated or imported ticket fields. Derive command input and output from the schema and CommandRunner, narrow nested identifiers and keep mail dispatch detached after commit. row.update (2026-12-27) reads the record with sql.forNoKeyUpdate(), so two edits of different properties at the same moment both stay on PostgreSQL and rows that refer to the record can still be stored; before that lock come the automatic version (autoDatabaseSnapshot) and the tags a new list value names (tagCells, not for guests, who create none), in the order tags, database, record that database.update has; the tags also come before the lock that databaseVersion takes on the database."
     },
     {
       "from": "tests/browser/my-tasks-assign.spec.ts",
@@ -41024,7 +41024,7 @@
       "to": [
         "tests/offline-queue.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures. Fork test: a waiting change is sent with its base (updateCommand). Fork test: a long base goes along only when the first request is refused (updateAttempts). Fork test: every request of a waiting edit goes under one key, or the two the previous version used. Fork test: an edit that waits after a failed attempt keeps the base it was submitted with (changeBase)."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures. Fork test: a waiting change is sent with its base (updateCommand). Fork test: a long base goes along only when the first request is refused (updateAttempts). Fork test: every request of a waiting edit goes under one key, or the two the previous version used. Fork test: an edit that waits after a failed attempt keeps the base it was submitted with (changeBase). Fork tests: a change of a record waits behind the queued ones of the same record (waitsBehind); which commands the queue keeps whole (queuedAsSent)."
     },
     {
       "from": "tests/onboarding.test.ts",
@@ -49764,7 +49764,7 @@
       "to": [
         "tests/browser/offline-database.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. A new table row's title is typed in place: Escape ends that edit (endInlineTitle). Fork tests: several offline edits of one record go out without loading the database, a saved change whose answer was lost is not called discarded, two tabs send one queue without a conflict. a long text goes out once without its old value, and with it after somebody changed another property. An edit answered with 503 is sent again with its key, and an online one keeps the value it was made on (two tests, the page kept open and left); an edit the previous version saved unheard does not overwrite a restored value."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. A new table row's title is typed in place: Escape ends that edit (endInlineTitle). Fork tests: several offline edits of one record go out without loading the database, a saved change whose answer was lost is not called discarded, two tabs send one queue without a conflict. a long text goes out once without its old value, and with it after somebody changed another property. An edit answered with 503 is sent again with its key, and an online one keeps the value it was made on (two tests, the page kept open and left); an edit the previous version saved unheard does not overwrite a restored value. While a change waits, a value set back, a second value, the trash and a bulk edit do not overtake it; a waiting change is not sent under another account."
     },
     {
       "from": "tests/browser/public-guest-edits.spec.ts",
@@ -51181,7 +51181,7 @@
       "to": [
         "modules/offline/ui/offline-queue.tsx"
       ],
-      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Sync 2778fd2c: Strict lint: the offline copy's cells are Row[\"cells\"] read without an assertion, and the snapshot's conditional spread uses a boolean. Offline queue (2026-12-27): a waiting row.update goes as updateCommand (modules/offline/offline-queue.ts) with the change's base, so the queue's own earlier changes no longer end in 409 and a load of the whole database; answer() keeps the refusal's code on HttpFailure, and idempotency_key_reused on a row.update means it was saved before. A row.update goes through updateAttempts: a long base only after a 409, and an entry whose key does not end in the form of updateKey (queued before 2026-12-27, or tried online) under the two keys the earlier queue used. The base of a queued row.update is the submitted one (changeBase), else the record as it was before the online attempt."
+      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Sync 2778fd2c: Strict lint: the offline copy's cells are Row[\"cells\"] read without an assertion, and the snapshot's conditional spread uses a boolean. Offline queue (2026-12-27): a waiting row.update goes as updateCommand (modules/offline/offline-queue.ts) with the change's base, so the queue's own earlier changes no longer end in 409 and a load of the whole database; answer() keeps the refusal's code on HttpFailure, and idempotency_key_reused on a row.update means it was saved before. A row.update goes through updateAttempts: a long base only after a 409, and an entry whose key does not end in the form of updateKey (queued before 2026-12-27, or tried online) under the two keys the earlier queue used. The base of a queued row.update is the submitted one (changeBase), else the record as it was before the online attempt. Every POST of the queue names its account (X-Flowplan-Account) and an account_changed answer keeps the entry; onSaved tells the shell which change the server took."
     },
     {
       "from": "modules/offline/ui/offline-queue.tsx",
@@ -67893,7 +67893,7 @@
       "to": [
         "modules/offline/offline-queue.ts"
       ],
-      "note": "Use the row cell contract for edits, snapshots, comparisons, conflicts and merged fields without changing merge or retry behavior. Sync 2778fd2c: Strict lint: snapshot and recreated cells are Row[\"cells\"]; a change queued without a snapshot still falls back to the offline copy, else to its own values. Offline queue (2026-12-27): updateCommand is the fork's: the first row.update of a waiting change, with its base. updateAttempts is the fork's: a base over 2000 characters is left out of the first request of a record. mergedKey and updateKey are the fork's: a new edit's key is its own mergedKey, so every request of any client version for it shares one key."
+      "note": "Use the row cell contract for edits, snapshots, comparisons, conflicts and merged fields without changing merge or retry behavior. Sync 2778fd2c: Strict lint: snapshot and recreated cells are Row[\"cells\"]; a change queued without a snapshot still falls back to the offline copy, else to its own values. Offline queue (2026-12-27): updateCommand is the fork's: the first row.update of a waiting change, with its base. updateAttempts is the fork's: a base over 2000 characters is left out of the first request of a record. mergedKey and updateKey are the fork's: a new edit's key is its own mergedKey, so every request of any client version for it shares one key. waitsBehind and queuedAsSent are the fork's: which commands must not overtake a waiting change of their record, and which the queue sends unchanged."
     },
     {
       "from": "modules/offline/ui/offline-local-data.ts",
@@ -82322,7 +82322,7 @@
       "to": [
         "modules/app-shell/ui/shell-data/use-page-data.ts"
       ],
-      "note": "The fork updates use-page-data to validate values before consuming them. mutate queues a failed row.update with the rows as they were before it was sent (rowsBefore, 2026-12-27)."
+      "note": "The fork updates use-page-data to validate values before consuming them. mutate queues a failed row.update with the rows as they were before it was sent (rowsBefore, 2026-12-27). A row.update or row.delete of a record with a waiting change goes behind it into the queue, which is sent at once; row.schedule and a bulk update of such a record are refused (waitsBehind). A change the queue sent stays shown until the reload (onSaved)."
     },
     {
       "from": "modules/app-shell/ui/shell-data/use-workspace-services.ts",

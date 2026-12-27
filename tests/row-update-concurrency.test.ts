@@ -7,7 +7,7 @@ import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-update-"));
-const { id, one, run, transaction } = await import("../modules/platform/db");
+const { id, lockFor, one, run, transaction } = await import("../modules/platform/db");
 const { bootstrap, command, database } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
@@ -184,4 +184,22 @@ test("what readers store for a record does not wait for an open edit of that rec
   }
   await edit;
   assert.equal((await stored(rows[0])).cells.title, "Beta");
+});
+
+test("an edit bound to the database's version that creates a tag takes the tags before the database", { skip: !postgres }, async () => {
+  const owner = await person("Owner7");
+  const { wid, pageId, rows } = await tasks(owner, ["Alpha"]);
+  const { fields, views, version } = await database(pageId);
+  await command(owner, { action: "database.update", pageId, version, views, fields: [...fields, { id: "topics", name: "Topics", type: "multiselect", options: [], tagOptions: true }] });
+  const databaseVersion = (await database(pageId)).version;
+  const outcome = await whileHeld(
+    owner,
+    () => lockFor(`tags:${wid}`),
+    () => command(owner, { action: "row.update", pageId, rowId: rows[0], version: 1, databaseVersion, cells: { topics: ["Fresh"] } }),
+    async () => {
+      await run("UPDATE databases SET version=version WHERE page_id=?", pageId);
+    },
+  );
+  assert.deepEqual(outcome, ["saved", "saved"]);
+  assert.deepEqual((await stored(rows[0])).cells.topics, ["Fresh"]);
 });

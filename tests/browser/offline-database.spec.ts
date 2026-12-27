@@ -176,7 +176,10 @@ async function typeCell(page: Page, column: number, name: string, value: string)
   await cell(page, column).click();
   const input = cell(page, column).getByLabel(name, { exact: true });
   await expect(input).toBeFocused();
-  await input.fill(value);
+  await expect(async () => {
+    await input.fill(value);
+    expect(await input.evaluate((element) => (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element.value : element.textContent))).toBe(value);
+  }).toPass();
   await input.press("Enter");
   await expect(input).toHaveCount(0);
   await expect(cell(page, column)).toHaveText(value);
@@ -189,6 +192,8 @@ async function chooseStatus(page: Page, value: string) {
 }
 const conflictDialog = (page: Page) => page.getByRole("dialog", { name: "Konflikt mit Offline-Änderungen" });
 const waiting = (page: Page) => page.locator(".offline-pending");
+const keptChanges = (page: Page) =>
+  page.evaluate(() => Object.entries(localStorage).filter(([name]) => /^flowplan-offline-queue:[^:]+$/.test(name)).flatMap(([, value]): { base?: Record<string, string> }[] => JSON.parse(value)));
 
 test("a record edited several times offline is sent without loading its database in between", async ({ page, context }, testInfo) => {
   const { command, db, stored } = await openRecord(page, testInfo);
@@ -377,7 +382,7 @@ for (const leave of [false, true])
     const refused = page.waitForResponse((r) => r.url().endsWith("/api/command") && r.status() === 503);
     release.resolve();
     await refused;
-    await expect.poll(() => page.evaluate(() => Object.entries(localStorage).filter(([name]) => /^flowplan-offline-queue:[^:]+$/.test(name)).flatMap(([, value]) => JSON.parse(value)).map((change) => change.base))).toEqual([{ note: "Alt" }]);
+    await expect.poll(async () => (await keptChanges(page)).map((change) => change.base)).toEqual([{ note: "Alt" }]);
     busy = false;
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     if (leave) {
@@ -390,3 +395,141 @@ for (const leave of [false, true])
     }
     await command({ action: "page.delete", pageId: db.id });
   });
+
+const BUSY = { status: 503, json: { error: "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal." } };
+async function serverBusy(page: Page) {
+  const sent: string[] = [];
+  const server = { busy: true, sent };
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON();
+    if (!["row.update", "row.delete", "rows.bulk"].includes(body?.action)) return await route.continue();
+    server.sent.push(`${body.action} ${body.cells?.note ?? ""}`.trim());
+    if (server.busy) await route.fulfill(BUSY);
+    else await route.continue();
+  });
+  return server;
+}
+const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+test("a value set back while the first change still waits stays set back", async ({ page }, testInfo) => {
+  const { command, db, stored } = await openRecord(page, testInfo);
+  const server = await serverBusy(page);
+  await typeCell(page, 2, "Notiz", "Neu");
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  server.busy = false;
+  await typeCell(page, 2, "Notiz", "Alt");
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
+  await comeBack(page);
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
+  expect(server.sent).toEqual(["row.update Neu", "row.update Neu", "row.update Alt"]);
+  await expect(cell(page, 2)).toHaveText("Alt");
+  await expect(conflictDialog(page)).toHaveCount(0);
+  expect(await stored()).toMatchObject({ note: "Alt", version: 3 });
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("changes made while the server stays busy wait in order and show the last value, also until the list is loaded again", async ({ page }, testInfo) => {
+  const { command, db, stored } = await openRecord(page, testInfo);
+  const server = await serverBusy(page);
+  await typeCell(page, 2, "Notiz", "Eins");
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  await typeCell(page, 2, "Notiz", "Zwei");
+  await expect(waiting(page)).toContainText("2 Offline-Änderungen warten");
+  await expect(cell(page, 2)).toHaveText("Zwei");
+  expect(await stored()).toMatchObject({ note: "Alt", version: 1 });
+
+  const loading = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(`**/api/pages/${db.id}**`, async (route) => {
+    loading.resolve();
+    await release.promise;
+    await route.continue();
+  });
+  server.busy = false;
+  await comeBack(page);
+  await loading.promise;
+  await expect(waiting(page)).toHaveCount(0);
+  await expect(cell(page, 2)).toHaveText("Zwei");
+  release.resolve();
+  await expect.poll(stored).toMatchObject({ note: "Zwei", version: 3 });
+  await expect(cell(page, 2)).toHaveText("Zwei");
+  await expect(conflictDialog(page)).toHaveCount(0);
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("a value set back does not overwrite what somebody else wrote while the first change waited", async ({ page }, testInfo) => {
+  const { command, db, row, stored } = await openRecord(page, testInfo);
+  const server = await serverBusy(page);
+  await typeCell(page, 2, "Notiz", "Neu");
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  await command({ action: "row.update", pageId: db.id, rowId: row.id, version: 1, cells: { note: "Fremd" } });
+  server.busy = false;
+  await typeCell(page, 2, "Notiz", "Alt");
+  await expect(conflictDialog(page)).toContainText("Fremd", { timeout: 15_000 });
+  expect(await stored()).toMatchObject({ note: "Fremd", version: 2 });
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("a record moved to the trash or changed in bulk does not overtake its waiting change", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The selection and the context menu are the desktop's.");
+  const { command, db, stored } = await openRecord(page, testInfo);
+  const server = await serverBusy(page);
+  await typeCell(page, 2, "Notiz", "Neu");
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+
+  await page.locator("tr[data-row-id] input[type=checkbox]").first().check({ force: true });
+  await page.getByRole("button", { name: "Gemeinsam bearbeiten" }).click();
+  const dialog = page.getByRole("dialog", { name: "Einträge gemeinsam bearbeiten" });
+  await dialog.getByLabel("Eigenschaft", { exact: true }).selectOption({ label: "Notiz" });
+  await dialog.getByRole("textbox", { name: "Notiz", exact: true }).fill("Alt");
+  await dialog.getByRole("button", { name: "Änderung anwenden" }).click();
+  await expect(dialog.getByText("Bitte erneut versuchen.")).toBeVisible();
+  expect(server.sent.filter((entry) => entry.startsWith("rows.bulk"))).toEqual([]);
+  await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  expect(await stored()).toMatchObject({ note: "Alt", version: 1 });
+
+  await page.getByRole("button", { name: "Auswahl aufheben" }).click();
+  await cell(page, 2).hover();
+  await page.locator("tr[data-row-id]").first().getByRole("button", { name: /öffnen/i }).click();
+  await page.getByRole("dialog", { name: "Eintrag", exact: true }).getByRole("button", { name: "Weitere Aktionen" }).click();
+  await page.getByRole("menuitem", { name: "In den Papierkorb" }).or(page.getByRole("button", { name: "In den Papierkorb" })).click();
+  await expect(page.locator("tr[data-row-id]")).toHaveCount(0);
+  await expect(waiting(page)).toContainText("2 Offline-Änderungen warten");
+  server.sent.length = 0;
+  server.busy = false;
+  await comeBack(page);
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
+  expect(server.sent).toEqual(["row.update Neu", "row.delete"]);
+  await expect(conflictDialog(page)).toHaveCount(0);
+  await expect(page.locator("tr[data-row-id]")).toHaveCount(0);
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("a waiting change is not sent under another account that signed in meanwhile", async ({ page, context }, testInfo) => {
+  const { command, db, stored } = await openRecord(page, testInfo);
+  const { user } = await (await page.request.get("/api/bootstrap")).json();
+  await context.setOffline(true);
+  await typeCell(page, 2, "Notiz", "Meine");
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  let other = true;
+  await page.route("**/api/command", async (route) => {
+    const headers = route.request().headers();
+    if (!other || route.request().postDataJSON()?.action !== "row.update" || headers["x-flowplan-account"] !== user.id) await route.continue();
+    else await route.continue({ headers: { ...headers, "x-flowplan-account": crypto.randomUUID() } });
+  });
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/command") && r.request().postDataJSON()?.action === "row.update");
+  await context.setOffline(false);
+  const answer = await answered;
+  expect(answer.status()).toBe(409);
+  expect((await answer.json()).code).toBe("account_changed");
+  expect(await keptChanges(page)).toHaveLength(1);
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  await expect(page.getByText("Offline-Änderung verworfen")).toHaveCount(0);
+  expect(await stored()).toMatchObject({ note: "Alt", version: 1 });
+
+  other = false;
+  await comeBack(page);
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
+  expect(await stored()).toMatchObject({ note: "Meine", version: 2 });
+  await command({ action: "page.delete", pageId: db.id });
+});

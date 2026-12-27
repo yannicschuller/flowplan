@@ -151,3 +151,30 @@ test("an edit with a new tag that waits too long for the workspace's tags answer
   assert.equal((await post(body, key)).status, 200);
   assert.deepEqual((await current(rowId)).cells.topics, ["Fresh"]);
 });
+
+for (const [name, extra, status] of [
+  ["without a template", { templateId: null }, 503],
+  ["with the database's template", {}, 500],
+  ["with the values of a view's filter", { templateId: null, filterCells: { priority: "Hoch" } }, 500],
+  ["with a record to match", { templateId: null, match: "title" }, 500],
+] as const)
+  test(`a new record ${name} that waits too long for its workspace's tags answers ${status} and is not made`, { skip: !postgres }, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { fields, views, version } = await database(pageId);
+    if (!fields.some((f) => f.id === "labels"))
+      await command(owner, { action: "database.update", pageId, version, views, fields: [...fields, { id: "labels", name: "Labels", type: "multiselect", options: [], tagOptions: true }] });
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const other = transaction(async () => {
+      await lockFor(`tags:${wid}`);
+      held.resolve();
+      await release.promise;
+    });
+    await Promise.race([held.promise, other]);
+    const rowId = crypto.randomUUID();
+    const body = { action: "row.create", pageId, rowId, cells: { title: "New", labels: [`Fresh ${rowId}`] }, ...extra };
+    const refused = await post(body, newIdempotencyKey()).finally(() => release.resolve());
+    await other;
+    assert.equal(refused.status, status);
+    assert.equal(await one("SELECT id FROM rows WHERE id=?", rowId), undefined);
+  });
