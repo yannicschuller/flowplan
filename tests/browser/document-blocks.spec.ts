@@ -55,7 +55,8 @@ async function dragBlock(
   // drops as its child (#239).
   into = 80,
 ) {
-  await from.scrollIntoViewIfNeeded();
+  // The handles are drawn anew when the caret or the pointer moves.
+  await expect(() => from.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
   const start = (await from.boundingBox())!,
     end = (await to.boundingBox())!;
   const a = {
