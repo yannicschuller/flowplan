@@ -17,6 +17,7 @@ import {
   type MessengerTarget,
   type TelegramLink,
 } from "@/lib/messenger-services";
+import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
@@ -52,7 +53,6 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
   };
   const test = async (target: MessengerTarget) => {
     setBusy(`test-${target.id}`);
-    note(target.id, { tone: "info", text: t("Wird gesendet …", "Sending …") });
     try {
       const answer = await api<{ ok: boolean; error?: string; overview: MessengerOverview }>("/api/messengers", { action: "test", id: target.id });
       onChange(answer.overview);
@@ -62,8 +62,10 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
           ? { tone: "ok", text: t("Testnachricht gesendet – sieh in der App nach.", "Test message sent – check the app.") }
           : { tone: "error", text: messengerErrorText(answer.error, t) },
       );
+      return answer.ok;
     } catch (e) {
       note(target.id, { tone: "error", text: (e as Error).message });
+      return false;
     } finally {
       setBusy(null);
     }
@@ -112,15 +114,9 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
                 {t("Wieder einschalten", "Switch on again")}
               </button>
             )}
-            <button
-              type="button"
-              className="button compact"
-              disabled={!!busy || target.blocked}
-              aria-busy={busy === `test-${target.id}`}
-              onClick={() => void test(target)}
-            >
-              <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
-            </button>
+            <ConfirmButton className="button compact" disabled={!!busy || target.blocked} icon={<PaperPlaneTilt size={15} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => test(target)}>
+              {t("Testnachricht senden", "Send test message")}
+            </ConfirmButton>
             {target.mode !== "bot" && !target.blocked && (
               <button type="button" className="button compact" disabled={!!busy} onClick={() => setForm({ service: target.service, mode: "own" })}>
                 {t("Ändern", "Change")}

@@ -370,7 +370,7 @@ export async function documentTarget(user: Identity, workspaceId: string, pageId
   const page = await requirePage(user, pageId, true);
   if (page.workspace_id !== workspaceId) throw new HttpError(404, "Seite nicht gefunden.");
   if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   if (!(await aiMayRead(user, page.id))) throw new HttpError(403, AI_BLOCKED_MESSAGE);
   return page;

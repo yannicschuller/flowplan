@@ -14,6 +14,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { pageLocationHash } from "@/lib/page-location";
 import { commentReady, type CommentNode } from "@/lib/comment-content";
 import type { InlineMessage, InlineThread } from "@/lib/inline-comment-types";
+import { CopyButton } from "./confirm-button";
 import { CommentComposer, CommentBody } from "./comment-composer";
 import { CommentQuote } from "./comment-quote";
 import { useT } from "./i18n";
@@ -69,7 +70,6 @@ export default function InlineCommentThread({
   compact = false,
 }: ThreadProps) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
   const replyBody = reply?.body || "";
   const ready = !busy && commentReady(replyBody, reply?.content);
   const sendLabel = t("Antwort senden", "Send reply");
@@ -104,20 +104,15 @@ export default function InlineCommentThread({
         </blockquote>
       )}
       <div className="inline-comment-actions">
-        <button
+        <CopyButton
           className="text-button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(`${location.origin}/${pageLocationHash({ pageId, rowId, threadId: thread.id })}`);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2500);
-            } catch {
-              onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-            }
-          }}
+          icon={<Link />}
+          value={() => `${location.origin}/${pageLocationHash({ pageId, rowId, threadId: thread.id })}`}
+          done={t("Link kopiert", "Link copied")}
+          onRefused={onError}
         >
-          <Link /> {copied ? t("Link kopiert", "Link copied") : t("Kommentarlink kopieren", "Copy comment link")}
-        </button>
+          {t("Kommentarlink kopieren", "Copy comment link")}
+        </CopyButton>
         {!compact && (
           <button className="text-button" disabled={!passage} onClick={onGoToText}>
             {t("Zur Textstelle", "Go to passage")}

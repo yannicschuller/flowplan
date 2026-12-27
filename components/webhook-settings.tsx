@@ -7,6 +7,7 @@
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Copy, PaperPlaneTilt, PencilSimple, Plus, WebhooksLogo } from "@phosphor-icons/react";
+import { ConfirmButton, CopyButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
@@ -153,7 +154,7 @@ export function WebhookSettings({
   }, [view]);
 
   const sendTest = async (hook: Hook) => {
-    setTests((s) => ({ ...s, [hook.id]: t("Wird gesendet …", "Sending …") }));
+    setTests((s) => ({ ...s, [hook.id]: "" }));
     try {
       const r = await api<{ ok: boolean; status: number | null; error: string | null }>("/api/webhooks/test", { workspaceId, id: hook.id });
       setTests((s) => ({
@@ -161,8 +162,10 @@ export function WebhookSettings({
         [hook.id]: r.ok ? t(`Testnachricht zugestellt (HTTP ${r.status}).`, `Test message delivered (HTTP ${r.status}).`) : t(`Fehler: ${r.error}`, `Error: ${r.error}`),
       }));
       await load();
+      return r.ok;
     } catch (error) {
       setTests((s) => ({ ...s, [hook.id]: (error as Error).message }));
+      return false;
     }
   };
 
@@ -257,9 +260,9 @@ export function WebhookSettings({
                 {tests[h.id] && <small role="status">{tests[h.id]}</small>}
               </div>
               <div className="webhook-actions">
-                <button type="button" className="button" onClick={() => void sendTest(h)}>
-                  <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
-                </button>
+                <ConfirmButton className="button" icon={<PaperPlaneTilt size={15} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => sendTest(h)}>
+                  {t("Testnachricht senden", "Send test message")}
+                </ConfirmButton>
                 <a className="button" href={webhookHash(h.id)} aria-label={t(`Webhook ${h.url} bearbeiten`, `Edit webhook ${h.url}`)}>
                   <PencilSimple size={15} aria-hidden /> {t("Bearbeiten", "Edit")}
                 </a>
@@ -291,7 +294,7 @@ function WebhookEditor({
   pages: Page[];
   locale: Locale;
   test?: string;
-  onTest: (hook: Hook) => Promise<void>;
+  onTest: (hook: Hook) => Promise<boolean>;
   onError: (message: string) => void;
   onDone: (createdSecret?: string) => Promise<void>;
 }) {
@@ -620,15 +623,15 @@ function WebhookEditor({
           <SettingGroup id="delivery" title={t("Zustellung", "Delivery")}>
             <SettingRow label={t("Letzte Zustellung", "Last delivery")} description={test || (hook.lastError && hook.last?.delivered_at ? t(`Letzter Fehler (${when(hook.lastError.at)}): ${hook.lastError.error}`, `Last error (${when(hook.lastError.at)}): ${hook.lastError.error}`) : undefined)}>
               <Delivery hook={hook} />
-              <button type="button" className="button" onClick={() => void onTest(hook)}>
-                <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
-              </button>
+              <ConfirmButton className="button" icon={<PaperPlaneTilt size={15} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => onTest(hook)}>
+                {t("Testnachricht senden", "Send test message")}
+              </ConfirmButton>
             </SettingRow>
             {hook.repliesUrl && (
               <SettingRow label={t("Request URL für Slack-Events", "Request URL for Slack events")} description={<code>{hook.repliesUrl}</code>}>
-                <button type="button" className="button" onClick={() => void navigator.clipboard.writeText(hook.repliesUrl!).catch(() => {})}>
-                  <Copy size={14} aria-hidden /> {t("Adresse kopieren", "Copy address")}
-                </button>
+                <CopyButton className="button" value={hook.repliesUrl}>
+                  {t("Adresse kopieren", "Copy address")}
+                </CopyButton>
               </SettingRow>
             )}
           </SettingGroup>

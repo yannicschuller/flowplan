@@ -400,7 +400,7 @@ import { templateCategories, templateKindLabel } from "@/lib/template-categories
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, FunnelSimple, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, FunnelSimple, Key, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { parseMailHash, samePlace, type MailPlace } from "@/lib/mail-app/route";
@@ -2512,7 +2512,7 @@ export default function WorkspaceApp({
     },
     [setStatus, saveStatus],
   );
-  // "Jetzt sperren" on an unlocked protected page (#950): the space closes
+  // "Passwort wieder verlangen" on an unlocked protected page (#950): the space closes
   // for this session.
   const lockProtectedNow = async () => {
     const spaceId = dataRef.current?.protection?.spaceId;
@@ -4943,7 +4943,7 @@ export default function WorkspaceApp({
   const bulkIntoDatabase = bulkTarget.startsWith("page:") ? activePages.find((p) => p.id === bulkTarget.slice(5) && p.kind === "database") : undefined;
   // More actions for the selected pages (#275): in the selection bar's
   // "…" menu and in the context menu of a selected page. Locking is offered
-  // like the single "Seite sperren" (members who may create pages); the
+  // like the single "Schreibgeschützt" (members who may create pages); the
   // server skips the pages the person may not change.
   function selectionMenuItems() {
     const chosen = selectedPages
@@ -4958,13 +4958,13 @@ export default function WorkspaceApp({
         {canCreate && toLock > 0 && (
           <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("lock")}>
             <Lock />
-            {count(toLock, t("Seiten sperren", "Lock pages"), t(`${pagesLabel(toLock)} sperren`, `Lock ${pagesLabel(toLock)}`))}
+            {count(toLock, t("Schreibschützen", "Make read-only"), t(`${pagesLabel(toLock)} schreibschützen`, `Make ${pagesLabel(toLock)} read-only`))}
           </Dropdown.Item>
         )}
         {canCreate && toLock < n && (
           <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("unlock")}>
             <LockOpen />
-            {count(n - toLock, t("Seiten entsperren", "Unlock pages"), t(`${pagesLabel(n - toLock)} entsperren`, `Unlock ${pagesLabel(n - toLock)}`))}
+            {count(n - toLock, t("Schreibschutz aufheben", "Allow editing"), t(`Schreibschutz aufheben (${pagesLabel(n - toLock)})`, `Allow editing (${pagesLabel(n - toLock)})`))}
           </Dropdown.Item>
         )}
         {toStar > 0 && (
@@ -5120,9 +5120,9 @@ export default function WorkspaceApp({
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
         const done =
           operation === "lock"
-            ? t(`${pagesLabel(count)} gesperrt.`, `${pagesLabel(count)} locked.`)
+            ? t(`${pagesLabel(count)} schreibgeschützt.`, `${pagesLabel(count)} now read-only.`)
             : operation === "unlock"
-              ? t(`${pagesLabel(count)} entsperrt.`, `${pagesLabel(count)} unlocked.`)
+              ? t(`Schreibschutz aufgehoben: ${pagesLabel(count)}.`, `Editing allowed again: ${pagesLabel(count)}.`)
               : operation === "favorite"
                 ? t(`${pagesLabel(count)} zu den Favoriten hinzugefügt.`, `${pagesLabel(count)} added to favourites.`)
                 : t(`${pagesLabel(count)} aus den Favoriten entfernt.`, `${pagesLabel(count)} removed from favourites.`);
@@ -6861,11 +6861,11 @@ export default function WorkspaceApp({
             <PageIcon name={shownPageIcon(p.icon, p.kind)} emojiSize={SIDEBAR_EMOJI} />
             <span>{p.title}</span>
             {/* Locked and protected as in the page tree (#1007). */}
-            {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
+            {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Schreibgeschützt", "Read-only")} />}
             {!!p.protected_at && (
-              <span className="favorite-mark tree-protected" title={t("Geschützt", "Protected")}>
-                <LockKey size={12} weight="fill" aria-hidden />
-                <span className="sr-only">{t("Geschützt", "Protected")}</span>
+              <span className="favorite-mark tree-protected" title={t("Mit Passwort geschützt", "Protected with password")}>
+                <Key size={12} weight="fill" aria-hidden />
+                <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
               </span>
             )}
             <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
@@ -8451,6 +8451,8 @@ export default function WorkspaceApp({
                       )}
                     </PageMenu.First>
                     <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />}>
+                      {/* Icon and cover not while reading (#1836). */}
+                      {!reading && (
                       <PageMenu.Item
                         className="dropdown-item"
                         onSelect={() => {
@@ -8460,7 +8462,8 @@ export default function WorkspaceApp({
                         <Flag />
                         {t("Icon ändern", "Change icon")}
                       </PageMenu.Item>
-                      {!data.encrypted && (
+                      )}
+                      {!data.encrypted && !reading && (
                         <PageMenu.Item
                           className="dropdown-item"
                           onSelect={() => setCoverPicker(true)}
@@ -8656,8 +8659,9 @@ export default function WorkspaceApp({
                           {t("Aliasse …", "Aliases …")}
                         </PageMenu.Item>
                       )}
-                      <PageMenu.Item
+                      <PageMenu.CheckboxItem
                         className="dropdown-item"
+                        checked={!!data.page.locked}
                         onSelect={() =>
                           act({
                             action: "page.update",
@@ -8667,8 +8671,8 @@ export default function WorkspaceApp({
                         }
                       >
                         <Lock />
-                        {data.page.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
-                      </PageMenu.Item>
+                        {t("Schreibgeschützt", "Read-only")}{" "}{data.page.locked ? "✓" : ""}
+                      </PageMenu.CheckboxItem>
                       {/* Protected pages (#950): marked by who may edit;
                           unmarking needs the space unlocked. */}
                       {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
@@ -8676,14 +8680,14 @@ export default function WorkspaceApp({
                           className="dropdown-item"
                           onSelect={() => void act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at })}
                         >
-                          <LockKey />
-                          {data.page.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                          <Key />
+                          {data.page.protected_at ? t("Passwortschutz aufheben", "Remove password protection") : t("Mit Passwort schützen", "Protect with password")}
                         </PageMenu.Item>
                       )}
                       {data.protection && (
                         <PageMenu.Item className="dropdown-item" onSelect={() => void lockProtectedNow()}>
-                          <LockKey />
-                          {t("Jetzt sperren", "Lock now")}
+                          <Key />
+                          {t("Passwort wieder verlangen", "Ask for the password again")}
                         </PageMenu.Item>
                       )}
                     </PageMenu.Section>
@@ -8886,6 +8890,8 @@ export default function WorkspaceApp({
                     </PageMenu.Item>
                     </PageMenu.More>
                     <PageMenu.First>
+                      {/* Not while reading (#1837): back to editing first. */}
+                      {!reading && (<>
                       {sheetMenus && <PageMenu.Separator className="dropdown-separator" />}
                     <PageMenu.Item
                       className="dropdown-item danger"
@@ -8900,6 +8906,7 @@ export default function WorkspaceApp({
                       <Trash />
                       {t("In den Papierkorb", "Move to trash")}
                     </PageMenu.Item>
+                      </>)}
                     </PageMenu.First>
               </PageMenu.Root>
               </>)}
@@ -9356,7 +9363,7 @@ export default function WorkspaceApp({
                       source={sourceOpen}
                       sourceNotice={
                         data.page.locked
-                          ? t("Die Seite ist gesperrt. Zum Bearbeiten zuerst entsperren.", "The page is locked. Unlock it first to edit.")
+                          ? t("Die Seite ist schreibgeschützt. Zum Bearbeiten den Schreibschutz im Seitenmenü aufheben.", "The page is read-only. Switch that off in the page menu to edit.")
                           : reading
                             ? t("Im Lesemodus lässt sich der Text nur ansehen.", "In reading mode the text can only be viewed.")
                             : undefined
@@ -9366,7 +9373,7 @@ export default function WorkspaceApp({
                         reading
                           ? t("Im Lesemodus nicht änderbar", "Cannot be changed in reading mode")
                           : data.page.locked
-                            ? t("Die Seite ist gesperrt – nicht änderbar", "The page is locked – cannot be changed")
+                            ? t("Die Seite ist schreibgeschützt", "The page is read-only")
                             : undefined
                       }
                     />
@@ -11157,8 +11164,9 @@ export default function WorkspaceApp({
                               {t("Als ZIP herunterladen", "Download as ZIP")}
                             </Dropdown.Item>
                           )}
-                          <Dropdown.Item
+                          <Dropdown.CheckboxItem
                             className="dropdown-item"
+                            checked={!!target.locked}
                             onSelect={() =>
                               act({
                                 action: "page.update",
@@ -11168,16 +11176,16 @@ export default function WorkspaceApp({
                             }
                           >
                             <Lock />
-                            {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
-                          </Dropdown.Item>
+                            {t("Schreibgeschützt", "Read-only")}{" "}{target.locked ? "✓" : ""}
+                          </Dropdown.CheckboxItem>
                           {/* Protected pages (#950); unmarking needs the space unlocked. */}
                           {PROTECTABLE_KINDS.includes(target.kind) && (
                             <Dropdown.Item
                               className="dropdown-item"
                               onSelect={() => void act({ action: "protection.page", pageId: target.id, protected: !target.protected_at })}
                             >
-                              <LockKey />
-                              {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                              <Key />
+                              {target.protected_at ? t("Passwortschutz aufheben", "Remove password protection") : t("Mit Passwort schützen", "Protect with password")}
                             </Dropdown.Item>
                           )}
                           {!sheetMenus && (

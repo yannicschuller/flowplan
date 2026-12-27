@@ -74,7 +74,7 @@ async function requireEncryptedFolder(user: Identity, pageId: unknown, write = f
   if (page.kind !== "folder") throw new HttpError(400, NOT_A_FOLDER);
   if (write) {
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   }
   return { page, space };
 }

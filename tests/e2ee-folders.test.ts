@@ -157,8 +157,8 @@ test("renaming, moving within the space and the trash", async () => {
   const other = await folder(await encryptedSpace());
   await assert.rejects(act(ana, { action: "e2ee.file.move", pageId: other, fileIds: [first] }), refused(409, NOT_HERE));
   await act(ana, { action: "page.update", pageId: b, patch: { locked: true } }).catch(() => run("UPDATE pages SET locked=1 WHERE id=?", b));
-  await assert.rejects(act(ana, { action: "e2ee.file.move", pageId: a, fileIds: [first] }), refused(409, /gesperrt/));
-  await assert.rejects(act(ana, { action: "e2ee.file.meta", pageId: b, fileId: first, thumb: null }), refused(409, /gesperrt/));
+  await assert.rejects(act(ana, { action: "e2ee.file.move", pageId: a, fileIds: [first] }), refused(409, /schreibgeschützt/));
+  await assert.rejects(act(ana, { action: "e2ee.file.meta", pageId: b, fileId: first, thumb: null }), refused(409, /schreibgeschützt/));
 });
 
 test("versions: the content of then under the name of now", async () => {

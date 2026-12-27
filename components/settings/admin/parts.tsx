@@ -11,7 +11,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { PAGE_SIZES, pageList } from "@/lib/admin-pager";
 import { useLocale, useT } from "../../i18n";
 import { Select } from "../../select";
-import { SaveState, SettingRow, StatusBadge, Switch, useSaveState, type Tone } from "../../settings-ui";
+import { SaveState, SettingRow, StatusBadge, Switch, useSaveState, useSaveButton, SaveActions, type Tone } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 
 // The state of a section in one line: badges, a sentence and – for a
@@ -264,7 +264,7 @@ export function InstanceText({
   const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const stored = settings?.[field] ?? "";
   const [draft, setDraft] = useState(stored);
   useEffect(() => setDraft(stored), [stored]);
@@ -294,21 +294,7 @@ export function InstanceText({
             }}
           />
         )}
-        {(dirty || status.state !== "idle") && (
-          <span className="admin-text-actions">
-            {dirty && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={submit} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
-          </span>
-        )}
+        <SaveActions dirty={dirty} status={status} onDiscard={() => setDraft(stored)} onSave={submit} />
       </div>
     </SettingRow>
   );

@@ -32,7 +32,6 @@ import {
   ArrowSquareOut,
   CaretLeft,
   CaretRight,
-  Check,
   CopySimple,
   CornersIn,
   DownloadSimple,
@@ -42,6 +41,7 @@ import {
   X,
   ClockCounterClockwise,
 } from "@phosphor-icons/react";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
@@ -131,7 +131,6 @@ export default function ExpandViewer({
   const content = shown?.size ?? null;
   // While fitted, a new stage size fits again.
   const fitted = useRef(true);
-  const [copied, setCopied] = useState(false);
   const dragged = useRef(false);
   // Whether the press began beside the picture (with the pointer captured,
   // the click lands on the stage even on the picture).
@@ -173,7 +172,6 @@ export default function ExpandViewer({
     setIndex(next);
     setNatural(null);
     setView(null);
-    setCopied(false);
     fitted.current = true;
   };
 
@@ -483,14 +481,8 @@ export default function ExpandViewer({
                   PNG
                 </button>
                 {item.source &&
-                  button(
-                    copied ? t("Kopiert", "Copied") : t("Quelltext kopieren", "Copy source"),
-                    copied ? <Check size={16} /> : <CopySimple size={16} />,
-                    () =>
-                      void navigator.clipboard?.writeText(item.source || "").then(
-                        () => setCopied(true),
-                        () => {},
-                      ),
+                  (
+                    <CopyButton className="expand-viewer-button" label={t("Quelltext kopieren", "Copy source")} icon={<CopySimple size={16} />} value={item.source} />
                   )}
               </>
             )}

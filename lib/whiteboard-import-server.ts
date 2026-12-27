@@ -118,7 +118,7 @@ export async function importWhiteboardFile(
   if ("pageId" in where) {
     const page = await requirePage(user, where.pageId, true);
     if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     const board = await readBoard(name, bytes);
     return await transaction(async () => {
       const urls = await storeBoardImages(user, page.id, page.workspace_id, board);

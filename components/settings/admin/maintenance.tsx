@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { OpsOverview } from "@/lib/admin-ops";
+import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
-import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
+import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, confirmOf, useSaveButton } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, InstanceText, type StatusItem } from "./parts";
@@ -91,7 +92,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
   const [start, setStart] = useState(notice ? localInput(notice.start) : "");
   const [end, setEnd] = useState(notice ? localInput(notice.end) : "");
   const [editing, setEditing] = useState(!!notice);
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const send = (next: { message: string; start: number; end: number } | null) =>
     run(async () => {
       const answer = await api<OpsOverview>("/api/admin/operations", {
@@ -164,7 +165,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
             <input id="maintenance-end" className="control-md" type="datetime-local" required min={start || undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
           </SettingRow>
           <div className="setting-row admin-form-actions">
-            <SaveState status={status} />
+            <SaveState status={status} errorOnly />
             {notice ? (
               <button
                 type="button"
@@ -186,9 +187,9 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
                 {t("Abbrechen", "Cancel")}
               </button>
             )}
-            <button className="button primary" disabled={status.state === "saving"}>
+            <ConfirmButton type="submit" className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} disabled={status.state === "saving"}>
               {t("Hinweis speichern", "Save notice")}
-            </button>
+            </ConfirmButton>
           </div>
         </form>
       )}

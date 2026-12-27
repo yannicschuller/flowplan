@@ -86,7 +86,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/keep-caret.ts", ["--keyboard-cover", "--keyboard-visible-top"], "the on-screen keyboard"],
   ["components/mobile-tab-bar.tsx", ["--keyboard-inset", "--keyboard-visible-end", "--shell-height"], "the on-screen keyboard; the shell height from the visual viewport in Safari (#777)"],
   ["components/new-page-dialog.tsx", ["--np-height"], "the new-page sheet's height"],
-  ["components/sticky-table-head.ts", ["--sticky-head-y", "--sticky-head-start", "--sticky-head-end", "--sticky-head-lift"], "a table head kept in view, moved by the scroll itself (#1180)"],
+  ["components/sticky-table-head.ts", ["--bulk-top", "--sticky-head-y", "--sticky-head-start", "--sticky-head-end", "--sticky-head-lift"], "a table head kept in view, moved by the scroll itself (#1180)"],
   ["components/sticky-table-foot.ts", ["--sticky-foot-y", "--sticky-foot-room", "--sticky-bar-y", "--table-hscroll-width", "--sticky-foot-start", "--sticky-foot-end", "--sticky-foot-lift", "--sticky-bar-start", "--sticky-bar-end", "--sticky-bar-lift"], "a long table's footer and stand-in scrollbar kept in view (#1099), moved by the scroll itself (#1180)"],
   ["components/survey-results.tsx", ["--heat"], "a result's share"],
   ["components/settings/admin/sftp-backup.tsx", ["--sftp-progress"], "the SFTP backup's progress and the space on its target"],
@@ -137,7 +137,7 @@ test("the runtime list is current: each property is set in its file and read in 
     assert.ok(existsSync(file), file);
     const source = readFileSync(file, "utf8");
     for (const name of names) {
-      assert.match(source, new RegExp(`${name.replace(/-/g, "\\-")}(?![\\w-])`), `${name} is not set in ${file}`);
+      assert.match(source, new RegExp(`${name}(?![\\w-])`), `${name} is not set in ${file}`);
       assert.ok(read.has(name), `${name} is no longer read in app/*.css – remove it from the list`);
     }
   }

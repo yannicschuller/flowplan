@@ -207,7 +207,7 @@ const accessInput = z.object({
 export async function setRowAccess(user: Identity, raw: unknown) {
   const b = accessInput.parse(raw);
   const page = await requirePage(user, b.pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const row = await one<AccessRow>(
     "SELECT id,access,created_by FROM rows WHERE id=? AND page_id=?",
     b.rowId,

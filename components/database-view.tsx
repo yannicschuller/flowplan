@@ -1,4 +1,5 @@
 "use client";
+import { CopyButton } from "./confirm-button";
 import { SlaChip } from "./sla-chip";
 import { clockOptions } from "@/lib/clock";
 import { postUpload } from "@/lib/upload-progress";
@@ -133,8 +134,10 @@ import {
   isTimed,
   validDateValue,
 } from "@/lib/date-values";
+import { viewTypePatch } from "@/lib/view-type";
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/lib/database-gallery";
 import { cardFields, cardRows } from "@/lib/card-fields";
+import { CardCheck } from "./card-check";
 import { GalleryCover } from "./gallery-cover";
 import { fileImageProps, isViewableImage } from "./file-image-viewer";
 import { FileThumbnails } from "./file-thumbnails";
@@ -1875,24 +1878,13 @@ function DatabaseViewBody({
         >
           <Star size={17} weight={starred ? "fill" : "regular"} />
         </button>
-        <button
-          type="button"
+        <CopyButton
           className="icon-button"
-          aria-label={t("Link kopieren", "Copy link")}
-          title={t("Link kopieren", "Copy link")}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`,
-              );
-              showToast({ text: t("Link kopiert", "Link copied") });
-            } catch {
-              onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-            }
-          }}
-        >
-          <LinkIcon size={17} />
-        </button>
+          label={t("Link kopieren", "Copy link")}
+          icon={<LinkIcon size={17} />}
+          value={() => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`}
+          onRefused={onError}
+        />
         {editable && row.role !== "viewer" && (
           // Share this record alone (#231); the database's Share stays with the database.
           <button
@@ -1928,7 +1920,7 @@ function DatabaseViewBody({
           printRoot={() => document.querySelector<HTMLElement>(pageRecord ? ".record-page .row-detail" : ".modal .row-detail")}
           onError={onError}
           onToPage={editable && row.role !== "viewer" ? () => setToPage(row.id) : undefined}
-          onApplyTemplate={editable && row.role !== "viewer" && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined}
+          onApplyTemplate={editable && row.role !== "viewer" && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined}
           onQr={() => setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
           onSuggestTitle={
             editable && row.role !== "viewer" && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
@@ -2022,8 +2014,11 @@ function DatabaseViewBody({
     ];
     const look: SheetAction[] = changes
       ? [
+          // Icon and cover not while reading (#1836).
+          ...(rowReading(row) ? [] : [
           { id: "icon", icon: <Smiley size={18} />, label: row.icon ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: () => setRowIconPicker(true) },
           { id: "cover", icon: <ImageIcon size={18} />, label: row.cover ? t("Cover ändern", "Change cover") : t("Cover hinzufügen", "Add cover"), run: () => setRowCoverPicker(true) },
+          ]),
           ...(allowFieldChanges
             ? [
                 { id: "arrange", icon: <ArrowsDownUp size={18} />, label: t("Eigenschaften anordnen", "Arrange properties"), active: phoneArrange, run: () => setPhoneArrange((v) => !v) },
@@ -2076,7 +2071,7 @@ function DatabaseViewBody({
             printRoot: () => document.querySelector<HTMLElement>(".modal .row-detail"),
             onError,
             onToPage: changes ? () => setToPage(row.id) : undefined,
-            onApplyTemplate: changes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
+            onApplyTemplate: changes && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
             onQr: () => setRecordQr({ id: row.id, title }),
             onSuggestTitle:
               changes && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
@@ -2084,7 +2079,7 @@ function DatabaseViewBody({
                 : undefined,
           }}
           danger={
-            rowEditable(row)
+            rowEditable(row) && !rowReading(row)
               ? {
                   id: "delete",
                   icon: <Trash size={18} />,
@@ -2704,7 +2699,7 @@ function DatabaseViewBody({
               target.role === "viewer"
                 ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
                 : target.page.locked
-                  ? t("Die verknüpfte Datenbank ist gesperrt.", "The linked database is locked.")
+                  ? t("Die verknüpfte Datenbank ist schreibgeschützt.", "The linked database is read-only.")
                   : undefined,
           });
       })
@@ -2891,6 +2886,16 @@ function DatabaseViewBody({
       source = key && chosen.plugin.dataSources?.[key];
     return newPlacement(chosen, source ? JSON.stringify({ [key]: { database: page.id, view: id, properties: guessProperties(source, fields) } }) : "");
   };
+  // The layouts to choose from, for a new view and in a view's settings.
+  const viewTypesHere = (Object.keys(viewIcons) as View["type"][]).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow) && (type !== "flowlet" || (!!flowletBlocks?.length && data.sourceVersion === undefined)));
+  function changeViewType(type: View["type"]) {
+    if (type === view.type) return;
+    const block = type === "flowlet" && !view.flowlet ? flowletBlocks?.[0] : undefined;
+    return updateView({
+      ...viewTypePatch(view, type, { old: [...viewTypeNames[view.type], t(...viewTypeNames[view.type])], next: t(...viewTypeNames[type]) }),
+      ...(block ? { flowlet: viewPlacement(block, view.id) } : {}),
+    });
+  }
   async function updateView(patch: Partial<View>) {
     return updateSchema(
       fields,
@@ -4278,21 +4283,25 @@ function DatabaseViewBody({
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </strong>
-          {/* Every visible property with a value (#130) – and the view's
-              date, shown even when hidden – in fixed lines (#1014):
-              related records, people, dates, the rest. */}
+          {/* Every visible property with a value (#130) in fixed lines
+              (#1014): related records, people, dates, the rest; a checkbox
+              ticked or not (#1823). A hidden date stays hidden like any
+              other property (#1822). */}
           {(() => {
-            const rows = cardRows([
-              ...(dateField && !isEmptyValue(r.cells[dateField.id], dateField.type) ? [dateField] : []),
-              ...cardFields(visibleFields, r.cells, [fields[0].id, dateField?.id]),
-            ]);
+            const rows = cardRows(cardFields(visibleFields, r.cells, [fields[0].id]));
             return (
               rows.length > 0 && (
                 <div className="card-properties">
                   {rows.map((row) => (
                     <div key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
-                        <span key={f.id}>{display(r, f, "button")}</span>
+                        <span key={f.id}>
+                          {f.type === "checkbox" ? (
+                            <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />
+                          ) : (
+                            display(r, f, "button")
+                          )}
+                        </span>
                       ))}
                     </div>
                   ))}
@@ -5318,9 +5327,10 @@ function DatabaseViewBody({
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </span>
-          <span>
-            {/* Compact: up to three properties with a value (#130). */}
-            {cardFields(visibleFields, r.cells, [fields[0].id], 3).map((f) => (
+          <span className="record-list-properties">
+            {/* Every visible property with a value: as many as fit into the
+                line (#1825), three on phones (app/globals.css). */}
+            {cardFields(visibleFields, r.cells, [fields[0].id], { unticked: false }).map((f) => (
               <span key={f.id}>{display(r, f, "button")}</span>
             ))}
           </span>
@@ -7502,6 +7512,15 @@ function DatabaseViewBody({
                       }}
                     />
                   </SettingsRow>
+                  <SettingsRow label={t("Darstellung", "Display")}>
+                    <Select aria-label={t("Darstellung", "Display")} disabled={!viewEditable} value={view.type} onChange={(e) => void changeViewType(e.target.value as View["type"])}>
+                      {(viewTypesHere.includes(view.type) ? viewTypesHere : [view.type, ...viewTypesHere]).map((type) => (
+                        <option key={type} value={type}>
+                          {t(...viewTypeNames[type])}
+                        </option>
+                      ))}
+                    </Select>
+                  </SettingsRow>
                   <SettingsRow label={t("Einträge öffnen als", "Open records as")}>
                     <Select
                       aria-label={t("Einträge öffnen als", "Open records as")}
@@ -9456,7 +9475,7 @@ function DatabaseViewBody({
           <fieldset className="view-type-picker">
             <legend>{t("Darstellung", "Display")}</legend>
             <div role="radiogroup" aria-label={t("Darstellung", "Display")} className="view-type-grid">
-              {(Object.keys(viewIcons) as View["type"][]).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow) && (type !== "flowlet" || (!!flowletBlocks?.length && data.sourceVersion === undefined))).map((type) => {
+              {viewTypesHere.map((type) => {
                 const Icon = viewIcons[type];
                 return (
                   <label key={type} className="view-type-card" data-active={viewType === type}>
@@ -9711,7 +9730,7 @@ function DatabaseViewBody({
                   const credit = coverCredit(selected.cover, data.images);
                   return credit && <CoverCreditLine credit={credit} t={t} />;
                 })()}
-                {selectedEditable && (
+                {selectedEditable && !readingRecord && (
                   <button
                     className="button compact cover-change"
                     onClick={() => setRowCoverPicker(true)}
@@ -9744,7 +9763,7 @@ function DatabaseViewBody({
                   act={act}
                 />
               )}
-            {selectedEditable && !phoneRecord && (
+            {selectedEditable && !readingRecord && !phoneRecord && (
               <div className="row-title-tools">
                 <button
                   className={`text-button${selected.icon ? "" : " row-icon-add"}`}
@@ -10058,7 +10077,8 @@ function DatabaseViewBody({
                 {!commentsFirst && recordComments}
               </div>
             </div>
-            {selectedEditable && !phoneRecord && (
+            {/* Not while reading (#1837): back to editing first. */}
+            {selectedEditable && !readingRecord && !phoneRecord && (
               <button
                 className="button danger"
                 onClick={() => {

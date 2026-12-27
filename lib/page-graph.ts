@@ -282,7 +282,7 @@ export async function linkMention(
   const sourcePage = await requirePage(user, source.pageId, true);
   const targetPage = await requirePage(user, target.pageId);
   if (target.rowId) await requireRow(user, targetPage.id, target.rowId);
-  if (sourcePage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (sourcePage.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (source.rowId) {
     const row = await one<{ id: string; access: string; created_by: string }>(
       "SELECT id,access,created_by FROM rows WHERE id=? AND page_id=?",

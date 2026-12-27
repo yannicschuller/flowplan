@@ -15,6 +15,7 @@ import { ArrowsClockwise, Check, Copy, EnvelopeSimple, PencilSimple, Plus, Trash
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import type { Page } from "@/lib/types";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
@@ -45,7 +46,6 @@ type Listing = { imap: boolean; domain: string; replyMail?: boolean; addresses: 
 
 const when = (ms: number | null) =>
   ms ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "short", timeStyle: "short" })) : tr("noch nie", "never yet");
-const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => {});
 
 export function InboundMailSettings({ workspaceId, pages, onError }: { workspaceId: string; pages: Page[]; onError: (message: string) => void }) {
   const t = useT();
@@ -283,9 +283,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                   <button type="button" className="icon-button" title={t("Bearbeiten", "Edit")} aria-label={t("E-Mail-Eingang bearbeiten", "Edit inbound address")} onClick={() => edit(a)}>
                     <PencilSimple size={18} />
                   </button>
-                  <button type="button" className="icon-button" title={t("Adresse kopieren", "Copy address")} aria-label={t("Adresse kopieren", "Copy address")} onClick={() => copy(address)}>
-                    <Copy size={18} />
-                  </button>
+                  <CopyButton className="icon-button" label={t("Adresse kopieren", "Copy address")} icon={<Copy size={18} />} value={address} />
                   <button
                     type="button"
                     className="icon-button"

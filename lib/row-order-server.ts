@@ -137,7 +137,7 @@ export async function moveRow(
     })
     .parse(input);
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const d = context || await schema(pageId),
     view = d.views.find((v) => v.id === b.viewId);
   if (d.version !== b.version)

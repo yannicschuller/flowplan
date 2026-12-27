@@ -30,7 +30,7 @@ export async function configureRelation(
     throw new HttpError(400, "Relation fehlt.");
   const target = await requirePage(user, field.relationPage, true);
   if (source.locked || target.locked)
-    throw new HttpError(409, "Eine verknüpfte Datenbank ist gesperrt.");
+    throw new HttpError(409, "Eine verknüpfte Datenbank ist schreibgeschützt.");
   if (source.workspace_id !== target.workspace_id || target.kind !== "database")
     throw new HttpError(400, "Ungültige Zieldatenbank.");
   const current = (await relationPairs(pageId)).find(

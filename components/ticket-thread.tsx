@@ -3,6 +3,7 @@ import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, EnvelopeSimple } from "@phosphor-icons/react";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { recordPart } from "@/lib/record-context-client";
@@ -28,8 +29,7 @@ export default function TicketThread({
   const t = useT();
   const [thread, setThread] = useState<Thread | null>(null),
     [body, setBody] = useState(""),
-    [busy, setBusy] = useState(false),
-    [copied, setCopied] = useState(false);
+    [busy, setBusy] = useState(false);
   const load = useCallback(
     (first = false) => {
       const own = () => api<Thread>(`/api/ticket-thread?page=${pageId}&row=${rowId}`);
@@ -59,17 +59,9 @@ export default function TicketThread({
           t("Ohne E-Mail-Adresse – die Antwort sieht die Person über ihren Link.", "No e-mail address – the person sees replies through their link.")
         )}
         {thread.ticket.url && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={async () => {
-              await navigator.clipboard.writeText(thread.ticket!.url!);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
-            }}
-          >
-            <Copy aria-hidden /> {copied ? t("Link kopiert", "Link copied") : t("Kundenlink kopieren", "Copy customer link")}
-          </button>
+          <CopyButton className="text-button" value={thread.ticket.url} done={t("Link kopiert", "Link copied")}>
+            {t("Kundenlink kopieren", "Copy customer link")}
+          </CopyButton>
         )}
       </p>
       <ol className="ticket-messages">

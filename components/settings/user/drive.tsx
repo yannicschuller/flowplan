@@ -4,9 +4,10 @@
 // (lib/webdav-passwords.ts). Only there while the administration has it on
 // (components/settings.tsx).
 import { useCallback, useEffect, useId, useState } from "react";
-import { Check, Copy, HardDrives, Trash } from "@phosphor-icons/react";
+import { Copy, HardDrives, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { WEBDAV_NAME_MAX, type WebdavPassword, type WebdavScope, type WebdavSettings } from "@/lib/webdav-shared";
+import { CopyButton } from "../../confirm-button";
 import { confirmDanger } from "../../confirm-dialog";
 import { useT } from "../../i18n";
 import { Select } from "../../select";
@@ -21,28 +22,10 @@ const day = (at: number) => new Date(at).toLocaleDateString(LOCALE_TAG, { dateSt
 // A value to take over into another program.
 function CopyValue({ label, value }: { label: string; value: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
   return (
     <span className="drive-value">
       <code>{value}</code>
-      <button
-        type="button"
-        className="button"
-        aria-label={t(`${label} kopieren`, `Copy ${label}`)}
-        onClick={() =>
-          void navigator.clipboard
-            .writeText(value)
-            .then(() => setCopied(true))
-            .catch(() => {})
-        }
-      >
-        {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} <span aria-live="polite">{copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}</span>
-      </button>
+      <CopyButton className="button" aria-label={t(`${label} kopieren`, `Copy ${label}`)} icon={<Copy size={14} aria-hidden />} value={value} />
     </span>
   );
 }

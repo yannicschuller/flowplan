@@ -7,11 +7,10 @@ import { Code } from "@phosphor-icons/react";
 import { EMBED_HEIGHT, embedCode, websiteOrigin, type EmbedLook } from "@/lib/appointments/embed";
 import type { OwnType } from "@/lib/appointments/manage";
 import { APPOINTMENT_LIMITS } from "@/lib/appointments/shared";
-import { copyToClipboard } from "../clipboard-fallback";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { Select } from "../select";
 import { NumberField, SaveState, SettingGroup, SettingRow, SwitchRow, useSaveState } from "../settings-ui";
-import { showToast } from "../toast";
 import { api, Modal } from "../ui";
 
 type Data = { base: string; page: { slug: string; title: string; enabled: boolean; websites: string[] }; types: OwnType[] };
@@ -129,9 +128,9 @@ function EmbedDialog({ data, onClose }: { data: Data; onClose: () => void }) {
         <button type="button" className="button" onClick={onClose}>
           {t("Schließen", "Close")}
         </button>
-        <button type="button" className="button primary" onClick={() => void copyToClipboard(code).then((ok) => ok && showToast({ text: t("Code kopiert.", "Code copied.") }))}>
+        <CopyButton className="button primary" value={code}>
           {t("Code kopieren", "Copy code")}
-        </button>
+        </CopyButton>
       </div>
     </Modal>
   );

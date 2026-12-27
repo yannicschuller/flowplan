@@ -58,6 +58,7 @@ import {
   type KindTile,
 } from "@/lib/calendar-connect";
 import type { Field, View } from "@/lib/types";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { Select } from "./select";
@@ -354,7 +355,7 @@ export function CalendarWizard({
       draft.kind === "caldav" ? (
         <CaldavStep draft={draft} change={change} busy={busy} connected={connected} onConnect={() => void connectCaldav()} missing={missing} />
       ) : (
-        <IcsStep draft={draft} change={change} busy={busy} tested={tested} onTest={() => void testIcs()} missing={missing} />
+        <IcsStep draft={draft} change={change} busy={busy} tested={tested} onTest={async () => !!(await testIcs())} missing={missing} />
       ),
     signin: <SignInStep kind={draft.kind} />,
     sync: <SyncStep draft={draft} change={change} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} status={status} />,
@@ -503,7 +504,7 @@ function KindStep({
   );
 }
 
-function IcsStep({ draft, change, busy, tested, onTest, missing }: StepProps & { busy: boolean; tested: { url: string; events: number } | null; onTest: () => void; missing: CalendarProblem[] }) {
+function IcsStep({ draft, change, busy, tested, onTest, missing }: StepProps & { busy: boolean; tested: { url: string; events: number } | null; onTest: () => Promise<boolean>; missing: CalendarProblem[] }) {
   const t = useT();
   const current = tested && tested.url === icsAddress(draft.icsUrl).url;
   return (
@@ -529,9 +530,9 @@ function IcsStep({ draft, change, busy, tested, onTest, missing }: StepProps & {
         )}
       </p>
       <div className="cw-test">
-        <button type="button" className="button" disabled={busy || !!icsAddress(draft.icsUrl).problem} onClick={onTest}>
-          <CloudArrowDown size={15} aria-hidden /> {t("Verbindung testen", "Test the connection")}
-        </button>
+        <ConfirmButton className="button" disabled={busy || !!icsAddress(draft.icsUrl).problem} icon={<CloudArrowDown size={15} aria-hidden />} done={t("Verbunden", "Connected")} onClick={onTest}>
+          {t("Verbindung testen", "Test the connection")}
+        </ConfirmButton>
         {current && (
           <p className="cw-ok" role="status">
             <CheckCircle size={16} weight="fill" aria-hidden /> {t(`Erreichbar – ${tested!.events} Termine gefunden.`, `Reachable – ${tested!.events} events found.`)}

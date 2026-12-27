@@ -10,6 +10,7 @@ import type { TeamMember, TeamType } from "@/lib/appointments/team";
 import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS, type PlaceKind, type QuestionKind, type Weekday } from "@/lib/appointments/shared";
 import { newIdempotencyKey } from "@/lib/idempotency-key";
 import { OPTION_COLORS, type OptionColor } from "@/lib/option-colors";
+import { ConfirmButton } from "../confirm-button";
 import { colorLabel } from "../color-label";
 import { confirmDanger } from "../confirm-dialog";
 import { DateField, deviceToday } from "../date-picker";
@@ -17,7 +18,7 @@ import { useT } from "../i18n";
 import { timeZones } from "../scheduling/meeting-format";
 import { Select } from "../select";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle } from "../settings-dialog";
-import { NumberField, SaveState, useSaveState } from "../settings-ui";
+import { NumberField, SaveState, confirmOf, useSaveButton } from "../settings-ui";
 import { api } from "../ui";
 import { AfterTab } from "./after-settings";
 import { HolidaySettings } from "./holiday-settings";
@@ -41,7 +42,7 @@ export function TypeEditor({ type, data, members, fresh, onClose, onSaved }: { t
   const [tab, setTab] = useState<Tab>("general");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [isNew, setIsNew] = useState(!!fresh);
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const value: Draft = draft ?? { name: type.name, slug: type.slug, enabled: isNew || type.enabled, config: type.config, ...("hosts" in type ? { together: type.together, hosts: type.hosts } : {}) };
   const change = (patch: Partial<Draft>) => setDraft({ ...value, ...patch });
   const set = (patch: Partial<TypeConfig>) => change({ config: { ...value.config, ...patch } });
@@ -89,16 +90,16 @@ export function TypeEditor({ type, data, members, fresh, onClose, onSaved }: { t
       ]}
       footer={
         draft || isNew || status.state !== "idle" ? (
-          <SettingsFooter text={status.state === "idle" ? isNew ? t("Noch nicht gespeichert, erst danach buchbar", "Not saved yet, bookable only afterwards") : t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} />}>
+          <SettingsFooter text={status.state === "idle" ? isNew ? t("Noch nicht gespeichert, erst danach buchbar", "Not saved yet, bookable only afterwards") : t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} errorOnly />}>
             {(draft || isNew) && (
-              <>
-                <button type="button" className="button" onClick={() => (isNew ? void close() : setDraft(null))}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" disabled={status.state === "saving" || !value.name.trim()} onClick={() => void save()}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
+              <button type="button" className="button" onClick={() => (isNew ? void close() : setDraft(null))}>
+                {t("Verwerfen", "Discard")}
+              </button>
+            )}
+            {(draft || isNew || status.state !== "error") && (
+              <ConfirmButton className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} disabled={status.state === "saving" || !value.name.trim()} onClick={() => void ((draft || isNew) && save())}>
+                {t("Speichern", "Save")}
+              </ConfirmButton>
             )}
           </SettingsFooter>
         ) : undefined

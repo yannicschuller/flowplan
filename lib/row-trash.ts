@@ -155,7 +155,7 @@ async function entry(user: Identity, raw: unknown) {
   );
   if (!found) throw new HttpError(404, "Eintrag nicht im Papierkorb.");
   const page = await requirePage(user, found.page_id, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   const payload = JSON.parse(found.payload) as Payload;
   const role = await trashedRole(user, page, payload);

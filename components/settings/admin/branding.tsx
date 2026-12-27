@@ -14,7 +14,7 @@ import { Globe, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
-import { EmptyState, SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
+import { EmptyState, SettingGroup, SettingRow, useSaveButton, SaveActions } from "../../settings-ui";
 import { api } from "../../ui";
 import { useAdmin } from "../admin-context";
 import { BrandAssetRow, uploadBrandFile, type BrandSlot } from "../brand-assets";
@@ -210,7 +210,7 @@ function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body
   const [draft, setDraft] = useState<Settings>(view.settings);
   const stored = JSON.stringify(view.settings);
   useEffect(() => setDraft(JSON.parse(stored) as Settings), [stored]);
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const dirty = JSON.stringify(draft) !== stored;
   const set = (key: keyof Settings, value: string | null) => setDraft((d) => ({ ...d, [key]: value || undefined }));
   const save = () =>
@@ -266,21 +266,7 @@ function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body
           </Select>
         </SettingRow>
       )}
-      {(dirty || status.state !== "idle") && (
-        <div className="branding-save">
-          {dirty && (
-            <>
-              <button type="button" className="button" onClick={() => setDraft(JSON.parse(stored) as Settings)} disabled={status.state === "saving"}>
-                {t("Verwerfen", "Discard")}
-              </button>
-              <button type="button" className="button primary" onClick={save} disabled={status.state === "saving"}>
-                {t("Speichern", "Save")}
-              </button>
-            </>
-          )}
-          <SaveState status={status} />
-        </div>
-      )}
+      <SaveActions className="branding-save" dirty={dirty} status={status} onDiscard={() => setDraft(JSON.parse(stored) as Settings)} onSave={save} />
     </>
   );
 }

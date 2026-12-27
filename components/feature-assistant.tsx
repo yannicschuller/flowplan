@@ -108,7 +108,7 @@ import { saveFeatureModules, setFeatureModulesOff, setFeatureModulesStandard, us
 import { suggestFeaturesAi } from "@/lib/ai/client";
 import { serverMessage } from "@/lib/server-message";
 import type { SetupConfig, SetupNote } from "@/lib/feature-assistant/setup-link";
-import { copyToClipboard } from "./clipboard-fallback";
+import { CopyButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { aiLocale } from "@/lib/i18n";
 import { confirmDanger } from "./confirm-dialog";
@@ -688,17 +688,16 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
   useEffect(() => {
     void codec().catch(() => {});
   }, []);
-  const copy = async () => {
+  const makeLink = async () => {
     const { encodeSetupConfig, setupHash } = await codec();
     const next = `${location.origin}/${setupHash(encodeSetupConfig(a.exportConfig()))}`;
     setLink(next);
-    const copied = await copyToClipboard(next);
-    setStatus(
-      copied
-        ? t("Link kopiert – wer ihn als Admin öffnet, sieht diesen Vorschlag zum Prüfen.", "Link copied – an administrator who opens it sees this proposal to check.")
-        : t("Kopieren ging nicht – der Link ist markiert, kopiere ihn selbst.", "Copying did not work – the link is selected, copy it yourself."),
-    );
-    if (!copied) requestAnimationFrame(() => input.current?.select());
+    setStatus(t("Wer den Link als Admin öffnet, sieht diesen Vorschlag zum Prüfen.", "An administrator who opens the link sees this proposal to check."));
+    return next;
+  };
+  const refused = () => {
+    setStatus(t("Kopieren ging nicht – der Link ist markiert, kopiere ihn selbst.", "Copying did not work – the link is selected, copy it yourself."));
+    requestAnimationFrame(() => input.current?.select());
   };
   const download = async () => {
     const { setupSettingsFile } = await codec();
@@ -719,9 +718,9 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
   return (
     <div className="assistant-export">
       <div className="assistant-export-buttons">
-        <button type="button" className="button compact" onClick={() => void copy()}>
-          <LinkSimple size={15} aria-hidden /> {t("Als Link kopieren", "Copy as link")}
-        </button>
+        <CopyButton className="button compact" icon={<LinkSimple size={15} aria-hidden />} value={makeLink} onRefused={refused}>
+          {t("Als Link kopieren", "Copy as link")}
+        </CopyButton>
         <button type="button" className="button compact" onClick={() => void download()}>
           <DownloadSimple size={15} aria-hidden /> {t("Als Einstellungsdatei herunterladen", "Download as settings file")}
         </button>

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Große Importe melden nicht mehr zu früh einen Fehler, während der Server noch arbeitet. Wer einen zweiten Import startet, sieht den Stand des laufenden und kann ihn abbrechen, solange er noch liest.",
+  "en": "Large imports no longer report an error too early while the server is still working. Starting a second import shows how far the running one is, and it can be cancelled while it still reads.",
+  "issues": [
+    1819
+  ]
+}

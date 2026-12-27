@@ -5,12 +5,11 @@
 import { useEffect, useState } from "react";
 import { LinkSimple } from "@phosphor-icons/react";
 import type { Role } from "@/lib/types";
-import { copyToClipboard } from "./clipboard-fallback";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { Hint } from "./share-hint";
 import { ShareRequestForm, ShareRequests, type MyShareRequest, type ShareRequestEntry } from "./share-request";
-import { showToast } from "./toast";
 import { Avatar, api } from "./ui";
 
 export type Shares = {
@@ -85,11 +84,6 @@ export function PagePeople({
     } finally {
       setBusy(false);
     }
-  };
-  const copyInvite = async (token: string) => {
-    const link = `${location.origin}/?invite=${token}`;
-    if (await copyToClipboard(link)) showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-    else onError(link);
   };
   const roleLabel = (value: Role) =>
     value === "owner" ? t("Eigentümer", "Owner") : value === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role");
@@ -205,15 +199,16 @@ export function PagePeople({
               <small>{t("Eingeladen, noch kein Konto", "Invited, no account yet")}</small>
             </span>
             {p.inviteToken && (
-              <button
-                type="button"
+              <CopyButton
                 className="button compact"
                 title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
                 aria-label={t(`Einladungslink für ${p.email} kopieren`, `Copy the invitation link for ${p.email}`)}
-                onClick={() => void copyInvite(p.inviteToken!)}
+                icon={<LinkSimple size={14} aria-hidden />}
+                value={() => `${location.origin}/?invite=${p.inviteToken}`}
+                onRefused={() => onError(`${location.origin}/?invite=${p.inviteToken}`)}
               >
-                <LinkSimple size={14} aria-hidden /> {t("Einladungslink kopieren", "Copy invitation link")}
-              </button>
+                {t("Einladungslink kopieren", "Copy invitation link")}
+              </CopyButton>
             )}
             {roleSelect(p.role, t(`Seitenrechte für ${p.email}`, `Page permissions for ${p.email}`), (value) => void command({ action: "page.shareUpdate", email: p.email, role: value }))}
           </li>

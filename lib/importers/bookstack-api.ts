@@ -37,7 +37,7 @@ import { resolve } from "node:path";
 import { HttpError } from "../auth";
 import { privateAddress, safeFetch } from "../safe-fetch";
 import { securityEvent } from "../security-events";
-import { jobProgress } from "../background-jobs";
+import { jobProgress, jobStopPoint } from "../background-jobs";
 import { ct } from "../content-locale";
 import { markdownToRawHtml } from "../markdown-html";
 import { attr, esc, fileRef, find, hasClass, isElement, isImage, mimeOf, pageRef, parseHtml, renderNodes, text, type Element, type Rule } from "./html";
@@ -658,6 +658,7 @@ export async function readBookStack(credentials: BookStackCredentials, selection
     let done = 0;
     for (const { kind, id, page } of ordered) {
       done++;
+      await jobStopPoint();
       await jobProgress(0.06 + (0.84 * done) / ordered.length);
       let detail: Json;
       try {

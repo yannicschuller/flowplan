@@ -508,8 +508,9 @@ async function studyDeck(ctx: SceneContext, title: string, settings: Record<stri
 // The issue sync example (#1184): one connection to acme/web (no request
 // leaves the server until a sync runs) and one database mapped to it. A
 // repository feeds one database only, so every variant reuses the first.
-async function issueSyncExample(ctx: SceneContext): Promise<string> {
-  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string }[] }[] };
+// With several repositories (#1839) the "Repository" property is mapped.
+async function issueSyncExample(ctx: SceneContext, title = "Bug tracker", repos = ["acme/web"]): Promise<string> {
+  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string; repo: string }[] }[] };
   const overview = async () => (await (await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)).json()) as Overview;
   const find = async () => (await overview()).connections?.find((c) => c.provider === "github" && c.repo === "acme/web");
   let connection = await find();
@@ -518,8 +519,10 @@ async function issueSyncExample(ctx: SceneContext): Promise<string> {
     connection = await find();
   }
   if (!connection) throw new Error("issue sync: no connection");
-  if (connection.databases[0]) return connection.databases[0].pageId;
-  const db = await ctx.fixture({ kind: "database", title: "Bug tracker" });
+  const mapped = (from: Awaited<ReturnType<typeof find>>) => from?.databases.find((d) => d.repo === repos[0])?.pageId;
+  const known = mapped(connection);
+  if (known) return known;
+  const db = await ctx.fixture({ kind: "database", title });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
     action: "database.update",
@@ -529,15 +532,16 @@ async function issueSyncExample(ctx: SceneContext): Promise<string> {
       { id: "title", name: "Title", type: "text" },
       { id: "status", name: "Status", type: "select", options: ["Open", "In progress", "In review", "Done", "Closed"] },
       { id: "notes", name: "Notes", type: "text" },
+      ...(repos.length > 1 ? [{ id: "repository", name: "Repository", type: "select", options: repos }] : []),
     ],
     views: database.views,
   });
-  const config = { title: "title", body: "notes", status: { field: "status", map: [] }, comments: { pull: true, push: false } };
+  const config = { title: "title", body: "notes", status: { field: "status", map: [] }, repository: repos.length > 1 ? "repository" : "", comments: { pull: true, push: false } };
   try {
-    await ctx.command({ action: "issueSync.map", pageId: db, connectionId: connection.id, repo: "acme/web", config });
+    await ctx.command({ action: "issueSync.map", pageId: db, connectionId: connection.id, repos, config });
   } catch {
     // Another variant mapped the repository first: use its database.
-    const other = (await find())?.databases[0]?.pageId;
+    const other = mapped(await find());
     if (other) return other;
     throw new Error("issue sync: mapping failed");
   }
@@ -3903,7 +3907,7 @@ const pages: Scene[] = [
     group: "Dialogs",
     title: "Set up a custom domain",
     path: docPath,
-    covers: ["components/domain-wizard.tsx"],
+    covers: ["components/domain-wizard.tsx", "components/setup-wizard-parts.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "admin.settings", settings: { customDomains: true } });
       await ctx.command({ action: "page.publish", pageId: ctx.ids.documentId, enabled: true });
@@ -4910,6 +4914,7 @@ const editorScenes: Scene[] = [
     id: "markdown-edit",
     group: "Documents & editor",
     title: "Edit as Markdown",
+    covers: ["components/markdown-source.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await pageAction(page, "Edit as Markdown");
@@ -5267,7 +5272,7 @@ const databaseScenes: Scene[] = [
     id: "database-group-totals",
     group: "Databases",
     title: "Grouped table: totals and selection",
-    covers: ["components/database-view.tsx", "components/virtual-rows.tsx"],
+    covers: ["components/database-view.tsx", "components/virtual-rows.tsx", "components/sticky-table-head.ts"],
     // Phones open a database as cards.
     devices: ["desktop"],
     steps: async (page, ctx) => {
@@ -5280,13 +5285,34 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // Scrolled down with a record selected: the selection's bar above the
+  // header row (#1829).
+  {
+    id: "database-selection-bar",
+    group: "Databases",
+    title: "Selected records while scrolling",
+    covers: ["components/sticky-table-head.ts"],
+    devices: ["desktop"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx);
+      await page.setViewportSize({ width: 1440, height: 620 });
+      await ctx.open(`#page=${db}`);
+      const row = page.locator(".data-table tbody tr[data-row-id]").first();
+      await row.waitFor({ timeout: 20_000 });
+      await loaded(page);
+      await row.getByRole("checkbox").first().check();
+      await page.locator(".bulk-toolbar").waitFor();
+      await page.evaluate(() => document.querySelector(".main-scroll")?.scrollTo(0, 420));
+      await ctx.settle();
+    },
+  },
   // A grouped gallery (#1438): each group a header with its option's chip,
   // the count and the packed total above its cards; one group is folded.
   {
     id: "database-gallery-grouped",
     group: "Databases",
     title: "Grouped gallery",
-    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts"],
+    covers: ["components/database-view.tsx", "components/database-toolbar.tsx", "lib/database-groups.ts", "components/card-check.tsx", "lib/card-fields.ts"],
     steps: async (page, ctx) => {
       const { db } = await packingList(ctx, {
         type: "gallery",
@@ -5360,6 +5386,8 @@ const databaseScenes: Scene[] = [
       id: `database-${id}`,
       group: "Databases",
       title: `View: ${name}`,
+      // What cards and list lines show (#1823, #1825).
+      ...(id === "list" || id === "gallery" ? { covers: ["lib/card-fields.ts"] } : {}),
       path: dbPath,
       steps: async (page) => {
         await openView(page, name);
@@ -5594,7 +5622,7 @@ const databaseScenes: Scene[] = [
     id: "database-view-settings",
     group: "Databases",
     title: "View settings",
-    covers: ["components/database-view.tsx"],
+    covers: ["components/database-view.tsx", "lib/view-type.ts"],
     path: dbPath,
     steps: async (page) => {
       await page.getByTitle("View and properties", { exact: true }).click();
@@ -6027,8 +6055,8 @@ const databaseScenes: Scene[] = [
   },
   // A database's issue sync (#1184), opened by its address
   // ("&issueSync=1"): connected to a GitHub repository, a status whose
-  // open/closed is suggested, and five issue fields without a property
-  // ("Eigenschaft erstellen", "Alle fehlenden erstellen (5)").
+  // open/closed is suggested, and six issue fields without a property
+  // ("Eigenschaft erstellen", "Alle fehlenden erstellen (6)").
   {
     id: "database-issue-sync",
     group: "Databases",
@@ -6038,7 +6066,22 @@ const databaseScenes: Scene[] = [
       const db = await issueSyncExample(ctx);
       await ctx.open(`#page=${db}&issueSync=1`);
       await page.getByRole("dialog").last().waitFor();
-      await page.getByRole("dialog").last().getByText("Create all missing (5)").waitFor();
+      await page.getByRole("dialog").last().getByText("Create all missing (6)").waitFor();
+    },
+  },
+  // Three repositories in one database (#1839): the list with its remove
+  // buttons and "Add repository".
+  {
+    id: "database-issue-sync-repositories",
+    group: "Databases",
+    title: "Issue sync with several repositories",
+    covers: ["components/issue-sync-database.tsx", "lib/issue-sync-mapping.ts"],
+    steps: async (page, ctx) => {
+      const db = await issueSyncExample(ctx, "All issues", ["acme/api", "acme/app", "acme/docs"]);
+      await ctx.open(`#page=${db}&issueSync=1`);
+      const dialog = page.getByRole("dialog").last();
+      await dialog.getByText("GitHub · 3 repositories").waitFor();
+      await dialog.getByRole("button", { name: "Add repository" }).waitFor();
     },
   },
   // A calendar of a phone brought in by the app (lib/device-calendars.ts):
@@ -8172,6 +8215,23 @@ const dialogScenes: Scene[] = [
       await wizard.getByRole("region", { name: "Preview of the import" }).getByText("3 records, 3 columns", { exact: false }).waitFor();
     },
   },
+  // Another import still runs (#1819): its progress, and cancelling it.
+  {
+    id: "import-wizard-running",
+    group: "Dialogs",
+    title: "Import: another one still running",
+    path: "#settings/data",
+    covers: ["components/import-running.tsx", "components/import-client.ts", "app/import-wizard.css"],
+    steps: async (page) => {
+      const job = "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00";
+      await page.route("**/api/import/source?*", (route) => route.fulfill({ status: 409, json: { error: "Es läuft schon ein Import. Bitte warte, bis er fertig ist.", running: { job, label: "Notion" } } }));
+      await page.route("**/api/import/source/job?*", (route) => route.fulfill({ json: { status: "running", progress: 0.42, cancellable: true } }));
+      await page.getByRole("button", { name: "Import …" }).click();
+      const wizard = page.getByRole("dialog", { name: "Import" });
+      await wizard.getByLabel("File to import").setInputFiles({ name: "Notes.enex", mimeType: "application/xml", buffer: Buffer.from("<en-export></en-export>") });
+      await wizard.getByRole("button", { name: "Cancel import" }).waitFor();
+    },
+  },
   {
     id: "workspace-switcher",
     group: "Dialogs",
@@ -9195,6 +9255,26 @@ const dialogScenes: Scene[] = [
       },
     }),
   ),
+  // A copy button right after its click (#1844): green, with the check mark.
+  // It goes back after two seconds, so that timer never fires here.
+  {
+    id: "settings-api-copied",
+    group: "Settings",
+    title: "API: a copied address",
+    path: "#settings/api",
+    covers: ["components/confirm-button.tsx", "app/confirm-button.css", "components/integration-settings.tsx"],
+    steps: async (page) => {
+      const copy = page.locator(".confirm-button").first();
+      await copy.waitFor();
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } });
+        const later = window.setTimeout.bind(window);
+        window.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => (ms === 2000 ? 0 : later(run, ms, ...rest))) as typeof window.setTimeout;
+      });
+      await copy.click();
+      await page.locator('.confirm-button[data-confirm="done"]').waitFor();
+    },
+  },
   {
     id: "delete-account",
     group: "Dialogs",
@@ -9215,15 +9295,18 @@ const dialogScenes: Scene[] = [
 const SECTION_COVERS: Record<string, string[]> = {
   "admin-threats": ["components/settings/admin/security-center.tsx"],
   "admin-mail": ["components/settings/admin/mail.tsx"],
-  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
-  "admin-general": ["components/settings/admin/branding.tsx"],
-  "admin-extensions": ["components/settings/admin/flowlets.tsx"],
+  "admin-push": ["components/settings/admin/push.tsx"],
+  "admin-messengers": ["components/settings/admin/messengers.tsx"],
+  "admin-maintenance": ["components/settings/admin/maintenance.tsx"],
+  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "app/admin-monitoring.css"],
+  "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx"],
+  "admin-extensions": ["components/settings/admin/flowlets.tsx", "components/settings/admin/image-library.tsx"],
   "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
-  "admin-signin": ["components/settings/admin/signin.tsx"],
-  "admin-storage": ["components/admin-storage.tsx"],
+  "admin-signin": ["components/settings/admin/signin.tsx", "components/admin-directory.tsx"],
+  "admin-storage": ["components/admin-storage.tsx", "components/settings/admin/storage.tsx", "components/settings/admin/sftp-backup.tsx"],
   "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx"],
-  "settings-security": ["components/settings/user/security.tsx"],
+  "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx"],
   "settings-ai": ["components/ai-settings.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
@@ -9234,7 +9317,9 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
-  "settings-connections": ["components/settings/user/connections.tsx"],
+  "settings-connections": ["components/settings/user/connections.tsx", "components/issue-sync-settings.tsx"],
+  "settings-workspace": ["components/settings/user/workspace.tsx", "components/inbound-mail-settings.tsx"],
+  "settings-notifications": ["components/messenger-settings.tsx", "components/push-test.tsx"],
   "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
 };
 
@@ -10819,7 +10904,7 @@ const designSystemScenes: Scene[] = [
     title: "UI building blocks",
     path: "/ui-kit",
     fullPage: true,
-    covers: ["components/ui-kit/controls.tsx", "components/ui-kit/rows.tsx", "components/ui-kit/panels.tsx", "components/ui-kit/gallery.tsx", "app/ui-kit.css"],
+    covers: ["components/ui-kit/controls.tsx", "components/ui-kit/rows.tsx", "components/ui-kit/panels.tsx", "components/ui-kit/gallery.tsx", "app/ui-kit.css", "components/confirm-button.tsx", "app/confirm-button.css", "components/settings-ui.tsx"],
     steps: async (page) => {
       await page.locator(".ui-kit-page").waitFor();
     },

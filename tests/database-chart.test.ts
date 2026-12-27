@@ -316,7 +316,7 @@ test("chart configuration persists with version, role and lock guards; rejected 
   await act({ action: "page.update", pageId: page, patch: { locked: true } });
   await assert.rejects(
     async () => await act({ ...update, version: (await database(page)).version }),
-    /gesperrt/,
+    /schreibgeschützt/,
   );
 });
 test("chart configuration and results survive duplication, templates, JSON/ZIP and restored snapshots", async () => {

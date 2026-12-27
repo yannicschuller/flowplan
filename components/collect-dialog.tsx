@@ -6,11 +6,13 @@
 import "@/app/collect.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowsClockwise, Check, Copy, DotsThree, Pause, PencilSimple, Play, Plus, Trash, TrayArrowDown } from "@phosphor-icons/react";
+import { ArrowsClockwise, Copy, DotsThree, Pause, PencilSimple, Play, Plus, Trash, TrayArrowDown } from "@phosphor-icons/react";
 import { ASK, COLLECT_DEFAULT_DAYS, COLLECT_DEFAULTS, COLLECT_EMAIL_DAYS, COLLECT_LIMITS, COLLECT_TYPE_NAMES, type Ask, type CollectLink, type CollectOptions, type CollectState } from "@/lib/collect-config";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { sizeText } from "@/lib/size-text";
+import { CopyButton } from "./confirm-button";
+import { copyToClipboard } from "./clipboard-fallback";
 import { confirmDanger } from "./confirm-dialog";
 import { HiddenFeatureHint } from "./hidden-feature-hint";
 import { useT } from "./i18n";
@@ -41,8 +43,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
     [form, setForm] = useState<CollectLink | "new" | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [message, setMessage] = useState(""),
-    [copied, setCopied] = useState("");
+    [message, setMessage] = useState("");
   const publishing = moduleShownIn(useHiddenModules(), "publishing");
   const sharing = usePublicSharing(true);
   const mayMake = publishing && (!sharing || sharing.allowed);
@@ -67,16 +68,6 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
       return null;
     } finally {
       setBusy(false);
-    }
-  };
-  const copy = async (link: Pick<CollectLink, "id" | "url">) => {
-    try {
-      await navigator.clipboard.writeText(link.url);
-      setCopied(link.id);
-      setMessage(t("Link kopiert", "Link copied"));
-      setTimeout(() => setCopied((c) => (c === link.id ? "" : c)), 1800);
-    } catch {
-      setMessage(t("Bitte den Link im Textfeld kopieren.", "Please copy the link in the text field."));
     }
   };
   const renew = async (link: CollectLink) => {
@@ -109,7 +100,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
               if (!saved) return;
               setForm(null);
               setMessage(form === "new" ? t("Link erstellt.", "Link created.") : t("Gespeichert.", "Saved."));
-              if (form === "new" && saved !== true) void copy(saved);
+              if (form === "new" && saved !== true && (await copyToClipboard(saved.url))) setMessage(t("Link erstellt und kopiert.", "Link created and copied."));
             }}
           />
         ) : !links ? (
@@ -165,10 +156,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
                     </div>
                     <div className="sh-url collect-url">
                       <input readOnly aria-label={t(`Adresse von ${link.title}`, `Address of ${link.title}`)} value={link.url} onFocus={(e) => e.target.select()} />
-                      <button type="button" className="button compact" aria-label={t(`Link ${link.title} kopieren`, `Copy link ${link.title}`)} onClick={() => void copy(link)}>
-                        {copied === link.id ? <Check aria-hidden /> : <Copy aria-hidden />}
-                        {t("Kopieren", "Copy")}
-                      </button>
+                      <CopyButton className="button compact" aria-label={t(`Link ${link.title} kopieren`, `Copy link ${link.title}`)} value={link.url} onRefused={setMessage} />
                     </div>
                   </li>
                 ))}

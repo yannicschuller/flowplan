@@ -323,7 +323,7 @@ test("rights: viewers, read tokens, locked and encrypted databases are refused",
   await run("UPDATE pages SET locked=1 WHERE id=?", db);
   const locked = await call(benWrite, "add_property", { databaseId: db, name: "X", type: "text" });
   assert.equal(locked.error, true);
-  assert.match(locked.text, /locked|gesperrt/);
+  assert.match(locked.text, /read-only|schreibgeschützt/);
   assert.equal((await call(benWrite, "update_property", { databaseId: db, property: "Status", name: "Y" })).error, true);
   assert.equal((await call(anaWrite, "delete_property", { databaseId: db, property: "Status" })).error, true);
   await run("UPDATE pages SET locked=0 WHERE id=?", db);

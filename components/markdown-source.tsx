@@ -10,6 +10,7 @@
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
@@ -121,14 +122,7 @@ export function MarkdownSourceView({
       <div className="markdown-source-head">
         <strong>{editable ? t("Als Markdown bearbeiten", "Edit as Markdown") : t("Markdown-Ansicht", "Markdown view")}</strong>
         <span className="markdown-source-actions">
-          <button
-            type="button"
-            className="button compact"
-            disabled={!source}
-            onClick={() => void navigator.clipboard?.writeText(text).catch(() => {})}
-          >
-            {t("Kopieren", "Copy")}
-          </button>
+          <CopyButton className="button compact" disabled={!source} value={text} onRefused={onError} />
           <button type="button" className="button compact" onClick={onClose}>
             {edited ? t("Verwerfen", "Discard") : t("Schließen", "Close")}
           </button>

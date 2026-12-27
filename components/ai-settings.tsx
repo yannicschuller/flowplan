@@ -8,10 +8,11 @@
 // the server answers with "stored · ends in …abcd" at most (lib/ai).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkle } from "@phosphor-icons/react";
+import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { api } from "./ui";
 import { Select } from "./select";
-import { EmptyState, SaveBar, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState } from "./settings-ui";
+import { EmptyState, SaveBar, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState, useSaveButton, SaveActions } from "./settings-ui";
 import { AdminStatus, FixLink, type StatusItem } from "./settings/admin/parts";
 import { aiLocale } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -431,25 +432,27 @@ function TestButton({ url, disabled, onError }: { url: string; disabled: boolean
     [result, setResult] = useState<TestResult | null>(null);
   return (
     <div className="ai-test">
-      <button
-        type="button"
+      <ConfirmButton
         className="button compact"
         disabled={disabled || busy}
+        done={t("Verbunden", "Connected")}
         title={disabled ? t("Zuerst speichern.", "Save first.") : undefined}
         onClick={async () => {
           setBusy(true);
           setResult(null);
           try {
             setResult(await api<TestResult>(url, {}));
+            return true;
           } catch (e) {
             onError((e as Error).message);
+            return false;
           } finally {
             setBusy(false);
           }
         }}
       >
-        {busy ? t("Wird getestet …", "Testing …") : t("Verbindung testen", "Test connection")}
-      </button>
+        {t("Verbindung testen", "Test connection")}
+      </ConfirmButton>
       {result && (
         <span role="status" className="ai-test-result">
           {t("Verbindung steht", "Connected")} · {result.ms} ms
@@ -1190,7 +1193,7 @@ function MyInstructions({ view, onSaved }: { view: UserView; onSaved: () => Prom
   const t = useT();
   const stored = view.settings.instructions || "";
   const [draft, setDraft] = useState(stored);
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   useEffect(() => setDraft(stored), [stored]);
   const dirty = draft.trim() !== stored;
   return (
@@ -1224,31 +1227,17 @@ function MyInstructions({ view, onSaved }: { view: UserView; onSaved: () => Prom
             placeholder={t("z. B. Duze mich und schreibe kurze Sätze.", "e.g. Use British spelling and keep sentences short.")}
             onChange={(e) => setDraft(e.target.value)}
           />
-          {(dirty || status.state !== "idle") && (
-            <span className="admin-text-actions">
-              {dirty && (
-                <>
-                  <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                    {t("Verwerfen", "Discard")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button primary"
-                    onClick={() =>
-                      void run(async () => {
-                        await api("/api/command", { action: "ai.settings", instructions: draft.trim() });
-                        await onSaved();
-                      })
-                    }
-                    disabled={status.state === "saving"}
-                  >
-                    {t("Speichern", "Save")}
-                  </button>
-                </>
-              )}
-              <SaveState status={status} />
-            </span>
-          )}
+          <SaveActions
+            dirty={dirty}
+            status={status}
+            onDiscard={() => setDraft(stored)}
+            onSave={() =>
+              void run(async () => {
+                await api("/api/command", { action: "ai.settings", instructions: draft.trim() });
+                await onSaved();
+              })
+            }
+          />
         </div>
       </SettingRow>
     </SettingGroup>

@@ -8,7 +8,7 @@
 // new target re-renders the row it leaves and the row it enters, nothing
 // else. The sub-pages below the row stay with the caller.
 import { memo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { CaretRight, DotsSixVertical, Lock, LockKey, Plus } from "@phosphor-icons/react";
+import { CaretRight, DotsSixVertical, Key, Lock, Plus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
 import { PageIcon, SIDEBAR_EMOJI } from "./ui";
@@ -243,11 +243,11 @@ export const PageTreeRow = memo(function PageTreeRow({
         {today && <span className="nav-badge">{t("Heute", "Today")}</span>}
         {!!unsorted && <CountBadge className="nav-unsorted" count={unsorted} max={999} label={t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)} />}
         {p.locked === 1 && <Lock size={12} />}
-        {/* Protected (#950): a closed lock with its name for screen readers. */}
+        {/* Protected (#950): a key (the read-only mark is the lock, #1833) with its name for screen readers. */}
         {!!p.protected_at && (
-          <span className="tree-protected" title={t("Geschützt", "Protected")}>
-            <LockKey size={12} weight="fill" aria-hidden />
-            <span className="sr-only">{t("Geschützt", "Protected")}</span>
+          <span className="tree-protected" title={t("Mit Passwort geschützt", "Protected with password")}>
+            <Key size={12} weight="fill" aria-hidden />
+            <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
           </span>
         )}
         {p.offline && <OfflineMark state={p.offline} />}

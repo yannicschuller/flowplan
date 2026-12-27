@@ -236,9 +236,9 @@ export function useOps(load = true) {
       const answer = await api<OpsOverview & { test?: { status: number | null; error: string | null }; sent?: unknown[] }>("/api/admin/operations", body);
       setData(answer);
       if (answer.test)
-        setNote(answer.test.error ? t(`Test fehlgeschlagen: ${answer.test.error}`, `Test failed: ${answer.test.error}`) : t("Test-Benachrichtigung gesendet.", "Test notification sent."));
+        setNote(answer.test.error ? t(`Test fehlgeschlagen: ${answer.test.error}`, `Test failed: ${answer.test.error}`) : "");
       if (answer.sent) setNote(t(`${answer.sent.length} Warnungen gesendet.`, `${answer.sent.length} alerts sent.`));
-      return true;
+      return !answer.test?.error;
     } catch (e) {
       onError((e as Error).message);
       return false;

@@ -3639,6 +3639,23 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .board::-webkit-scrollbar-track {
   background: transparent;
 }
+/* Every other place that scrolls (inherited): a quiet bar without the
+   system's grey track, where scroll bars take room (Windows, Linux, a Mac
+   with a mouse). In dialogs and their lists it is narrow too. The bars drawn
+   above keep their own look: a scrollbar-color would switch it off. */
+html {
+  scrollbar-color: color-mix(in srgb, var(--text) 30%, transparent) transparent;
+}
+.data-table-scroll,
+.table-hscroll,
+.board {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+/* Weighs nothing: strips that hide their bar still do. */
+:where(.modal, .modal *) {
+  scrollbar-width: thin;
+}
 @supports not selector(::-webkit-scrollbar) {
   .data-table-scroll,
   .table-hscroll,
@@ -11496,6 +11513,17 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   border-radius: var(--radius-md);
   margin-bottom: 12px;
 }
+/* Stays above the header row while the table scrolls (#1829), below the
+   bars that stick there already (--bulk-top, components/
+   sticky-table-head.ts). On a phone its buttons take several lines: there
+   it scrolls away. */
+@container main (min-width: 601px) {
+  .bulk-toolbar {
+    position: sticky;
+    top: var(--bulk-top, 0px);
+    z-index: 5;
+  }
+}
 .bulk-toolbar strong {
   margin-right: auto;
   font-size: var(--text-md);
@@ -12290,16 +12318,49 @@ tr.order-drop-after > td {
 .record-list-item > button:not(.row-order-handle):not(.row-timer) {
   flex: 1;
   min-width: 0;
-  display: flex;
-  justify-content: space-between;
   text-align: left;
   padding: 12px;
   gap: 12px;
 }
-.record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
-  display: flex;
+/* As many properties as fit into the line (#1825): what does not fit wraps
+   to lines below, which are cut off, so none shows half. The title keeps
+   what it needs up to 60 %. */
+.record-list-item > button:not(.row-order-handle):not(.row-timer),
+.public-list .record-list-item {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  align-items: center;
+}
+.record-list-item > button:has(> .record-list-properties:empty),
+.public-list .record-list-item:has(> .record-list-properties:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.public-list .record-list-item {
   gap: 12px;
+  padding: 12px;
+}
+.record-list-item .record-list-properties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 40px 12px;
+  min-width: 0;
+  max-height: 28px;
+  margin-block: -3px;
+  overflow: clip;
   color: var(--secondary);
+}
+.record-list-item .record-list-properties:empty {
+  display: none;
+}
+.record-list-properties > span {
+  max-width: 100%;
+  line-height: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .row-move-actions {
   display: grid;
@@ -12315,19 +12376,17 @@ tr.order-drop-after > td {
   position: relative;
 }
 .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+  grid-template-columns: minmax(0, var(--list-title-width)) minmax(0, 1fr);
+}
+.record-list-sized .record-list-item .record-list-properties {
   justify-content: flex-start;
+  justify-self: start;
 }
 .record-list-sized .record-list-title {
-  flex: 0 1 var(--list-title-width);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
 }
 .list-title-resizer {
   position: absolute;
@@ -12361,14 +12420,23 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
-    flex-direction: column;
-    align-items: flex-start;
+  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .public-list .record-list-item {
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* Phones keep the stacked rows: no title width there. */
-  .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
-    flex: none;
+  /* Phones keep the stacked rows: no title width there, three properties. */
+  .record-list .record-list-item .record-list-properties {
+    justify-content: flex-start;
+    justify-self: start;
+    gap: 4px 12px;
+    max-height: none;
+    margin-block: 0;
+  }
+  .record-list-properties > span {
+    line-height: inherit;
+  }
+  .record-list-properties > span:nth-child(n + 4) {
+    display: none;
   }
   .list-title-resizer {
     display: none;
@@ -12378,13 +12446,22 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
-    flex-direction: column;
-    align-items: flex-start;
+  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .public-list .record-list-item {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
-    flex: none;
+  .record-list .record-list-item .record-list-properties {
+    justify-content: flex-start;
+    justify-self: start;
+    gap: 4px 12px;
+    max-height: none;
+    margin-block: 0;
+  }
+  .record-list-properties > span {
+    line-height: inherit;
+  }
+  .record-list-properties > span:nth-child(n + 4) {
+    display: none;
   }
   .list-title-resizer {
     display: none;
@@ -21503,6 +21580,15 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 }
 .card-row-date .date-cell {
   color: var(--muted);
+}
+.card-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.card-check .check-display {
+  flex: none;
 }
 /* Related records: grey text with the record's icon or a small dot, not
    accent links; still links (focusable, Ctrl/⌘-click). */
@@ -40158,6 +40244,27 @@ html.hide-keyboard-fab-shown .modal {
 }
 .issue-sync-mapping {
   min-width: 0;
+}
+/* One line per repository (#1839), the remove button beside it. */
+.issue-sync-repos {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  width: min(320px, 100%);
+}
+.issue-sync-repo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+}
+.issue-sync-repo input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.issue-sync-repos-note {
+  display: block;
 }
 .issue-sync-mapping .responsive-table tr:last-child td {
   border-bottom: 0;
