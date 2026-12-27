@@ -3,7 +3,6 @@ import { storedObject } from "@/modules/shared/stored-object";
 import { ACCOUNT_CHANGED, otherAccount } from "@/modules/shared/account-header";
 import { after, cookies } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
-import { rolledBackConflict } from "@/modules/platform/db-driver";
 // The hooks the notification channels ask the features through (modules/notifications/notification-hooks.ts).
 import "@/modules/api/notification-hooks";
 import { RepositoryTaken } from "@/modules/issues/issue-connections";
@@ -50,7 +49,6 @@ import { notebookPeers, sheetTrash } from "@/modules/notebooks/notebook-organize
 import { storageOverview } from "@/modules/admin/storage-overview";
 import { backendDiagnostics, installMethod } from "@/modules/admin/diagnostics";
 import { offlineChanges, parseSince } from "@/modules/offline/offline-changes";
-import { QUEUE_HEADER, UNDONE } from "@/modules/offline/offline-queue";
 import { offlineAssets } from "@/modules/offline/offline-assets-server";
 import { notificationFeed } from "@/modules/notifications/notification-feed";
 import { notificationAction } from "@/modules/notifications/notification-actions";
@@ -280,19 +278,9 @@ function error(cause: unknown) {
       ...(cause instanceof RepositoryTaken && cause.extra),
       // A page cursor of the navigation API whose list changed (code stale_cursor).
       ...(cause instanceof StaleCursor && cause.extra),
-      ...(cause instanceof CommandUndone && cause.extra),
     },
     { status },
   );
-}
-class CommandUndone extends HttpError {
-  extra = { code: UNDONE } as const;
-}
-function sendAgain(cause: unknown, headers: Headers): never {
-  if (headers.get(QUEUE_HEADER) !== "1" || !rolledBackConflict(cause)) throw cause;
-  serverError(cause);
-  console.error(cause);
-  throw new CommandUndone(503, "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
 }
 export const GET = withRequestLocale(handleGET);
 async function handleGET(
@@ -2388,7 +2376,7 @@ async function handlePOST(
       // The editor's cursor carried in its save (#418): checked before,
       // applied after it; its answer brings the others' cursors.
       const cursor = carriedPresence(body);
-      const result = await command(user, body, false, idempotencyHook()).catch((cause) => sendAgain(cause, req.headers));
+      const result = await command(user, body, false, idempotencyHook());
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);
       return Response.json(peers ? { ...storedObject.parse(result), peers } : result);

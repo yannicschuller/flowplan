@@ -90,13 +90,4 @@ test("row.update: answers with the version, applies an untouched patch, refuses 
   assert.equal((await row()).cells.status, "In Arbeit");
   // Other changes of the record answer with its version too.
   assert.equal(versioned.parse(await act({ action: "row.appearance", pageId, rowId, version: 3, icon: "Star" })).rowVersion, 4);
-
-  const queued = { action: "row.update", pageId, rowId, version: 4 };
-  await act({ ...queued, cells: { priority: "Hoch" }, base: { priority: null } });
-  await act({ ...queued, cells: { priority: "Mittel" }, base: { priority: "Hoch" } });
-  assert.deepEqual([(await row()).cells.priority, (await row()).version], ["Mittel", 6]);
-  await act({ ...queued, cells: { status: "Erledigt" }, base: { status: "In Arbeit" } });
-  await act({ action: "row.update", pageId, rowId, version: 7, cells: { status: "Nicht begonnen" } });
-  await assert.rejects(async () => await act({ ...queued, cells: { status: "In Arbeit" }, base: { status: "Erledigt" } }), /Datensatz wurde geändert/);
-  assert.equal((await row()).cells.status, "Nicht begonnen");
 });

@@ -14,11 +14,6 @@ import {
   queueKeys,
   queueableActions,
   retryLater,
-  mergedKey,
-  QUEUE_HEADER,
-  UNDONE,
-  updateAttempts,
-  updateKey,
   withoutConflict,
   type Conflict,
   type OfflinePageChange,
@@ -41,11 +36,11 @@ import {
   type FailedChange,
 } from "@/modules/offline/offline-create";
 import { setKick, setPending, setPreview, setUploader } from "@/modules/ui/offline-pending";
+import { offlineMarker } from "@/modules/ui/offline-marker";
 import { cellText } from "@/modules/shared/cell-text";
 import { browserZone } from "@/modules/shared/date-values";
 import { endedSession, friendlyError, Modal, sessionEnded } from "@/modules/ui/ui/ui";
-import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, keyed, newIdempotencyKey } from "@/modules/platform/idempotency-key";
-import { ACCOUNT_CHANGED, ACCOUNT_HEADER } from "@/modules/shared/account-header";
+import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import { primePlaceholder } from "@/modules/files/ui/image-placeholder";
 import { boardStore, documentStore, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStore } from "./offline-uploads";
 import { forgetUnsent } from "@/modules/unsent/ui/unsent-store";
@@ -55,7 +50,6 @@ class HttpFailure extends Error {
   constructor(
     message: string,
     public status: number,
-    public code?: string,
   ) {
     super(message);
   }
@@ -71,7 +65,7 @@ async function answer(response: Response, url: string) {
   // No JSON: a proxy answered while the server restarts (#284) – even its
   // "404 page not found" says nothing about the change, which stays queued.
   if (result === null && !response.ok) throw new NotYet();
-  if (result?.code === IDEMPOTENCY_CODES.processing || result?.code === ACCOUNT_CHANGED) throw new NotYet();
+  if (result?.code === IDEMPOTENCY_CODES.processing) throw new NotYet();
   // Signed out: the change waits for the next sign-in instead of being
   // discarded.
   if (response.status === 401) {
@@ -79,14 +73,13 @@ async function answer(response: Response, url: string) {
     throw new NotYet();
   }
   // The server briefly unreachable: sent again later, not discarded.
-  if (result?.code !== UNDONE && retryLater(response.status)) throw new NotYet();
+  if (retryLater(response.status)) throw new NotYet();
   if (!response.ok)
-    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status, result?.code);
+    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status);
   return result ?? {};
 }
 type SyncRequest =
   | ReturnType<typeof createCommand>
-  | ReturnType<typeof updateAttempts>[number]["command"]
   | NonNullable<ReturnType<typeof afterCreate>>
   | { action: "document.sync" | "whiteboard.sync" | "row.document.sync"; pageId: string; rowId?: string; generation: string; update: string }
   | { action: "row.create"; pageId: string; rowId?: string; cells: Row["cells"]; templateId: null; createdAt?: number; timeZone?: string; documentGeneration?: string }
@@ -95,10 +88,10 @@ type SyncRequest =
   | { action: "capture.record"; pageId: string; rowId: string; title: string; text: string }
   | { base: number; doc: InkDoc; knows: string[] };
 
-async function postAs(headers: Record<string, string>, body: SyncRequest, key?: string, url = "/api/command") {
+async function post(body: SyncRequest, key?: string, url = "/api/command") {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers, ...(!!key && { [IDEMPOTENCY_HEADER]: key }) },
+    headers: { "Content-Type": "application/json", ...(!!key && { [IDEMPOTENCY_HEADER]: key }) },
     body: JSON.stringify(body),
   });
   return await answer(response, url);
@@ -114,8 +107,18 @@ async function currentDatabase(pageId: string): Promise<{ rows: Row[]; fields?: 
   if (!response.ok) throw new HttpFailure(tr("Seite fehlt.", "Page missing."), response.status);
   return { rows: body?.rows || [], fields: body?.database?.fields, readOnlyFields: body?.readOnlyFields || [] };
 }
-async function currentRows(pageId: string): Promise<Row[]> {
-  return (await currentDatabase(pageId)).rows;
+async function currentRow(pageId: string, rowId: string): Promise<Row | undefined> {
+  const response = await fetch(`/api/pages/${pageId}/rows?row=${rowId}`, { cache: "no-store" });
+  if (retryLater(response.status)) throw new NotYet();
+  const body: { rows?: Row[] } | null = !response.ok ? null : await response.json().catch(() => {
+    console.warn("Offline response was not JSON");
+    return null;
+  });
+  const rows = Array.isArray(body?.rows) ? body.rows : (await currentDatabase(pageId)).rows;
+  return rows.find((r) => r.id === rowId);
+}
+async function refreshCopies(pageIds: string[]) {
+  if (await offlineMarker()) for (const pageId of pageIds) await currentDatabase(pageId);
 }
 // A record as the device's offline copy of its database still has it
 // (public/sw.js keeps the full answer as `?rows=slim`); null without one.
@@ -198,14 +201,8 @@ export function useOfflineQueue<SyncResult>({
     [syncing, setSyncing] = useState(false);
   const queueRef = useRef<QueuedChange[]>([]),
     failedRef = useRef<FailedChange[]>([]),
-    running = useRef(false);
-  const post = useCallback((body: SyncRequest, key?: string, url?: string) => {
-    const send = () => postAs({ [ACCOUNT_HEADER]: userId, [QUEUE_HEADER]: "1" }, body, key, url);
-    return send().catch((e) => {
-      if (e instanceof HttpFailure && e.code === UNDONE) return send();
-      throw e;
-    });
-  }, [userId]);
+    running = useRef(false),
+    mergedPages = useRef(new Set<string>());
   // Pages made offline that the server does not have (waiting or failed)
   // and the uploads that wait, for the editor, board and notebook.
   const publish = useCallback(() => {
@@ -267,7 +264,7 @@ export function useOfflineQueue<SyncResult>({
         at = Date.now(),
         id = crypto.randomUUID(),
         // The key of the attempt that failed (api() put it on the body).
-        key = idempotencyKeyOf(b) ?? idempotencyKeyOf(b.action === "row.update" && rows.some((r) => r.id === b.rowId) ? keyed(b, updateKey()) : b, true);
+        key = idempotencyKeyOf(b, true);
       let change: QueuedChange;
       if (b.action === "row.create") {
         change = {
@@ -406,11 +403,11 @@ export function useOfflineQueue<SyncResult>({
     form.set("pageId", change.pageId);
     form.set("fileId", change.fileId);
     form.set("file", new File([kept.blob], kept.name || "file", { type: kept.type || kept.blob.type }));
-    const response = await fetch("/api/upload", { method: "POST", body: form, headers: { [ACCOUNT_HEADER]: userId, [IDEMPOTENCY_HEADER]: change.key || change.id } });
+    const response = await fetch("/api/upload", { method: "POST", body: form, headers: { [IDEMPOTENCY_HEADER]: change.key || change.id } });
     const result = await answer(response, "/api/upload");
     primePlaceholder(result.url, result.placeholder);
     await dropUpload(change.fileId);
-  }, [userId]);
+  }, []);
   // The page, its uploads (the content refers to them) and then its
   // content, kept on the device.
   const sendPage = useCallback(async (change: OfflinePageChange) => {
@@ -458,7 +455,7 @@ export function useOfflineQueue<SyncResult>({
         }
         dropInk(change.pageId);
       }
-    }, [userId, post, store, removeById, failById, sendUpload]);
+    }, [userId, store, removeById, failById, sendUpload]);
   // The document of a record made offline (#370), written in its editor
   // (modules/databases/ui/row-document.tsx) and kept in IndexedDB: sent right after
   // the record is created. The record's document has the generation the
@@ -481,14 +478,13 @@ export function useOfflineQueue<SyncResult>({
         if (!document.generation) throw new NotYet();
         await sync(document.generation);
       }
-    }, [userId, post]);
+    }, [userId]);
   const flush = useCallback(async () => {
     if (running.current || !queueRef.current.length || !navigator.onLine || sessionEnded())
       return;
     running.current = true;
     setSyncing(true);
     const found: Conflict[] = [];
-    const updated = new Set<string>();
     // A record that was created stays in the queue, marked `sent`, until
     // the views have the server's rows (onSynced below): otherwise it
     // would leave the view – and its open record, with an editor that
@@ -558,17 +554,17 @@ export function useOfflineQueue<SyncResult>({
                 if (!(e instanceof HttpFailure && e.status === 404)) throw e;
               });
             } else {
-              const [first, second] = updateAttempts(change, updated.has(change.rowId));
-              updated.add(change.rowId);
-              await post(first.command, first.key).catch((e) => {
-                if (second && e instanceof HttpFailure && e.status === 409) return post(second.command, second.key);
-                throw e;
-              }).catch(async (e) => {
+              await post({
+                action: "row.update",
+                pageId: change.pageId,
+                rowId: change.rowId,
+                version: change.version,
+                cells: change.cells,
+              }, key).catch(async (e) => {
                 if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
                   throw e;
-                const current = (await currentRows(change.pageId)).find(
-                  (r) => r.id === change.rowId,
-                );
+                const current = await currentRow(change.pageId, change.rowId);
+                mergedPages.current.add(change.pageId);
                 const merged = mergeChange(change, current);
                 if ("conflict" in merged) found.push(merged.conflict);
                 else if ("send" in merged)
@@ -579,9 +575,7 @@ export function useOfflineQueue<SyncResult>({
                     rowId: change.rowId,
                     version: merged.version,
                     cells: merged.send,
-                  }, mergedKey(key));
-              }).catch((e) => {
-                if (!(e instanceof HttpFailure && e.code === IDEMPOTENCY_CODES.mismatch)) throw e;
+                  }, `${key.slice(0, 120)}-merged`);
               });
             }
           } catch (e) {
@@ -609,8 +603,12 @@ export function useOfflineQueue<SyncResult>({
       );
       // The views have the created records now (else: after the next flush).
       if (synced && !queueRef.current.every(waiting)) store(queueRef.current.filter(waiting));
+      if (!queueRef.current.length) {
+        refreshCopies([...mergedPages.current]).catch(() => console.warn("Offline copy refresh failed"));
+        mergedPages.current.clear();
+      }
     });
-  }, [store, storeFailed, storeConflicts, notify, onSynced, post, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
+  }, [store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
   const requestFlush = useCallback(() => {
     flush().catch(() => console.warn("Offline queue sync failed"));
   }, [flush]);
@@ -645,12 +643,11 @@ export function useOfflineQueue<SyncResult>({
   const resolve = useCallback(
     async (conflict: Conflict, keepMine: boolean) => {
       if (keepMine) {
-        const account = { [ACCOUNT_HEADER]: userId };
         const { change } = conflict;
         const database = await currentDatabase(change.pageId);
         const current = database.rows.find((r) => r.id === change.rowId);
         if (current)
-          await postAs(account, {
+          await post({
             action: "row.update",
             pageId: change.pageId,
             rowId: change.rowId,
@@ -662,7 +659,7 @@ export function useOfflineQueue<SyncResult>({
         else {
           const copy = change.snapshot ? null : await offlineCopyCells(change.pageId, change.rowId);
           const create = (plain: boolean) =>
-            postAs(account, {
+            post({
               action: "row.create",
               pageId: change.pageId,
               cells: recreatedCells(change, copy, database.fields, database.readOnlyFields, plain),
@@ -682,7 +679,7 @@ export function useOfflineQueue<SyncResult>({
       storeConflicts((current) => withoutConflict(current, conflict));
       await onSynced();
     },
-    [storeConflicts, onSynced, userId],
+    [storeConflicts, onSynced],
   );
   // The lists as they are now (before React shows them).
   const current = useCallback(() => ({ queue: queueRef.current, failed: failedRef.current }), []);

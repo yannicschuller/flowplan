@@ -135,8 +135,6 @@ export function transientFailure(cause: unknown): boolean {
   const code = String(error?.code ?? "");
   return isConnectionError(cause) || isReadOnlyError(cause) || code === "55P03" || /^(40|53|57)/.test(code);
 }
-const ROLLED_BACK_CODES = new Set(["40001", "40P01", "55P03"]);
-export const rolledBackConflict = (cause: unknown) => transientFailure(cause) && ROLLED_BACK_CODES.has(String(driverError(cause)?.code));
 
 // Whether running `sql` a second time cannot change anything: a plain
 // SELECT (or WITH … SELECT) with no data-modifying part, no locking clause

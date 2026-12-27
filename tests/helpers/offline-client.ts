@@ -2,17 +2,26 @@ import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import type { useOfflineQueue } from "../../modules/offline/ui/offline-queue";
 import type { applyQueue } from "../../modules/offline/offline-queue";
-import type { Row } from "../../modules/shared/types";
+import type { Field, Row } from "../../modules/shared/types";
 
 type Hook = typeof useOfflineQueue<void>;
 type Queue = ReturnType<Hook>;
 type Command = { action: string; pageId: string; rowId: string; version?: number; cells?: Row["cells"]; base?: Row["cells"] };
-export type Fault = "gateway" | "deadlock" | "lost";
 export type Client = { useOfflineQueue: Hook; applyQueue: typeof applyQueue };
 
 const win = new Window({ url: "https://flowplan.test/", settings: { disableCSSFileLoading: true } });
 let online = true;
 Object.defineProperty(win.navigator, "onLine", { get: () => online });
+
+type StoreRequest<Result> = { result: Result; onsuccess?: (event: { target: { result: Result } }) => void };
+function answered<Result>(result: Result) {
+  const request: StoreRequest<Result> = { result };
+  queueMicrotask(() => request.onsuccess?.({ target: request }));
+  return request;
+}
+const emptyStore = { getAll: () => answered([]), openKeyCursor: () => answered(null), count: () => answered(0), add: () => answered(1) };
+const emptyDatabase = { transaction: () => ({ objectStore: () => emptyStore }), close: () => {} };
+const indexedDB = { open: () => answered(emptyDatabase), deleteDatabase: () => answered(null) };
 
 export const setOnline = (value: boolean) => {
   online = value;
@@ -20,6 +29,7 @@ export const setOnline = (value: boolean) => {
 export function installBrowser(send: (request: Request) => Promise<Response>) {
   const browser = {
     window: win, document: win.document, navigator: win.navigator, location: win.location, localStorage: win.localStorage,
+    indexedDB, IDBKeyRange: { lowerBound: () => null },
     Node: win.Node, Element: win.Element, HTMLElement: win.HTMLElement, Event: win.Event, CustomEvent: win.CustomEvent,
     fetch: (url: string, init?: RequestInit) => send(new Request(new URL(url, "https://flowplan.test/"), init)),
   };
@@ -38,13 +48,18 @@ export async function openClient(client: Client, userId: string, pageId: string)
   const notices: string[] = [];
   let shown: Queue | null = null;
   let loaded: Row[] = [];
+  let fields: Field[] = [];
+  let synced = Promise.resolve();
   let layers: ((rows: Row[]) => Row[])[] = [];
   let left = false;
   let leaving = false;
   const data = () => (left ? [] : layers.reduce((rows, layer) => layer(rows), loaded));
   const load = async () => {
-    loaded = (await api<{ rows: Row[] }>(`/api/pages/${pageId}`)).rows;
+    const page = await api<{ rows: Row[]; database: { fields: Field[] } }>(`/api/pages/${pageId}`);
+    loaded = page.rows;
+    fields = page.database.fields;
   };
+  const onSynced = () => (synced = load());
   const notify = (message: string) => {
     notices.push(message);
   };
@@ -54,7 +69,7 @@ export async function openClient(client: Client, userId: string, pageId: string)
       committed.resolve();
       committed = Promise.withResolvers<void>();
     });
-    shown = client.useOfflineQueue({ userId, onSynced: load, notify });
+    shown = client.useOfflineQueue({ userId, onSynced, notify });
     return null;
   };
   const root = createRoot(document.createElement("div"));
@@ -63,12 +78,18 @@ export async function openClient(client: Client, userId: string, pageId: string)
     assert.ok(shown);
     return shown;
   };
-  const rows = () => client.applyQueue(data(), queue().queue, pageId);
-  const settle = async (work: () => Promise<void>) => {
+  const rows = () => client.applyQueue(data(), queue().queue, pageId, { fields, creator: userId });
+  const rendered = async (work: () => Promise<void>) => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     await commit(work);
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
-    while (queue().syncing) await committed.promise;
+  };
+  const settle = async (work: () => Promise<void>) => {
+    await rendered(work);
+    do {
+      while (queue().syncing) await committed.promise;
+      await rendered(async () => await synced);
+    } while (queue().syncing);
   };
   const mutate = async (body: Command) => {
     const render = queue();

@@ -6,7 +6,6 @@
 import type { Field, Row } from "@/modules/shared/types";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { browserZone } from "@/modules/shared/date-values";
-import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
 
 // `key`: the Idempotency-Key the change is sent with, also on every later
 // attempt (modules/platform/idempotency-key.ts) – the one of the online attempt that
@@ -180,25 +179,6 @@ export function applyQueue(
       );
   }
   return result;
-}
-export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>) => ({
-  action: "row.update" as const,
-  pageId: change.pageId,
-  rowId: change.rowId,
-  version: change.version,
-  cells: change.cells,
-  base: change.base,
-});
-export const QUEUE_HEADER = "X-Flowplan-Queue";
-export const UNDONE = "command_undone";
-export const mergedKey = (key: string) => `${key.slice(0, 120)}-merged`;
-export const updateKey = () => mergedKey(newIdempotencyKey().padEnd(120, "-"));
-export function updateAttempts(change: Extract<QueuedChange, { kind: "update" }>, sentBefore: boolean) {
-  const command = updateCommand(change);
-  const key = change.key || change.id;
-  const first = { key, command: { ...command, base: undefined } };
-  if (key !== mergedKey(key) || Object.keys(change.cells).some((f) => same(change.cells[f], change.base?.[f]))) return [first];
-  return sentBefore || JSON.stringify(change.base ?? {}).length <= 2000 ? [{ key, command }] : [first, { key, command }];
 }
 // Decides how a waiting change is sent against the record as it is now.
 export function mergeChange(

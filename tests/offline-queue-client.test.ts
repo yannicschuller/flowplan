@@ -4,8 +4,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createdResult } from "./helpers/created-result";
-import { installBrowser, openClient, setOnline, type Fault } from "./helpers/offline-client";
-import type { Identity } from "../modules/shared/types";
+import { installBrowser, openClient, setOnline } from "./helpers/offline-client";
+import type { Field, FieldType, Identity, Row } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-queue-client-"));
 process.env.APP_URL = "https://flowplan.test";
@@ -15,7 +15,7 @@ const { id, one, run } = await import("../modules/platform/db");
 const { bootstrap, command, database } = await import("../modules/api/api");
 const { createSession, cookieName } = await import("../modules/auth/auth");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { applyQueue, QUEUE_HEADER, UNDONE } = await import("../modules/offline/offline-queue");
+const { applyQueue } = await import("../modules/offline/offline-queue");
 const general = await import("../app/api/[...path]/handler");
 
 async function person(name: string): Promise<Identity> {
@@ -23,99 +23,172 @@ async function person(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
+const owner = await person("owner");
 const me = await person("me");
-const colleague = await person("colleague");
-const wid = await createWorkspace(me.id, "Queue");
-await run("INSERT INTO members VALUES(?,?,?)", wid, colleague.id, "editor");
-const spaceId = (await bootstrap(me, wid)).spaces[0].id;
+const wid = await createWorkspace(owner.id, "Queue");
+await run("INSERT INTO members VALUES(?,?,?)", wid, me.id, "editor");
+const spaceId = (await bootstrap(owner, wid)).spaces[0].id;
 const { token } = await createSession(me.id, [], undefined, {}, new Headers());
 
+type Fault = "proxy" | "failed" | "lost" | "old server" | "no JSON";
 let faults: Fault[] = [];
-const marks: (string | null)[] = [];
-async function route(sent: Request) {
-  const headers = new Headers(sent.headers);
+let readFault: Fault | undefined;
+let refused = false;
+let reads: ("one record" | "whole database")[] = [];
+async function route(request: Request) {
+  const headers = new Headers(request.headers);
   headers.set("cookie", `${cookieName}=${token}`);
   headers.set("origin", "https://flowplan.test");
-  const post = sent.method === "POST";
-  const req = new Request(sent.url, { method: sent.method, headers, body: post ? await sent.text() : undefined });
-  const params = { params: Promise.resolve({ path: new URL(sent.url).pathname.replace("/api/", "").split("/") }) };
+  const post = request.method === "POST";
+  const req = new Request(request.url, { method: request.method, headers, body: post ? await request.text() : undefined });
+  const params = { params: Promise.resolve({ path: new URL(request.url).pathname.replace("/api/", "").split("/") }) };
   return (await inRequestScope(req, () => (post ? general.POST(req, params) : general.GET(req, params)))).value;
 }
-after(installBrowser(async (sent) => {
-  if (sent.method !== "POST") return await route(sent);
-  const mark = sent.headers.get(QUEUE_HEADER);
-  marks.push(mark);
-  const now = faults.shift();
-  if (now === "gateway") return new Response("<html></html>", { status: 502 });
-  if (now === "deadlock") return Response.json({ error: "Fehler", ...(!!mark && { code: UNDONE }) }, { status: mark ? 503 : 500 });
-  const answer = await route(sent);
-  if (now === "lost") throw new TypeError("Failed to fetch");
+async function answered(request: Request, fault: Fault | undefined) {
+  if (fault === "proxy") return new Response("<html></html>", { status: 502 });
+  if (fault === "failed") return Response.json({ error: "Fehler" }, { status: 500 });
+  if (fault === "no JSON") return new Response("<html></html>");
+  const answer = await route(request);
+  if (fault === "lost") throw new TypeError("Failed to fetch");
   return answer;
+}
+after(installBrowser(async (request) => {
+  if (request.method === "POST") {
+    const answer = await answered(request, faults.shift());
+    refused = [404, 409].includes(answer.status);
+    return answer;
+  }
+  if (!refused) return await route(request);
+  const single = new URL(request.url).searchParams.has("row");
+  reads.push(single ? "one record" : "whole database");
+  refused = single && ["old server", "no JSON", "failed"].includes(readFault ?? "");
+  if (single && readFault === "old server") return Response.json({ error: "Ansicht nicht gefunden." }, { status: 404 });
+  return await answered(request, readFault);
 }));
 const { useOfflineQueue } = await import("../modules/offline/ui/offline-queue");
 
+const page = async (fields: Field[]) => {
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title: "T", kind: "database" })).id;
+  const { version, views } = await database(pageId);
+  await command(owner, { action: "database.update", pageId, version, views, fields });
+  return pageId;
+};
+const get = async (path: string) => {
+  const response = await route(new Request(`https://flowplan.test/api/pages/${path}`));
+  const body: { rows?: Row[]; error?: string } = await response.json();
+  return { status: response.status, rows: body.rows ?? [] };
+};
+const same = async (pageId: string, rowId: string) => {
+  const [one, whole] = [await get(`${pageId}/rows?row=${rowId}`), await get(pageId)];
+  const found = [one, whole].map(({ rows }) => rows.filter((row) => row.id === rowId).map(({ cells, version }) => ({ cells, version })));
+  assert.deepEqual(found[0], found[1]);
+  assert.equal(one.rows.length, found[0].length);
+  return found[0].at(0);
+};
+
+const values = {
+  text: "Text", number: 1.5, date: "2026-01-02", select: "a", multiselect: ["a", "b"], checkbox: true, url: "https://example.test", email: "a@example.test", phone: "+49 1", checklist: [{ id: "c1", text: "A", checked: true }],
+  person: me.id, relation: ["r1", "r2"], rollup: "", formula: "", created_at: "", updated_at: "", created_by: "", updated_by: "", files: [{ url: "/api/files/x", name: "x.png" }], id: 7, progress: 40, time: 90, sprint: "s1", aliases: ["B"], sla: "ok", last_contact: "2026-01-02", next_step: "2026-01-03",
+} satisfies Record<FieldType, Row["cells"][string]>;
+const everyType = Object.entries(values).map(([type, value]) => ({ field: { id: `f_${type}`, name: type, type }, value }));
+test("one record read alone has the version and cells of the whole database, for every property type", async () => {
+  const pageId = await page([{ id: "title", name: "T", type: "text" }]);
+  const stored = [{ id: "title", name: "T", type: "text" }, ...everyType.map(({ field }) => field), { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }];
+  const view = { id: "v", name: "V", type: "table", filters: [], sorts: [{ field: "f_number", direction: "desc" }], filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "title", op: "eq", value: "nothing" }] } };
+  await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(stored), JSON.stringify([view]), pageId);
+  const filled = Object.fromEntries(everyType.map(({ field, value }) => [field.id, value]));
+  const rowOf = async (cells: Row["cells"], access = "inherit") => {
+    const rowId = id();
+    await run("INSERT INTO rows(id,page_id,cells,position,created_by,access,version) VALUES(?,?,?,?,?,?,?)", rowId, pageId, JSON.stringify(cells), 1, owner.id, access, 3);
+    return rowId;
+  };
+  assert.deepEqual(await same(pageId, await rowOf({ title: "Full", ...filled, secret: "hidden" })), { cells: { title: "Full", ...filled }, version: 3 });
+  assert.deepEqual(await same(pageId, await rowOf({ title: "Never set" })), { cells: { title: "Never set" }, version: 3 });
+  const empty = { title: "", ...Object.fromEntries(everyType.map(({ field }, i) => [field.id, ["", null, []][i % 3]])) };
+  assert.deepEqual((await same(pageId, await rowOf(empty)))?.cells, empty);
+  assert.ok(await same(pageId, await rowOf({ title: "Read only" }, "readonly")));
+  assert.equal(await same(pageId, await rowOf({ title: "Private" }, "private")), undefined);
+  const deleted = await rowOf({ title: "Deleted" });
+  await command(owner, { action: "row.delete", pageId, rowId: deleted });
+  assert.equal(await same(pageId, deleted), undefined);
+  const elsewhere = createdResult(await command(owner, { action: "row.create", pageId: await page([{ id: "title", name: "T", type: "text" }]), cells: { title: "Elsewhere" } })).id;
+  assert.equal(await same(pageId, elsewhere), undefined);
+});
+
 type Cells = Record<string, string>;
-type Step = { mine: Cells; faults?: Fault[]; leave?: true } | { theirs: Cells } | { online: boolean; faults?: Fault[] } | "reload" | "delete" | "keys expire";
-type End = { cells: Cells | null; version?: number; asked?: Cells[]; notices?: number; marks?: (string | null)[] };
+type Step = { mine: Cells; faults?: Fault[] } | { theirs: Cells } | { online: boolean; faults?: Fault[]; read?: Fault } | "reload" | "delete" | "their delete" | "private" | "secret" | "new record";
+type End = { cells: Cells | null; screen?: Cells | null; reads?: number; whole?: number; asked?: (Cells | null)[]; notices?: number; waiting?: number };
+const offline: Step = { online: false };
+const back: Step = { online: true };
+const behind: Step[] = [offline, { mine: { p: "1" } }, { theirs: { q: "2" } }];
 const scenarios: [string, Step[], End][] = [
-  ["offline edits of one record arrive in order", [{ online: false }, { mine: { p: "1" } }, { mine: { p: "2", q: "3" } }, { mine: { p: "A" } }, "reload", { online: true }], { cells: { p: "A", q: "3" }, marks: ["1", "1", "1"] }],
-  ["a colleague's other property stays", [{ online: false }, { mine: { p: "1" } }, { theirs: { q: "2" } }, { online: true }], { cells: { p: "1", q: "2" }, marks: ["1"] }],
-  ["a colleague's value of the same property is asked about", [{ online: false }, { mine: { p: "1" } }, { theirs: { p: "2" } }, { online: true }], { cells: { p: "2", q: "A" }, asked: [{ p: "1" }] }],
-  ["an online edit behind a proxy's 502 waits and arrives", [{ mine: { p: "1" }, faults: ["gateway"] }, { online: true }], { cells: { p: "1", q: "A" }, marks: [null, "1"] }],
-  ["an online edit in a deadlock is refused and does not wait", [{ mine: { p: "1" }, faults: ["deadlock"] }, { online: true }], { cells: { p: "A", q: "A" }, notices: 1, marks: [null] }],
-  ["an edit saved without an answer does not come back over a colleague's", [{ mine: { p: "1" }, faults: ["lost"] }, { theirs: { p: "2" } }, { online: true }], { cells: { p: "2", q: "A" } }],
-  ["a waiting edit in a deadlock arrives before the next edit", [{ online: false }, { mine: { p: "1" } }, { online: true, faults: ["deadlock"] }, { mine: { p: "A" } }], { cells: { p: "A", q: "A" }, marks: ["1", "1", null] }],
-  ["a deadlock does not hide a colleague's value", [{ online: false }, { theirs: { p: "2" } }, { mine: { p: "1" } }, { online: true, faults: ["deadlock"] }], { cells: { p: "2", q: "A" }, asked: [{ p: "1" }] }],
-  ["an edit undone twice is dropped with a notice and does not go over the next edit", [{ online: false }, { mine: { p: "1" } }, { online: true, faults: ["deadlock", "deadlock"] }, { mine: { p: "A" } }, { online: true }], { cells: { p: "A", q: "A" }, notices: 1, marks: ["1", "1", null] }],
-  ["a value a colleague cleared is asked about when the page was left before the answer", [{ mine: { p: "1" }, faults: ["gateway"], leave: true }, { theirs: { p: "" } }, { online: true }], { cells: { p: "", q: "A" }, asked: [{ p: "1" }] }],
-  ["an edit a colleague made too is not saved again after a 502", [{ mine: { p: "1" }, faults: ["gateway"] }, { theirs: { p: "1" } }, { online: true }], { cells: { p: "1", q: "A" }, version: 2 }],
-  ["an edit saved without an answer is not saved again when its key has expired", [{ mine: { p: "1" }, faults: ["lost"] }, "keys expire", { online: true }], { cells: { p: "1", q: "A" }, version: 2 }],
-  ["an offline edit that changes nothing is not saved over a colleague's other property", [{ online: false }, { mine: { p: "A" } }, { theirs: { q: "2" } }, { online: true }], { cells: { p: "A", q: "2" }, version: 2 }],
-  ["a record deleted offline is gone", [{ online: false }, { mine: { p: "1" } }, "delete", { online: true }], { cells: null }],
+  ["offline edits of one record arrive in order", [offline, { mine: { p: "1" } }, { mine: { p: "2", q: "3" } }, { mine: { p: "A" } }, "reload", back], { cells: { p: "A", q: "3" }, reads: 2 }],
+  ["a colleague's other property stays", [...behind, back], { cells: { p: "1", q: "2" }, reads: 1 }],
+  ["a colleague's value of the same property is asked about", [offline, { mine: { p: "1" } }, { theirs: { p: "2" } }, back], { cells: { p: "2", q: "A" }, reads: 1, asked: [{ p: "2" }] }],
+  ["a colleague's same value is not saved again", [offline, { mine: { p: "1" } }, { theirs: { p: "1" } }, back], { cells: { p: "1", q: "A" }, reads: 1 }],
+  ["a record a colleague deleted is asked about", [offline, { mine: { p: "1" } }, "their delete", back], { cells: null, reads: 1, asked: [null] }],
+  ["a record hidden from me is asked about like a deleted one, without its values", [offline, { mine: { p: "1" } }, { theirs: { q: "2" } }, "private", back], { cells: { p: "A", q: "2" }, screen: null, reads: 1, asked: [null] }],
+  ["a value a colleague put into a property hidden from me is not shown", [offline, { mine: { s: "1" } }, { theirs: { s: "2" } }, "secret", back], { cells: { p: "A", q: "A" }, reads: 1, notices: 1 }],
+  ["a record deleted offline is gone", [offline, { mine: { p: "1" } }, "delete", back], { cells: null }],
+  ["a record made and changed offline", [offline, "new record", { mine: { p: "1" } }, { mine: { p: "2" } }, back], { cells: { p: "2", q: "A" }, reads: 1 }],
+  ["an old server without the one record read answers with the whole database", [...behind, { online: true, read: "old server" }], { cells: { p: "1", q: "2" }, reads: 1, whole: 1 }],
+  ["an answer that is no JSON is asked for the whole way", [...behind, { online: true, read: "no JSON" }], { cells: { p: "A", q: "2" }, reads: 1, whole: 1, asked: [null] }],
+  ["a read that fails on the server drops the edit with the notice", [...behind, { online: true, read: "failed" }], { cells: { p: "A", q: "2" }, reads: 1, whole: 1, notices: 1 }],
+  ["a read behind a proxy's 502 keeps the edit", [...behind, { online: true, read: "proxy" }], { cells: { p: "A", q: "2" }, screen: { p: "1", q: "2" }, reads: 1, waiting: 1 }],
+  ["a read without an answer keeps the edit", [...behind, { online: true, read: "lost" }], { cells: { p: "A", q: "2" }, screen: { p: "1", q: "2" }, reads: 1, waiting: 1 }],
+  ["the edit kept after a lost read arrives with the next try", [...behind, { online: true, read: "lost" }, back], { cells: { p: "1", q: "2" }, reads: 2 }],
 ];
 for (const [name, steps, end] of scenarios)
   test(name, async () => {
-    const pageId = createdResult(await command(me, { action: "page.create", workspaceId: wid, spaceId, title: "T", kind: "database" })).id;
-    const { version, views } = await database(pageId);
-    const fields = ["title", "p", "q"].map((field) => ({ id: field, name: field, type: "text" as const }));
-    await command(me, { action: "database.update", pageId, version, views, fields });
-    const rowId = createdResult(await command(me, { action: "row.create", pageId, cells: { title: "T", p: "A", q: "A" } })).id;
+    const field = (field: string): Field => ({ id: field, name: field, type: "text" });
+    const fields = ["title", "p", "q", "s"].map(field);
+    const pageId = await page(fields);
+    let rowId = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "T", p: "A", q: "A" } })).id;
+    const picked = (cells: Row["cells"]) => ({ p: cells.p, q: cells.q });
     const stored = async () => {
       const row = await one<{ cells: string; version: number }>("SELECT cells,version FROM rows WHERE id=?", rowId);
-      return row && { cells: { p: JSON.parse(row.cells).p, q: JSON.parse(row.cells).q }, version: row.version };
+      return row && { cells: picked(JSON.parse(row.cells)), version: row.version };
     };
     const open = () => openClient({ useOfflineQueue, applyQueue }, me.id, pageId);
     setOnline(true);
-    marks.length = 0;
+    refused = false;
+    reads = [];
     localStorage.clear();
     let client = await open();
     for (const step of steps) {
       if (step === "delete") await client.act({ action: "row.delete", pageId, rowId });
-      else if (step === "keys expire") await run("DELETE FROM idempotency_keys");
-      else if (step === "reload") {
+      else if (step === "their delete") await command(owner, { action: "row.delete", pageId, rowId });
+      else if (step === "private") await command(owner, { action: "row.access", pageId, rowId, access: "private", grants: [] });
+      else if (step === "secret") {
+        const { version, views } = await database(pageId);
+        await command(owner, { action: "database.update", pageId, version, views, fields: fields.map((f) => (f.id === "s" ? { ...f, access: { read: "owners" } } : f)) });
+      } else if (step === "new record") {
+        rowId = id();
+        await client.act({ action: "row.create", pageId, rowId, cells: { title: "New", p: "A", q: "A" } });
+      } else if (step === "reload") {
         client.close();
         setOnline(true);
         client = await open();
-      } else if ("theirs" in step) await command(colleague, { action: "row.update", pageId, rowId, version: (await stored())!.version, cells: step.theirs });
+      } else if ("theirs" in step) await command(owner, { action: "row.update", pageId, rowId, version: (await stored())!.version, cells: step.theirs });
       else {
         faults = [...(step.faults ?? [])];
-        if ("mine" in step) await client.act({ action: "row.update", pageId, rowId, cells: step.mine }, step.leave ? "left" : "open");
+        if ("mine" in step) await client.act({ action: "row.update", pageId, rowId, cells: step.mine });
         else {
+          readFault = step.read;
           setOnline(step.online);
           if (step.online) await client.flush();
+          readFault = undefined;
         }
       }
     }
+    refused = false;
     await client.load();
     const row = client.rows().find((entry) => entry.id === rowId);
-    const screen = row ? { p: row.cells.p, q: row.cells.q } : null;
     const saved = await stored();
-    const held = saved?.cells ?? null;
     const { queue, conflicts } = client.queue();
     client.close();
-    assert.deepEqual({ held, screen, queue }, { held: end.cells, screen: end.cells, queue: [] });
-    assert.deepEqual(conflicts.map(({ change }) => change.cells), end.asked ?? []);
+    assert.deepEqual({ held: saved?.cells ?? null, screen: row ? picked(row.cells) : null, waiting: queue.length }, { held: end.cells, screen: end.screen === undefined ? end.cells : end.screen, waiting: end.waiting ?? 0 });
+    assert.deepEqual(conflicts.map(({ current }) => current), end.asked ?? []);
     assert.equal(client.notices.length, end.notices ?? 0, client.notices.join(", "));
-    if (end.version) assert.equal(saved?.version, end.version);
-    if (end.marks) assert.deepEqual(marks, end.marks);
+    assert.deepEqual(reads.toSorted(), [...Array(end.reads ?? 0).fill("one record"), ...Array(end.whole ?? 0).fill("whole database")]);
   });

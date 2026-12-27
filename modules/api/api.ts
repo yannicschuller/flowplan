@@ -4068,9 +4068,6 @@ async function runCommand(
       }
       case "row.update": {
         const p = await write();
-        await autoDatabaseSnapshot(user, p);
-        const lists = Object.fromEntries(Object.entries(commandFields(b.cells) ?? {}).filter(([, value]) => Array.isArray(value) && value.length <= 100));
-        if (Object.keys(lists).length && !(await isGuest(user, p.workspace_id))) await tagCells(user, p, (await database(pid())).fields, lists, false);
         // Optional (#1176): the update holds only under this database schema
         // version; locking the database row after write() keeps the lock order
         // of database.update, which then waits for this commit.
@@ -4087,9 +4084,10 @@ async function runCommand(
             cells: string;
             access: string;
             created_by: string;
-          }>(`SELECT * FROM rows WHERE id=? AND page_id=?${sql.forNoKeyUpdate()}`, rid, pid());
+          }>("SELECT * FROM rows WHERE id=? AND page_id=?", rid, pid());
         if (!row) throw new HttpError(404, "Datensatz fehlt.");
         await assertRowAccess(user, p, row, true);
+        await autoDatabaseSnapshot(user, p);
         const before = JSON.parse(row.cells);
         // An older version still applies when the properties it changes
         // are as the person saw them (`base`, modules/databases/row-patch.ts): the newer
