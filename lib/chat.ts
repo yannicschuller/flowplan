@@ -542,7 +542,11 @@ export async function channelMembers(user: Identity, input: unknown) {
   if (b.add?.length) await addMembers(user, channel, b.add);
   const others = (b.remove || []).filter((p) => p !== user.id);
   if (others.length && !access.manage) fail(403, CHAT_TEXTS.noManage);
-  for (const person of b.remove || []) await run("DELETE FROM chat_members WHERE channel_id=? AND user_id=?", channel.id, person);
+  // Whoever goes is no admin of the channel either, also when they come back.
+  for (const person of b.remove || []) {
+    await run("DELETE FROM chat_members WHERE channel_id=? AND user_id=?", channel.id, person);
+    await run("DELETE FROM chat_admins WHERE channel_id=? AND user_id=?", channel.id, person);
+  }
   chatsChanged([channel.id]);
   return { members: await memberList(channel.id) };
 }
