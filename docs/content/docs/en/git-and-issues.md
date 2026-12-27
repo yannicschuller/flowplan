@@ -59,7 +59,7 @@ A database can keep itself in step with the issues of a GitHub, GitLab or Forgej
 
 The sync acts as the person who set up the connection: they need edit rights on the database, and records they may not read are skipped. If they are no longer an owner of the workspace, the connection pauses until someone saves the token again.
 
-**Mapping a database**: **… → Sync issues** in the database. Like the settings, the dialog is split into cards: **Connection** (connection and repository), **Mapping**, **Sync** (direction *both ways*, *only issues → database* or *only database → issues*, comments) and, once connected, **Status**. {since=0.15.0}
+**Mapping a database**: **… → Sync issues** in the database. Like the settings, the dialog is split into cards: **Connection** (connection and repositories), **Mapping**, **Sync** (direction *both ways*, *only issues → database* or *only database → issues*, comments) and, once connected, **Status**. {since=0.15.0}
 
 Under **Mapping** you map properties:
 
@@ -72,6 +72,7 @@ Under **Mapping** you map properties:
 | Assignee | a person (through the connection's people list) |
 | Milestone due date | a date (an existing milestone with that date is set) |
 | Number and address | number/text or URL – read-only |
+| Repository | a select with the repositories, needed from two |
 
 **Creating missing properties**: when a part of the issue has no fitting property yet, **Create property** creates one with the right type and maps it right away; **Create all missing** does this for all of them at once. You get text for title and description, a select *Open*/*Closed* (plus the repository's status labels such as `in progress` or `wontfix`), a multi-select with the repository's other labels, a person with *Multiple people* for the assignees, a date for the milestone, a number for the number and a URL for the address. This needs the right to change the database's properties. {since=0.15.0}
 
@@ -86,6 +87,19 @@ Two switches handle **comments**: issue comments appear as record comments (with
 **Already connected**: when the repository is already connected to another database, the dialog names it and links to it and its sync, if you may open it. Otherwise it only says that it is already connected to another database – Flowplan never reveals the name or place of a database you have no access to. {since=0.15.0}
 
 Pull requests are not synced. Administrators allow own servers (GitHub Enterprise, self-hosted GitLab, your own Forgejo or Gitea) with [`ISSUE_SYNC_ALLOWED_HOSTS`](/configuration-integrations#integrations).
+
+### Several repositories in one database {since=0.17.0}
+
+One database can bring together the issues of several repositories. In the dialog, add them one at a time under **Connection → Add repository**, at most 20. They all use the same connection; its token needs access to each of them.
+
+- **One mapping for all**: you map the status, labels and other properties once. The labels of all repositories are offered.
+- **The “Repository” property**: this select says where a record belongs and is required from two repositories. **Create property** makes it with the repositories as options; when you add one later, Flowplan adds its option. The sync fills it in for records with an issue.
+- **New records** become an issue only once you have chosen one of the repositories there. Until then they stay in Flowplan only.
+- **No moving**: an issue stays in its repository. If you change the property of a linked record, the next sync puts it back.
+- **Adding and removing**: a new repository only fetches its own issues. If you remove one, only its links end; the records stay and the other repositories carry on.
+- **Errors** of one repository (such as no access) do not hold up the others. **Status** shows which one is affected. A rate limit applies to the whole connection.
+
+Add the webhook in each repository, always with the same address and secret.
 
 ## Issue link previews {since=0.12.3}
 

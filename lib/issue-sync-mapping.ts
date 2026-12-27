@@ -5,7 +5,7 @@
 import { isDoneWord, plainName } from "./database-settings-schema";
 import type { Field, FieldType } from "./types";
 
-export const ISSUE_FIELDS = ["title", "body", "status", "labels", "assignee", "milestone", "number", "url"] as const;
+export const ISSUE_FIELDS = ["title", "body", "status", "labels", "assignee", "milestone", "number", "url", "repository"] as const;
 export type IssueField = (typeof ISSUE_FIELDS)[number];
 
 // The property types the sync reads and writes per issue field.
@@ -18,6 +18,7 @@ export const ISSUE_FIELD_TYPES: Record<IssueField, readonly FieldType[]> = {
   milestone: ["date"],
   number: ["number", "text"],
   url: ["url", "text"],
+  repository: ["select"],
 };
 // The type of a property created for a field without one.
 export const CREATE_TYPE: Record<IssueField, FieldType> = {
@@ -29,6 +30,7 @@ export const CREATE_TYPE: Record<IssueField, FieldType> = {
   milestone: "date",
   number: "number",
   url: "url",
+  repository: "select",
 };
 
 export type StatusEntry = { value: string; state: "open" | "closed"; label: string };

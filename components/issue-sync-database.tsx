@@ -2,7 +2,7 @@
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowsClockwise, GithubLogo, Plus } from "@phosphor-icons/react";
+import { ArrowsClockwise, GithubLogo, Plus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
@@ -29,17 +29,21 @@ type Config = {
   milestone: string;
   number: string;
   url: string;
+  repository: string;
   comments: { pull: boolean; push: boolean };
   importExisting: boolean;
 };
-type MapState = { lastPull?: number; lastPush?: number; error?: string | null; pulled?: number; pushed?: number; conflicts?: number; skipped?: number };
+type MapState = { lastPull?: number; lastPush?: number; error?: string | null; pulled?: number; pushed?: number; conflicts?: number; skipped?: number; repos?: { repo: string; lastPull?: number; error?: string | null }[] };
 type Status = {
   manage: boolean;
   connections: { id: string; provider: Provider; baseUrl: string; repo: string }[];
-  map: { connectionId: string; provider: Provider; repo: string; config: Config; state: MapState; links: number } | null;
+  map: { connectionId: string; provider: Provider; repo: string; repos: string[]; config: Config; state: MapState; links: number } | null;
 };
 // The database a repository is already synced with (409), when the person may open it.
-type Taken = { id: string; title: string } | null;
+// `repo`: which one, when several were entered.
+type Taken = { id: string; title: string; repo?: string } | null;
+// As many as the server takes (lib/issue-sync-repos.ts).
+const MAX_REPOS = 20;
 const OPEN_EVENT = "flowplan:issue-sync";
 
 // One line in the "…" menu of a database.
@@ -68,6 +72,7 @@ function defaults(fields: Field[]): Config {
     milestone: "",
     number: "",
     url: "",
+    repository: "",
     comments: { pull: true, push: false },
     importExisting: false,
   };
@@ -83,9 +88,12 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [connectionId, setConnectionId] = useState("");
-  const [repo, setRepo] = useState("");
-  // The repository whose labels are loaded (the field's value once left).
-  const [labelRepo, setLabelRepo] = useState("");
+  // One line per repository, at least one.
+  const [repos, setRepos] = useState<string[]>([""]);
+  // The repositories whose labels are loaded (the lines once left).
+  const [labelRepos, setLabelRepos] = useState("");
+  // An added line takes the focus.
+  const [focusNew, setFocusNew] = useState(false);
   const [labels, setLabels] = useState<string[]>([]);
   const [config, setConfig] = useState<Config>(() => defaults(database.fields));
   // Properties created here, until the database shows them.
@@ -114,18 +122,23 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     };
   }, [page.id]);
   const fields = useMemo(() => [...database.fields, ...added.filter((a) => !database.fields.some((f) => f.id === a.id))], [database.fields, added]);
-  const load = async () => {
+  const entered = repos.map((r) => r.trim()).filter(Boolean);
+  const fillRepos = (list: string[]) => {
+    setRepos(list.length ? list : [""]);
+    setLabelRepos(list.join("\n"));
+  };
+  // `keep`: only the status – what is entered and not saved yet stays.
+  const load = async (keep = false) => {
     const next = await api<Status>(`/api/issue-sync?page=${page.id}`);
     setStatus(next);
+    if (keep) return;
     if (next.map) {
       setConnectionId(next.map.connectionId);
-      setRepo(next.map.repo);
-      setLabelRepo(next.map.repo);
+      fillRepos(next.map.repos);
       setConfig({ ...defaults(fields), ...next.map.config });
     } else if (next.connections[0] && !connectionId) {
       setConnectionId(next.connections[0].id);
-      setRepo(next.connections[0].repo);
-      setLabelRepo(next.connections[0].repo);
+      fillRepos([next.connections[0].repo].filter(Boolean));
     }
   };
   useEffect(() => {
@@ -134,31 +147,32 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     setMessage("");
     void load().catch((error) => setMessage((error as Error).message));
   }, [open, page.id]);
-  // The repository's labels: the suggested labels of the statuses in between.
+  // The repositories' labels: the suggested labels of the statuses in between.
   const manage = !!status?.manage;
   useEffect(() => {
     if (!open || !manage || !connectionId) return;
     let alive = true;
-    void api<{ labels: string[] }>("/api/issue-sync", { op: "labels", pageId: page.id, connectionId, repo: labelRepo.trim() || undefined })
+    void api<{ labels: string[] }>("/api/issue-sync", { op: "labels", pageId: page.id, connectionId, repos: labelRepos.split("\n").filter(Boolean) })
       .then((answer) => alive && setLabels(answer.labels))
       .catch(() => alive && setLabels([]));
     return () => {
       alive = false;
     };
-  }, [open, manage, connectionId, labelRepo, page.id]);
-  const work = async (fn: () => Promise<unknown>) => {
+  }, [open, manage, connectionId, labelRepos, page.id]);
+  const work = async (fn: () => Promise<unknown>, keep = false) => {
     setBusy(true);
     setMessage("");
     setTaken(null);
     try {
       await fn();
-      await load();
+      await load(keep);
     } catch (error) {
       // Already synced with another database: named and linked when the person may open it.
       // Anyone else gets the neutral message alone.
       const other = error instanceof ApiError && error.status === 409 ? (error.data?.database as Taken | undefined) : undefined;
-      if (other?.id && other.title !== undefined) setTaken({ id: other.id, title: other.title });
-      else setMessage((error as Error).message);
+      const which = error instanceof ApiError && error.status === 409 && typeof error.data?.repo === "string" ? error.data.repo : undefined;
+      if (other?.id && other.title !== undefined) setTaken({ id: other.id, title: other.title, repo: which });
+      else setMessage(which ? `${which}: ${(error as Error).message}` : (error as Error).message);
     } finally {
       setBusy(false);
     }
@@ -178,6 +192,10 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   const disabled = busy || !manage;
   const when = (at?: number) => (at ? formatDateTime(new Date(at), LOCALE_TAG) : t("noch nie", "never"));
   const state = status?.map?.state;
+  const synced = status?.map?.repos || [];
+  const several = synced.length > 1;
+  // Of the run as a whole (a rate limit, missing rights), not of one repository.
+  const runError = state?.error && !(several && state.repos?.some((r) => r.error === state.error)) ? state.error : "";
   const connection = status?.connections.find((c) => c.id === connectionId);
   const canCreate = manage && editable && !!status?.connections.length;
   const missing = ISSUE_FIELDS.filter((key) => !mapped(config, key));
@@ -191,6 +209,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     { key: "milestone", label: t("Fälligkeit des Meilensteins", "Milestone due date"), hint: t("Datum", "Date"), create: t("Meilenstein fällig", "Milestone due") },
     { key: "number", label: t("Issue-Nummer", "Issue number"), hint: t("Zahl, nur lesen", "Number, read-only"), create: t("Issue-Nummer", "Issue number") },
     { key: "url", label: t("Issue-Adresse", "Issue address"), hint: t("URL, nur lesen", "URL, read-only"), create: t("Issue-Adresse", "Issue address") },
+    { key: "repository", label: t("Repository", "Repository"), hint: t("Auswahl, nötig ab zwei Repositorys", "Select, needed from two repositories"), create: t("Repository", "Repository") },
   ];
   // "Eigenschaft erstellen" / "Alle fehlenden erstellen": created on the
   // server with the property dialog's checks, then mapped here.
@@ -200,7 +219,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
         op: "createFields",
         pageId: page.id,
         connectionId: connectionId || undefined,
-        repo: repo.trim() || undefined,
+        repos: entered,
         fields: keys,
         names: Object.fromEntries(rows.filter((r) => keys.includes(r.key)).map((r) => [r.key, r.create])),
         states: { open: t("Offen", "Open||status"), closed: t("Geschlossen", "Closed") },
@@ -216,7 +235,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
         }
         return next;
       });
-    });
+    }, true);
   const choose = (key: IssueField) => {
     const types = ISSUE_FIELD_TYPES[key];
     const value = mapped(config, key);
@@ -298,7 +317,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
         action: "issueSync.map",
         pageId: page.id,
         connectionId,
-        repo: repo.trim(),
+        repos: entered,
         config: { ...config, status: config.status && statusField ? { field: config.status.field, map: statusMap } : null },
       });
     });
@@ -312,7 +331,11 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   );
   const takenNote = taken ? (
       <div className="callout-inline issue-sync-taken" role="alert">
-        <p>{t(`Dieses Repository ist schon mit „${taken.title}“ verbunden.`, `This repository is already synced with “${taken.title}”.`)}</p>
+        <p>
+          {taken.repo
+            ? t(`„${taken.repo}“ ist schon mit „${taken.title}“ verbunden.`, `“${taken.repo}” is already synced with “${taken.title}”.`)
+            : t(`Dieses Repository ist schon mit „${taken.title}“ verbunden.`, `This repository is already synced with “${taken.title}”.`)}
+        </p>
         <p>
           <a href={`/${pageLocationHash({ pageId: taken.id, issueSync: true })}`} onClick={() => setOpen(false)}>
             {t(`„${taken.title}“ und seine Synchronisierung öffnen`, `Open “${taken.title}” and its sync`)}
@@ -330,8 +353,8 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
         <div className="issue-sync-dialog">
           <p className="muted">
             {t(
-              "Einträge dieser Datenbank und die Issues eines Repositorys auf GitHub, GitLab oder Forgejo/Gitea halten sich gegenseitig aktuell. Ändern sich beide Seiten, gewinnt die spätere Änderung (im Prüfprotokoll vermerkt). Neue Einträge werden zu Issues, sobald die Zuordnung gespeichert ist.",
-              "Records of this database and the issues of a repository on GitHub, GitLab or Forgejo/Gitea keep each other up to date. When both sides change, the later change wins (noted in the audit log). New records become issues once the mapping is saved.",
+              "Einträge dieser Datenbank und die Issues deiner Repositorys auf GitHub, GitLab oder Forgejo/Gitea halten sich gegenseitig aktuell. Ändern sich beide Seiten, gewinnt die spätere Änderung (im Prüfprotokoll vermerkt). Neue Einträge werden zu Issues, sobald die Zuordnung gespeichert ist.",
+              "Records of this database and the issues of your repositories on GitHub, GitLab or Forgejo/Gitea keep each other up to date. When both sides change, the later change wins (noted in the audit log). New records become issues once the mapping is saved.",
             )}
           </p>
           {!status.map && !manage ? (
@@ -346,7 +369,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
             <>
               <SettingGroup title={t("Verbindung", "Connection")}>
                 <SettingRow
-                  label={status.map ? `${ISSUE_PROVIDER_NAMES[status.map.provider]} · ${status.map.repo}` : t("Noch nicht synchronisiert", "Not synced yet")}
+                  label={status.map ? `${ISSUE_PROVIDER_NAMES[status.map.provider]} · ${several ? t(`${synced.length} Repositorys`, `${synced.length} repositories`) : status.map.repo}` : t("Noch nicht synchronisiert", "Not synced yet")}
                   description={
                     status.map
                       ? t(`${status.map.links} verknüpfte Einträge`, `${status.map.links} linked records`)
@@ -366,8 +389,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                         onChange={(e) => {
                           const next = status.connections.find((c) => c.id === e.target.value);
                           setConnectionId(e.target.value);
-                          setRepo(next?.repo || "");
-                          setLabelRepo(next?.repo || "");
+                          fillRepos(next?.repo ? [next.repo] : []);
                           setTaken(null);
                         }}
                         disabled={busy}
@@ -382,24 +404,77 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                       </Select>
                     </SettingRow>
                     <SettingRow
-                      id={`issue-repo-${page.id}`}
-                      label={connection?.provider === "gitlab" ? t("Projekt", "Project") : t("Repository", "Repository")}
-                      description={connection?.provider === "gitlab" ? t("gruppe/projekt", "group/project") : t("besitzer/name", "owner/name")}
+                      id={`issue-repo-${page.id}-0`}
+                      label={
+                        connection?.provider === "gitlab"
+                          ? repos.length > 1 ? t("Projekte", "Projects") : t("Projekt", "Project")
+                          : repos.length > 1 ? t("Repositorys", "Repositories") : t("Repository", "Repository")
+                      }
+                      description={
+                        <>
+                          {connection?.provider === "gitlab" ? t("gruppe/projekt", "group/project") : t("besitzer/name", "owner/name")}
+                          {repos.length > 1 && (
+                            <span className="issue-sync-repos-note">
+                              {t(
+                                "Alle über diese Verbindung, mit derselben Zuordnung. Die Eigenschaft „Repository“ sagt, wohin ein Eintrag gehört.",
+                                "All through this connection, with the same mapping. The “Repository” property says where a record belongs.",
+                              )}
+                            </span>
+                          )}
+                        </>
+                      }
                     >
-                      <input
-                        id={`issue-repo-${page.id}`}
-                        className={CONTROL.lg}
-                        value={repo}
-                        onChange={(e) => {
-                          setRepo(e.target.value);
-                          setTaken(null);
-                        }}
-                        onBlur={() => setLabelRepo(repo)}
-                        maxLength={300}
-                        disabled={busy}
-                        placeholder="owner/name"
-                        autoComplete="off"
-                      />
+                      <div className="issue-sync-repos">
+                        {repos.map((value, index) => (
+                          <div key={index} className="issue-sync-repo">
+                            <input
+                              id={`issue-repo-${page.id}-${index}`}
+                              className={CONTROL.lg}
+                              value={value}
+                              onChange={(e) => {
+                                setRepos(repos.map((r, i) => (i === index ? e.target.value : r)));
+                                setTaken(null);
+                              }}
+                              onBlur={() => setLabelRepos(entered.join("\n"))}
+                              maxLength={300}
+                              disabled={busy}
+                              placeholder="owner/name"
+                              autoComplete="off"
+                              autoFocus={focusNew && index === repos.length - 1}
+                              aria-label={index ? t(`Repository ${index + 1}`, `Repository ${index + 1}`) : undefined}
+                            />
+                            {repos.length > 1 && (
+                              <button
+                                type="button"
+                                className="icon-button"
+                                disabled={busy}
+                                aria-label={value.trim() ? t(`„${value.trim()}“ entfernen`, `Remove “${value.trim()}”`) : t("Entfernen", "Remove")}
+                                title={t("Entfernen", "Remove")}
+                                onClick={() => {
+                                  setFocusNew(false);
+                                  fillRepos(repos.filter((_, i) => i !== index));
+                                  setTaken(null);
+                                }}
+                              >
+                                <X aria-hidden />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {repos.length < MAX_REPOS && (
+                          <button
+                            type="button"
+                            className="button compact"
+                            disabled={busy || !repos[repos.length - 1].trim()}
+                            onClick={() => {
+                              setFocusNew(true);
+                              setRepos([...repos, ""]);
+                            }}
+                          >
+                            <Plus aria-hidden /> {connection?.provider === "gitlab" ? t("Projekt hinzufügen", "Add project") : t("Repository hinzufügen", "Add repository")}
+                          </button>
+                        )}
+                      </div>
                     </SettingRow>
                   </>
                 )}
@@ -482,7 +557,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                   title={t("Status", "Status")}
                   actions={
                     editable ? (
-                      <button type="button" className="button" disabled={busy} onClick={() => void work(() => api("/api/issue-sync", { op: "run", pageId: page.id }))}>
+                      <button type="button" className="button" disabled={busy} onClick={() => void work(() => api("/api/issue-sync", { op: "run", pageId: page.id }), true)}>
                         <ArrowsClockwise aria-hidden /> {t("Jetzt synchronisieren", "Sync now")}
                       </button>
                     ) : undefined
@@ -507,8 +582,14 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                       <StatusBadge tone="warn">{t("Hinweis", "Notice")}</StatusBadge>
                     </SettingRow>
                   )}
-                  {state?.error && (
-                    <SettingRow label={t("Letzter Fehler", "Last error")} description={<span className="error">{serverMessage(state.error)}</span>}>
+                  {several &&
+                    state?.repos?.map((r) => (
+                      <SettingRow key={r.repo} label={r.repo} description={r.error ? <span className="error">{serverMessage(r.error)}</span> : undefined}>
+                        {r.error ? <StatusBadge tone="error">{t("Fehler", "Error")}</StatusBadge> : <span className="muted">{when(r.lastPull)}</span>}
+                      </SettingRow>
+                    ))}
+                  {runError && (
+                    <SettingRow label={t("Letzter Fehler", "Last error")} description={<span className="error">{serverMessage(runError)}</span>}>
                       <StatusBadge tone="error">{t("Fehler", "Error")}</StatusBadge>
                     </SettingRow>
                   )}
