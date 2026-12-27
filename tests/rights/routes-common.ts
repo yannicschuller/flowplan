@@ -8,14 +8,16 @@
 //
 // An entry is "GET pages/[doc]/preview": [name] is that entry of the content
 // (tests/rights/world.ts), here and in `query` and `body`; [workspace] and
-// [user:editor] are the workspace and a person. Two kinds:
+// [user:editor] are the workspace and a person. The kinds:
 //   RouteCase  one thing: `as` get a 2xx, everybody else 401, 403 or 404
+//   LinkCase   an address with a secret of its own: a wrong one opens nothing
+//   GateCase   who gets past the check, where a test cannot go further
 //   ListCase   an address everybody may call for the workspace: what it
 //              answers holds nothing the caller may not read
 import { inRequestScope } from "../helpers/next-request";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attempt, check, undone, type Case } from "./matrix";
+import { attempt, check, EVERYONE, undone, type Case } from "./matrix";
 import { as, editor, hidden, open, owner, people, ROLES, SECRET, workspace, type Content, type Who } from "./world";
 import type { Identity } from "../../lib/types";
 
@@ -58,7 +60,24 @@ export type ListCase = Request_ & {
   // Something of the open space the guest may see beside the shared page.
   guestSees?: { ids?: readonly string[]; text?: RegExp; why: string };
 };
-export type Routes = Record<string, RouteCase | ListCase | (RouteCase | ListCase)[]>;
+// An address nobody gets anything from, whoever asks, also without a session:
+// a wrong secret, or one that only takes a token of its own.
+export type LinkCase = Request_ & {
+  link: number;
+  // Tried by somebody signed out alone: wrong secrets are limited per address.
+  once?: true;
+  // Counts tries in a way that refuses to run in a transaction.
+  counts?: true;
+  // What a right secret opens.
+  says?: RegExp;
+};
+// An address whose valid use reaches out (another server, the disk of the
+// instance) or needs what a test does not have. The request is incomplete:
+// `gate` get past the check of their rights and hear `answers`, the others
+// are refused as everywhere.
+export type GateCase = Request_ & { gate: readonly Who[]; answers: number; why: string; before?: Case["before"] };
+type AnyCase = RouteCase | ListCase | LinkCase | GateCase;
+export type Routes = Record<string, AnyCase | AnyCase[]>;
 
 // A page only the editor can open, in a private space of their own: nobody
 // else may read of it either, not even the owner of the workspace (who sees
@@ -169,6 +188,13 @@ async function checkRoute(key: string, item: RouteCase) {
       const { status, text } = await send(user, method, input.sent as Sent);
       const word = user.id !== owner.id && leak(text);
       if (word) read.push(`${user.name} reads something private: ${around(text, word)}`);
+      // Records of a database one may read that stay the owner's all the same.
+      // A relation keeps the ids it links, as saving the cell needs them; the
+      // record behind one is not named.
+      const plain = text.replace(/"after":\[[^\]]*\]/g, "");
+      const named = JSON.stringify(input.sent);
+      for (const name of ["locked", "lockedCard"])
+        if (user.id !== owner.id && status < 400 && plain.includes(open[name]) && !named.includes(open[name])) read.push(`${user.name} reads the id of the ${name} record: ${around(plain, open[name])}`);
       if (user.id !== editor.id && text.includes(EDITORS_OWN)) read.push(`${user.name} reads the editor's private space: ${around(text, EDITORS_OWN)}`);
       if (status >= 400) throw new HttpError(status, text);
       if (empty?.is.test(text.slice(text.indexOf("\n\n") + 2))) throw new HttpError(404, text);
@@ -211,24 +237,62 @@ async function checkList(key: string, item: ListCase) {
       assert.ok(!word, `reads something private – ${word && at(word)}`);
       for (const [name, value] of uuids(hidden)) assert.ok(!text.includes(value), `reads the id of the private ${name} – ${at(value)}`);
     }
-    if (who !== "editor") assert.ok(!text.includes(EDITORS_OWN), `reads the editor's private space – ${at(EDITORS_OWN)}`);
+    if (who !== "editor" && !item.mayName?.who.includes(who)) assert.ok(!text.includes(EDITORS_OWN), `reads the editor's private space – ${at(EDITORS_OWN)}`);
     if (who === "guest" || who === "outsider") {
       // The guest knows the space of the page shared with them by its id.
       const shared = who === "guest" ? [open.shared, open.space, ...(item.guestSees?.ids?.map((n) => open[n]) ?? [])] : [];
       for (const [name, value] of uuids(open)) if (!shared.includes(value)) assert.ok(!text.includes(value), `reads the id of ${name} – ${at(value)}`);
       const seen = item.guestSees?.text ? text.replace(new RegExp(item.guestSees.text, "g"), "") : text;
-      const title = NOT_SHARED.exec(who === "guest" ? seen : text);
+      const title = NOT_SHARED.exec(seen);
       assert.ok(!title, `reads a page that is not shared – ${title && at(title[0])}`);
     }
+  }
+}
+
+async function checkLink(key: string, item: LinkCase) {
+  for (const who of item.once ? [null] : [null, ...ROLES]) {
+    const me = who ? people[who] : null;
+    const ask = async () => await send(me, key.slice(0, key.indexOf(" ")), await requestOf(key, item, open, me ?? owner));
+    const { status, text } = item.counts ? await ask() : await undone(ask);
+    const about = `${who ?? "somebody signed out"}: ${status} ${text.slice(0, 400)}`;
+    assert.equal(status, item.link, about);
+    if (item.says) assert.match(text, new RegExp(item.says.source));
+    assert.ok(!leak(text) && !(item.says ? text.replace(item.says, "") : text).includes("Shown "), `says something – ${about}`);
+  }
+}
+async function checkGate(key: string, item: GateCase) {
+  for (const who of ROLES) {
+    const me = people[who];
+    const { status, text } = await undone(async () => {
+      await item.before?.(open, me);
+      return await send(me, key.slice(0, key.indexOf(" ")), await requestOf(key, item, open, me));
+    });
+    const about = `${who}: ${status} ${text.slice(0, 400)}`;
+    if (item.gate.includes(who)) assert.equal(status, item.answers, about);
+    else assert.ok([401, 403, 404].includes(status), `must be refused – ${about}`);
+    if (who !== "owner") assert.ok(!leak(text), `says something private – ${about}`);
   }
 }
 
 export function runRoutes(routes: Routes) {
   for (const [key, cases] of Object.entries(routes))
     for (const item of [cases].flat())
-      test(item.name ? `${key}, ${item.name}` : key, async () => ("list" in item ? await checkList(key, item) : await checkRoute(key, item)));
+      test(item.name ? `${key}, ${item.name}` : key, async () =>
+        "list" in item ? await checkList(key, item) : "link" in item ? await checkLink(key, item) : "gate" in item ? await checkGate(key, item) : await checkRoute(key, item));
 }
 
 // Members without guests; whoever opens the shared page.
 export const READERS: readonly Who[] = ["owner", "editor", "viewer"];
 export const WITH_GUEST: readonly Who[] = ["owner", "editor", "viewer", "guest"];
+// A person's own things: everybody gets an answer, and it is about them.
+export const mine = (more: Partial<ListCase> = {}): ListCase => ({ list: EVERYONE, ownerSeesNothingPrivate: "the person's own settings and devices", ...more });
+// Settings → Instance.
+export const forAdmins = (more: Partial<ListCase> = {}): ListCase => ({ list: ["admin"], ownerSeesNothingPrivate: "refused, only administrators", ...more });
+export const gate = (who: readonly Who[], answers: number, why: string, more: Partial<GateCase> = {}): GateCase => ({ gate: who, answers, why, ...more });
+// A form with a file, as the browser sends it.
+export const upload = (fields: Record<string, string>, name: string, data: string | Uint8Array<ArrayBuffer>, type = "text/plain") => (c: Content) => {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.set(key, fill(value, c));
+  form.set("file", new File([data], name, { type }));
+  return form;
+};

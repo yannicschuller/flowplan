@@ -37,7 +37,7 @@ const flowGraph = (label: string) => ({
   nodes: [
     { id: "n_start1", type: "trigger.manual", config: {} },
     { id: "n_step01", type: "logic.set", config: { values: [{ name: "x", value: "1", type: "text" }] } },
-  ].map((n, i) => ({ typeVersion: 1, note: "", label, position: { x: i * 10, y: 0 }, disabled: false, ...n })),
+  ].map((n, i) => ({ typeVersion: 1, note: "", label: `${label} ${i + 1}`, position: { x: i * 10, y: 0 }, disabled: false, ...n })),
   edges: [{ id: "e_1", from: { node: "n_start1", port: "out" }, to: { node: "n_step01", port: "in" } }],
 });
 
@@ -105,7 +105,8 @@ await extend(async (side: Content) => {
   const { dayId: day } = await as<{ dayId: string }>(owner, { action: "journal.roll", pageId: journal, date: today, write: true });
   const flow = await page("workflow", "workflow");
   await as(owner, { action: "workflow.draft", pageId: flow, graph: flowGraph(`${word} step`) });
-  await as(owner, { action: "workflow.activate", pageId: flow });
+  const active = await as<{ ok: boolean; issues: unknown }>(owner, { action: "workflow.activate", pageId: flow });
+  if (!active.ok) throw new Error(`The workflow is not active: ${JSON.stringify(active.issues)}`);
   await as(owner, { action: "synced.create", pageId: text, html: `<p>${word} synced</p>` });
   await as(owner, { action: "template.save", pageId: text, name: `${word} template`, spaceId: space });
   const template = (await one<{ id: string }>("SELECT id FROM templates WHERE workspace_id=? AND name=?", workspace, `${word} template`))!.id;
@@ -160,12 +161,13 @@ await extend(async (side: Content) => {
   await run("INSERT INTO notifications(id,user_id,body,page_id,created_at,kind) VALUES(?,?,?,?,?,'comment')", id(), owner.id, `${word} notification`, side.doc, new Date().toISOString().slice(0, 19).replace("T", " "));
   const call = id();
   await run("INSERT INTO call_history(call_id,workspace_id,context_kind,context_id,started_by,started_at,ended_at) VALUES(?,?,'channel',?,?,?,?)", call, workspace, channel, owner.id, now - 60e3, now - 30e3);
-  await run("INSERT INTO share_links(token,root_id,name,role,created_by) VALUES(?,?,?,'viewer',?)", `rights${word}`.padEnd(32, "0"), site, `${word} link`, owner.id);
+  const link = `${word}Link`.padEnd(32, "0");
+  await run("INSERT INTO share_links(token,root_id,name,role,created_by) VALUES(?,?,?,'viewer',?)", link, site, `${word} link`, owner.id);
   await run("UPDATE spaces SET library=1 WHERE id=?", space);
   await as(owner, { action: "favorite", pageId: side.doc, value: true });
   return {
     text, textSnapshot, thread, plan, first, locked, second, rowSnapshot, thrownRow, dash, journal, day, flow, template, tag,
-    image, same, html, pdf, placed, thrownFile, thrown, site, channel, message: message.id, meeting, sheet, deck, card, lockedCard,
+    image, same, html, pdf, placed, thrownFile, thrown, site, channel, message: message.id, meeting, sheet, deck, card, lockedCard, link,
   };
 });
 // Lists to look through again are worked off by the next request, so they
