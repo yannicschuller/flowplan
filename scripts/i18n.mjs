@@ -161,6 +161,13 @@ if (!check) {
   const short = sorted.filter((k) => k.includes("{0}") && letters(k) < 6 && germans.has(k));
   write(join(localesDir, "generated", "short-texts.json"), Object.fromEntries(short.map((k) => [k, [...germans.get(k)].sort()])));
 }
+// Keys whose English stands for several German texts: synonyms, or two meanings
+// that need a context ("View||action"). tests/i18n-synonyms.test.ts asks for a
+// decision on every new one.
+if (!check) {
+  const several = sorted.filter((k) => (germans.get(k)?.size ?? 0) > 1);
+  write(join(localesDir, "generated", "german-texts.json"), Object.fromEntries(several.map((k) => [k, [...germans.get(k)].sort()])));
+}
 if (added && !existsSync(join(localesDir, `${added}.json`))) write(join(localesDir, `${added}.json`), {});
 
 const catalogs = readdirSync(localesDir).filter((f) => f.endsWith(".json") && f !== "en.json");
