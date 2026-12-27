@@ -251,7 +251,7 @@ export function RunView({
                   <span className="muted">
                     {" "}
                     · {stepStatus(s.status, t)}
-                    {s.status === "waiting" && s.dueAt && s.dueAt < 7_000_000_000_000_000 ? t(` bis ${time.format(new Date(s.dueAt))}`, ` until ${time.format(new Date(s.dueAt))}`) : ""}
+                    {s.status === "waiting" && s.dueAt && s.dueAt < 7_000_000_000_000_000 ? ` ${t(`bis ${time.format(new Date(s.dueAt))}`, `until ${time.format(new Date(s.dueAt))}`)}` : ""}
                     {s.attempt > 0 ? t(` · Versuch ${s.attempt + 1}`, ` · attempt ${s.attempt + 1}`) : ""}
                     {s.startedAt && s.finishedAt ? ` · ${duration(s.finishedAt - s.startedAt, locale)}` : ""}
                   </span>
