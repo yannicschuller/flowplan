@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartTextWidth, fitChartText, fittedWidth, labelEvery, shownLabels, widestText } from "../lib/chart-text";
+import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, shownLabels, widestText } from "../lib/chart-text";
 
 test("longer numbers need more room", () => {
   assert.ok(chartTextWidth("300.000") > chartTextWidth("1000"));
@@ -28,4 +28,19 @@ test("a chart is as wide as its box, not wider, until its columns get too narrow
   assert.equal(fittedWidth(300, 100 * 85 + 110, 100, 8, 105), 905);
   assert.equal(fittedWidth(undefined, 3000, 34, 8, 105), 3000);
   assert.deepEqual([labelEvery(85, 28), labelEvery(17, 28), labelEvery(4, 28)], [1, 2, 7]);
+});
+
+test("a bar chart fits a phone and a small tile, with every amount whole or none", () => {
+  const months = ["Jan. 2017", "Sept. 2019"], amounts = ["1.000,00 €", "5.534,53 €"];
+  for (const room of [200, 240, 300, 520]) {
+    const bars = barLayout(room, months, amounts);
+    assert.equal(bars.width, room);
+    assert.ok(bars.extent >= 40, `${room}`);
+    if (bars.written) assert.ok(bars.left + bars.extent + widestText(amounts) + 5 <= room, `${room}`);
+  }
+  assert.equal(barLayout(240, months, amounts).written, true);
+  // Numbers on both sides, and long names in a small tile: not written.
+  assert.equal(barLayout(220, ["Eine lange Bezeichnung"], ["12.345.678,00 €"], false, ["-1.000,00 €"]).written, false);
+  const wide = barLayout(900, months, amounts);
+  assert.deepEqual([wide.width, wide.left, wide.written], [720, 165, true]);
 });

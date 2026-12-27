@@ -18811,6 +18811,7 @@
   "The chapter's pages appear here.": "本章的页面会显示在这里。",
   "The chart could not be saved. Please try again.": "图表无法保存。请再试一次。",
   "The chart shows the first 100 of": "图表显示前 100 个，共",
+  "The chart shows the newest 100 of": "图表显示最新的 100 个，共",
   "the charts": "图表",
   "The chat webhook does not exist or is not released for workflows.": "该聊天 Webhook 不存在或未向工作流开放。",
   "The checklist was changed meanwhile. Please try again.": "清单已被他人修改，请重试。",

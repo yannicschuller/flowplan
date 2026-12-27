@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartConfigError, chartPoints, chartSeries, canStack, type ChartConfig } from "../lib/database-chart";
+import { chartConfigError, chartPoints, chartSeries, canStack, drawnPoints, readableChart, type ChartConfig } from "../lib/database-chart";
 import { publicLayout } from "../components/public-views";
 import { ensureCatalog } from "../lib/i18n-catalogs-server";
 import { translate } from "../lib/i18n";
@@ -78,4 +78,22 @@ test("generated labels follow the reader's language, property names stay", async
   assert.deepEqual(groups("day", fr), ["Sans valeur", "Semaine du 2026-12-21"]);
   assert.deepEqual(groups(undefined, fr), ["Tous les enregistrements"]);
   assert.deepEqual(groups("done", en), ["Checked", "Not checked"]);
+});
+
+test("a further value of a property that is not there is left out, the rest is drawn", () => {
+  const config: ChartConfig = { ...base, measures: [{ field: "hidden", aggregate: "sum" }, { field: "cost", aggregate: "sum" }] };
+  const shown = readableChart(config, fields);
+  assert.equal(chartConfigError(shown, fields), null);
+  assert.deepEqual(chartSeries(chartPoints(rows, fields, shown), fields, shown).series.map((s) => s.label), ["Summe von Umsatz", "Summe von Kosten"]);
+  assert.equal(readableChart({ ...base, measures: [{ field: "hidden", aggregate: "sum" }] }, fields).measures, undefined);
+  // The stored chart is not touched.
+  assert.equal(config.measures!.length, 2);
+});
+
+test("of a long time series the newest periods are drawn, of other groups the first", () => {
+  const months = Array.from({ length: 120 }, (_, i) => i);
+  assert.deepEqual([drawnPoints(months, base, true)[0], drawnPoints(months, base, true).at(-1)], [20, 119]);
+  assert.equal(drawnPoints(months, base, false)[0], 0);
+  assert.equal(drawnPoints(months.toReversed(), { order: "label_desc" }, true)[0], 119);
+  assert.equal(drawnPoints(months, { order: "value_desc" }, true)[0], 0);
 });

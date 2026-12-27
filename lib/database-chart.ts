@@ -246,6 +246,18 @@ function flowConfigError(config: ChartConfig, fields: Field[]): string | null {
     return "Für den Betrag eine Zahl-, Formel- oder Rollup-Eigenschaft wählen.";
   return null;
 }
+// The chart without the further values whose property is not there: hidden
+// from this person or deleted (as a dashboard's tile, lib/dashboard.ts).
+export function readableChart(config: ChartConfig, fields: Pick<Field, "id">[]): ChartConfig {
+  if (!config.measures?.length) return config;
+  const measures = config.measures.filter((m) => fields.some((f) => f.id === m.field));
+  return measures.length === config.measures.length ? config : { ...config, measures: measures.length ? measures : undefined };
+}
+// The groups a chart draws, at most MAX_DRAWN. Of a time series the newest
+// periods, in the order chosen; sorted by value and of other groups the first.
+export const MAX_DRAWN = 100;
+export const drawnPoints = <P>(points: P[], config: Pick<ChartConfig, "order">, timeline: boolean) =>
+  timeline && config.order === "label_asc" ? points.slice(-MAX_DRAWN) : points.slice(0, MAX_DRAWN);
 export type ChartPoint = {
   key: string;
   label: string;
