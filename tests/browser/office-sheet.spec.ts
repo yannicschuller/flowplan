@@ -113,6 +113,23 @@ async function data(page: Page, item: RegExp) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+test("text from an input method goes into a cell that is only selected", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "a finger opens the cell first");
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await goTo(page, "B2");
+  await page.keyboard.insertText("Übung");
+  await page.keyboard.press("Enter");
+  // Keys go on as before, from the cell below.
+  await page.keyboard.type("abc");
+  await page.keyboard.press("Enter");
+  await reads(page, "B2", "Übung");
+  await reads(page, "B3", "abc");
+  await saved(page);
+  await end();
+});
+
 test("conditional formatting: a rule is made, changed, undone and there after a reload", async ({ page }, info) => {
   test.setTimeout(90_000);
   const { file, end } = await workbook(page, info.project.name);

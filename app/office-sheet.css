@@ -638,6 +638,15 @@
 .sheet-grid .ic-worksheet-editor-wrapper {
   font-family: var(--font-ui);
 }
+/* While only a cell is selected its field takes what is typed (sheet/typing.ts):
+   there, but not to be seen. */
+@media (pointer: fine) {
+  .sheet-grid .ic-worksheet-editor-wrapper .ic-editor-container--hidden {
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 .sheet-grid .ic-worksheet-wrapper {
   scrollbar-color: var(--border) transparent;
 }
