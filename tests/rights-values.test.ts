@@ -3,10 +3,12 @@
 // may call the actions at all: tests/rights/.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { as, editor, open as c, owner, rowVersion, SECRET, version } from "./rights/world";
+import { as, editor, guest, hidden, open as c, outsider, owner, rowVersion, SECRET, version, viewer } from "./rights/world";
 import { undone } from "./rights/matrix";
-import { ownersOnly } from "./rights/data-world";
+import { graphOf, ownersOnly } from "./rights/data-world";
 const { database, pageData } = await import("../lib/api");
+const { id, one } = await import("../lib/db");
+const { exportWorkflow } = await import("../lib/workflows/portable");
 const { sprintCharts } = await import("../lib/sprints");
 
 const refused = async (body: Record<string, unknown>, status: number) =>
@@ -71,4 +73,63 @@ test("cards and surveys leave such properties as they are", () =>
     });
     assert.deepEqual((await database(c.plan)).fields.find((f) => f.id === "remark"), before);
     assert.deepEqual(before!.access, ownersOnly);
+  }));
+
+test("a workflow's file and its import know only properties the person reads", () =>
+  undone(async () => {
+    const graph = graphOf({ id: "n_start1", type: "trigger.record.created", config: { database: c.plan } }, { id: "n_step01", type: "action.record.update", config: { values: { points: "1" } } });
+    await as(owner, { action: "workflow.draft", pageId: c.flow, graph });
+    const names = async (user: typeof owner) => (await exportWorkflow(user, c.flow)).references[c.plan].fields!.map((f) => f.name);
+    assert.ok((await names(owner)).some((n) => n.includes(SECRET)));
+    const seen = await names(editor);
+    assert.ok(seen.length && !seen.some((n) => n.includes(SECRET)));
+    // Matched by its name, such a property is one that is not there.
+    const { fields } = await database(c.plan);
+    const old = "11111111-1111-4111-8111-111111111111";
+    const file = (name: string) => ({
+      format: "flowplan.workflow", version: 1, title: "Imported",
+      graph: graphOf({ id: "n_start1", type: "trigger.record.changed", config: { database: old, fields: ["f1"] } }),
+      references: { [old]: { kind: "database", title: "", fields: [{ id: "f1", name, type: "number" }] } },
+    });
+    const preview = async (user: typeof owner, name: string) => ((await as(user, { action: "workflow.import", pageId: c.flow, preview: true, mapping: { [old]: c.plan }, data: file(name) })) as unknown as { unresolved: unknown }).unresolved;
+    const amount = fields.find((f) => f.id === "amount")!.name;
+    assert.notDeepEqual(await preview(owner, amount), await preview(owner, "No such property"));
+    const [unseen, missing] = [await preview(editor, amount), await preview(editor, "No such property")];
+    assert.deepEqual(JSON.parse(JSON.stringify(unseen).replaceAll(amount, "?")), JSON.parse(JSON.stringify(missing).replaceAll("No such property", "?")));
+  }));
+
+test("a selection of tasks changes only what the person may change", () =>
+  undone(async () => {
+    const stored = async () => JSON.stringify([await one("SELECT html FROM documents WHERE page_id=?", c.todo), await one("SELECT html FROM documents WHERE page_id=?", hidden.todo), await one("SELECT cells FROM rows WHERE id=?", c.row), await one("SELECT cells FROM rows WHERE id=?", hidden.row)]);
+    const items = [c, hidden].flatMap((s) => [{ kind: "task", pageId: s.todo, index: 0, text: `${s.word} task` }, { kind: "record", pageId: s.db, rowId: s.row, due: "2027-07-01" }]);
+    const before = await stored();
+    for (const user of [viewer, guest, outsider])
+      for (const op of [{ kind: "done" }, { kind: "due", due: "2027-07-01" }, { kind: "delete" }, { kind: "assign", people: [] }]) {
+        const answer = JSON.stringify(await as(user, { action: "tasks.batch", items, op }));
+        assert.ok(!answer.includes(SECRET), answer);
+        assert.equal(await stored(), before);
+      }
+    await as(editor, { action: "tasks.batch", items, op: { kind: "due", due: "2027-07-01" } });
+    const [, theirs, , record] = JSON.parse(await stored());
+    assert.deepEqual([theirs, record], [JSON.parse(before)[1], JSON.parse(before)[3]]);
+    assert.notEqual(await stored(), before);
+  }));
+
+test("fitting a deck's parameters is for those who read it", async () => {
+  const optimize = (user: typeof owner, pageId: string) => as(user, { action: "study.optimize", pageId, zone: "UTC" });
+  const status = (n: number) => (e: { status?: number }) => e.status === n;
+  // Too few ratings: past the check of the page.
+  await assert.rejects(optimize(viewer, c.deck), status(409));
+  for (const [user, pageId] of [[guest, c.deck], [outsider, c.deck], [viewer, hidden.deck], [editor, hidden.deck]] as const) await assert.rejects(optimize(user, pageId), (e: { status?: number }) => status(404)(e) || status(403)(e));
+});
+
+test("a rating given offline says nothing about a card the person does not read", () =>
+  undone(async () => {
+    const rate = async (user: typeof owner, pageId: string, rowId: string) => {
+      const answer = (await as(user, { action: "study.reviews", reviews: [{ id: id(), pageId, rowId, sub: "", rating: 3, reviewedAt: Date.now(), zone: "UTC" }] })) as unknown as { results: Record<string, unknown>[] };
+      return answer.results.map(({ id: _, ...rest }) => rest);
+    };
+    assert.equal((await rate(viewer, c.deck, c.card))[0].status, "ok");
+    for (const [user, pageId, rowId] of [[viewer, c.deck, c.lockedCard], [editor, hidden.deck, hidden.card], [guest, c.deck, c.card], [outsider, c.deck, c.card]] as const)
+      assert.deepEqual(await rate(user, pageId, rowId), await rate(user, id(), id()));
   }));

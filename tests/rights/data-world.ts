@@ -3,12 +3,30 @@
 // owners read, and a record in it only the owner may open. Everything of
 // these carries the word SECRET, also in the open space.
 import { as, extend, owner, rowVersion, SECRET, version, workspace } from "./world";
+const { id, one, run } = await import("../../lib/db");
 const { database } = await import("../../lib/api");
+const { htmlState } = await import("../../lib/document-server");
 
 // Properties of `plan` only its owners read: an amount, a day, a stage, a
 // relation and a note.
 export const ownersOnly = { read: "owners", write: "owners" } as const;
 const timeline = (more: Record<string, unknown> = {}) => ({ filters: [], sorts: [], type: "timeline", ...more });
+// A document whose only content is one task.
+export async function setTasks(pageId: string, text: string) {
+  const { generation } = (await one<{ generation: string }>("SELECT generation FROM documents WHERE page_id=?", pageId))!;
+  const update = Buffer.from(htmlState(`<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${text}</p></li></ul>`)).toString("base64");
+  await run("UPDATE documents SET state=NULL,html='' WHERE page_id=?", pageId);
+  await as(owner, { action: "document.sync", pageId, generation, update });
+}
+// The graph of a workflow: a start by hand and one step.
+type Node = { id: string; type: string; config: Record<string, unknown>; label?: string };
+export const graphOf = (...nodes: Node[]) => ({
+  format: "flowplan.workflow", version: 1,
+  nodes: nodes.map((n, i) => ({ typeVersion: 1, note: "", label: n.type.replaceAll(".", " "), position: { x: i * 10, y: 0 }, disabled: false, ...n })),
+  edges: nodes.slice(1).map((n, i) => ({ id: `e_${i + 1}`, from: { node: nodes[i].id, port: "out" }, to: { node: n.id, port: "in" } })),
+});
+export const manual = (label: string, config: Record<string, unknown> = {}) =>
+  graphOf({ id: "n_start1", type: "trigger.manual", config }, { id: "n_step01", type: "logic.set", label, config: { values: [{ name: "x", value: "1", type: "text" }] } });
 
 await extend(async (side) => {
   const plan = (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: side.space, title: `${side.word} plan`, kind: "database" })).id;
@@ -49,7 +67,29 @@ await extend(async (side) => {
   const second = await make(`${side.word} second`, { state: "Open", start: "2027-04-05", end: "2027-04-06", points: 5, ...owners, amount: 12, day: "2027-06-21" });
   const locked = await make(`${SECRET} locked record`, { state: "Open", start: "2027-04-08", end: "2027-04-09", points: 8, ...owners });
   await as(owner, { action: "row.access", pageId: plan, rowId: locked, access: "private", grants: [] });
-  return { plan, first, second, locked };
+  const dash = (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: side.space, title: `${side.word} dashboard`, kind: "dashboard" })).id;
+  // A deck of cards: the sides are the record's name and note.
+  const deck = (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: side.space, title: `${side.word} deck`, kind: "database" })).id;
+  await as(owner, {
+    action: "database.update", pageId: deck, version: await version(deck), views: (await database(deck)).views,
+    fields: [{ id: "title", name: "Front", type: "text" }, { id: "back", name: "Back", type: "text" }, { id: "kind", name: "Kind", type: "select", options: ["Basic", "Image occlusion"] }],
+  });
+  await as(owner, { action: "study.settings", pageId: deck, settings: { version: 1, type: { field: "kind" }, front: { field: "title" }, back: { field: "back" } } });
+  const card = (await as(owner, { action: "row.create", pageId: deck, cells: { title: `${side.word} front`, back: `${side.word} back`, kind: "Basic" } })).id;
+  const lockedCard = (await as(owner, { action: "row.create", pageId: deck, cells: { title: `${SECRET} front`, back: `${SECRET} back`, kind: "Basic" } })).id;
+  await as(owner, { action: "row.access", pageId: deck, rowId: lockedCard, access: "private", grants: [] });
+  const picture = id();
+  await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", picture, deck, `${side.word} picture.png`, "image/png", 10, owner.id);
+  // A document with a task.
+  const todo = (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: side.space, title: `${side.word} to do`, kind: "document" })).id;
+  await setTasks(todo, `${side.word} task`);
+  // A workflow somebody starts by hand, active.
+  const flow = (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: side.space, title: `${side.word} workflow`, kind: "workflow" })).id;
+  await as(owner, { action: "workflow.draft", pageId: flow, graph: manual(`${side.word} step`) });
+  await as(owner, { action: "workflow.activate", pageId: flow });
+  const flowVersion = (await one<{ active_version_id: string }>("SELECT active_version_id FROM workflows WHERE page_id=?", flow))!.active_version_id;
+  const flowGeneration = (await one<{ generation: string }>("SELECT generation FROM workflow_drafts WHERE page_id=?", flow))!.generation;
+  return { plan, first, second, locked, dash, deck, card, lockedCard, picture, todo, flow, flowVersion, flowGeneration };
 });
 
 // A record's id with its current version, as the interface sends both.
