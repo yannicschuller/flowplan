@@ -13,7 +13,9 @@
 // lib/record-template-apply.ts.
 import { cellText } from "./cell-text";
 import { isTimed, localValue, validDateValue, Temporal } from "./date-values";
-import { formatFieldNumber, formatNumber } from "./field-format";
+import { formatFieldNumber, isFormulaDate, rollupValueText } from "./field-format";
+import { pickLocale, translate } from "./i18n";
+import { SLA_STATE_TEXT } from "./sla-schema";
 import type { Field } from "./types";
 
 // "{{ Name }}": up to 120 characters, no braces, angle brackets or breaks.
@@ -158,6 +160,7 @@ export type PlaceholderFormat = {
   // Titles of related records (those the person may see).
   relation?: (field: Field, ids: string[]) => string[];
   file?: (url: string) => string;
+  sprint?: (id: string) => string;
 };
 
 // A date (or date and time) in the reader's language and the property's
@@ -218,6 +221,25 @@ export function placeholderValue(field: Field, value: unknown, fmt: PlaceholderF
         .join(", ");
     case "time":
       return typeof value === "number" ? `${Math.round((value / 3600) * 10) / 10} h` : "";
+    case "last_contact":
+    case "next_step":
+      return placeholderDate(value, fmt, field.format || "");
+    case "sprint":
+      return fmt.sprint ? fmt.sprint(String(value)) : "";
+    case "progress":
+      return typeof value === "number" ? `${Math.round(value * 100)} %` : "";
+    // SLA tracking (#1264): the state's name.
+    case "sla": {
+      const [de, en] = Object.hasOwn(SLA_STATE_TEXT, String(value)) ? SLA_STATE_TEXT[value as keyof typeof SLA_STATE_TEXT] : ["", ""];
+      return de && translate(pickLocale(null, fmt.tag))(de, en);
+    }
+    case "rollup":
+      // No result ("#ACCESS" …) stays empty: the text is there to stay.
+      if (typeof value === "string") return /^#[A-Z]+$/.test(value) ? "" : placeholderDate(value, fmt);
+      break;
+    case "formula":
+      if (isFormulaDate(field)) return placeholderDate(value, fmt);
+      break;
     default:
       break;
   }
@@ -225,10 +247,11 @@ export function placeholderValue(field: Field, value: unknown, fmt: PlaceholderF
     return field.type === "number" || field.type === "formula"
       ? formatFieldNumber(value, field, field.decimals, fmt.tag)
       : field.type === "rollup"
-      ? formatNumber(value, field.format, field.decimals, fmt.tag)
+      ? (rollupValueText(field, value, fmt.zone, undefined, fmt.tag) ?? "")
       : String(value);
   if (typeof value === "boolean") return value ? "✓" : "✗";
-  if (Array.isArray(value)) return value.map((v) => (typeof v === "object" ? "" : String(v))).filter(Boolean).join(", ");
+  if (Array.isArray(value)) return value// Listed ids of people or records say nothing.
+      .map((v) => (typeof v === "object" || /[0-9a-f]{8}-[0-9a-f]{4}-/.test(String(v)) ? "" : validDateValue(v) ? placeholderDate(v, fmt) : typeof v === "number" ? formatFieldNumber(v, {}, undefined, fmt.tag) : String(v))).filter(Boolean).join(", ");
   if (typeof value === "object") return "";
   return String(value);
 }

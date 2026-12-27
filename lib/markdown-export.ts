@@ -24,6 +24,7 @@ import { database, rows } from "./api";
 import { relatedData } from "./related-data";
 import { computedCells } from "./database";
 import { cellText } from "./cell-text";
+import { rollupNames } from "./cell-label";
 import { formulaHref } from "./cell-links";
 import { sqlTimestampToIso } from "./date-values";
 // Created and edited time (SQLite text, UTC) export as ISO 8601 instants.
@@ -695,8 +696,11 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       // "|" would end the table cell.
       return { plain: toPlain(md), md: md.replace(/\|/g, "\\|"), numeric: false };
     }
+    const names = rollupNames(field, value, { fields: data.schema.fields, related: data.related, schemas: data.relatedSchemas, members: [...members].map(([id, name]) => ({ id, name })), t: ct });
     const plain =
-      field.type === "checkbox"
+      names !== null
+        ? names
+        : field.type === "checkbox"
         ? value
           ? ct("Ja", "Yes")
           : ct("Nein", "No")

@@ -12,6 +12,7 @@ import { doneRule, isDone, type Sprint } from "@/lib/database-settings-schema";
 import { ticketId } from "@/lib/ticket-ids";
 import { usePointerDrag, type DragPoint } from "./pointer-drag";
 import { keyboardStep } from "@/lib/pointer-drag";
+import { fieldWritable, recordWritable } from "@/lib/record-rights";
 import type { Database, Row, User } from "@/lib/types";
 
 type Charts = {
@@ -34,6 +35,7 @@ export function DatabaseSprints({
   rows,
   members,
   editable,
+  readOnlyFields,
   act,
   onOpen,
 }: {
@@ -42,6 +44,7 @@ export function DatabaseSprints({
   rows: Row[];
   members: Pick<User, "id" | "name">[];
   editable: boolean;
+  readOnlyFields?: string[];
   act: (b: Record<string, unknown>) => Promise<unknown>;
   onOpen: (rowId: string) => void;
 }) {
@@ -90,6 +93,7 @@ export function DatabaseSprints({
       </div>
     );
   const sprintOf = (r: Row) => String(r.cells[field.id] || "");
+  const movable = (r: Row) => recordWritable({ editable }, r) && fieldWritable({ editable, readOnlyFields }, field);
   const pts = (r: Row) => {
     if (!pointsField) return 1;
     const v = Number(r.cells[pointsField.id]);
@@ -110,7 +114,7 @@ export function DatabaseSprints({
     point.target?.closest<HTMLElement>("[data-sprint-zone]")?.dataset.sprintZone ?? null;
   const dropZone = (key: string) => ({ "data-sprint-zone": key });
   function beginDrag(e: React.PointerEvent<HTMLElement>, row: Row, touch: "hold" | "none") {
-    if (!editable || busy) return;
+    if (!movable(row) || busy) return;
     if ((e.target as Element).closest("select")) return;
     const item = e.currentTarget.closest<HTMLElement>("li");
     startDrag(e, {
@@ -130,7 +134,7 @@ export function DatabaseSprints({
   function liftKey(e: React.KeyboardEvent<HTMLElement>, row: Row) {
     const name = cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
     if (lifted?.id !== row.id) {
-      if (e.key !== " " || !editable || busy) return;
+      if (e.key !== " " || !movable(row) || busy) return;
       e.preventDefault();
       const at = Math.max(0, zones.findIndex((z) => z.key === zoneOf(row)));
       setLifted({ id: row.id, at });
@@ -169,7 +173,7 @@ export function DatabaseSprints({
               if (e.pointerType !== "touch") beginDrag(e, r, "none");
             }}
           >
-            {editable && (
+            {movable(r) && (
               <button
                 type="button"
                 className="sprint-row-handle"
@@ -204,7 +208,7 @@ export function DatabaseSprints({
             {rule && <span className="sprint-row-status">{cellText(r.cells[rule.field.id])}</span>}
             {person && <span className="muted sprint-row-person">{personIds(r.cells[person.id]).map((id) => members.find((m) => m.id === id)?.name).filter(Boolean).join(", ")}</span>}
             {pointsField && <span className="sprint-row-points">{pts(r) || "–"}</span>}
-            {editable && (
+            {movable(r) && (
               <Select aria-label={t("Verschieben nach", "Move to")} className="sprint-row-move" value={closedIds.has(sprintOf(r)) ? "" : sprintOf(r)} onChange={(e) => void move(r, e.target.value)}>
                 <option value="">{t("Backlog", "Backlog")}</option>
                 {open.map((s) => (

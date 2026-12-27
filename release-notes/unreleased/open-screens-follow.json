@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Änderungen von anderen kommen auch dort an, wo etwas offen ist: Datenbankansichten auf Dashboards, die Auswahl verknüpfter Eigenschaften, Aufgaben-Automationen, die Kontakte in Mail sowie Vorlagen, Tags und Webhooks im Workflow-Editor.",
+  "en": "Changes made elsewhere now arrive where something is open: database views on dashboards, the choice of linked properties, task automations, the contacts in Mail, and templates, tags and webhooks in the workflow editor.",
+  "fr": "Les modifications faites ailleurs arrivent aussi là où quelque chose est ouvert : vues de base de données des tableaux de bord, choix des propriétés liées, automatisations de tâches, contacts dans Mail, ainsi que modèles, tags et webhooks dans l’éditeur de workflows.",
+  "zh": "其他地方所做的更改现在也会同步到已打开的界面：仪表板上的数据库视图、关联属性的选择、任务自动化、邮件中的联系人，以及工作流编辑器中的模板、标签和 Webhook。",
+  "issues": [
+    1827
+  ]
+}

@@ -26,6 +26,7 @@ import { maintainRowOrders } from "./row-order-server";
 import { ROWS_BULK_MAX } from "./bulk-limits";
 import { rowCreated } from "./automations";
 import { cellText } from "./cell-text";
+import { readNumber } from "./table-database";
 import type { Field, Identity, Page, Row } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 import { colorOptions, hasOwnOptions, optionColor } from "./option-colors";
@@ -91,8 +92,8 @@ function convert(value: unknown, from: Field, to: Field, addOption: (f: Field, o
     case "text":
       return from.type === "checkbox" ? (value ? "✓" : "") : cellText(value);
     case "number": {
-      const n = typeof value === "number" ? value : Number(String(value).replace(",", "."));
-      return Number.isFinite(n) ? n : undefined;
+      const n = typeof value === "number" ? value : readNumber(String(value));
+      return n !== null && Number.isFinite(n) ? n : undefined;
     }
     case "relation":
       // Same target database only; parents of subtasks do not carry over.

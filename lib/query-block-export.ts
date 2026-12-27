@@ -31,7 +31,7 @@ const groupLabel = (config: QueryBlockConfig, group: QueryGroup) => {
   if (!group.key) return ct("Ohne", "None");
   if (config.mode === "tasks" && config.group === "due")
     return ({ overdue: ct("Überfällig", "Overdue"), today: ct("Heute", "Today"), upcoming: ct("Demnächst", "Upcoming"), none: ct("Ohne Datum", "No date") } as Record<string, string>)[group.key] ?? group.key;
-  return group.key;
+  return isPropKey(config.group) ? group.label : group.key;
 };
 
 // The results as HTML: a heading line, then per group a list or table.

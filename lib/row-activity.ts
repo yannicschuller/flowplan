@@ -31,6 +31,11 @@ import { pageRole } from "./permissions";
 import { hiddenRowIds } from "./row-access";
 import { optionColor } from "./option-colors";
 import { cellText } from "./cell-text";
+import { contentLocale } from "./content-locale";
+import { formatDuration } from "./durations";
+import { formatFieldNumber } from "./field-format";
+import { localeTag } from "./i18n";
+import { isFormattedText, toPlain } from "./inline-markdown";
 import { fileUrls } from "./file-cells";
 import { personIds } from "./person-values";
 import { databaseSettings } from "./database-settings";
@@ -254,6 +259,9 @@ type Reader = {
   names: Map<string, string | null>;
   pages: Map<string, { page: Page; hidden: Set<string>; title: string | null; titleField: string } | null>;
   sprints: Map<string, string>;
+  fields: Field[];
+  // Numbers as they are (assistants), not as the reader's language writes them.
+  plain?: boolean;
 };
 async function nameOf(r: Reader, id: string) {
   if (!r.names.has(id)) r.names.set(id, (await one<{ name: string }>("SELECT name FROM users WHERE id=?", id))?.name ?? null);
@@ -322,8 +330,12 @@ async function display(r: Reader, f: Field, stored: string | null): Promise<Acti
         return { kind: "text", text: `${done}/${raw.length}` };
       }
       return texts(raw);
+    case "number":
+      return texts(typeof raw === "number" && !r.plain ? formatFieldNumber(raw, f, f.decimals, localeTag(contentLocale())) : raw);
+    case "time":
+      return texts(typeof raw === "number" && !r.plain ? formatDuration(raw) : raw);
     default:
-      return texts(raw);
+      return texts(isFormattedText(f, r.fields) ? toPlain(cellText(raw)) : raw);
   }
 }
 
@@ -334,7 +346,7 @@ const CREATED = "(CASE WHEN kind='created' THEN 1 ELSE 0 END)";
 type Cursor = { at: number; id: number; created: number };
 const cursorOf = (e: Cursor) => `${e.at}.${e.id}${e.created ? ".c" : ""}`;
 // The newest first, `limit` per page; `before` the cursor of the last page.
-export async function rowActivity(user: Identity, pageId: string, rowId: string, options: { before?: string | null; limit?: number } = {}): Promise<ActivityPage> {
+export async function rowActivity(user: Identity, pageId: string, rowId: string, options: { before?: string | null; limit?: number; plain?: boolean } = {}): Promise<ActivityPage> {
   const { page, row } = await requireRow(user, pageId, rowId);
   void row;
   const limit = Math.min(Math.max(Math.floor(options.limit ?? 50), 1), 200);
@@ -349,7 +361,7 @@ export async function rowActivity(user: Identity, pageId: string, rowId: string,
   const byId = new Map(fields.map((f) => [f.id, f]));
   const hidden = await hiddenFieldsFor(user, page, fields);
   const sprintList = (await databaseSettings(page.id)).sprints || [];
-  const reader: Reader = { user, names: new Map(), pages: new Map(), sprints: new Map(sprintList.map((s) => [s.id, s.name])) };
+  const reader: Reader = { user, names: new Map(), pages: new Map(), sprints: new Map(sprintList.map((s) => [s.id, s.name])), fields, plain: options.plain };
   const out: ActivityEntry[] = [];
   let next: string | null = null;
   // Entries of properties the reader may not see are skipped: read on

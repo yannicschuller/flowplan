@@ -78,7 +78,7 @@ const typed = (source: PageValue, ...types: string[]) => source.value !== undefi
 
 // "1.234,5", "1,234.5", "12,5", "-3" → a number.
 export function numberFrom(text: string): number | null {
-  let t = text.trim().replace(/[\s ']/g, "");
+  let t = text.trim().replace(/^−/, "-").replace(/[\s ']/g, "");
   if (!/^[-+]?[\d.,]+$/.test(t) || !/\d/.test(t)) return null;
   const dot = t.lastIndexOf("."),
     comma = t.lastIndexOf(",");
