@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { commandSaves, createPage, dataLossTests, goTo, type Editor, type Server } from "./data-loss";
+import { commandSaves, createPage, dataLossTests, goTo, keptOrSaved, type Editor, type Server } from "./data-loss";
 
 // The draft of a workflow (components/workflow/use-draft.ts): a node's note
 // in its panel. The shared table of disturbances: ./data-loss.ts.
@@ -42,7 +42,7 @@ async function workflow(server: Server): Promise<Editor> {
     saved: (page) => expect(status(page)).toHaveText("Gespeichert", { timeout: 40_000 }),
     arrived: (text, timeout) => expect.poll(async () => (await notes()).join("|").split(text).length - 1, { timeout }).toBe(1),
     unsent: "kept",
-    held: (page) => page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("flowplan:unsent:"))),
+    held: (page) => keptOrSaved(page, status(page).filter({ hasText: /^Gespeichert$/ })),
     together: async (page, other) => {
       // Two nodes: both.
       await Promise.all([write(page, "Erster", "links"), write(other, "Zweiter", "rechts")]);

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page, type Request, type Route } from "@playwright/test";
+import { chromium, expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type Request, type Route } from "@playwright/test";
 
 // One rule for every editor: what the interface showed as saved is on the
 // server afterwards; anything else stays on the device and is sent later, or
@@ -98,6 +98,10 @@ export async function words(page: Page) {
   });
   return () => page.evaluate(() => (window as unknown as { said: string[] }).said.join("\n"));
 }
+// Noted on this device – or shown as saved: a slow start of the test may
+// leave time for the save itself, which takes the note away again.
+export const keptOrSaved = (page: Page, saved: Locator) =>
+  expect.poll(async () => (await saved.count()) > 0 || (await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("flowplan:unsent:")))), { timeout: 20_000 }).toBe(true);
 // The tab's ✕: the page may ask first.
 export async function closeTab(page: Page) {
   const closed = page.waitForEvent("close");

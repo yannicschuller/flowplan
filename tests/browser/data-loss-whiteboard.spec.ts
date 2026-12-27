@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
-import { commandSaves, createPage, dataLossTests, goTo, type Editor, type Server } from "./data-loss";
+import { commandSaves, createPage, dataLossTests, goTo, keptOrSaved, type Editor, type Server } from "./data-loss";
 
 // A whiteboard (components/whiteboard/whiteboard.tsx): the text of a sticky
 // note. The shared table of disturbances: ./data-loss.ts.
@@ -48,7 +48,7 @@ async function whiteboard(server: Server): Promise<Editor> {
     arrived: (text, timeout) => expect.poll(async () => (await texts()).join("|").split(text).length - 1, { timeout }).toBe(1),
     unsent: "kept",
     // Kept a fifth of a second after the last key.
-    held: (page) => page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("flowplan:unsent:"))),
+    held: (page) => keptOrSaved(page, board(page).getByText("Gespeichert", { exact: true })),
     together: async (page, other) => {
       // Two notes: both.
       await Promise.all([write(page, "Eins", "links"), write(other, "Zwei", "rechts")]);
