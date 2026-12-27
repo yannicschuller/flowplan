@@ -105,7 +105,7 @@ Unter **Bereich verwalten → Schutzpasswort** legt fest, wer den Bereich verwal
 
 ### Seite schützen
 
-Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste **Mit Passwort schützen**. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite einen Schlüssel, ihr Titel bleibt sichtbar. **Passwortschutz aufheben** geht nur, solange der Bereich entsperrt ist.
+Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste **Mit Passwort schützen**. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite einen Schlüssel, ihr Titel bleibt sichtbar. Ausschalten lässt sich der Schutz an derselben Stelle (bis 0.17.0 **Passwortschutz aufheben**), aber nur, solange der Bereich entsperrt ist.
 
 Das Schützen widerruft alle Links zum Teilen und Veröffentlichungen der Seite und der Seiten darunter und schaltet öffentliche Formulare ihrer Datenbanken ab. Neue lassen sich nicht anlegen – auch nicht, wenn der Bereich gerade entsperrt ist.
 

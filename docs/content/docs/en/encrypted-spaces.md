@@ -105,7 +105,7 @@ Under **Manage space → Protection password**, whoever manages the space – it
 
 ### Protect a page
 
-Anyone who may edit a page chooses **Protect with password** in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. **Remove password protection** works only while the space is unlocked.
+Anyone who may edit a page chooses **Protect with password** in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. You switch the protection off in the same place (up to 0.17.0 **Remove password protection**), but only while the space is unlocked.
 
 Protecting a page revokes every share link and publication of the page and the pages below it and switches off public forms of its databases. New ones cannot be created – not even while the space is unlocked.
 

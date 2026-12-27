@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Menüs einer Seite: Was sich an- und ausschalten lässt, etwa „Schreibgeschützt“, „Mit Passwort schützen“ oder „Volle Breite“, zeigt jetzt einen Schalter statt eines Häkchens.",
+  "en": "Page menus: what you can switch on and off, such as “Read-only”, “Protect with password” or “Full width”, now shows a switch instead of a tick.",
+  "issues": [1833]
+}

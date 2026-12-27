@@ -40,13 +40,17 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
   // "Mit Passwort schützen" in the page menu: the sidebar shows the key.
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await menuLevel(page);
-  await page.getByRole("menuitem", { name: "Mit Passwort schützen" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Mit Passwort schützen", checked: false }).click();
   // (On phones the sidebar is closed.)
   if (info.project.name === "desktop")
     await expect(page.locator(".page-nav-title").filter({ hasText: title }).first().locator(".tree-protected")).toBeVisible({ timeout: 15_000 });
   // Who set the password has the space open in this session: "Passwort wieder verlangen".
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await menuLevel(page);
+  // The entry keeps its name and shows as on (#1833), beside "Schreibgeschützt", which is off.
+  await expect(page.getByRole("menuitemcheckbox", { name: "Mit Passwort schützen", checked: true })).toBeVisible();
+  const readOnly = page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt", checked: false });
+  await expect(readOnly.locator(".menu-switch")).toBeVisible();
   await page.getByRole("menuitem", { name: "Passwort wieder verlangen" }).click();
   await expect(page.getByRole("heading", { name: "Diese Seite ist geschützt" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".split-primary .ProseMirror")).toHaveCount(0);

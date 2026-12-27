@@ -130,7 +130,7 @@ Both are in a page's `…` menu and in its right-click menu in the sidebar: {sin
 - **Read-only** (padlock) prevents accidental changes. Everyone can still read the page. Up to 0.16 this was **Lock page**.
 - **Protect with password** (key) hides the content until someone enters the space's protection password ([Protected pages](/encrypted-spaces#protected-pages)). Up to 0.16 this was **Protect page**.
 
-**Read-only** is a safeguard, not a permission: a tick shows whether it is on, and anyone who may edit the page can switch it off there. It covers only the page itself, not its sub-pages. For several selected pages it is called **Make read-only**.
+**Read-only** is a safeguard, not a permission: the switch in the menu (a tick up to 0.17.0) shows whether it is on, and anyone who may edit the page can switch it off there. It covers only the page itself, not its sub-pages. For several selected pages it is called **Make read-only**.
 
 While a page is read-only:
 
