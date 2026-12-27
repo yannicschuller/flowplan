@@ -415,7 +415,7 @@ import {
   workspaceRoles,
   canJoinGroup,
   writableSpaceIds,
-  callShareOnly,
+  requireCommentRight,
   assertSharingRight,
 } from "./permissions";
 import {
@@ -4700,6 +4700,7 @@ async function runCommand(
         const p = await requirePage(user, pid());
         // Comments behind a journal PIN not entered stay as they are.
         await requireUnlocked(user, p);
+        await requireCommentRight(user, p);
         const commentId = uuid.parse(b.commentId);
         const comment = await one<{ row_id: string | null; removed_at: string | null }>(
           "SELECT row_id,removed_at FROM comments WHERE id=? AND page_id=?",
@@ -4739,7 +4740,7 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         // Shared in a call with "Lesen" only (lib/calls/page-share.ts): no comments.
-        if ((await callShareOnly(user, p)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
+        await requireCommentRight(user, p);
         if (b.rowId) await requireRow(user, p.id, uuid.parse(b.rowId));
         // "Intern" (the default) or "Antwort an Anfragende" (#1093,
         // lib/requester-mail.ts): a reply goes out by e-mail to the
@@ -4896,6 +4897,7 @@ async function runCommand(
           throw new HttpError(409, "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
         if (b.action === "comment.edit") {
+          await requireCommentRight(user, p);
           const formatted = b.content == null ? null : await messageInput(b, p, user, stored);
           const body = formatted ? formatted.body : z.string().trim().min(1).max(5000).parse(b.body);
           await run(
