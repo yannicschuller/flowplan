@@ -531,6 +531,14 @@ test("screenshots: iPad and desktop, light and dark", async ({ page }, info) => 
 test("pictures and stickers: upload, frame (resize, front/back), sticker panel, saved and back after a reload", async ({ page }) => {
   const { create } = await setup(page);
   const id = await create("Bilderheft", "notebook");
+  const t0 = Date.now();
+  const diag = (s: string) => console.log(`DIAG ${Date.now() - t0} ${s}`);
+  const count = (s: string | null) => (s?.match(/"type":"image"/g) || []).length;
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes(id)) diag(`POST ${r.url().split("/api")[1]} images=${count(r.postData())} base=${r.postData()?.match(/"base":\d+/)}`); });
+  page.on("response", async (r) => { if (r.url().includes(id)) { const b = await r.text().catch(() => ""); diag(`${r.status()} ${r.request().method()} ${r.url().split("/api")[1]} images=${count(b)} v=${b.match(/"version":\d+/)}`); } });
+  page.on("requestfailed", (r) => { if (r.url().includes(id)) diag(`FAILED ${r.method()} ${r.url().split("/api")[1]} ${r.failure()?.errorText}`); });
+  page.on("framenavigated", (f) => diag(`nav ${f.url()}`));
+  page.on("dialog", (d) => { diag(`dialog ${d.type()}`); void d.accept(); });
   await openNotebook(page, id);
   // A picture from a file: a 2 × 2 PNG.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==", "base64");
@@ -549,10 +557,14 @@ test("pictures and stickers: upload, frame (resize, front/back), sticker panel, 
   // A built-in sticker.
   await page.getByRole("button", { name: "Bild oder Sticker einfügen" }).click();
   await page.getByRole("menuitem", { name: "Sticker …" }).click();
+  await page.evaluate(() => { const el = document.querySelector(".notebook-status"); (window as unknown as { __log: string[] }).__log = [`start ${el?.textContent}`]; new MutationObserver(() => (window as unknown as { __log: string[] }).__log.push(`${Math.round(performance.now())} ${document.querySelector(".notebook-status")?.textContent} n=${document.querySelectorAll(".ink-strokes [data-image]").length}`)).observe(document.body, { subtree: true, childList: true, characterData: true }); });
+  diag("click");
   await page.getByRole("listitem", { name: "Herz" }).click();
   await expect(sheet(page, 0).locator(".ink-strokes [data-image]")).toHaveCount(2);
   await expect(page.locator(".notebook-status")).toHaveText("Gespeichert", { timeout: 15_000 });
+  diag(`shown saved ${JSON.stringify(await page.evaluate(() => [...new Set((window as unknown as { __log: string[] }).__log)]))}`);
   await page.reload();
+  diag("reloaded");
   await expect(sheet(page, 0).locator(".ink-strokes [data-image]")).toHaveCount(2, { timeout: 30_000 });
 });
 

@@ -81,7 +81,7 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
         run: |
           grep -v '^#' tests/browser/other-browsers.txt | sed 's#^#tests/browser/#' > "$RUNNER_TEMP/specs.txt"
-          xargs -a "$RUNNER_TEMP/specs.txt" -d '\n' npx playwright test --retries=1 --trace=retain-on-failure --reporter=list,json,html
+          xargs -a "$RUNNER_TEMP/specs.txt" -d '\n' npx playwright test --retries=0 --repeat-each=3 --trace=retain-on-failure --reporter=list,json,html
       - name: Summary
         if: ${{ !cancelled() }}
         env:
