@@ -19905,6 +19905,7 @@
   "The selected picture": "Выбранное изображение",
   "The selection ({0} elements)": "Выделение (элементов: {0})",
   "The selection as a picture": "Выделение как изображение",
+  "The selection contains records you may only read.": "В выборе есть записи, которые вам доступны только для чтения.",
   "The selection is empty.": "Выделение пусто.",
   "The selection is too large for a sticker.": "Выделение слишком большое для стикера.",
   "The selection is too large to recognise.": "Выделение слишком большое для распознавания.",

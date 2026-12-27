@@ -34,6 +34,7 @@ import type { MappedImport, MatchPreview, RelationPreview } from "./import-mappi
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { fieldWritable, recordsWritable, recordWritable, scheduleWritable } from "@/lib/record-rights";
 import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
@@ -2613,10 +2614,14 @@ function DatabaseViewBody({
       .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
       .catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
-  const canGroupEdit =
-    editable && !!groupField && !computedTypes.includes(groupField.type);
-  const canSubEdit =
-    canGroupEdit && !!subField && !computedTypes.includes(subField.type);
+  // What this person may change (lib/record-rights.ts), also of properties
+  // a device calendar keeps.
+  const rights = { editable, readOnlyFields: [...(data.readOnlyFields || []), ...(data.deviceCalendar?.fields || [])] };
+  const canGroupEdit = fieldWritable(rights, groupField);
+  const canSubEdit = canGroupEdit && fieldWritable(rights, subField);
+  // In a view grouped by a property that can be changed, a move sets the
+  // record's group with it: not of a record this person only reads.
+  const canMoveInGroups = (row: Row, groupKey?: string) => groupKey === undefined || !canGroupEdit || recordWritable(rights, row);
   // Row moves address subgroups with a nested key; the server receives both levels.
   function groupChange(from: string, to: string) {
     const a = splitNestedKey(from),
@@ -2742,7 +2747,12 @@ function DatabaseViewBody({
     !!relationTarget?.version &&
     !relationTarget?.error;
   // Records can be read-only for this person (record permissions).
-  const rowEditable = (r: Row) => editable && r.role !== "viewer";
+  const rowEditable = (r: Row) => recordWritable(rights, r);
+  // Changes of several records are made of all or none: not with one among
+  // them that this person only reads.
+  const writableIds = (ids: string[]) => recordsWritable(rights, data.rows.filter((r) => ids.includes(r.id)));
+  const selectionWritable = editable && (selection.size === 0 || writableIds([...selection.keys()]));
+  const selectionHint = editable && !selectionWritable ? t("Die Auswahl enthält Einträge, die du nur lesen darfst.", "The selection contains records you may only read.") : undefined;
   // Properties only some people change (field-level permissions).
   const lockedFields = new Set(data.readOnlyFields || []);
   // The time tracking button of a record (#963): only for people who may
@@ -3107,7 +3117,7 @@ function DatabaseViewBody({
     groupKey: string | undefined,
     touch: "hold" | "none",
   ) {
-    if (!editable || !viewEditable) return;
+    if (!editable || !viewEditable || !canMoveInGroups(row, groupKey)) return;
     const item = e.currentTarget.closest<HTMLElement>("[data-row-id]");
     if (!item) return;
     let over: string | null = null;
@@ -3301,7 +3311,7 @@ function DatabaseViewBody({
   ) {
     // Reading mode (#1347): the view's order stays as saved, but a card
     // still moves to another column – its record changes, not the view.
-    if (!editable || (!viewEditable && !canGroupEdit) || cardDrag.current) return;
+    if (!editable || (!viewEditable && !canGroupEdit) || !canMoveInGroups(row, groupKey) || cardDrag.current) return;
     const wrap = e.currentTarget.closest<HTMLElement>(".record-card-wrap"),
       board = e.currentTarget.closest<HTMLElement>(".board");
     if (!wrap || !board) return;
@@ -3503,7 +3513,7 @@ function DatabaseViewBody({
     return true;
   }
   function orderHandle(row: Row, groupKey?: string) {
-    if (!viewEditable) return null;
+    if (!viewEditable || !canMoveInGroups(row, groupKey)) return null;
     const siblings =
       groupKey !== undefined
         ? rowsOfGroup(groupKey) || []
@@ -4843,7 +4853,7 @@ function DatabaseViewBody({
       canSubEdit &&
       deeperFields
         .slice(0, level - 2)
-        .every((f) => !computedTypes.includes(f.type));
+        .every((f) => fieldWritable(rights, f));
     return (
       <div
         className={`database-group-header database-subgroup-header database-group-level-${level}`}
@@ -5413,7 +5423,7 @@ function DatabaseViewBody({
   }
   // The selection's bar: status, person and date, each with its editor.
   const phoneBulkFields: BulkField[] = (() => {
-    if (!phoneCards || !editable || phoneLocked) return [];
+    if (!phoneCards || !selectionWritable || phoneLocked) return [];
     const open = (f: Field | undefined) => !!f && !computedTypes.includes(f.type) && !lockedFields.has(f.id);
     const rule = doneRule(fields, data.database.settings)?.field;
     const status = [rule, ...phoneFields, ...fields].find((f) => f?.type === "select" && open(f));
@@ -5562,8 +5572,8 @@ function DatabaseViewBody({
             busy={bulkBusy}
             tooMany={tooManyRows}
             onApply={phoneBulkUpdate}
-            onMove={editable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
-            onDelete={editable && !phoneLocked ? () => void recordsAction([...selection.keys()], "delete") : undefined}
+            onMove={selectionWritable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
+            onDelete={selectionWritable && !phoneLocked ? () => void recordsAction([...selection.keys()], "delete") : undefined}
             onClear={() => setSelection(new Map())}
           />
         )}
@@ -6173,10 +6183,11 @@ function DatabaseViewBody({
           )}
           <button
             className="button compact"
-            disabled={bulkBusy || tooManyRows}
+            disabled={bulkBusy || tooManyRows || !selectionWritable}
+            title={selectionHint}
             onClick={() => {
               setBulkField(
-                fields.find((f) => !computedTypes.includes(f.type))?.id || "",
+                fields.find((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))?.id || "",
               );
               setBulkValue(undefined);
               setBulk("update");
@@ -6211,7 +6222,8 @@ function DatabaseViewBody({
           </button>
           <button
             className="button compact danger"
-            disabled={bulkBusy || tooManyRows}
+            disabled={bulkBusy || tooManyRows || !selectionWritable}
+            title={selectionHint}
             onClick={() => setBulk("delete")}
           >
             {t("Löschen", "Delete")}
@@ -6966,6 +6978,7 @@ function DatabaseViewBody({
           rows={shown}
           members={members}
           editable={editable}
+          readOnlyFields={data.readOnlyFields}
           act={act}
           onOpen={setRowId}
         />
@@ -7047,7 +7060,7 @@ function DatabaseViewBody({
           rowEvents={(r) => ({ className: dropClass(r) })}
           editor={
             editable
-              ? (r) => ({
+              ? (r) => rowEditable(r) ? ({
                   property: (f) =>
                     computedTypes.includes(f.type) || fieldLocked(r, f) ? (
                       <span title={lockedTitle(f, r)}>{display(r, f, "block")}</span>
@@ -7078,16 +7091,16 @@ function DatabaseViewBody({
                       userId={userId}
                       pages={pages}
                       members={members}
-                      editable={editable}
+                      editable
                       fields={fields}
-                      templates={editable ? data.rowTemplates : undefined}
+                      templates={data.rowTemplates}
                       draftOf={templateDraft?.rowId === r.id ? templateDraft.templateId : undefined}
                       inline
                       onError={onError}
                       onChanged={onRefresh}
                     />
                   ),
-                })
+                }) : undefined
               : undefined
           }
           onComment={async (r, body) => {
@@ -9673,7 +9686,7 @@ function DatabaseViewBody({
                     )}{" "}
                     {t("aus einer Serie. Änderungen hier gelten für alle Termine.", "from a series. Changes here apply to all occurrences.")}
                   </span>
-                  {selectedEditable && (
+                  {selectedEditable && scheduleWritable(rights, selected, scheduleFields(fields, view).start ?? fields.find((f) => f.type === "date"), scheduleFields(fields, view).end) && (
                     <span className="occurrence-actions">
                       {(
                         [
@@ -9785,7 +9798,7 @@ function DatabaseViewBody({
                 <span className="row-title-value">
                   {computedTitleText(selected) || t("Ohne Titel", "Untitled")}
                 </span>
-              ) : selectedEditable && titleMode(fields[0]) === "text" ? (
+              ) : selectedEditable && !fieldLocked(selected, fields[0]) && titleMode(fields[0]) === "text" ? (
                 <RowTitle
                   key={`${selected.id}-${titleApplied}`}
                   value={cellText(selected.cells[fields[0].id])}
@@ -9829,7 +9842,7 @@ function DatabaseViewBody({
                 </span>
               )}
             </h2>
-            {titleSuggest === selected.id && selectedEditable && titleMode(fields[0]) === "text" && (
+            {titleSuggest === selected.id && selectedEditable && !fieldLocked(selected, fields[0]) && titleMode(fields[0]) === "text" && (
               <div className="record-title-suggest">
                 <AiTitleSuggest
                   pageId={page.id}
@@ -10031,7 +10044,7 @@ function DatabaseViewBody({
                           row={selected}
                           field={f}
                           estimate={f.estimateField && Number.isFinite(Number(selected.cells[f.estimateField])) && selected.cells[f.estimateField] !== null && selected.cells[f.estimateField] !== "" ? Number(selected.cells[f.estimateField]) : null}
-                          editable={selectedEditable}
+                          editable={timerButtonShown({ editable, locked: !!page.locked, rowRole: selected.role, readOnlyFields: data.readOnlyFields, fieldId: f.id })}
                           title={recordTitle}
                           onChanged={onRefresh}
                           onError={onError}
@@ -10044,7 +10057,8 @@ function DatabaseViewBody({
                         rows={data.rows}
                         database={data.database}
                         parent={subtaskParent}
-                        editable={selectedEditable}
+                        // A new subtask names this record in that relation.
+                        editable={selectedEditable && fieldWritable(rights, subtaskParent)}
                         act={act}
                       />
                     )}
@@ -10296,6 +10310,7 @@ function DatabaseViewBody({
           y={recordMenu.y}
           count={recordMenu.rowIds.length}
           editable={editable}
+          changeable={writableIds(recordMenu.rowIds)}
           onOpen={(mode) => openRecordAs(recordMenu.rowIds[0], mode)}
           onDuplicate={() => void recordsAction(recordMenu.rowIds, "duplicate")}
           onDelete={() => void recordsAction(recordMenu.rowIds, "delete")}
@@ -10395,7 +10410,7 @@ function DatabaseViewBody({
           pageId={page.id}
           rowIds={transfer.rowIds}
           initialMode={transfer.mode}
-          canMove={editable}
+          canMove={writableIds(transfer.rowIds)}
           act={act}
           onClose={() => setTransfer(null)}
           onDone={(message) => {

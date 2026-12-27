@@ -19905,6 +19905,7 @@
   "The selected picture": "所選圖片",
   "The selection ({0} elements)": "選擇（{0} 個元素）",
   "The selection as a picture": "所選內容的圖片",
+  "The selection contains records you may only read.": "選取範圍包含您只能讀取的記錄。",
   "The selection is empty.": "選區為空。",
   "The selection is too large for a sticker.": "選區太大，無法作為貼紙。",
   "The selection is too large to recognise.": "所選內容過大，無法識別。",
