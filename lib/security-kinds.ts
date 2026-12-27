@@ -21,6 +21,9 @@ export const securityKinds = {
   "account.2fa_off": { severity: "warn", de: "Zwei-Faktor ausgeschaltet", en: "Two-factor turned off" },
   "account.token_created": { severity: "info", de: "API-Token erstellt", en: "API token created" },
   "account.token_revoked": { severity: "info", de: "API-Token widerrufen", en: "API token revoked" },
+  // Apps connected by signing in (#1862, lib/oauth.ts).
+  "account.app_connected": { severity: "info", de: "App verbunden", en: "App connected" },
+  "account.app_disconnected": { severity: "info", de: "App getrennt", en: "App disconnected" },
   // App passwords for folders over WebDAV (#1663, lib/webdav-passwords.ts).
   "account.webdav_created": { severity: "info", de: "WebDAV-Passwort erstellt", en: "WebDAV password created" },
   "account.webdav_revoked": { severity: "info", de: "WebDAV-Passwort widerrufen", en: "WebDAV password revoked" },

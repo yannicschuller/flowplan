@@ -48823,6 +48823,83 @@ html.native-app body {
 .auth-screen .login-body > .error {
   margin: 0;
 }
+/* An app asks to be connected (components/connect-app.tsx, #1862): the
+   address it leads to stands out, its own name does not. */
+.connect-app-from,
+.connect-app-scope {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.connect-app-from {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.connect-app-from > svg {
+  color: var(--secondary);
+}
+.connect-app-from span {
+  display: block;
+  color: var(--secondary);
+  font-size: var(--text-md);
+}
+.connect-app-from strong {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.connect-app-from p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.connect-app-scope {
+  display: grid;
+  gap: var(--space-3);
+}
+.connect-app-scope legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.connect-app-scope label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  margin: 0;
+  cursor: pointer;
+}
+.connect-app-scope input {
+  width: auto;
+  margin: 3px 0 0;
+}
+.connect-app-scope strong,
+.connect-app-scope small {
+  display: block;
+}
+.connect-app-scope strong {
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.connect-app-scope small {
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.connect-app-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+.auth-screen[data-screen="connect-app"] .button.wide {
+  border-radius: var(--radius-sm);
+}
 
 /* ---- Meeting block (#199, components/meeting-block.tsx) ---- */
 .meeting-block {

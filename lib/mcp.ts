@@ -1745,7 +1745,8 @@ async function createMeetingNote(
 // ---- Protocol ----
 
 type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
-const may = (user: Identity, tool: Tool) => (!tool.write || user.apiScope === "write") && (!tool.ai || (!!user.apiAi && user.apiScope !== "clipper"));
+const mayWrite = (user: Identity, tool: Tool) => !tool.write || user.apiScope === "write";
+const may = (user: Identity, tool: Tool) => mayWrite(user, tool) && (!tool.ai || (!!user.apiAi && user.apiScope !== "clipper"));
 // Always English, like the tools' names, descriptions and own refusals: a
 // client's calls say nothing about the person's language, and half of the
 // messages would come in the one, half in the other (#1597).
@@ -1787,7 +1788,9 @@ async function callTool(user: Identity, name: unknown, args: unknown): Promise<T
           type: "text",
           text:
             tool.ai && !user.apiAi
-              ? "This token has no permission for AI and transcription. Create a token with “AI and transcription” in Flowplan."
+              ? user.connectedApp
+                ? "AI and transcription are not available to connected apps. They need a personal API token with “AI and transcription”."
+                : "This token has no permission for AI and transcription. Create a token with “AI and transcription” in Flowplan."
               : "This token may only read. Create a write token in Flowplan to change content.",
         },
       ],
@@ -1990,9 +1993,16 @@ export async function handleMcpMessage(user: Identity, input: unknown, headers?:
 export const mcpToolNames = (user: Identity) => tools.filter((t) => may(user, t)).map((t) => t.name);
 // Whether a message calls a tool that changes content (refused while the
 // instance moves, lib/instance-read-only.ts).
-export function mcpChanges(input: unknown) {
+export const mcpChanges = (input: unknown) => !!calledTool(input)?.write;
+// Whether it calls one that this token may not, because it may only read: a
+// connected app then hears which access to ask for (app/api/mcp/handler.ts).
+export function mcpLacksWrite(user: Identity, input: unknown) {
+  const tool = calledTool(input);
+  return !!tool && !mayWrite(user, tool);
+}
+function calledTool(input: unknown) {
   const msg = (input && typeof input === "object" && !Array.isArray(input) ? input : {}) as Message;
-  if (msg.method !== "tools/call") return false;
+  if (msg.method !== "tools/call") return undefined;
   const name = msg.params && typeof msg.params === "object" ? msg.params.name : undefined;
-  return !!tools.find((t) => t.name === name)?.write;
+  return tools.find((t) => t.name === name);
 }

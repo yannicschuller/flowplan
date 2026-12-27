@@ -567,6 +567,11 @@ const exact: Record<string, string> = {
   "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",
   "Der Inhalt ist kein gültiges Base64.": "The content is not valid base64.",
   "Die Datei ist leer.": "The file is empty.",
+  // Apps connected by signing in (#1862, lib/oauth.ts).
+  "Bitte melde dich zuerst im Browser an.": "Please sign in in the browser first.",
+  "Du bist inzwischen mit einem anderen Konto angemeldet. Lade die Seite neu.": "You are now signed in with another account. Reload the page.",
+  "Diese Anfrage gilt nicht mehr. Starte die Verbindung in der App noch einmal.": "This request is no longer valid. Start the connection in the app again.",
+  "Höchstens 50 verbundene Apps pro Person. Trenne zuerst eine unter Einstellungen → API & KI-Assistenten.": "At most 50 connected apps per person. Disconnect one first under Settings → API & AI assistants.",
   // Upload links of the MCP server (#1751, lib/mcp-upload-links.ts).
   "Dieser Upload-Link gilt nicht (mehr). Erstelle mit create_upload_link einen neuen.": "This upload link is not valid (any more). Make a new one with create_upload_link.",
   "Upload-Links gibt es nur mit einem API-Token zum Lesen und Schreiben.": "Upload links need an API token that may read and write.",

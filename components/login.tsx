@@ -71,7 +71,8 @@ type Mode = "signin" | "register" | "forgot" | "confirm" | "totp";
 type Props = Partial<LoginOptions> & {
   error?: string;
   // "confirmed": the address was confirmed from another browser.
-  notice?: "confirmed";
+  // "connect": an app asks to be connected (app/oauth/authorize, #1862).
+  notice?: "confirmed" | "connect";
   instanceName?: string;
   mode?: Mode;
   // Legal notice and privacy policy of the instance (when set).
@@ -102,6 +103,13 @@ async function post(path: string, body?: unknown) {
     throw Object.assign(new Error(serverMessage((data as { error?: string }).error) || response.statusText), { status: response.status, dormant: (data as { dormant?: string }).dormant, request: (data as { request?: string }).request });
   }
   return data;
+}
+
+// The request of an app (/oauth/authorize?…) this sign-in stands on, or "".
+function connectingApp() {
+  if (location.pathname !== "/oauth/authorize") return "";
+  const path = loginReturnPath(`${location.pathname}${location.search}`);
+  return path === "/" ? "" : path;
 }
 
 export default function Login({
@@ -138,7 +146,11 @@ export default function Login({
   const [busy, setBusy] = useState(""),
     [message, setMessage] = useState(error || ""),
     [notice, setNotice] = useState(
-      initialNotice === "confirmed" ? t("Deine E-Mail-Adresse ist bestätigt – melde dich jetzt an.", "Your e-mail address is confirmed – sign in now.") : "",
+      initialNotice === "confirmed"
+        ? t("Deine E-Mail-Adresse ist bestätigt – melde dich jetzt an.", "Your e-mail address is confirmed – sign in now.")
+        : initialNotice === "connect"
+          ? t("Eine App möchte sich mit Flowplan verbinden. Melde dich an, danach entscheidest du, was sie darf.", "An app would like to connect to Flowplan. Sign in, then you decide what it may do.")
+          : "",
     ),
     [pendingEmail, setPendingEmail] = useState(""),
     // Second step: a recovery code instead of the code from the app.
@@ -223,7 +235,7 @@ export default function Login({
       const join = new URLSearchParams(location.search).get("join");
       // A form that asked for a sign-in comes back to it (#416).
       const form = formReturnPath(new URLSearchParams(location.search).get("form"));
-      const back = encodeURIComponent(desktopReturn || form || loginReturnPath(join ? `/?join=${join}` : `/${location.hash}`));
+      const back = encodeURIComponent(desktopReturn || form || connectingApp() || loginReturnPath(join ? `/?join=${join}` : `/${location.hash}`));
       setLoginUrl(`/api/auth/login?returnTo=${back}`);
       setProxyUrl(`/api/auth/proxy-login?returnTo=${back}`);
     };
@@ -262,6 +274,11 @@ export default function Login({
     if (desktopRequest) return void location.assign(desktopRequest);
     const form = formReturnPath(new URLSearchParams(location.search).get("form"));
     if (form) return void location.assign(form);
+    // An app waits to be connected: the page is the same address, signed in.
+    if (connectingApp()) {
+      markSignedIn();
+      return void location.reload();
+    }
     const path = loginReturnPath(`/${location.hash}`);
     const query = new URLSearchParams(location.search);
     const invite = registered && query.get("invite");

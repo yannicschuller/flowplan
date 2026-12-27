@@ -324,7 +324,9 @@ export async function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), https, [...editorFrameOrigins(path), ...office], await embedPolicy(), [
     ...(await mailConnectOrigins((request.headers.get("host") || "").toLowerCase(), https)),
     ...(await marketplaceConnectOrigins(path)),
-  ], rule?.ancestors, office);
+    // Connecting an app (/oauth/authorize, #1862): never in a frame, not even
+    // one of this instance.
+  ], path.startsWith("/oauth/") ? "'none'" : rule?.ancestors, office);
   const headers = new Headers(request.headers);
   headers.delete(CUSTOM_HOST_HEADER);
   headers.delete(PUBLIC_HOST_HEADER);

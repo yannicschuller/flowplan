@@ -108,7 +108,7 @@ test("search targets of the personal and connection sections exist in their pane
     "components/weekly-digest-settings.tsx",
     "components/push-settings.tsx",
     "components/offline-settings.tsx",
-    "components/integration-settings.tsx",
+    "components/integration-settings.tsx", "components/connected-apps.tsx",
     "components/calendar-connections.tsx",
     "components/caldav-profile.tsx",
     "components/device-calendars-settings.tsx",

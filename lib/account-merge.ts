@@ -133,6 +133,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "call_answer_tickets.user_id": "drop",
   // Links for one file (#1751): ten minutes, and they go with their API token.
   "mcp_upload_links.user_id": "drop",
+  // Consents an app has not picked up yet (#1862): two minutes. The
+  // connections themselves go with the source's API tokens.
+  "oauth_codes.user_id": "drop",
   "call_rings.user_id": "drop",
   "call_devices.user_id": "drop",
   // The media server's features (#954): answers to recording requests and
