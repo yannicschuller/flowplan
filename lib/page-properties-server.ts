@@ -1,3 +1,4 @@
+import { readNumber } from "./table-database";
 import { pageTaggedEvent } from "./workflows/hooks";
 // Tags and custom properties of pages (issue #70), server side: storage,
 // permissions, the commands, the search filter and the portable form that
@@ -294,7 +295,7 @@ export async function parsePropertyValue(def: PagePropertyDef, value: unknown, w
   };
   switch (def.type) {
     case "number": {
-      const n = typeof value === "string" && value.trim() ? Number(value.replace(",", ".")) : value;
+      const n = typeof value === "string" && value.trim() ? readNumber(value) : value;
       if (typeof n !== "number" || !Number.isFinite(n)) bad();
       return n;
     }

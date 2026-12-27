@@ -139,7 +139,7 @@ export function UiKitGallery() {
         <Line caption="plain / icon / caret">
           <Chip>{t("Web", "Web")}</Chip>
           <Chip icon={<Funnel />} onClick={none} caret>
-            {t("Filter", "Filter")}
+            {t("Filter", "Filter||noun")}
           </Chip>
           <Chip icon={<SortAscending />} onClick={none} caret expanded>
             {t("Sortieren", "Sort")}
@@ -249,7 +249,7 @@ export function UiKitGallery() {
             <p>{t("Seiten durchsuchen", "Search pages")}</p>
           </div>
           <div className="ui-kit-dialog">
-            <SheetHeader title={t("Filter", "Filter")} onClose={none} />
+            <SheetHeader title={t("Filter", "Filter||noun")} onClose={none} />
             <p>{t("Seiten durchsuchen", "Search pages")}</p>
           </div>
         </div>

@@ -305,12 +305,12 @@ export default function SidebarCalendar({
     const inner = (
       <>
         <span className={`sidebar-agenda-bar ${e.color ? "own" : `tone-${e.tone}`}`} style={e.color ? ({ "--swatch": e.color } as CSSProperties) : undefined} aria-hidden />
-        <span className="sidebar-event-time">{!e.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}`) : clock}</span>
+        <span className="sidebar-event-time">{!e.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}||time`) : clock}</span>
         <span className="sidebar-event-title">
           <span>{e.title}</span>
           {(e.source || m) && <small>{m ? t("Meeting", "Meeting") : e.source}</small>}
         </span>
-        {(live || running) && <span className="sidebar-event-now">{live ? t("Läuft", "Live") : t("Jetzt", "Now")}</span>}
+        {(live || running) && <span className="sidebar-event-now">{live ? t("Läuft", "Live||meeting") : t("Jetzt", "Now")}</span>}
       </>
     );
     return (
@@ -436,7 +436,7 @@ export default function SidebarCalendar({
           {ownEntries && !!ownEntries.length && <ul className="sidebar-agenda-list">{ownEntries.map((e) => entryRow(e, ownDay))}</ul>}
         </section>
       ) : (
-        <section className="sidebar-agenda" aria-label={t("Agenda", "Agenda")}>
+        <section className="sidebar-agenda" aria-label={t("Agenda", "Agenda||calendar")}>
           {!loadedAll && !failed && <ListSkeleton rows={2} />}
           {nothing && noCalendar && !meetings && (
             <p className="sidebar-empty">

@@ -135,7 +135,7 @@ export default function SlidesPresenter({ id }: { id: string }) {
           </time>
           <button type="button" className="button compact" onClick={() => ask("end")}>
             <X size={16} aria-hidden />
-            {t("Beenden", "End")}
+            {t("Beenden", "End||stop showing")}
           </button>
         </header>
         {!shown.full && <p className="osp-hint">{t("Zieh das Fenster mit den Folien auf den Bildschirm für dein Publikum und drück dort F für Vollbild.", "Drag the window with the slides to your audience's screen and press F there for full screen.")}</p>}

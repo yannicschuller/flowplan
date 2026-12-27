@@ -21,6 +21,7 @@ import { orderRecordFields } from "./record-layout";
 import { relatedData } from "./related-data";
 import { computedCells } from "./database";
 import { cellText } from "./cell-text";
+import { rollupNames } from "./cell-label";
 import { sqlTimestampToIso } from "./date-values";
 import { visibleRows } from "./row-access";
 import { hiddenFileIds } from "./row-files";
@@ -482,7 +483,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     const records = await mapAsync(visibleRecords, async (row) => {
       const computed = computedCells(row, fields, related.related, related.relatedSchemas);
       const title = cellText(computed[fields[0].id]) || recordWord();
-      const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members));
+      const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members, fields));
       const data = options.meta ? await mapAsync(fields, async (field, index) => ({ id: field.id, name: field.name, type: field.type, text: values[index], value: await propertyValue(computed[field.id], field, related, members), isTitle: index === 0 })) : [];
       const content = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "";
       const body = content.trimStart().startsWith("<") ? await expandPageBlocks(user, page, await expand(page, content, row.id)) : content ? `<p>${escaped(content)}</p>` : "";
@@ -602,7 +603,10 @@ async function propertyText(
   field: Field,
   data: { related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> },
   members: Map<string, string>,
+  fields: Field[] = [],
 ) {
+  const names = rollupNames(field, value, { fields, related: data.related, schemas: data.relatedSchemas, members: [...members].map(([id, name]) => ({ id, name })), t: ct });
+  if (names !== null) return names;
   const values = Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
   if (field.type === "relation") {
     const target = field.relationPage || "",

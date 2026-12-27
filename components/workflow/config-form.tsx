@@ -5,6 +5,7 @@
 // yes/no, a choice, a list, a group – and the properties that name
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
+import { useKept } from "./use-kept";
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Plus, Trash, Copy, ArrowsClockwise, Warning } from "@phosphor-icons/react";
@@ -118,7 +119,7 @@ const KEY_TEXT: Record<string, [string, string]> = {
   record: ["Eintrag (leer: der auslösende)", "Record (empty: the triggering one)"],
   onlyEmpty: ["Nur leere Eigenschaften füllen", "Fill empty properties only"],
   filter: ["Bedingungen", "Conditions"],
-  sort: ["Sortierung", "Sort"],
+  sort: ["Sortierung", "Sort||noun"],
   direction: ["Richtung", "Direction"],
   limit: ["Höchstens", "At most"],
   parent: ["Elternseite", "Parent page"],
@@ -126,7 +127,7 @@ const KEY_TEXT: Record<string, [string, string]> = {
   blocks: ["Inhalt", "Content"],
   page: ["Seite", "Page"],
   where: ["Position", "Position"],
-  kind: ["Stelle", "Place"],
+  kind: ["Stelle", "Place||position"],
   heading: ["Überschrift", "Heading"],
   noDuplicate: ["Nicht doppelt (Link schon da: nichts anhängen)", "Not twice (link already there: append nothing)"],
   op: ["Aktion", "Action"],
@@ -174,7 +175,7 @@ const KEY_TEXT: Record<string, [string, string]> = {
   address: ["E-Mail-Adresse", "E-mail address"],
   senders: ["Absender", "Senders"],
   journal: ["Journal", "Journal"],
-  target: ["Wohin", "Where"],
+  target: ["Wohin", "Where||target"],
   assignee: ["Person", "Person"],
   due: ["Fällig am (Datum oder Platzhalter)", "Due on (date or placeholder)"],
   maxLength: ["Höchstens Zeichen", "At most characters"],
@@ -189,7 +190,7 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "trigger.webhook:fields": ["Erwartete Felder (für die Platzhalter)", "Expected fields (for placeholders)"],
   "trigger.webhook:mode": ["Absicherung", "Protection"],
   "trigger.record.sla:level": ["Wenn die Frist", "When the deadline is"],
-  "trigger.record.sla:target": ["Frist", "Target"],
+  "trigger.record.sla:target": ["Frist", "Target||time"],
   "trigger.flowlet.event:event": ["Ereignis", "Event"],
   "action.flowlet.run:action": ["Aktion", "Action"],
   "action.flowlet.run:properties": ["Eigenschaften, die sie schreibt", "Properties it writes"],
@@ -208,7 +209,7 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "action.journal.append:day": ["Tag", "Day"],
   "action.journal.append:date": ["Datum (Datum oder Platzhalter)", "Date (a date or placeholder)"],
   "action.journal.append:content": ["Inhalt (Markdown, mit Platzhaltern)", "Content (Markdown, with placeholders)"],
-  "action.journal.append:place": ["Stelle", "Place"],
+  "action.journal.append:place": ["Stelle", "Place||position"],
   "action.journal.append:heading": ["Überschrift im Tag", "Heading in the day"],
   "action.journal.read:day": ["Tag", "Day"],
   "action.journal.read:date": ["Datum (Datum oder Platzhalter)", "Date (a date or placeholder)"],
@@ -272,8 +273,8 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "kind.heading": ["Unter einer Überschrift", "Below a heading"],
   "op.add": ["Hinzufügen", "Add"],
   "op.remove": ["Entfernen", "Remove"],
-  "position.start": ["Als erste", "First"],
-  "position.end": ["Als letzte", "Last"],
+  "position.start": ["Als erste", "First||position"],
+  "position.end": ["Als letzte", "Last||position"],
   "mode.empty": ["Nur leere Teile füllen", "Fill empty parts only"],
   "mode.append": ["Anhängen", "Append"],
   "channels.inbox": ["Posteingang", "Inbox"],
@@ -1197,22 +1198,11 @@ function DeadlineEditor({ label, value, disabled, onChange, t }: { label: string
   );
 }
 
-// What the editor may pick, per workflow page (loaded once, refreshed on demand).
-const resourceCache = new Map<string, Promise<Resources>>();
+// What the editor may pick, per workflow page.
+const NO_RESOURCES: Resources = { chatHooks: [], addresses: [], journals: [], pdfTemplates: [], printPresets: [] };
 export function useResources(pageId: string | undefined) {
-  const [res, setRes] = useState<Resources | null>(null);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!pageId) return;
-    let live = true;
-    if (tick) resourceCache.delete(pageId);
-    if (!resourceCache.has(pageId)) resourceCache.set(pageId, api<Resources>(`/api/workflows/${pageId}/resources`).catch(() => ({ chatHooks: [], addresses: [], journals: [], pdfTemplates: [], printPresets: [] })));
-    void resourceCache.get(pageId)!.then((r) => live && setRes(r));
-    return () => {
-      live = false;
-    };
-  }, [pageId, tick]);
-  return { res, reload: () => setTick((n) => n + 1) };
+  const { value: res, reload } = useKept(pageId && `resources:${pageId}`, () => api<Resources>(`/api/workflows/${pageId}/resources`), NO_RESOURCES);
+  return { res, reload };
 }
 function ResourceSelect({ id, label, kind, value, ctx, onChange, t, empty: emptyText }: { id: string; label: string; kind: keyof Resources; value: string; ctx: FormContext; onChange: (v: string) => void; t: T; empty?: string }) {
   const { res } = useResources(ctx.pageId);
@@ -1476,25 +1466,14 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
 
 // The saved document templates of "Create page" by name (stored by id). The
 // configured title wins over the template's name (#213).
-const pageTemplateCache = new Map<string, Promise<{ id: string; name: string }[]>>();
+const NO_ITEMS: { id: string; name: string }[] = [];
 function PageTemplateSelect({ id, label, value, ctx, onChange, t }: { id: string; label: string; value: string; ctx: FormContext; onChange: (v: string) => void; t: T }) {
-  const [templates, setTemplates] = useState<{ id: string; name: string }[] | null>(null);
   const workspaceId = ctx.ws.workspaceId;
-  useEffect(() => {
-    if (!workspaceId) return;
-    let live = true;
-    if (!pageTemplateCache.has(workspaceId))
-      pageTemplateCache.set(
-        workspaceId,
-        api<{ id: string; name: string; kind: string }[]>(`/api/templates?workspace=${workspaceId}`)
-          .then((list) => list.filter((x) => x.kind === "document").map(({ id, name }) => ({ id, name })))
-          .catch(() => []),
-      );
-    void pageTemplateCache.get(workspaceId)!.then((r) => live && setTemplates(r));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId]);
+  const { value: templates } = useKept(
+    workspaceId && `templates:${workspaceId}`,
+    () => api<{ id: string; name: string; kind: string }[]>(`/api/templates?workspace=${workspaceId}`).then((list) => list.filter((x) => x.kind === "document").map(({ id, name }) => ({ id, name }))),
+    NO_ITEMS,
+  );
   return (
     <Labeled id={id} label={label}>
       <Select id={id} value={value} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
@@ -1513,19 +1492,10 @@ function PageTemplateSelect({ id, label, value, ctx, onChange, t }: { id: string
 }
 
 // Tags by name (stored by id).
-const tagCache = new Map<string, Promise<{ id: string; name: string }[]>>();
 function TagPicker({ label, value, ctx, onChange, t }: { label: string; value: string[]; ctx: FormContext; onChange: (v: string[]) => void; t: T }) {
-  const [tags, setTags] = useState<{ id: string; name: string }[]>([]);
   const workspaceId = ctx.ws.workspaceId;
-  useEffect(() => {
-    if (!workspaceId) return;
-    let live = true;
-    if (!tagCache.has(workspaceId)) tagCache.set(workspaceId, api<{ tags: { id: string; name: string }[] }>(`/api/tags?workspaceId=${workspaceId}`).then((r) => r.tags || []).catch(() => []));
-    void tagCache.get(workspaceId)!.then((r) => live && setTags(r));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId]);
+  const kept = useKept(workspaceId && `tags:${workspaceId}`, () => api<{ tags: { id: string; name: string }[] }>(`/api/tags?workspaceId=${workspaceId}`).then((r) => r.tags || []), NO_ITEMS);
+  const tags = kept.value ?? NO_ITEMS;
   const name = (id: string) => tags.find((x) => x.id === id)?.name || t("Tag ohne Zugriff", "Tag without access");
   return (
     <fieldset className="wf-group">

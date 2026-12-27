@@ -283,6 +283,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
       if (!channel.editing || kept) return;
       handle.current?.flush(true);
       if (!channel.pending && (over || channel.seq <= saved.current || (channel.mySeq <= saved.current && peers.length))) return;
+      channel.asking();
       askToStay(event);
       if (!over) void save();
     };

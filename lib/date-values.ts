@@ -116,7 +116,8 @@ export function fieldValue(value: unknown, zone: string) {
 export function formatDateValue(
   value: unknown,
   zone = browserZone(),
-  style: { date?: string; time?: string } = {},
+  // `tag`: another language than the page's (server-rendered pages: the reader's).
+  style: { date?: string; time?: string; tag?: string } = {},
 ) {
   if (!validDateValue(value)) return String(value ?? "");
   const local = localValue(value, zone);
@@ -129,7 +130,7 @@ export function formatDateValue(
         ? `${pad(day.day)}.${pad(day.month)}.${pad(day.year, 4)}`
         : style.date === "us"
           ? `${pad(day.month)}/${pad(day.day)}/${pad(day.year, 4)}`
-          : day.toLocaleString(LOCALE_TAG, {
+          : day.toLocaleString(style.tag || LOCALE_TAG, {
               day: "numeric",
               month: style.date === "long" ? "long" : "short",
               year: "numeric",

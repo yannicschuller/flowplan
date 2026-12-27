@@ -81,12 +81,12 @@ const CALLOUT_COLOURS: Record<string, { fill: string; line: string }> = {
 };
 const calloutTitle = (type: string) =>
   ({
-    note: ct("Hinweis", "Note"),
+    note: ct("Hinweis", "Note||callout"),
     tip: ct("Tipp", "Tip"),
     important: ct("Wichtig", "Important"),
     warning: ct("Warnung", "Warning"),
     caution: ct("Achtung", "Caution"),
-  })[type] || ct("Hinweis", "Note");
+  })[type] || ct("Hinweis", "Note||callout");
 
 // Width and height in pixels from the file's header (PNG, JPEG, GIF, WebP);
 // null when the picture is of another kind or damaged.

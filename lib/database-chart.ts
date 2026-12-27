@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { cellText } from "./cell-text";
 import { calculatedNumberText, formatFieldDate } from "./field-format";
+import { cellLabel, type CellLabelContext } from "./cell-label";
+import { validDateValue } from "./date-values";
 import { LOCALE_TAG } from "./locale-tag";
 import { MAX_FLOW_UNIT, cleanFlowUnit, flowGraph, type FlowGraph } from "./flow-diagram";
 import type { Field, Row, User } from "./types";
@@ -261,6 +263,8 @@ export const MAX_DRAWN = 100;
 export const drawnPoints = <P>(points: P[], config: Pick<ChartConfig, "order">, timeline: boolean) =>
   timeline && config.order === "label_asc" ? points.slice(-MAX_DRAWN) : points.slice(0, MAX_DRAWN);
 export type ChartPoint = {
+  // What it is sorted by where the label reads otherwise.
+  order?: string;
   key: string;
   label: string;
   value: number | null;
@@ -308,14 +312,29 @@ export function chartNumberText(value: number | null, aggregate: ChartConfig["ag
 // `label` ("2024-01", "Woche ab …") is what the groups are sorted by and what
 // the CSV holds.
 export function chartDateLabel(key: string, label: string, field: Field | undefined, bucket: ChartConfig["dateBucket"], t: ChartTexts = german, tag: string = LOCALE_TAG) {
+  // Numbers and results as their cells say them; the empty group and the
+  // merged rest are no values.
+  // What a rollup lists stands in the label as its own property shows it.
+  if (field?.type === "rollup" && field.aggregate?.startsWith("show_")) return label;
+  if (field && VALUED.has(field.type) && key !== "empty" && key !== OTHER_SERIES) {
+    try {
+      const value: unknown = JSON.parse(key);
+      if (typeof value === "number" || validDateValue(value)) return cellLabel(field, value, { t, tag }) || label;
+    } catch {}
+    return label;
+  }
   if (!chartDateField(field) || field?.format === "iso") return label;
   const [, year, month, day] = /^"(\d{4})-(\d{2})(?:-(\d{2}))?"$/.exec(key) || [];
   if (!month) return label;
   if (!day) return new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${year}-${month}-01T00:00:00Z`));
-  const text = formatFieldDate(`${year}-${month}-${day}`, field);
+  const text = formatFieldDate(`${year}-${month}-${day}`, field, "UTC", undefined, tag);
   return bucket === "week" ? t(`Woche ab ${text}`, `Week of ${text}`) : text;
 }
-type Group = { key: string; label: string; rows: Row[] };
+const VALUED = new Set<Field["type"]>(["number", "formula", "rollup", "progress", "time", "last_contact", "next_step"]);
+// What the names of a sprint or of a rollup's listed values come from.
+export type ChartNames = Pick<CellLabelContext, "schemas" | "sprints" | "fields">;
+// `order`: what a group is sorted by where its label reads otherwise.
+type Group = { key: string; label: string; order?: string; rows: Row[] };
 // Groups rows by a property; multi-value cells count once in each group.
 function chartGroups(
   rows: Row[],
@@ -325,6 +344,7 @@ function chartGroups(
   related: Record<string, Row[]>,
   members: Pick<User, "id" | "name">[],
   t: ChartTexts,
+  names: ChartNames = {},
 ) {
   const groups = new Map<string, Group>();
   for (const row of rows) {
@@ -362,11 +382,16 @@ function chartGroups(
         )
           label =
             members.find((m) => m.id === value)?.name || t("Unbekannte Person", "Unknown person");
+        // Formatted text plain, states and sprints by name, what a rollup lists
+        // as its own property shows it.
+        if (!empty && (field?.type === "text" || field?.type === "sla" || field?.type === "sprint" || (field?.type === "rollup" && Array.isArray(raw))))
+          label = cellLabel(field, field.type === "rollup" ? [value] : value, { ...names, related, members, t }) || (field.type === "sprint" ? t("Nicht verfügbar", "Not available") : label);
         if (!empty && field?.type === "checkbox")
           label = value ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked");
         if (!empty && chartDateField(field) && config.dateBucket === "week")
           label = t(`Woche ab ${label}`, `Week of ${label}`);
-        groups.set(key, { key, label, rows: [] });
+        const listed = !empty && field?.type === "rollup" && Array.isArray(raw) && (typeof value === "number" || validDateValue(value));
+        groups.set(key, { key, label, ...(listed ? { order: String(value) } : {}), rows: [] });
       }
       groups.get(key)!.rows.push(row);
     }
@@ -409,6 +434,7 @@ export function chartPoints(
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
   t: ChartTexts = german,
+  names: ChartNames = {},
 ): ChartPoint[] {
   if (chartConfigError(config, fields)) return [];
   const field = fields.find((f) => f.id === config.xField);
@@ -420,6 +446,7 @@ export function chartPoints(
     related,
     members,
     t,
+    { fields, ...names },
   ).map((g) => ({ ...g, ...aggregateRows(g.rows, config) }));
   const direction = config.order.endsWith("desc") ? -1 : 1;
   return points.sort((a, b) => {
@@ -430,7 +457,7 @@ export function chartPoints(
         return ((a.value || 0) - (b.value || 0)) * direction;
     }
     return (
-      a.label.localeCompare(b.label, "de", { numeric: true }) *
+      (a.order ?? a.label).localeCompare(b.order ?? b.label, "de", { numeric: true }) *
         (config.order.startsWith("label") ? direction : 1) ||
       a.key.localeCompare(b.key)
     );
@@ -489,6 +516,7 @@ export function chartSeries(
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
   t: ChartTexts = german,
+  names: ChartNames = {},
 ) {
   if (config.measures?.length && !chartConfigError(config, fields))
     return measureSeries(points, fields, config, t);
@@ -501,7 +529,7 @@ export function chartSeries(
   const all = [
     ...new Map(points.flatMap((p) => p.rows).map((r) => [r.id, r])).values(),
   ];
-  let groups = chartGroups(all, field, config, true, related, members, t).sort(
+  let groups = chartGroups(all, field, config, true, related, members, t, { fields, ...names }).sort(
     (a, b) =>
       b.rows.length - a.rows.length ||
       a.label.localeCompare(b.label, "de", { numeric: true }),
@@ -561,13 +589,18 @@ export function chartFlows(
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
   t: ChartTexts = german,
+  names: ChartNames = {},
+  tag: string = LOCALE_TAG,
 ): { flows: ChartFlow[]; graph: FlowGraph & { dropped: number } } {
   const empty = { flows: [], graph: flowGraph([]) };
   if (config.kind !== "flow" || chartConfigError(config, fields)) return empty;
   const labels = (fieldId: string | undefined) => {
     const byRow = new Map<string, string[]>();
-    for (const group of chartGroups(rows, fields.find((f) => f.id === fieldId), config, config.includeEmpty, related, members, t))
-      for (const row of group.rows) byRow.set(row.id, [...(byRow.get(row.id) || []), group.label]);
+    const field = fields.find((f) => f.id === fieldId);
+    for (const group of chartGroups(rows, field, config, config.includeEmpty, related, members, t, { fields, ...names })) {
+      const label = chartDateLabel(group.key, group.label, field, config.dateBucket, t, tag);
+      for (const row of group.rows) byRow.set(row.id, [...(byRow.get(row.id) || []), label]);
+    }
     return byRow;
   };
   const sources = labels(config.xField),

@@ -1375,7 +1375,7 @@ const tools: Tool[] = [
     write: false,
     thirdParty: true,
     run: (async (user: Identity, args: { databaseId: string; recordId: string; before?: string; limit?: number }) =>
-      await rowActivity(user, args.databaseId, args.recordId, { before: args.before, limit: args.limit ?? 50 })) as Tool["run"],
+      await rowActivity(user, args.databaseId, args.recordId, { before: args.before, limit: args.limit ?? 50, plain: true })) as Tool["run"],
   },
   {
     name: "my_tasks",

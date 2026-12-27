@@ -217,7 +217,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
     setBusy(true);
     setError("");
     try {
-      const cells: Record<string, unknown> = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event"));
+      const cells: Record<string, unknown> = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event||calendar"));
       const linked = link && database.fields.some((f) => f.id === link.fieldId) ? link : null;
       if (linked) cells[linked.fieldId] = linked.ids;
       const created = await api<{ id: string }>("/api/command", { action: "row.create", pageId, cells });

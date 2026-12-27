@@ -495,7 +495,7 @@ function PollForm({ run }: { run: (path: string, body: Record<string, unknown>) 
           />
         ))}
         <label className="call-check">
-          <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> {t("Mehrfachauswahl", "Multiple choice")}
+          <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> {t("Mehrfachauswahl", "Multiple choice||several")}
         </label>
         <label className="call-check">
           <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> {t("Anonym (keine Namen gespeichert)", "Anonymous (no names stored)")}

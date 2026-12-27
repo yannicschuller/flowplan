@@ -883,7 +883,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     level: "normal",
     group: "workspace",
     icon: "Timer",
-    title: { de: "Zeiten", en: "Time" },
+    title: { de: "Zeiten", en: "Time||tracked" },
     description: { de: "Erfasste Zeiten aller Datenbanken auswerten, abrechnen und exportieren.", en: "Report, bill and export the time tracked in all databases." },
     keywords: { de: "zeiterfassung stunden abrechnung bericht", en: "time tracking hours billing report" },
   },

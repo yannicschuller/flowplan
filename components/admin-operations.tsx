@@ -90,7 +90,7 @@ export function AlertsForm({
               <ConfirmButton className="button" disabled={busy} done={t("Gesendet", "Sent")} onClick={() => send({ action: "alerts.test" })}>
                 {t("Test senden", "Send test")}
               </ConfirmButton>
-              <ConfirmButton className="button" disabled={busy} done={t("Geprüft", "Checked")} onClick={() => send({ action: "alerts.check" })}>
+              <ConfirmButton className="button" disabled={busy} done={t("Geprüft", "Checked||verified")} onClick={() => send({ action: "alerts.check" })}>
                 {t("Jetzt prüfen", "Check now")}
               </ConfirmButton>
               <button

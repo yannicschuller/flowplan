@@ -395,7 +395,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
             {line.value && (
               <>
                 <Dropdown.Separator className="dropdown-separator" />
-                <Dropdown.Label className="menu-label">{t("Stärke", "Width")}</Dropdown.Label>
+                <Dropdown.Label className="menu-label">{t("Stärke", "Width||line")}</Dropdown.Label>
                 <div className="os-widths">
                   {[1, 2, 3, 4.5, 6].map((pt) => (
                     <Dropdown.Item key={pt} className="dropdown-item" data-on={Math.abs((line.value?.w ?? 0) - pt * 2) < 0.3 || undefined} onSelect={() => line.set({ ...line.value!, w: pt * 2 })}>

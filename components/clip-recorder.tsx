@@ -213,7 +213,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
           </>
         ) : phase === "recording" || phase === "starting" ? (
           <>
-            <video ref={preview} className="clip-preview live" autoPlay muted playsInline aria-label={t("Aufnahme läuft", "Recording")} />
+            <video ref={preview} className="clip-preview live" autoPlay muted playsInline aria-label={t("Aufnahme läuft", "Recording||running")} />
             <p className="clip-time" aria-live="polite">
               <span className="voice-live" aria-hidden="true" />
               <strong>{clipTime(seconds)}</strong>

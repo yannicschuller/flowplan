@@ -40,7 +40,7 @@ test("selects as their labels, dates and numbers formatted, checkboxes named", (
   assert.equal(cellLabel(day, "2026-12-24", { zone: "UTC" }), formatFieldDate("2026-12-24", day, "UTC"));
   assert.notEqual(cellLabel(day, "2026-12-24", { zone: "UTC" }), "2026-12-24");
   const amount = field({ id: "n", type: "number", unit: "kg" });
-  assert.equal(cellLabel(amount, 1234.5), formatFieldNumber(1234.5, amount).replace(/\s+/g, " "));
+  assert.equal(cellLabel(amount, 1234.5), formatFieldNumber(1234.5, amount));
   assert.match(cellLabel(amount, 1234.5), /kg/);
   assert.equal(cellLabel(field({ id: "done", name: "Fertig", type: "checkbox" }), true), "✓ Fertig");
   assert.equal(cellLabel(field({ id: "done", type: "checkbox" }), false), "");

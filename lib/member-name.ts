@@ -38,7 +38,7 @@ export const NAME_CHANGED_LINK = "#settings/account/profile";
 export function parseDisplayName(input: unknown, locale: Locale): string {
   const t = translate(locale);
   const value = typeof input === "string" ? input.trim() : "";
-  if (!value) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name."));
+  if (!value) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name.||person"));
   if (value.length > NAME_MAX) throw new HttpError(400, t(`Der Name darf höchstens ${NAME_MAX} Zeichen lang sein.`, `The name may be at most ${NAME_MAX} characters long.`));
   if (CONTROL.test(value)) throw new HttpError(400, t("Der Name darf keine Steuerzeichen oder Zeilenumbrüche enthalten.", "The name must not contain control characters or line breaks."));
   return value;

@@ -1,0 +1,11 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Einträge und Eigenschaften, die du nur lesen darfst, bieten keine Änderung mehr an. Griffe, Menüs, Terminknöpfe, der Beitragseditor im Feed und „Hinzufügen“ in Gruppen fehlen dort, statt nach dem Versuch eine Fehlermeldung zu zeigen.",
+  "en": "Databases: records and properties you may only read no longer offer changes. Handles, menus, date buttons, the editor in the feed and “Add” in groups are left out there instead of failing with a message.",
+  "fr": "Bases de données : les enregistrements et propriétés que vous pouvez seulement lire ne proposent plus de modification. Poignées, menus, boutons de date, éditeur du flux et « Ajouter » dans les groupes y sont absents au lieu d’afficher une erreur.",
+  "zh": "数据库：你只能读取的记录和属性不再提供修改操作。拖动手柄、菜单、日期按钮、动态中的编辑器以及分组中的“添加”不再显示，而不是在尝试后报错。",
+  "issues": [
+    1836,
+    1837
+  ]
+}

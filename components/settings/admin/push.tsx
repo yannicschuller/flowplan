@@ -91,7 +91,7 @@ export default function PushSection() {
         );
 
   const checkButton = (
-    <ConfirmButton className="button compact" onClick={() => load(true)} disabled={checking || !r.enabled} icon={<ArrowClockwise size={15} aria-hidden />} done={t("Geprüft", "Checked")}>
+    <ConfirmButton className="button compact" onClick={() => load(true)} disabled={checking || !r.enabled} icon={<ArrowClockwise size={15} aria-hidden />} done={t("Geprüft", "Checked||verified")}>
       {t("Erreichbarkeit prüfen", "Check now")}
     </ConfirmButton>
   );

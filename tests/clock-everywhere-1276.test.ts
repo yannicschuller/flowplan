@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import type { Identity } from "../lib/types";
+import type { Field, Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clock-1276-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -30,6 +30,7 @@ const { propertyClock, formatDateValueHere, meetingWhenHere } = await import("..
 const { calendarClock } = await import("../lib/database-calendar");
 const { defaultColumnWidth } = await import("../lib/column-widths");
 const { cellLabel } = await import("../lib/cell-label");
+const { publicText } = await import("../lib/public-value");
 const clock = await import("../lib/clock");
 const { meetingWhen, meetingWhenOf, meetingWhenParams } = await import("../lib/scheduling/when-text");
 const { notificationLine } = await import("../lib/notification-display");
@@ -106,9 +107,12 @@ test("the editor stores automatic as no value and the consumers pass the reader'
   const view = read("components/database-view.tsx");
   assert.match(view, /value=\{fieldDraft\.timeFormat \|\| ""\}/);
   assert.match(view, /timeFormat: \(e\.target\.value \|\| undefined\)/);
-  assert.match(read("components/public-page.tsx"), /displayText\(f, value, "UTC", options\.hours\)/);
-  assert.match(read("components/public-record.tsx"), /displayText\(f, value, "UTC", hours\)/);
-  assert.match(read("lib/public-embeds.ts"), /displayText\(f, r\.cells\[f\.id\], "UTC", hours\)/);
+  // Published pages and records: through lib/public-value.ts.
+  assert.match(read("components/public-page.tsx"), /reader: PublicReader = \{ t, tag, hours,/);
+  assert.match(read("components/public-record.tsx"), /hours: await requestClockHours\(locale\)/);
+  const shown = publicText({ id: "at", name: "At", type: "date", format: "" } as Field, AT, { t: (_de, en) => en, tag: "en-US", hours: 12 });
+  assert.match(shown, /9:05\s?PM/);
+  assert.match(read("lib/public-embeds.ts"), /publicText\(f, r\.cells\[f\.id\], \{ t, tag: localeTag\(locale\), hours,/);
   assert.match(read("lib/public-timeline.ts"), /zone: "UTC", t, hours/);
   // lib/date-values.ts stays free of the clock's modules (#1163).
   assert.doesNotMatch(read("lib/date-values.ts"), /from "\.\/clock/);

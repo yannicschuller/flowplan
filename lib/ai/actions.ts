@@ -22,6 +22,7 @@
 //
 // Off with AI: both steps need the "actions" feature (resolveAi), so
 // nothing works when an administrator or the person switched it off.
+import { parseCheckbox, readNumber } from "../table-database";
 import * as Y from "yjs";
 import { z } from "zod";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -345,10 +346,10 @@ export async function cellPatch(user: Identity, page: Page, input: Record<string
         if (typeof value === "string") value = f.options?.find((o) => o.toLocaleLowerCase() === (value as string).trim().toLocaleLowerCase()) ?? value;
         break;
       case "number":
-        if (typeof value === "string" && value.trim() && !Number.isNaN(Number(value.replace(",", ".")))) value = Number(value.replace(",", "."));
+        if (typeof value === "string") value = readNumber(value) ?? value;
         break;
       case "checkbox":
-        if (typeof value === "string") value = /^(true|ja|yes|1|x)$/i.test(value.trim());
+        if (typeof value === "string") value = parseCheckbox(value) ?? value.trim() === "1";
         break;
       case "checklist":
         value = (Array.isArray(value) ? value : typeof value === "string" ? value.split("\n") : [])

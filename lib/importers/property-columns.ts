@@ -7,6 +7,7 @@
 // not fit is named in the import report.
 import type { Field, FieldType } from "../types";
 import type { FrontmatterValue } from "../frontmatter";
+import { readNumber } from "../table-database";
 import { guessPropertyType, type PropertyHints } from "../frontmatter-types";
 import { cleanName, foldName, isComputedProperty, MAX_OPTION_LENGTH, MAX_OPTIONS, MAX_PROPERTY_NAME, MAX_TEXT_VALUE } from "../page-properties";
 import { NOT_PROPERTIES } from "../page-properties-server";
@@ -95,7 +96,7 @@ export function propertyColumns(
       let value: unknown;
       if (field.type === "number") {
         const v = scalar(raw);
-        const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.trim().replace(",", ".")) : NaN;
+        const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? (readNumber(v) ?? NaN) : NaN;
         value = Number.isFinite(n) ? n : undefined;
       } else if (field.type === "checkbox") {
         const v = scalar(raw);

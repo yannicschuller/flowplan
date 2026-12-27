@@ -96,7 +96,7 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
           "Teilen beenden? Das Konto kommt zurück in deinen eigenen Mail-Tresor; alle anderen verlieren den Zugriff.",
           "Stop sharing? The account goes back into your own mail vault; everyone else loses access.",
         ),
-        t("Teilen beenden", "Stop sharing"),
+        t("Teilen beenden", "Stop sharing||access"),
       ))
     )
       return;
@@ -229,7 +229,7 @@ export function ShareDialog({ account, onClose }: { account: MailAccount; onClos
         <div className="modal-actions">
           {share && share.role === "owner" && (
             <Button variant="ghost" disabled={busy} onClick={() => void stop()}>
-              {t("Teilen beenden", "Stop sharing")}
+              {t("Teilen beenden", "Stop sharing||access")}
             </Button>
           )}
           <Button onClick={onClose}>{t("Schließen", "Close")}</Button>

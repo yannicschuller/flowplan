@@ -230,11 +230,11 @@ test("update_property renames, moves, changes the type and the options", async (
   // The title property can be renamed.
   await ok(benWrite, "update_property", { databaseId: db, property: "Aufgabe", name: "Artikel" });
   assert.equal((await fields(db))[0].name, "Artikel");
-  // text → number: the stored value stays, as in the dialog.
+  // text → number: a value that is one becomes the number, as in the dialog.
   const number = await ok(benWrite, "update_property", { databaseId: db, property: menge!.id, type: "number", decimals: 0 });
   assert.equal(number.property!.type, "number");
   assert.equal(number.property!.decimals, 0);
-  assert.equal((await cellsOf(rowId))[menge!.id], "42");
+  assert.equal((await cellsOf(rowId))[menge!.id], 42);
   // New numbers go in as numbers.
   await ok(benWrite, "update_record", { databaseId: db, recordId: rowId, properties: { Anzahl: "7" } });
   assert.equal((await cellsOf(rowId))[menge!.id], 7);
