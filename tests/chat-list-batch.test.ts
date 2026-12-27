@@ -368,30 +368,48 @@ test("somebody whose access ends while the list is read gets nothing of the conv
   assert.ok(deleted.includes(plain));
 });
 
-test("a linked page that gets a PIN and readers while the list is read does not show its title", async () => {
+async function linkedDuring(when: "roles" | "locks", change: (page: string, space: string) => Promise<void>, before: { private: boolean; locked: boolean }) {
   const pages = await Promise.all(["Erste", "Zweite"].map((title) => make({ action: "page.create", workspaceId: wid, spaceId: team, title })));
   const [first, second] = pages.sort();
-  const closed = await space("Noch zu", { private: true });
-  await run("UPDATE pages SET space_id=? WHERE id=?", closed, second);
-  const channels = [await channel("erste-seite", team, { linked_page_id: first }), await channel("zweite-seite", team, { linked_page_id: second })];
-  let step = 0;
+  const page = when === "roles" ? first : second,
+    other = when === "roles" ? second : first;
+  const own = await space("Eigener Bereich", { private: before.private });
+  await run("UPDATE pages SET space_id=? WHERE id=?", own, page);
+  if (before.locked) await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x')", page);
+  const channels = [await channel("eine-seite", team, { linked_page_id: page }), await channel("andere-seite", team, { linked_page_id: other })];
+  let seen = false,
+    changed = false;
   const stop = beforeStatements(async (statement) => {
-    if (step === 0 && statement.includes("lock_hash")) step = 1;
-    else if (step === 1) {
-      step = 2;
-      await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x')", second);
-      await run("UPDATE spaces SET visibility='team' WHERE id=?", closed);
+    const locks = statement.includes("lock_hash");
+    if (!changed && (when === "roles" ? locks : seen)) {
+      changed = true;
+      await change(page, own);
     }
+    seen ||= locks;
   });
   try {
     const list = await withReadMemo(() => listChannels(viewer, wid));
-    assert.equal(step, 2);
+    assert.ok(changed);
     const linked = channels.map((channelId) => list.channels.find((c) => c.id === channelId)!.linkedPage);
-    assert.deepEqual(linked.map((page) => page?.id), [first, undefined]);
+    assert.deepEqual(linked.map((shown) => shown?.id), [undefined, other]);
   } finally {
     stop();
   }
   for (const channelId of channels) await run("DELETE FROM chat_channels WHERE id=?", channelId);
+}
+
+test("a linked page that gets a PIN and readers while the list is read does not show its title", async () => {
+  await linkedDuring("locks", async (page, own) => {
+    await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x')", page);
+    await run("UPDATE spaces SET visibility='team' WHERE id=?", own);
+  }, { private: true, locked: false });
+});
+
+test("a linked page that loses its PIN and its readers while the list is read does not show its title", async () => {
+  await linkedDuring("roles", async (page, own) => {
+    await run("UPDATE spaces SET visibility='private' WHERE id=?", own);
+    await run("DELETE FROM journal_settings WHERE page_id=?", page);
+  }, { private: false, locked: true });
 });
 
 const handle: typeof globalThis & { flowplanAsyncDb?: Db } = globalThis;

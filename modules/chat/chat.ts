@@ -368,7 +368,7 @@ async function linkedPages(user: Identity, workspaceId: string, channels: ChatCh
   // Behind a journal PIN or a protection password: not shown either.
   const locked = await lockedPageIds(user, workspaceId);
   for (const page of readable) {
-    if (locked.has(page.id)) continue;
+    if (locked.has(page.id) || !(await pageRole(user, page))) continue;
     // An encrypted title stays in the browser (the client knows it).
     const encrypted = !!(await encryptedSpace(page.space_id));
     shown.set(page.id, { id: page.id, title: encrypted ? null : page.title, icon: encrypted ? "" : page.icon || "", kind: page.kind });
