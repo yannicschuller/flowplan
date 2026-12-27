@@ -14,13 +14,11 @@
 //                                           neither shows nor sees them
 // GET /api/chat/scheduled?channel=          one's own messages waiting there
 import { z } from "zod";
-import { and, asc, count, desc, eq, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
-import { id, one, run, transaction } from "@/modules/platform/db";
+import { and, asc, count, desc, eq, isNotNull, isNull, lte } from "drizzle-orm";
+import { all, id, one, run, sql, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
-import { chatMembersTable } from "@/modules/platform/db-schema/chat-members";
 import { chatMessagesTable } from "@/modules/platform/db-schema/chat-messages";
 import { usersTable } from "@/modules/platform/db-schema/users";
-import { chatReadsTable } from "./db-schema/chat-reads";
 import { chatRemindersTable } from "./db-schema/chat-reminders";
 import { chatScheduledTable } from "./db-schema/chat-scheduled";
 import { asUser, CHAT_TEXTS, fail, mayReadChannel, messageLink, requireChannel, uuid, type ChatChannel } from "./chat-access";
@@ -243,18 +241,17 @@ export async function setReceipts(user: Identity, input: Parameters<typeof setRe
 }
 // Who of the others in a direct conversation read up to which message –
 // only for a person who shows receipts themselves, only of people who do.
-export async function readReceipts(userId: string, channel: Pick<ChatChannel, "id" | "kind">) {
-  if (channel.kind !== "direct" || !(await receiptsOn(userId))) return undefined;
-  const r = chatReadsTable;
-  const m = chatMembersTable;
-  const u = usersTable;
-  const rows = await orm
-    .select({ user_id: r.user_id, read_seq: r.read_seq })
-    .from(r)
-    .innerJoin(m, and(eq(m.channel_id, r.channel_id), eq(m.user_id, r.user_id)))
-    .innerJoin(u, eq(u.id, r.user_id))
-    .where(and(eq(r.channel_id, channel.id), ne(r.user_id, userId), or(isNull(u.chat_receipts), ne(u.chat_receipts, 0))));
-  return rows.map((r) => ({ userId: r.user_id, seq: Number(r.read_seq) }));
+export async function readReceipts(userId: string, directIds: string[]): Promise<Map<string, { userId: string; seq: number }[]> | undefined> {
+  if (!directIds.length || !(await receiptsOn(userId))) return undefined;
+  const receipts = new Map<string, { userId: string; seq: number }[]>(directIds.map((channelId) => [channelId, []]));
+  const rows = await all<{ channel_id: string; user_id: string; read_seq: number }>(
+    `SELECT r.channel_id,r.user_id,r.read_seq FROM chat_reads r JOIN chat_members m ON m.channel_id=r.channel_id AND m.user_id=r.user_id JOIN users u ON u.id=r.user_id
+     WHERE r.channel_id IN ${sql.jsonValues()} AND r.user_id<>? AND (u.chat_receipts IS NULL OR u.chat_receipts<>0) ORDER BY r.channel_id,r.user_id`,
+    JSON.stringify(directIds),
+    userId,
+  );
+  for (const row of rows) receipts.get(row.channel_id)!.push({ userId: row.user_id, seq: Number(row.read_seq) });
+  return receipts;
 }
 
 // The worker's round (modules/notifications/page-reminders.ts pageReminderRound): messages

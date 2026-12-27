@@ -63,6 +63,52 @@ export type CalendarRange = {
   endMs: number;
   implicitEnd: boolean;
 };
+const PLAIN_DATE = /^([1-9]\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(Z)?)?$/;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+function plainDate(value: Row["cells"][string]) {
+  const m = isCellText(value) ? PLAIN_DATE.exec(value) : null;
+  if (!m) return null;
+  const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
+  return new Date(at).getUTCDate() === +m[3] ? { at, timed: !!m[4], utc: !!m[7] } : null;
+}
+const zoneOffsets = new Map<string, Map<number, number>>();
+function offsetsOf(zone: string) {
+  let offsets = zoneOffsets.get(zone);
+  if (!offsets && validZone(zone)) {
+    if (zoneOffsets.size >= 64) zoneOffsets.clear();
+    zoneOffsets.set(zone, (offsets = new Map()));
+  }
+  return offsets;
+}
+function plainInstant({ at, utc }: { at: number; utc: boolean }, zone: string) {
+  const offsets = offsetsOf(zone);
+  if (!offsets || utc) return offsets && at;
+  const offsetAt = (day: number) => {
+    let offset = offsets.get(day);
+    if (offset === undefined) {
+      offset = Temporal.Instant.fromEpochMilliseconds(day).toZonedDateTimeISO(zone).offsetNanoseconds / 1e6;
+      if (offsets.size >= 4096) offsets.clear();
+      offsets.set(day, offset);
+    }
+    return offset;
+  };
+  const day = Math.floor(at / DAY) * DAY, offset = offsetAt(day);
+  return [day - DAY, day + DAY, day + 2 * DAY].every((d) => offsetAt(d) === offset) ? at - offset : undefined;
+}
+const instantText = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
+function plainRange(a: Row["cells"][string], b: Row["cells"][string], zone: string): CalendarRange | null | undefined {
+  const first = plainDate(a), last = b ? plainDate(b) : first;
+  if (!first || !last) return undefined;
+  if (first.timed !== last.timed) return null;
+  if (!first.timed)
+    return last.at < first.at ? null : { timed: false, start: String(a), end: String(b || a), startMs: 0, endMs: 0, implicitEnd: !b };
+  const startMs = plainInstant(first, zone);
+  if (startMs === undefined) return undefined;
+  const endMs = b ? plainInstant(last, zone) : startMs + HOUR;
+  if (endMs === undefined) return undefined;
+  return startMs >= endMs ? null : { timed: true, start: instantText(startMs), end: instantText(endMs), startMs, endMs, implicitEnd: !b };
+}
 export function calendarRange(
   row: Pick<Row, "cells">,
   fields: Field[],
@@ -72,8 +118,10 @@ export function calendarRange(
   const { start, end, invalidEnd } = scheduleFields(fields, view),
     a = row.cells[start?.id || ""],
     b = row.cells[end?.id || ""];
-  if (!start || invalidEnd || !validDateValue(a) || (b && !validDateValue(b)))
-    return null;
+  if (!start || invalidEnd) return null;
+  const plain = plainRange(a, b, zone);
+  if (plain !== undefined) return plain;
+  if (!validDateValue(a) || (b && !validDateValue(b))) return null;
   try {
     if (isTimed(a)) {
       if (b && !isTimed(b)) return null;

@@ -6690,6 +6690,17 @@
     {
       "from": "modules/chat/chat.ts",
       "names": [
+        "readState",
+        "unreadOf"
+      ],
+      "to": [
+        "modules/chat/chat-messages.ts"
+      ],
+      "note": "The channel list reads in bulk: readState became readStates and unreadOf asks unreadCounts, both for any number of conversations. Raw: the ids as one JSON list parameter, and the counts as a subquery per conversation (the join reads whole channels on PostgreSQL). The count ends at last_seq of the channel row given (upstream has no upper limit). Port an upstream change of what counts as unread into unreadCounts."
+    },
+    {
+      "from": "modules/chat/chat.ts",
+      "names": [
         "readableText"
       ],
       "to": [
@@ -6720,6 +6731,17 @@
         "modules/chat/chat-access.ts"
       ],
       "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts; chat_admins, chat_links, chat_reactions and chat_reads in modules/chat/db-schema); VISIBLE is inlined into unreadOf, new helpers userName, workspaceRetention, addMember, attach and readState. Raw: every SELECT * (whole ChatChannel, ChatMessageRow, Page, Space rows: channelRow, spaceRow, requireMessage, readableChats, the message reads of sendMessage, editMessage, channelMessages, threadMessages, chatArchive, readableThroughChat), searchChat's word search (sql.instr), markRead (sql.greatest), notify (notificationOn, NOTIFICATION_FIELDS) and pruneChatMessages (a bulk step with JSON list parameters). Port an upstream SQL change into the query; the column names are the SQL's. Untangle chat: moved to chat-access.ts: messageLink builds on chat-client.ts chatHash, chatLinkReadable reads the link with parseChatHash instead of its own regex."
+    },
+    {
+      "from": "modules/chat/chat.ts",
+      "names": [
+        "chatAccess",
+        "isPromoted"
+      ],
+      "to": [
+        "modules/chat/chat-access.ts"
+      ],
+      "note": "The channel list reads in bulk: the rule is the pure accessFrom(channel, facts), and accessFacts() reads the space rows, the person's standing in each space, chat_members and chat_admins with the same statements for one conversation (chatAccess) or a list (readableAccess); isPromoted is gone. Port an upstream change of the rule into accessFrom, a new thing it asks into AccessFacts and accessFacts."
     },
     {
       "from": "modules/mobile/app-usage.ts",
@@ -15513,6 +15535,16 @@
         "modules/chat/chat-access.ts"
       ],
       "note": "Untangle chat: uuid/fail are chat-access.ts's; scheduleInput.cipher is chat-messages.ts cipherText (a malformed ciphertext was stored and failed later)."
+    },
+    {
+      "from": "modules/chat/chat-extras.ts",
+      "names": [
+        "readReceipts"
+      ],
+      "to": [
+        "modules/chat/chat-extras.ts"
+      ],
+      "note": "The channel list reads in bulk: readReceipts takes the ids of direct conversations and answers by conversation. Raw: the ids as one JSON list parameter."
     },
     {
       "from": "modules/chat/chat-settings.ts",
@@ -67546,6 +67578,20 @@
         "modules/chat/chat.ts"
       ],
       "note": "Type command dispatch through CommandRunner and derive inputs from unchanged schemas. Keep the exact channel-name and search control ranges and use the existing enum lists. Validate created record and page IDs before linking."
+    },
+    {
+      "from": "modules/chat/chat.ts",
+      "names": [
+        "memberList",
+        "linkedPageFor",
+        "summary",
+        "listChannels",
+        "unreadConversations"
+      ],
+      "to": [
+        "modules/chat/chat.ts"
+      ],
+      "note": "The channel list reads in bulk, with a number of statements that does not grow with the channels (tests/chat-list-batch.test.ts): summary is summaries() of one, which loads SummaryFacts for all conversations and builds each with the pure summaryFrom(); memberList is memberLists() of one; linkedPageFor became linkedPages(); listChannels makes \"Allgemein\" only where it is missing (addGenerals) and asks for the access again before it answers. The newest message of unreadConversations ends at last_seq of its row as well. Port a new field of the summary into summaryFrom, and what it reads into SummaryFacts and summaries."
     },
     {
       "from": "modules/chat/ui/call-conversation-chat.tsx",

@@ -907,7 +907,6 @@
         "NONE",
         "isMember",
         "chatAccess",
-        "isPromoted",
         "mayReadChannel",
         "requireChannel",
         "requireMessage",

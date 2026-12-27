@@ -15,7 +15,7 @@
 import type { ChannelSummary, NotifyLevel } from "@/modules/chat/channel-summary";
 export type { ChannelSummary } from "@/modules/chat/channel-summary";
 import { z } from "zod";
-import { and, asc, eq, isNull, ne, sql as q } from "drizzle-orm";
+import { and, eq, isNull, ne, sql as q } from "drizzle-orm";
 import { all, audit, id, one, run, sql } from "@/modules/platform/db";
 import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import { orm } from "@/modules/platform/orm";
@@ -34,7 +34,7 @@ import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { chatsChanged } from "@/modules/workspaces/workspace-live";
 import { channelRules, effectiveRetention, retentionAllowed, CALL_RULES, MENTION_RULES, POST_RULES, SLOW_MODE_MAX, SLOW_MODE_MIN } from "./chat-rules";
-import { asUser, CHAT_TEXTS, chatAccess, chatEnabled, chatRole, channelRow, fail, isMember, MANAGE_MIN, messageLink, rank, readers, requireChannel, requireChatPerson, requireMessage, spaceRow, userIds, uuid, type ChatAccess, type ChatChannel, type ChatMessageRow } from "./chat-access";
+import { asUser, CHAT_TEXTS, chatAccess, chatEnabled, chatRole, channelRow, fail, isMember, MANAGE_MIN, messageLink, rank, readableAccess, readers, requireChannel, requireChatPerson, requireMessage, spaceRow, userIds, uuid, type ChatAccess, type ChatChannel, type ChatMessageRow } from "./chat-access";
 import { CHAT_LIMITS } from "./chat-client";
 import {
   cipherText,
@@ -49,13 +49,15 @@ import {
   reactToMessage,
   readChannel,
   readableText,
-  readState,
+  readStates,
   refsOf,
   sendMessage,
   setNotifyLevel,
   snoozedUntil,
+  unreadCounts,
   unreadOf,
   userName,
+  type ReadState,
 } from "./chat-messages";
 import { purgeChatFilesOfChannels, sweepChatFiles } from "./chat-files";
 import { cancelScheduled, pinMessage, pinnedIds, readReceipts, remindOfMessage, scheduleMessage, setReceipts } from "./chat-extras";
@@ -309,13 +311,18 @@ export async function joinChannel(user: Identity, input: Parameters<typeof chann
   chatsChanged([channel.id]);
   return { ok: true };
 }
-const memberList = async (channelId: string) =>
-  await orm
-    .select({ id: usersTable.id, name: usersTable.name })
-    .from(chatMembersTable)
-    .innerJoin(usersTable, eq(usersTable.id, chatMembersTable.user_id))
-    .where(eq(chatMembersTable.channel_id, channelId))
-    .orderBy(q`lower(${usersTable.name})`, asc(usersTable.id));
+async function memberLists(channelIds: string[]): Promise<Map<string, { id: string; name: string }[]>> {
+  const lists = new Map<string, { id: string; name: string }[]>(channelIds.map((channelId) => [channelId, []]));
+  const rows = channelIds.length
+    ? await all<{ channel_id: string; id: string; name: string }>(
+        `SELECT m.channel_id,u.id,u.name FROM chat_members m JOIN users u ON u.id=m.user_id WHERE m.channel_id IN ${sql.jsonValues()} ORDER BY lower(u.name),u.id`,
+        JSON.stringify(channelIds),
+      )
+    : [];
+  for (const { channel_id, ...person } of rows) lists.get(channel_id)!.push(person);
+  return lists;
+}
+const memberList = async (channelId: string) => (await memberLists([channelId])).get(channelId)!;
 
 // A direct conversation with these people (the writer included): the
 // existing one, else a new one.
@@ -349,20 +356,42 @@ export async function openDirect(user: Identity, input: Parameters<typeof openDi
 }
 
 // The channel's linked page as this reader may see it (modules/chat/chat-settings.ts).
-async function linkedPageFor(user: Identity, channel: ChatChannel): Promise<ChannelSummary["linkedPage"]> {
-  if (!channel.linked_page_id) return null;
-  const page = await one<Page>("SELECT * FROM pages WHERE id=?", channel.linked_page_id);
-  if (!page || page.deleted_at || page.workspace_id !== channel.workspace_id || !(await pageRole(user, page))) return null;
+type LinkedPage = NonNullable<ChannelSummary["linkedPage"]>;
+async function linkedPages(user: Identity, workspaceId: string, channels: ChatChannel[]): Promise<Map<string, LinkedPage>> {
+  const shown = new Map<string, LinkedPage>();
+  const ids = [...new Set(channels.flatMap((c) => c.linked_page_id ?? []))];
+  if (!ids.length) return shown;
+  const readable = async () => {
+    const pages: Page[] = [];
+    for (const page of await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify(ids)))
+      if (!page.deleted_at && page.workspace_id === workspaceId && (await pageRole(user, page))) pages.push(page);
+    return pages;
+  };
+  const before = new Map((await readable()).map((page) => [page.id, page]));
+  if (!before.size) return shown;
   // Behind a journal PIN or a protection password: not shown either.
-  if ((await lockedPageIds(user, channel.workspace_id)).has(page.id)) return null;
-  // An encrypted title stays in the browser (the client knows it).
-  const encrypted = !!(await encryptedSpace(page.space_id));
-  return { id: page.id, title: encrypted ? null : page.title, icon: encrypted ? "" : page.icon || "", kind: page.kind };
+  const locked = await lockedPageIds(user, workspaceId);
+  for (const { id: pageId } of await readable()) {
+    const page = before.get(pageId);
+    if (!page || locked.has(pageId)) continue;
+    // An encrypted title stays in the browser (the client knows it).
+    const encrypted = !!(await encryptedSpace(page.space_id));
+    shown.set(page.id, { id: page.id, title: encrypted ? null : page.title, icon: encrypted ? "" : page.icon || "", kind: page.kind });
+  }
+  return shown;
 }
-async function summary(user: Identity, channel: ChatChannel, access: ChatAccess): Promise<ChannelSummary> {
-  const read = await readState(channel.id, user.id);
+type SummaryFacts = {
+  read: ReadState | undefined;
+  unread: { messages: number; mentions: number };
+  members: { id: string; name: string }[] | undefined;
+  receipts: { userId: string; seq: number }[] | undefined;
+  linkedPage: LinkedPage | null;
+  voicePeople: { id: string; name: string }[] | undefined;
+};
+const showsMembers = (channel: ChatChannel) => channel.kind === "direct" || !!channel.private;
+const isVoiceRoom = (channel: ChatChannel) => channel.kind === "channel" && !!channel.voice;
+function summaryFrom(channel: ChatChannel, access: ChatAccess, { read, unread, members, receipts, linkedPage, voicePeople }: SummaryFacts): ChannelSummary {
   const own = read?.notify ?? null;
-  const unread = await unreadOf(user.id, channel);
   return {
     id: channel.id,
     kind: channel.kind,
@@ -373,7 +402,7 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
     private: !!channel.private,
     archived: !!channel.archived_at,
     encrypted: access.encrypted,
-    ...(!!(channel.kind === "direct" || channel.private) && { members: await memberList(channel.id) }),
+    ...(showsMembers(channel) && { members }),
     lastSeq: Number(channel.last_seq),
     lastMessageAt: channel.last_message_at === null ? null : Number(channel.last_message_at),
     unread: unread.messages,
@@ -384,10 +413,10 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
     mayManage: access.manage && channel.kind === "channel",
     mayDelete: access.admin && channel.kind === "channel" && !channel.general,
     ...(!!channel.name_cipher && { nameCipher: channel.name_cipher }),
-    ...(channel.kind === "direct" && { receipts: await readReceipts(user.id, channel) }),
+    ...(channel.kind === "direct" && { receipts }),
     icon: channel.icon ?? null,
     description: channel.description ?? null,
-    linkedPage: await linkedPageFor(user, channel),
+    linkedPage,
     rules: channelRules(channel),
     joined: !leftPublic(read, channel),
     mutedUntil: snoozedUntil(read),
@@ -397,9 +426,32 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
     mayMentionChannel: access.channelMention,
     mayCall: access.call && !channel.archived_at,
     mayAdmin: access.channelAdmin && channel.kind === "channel",
-    ...(channel.kind === "channel" && !!channel.voice && { voicePeople: await voiceRoomPeople(channel.id) }),
+    ...(isVoiceRoom(channel) && { voicePeople }),
   };
 }
+async function summaries(user: Identity, workspaceId: string, conversations: { channel: ChatChannel; access: ChatAccess }[]): Promise<ChannelSummary[]> {
+  if (!conversations.length) return [];
+  const channels = conversations.map((c) => c.channel);
+  const ids = channels.map((c) => c.id);
+  const reads = await readStates(user.id, ids);
+  const unread = await unreadCounts(user.id, channels);
+  const members = await memberLists(channels.filter(showsMembers).map((c) => c.id));
+  const receipts = await readReceipts(user.id, channels.filter((c) => c.kind === "direct").map((c) => c.id));
+  const pages = await linkedPages(user, workspaceId, channels);
+  const voice = new Map<string, { id: string; name: string }[]>();
+  for (const channel of channels) if (isVoiceRoom(channel)) voice.set(channel.id, await voiceRoomPeople(channel.id));
+  return conversations.map(({ channel, access }) =>
+    summaryFrom(channel, access, {
+      read: reads.get(channel.id),
+      unread: unread.get(channel.id)!,
+      members: members.get(channel.id),
+      receipts: receipts?.get(channel.id),
+      linkedPage: (channel.linked_page_id && pages.get(channel.linked_page_id)) || null,
+      voicePeople: voice.get(channel.id),
+    }),
+  );
+}
+const summary = async (user: Identity, channel: ChatChannel, access: ChatAccess) => (await summaries(user, channel.workspace_id, [{ channel, access }]))[0];
 
 // GET /api/chat/channels: the conversations of the workspace this person
 // may read – the channels of the spaces (each space's "Allgemein" made
@@ -407,26 +459,28 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
 export async function listChannels(user: Identity, workspaceId: string) {
   await requireChatPerson(user, uuid.parse(workspaceId));
   const enabled = await chatEnabled(workspaceId);
-  const spaces = (await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL", workspaceId)).filter((s) => !s.deleted_at);
-  const readableSpaces: Space[] = [];
-  for (const space of spaces) if (await spaceRole(user, space)) readableSpaces.push(space);
-  if (enabled && user.apiScope !== "read") for (const space of readableSpaces) await ensureGeneral(space);
-  const rows = await all<ChatChannel>(
-    "SELECT * FROM chat_channels WHERE workspace_id=? ORDER BY kind,general DESC,lower(COALESCE(name,'')),created_at,id",
-    workspaceId,
-  );
-  const channels: ChannelSummary[] = [];
-  const direct: ChannelSummary[] = [];
-  for (const channel of rows) {
-    const access = await chatAccess(user, channel);
-    if (!access.read) continue;
-    (channel.kind === "direct" ? direct : channels).push(await summary(user, channel, access));
-  }
+  const stored = async () => await all<ChatChannel>("SELECT * FROM chat_channels WHERE workspace_id=? ORDER BY kind,general DESC,lower(COALESCE(name,'')),created_at,id", workspaceId);
+  let rows = await stored();
+  if (enabled && user.apiScope !== "read" && (await addGenerals(user, workspaceId, rows))) rows = await stored();
+  const listed = await summaries(user, workspaceId, await readableAccess(user, workspaceId, rows));
+  const readable = new Set((await readableAccess(user, workspaceId, await stored())).map(({ channel }) => channel.id));
+  const channels = listed.filter((c) => c.kind === "channel" && readable.has(c.id));
+  const direct = listed.filter((c) => c.kind === "direct" && readable.has(c.id));
   direct.sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
   const retention = await workspaceRetention(workspaceId);
   // "Anzeigen, wenn ich schreibe" (modules/chat/chat-typing.ts).
   const showTyping = await typingShown(user.id);
   return { enabled, retentionDays: retention === null ? null : Number(retention), showTyping, channels, direct };
+}
+async function addGenerals(user: Identity, workspaceId: string, rows: ChatChannel[]) {
+  const having = new Set(rows.flatMap((c) => (c.general && c.space_id) || []));
+  let added = false;
+  for (const space of await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL", workspaceId)) {
+    if (having.has(space.id) || !(await spaceRole(user, space))) continue;
+    await ensureGeneral(space);
+    added = true;
+  }
+  return added;
 }
 // The conversations with unread messages that notify, across the person's
 // workspaces, newest first (the app's "Chat" widget, #1158): `count` as the
@@ -474,9 +528,10 @@ export async function unreadConversations(user: Identity, now = Date.now()): Pro
       const read = Number(channel.read_seq || 0);
       const newest = await one<ChatMessageRow & { author_name: string | null }>(
         `SELECT m.*,u.name author_name FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id
-         WHERE m.channel_id=? AND m.seq>? AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?) ORDER BY m.seq DESC LIMIT 1`,
+         WHERE m.channel_id=? AND m.seq>? AND m.seq<=? AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?) ORDER BY m.seq DESC LIMIT 1`,
         channel.id,
         read,
+        channel.last_seq,
         user.id,
       );
       const secret = access.encrypted || !!newest?.cipher;
@@ -523,8 +578,9 @@ export async function channelMessages(user: Identity, input: { channelId: string
   const more = rows.length > limit;
   const page = input.after !== undefined ? rows.slice(0, limit) : rows.slice(rows.length > limit ? 1 : 0);
   const messages = await messageViews(user, channel, access, page);
+  const newest = Math.max(Number(channel.last_seq), Number(page.at(-1)?.seq ?? 0));
   return {
-    channel: await summary(user, channel, access),
+    channel: await summary(user, { ...channel, last_seq: newest }, access),
     messages,
     refs: await refsOf(user, channel.workspace_id, messages),
     pinned: await pinnedIds(channel.id),
