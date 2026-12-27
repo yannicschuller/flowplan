@@ -1,0 +1,204 @@
+// The waiting changes of a person, shared by all tabs (lib/offline-lists.ts):
+// no tab drops or brings back what another one did, earlier versions' lists
+// are read, and one tab at a time sends.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { queuedChange, queueKey, sendingKey, takeOver, type Conflict, type QueuedChange } from "@/lib/offline-queue";
+import type { FailedChange } from "@/lib/offline-create";
+import { alone, changesOnDevice, isListKey, openList, whenFree, type ListStore } from "@/lib/offline-lists";
+
+const USER = "user-a";
+class Store implements ListStore {
+  items = new Map<string, string>();
+  full = false;
+  get length() {
+    return this.items.size;
+  }
+  key(i: number) {
+    return [...this.items.keys()][i] ?? null;
+  }
+  getItem(key: string) {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    if (this.full) throw new Error("QuotaExceededError");
+    this.items.set(key, value);
+  }
+  removeItem(key: string) {
+    this.items.delete(key);
+  }
+}
+const change = (key: string, at = 1): QueuedChange => queuedChange({ action: "row.update", pageId: "p", rowId: `row-${key}`, version: 1, cells: { title: key } }, [], at, key);
+const keys = (list: QueuedChange[]) => list.map((c) => c.key!);
+// A tab: the list as it last read it, as components/offline-queue.tsx has it.
+function tab(store: Store) {
+  const list = openList(store, USER, "queue");
+  const me = {
+    known: list.read(),
+    look: () => (me.known = list.read()),
+    make: (next: (now: QueuedChange[]) => QueuedChange[]) => {
+      const stored = list.write(me.known, next(me.known));
+      me.look();
+      return stored;
+    },
+  };
+  return me;
+}
+
+test("two tabs add to the list they each know: nothing is dropped", () => {
+  const store = new Store(),
+    a = tab(store),
+    b = tab(store);
+  a.make((now) => [...now, change("a1")]);
+  b.make((now) => [...now, change("b1")]);
+  a.make((now) => [...now, change("a2")]);
+  assert.deepEqual(keys(a.look()), ["a1", "b1", "a2"]);
+  assert.deepEqual(keys(b.look()), ["a1", "b1", "a2"]);
+});
+
+test("what one tab sent does not come back through the other, and what the other changes stays", () => {
+  const store = new Store(),
+    a = tab(store);
+  a.make(() => [change("1"), change("2"), change("3")]);
+  const b = tab(store);
+  a.make((now) => now.filter((c) => c.key !== "1"));
+  // b still knows all three.
+  b.make((now) => now.map((c) => (c.key === "1" || c.key === "2" ? ({ ...c, version: 7 } as QueuedChange) : c)));
+  assert.deepEqual(a.look().map((c) => [c.key, (c as { version?: number }).version]), [["2", 7], ["3", 1]]);
+  b.make((now) => [...now, change("4")]);
+  assert.deepEqual(keys(a.look()), ["2", "3", "4"]);
+});
+
+test("entries that did not change stay the same objects", () => {
+  const store = new Store(),
+    a = tab(store);
+  a.make(() => [change("1"), change("2")]);
+  const before = a.known;
+  tab(store).make((now) => [...now, change("3")]);
+  assert.ok(a.look()[0] === before[0] && a.known[1] === before[1]);
+});
+
+test("the lists of the version before are read, in their order, and none is lost or doubled", () => {
+  const store = new Store();
+  const old = [change("1", 100), change("2", 100), change("3", 90)];
+  const failed = { change: change("f"), reason: "Nein", at: 5 } as unknown as FailedChange,
+    conflict = { change: change("c"), current: null } as unknown as Conflict;
+  store.setItem(queueKey(USER), JSON.stringify(old));
+  store.setItem(`${queueKey(USER)}:failed`, JSON.stringify([failed]));
+  store.setItem(`${queueKey(USER)}:conflicts`, JSON.stringify([conflict]));
+  // Seen by the cleanup of the offline copies before anybody opened them.
+  assert.deepEqual(keys(changesOnDevice(store, USER)), ["1", "2", "3", "f", "c"]);
+  const a = tab(store);
+  assert.deepEqual(a.known, old);
+  assert.equal(store.getItem(queueKey(USER)), null);
+  assert.deepEqual(openList(store, USER, "failed").read(), [failed]);
+  assert.deepEqual(openList(store, USER, "conflicts").read(), [conflict]);
+  a.make((now) => [...now, change("4")]);
+  // A tab that still runs the version before writes its list once more.
+  store.setItem(queueKey(USER), JSON.stringify([...old, change("5", Date.now() + 1000)]));
+  assert.deepEqual(keys(a.look()), ["1", "2", "3", "4", "5"]);
+  assert.deepEqual(keys(changesOnDevice(store, USER)).sort(), ["1", "2", "3", "4", "5", "c", "f"]);
+  // Entries from before ids were keys keep both.
+  store.setItem(queueKey(USER), JSON.stringify([{ id: "older", kind: "delete", pageId: "p", rowId: "r", at: 1 }, null, 7]));
+  assert.equal(a.look().filter((c) => c.id === "older").length, 1);
+});
+
+test("what a closed window left goes where it belongs in the order, with its own key", () => {
+  const store = new Store(),
+    a = tab(store);
+  a.make((now) => [...now, change("1", 10)]);
+  a.make((now) => [...now, change("3", 30)]);
+  a.make((now) => takeOver(now, [change("2", 20), change("0", 5), change("3", 30), change("9", 90)]));
+  assert.deepEqual(keys(a.known), ["0", "1", "2", "3", "9"]);
+});
+
+test("a device without room keeps the change in the tab and says so", () => {
+  const store = new Store(),
+    a = tab(store);
+  a.make(() => [change("1")]);
+  store.full = true;
+  assert.equal(a.make((now) => [...now, change("2")]), false);
+  assert.deepEqual(keys(a.look()), ["1", "2"]);
+  store.full = false;
+  assert.equal(a.make((now) => now.filter((c) => c.key !== "2")), true);
+  assert.deepEqual(keys(a.look()), ["1"]);
+});
+
+test("the names another tab's changes are heard by", () => {
+  assert.ok(isListKey(null, USER) && isListKey(queueKey(USER), USER) && isListKey(sendingKey(USER, "w"), USER) && isListKey(`${queueKey(USER)}:queue/1`, USER));
+  assert.ok(!isListKey(queueKey("user-ab"), USER) && !isListKey("flowplan:unsent:x", USER));
+});
+
+// The browser's locks, for all tabs.
+function browserLocks() {
+  const tails = new Map<string, Promise<unknown>>();
+  return {
+    request(name: string, a: unknown, b?: unknown) {
+      const task = (b ?? a) as () => Promise<unknown>,
+        signal = (b ? (a as LockOptions).signal : undefined) as AbortSignal | undefined;
+      const before = tails.get(name) ?? Promise.resolve();
+      let given = false;
+      const result = new Promise((done, failed) => {
+        signal?.addEventListener("abort", () => !given && failed(new DOMException("", "AbortError")));
+        void before.then(() => {
+          if (signal?.aborted) return;
+          given = true;
+          Promise.resolve(task()).then(done, failed);
+        });
+      });
+      tails.set(name, result.catch(() => {}));
+      return result;
+    },
+  } as unknown as Pick<LockManager, "request">;
+}
+const wait = (ms = 5) => new Promise((done) => setTimeout(done, ms));
+
+test("a hidden tab's request is not taken over while it runs: refused, the person hears of it once", async () => {
+  const store = new Store(),
+    locks = browserLocks(),
+    mine = sendingKey(USER, "tab-a");
+  const taken: string[] = [];
+  const takes = () =>
+    whenFree(locks, mine, async () => {
+      const left = JSON.parse(store.getItem(mine) || "[]") as QueuedChange[];
+      taken.push(...keys(left));
+    });
+  // Tab A goes behind another; the server still works on its save.
+  let refuse = () => {};
+  const answered = new Promise<void>((done) => (refuse = done));
+  const held = whenFree(locks, mine, async () => {
+    await answered;
+    store.removeItem(mine);
+  });
+  store.setItem(mine, JSON.stringify([change("1")]));
+  const b = takes();
+  await wait();
+  assert.deepEqual(taken, [], "still tab A's");
+  // Refused for good: tab A says so and lets go.
+  refuse();
+  await Promise.all([held, b]);
+  assert.deepEqual(taken, []);
+  // A window that is gone holds nothing: its change is taken over.
+  store.setItem(mine, JSON.stringify([change("2")]));
+  await takes();
+  assert.deepEqual(taken, ["2"]);
+});
+
+test("one tab sends at a time; one that hangs does not hold the others up for ever", async () => {
+  const locks = browserLocks(),
+    said: string[] = [];
+  const send = (name: string, ms: number, patience?: number) =>
+    alone(locks, "queue", async () => {
+      said.push(`${name}+`);
+      await wait(ms);
+      said.push(`${name}-`);
+    }, patience);
+  await Promise.all([send("a", 20), send("b", 1)]);
+  assert.deepEqual(said.splice(0), ["a+", "a-", "b+", "b-"]);
+  await Promise.all([send("a", 60), send("b", 1, 10)]);
+  assert.deepEqual(said, ["a+", "b+", "b-", "a-"]);
+  await assert.rejects(alone(locks, "x", () => Promise.reject(new Error("own"))), /own/);
+  let ran = 0;
+  await alone(undefined, "queue", async () => void ran++);
+  assert.equal(ran, 1);
+});

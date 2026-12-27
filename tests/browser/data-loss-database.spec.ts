@@ -229,3 +229,74 @@ async function recordPage(server: Server): Promise<Editor> {
   return Object.assign(editor, { id, rowId, rows });
 }
 dataLossTests("Record page", recordPage);
+
+withEditor("Cell: two tabs share what waits, and each change goes once", "desktop", cell, async ({ page, context, editor }) => {
+  const { rows, rowId } = editor as Cell;
+  const second = await context.newPage();
+  await editor.open(page);
+  await editor.open(second);
+  const sent: { key: string; cells: string }[] = [];
+  context.on("request", (request) => {
+    if (commandSaves("row.update")(request)) sent.push({ key: request.headers()["idempotency-key"] ?? "", cells: JSON.stringify(request.postDataJSON().cells) });
+  });
+  const amount = async (tab: Page, value: string) => {
+    const row = tab.locator(`.data-table tbody tr[data-row-id="${rowId}"]`);
+    await row.locator("td").nth(3).click();
+    await expect(row.getByRole("textbox", { name: "Zahl", exact: true })).toBeFocused();
+    await tab.keyboard.press("ControlOrMeta+a");
+    await tab.keyboard.type(value);
+    await tab.keyboard.press("Enter");
+  };
+  await context.setOffline(true);
+  // Each tab writes without having heard of the other's change.
+  await Promise.all([editor.type(page, "Aus dem ersten", "done"), amount(second, "42")]);
+  for (const tab of [page, second]) await expect(pending(tab)).toContainText("2 Offline-Änderungen", { timeout: 20_000 });
+  await editor.type(second, "Aus dem zweiten", "done");
+  for (const tab of [page, second]) await expect(pending(tab)).toContainText("3 Offline-Änderungen", { timeout: 20_000 });
+  sent.length = 0;
+  await context.setOffline(false);
+  await expect.poll(async () => (await rows()).map((r) => `${r.cells.note}|${r.cells.amount}`), { timeout: 60_000 }).toEqual(["Aus dem zweiten|42"]);
+  for (const tab of [page, second]) {
+    await editor.saved(tab);
+    await editor.shows(tab, "Aus dem zweiten");
+  }
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("flowplan-offline-queue:")))).toEqual([]);
+  // One key for each change, whichever tab sent it.
+  const keys = new Map<string, Set<string>>();
+  for (const { key, cells } of sent) keys.set(cells, (keys.get(cells) ?? new Set()).add(key.replace(/-merged$/, "")));
+  expect([...keys.values()].map((all) => all.size)).toEqual([1, 1, 1]);
+});
+
+withEditor("Cell: a tab behind another keeps its save, and a refusal is told once", "desktop", cell, async ({ page, context, editor }) => {
+  await editor.open(page);
+  let release = () => {};
+  const answered = new Promise<void>((done) => (release = done));
+  let count = 0;
+  const line = await saves(context, editor, async (route) => {
+    count++;
+    await answered;
+    await route.fulfill({ status: 400, json: { error: "Das geht hier nicht." } });
+  });
+  const first = await words(page);
+  await editor.type(page, "Abgelehnt", "done");
+  await line.tried();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const waits = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes(":sending:")).length);
+  expect(await waits()).toBe(1);
+  const second = await context.newPage();
+  await editor.open(second);
+  const other = await words(second);
+  // Longer than the second tab would need to send it.
+  await second.waitForTimeout(3000);
+  expect(count).toBe(1);
+  release();
+  await expect.poll(first, { timeout: 20_000 }).toContain("Das geht hier nicht.");
+  await expect.poll(waits).toBe(0);
+  await second.waitForTimeout(2000);
+  expect(count).toBe(1);
+  expect(await other()).not.toMatch(/Das geht hier nicht|verworfen/);
+  await line.back();
+});

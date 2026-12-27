@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Identity, Row } from "../lib/types";
 import {
   alreadyApplied,
+  answerKind,
   applyQueue,
   mergeChange,
   queuedChange,
@@ -222,6 +223,13 @@ test("what a closed window left on its way is taken over once, in order", () => 
   const change = (rowId: string, at: number, key: string) => queuedChange({ action: "row.delete", pageId: "p", rowId }, [], at, key);
   const queue = takeOver([change("a", 5, "key-a")], [change("c", 9, "key-c"), change("a", 6, "key-a"), change("b", 7, "key-b")]);
   assert.deepEqual(queue.map((c) => c.key), ["key-a", "key-b", "key-c"]);
+});
+
+test("a change the server is still working on waits; it is neither a conflict nor refused", () => {
+  assert.equal(answerKind(409, { code: "idempotency_in_progress" }), "wait");
+  assert.equal(answerKind(409, { code: undefined }), "refused", "a real conflict");
+  assert.deepEqual([answerKind(404, null), answerKind(502, null), answerKind(503, {}), answerKind(429, {})], ["wait", "wait", "wait", "wait"]);
+  assert.deepEqual([answerKind(200, {}), answerKind(200, null), answerKind(400, {}), answerKind(422, { code: "idempotency_key_reused" })], ["ok", "ok", "refused", "applied"]);
 });
 
 test("a key the server knows means the change was applied", () => {

@@ -226,6 +226,16 @@ export function mergeChange(
 // final answer (lib/auth.ts checkOrigin).
 const RETRY_STATUSES = new Set([408, 429, 502, 503, 504]);
 export const retryLater = (status: number) => RETRY_STATUSES.has(status);
+// "wait": no answer yet (also while the server still works on the first
+// request with this key, which it says with a 409 – no conflict).
+export function answerKind(status: number, body: { code?: unknown } | null): "ok" | "wait" | "applied" | "refused" {
+  const ok = status >= 200 && status < 300;
+  // No JSON: a proxy answered while the server restarts (#284) – even its
+  // "404 page not found" says nothing about the change, which stays queued.
+  if (body === null && !ok) return "wait";
+  if (body?.code === IDEMPOTENCY_CODES.processing || retryLater(status)) return "wait";
+  return ok ? "ok" : alreadyApplied(body?.code) ? "applied" : "refused";
+}
 // The server knows the key already: an earlier attempt, whose answer never
 // came, was applied – as another request than the one from the queue (it
 // carries other details), so there is no answer to repeat.
@@ -240,7 +250,9 @@ export function queuedChange(b: Record<string, unknown>, rows: Row[], at: number
     // One of the browser's ids, or a new one.
     rowId = typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
     cells = (b.cells as Record<string, unknown>) || {},
-    shared = { id: crypto.randomUUID(), pageId, rowId, at, key };
+    // One change, one id: kept by a closing window and queued by its request
+    // that failed, it is still the same entry.
+    shared = { id: key, pageId, rowId, at, key };
   if (b.action === "row.create") return { ...shared, kind: "create", cells };
   if (b.action === "capture.record") return { ...shared, kind: "capture", title: String(b.title || ""), text: String(b.text || "") };
   if (b.action === "row.delete") return { ...shared, kind: "delete" };
@@ -263,7 +275,13 @@ export function queuedChange(b: Record<string, unknown>, rows: Row[], at: number
 export const sendingKey = (userId: string, windowId = "") => `${queueKey(userId)}:sending:${windowId}`;
 export function takeOver(queue: QueuedChange[], left: QueuedChange[]) {
   const known = new Set(queue.map((c) => c.key || c.id));
-  return [...queue, ...left.filter((c) => !known.has(c.key || c.id)).sort((a, b) => a.at - b.at)];
+  const next = [...queue];
+  for (const c of left.filter((c) => !known.has(c.key || c.id)).sort((a, b) => a.at - b.at)) {
+    // Before what was made after it: that may build on it.
+    const later = next.findIndex((other) => other.at > c.at);
+    next.splice(later < 0 ? next.length : later, 0, c);
+  }
+  return next;
 }
 export function queueKey(userId: string) {
   return `flowplan-offline-queue:${userId}`;
