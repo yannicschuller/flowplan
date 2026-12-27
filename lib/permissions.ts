@@ -154,7 +154,7 @@ export async function pageRole(user: Identity, page: Page): Promise<Role | null>
 // page shared in a call they are in now – present in it, not gone stale
 // (lib/calls/store.ts STALE_MS). Ends when they leave, the share stops or
 // the call ends. "commenter" and "viewer" both read; only "commenter"
-// comments (lib/api.ts comment.create asks callShareOnly()).
+// comments (requireCommentRight()).
 const CALL_STALE_MS = 70_000;
 export async function callShareRole(user: Pick<Identity, "id">, pageId: string): Promise<"viewer" | "commenter" | "editor" | null> {
   const roles = await memoized(`callshare:${user.id}`, async () =>
@@ -171,6 +171,11 @@ export async function callShareRole(user: Pick<Identity, "id">, pageId: string):
 export async function callShareOnly(user: Identity, page: Page) {
   if (user.apiScope || (await storedPageRole(user, page))) return null;
   return await callShareRole(user, page.id);
+}
+// Whoever reads a page may comment on it – except someone it is only shared
+// with in a call as "Lesen" (lib/calls/page-share.ts).
+export async function requireCommentRight(user: Identity, page: Page) {
+  if ((await callShareOnly(user, page)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
 }
 async function storedPageRole(user: Identity, page: Page): Promise<Role | null> {
   // Known from the roles of all pages of the workspace (workspaceRoles()),

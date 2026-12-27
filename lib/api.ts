@@ -225,6 +225,7 @@ import {
   assertFieldsWritable,
   hasFieldAccess,
   hiddenFieldsFor,
+  readableDatabase,
   mergeHiddenFields,
   publicHiddenFieldIds,
   readOnlyFieldIds,
@@ -415,7 +416,7 @@ import {
   workspaceRoles,
   canJoinGroup,
   writableSpaceIds,
-  callShareOnly,
+  requireCommentRight,
   assertSharingRight,
 } from "./permissions";
 import {
@@ -1012,7 +1013,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       present,
       backlinks,
       // Properties hidden from this person are left out (lib/field-access.ts).
-      database: { ...data, fields: await visibleFields(user, p, data.fields) },
+      database: await readableDatabase(user, p, data),
       // Visible properties this person may not change.
       readOnlyFields: await readOnlyFieldIds(user, p, data.fields),
       relationPairs: await relationPairs(pid),
@@ -4700,6 +4701,7 @@ async function runCommand(
         const p = await requirePage(user, pid());
         // Comments behind a journal PIN not entered stay as they are.
         await requireUnlocked(user, p);
+        await requireCommentRight(user, p);
         const commentId = uuid.parse(b.commentId);
         const comment = await one<{ row_id: string | null; removed_at: string | null }>(
           "SELECT row_id,removed_at FROM comments WHERE id=? AND page_id=?",
@@ -4739,7 +4741,7 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         // Shared in a call with "Lesen" only (lib/calls/page-share.ts): no comments.
-        if ((await callShareOnly(user, p)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
+        await requireCommentRight(user, p);
         if (b.rowId) await requireRow(user, p.id, uuid.parse(b.rowId));
         // "Intern" (the default) or "Antwort an Anfragende" (#1093,
         // lib/requester-mail.ts): a reply goes out by e-mail to the
@@ -4896,6 +4898,7 @@ async function runCommand(
           throw new HttpError(409, "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
         if (b.action === "comment.edit") {
+          await requireCommentRight(user, p);
           const formatted = b.content == null ? null : await messageInput(b, p, user, stored);
           const body = formatted ? formatted.body : z.string().trim().min(1).max(5000).parse(b.body);
           await run(
@@ -5209,7 +5212,7 @@ async function runCommand(
       case "study.settings": {
         const p = await write();
         if (p.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
-        result = await saveStudySettings(p, b);
+        result = await saveStudySettings(user, p, b);
         break;
       }
       // Image occlusion cards from a notebook's tape (#814): a record in
@@ -5240,7 +5243,7 @@ async function runCommand(
         const p = await write();
         if (p.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
         await autoDatabaseSnapshot(user, p);
-        result = await saveSurvey(p, b);
+        result = await saveSurvey(p, b, await hiddenFieldsFor(user, p));
         break;
       }
       case "recordView.save":
@@ -5281,7 +5284,7 @@ async function runCommand(
         let preview: Awaited<ReturnType<typeof conversionPreview>> | undefined;
         if (b.fieldId !== undefined) {
           const f = d.fields.find((x) => x.id === b.fieldId);
-          if (!f || !TAKEOVER_TYPES.includes(f.type)) throw new HttpError(400, "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.");
+          if (!f || !TAKEOVER_TYPES.includes(f.type) || (await hiddenFieldsFor(user, p, d.fields)).has(f.id)) throw new HttpError(400, "Nummern übernimmt nur eine Text- oder Zahl-Eigenschaft, die zur Ticketnummer wird.");
           preview = await conversionPreview(pid(), f, d.fields);
         } else if (b.numbers !== undefined)
           preview = await importPreview(pid(), z.array(z.union([z.number(), z.string().max(40), z.null()])).max(100_000).parse(b.numbers));
