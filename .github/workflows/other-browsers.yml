@@ -1,0 +1,99 @@
+# The core flows in WebKit (Safari) and Firefox, every night on main and by
+# hand on a branch. All browser specs run in Chromium (browser.yml); here run
+# the ones of tests/browser/other-browsers.txt, so that something that breaks
+# only in Safari or Firefox shows within a day. Not a required check: a red
+# night is looked at the next morning (its summary names file and line).
+#
+#   gh api -X POST repos/yannicschuller/flowplan/actions/workflows/other-browsers.yml/dispatches \
+#     -f ref=my-branch -f 'inputs[only]=webkit'
+name: Safari and Firefox
+
+on:
+  schedule:
+    # On the default branch (main), after the nightly Chromium run started.
+    - cron: "11 3 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Which browser
+        type: choice
+        options: [both, webkit, firefox]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: other-browsers-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  specs:
+    name: ${{ matrix.browser }}
+    # Not in forks.
+    if: github.repository == 'yannicschuller/flowplan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(inputs.only == 'webkit' && '["webkit"]' || inputs.only == 'firefox' && '["firefox"]' || '["webkit","firefox"]') }}
+    env:
+      TEST_BROWSER: ${{ matrix.browser }}
+      TEST_SERVERS: "2"
+      TEST_BASE_URL: http://127.0.0.1:3000
+      TEST_EXPECT_TIMEOUT_MS: "15000"
+      FLOWPLAN_DATA_DIR: /tmp/flowplan-inline-e2e.ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Node.js and the packages; read-only caches, as in browser-spec.yml.
+      - uses: ./.github/actions/chromium
+        with:
+          save-cache: "false"
+      - name: Install the browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          npx playwright install "$BROWSER"
+          timeout 600 npx playwright install-deps "$BROWSER"
+      - uses: actions/cache/restore@v6
+        with:
+          path: vendor/drawio
+          key: drawio-${{ hashFiles('scripts/drawio.json', 'scripts/drawio-fetch.mjs') }}
+      - run: node scripts/drawio-fetch.mjs
+      # No Turbopack build cache, as in browser.yml (see ci.yml).
+      - uses: ./.github/actions/build-memory
+      - run: npm run build:e2e
+        env:
+          FLOWPLAN_SKIP_TYPECHECK: "1"
+          FLOWPLAN_BUILD_CACHE: "off"
+      - name: Browser specs
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/reports/specs.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/reports/html
+          PLAYWRIGHT_HTML_OPEN: never
+        run: |
+          grep -v '^#' tests/browser/other-browsers.txt | sed 's#^#tests/browser/#' > "$RUNNER_TEMP/specs.txt"
+          xargs -a "$RUNNER_TEMP/specs.txt" -d '\n' npx playwright test --retries=1 --trace=retain-on-failure --reporter=list,json,html
+      - name: Summary
+        if: ${{ !cancelled() }}
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          report="$RUNNER_TEMP/reports/specs.json"
+          [ -f "$report" ] || exit 0
+          node scripts/playwright-summary.mjs "$report" "Failed and flaky in $BROWSER" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: report-${{ matrix.browser }}
+          path: |
+            ${{ runner.temp }}/reports
+            test-results
+          retention-days: 7
+          if-no-files-found: ignore
