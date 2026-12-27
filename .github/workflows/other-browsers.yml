@@ -82,9 +82,9 @@ jobs:
         run: |
           grep -v '^#' tests/browser/other-browsers.txt | sed 's#^#tests/browser/#' > "$RUNNER_TEMP/specs.txt"
           xargs -a "$RUNNER_TEMP/specs.txt" -d '\n' npx playwright test --retries=1 --trace=retain-on-failure --reporter=list,json,html
-      - name: The slides again (temporary)
+      - name: The code blocks again (temporary)
         if: ${{ !cancelled() }}
-        run: npx playwright test tests/browser/office-slides.spec.ts --project=desktop --repeat-each=6 -g "made in a folder" --reporter=list
+        run: npx playwright test tests/browser/code-blocks.spec.ts --repeat-each=5 --reporter=list
       - name: Summary
         if: ${{ !cancelled() }}
         env:
