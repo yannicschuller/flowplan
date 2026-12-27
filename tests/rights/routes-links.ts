@@ -2,7 +2,8 @@
 // token of its own kind) is the key. A wrong one opens nothing and says
 // nothing, to nobody. And a right one opens what it was made for, no more.
 import { hidden, open } from "./world";
-import type { LinkCase, Routes } from "./routes-common";
+import { EVERYONE } from "./matrix";
+import { gate, type LinkCase, type Routes } from "./routes-common";
 
 const CLIENT = "3f2b1c9e-5d47-4a7e-9c11-2f6a8b0d4e21";
 const WRONG = "wrong".padEnd(32, "0");
@@ -15,6 +16,8 @@ const form = (fields: Record<string, string>) => () => {
 };
 // The link of `site`, which holds nothing but that page, asked for others.
 const other = (more: Partial<LinkCase> = {}): LinkCase => ({ name: "another page of the space through a link", link: 404, ...more });
+
+const NO_FORM = "there is no such form";
 
 export const linkRoutes: Routes = {
   [`GET share/${WRONG}`]: wrong(),
@@ -58,6 +61,11 @@ export const linkRoutes: Routes = {
   [`GET share/${WRONG}/folders/[folder]/zip`]: wrong(),
   "GET share/[link]/folders/[folder]/zip": other(),
   [`POST forms/${WRONG}`]: wrong({ body: {} }),
+  // Drafts and suggestions are for people who are signed in.
+  [`GET forms/${WRONG}`]: gate(EVERYONE, 404, NO_FORM),
+  [`PUT forms/${WRONG}`]: gate(EVERYONE, 404, NO_FORM, { body: { values: {} } }),
+  [`DELETE forms/${WRONG}`]: gate(EVERYONE, 404, NO_FORM),
+  [`GET forms/${WRONG}/suggestions`]: gate(EVERYONE, 404, NO_FORM, { query: "field=who&q=ow" }),
   [`GET forms/${WRONG}/fonts/[file]`]: wrong(),
   [`GET forms/${WRONG}/challenge`]: wrong(),
   [`GET book/${WRONG}`]: wrong(),

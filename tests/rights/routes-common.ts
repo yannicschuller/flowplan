@@ -47,6 +47,8 @@ export type RouteCase = Request_ & Omit<Case, "body"> & {
   // The address answers whoever may not read it without a refusal, but with
   // nothing: `is` recognises that answer. Never one of somebody who may.
   empty?: { is: RegExp; why: string };
+  // Private things whose id (never the name) the answer holds, and why.
+  knows?: { ids: readonly string[]; why: string };
 };
 export type ListCase = Request_ & {
   // Who gets an answer; the others are refused.
@@ -73,9 +75,9 @@ export type LinkCase = Request_ & {
 };
 // An address whose valid use reaches out (another server, the disk of the
 // instance) or needs what a test does not have. The request is incomplete:
-// `gate` get past the check of their rights and hear `answers`, the others
-// are refused as everywhere.
-export type GateCase = Request_ & { gate: readonly Who[]; answers: number; why: string; before?: Case["before"] };
+// `gate` get past the check of their rights and hear `answers` (null: they
+// are not asked at all), the others are refused as everywhere.
+export type GateCase = Request_ & { gate: readonly Who[]; answers: number | null; why: string; before?: Case["before"] };
 type AnyCase = RouteCase | ListCase | LinkCase | GateCase;
 export type Routes = Record<string, AnyCase | AnyCase[]>;
 
@@ -109,7 +111,7 @@ const fillAll = (value: unknown, c: Content): unknown =>
         : value;
 
 type Sent = { path: string; query: string; body?: unknown; headers?: Record<string, string>; signedOut?: boolean };
-async function requestOf(key: string, item: Request_, c: Content, me: Identity): Promise<Sent> {
+export async function requestOf(key: string, item: Request_, c: Content, me: Identity): Promise<Sent> {
   const query = typeof item.query === "function" ? await item.query(c, me) : fill(item.query ?? "", c);
   const headers = typeof item.headers === "function" ? await item.headers(c, me) : item.headers;
   const body = typeof item.body === "function" ? await item.body(c, me) : fillAll(item.body, c);
@@ -170,16 +172,17 @@ export async function send(user: Identity | null, method: string, sent: Sent) {
   return { status: value.status, text };
 }
 
-// The word of everything private, and the number only the owner reads.
+// The word of everything private, and the number only the owner reads, also
+// as the sum of two or three records.
 export const AMOUNT = 4711.25;
-const PRIVATE = /SECRET|4\.?711[.,]25/;
+const PRIVATE = /SECRET|4[.,]?711[.,]25|9[.,]?422[.,]5|14[.,]?133[.,]75/;
 const leak = (text: string) => PRIVATE.exec(text)?.[0];
 const around = (text: string, word: string) => `… ${text.slice(Math.max(0, text.indexOf(word) - 200), text.indexOf(word) + 200)} …`;
 
 // Runs a RouteCase through the command matrix (tests/rights/matrix.ts).
 async function checkRoute(key: string, item: RouteCase) {
   const method = key.slice(0, key.indexOf(" "));
-  const { shows, empty, query: _q, headers: _h, body: _b, signedOut: _s, ...rest } = item;
+  const { shows, empty, knows, query: _q, headers: _h, body: _b, signedOut: _s, ...rest } = item;
   // With the place in the answer; the matrix itself shows the beginning.
   const read: string[] = [];
   let shown = false;
@@ -195,6 +198,9 @@ async function checkRoute(key: string, item: RouteCase) {
       const named = JSON.stringify(input.sent);
       for (const name of ["locked", "lockedCard"])
         if (user.id !== owner.id && status < 400 && plain.includes(open[name]) && !named.includes(open[name])) read.push(`${user.name} reads the id of the ${name} record: ${around(plain, open[name])}`);
+      if (user.id !== owner.id && status < 400)
+        for (const [name, value] of uuids(hidden))
+          if (text.includes(value) && !named.includes(value) && !knows?.ids.includes(name)) read.push(`${user.name} reads the id of the private ${name}: ${around(text, value)}`);
       if (user.id !== editor.id && text.includes(EDITORS_OWN)) read.push(`${user.name} reads the editor's private space: ${around(text, EDITORS_OWN)}`);
       if (status >= 400) throw new HttpError(status, text);
       if (empty?.is.test(text.slice(text.indexOf("\n\n") + 2))) throw new HttpError(404, text);
@@ -262,6 +268,7 @@ async function checkLink(key: string, item: LinkCase) {
 }
 async function checkGate(key: string, item: GateCase) {
   for (const who of ROLES) {
+    if (item.answers === null && item.gate.includes(who)) continue;
     const me = people[who];
     const { status, text } = await undone(async () => {
       await item.before?.(open, me);
@@ -288,7 +295,7 @@ export const WITH_GUEST: readonly Who[] = ["owner", "editor", "viewer", "guest"]
 export const mine = (more: Partial<ListCase> = {}): ListCase => ({ list: EVERYONE, ownerSeesNothingPrivate: "the person's own settings and devices", ...more });
 // Settings → Instance.
 export const forAdmins = (more: Partial<ListCase> = {}): ListCase => ({ list: ["admin"], ownerSeesNothingPrivate: "refused, only administrators", ...more });
-export const gate = (who: readonly Who[], answers: number, why: string, more: Partial<GateCase> = {}): GateCase => ({ gate: who, answers, why, ...more });
+export const gate = (who: readonly Who[], answers: number | null, why: string, more: Partial<GateCase> = {}): GateCase => ({ gate: who, answers, why, ...more });
 // A form with a file, as the browser sends it.
 export const upload = (fields: Record<string, string>, name: string, data: string | Uint8Array<ArrayBuffer>, type = "text/plain") => (c: Content) => {
   const form = new FormData();

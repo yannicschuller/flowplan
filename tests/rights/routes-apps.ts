@@ -46,11 +46,7 @@ export const appRoutes: Routes = {
 
   "GET pages/[notebook]/ink": [read(), read("surface=[sheet]", { name: "of a sheet" })],
   "GET pages/[notebook]/recordings": read(),
-  "GET whiteboards/[board]/comments": [
-    read("mentions=[doc]", { shows: "Shown document" }),
-  ],
-  "GET whiteboards/[board]/facilitation": read(),
-  "GET contacts": gate(READERS, 400, "the database holds no contacts; tests/rights/data-databases.ts tries one", { query: "page=[plan]&view=duplicates" }),
+  "GET contacts": gate(READERS, 400, "the database holds no contacts", { query: "page=[plan]&view=duplicates" }),
   "GET rooms/day": { as: READERS, query: `workspace=[workspace]&${DAY}`, noHidden: "rooms belong to the workspace", noMixed: "one id" },
   "GET rooms/booking": [read("page=[plan]&row=[first]"), own("page=[plan]&row=[locked]")],
   "GET rooms/admin": forAdmins(),

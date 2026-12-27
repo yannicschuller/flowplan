@@ -48,7 +48,7 @@ export const pageRoutes: Routes = {
     read(),
     // The numbers of a tile are the reader's own. Its title and the id of
     // its source are the dashboard's, whoever may read the source.
-    read({ name: "with tiles over what only the owner reads", before: tiles, shows: "Numbers" }),
+    read({ name: "with tiles over what only the owner reads", before: tiles, shows: "Numbers", knows: { ids: ["plan", "journal"], why: "the sources of the tiles" } }),
   ],
   "GET pages/[journal]": read(),
   "GET pages/[day]": read(),
@@ -100,9 +100,6 @@ export const pageRoutes: Routes = {
   "GET pages/[db]/rows/[row]/to-page": write(),
   "GET pages/[plan]/rows/[locked]/to-page": EMPTY,
   "GET pages/[db]/rows/[row]/snapshots/[rowSnapshot]/changes": read(),
-  "POST pages/[plan]/matching": [
-    read({ body: { conditions: [] } }),
-  ],
 
   "GET files/[file]": read({ shows: "file content" }),
   "GET files/[file]/name": read({ shows: "attachment.txt" }),
@@ -123,7 +120,7 @@ export const pageRoutes: Routes = {
   "GET whiteboards/[board]/cards": read({ query: "rows=[plan]:[first],[plan]:[locked]" }),
   "GET whiteboards/[board]/relation-graph": read({ query: "page=[plan]&row=[first]" }),
   "GET whiteboards/[board]/cursors": read(),
-  "GET whiteboards/[board]/comments": read({ query: "mentions=page:[doc]" }),
+  "GET whiteboards/[board]/comments": read({ query: "mentions=[doc]", shows: "Shown document" }),
   "GET whiteboards/[board]/facilitation": read(),
 
   "GET journals/[journal]/review": read({ query: `from=${today}&to=${today}` }),
