@@ -1,0 +1,935 @@
+{
+  " · {0} new": [
+    " · {0} neu"
+  ],
+  " · as {0}": [
+    " · als {0}"
+  ],
+  " ({0} years)": [
+    " ({0} Jahre)"
+  ],
+  " (as {0} → −∞)": [
+    " (für {0} → −∞)"
+  ],
+  " (as {0} → ∞)": [
+    " (für {0} → ∞)"
+  ],
+  " (for −2π ≤ {0} ≤ 2π)": [
+    " (für −2π ≤ {0} ≤ 2π)"
+  ],
+  " {0} files · {1}": [
+    " {0} Dateien · {1}"
+  ],
+  " 1 file · {0}": [
+    " 1 Datei · {0}"
+  ],
+  ", then {0}{1}": [
+    ", danach {0}{1}"
+  ],
+  "“{0}” → “{1}” (via {2})": [
+    "„{0}“ → „{1}“ (über {2})"
+  ],
+  "“{0}” done": [
+    "„{0}“ erledigt"
+  ],
+  "“{0}” into “{1}”": [
+    "„{0}“ in „{1}“"
+  ],
+  "“{0}” is now {1}.": [
+    "„{0}“ ist jetzt {1}."
+  ],
+  "“{0}” moved": [
+    "„{0}“ verschoben"
+  ],
+  "“{0}” needs: {1}.": [
+    "„{0}“ braucht: {1}."
+  ],
+  "“{0}”: {1} is now “{2}”": [
+    "„{0}“: {1} ist jetzt „{2}“"
+  ],
+  "{0} – cards": [
+    "{0} – Karten"
+  ],
+  "{0} – table": [
+    "{0} – Tabelle"
+  ],
+  "{0} – Today": [
+    "{0} – Heute"
+  ],
+  "{0} · {1} days": [
+    "{0} · {1} Tage"
+  ],
+  "{0} · {1} words": [
+    "{0} · {1} Wörter"
+  ],
+  "{0} · by {1}": [
+    "{0} · von {1}"
+  ],
+  "{0} · Error: {1}": [
+    "{0} · Fehler: {1}"
+  ],
+  "{0} · in {1}": [
+    "{0} · in {1}"
+  ],
+  "{0} · today": [
+    "{0} · heute"
+  ],
+  "{0} ({1} pages)": [
+    "{0} ({1} Seiten)"
+  ],
+  "{0} ({1} share)": [
+    "{0} ({1}-Freigabe)"
+  ],
+  "{0} (AI)": [
+    "{0} (KI)"
+  ],
+  "{0} (copy)": [
+    "{0} (Kopie)"
+  ],
+  "{0} (old)": [
+    "{0} (alt)"
+  ],
+  "{0} (Slack)": [
+    "{0} (Slack)"
+  ],
+  "{0} (title)": [
+    "{0} (Titel)"
+  ],
+  "{0} (you)": [
+    "{0} (du)"
+  ],
+  "{0} added": [
+    "{0} hinzugefügt",
+    "{0} neu"
+  ],
+  "{0} after": [
+    "{0} danach"
+  ],
+  "{0} and {1}": [
+    "{0} und {1}"
+  ],
+  "{0} books": [
+    "{0} Bücher"
+  ],
+  "{0} by {1}": [
+    "{0} von {1}"
+  ],
+  "{0} cards": [
+    "{0} Karten"
+  ],
+  "{0} cases": [
+    "{0} Fälle"
+  ],
+  "{0} cores": [
+    "{0} Kerne"
+  ],
+  "{0} d": [
+    "{0} T"
+  ],
+  "{0} d {1} h": [
+    "{0} T {1} Std."
+  ],
+  "{0} days": [
+    "{0} Tage"
+  ],
+  "{0} done": [
+    "{0} erledigt"
+  ],
+  "{0} down": [
+    "{0} nach unten"
+  ],
+  "{0} file(s)": [
+    "{0} Datei(en)"
+  ],
+  "{0} files": [
+    "{0} Dateien"
+  ],
+  "{0} files · {1}": [
+    "{0} Dateien · {1}"
+  ],
+  "{0} h": [
+    "{0} Std",
+    "{0} Std."
+  ],
+  "{0} h {1} min": [
+    "{0} h {1} min"
+  ],
+  "{0} h ago": [
+    "vor {0} Std."
+  ],
+  "{0} hits": [
+    "{0} Treffer"
+  ],
+  "{0} hours": [
+    "{0} Stunden"
+  ],
+  "{0} icons": [
+    "{0} Symbole"
+  ],
+  "{0} in · {1} out": [
+    "{0} ein · {1} aus"
+  ],
+  "{0} in 24 h": [
+    "{0} in 24 Std."
+  ],
+  "{0} items": [
+    "{0} Elemente"
+  ],
+  "{0} jobs": [
+    "{0} Aufträge"
+  ],
+  "{0} joins": [
+    "{0} Beitritte"
+  ],
+  "{0} left": [
+    "noch {0}"
+  ],
+  "{0} left {1}": [
+    "noch {0} {1}"
+  ],
+  "{0} level": [
+    "Stufe {0}"
+  ],
+  "{0} lines": [
+    "{0} Zeilen"
+  ],
+  "{0} links": [
+    "{0} Links"
+  ],
+  "{0} live": [
+    "{0} live"
+  ],
+  "{0} local": [
+    "{0} lokal"
+  ],
+  "{0} locks": [
+    "{0} Sperren"
+  ],
+  "{0} mails": [
+    "{0} Mails"
+  ],
+  "{0} min": [
+    "{0} Min",
+    "{0} Min.",
+    "{0} min"
+  ],
+  "{0} mo": [
+    "{0} Mon."
+  ],
+  "{0} more": [
+    "{0} weitere"
+  ],
+  "{0} moved": [
+    "{0} verschoben"
+  ],
+  "{0} moved “{1}”.": [
+    "{0} hat „{1}“ verschoben."
+  ],
+  "{0} new": [
+    "{0} neu"
+  ],
+  "{0} notes": [
+    "{0} Hinweise",
+    "{0} Notizen",
+    "{0} Zettel"
+  ],
+  "{0} of {1}": [
+    "{0} von {1}"
+  ],
+  "{0} of {1} {2}": [
+    "{0} von {1} {2}"
+  ],
+  "{0} of {1} on": [
+    "{0} von {1} an"
+  ],
+  "{0} of {1}{2}": [
+    "{0} von {1}{2}"
+  ],
+  "{0} on day {1}": [
+    "{0} am {1}."
+  ],
+  "{0} open": [
+    "{0} offen"
+  ],
+  "{0} over": [
+    "{0} über"
+  ],
+  "{0} own": [
+    "{0} eigene"
+  ],
+  "{0} pages": [
+    "{0} Seiten"
+  ],
+  "{0} per h": [
+    "{0} je Std."
+  ],
+  "{0} posts": [
+    "{0} Beiträge"
+  ],
+  "{0} reset.": [
+    "{0} zurückgesetzt."
+  ],
+  "{0} rooms": [
+    "{0} Räume"
+  ],
+  "{0} rows": [
+    "{0} Zeilen"
+  ],
+  "{0} s": [
+    "{0} s"
+  ],
+  "{0} seats": [
+    "{0} Plätze"
+  ],
+  "{0} stars": [
+    "{0} Sterne"
+  ],
+  "{0} steps": [
+    "{0} Schritte"
+  ],
+  "{0} tags": [
+    "{0} Tags"
+  ],
+  "{0} tasks": [
+    "{0} Aufgaben"
+  ],
+  "{0} until {1}": [
+    "{0} bis {1}"
+  ],
+  "{0} up": [
+    "{0} nach oben"
+  ],
+  "{0} vote(s)": [
+    "{0} Stimme(n)"
+  ],
+  "{0} vote(s){1}": [
+    "{0} Stimme(n){1}"
+  ],
+  "{0} words": [
+    "{0} Wörter"
+  ],
+  "{0} years": [
+    "{0} Jahre"
+  ],
+  "{0}, {1} days": [
+    "{0}, {1} Tage"
+  ],
+  "{0}, {1} times": [
+    "{0}, {1}-mal"
+  ],
+  "{0}, 1 day": [
+    "{0}, 1 Tag"
+  ],
+  "{0}, busy: {1}": [
+    "{0}, belegt: {1}"
+  ],
+  "{0}, p. {1}": [
+    "{0}, S. {1}"
+  ],
+  "{0}: {1} h": [
+    "{0}: {1} Std."
+  ],
+  "{0}: {1} to {2}": [
+    "{0}: {1} bis {2}"
+  ],
+  "{0}: busy {1}": [
+    "{0}: belegt {1}"
+  ],
+  "{0}: free": [
+    "{0}: frei"
+  ],
+  "{0}: hour": [
+    "{0}: Stunde"
+  ],
+  "{0}: new, {1}": [
+    "{0}: neu, {1}"
+  ],
+  "{0}: reset": [
+    "{0}: zurücksetzen"
+  ],
+  "{0}: time": [
+    "{0}: Uhrzeit"
+  ],
+  "{0}: Time": [
+    "{0}: Uhrzeit"
+  ],
+  "{0}: value": [
+    "{0}: Wert"
+  ],
+  "{0}'s room": [
+    "Raum von {0}"
+  ],
+  "+ {0} more": [
+    "+ {0} weitere"
+  ],
+  "+{0} min": [
+    "+{0} Min."
+  ],
+  "+{0} more": [
+    "+{0} weitere"
+  ],
+  "1 file · {0}": [
+    "1 Datei · {0}"
+  ],
+  "Add {0}": [
+    "{0} hinzufügen"
+  ],
+  "Added: {0}": [
+    "Hinzugefügt: {0}"
+  ],
+  "Adds: {0}.": [
+    "Dazu: {0}."
+  ],
+  "AI · {0} · {1}": [
+    "KI · {0} · {1}"
+  ],
+  "AI for {0}": [
+    "KI für {0}"
+  ],
+  "All ({0})": [
+    "Alle ({0})"
+  ],
+  "Also #{0}": [
+    "Auch #{0}"
+  ],
+  "App {0}": [
+    "App {0}"
+  ],
+  "As {0} ({1})": [
+    "Wie {0} ({1})"
+  ],
+  "Back: {0}": [
+    "Wieder da: {0}"
+  ],
+  "below “{0}”": [
+    "unter „{0}“"
+  ],
+  "Below “{0}”": [
+    "Unter „{0}“"
+  ],
+  "Below #{0}": [
+    "Unter #{0}"
+  ],
+  "by {0}": [
+    "nach {0}",
+    "von {0}"
+  ],
+  "By {0}": [
+    "Nach {0}"
+  ],
+  "Call · {0}": [
+    "Anruf · {0}"
+  ],
+  "Calls {0}": [
+    "Anrufe {0}"
+  ],
+  "Card {0}": [
+    "Karte {0}"
+  ],
+  "Case {0}": [
+    "Fall {0}"
+  ],
+  "Cell {0}/{1}": [
+    "Zelle {0}/{1}"
+  ],
+  "Chart: {0}": [
+    "Diagramm: {0}"
+  ],
+  "Check {0}": [
+    "{0} prüfen"
+  ],
+  "Close {0}": [
+    "{0} schließen"
+  ],
+  "Copy {0}": [
+    "{0} kopieren"
+  ],
+  "Cost ({0})": [
+    "Kosten ({0})"
+  ],
+  "Cover {0}": [
+    "Cover {0}"
+  ],
+  "Draft – {0}": [
+    "Entwurf – {0}"
+  ],
+  "Drag {0}": [
+    "{0} ziehen"
+  ],
+  "due {0}": [
+    "fällig {0}"
+  ],
+  "Due on {0}": [
+    "Fällig am {0}"
+  ],
+  "Due: {0}": [
+    "Fällig: {0}"
+  ],
+  "E-mail {0}": [
+    "E-Mail an {0}"
+  ],
+  "Edit “{0}”": [
+    "„{0}“ bearbeiten"
+  ],
+  "Edit {0}": [
+    "{0} bearbeiten"
+  ],
+  "Edits: {0}.": [
+    "Bearbeiten: {0}."
+  ],
+  "Empty: {0}": [
+    "Leer: {0}"
+  ],
+  "error {0}": [
+    "Fehler {0}"
+  ],
+  "Error: {0}": [
+    "Fehler: {0}"
+  ],
+  "Error: {0} · {1}": [
+    "Fehler: {0} · {1}"
+  ],
+  "Every {0}": [
+    "Jeden {0}"
+  ],
+  "Every {0} {1}": [
+    "Alle {0} {1}"
+  ],
+  "Files {0} / {1}": [
+    "Dateien {0} / {1}"
+  ],
+  "Fill {0}": [
+    "Füllung {0}"
+  ],
+  "Font: {0}": [
+    "Schrift: {0}"
+  ],
+  "For {0}": [
+    "Für {0}"
+  ],
+  "for {0} < {1}": [
+    "für {0} < {1}"
+  ],
+  "for {0} < {1} < {2}": [
+    "für {0} < {1} < {2}"
+  ],
+  "for {0} > {1}": [
+    "für {0} > {1}"
+  ],
+  "from “{0}”": [
+    "aus „{0}“"
+  ],
+  "Gap: {0}": [
+    "Lücke: {0}"
+  ],
+  "Go to “{0}”": [
+    "Zu „{0}“"
+  ],
+  "Go to {0}": [
+    "Gehe zu {0}"
+  ],
+  "Group “{0}”": [
+    "Gruppe „{0}“"
+  ],
+  "group {0}": [
+    "Gruppe {0}"
+  ],
+  "Group {0}": [
+    "Gruppe {0}"
+  ],
+  "Group: {0}": [
+    "Gruppe: {0}"
+  ],
+  "Hello {0},": [
+    "Hallo {0},"
+  ],
+  "Hello {0}!": [
+    "Hallo {0}!"
+  ],
+  "Hi {0}": [
+    "Hallo {0}"
+  ],
+  "Hi {0},": [
+    "Hallo {0},"
+  ],
+  "Hide “{0}”?": [
+    "„{0}“ ausblenden?"
+  ],
+  "Hold {0}": [
+    "{0} halten"
+  ],
+  "HTTP {0}{1}": [
+    "HTTP {0}{1}"
+  ],
+  "Icon {0}": [
+    "Symbol {0}"
+  ],
+  "in “{0}”": [
+    "in „{0}“"
+  ],
+  "In “{0}”": [
+    "In „{0}“"
+  ],
+  "In “{0}” …": [
+    "In „{0}“ …"
+  ],
+  "in {0}": [
+    "in {0}"
+  ],
+  "In {0}": [
+    "In {0}"
+  ],
+  "in {0} h": [
+    "in {0} Std."
+  ],
+  "In use: {0} ({1})": [
+    "Verwendet: {0} ({1})"
+  ],
+  "In use: {0}.": [
+    "Im Einsatz: {0}."
+  ],
+  "label “{0}”": [
+    "Label „{0}“"
+  ],
+  "Lane {0}": [
+    "Spur {0}"
+  ],
+  "last {0} · {1}": [
+    "zuletzt {0} · {1}"
+  ],
+  "Leave “{0}”": [
+    "„{0}“ verlassen"
+  ],
+  "Leave: {0}": [
+    "Verlassen: {0}"
+  ],
+  "Level {0}": [
+    "Ebene {0}",
+    "Pegel {0}"
+  ],
+  "Level: {0}": [
+    "Stufe: {0}"
+  ],
+  "Like “{0}”": [
+    "Wie „{0}“"
+  ],
+  "Line {0}": [
+    "Zeile {0}"
+  ],
+  "Line {0}: {1}": [
+    "Zeile {0}: {1}"
+  ],
+  "Line: {0}": [
+    "Linie: {0}"
+  ],
+  "Link “{0}”": [
+    "Link „{0}“"
+  ],
+  "Link {0}": [
+    "Link {0}"
+  ],
+  "Load {0}": [
+    "{0} laden"
+  ],
+  "Local {0}": [
+    "Lokal {0}"
+  ],
+  "Look {0}": [
+    "Aussehen {0}"
+  ],
+  "Macro “{0}”": [
+    "Makro „{0}“"
+  ],
+  "Map (in “{0}”)": [
+    "Zuordnen (in „{0}“)"
+  ],
+  "Mask {0}": [
+    "Maske {0}"
+  ],
+  "Match {0}": [
+    "{0} zuordnen"
+  ],
+  "max ({0} | {1})": [
+    "H({0} | {1})"
+  ],
+  "Merge {0}": [
+    "{0} zusammenführen"
+  ],
+  "min ({0} | {1})": [
+    "T({0} | {1})"
+  ],
+  "Model: {0}": [
+    "Modell: {0}"
+  ],
+  "More ({0})": [
+    "Weitere ({0})"
+  ],
+  "More: {0}": [
+    "Weitere: {0}"
+  ],
+  "Move “{0}”": [
+    "„{0}“ verschieben"
+  ],
+  "Move {0}": [
+    "{0} verschieben"
+  ],
+  "Moved: {0}": [
+    "Verschoben: {0}"
+  ],
+  "Mute {0}": [
+    "{0} stummschalten"
+  ],
+  "needs {0}": [
+    "braucht {0}"
+  ],
+  "New: {0}": [
+    "Neu: {0}"
+  ],
+  "No. {0}": [
+    "Nr. {0}"
+  ],
+  "now {0} %": [
+    "jetzt {0} %"
+  ],
+  "Now: {0}": [
+    "Jetzt: {0}"
+  ],
+  "of {0}": [
+    "von {0}"
+  ],
+  "Off: {0}": [
+    "Aus: {0}"
+  ],
+  "On {0}": [
+    "Am {0}"
+  ],
+  "on day {0}": [
+    "am {0}."
+  ],
+  "Only “{0}”": [
+    "Nur „{0}“"
+  ],
+  "Only {0}": [
+    "Nur {0}"
+  ],
+  "Open “{0}”": [
+    "„{0}“ öffnen"
+  ],
+  "Open {0}": [
+    "{0} öffnen"
+  ],
+  "Open: {0}": [
+    "Öffnen: {0}"
+  ],
+  "Owner: {0}": [
+    "Besitzer: {0}"
+  ],
+  "p. {0}/{1}": [
+    "S. {0}/{1}"
+  ],
+  "Page ({0})": [
+    "Seite ({0})"
+  ],
+  "Page {0}": [
+    "Seite {0}"
+  ],
+  "pages {0}–{1}": [
+    "Seiten {0}–{1}"
+  ],
+  "Pin {0}": [
+    "{0} anheften"
+  ],
+  "Play {0}": [
+    "{0} abspielen"
+  ],
+  "Price {0}": [
+    "Preis {0}"
+  ],
+  "Quota {0}": [
+    "Kontingent {0}"
+  ],
+  "RAM: {0} of {1} ({2}) – {3}.": [
+    "RAM: {0} von {1} ({2}) – {3}."
+  ],
+  "read {0}": [
+    "gelesen {0}"
+  ],
+  "role {0}": [
+    "Rolle {0}"
+  ],
+  "Room {0}": [
+    "Raum {0}"
+  ],
+  "Room: {0}": [
+    "Raum: {0}"
+  ],
+  "Row {0}": [
+    "Zeile {0}"
+  ],
+  "Rule “{0}”": [
+    "Regel „{0}“"
+  ],
+  "Rule {0}": [
+    "Regel {0}"
+  ],
+  "Run ({0})": [
+    "Ausführen ({0})"
+  ],
+  "Same: {0}": [
+    "Gleich: {0}"
+  ],
+  "Save {0}": [
+    "{0} speichern"
+  ],
+  "Sent: {0}": [
+    "Gesendet: {0}"
+  ],
+  "Set by {0}.": [
+    "Festgelegt von {0}."
+  ],
+  "Set to “{0}”": [
+    "Auf „{0}“ setzen"
+  ],
+  "Share “{0}”": [
+    "„{0}“ teilen"
+  ],
+  "Sheet {0}": [
+    "Blatt {0}"
+  ],
+  "Shows: {0}": [
+    "Zeigt: {0}"
+  ],
+  "since {0}": [
+    "seit {0}"
+  ],
+  "SLA · {0}": [
+    "SLA · {0}"
+  ],
+  "Slide {0}": [
+    "Folie {0}"
+  ],
+  "Space “{0}”": [
+    "Bereich „{0}“"
+  ],
+  "Space {0}": [
+    "Bereich {0}"
+  ],
+  "Space: {0}": [
+    "Bereich: {0}"
+  ],
+  "Speed {0}×": [
+    "Geschwindigkeit {0}×"
+  ],
+  "Stamp {0}": [
+    "Stempel {0}"
+  ],
+  "Study {0}": [
+    "{0} lernen"
+  ],
+  "Study: {0}": [
+    "Lernen: {0}"
+  ],
+  "Sum of {0}": [
+    "Summe von {0}"
+  ],
+  "Tab {0}": [
+    "Tab {0}"
+  ],
+  "Tag is {0}": [
+    "Tag ist {0}"
+  ],
+  "Tags · {0}": [
+    "Tags · {0}"
+  ],
+  "Take: {0}": [
+    "Übernehmen: {0}"
+  ],
+  "Task “{0}”": [
+    "Aufgabe „{0}“"
+  ],
+  "task “{0}” {1}": [
+    "Aufgabe „{0}“ {1}"
+  ],
+  "Text “{0}”": [
+    "Text „{0}“"
+  ],
+  "then {0}": [
+    "danach {0}"
+  ],
+  "Time · {0}": [
+    "Zeiten · {0}"
+  ],
+  "Time {0}": [
+    "Zeit {0}"
+  ],
+  "to “{0}”": [
+    "an „{0}“"
+  ],
+  "to {0}": [
+    "an {0}"
+  ],
+  "To {0}": [
+    "Zu {0}"
+  ],
+  "Today ({0})": [
+    "Heute ({0})"
+  ],
+  "Today: “{0}”": [
+    "Heute: „{0}“"
+  ],
+  "Token “{0}”": [
+    "Token „{0}“"
+  ],
+  "took {0}": [
+    "Dauer {0}"
+  ],
+  "Total, {0}": [
+    "Summe, {0}"
+  ],
+  "under “{0}”": [
+    "unter „{0}“"
+  ],
+  "Undo: {0}": [
+    "Rückgängig: {0}"
+  ],
+  "Unit: {0}": [
+    "Einheit: {0}"
+  ],
+  "Unpin {0}": [
+    "{0} lösen",
+    "{0} nicht mehr anheften"
+  ],
+  "until {0}": [
+    "bis {0}"
+  ],
+  "Until {0}": [
+    "Bis {0}"
+  ],
+  "up {0}": [
+    "lief {0}"
+  ],
+  "Usage {0}": [
+    "Belegung {0}"
+  ],
+  "Value {0}": [
+    "Wert {0}"
+  ],
+  "View {0}": [
+    "{0} ansehen"
+  ],
+  "View {0}: {1}": [
+    "Ansicht {0}: {1}"
+  ],
+  "View: {0}": [
+    "Ansicht: {0}"
+  ],
+  "With: {0}": [
+    "Bei: {0}"
+  ],
+  "wrong: {0}": [
+    "falsch: {0}"
+  ],
+  "Zero {0} = {1}": [
+    "Nullstelle {0} = {1}"
+  ]
+}

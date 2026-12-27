@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Kurze Texte mit einem Namen aus mehreren Wörtern, etwa „Summe von Salaire du mois“ in Diagrammen oder „… öffnen“ in Menüs, erscheinen jetzt in jeder Sprache übersetzt statt auf Englisch.",
+  "en": "Short texts with a name of several words, such as “Sum of Salaire du mois” in charts or “Open …” in menus, are now translated in every language instead of showing in English.",
+  "fr": "Les textes courts contenant un nom de plusieurs mots, comme « Somme de Salaire du mois » dans les graphiques ou « Ouvrir … » dans les menus, sont désormais traduits dans toutes les langues au lieu de s’afficher en anglais.",
+  "zh": "包含多个单词名称的短文本（例如图表中的“Salaire du mois 的总和”或菜单中的“打开 …”）现在会以所选语言显示，而不再显示英文。",
+  "issues": [1804]
+}
