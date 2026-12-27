@@ -361,14 +361,18 @@ async function linkedPages(user: Identity, workspaceId: string, channels: ChatCh
   const shown = new Map<string, LinkedPage>();
   const ids = [...new Set(channels.flatMap((c) => c.linked_page_id ?? []))];
   if (!ids.length) return shown;
-  const readable: Page[] = [];
-  for (const page of await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify(ids)))
-    if (!page.deleted_at && page.workspace_id === workspaceId && (await pageRole(user, page))) readable.push(page);
-  if (!readable.length) return shown;
+  const readable = async () => {
+    const pages: Page[] = [];
+    for (const page of await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify(ids)))
+      if (!page.deleted_at && page.workspace_id === workspaceId && (await pageRole(user, page))) pages.push(page);
+    return pages;
+  };
+  const before = new Set((await readable()).map((page) => page.id));
+  if (!before.size) return shown;
   // Behind a journal PIN or a protection password: not shown either.
   const locked = await lockedPageIds(user, workspaceId);
-  for (const page of readable) {
-    if (locked.has(page.id) || !(await pageRole(user, page))) continue;
+  for (const page of await readable()) {
+    if (!before.has(page.id) || locked.has(page.id)) continue;
     // An encrypted title stays in the browser (the client knows it).
     const encrypted = !!(await encryptedSpace(page.space_id));
     shown.set(page.id, { id: page.id, title: encrypted ? null : page.title, icon: encrypted ? "" : page.icon || "", kind: page.kind });

@@ -368,7 +368,7 @@ test("somebody whose access ends while the list is read gets nothing of the conv
   assert.ok(deleted.includes(plain));
 });
 
-async function linkedDuring(when: "roles" | "locks", change: (page: string, space: string) => Promise<void>, before: { private: boolean; locked: boolean }) {
+async function linkedDuring(when: "roles" | "locks", change: (page: string, space: string) => Promise<void>, before: { private: boolean; locked: boolean }, prepare?: (page: string) => Promise<void>) {
   const pages = await Promise.all(["Erste", "Zweite"].map((title) => make({ action: "page.create", workspaceId: wid, spaceId: team, title })));
   const [first, second] = pages.sort();
   const page = when === "roles" ? first : second,
@@ -376,6 +376,7 @@ async function linkedDuring(when: "roles" | "locks", change: (page: string, spac
   const own = await space("Eigener Bereich", { private: before.private });
   await run("UPDATE pages SET space_id=? WHERE id=?", own, page);
   if (before.locked) await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x')", page);
+  await prepare?.(page);
   const channels = [await channel("eine-seite", team, { linked_page_id: page }), await channel("andere-seite", team, { linked_page_id: other })];
   let seen = false,
     changed = false;
@@ -410,6 +411,16 @@ test("a linked page that loses its PIN and its readers while the list is read do
     await run("UPDATE spaces SET visibility='private' WHERE id=?", own);
     await run("DELETE FROM journal_settings WHERE page_id=?", page);
   }, { private: false, locked: true });
+});
+
+test("a linked page that moves from a locked journal to a private space while the list is read does not show its title", async () => {
+  const journal = await make({ action: "page.create", workspaceId: wid, spaceId: team, title: "Journal" });
+  await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x')", journal);
+  await linkedDuring("roles", async (page, own) => {
+    await run("UPDATE pages SET parent_id=NULL,space_id=? WHERE id=?", own, page);
+  }, { private: true, locked: false }, async (page) => {
+    await run("UPDATE pages SET parent_id=?,space_id=? WHERE id=?", journal, team, page);
+  });
 });
 
 const handle: typeof globalThis & { flowplanAsyncDb?: Db } = globalThis;
