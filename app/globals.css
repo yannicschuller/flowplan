@@ -472,6 +472,13 @@ kbd,
     display: none !important;
   }
 }
+/* Nor in a button on a phone, with a hardware keyboard either: the row needs
+   the room (a mail's "Senden" pushed the icons beside it off the screen). */
+@media (max-width: 600px) {
+  :is(.button, .ui-button) > kbd {
+    display: none;
+  }
+}
 .muted {
   color: var(--muted);
 }
@@ -4174,7 +4181,8 @@ tr:hover .row-open,
   display: inline-flex;
   width: 15px;
   height: 15px;
-  border: 1px solid var(--border);
+  /* Not ticked it is as clear as a checkbox one ticks (the browser's own). */
+  border: 1px solid var(--muted);
   border-radius: var(--radius-xs);
 }
 .check-display.checked {
@@ -40243,6 +40251,12 @@ tr:hover .row-open-mark,
     transform: translate(-50%, -100%);
   }
 }
+/* A row right above the keyboard ends before the button: it lay on what
+   stands at the row's end (send, the icons). What scrolls in it: chat.css,
+   mail.css. */
+html.keyboard-docked:has(.hide-keyboard-fab) :is(.chat-composer:focus-within .chat-composer-bar, .mail-compose-foot, .ai-ask-composer:focus-within .ai-ask-tools, .call-chat-form:focus-within) {
+  padding-right: calc(var(--control-touch) + var(--space-3));
+}
 /* A dialog leaves a strip at its end for the button above (design review): otherwise it covered the dialog's main button at the bottom
    right ("Erfassen", "Speichern", …). */
 html.hide-keyboard-fab-shown .modal {
@@ -49750,7 +49764,6 @@ sup.meeting-cite:hover,
   text-decoration: none;
   flex-shrink: 2;
   min-width: 0;
-  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
