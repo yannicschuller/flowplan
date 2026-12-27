@@ -3426,8 +3426,10 @@ async function runCommand(
           break;
         }
         const sid = id();
-        // Workflow pages: the draft's Yjs state (lib/workflows/store.ts).
-        const draft = p.kind === "workflow" ? await one<{ state: Uint8Array }>("SELECT state FROM workflow_drafts WHERE page_id=?", p.id) : undefined;
+        // Whiteboards and workflows (the draft, lib/workflows/store.ts) keep
+        // their Yjs state in a table of their own.
+        const own = p.kind === "workflow" ? "workflow_drafts" : p.kind === "whiteboard" ? "whiteboards" : null;
+        const draft = own ? await one<{ state: Uint8Array }>(`SELECT state FROM ${own} WHERE page_id=?`, p.id) : undefined;
         await run(
           "INSERT INTO snapshots(id,page_id,state,html,title,created_by,kind) VALUES(?,?,?,?,?,?,'manual')",
           sid,
@@ -3466,7 +3468,7 @@ async function runCommand(
           result = await restoreVersion(user, { pageId: p.id, versionId: uuid.parse(b.snapshotId) });
         } else if (p.kind === "whiteboard") {
           if (!s.state) throw new HttpError(400, "Version ohne Inhalt.");
-          await restoreWhiteboardSnapshot(p, s.state);
+          await restoreWhiteboardSnapshot(p, s.state, user.id);
         } else if (p.kind === "dashboard" || p.kind === "notebook" || p.kind === "folder") {
           // Versions of a dashboard, notebook or folder only hold its
           // appearance (restored above); notebook sheets keep their own ink

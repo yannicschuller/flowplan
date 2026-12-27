@@ -13,7 +13,7 @@ async function whiteboard(server: Server): Promise<Editor> {
     const { whiteboard: stored, snapshots } = await (await server.request.get(`/api/pages/${id}`)).json();
     const doc = new Y.Doc();
     Y.applyUpdate(doc, Buffer.from(stored.state, "base64"));
-    return { doc, generation: stored.generation as string, snapshots: snapshots as { id: string }[] };
+    return { doc, generation: stored.generation as string, snapshots: snapshots as { id: string; kind?: string; title: string }[] };
   };
   const texts = async () => [...(await read()).doc.getMap<Y.Map<unknown>>("items").values()].map((item) => String(item.get("text") ?? ""));
   const { doc, generation } = await read();
@@ -68,12 +68,15 @@ async function whiteboard(server: Server): Promise<Editor> {
     replaced: async (page, text, back) => {
       await server.command({ action: "snapshot.restore", pageId: id, snapshotId: (await read()).snapshots.at(-1)!.id });
       await back();
-      // Kept on this device, and the top bar says so and why.
-      const waiting = page.locator(".topbar .unsent-note-button");
-      await expect(waiting).toBeVisible({ timeout: 60_000 });
-      await waiting.click();
-      await expect(page.getByRole("dialog", { name: "Nicht gesendet" })).toContainText("durch eine andere Version ersetzt", { timeout: 60_000 });
+      // Kept as a version, and told; the board stays as it was restored.
+      await expect(page.getByText("Nicht gesendete Änderungen als Version gesichert")).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator(".topbar .unsent-note-button")).toHaveCount(0, { timeout: 20_000 });
       expect((await texts()).join()).not.toContain(text);
+      const kept = (await read()).snapshots.find((s) => s.kind === "unsent")!;
+      expect(kept.title).toContain("Nicht gesendete Änderungen von");
+      // Restored, it is back.
+      await server.command({ action: "snapshot.restore", pageId: id, snapshotId: kept.id });
+      await editor.arrived(text, 20_000);
     },
   };
   return editor;
