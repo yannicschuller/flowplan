@@ -7,6 +7,7 @@ import { letter, minutes, quote } from "./document";
 import { budget, invoice, timesheet } from "./sheet";
 import { pitch, status } from "./slides";
 
+// `today`: its day in UTC is the one that counts.
 // `word(german, english)`.
 export type Words = (de: string, en: string) => string;
 export function startedOfficeFile(start: OfficeStart, german: boolean, today = new Date()): Buffer {

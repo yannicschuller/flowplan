@@ -585,6 +585,9 @@
 .office-doc-change del {
   color: var(--muted);
 }
+.office-doc-change del + ins::before {
+  content: "→ ";
+}
 
 /* ---------- Words and zoom ---------- */
 .office-doc-foot {

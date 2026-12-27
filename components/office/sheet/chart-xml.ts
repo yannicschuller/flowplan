@@ -139,6 +139,8 @@ function axisOf(tag: Tag, other: Tag | undefined): Axis {
   });
 }
 
+// LibreOffice writes them into every line chart, without a line.
+const unlessBare = (lines: Tag | undefined, theme: Theme) => !!lines && fillOf(child(child(lines, "spPr"), "ln"), theme) !== "none";
 const foreign = (what: Foreign, title?: Source): Spec => clean<Spec>({ kind: "other", what, title, series: [] });
 export function readChart(xml: string, theme: Theme): Spec {
   const root = parse(xml);
@@ -152,7 +154,7 @@ export function readChart(xml: string, theme: Theme): Spec {
   if (!group) return foreign("unknown", title);
   if (groups.length > 1) return foreign(groups.some((one) => one.name === "stockChart") ? "stock" : "combo", title);
   if (child(chart, "view3D") || OTHERS[group.name] || !KINDS[group.name]) return foreign(OTHERS[group.name] ?? (KINDS[group.name] ? "3d" : "unknown"), title);
-  if (child(group, "upDownBars") || child(group, "hiLowLines")) return foreign("stock", title);
+  if (child(group, "upDownBars") || unlessBare(child(group, "hiLowLines"), theme)) return foreign("stock", title);
   if (axes.some((one) => child(child(one, "scaling"), "logBase"))) return foreign("log", title);
   let kind = KINDS[group.name];
   if (kind === "column" && child(group, "barDir")?.at.val === "bar") kind = "bar";

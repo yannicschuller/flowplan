@@ -34,6 +34,7 @@ import { gatherHandles } from "./sheet/handles";
 import { notePen } from "./sheet/pen";
 import { sheetFormats } from "./sheet/formats";
 import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
+import { catchTyping, waiting } from "./sheet/typing";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
 const DatabasePanel = lazy(() => import("./sheet/database-panel").then((m) => ({ default: m.DatabasePanel })));
@@ -172,7 +173,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     const root = () => host?.querySelector<HTMLElement>(".ic-workbook-container") ?? null;
     const writing = () => {
       const el = document.activeElement;
-      return el instanceof HTMLTextAreaElement && host?.contains(el) ? el : null;
+      return el instanceof HTMLTextAreaElement && host?.contains(el) && !waiting(el) ? el : null;
     };
     let begun: string | null = null;
     view.writing = () => !!writing();
@@ -203,6 +204,8 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       },
     };
   }, [host, view]);
+
+  useEffect(() => (host && !readOnly ? catchTyping(host) : undefined), [host, readOnly]);
 
   // The grid draws itself again after a key it knows, and this one does
   // nothing else (view.ts). Rendering it anew would throw away what is being
@@ -276,7 +279,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
 
   // ---- Copying and pasting ----
 
-  const inCell = (target: EventTarget) => target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement;
+  const inCell = (target: EventTarget) => (target instanceof HTMLTextAreaElement && !waiting(target)) || target instanceof HTMLInputElement;
   const copy = (event: ClipboardEvent, cut: boolean) => {
     if (inCell(event.target)) return;
     event.preventDefault();

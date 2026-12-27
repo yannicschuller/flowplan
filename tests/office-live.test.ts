@@ -24,7 +24,8 @@ const { officeOffer } = await import("../lib/office-server");
 const { currentLock, lockFile, unlockFile } = await import("../lib/office-locks");
 const { listFileVersions, replaceFileContent } = await import("../lib/file-versions");
 const { watchChanges, tick } = await import("../lib/workspace-live");
-const { uploadsDir } = await import("../lib/storage");
+const { readUpload, uploadsDir } = await import("../lib/storage");
+const { unzip } = await import("../components/office/sheet/package");
 const { incomingDir } = await import("../lib/multipart-stream");
 const { setUserLimits, userBytes } = await import("../lib/user-limits");
 const { workspaceBytes } = await import("../lib/instance-ops");
@@ -305,6 +306,11 @@ test("a new file starts with what was chosen, only what fits its kind", async ()
   const empty = await newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Leer" });
   const size = async (file: string) => (await one<{ size: number }>("SELECT size FROM files WHERE id=?", file))!.size;
   assert.ok((await size(made.id)) > (await size(empty.id)));
+  // The day it is where the person is, not the server's (in UTC).
+  const dated = await newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Rechnung", start: "invoice", today: "2031-05-06" });
+  const cells = new TextDecoder().decode((await unzip(new Uint8Array((await readUpload(dated.id))!))).get("xl/worksheets/sheet1.xml"));
+  assert.match(cells, new RegExp(`<v>${Date.UTC(2031, 4, 6) / 86400000 + 25569}</v>`));
+  await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Falsch", start: "invoice", today: "6.5.2031" }));
   await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "slides", name: "Falsch", start: "budget" }), refusal(400));
   await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Falsch", start: "../budget" }));
   await assert.rejects(newOfficeFile(viewer, { pageId: folder, kind: "sheet", name: "Falsch", start: "budget" }), (e: { status?: number }) => e.status! >= 400);
