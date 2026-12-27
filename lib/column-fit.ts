@@ -5,8 +5,8 @@ import type { View } from "./types";
 // right click, a long press or Shift+F10 / the context menu key on it.
 
 // What the menu offers – exactly what the other controls allow: "Edit
-// property" whoever may click the header (not in a linked or embedded
-// database, whose properties are edited in the source), sorting, hiding
+// property" whoever may change it (not in a linked or embedded database,
+// whose properties are edited in the source), sorting, hiding
 // and widths whoever may change the view; the title is never hidden.
 // Freezing a column (#1172) changes the view too.
 export function headerMenuOptions(options: { fieldChanges: boolean; viewEditable: boolean; canHide: boolean }) {

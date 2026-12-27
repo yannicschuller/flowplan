@@ -177,7 +177,7 @@ export default function DatabaseForm({
     [form?.enabled, form?.token, suggestionsAllowed, config.suggestions],
   );
   const builderModal = (
-    <Modal sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal">
+    <Modal key="builder" sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal">
       {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} onForm={() => setBuilder(false)} />}
     </Modal>
   );

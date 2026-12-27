@@ -55,6 +55,8 @@ function roundStep(span: number) {
 }
 // Without the noise of binary fractions (0.30000000000000004).
 const roundTo = (n: number) => Number(n.toPrecision(12));
+// A sum without the digits of binary fractions (764.8919999999999).
+const csvNumber = (n: number | null | undefined) => (typeof n === "number" && !Number.isInteger(n) ? Number(n.toPrecision(15)) : (n ?? null));
 function wholeStep(span: number) {
   const raw = span / 4;
   if (raw <= 1) return 1;
@@ -246,6 +248,18 @@ function flowConfigError(config: ChartConfig, fields: Field[]): string | null {
     return "Für den Betrag eine Zahl-, Formel- oder Rollup-Eigenschaft wählen.";
   return null;
 }
+// The chart without the further values whose property is not there: hidden
+// from this person or deleted (as a dashboard's tile, lib/dashboard.ts).
+export function readableChart(config: ChartConfig, fields: Pick<Field, "id">[]): ChartConfig {
+  if (!config.measures?.length) return config;
+  const measures = config.measures.filter((m) => fields.some((f) => f.id === m.field));
+  return measures.length === config.measures.length ? config : { ...config, measures: measures.length ? measures : undefined };
+}
+// The groups a chart draws, at most MAX_DRAWN. Of a time series the newest
+// periods, in the order chosen; sorted by value and of other groups the first.
+export const MAX_DRAWN = 100;
+export const drawnPoints = <P>(points: P[], config: Pick<ChartConfig, "order">, timeline: boolean) =>
+  timeline && config.order === "label_asc" ? points.slice(-MAX_DRAWN) : points.slice(0, MAX_DRAWN);
 export type ChartPoint = {
   key: string;
   label: string;
@@ -589,9 +603,9 @@ export function chartCsvRows(
 ): Record<string, unknown>[] {
   return points.map((p) => ({
     [t("Gruppe", "Group")]: p.label,
-    ...(withSeries ? Object.fromEntries(series.map((x) => [x.label, values.get(p.key)?.get(x.key)?.value ?? null])) : {}),
+    ...(withSeries ? Object.fromEntries(series.map((x) => [x.label, csvNumber(values.get(p.key)?.get(x.key)?.value)])) : {}),
     // With further values the main value is already a column.
-    ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
+    ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: csvNumber(p.value) }),
     [t("Einträge", "Records")]: p.rows.length,
   }));
 }

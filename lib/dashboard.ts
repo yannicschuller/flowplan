@@ -17,7 +17,7 @@ import { markdownToHtml } from "./markdown-import";
 import { escaped } from "./document-server";
 import { ct } from "./content-locale";
 import { flowletPatchSchema, keepStored, movedBindings } from "./flowlet-surfaces";
-import { parseTiles, tilesSchema, type Tile } from "./dashboard-schema";
+import { parseTiles, tileSchema, tilesSchema, type Tile, type TileLink } from "./dashboard-schema";
 import type { Field, Identity, Page, Role, View } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 
@@ -25,16 +25,74 @@ export async function dashboardTiles(pageId: string): Promise<Tile[]> {
   return parseTiles((await one<{ tiles: string }>("SELECT tiles FROM dashboards WHERE page_id=?", pageId))?.tiles);
 }
 
-// Runs inside the command transaction; the caller checked editor rights and locks.
-export async function saveDashboard(page: Page, input: unknown) {
+// Whether a person may know of a page a tile names: readable, in the trash
+// too, and not behind a journal PIN.
+async function mayKnow(user: Identity, id: string) {
+  try {
+    await requireUnlocked(user, await requirePage(user, id, false, true));
+    return true;
+  } catch {
+    return false;
+  }
+}
+type LinksOf = Extract<Tile, { type: "links" }>;
+// The tiles as this person may have them, for everything that leaves the
+// server: without the links to pages they may not read (their names too),
+// and of a tile over such a page only that it is there. `hidden` counts the
+// links left out, by tile. saveDashboard() puts all of it back.
+export async function shownTiles(user: Identity, tiles: Tile[]): Promise<{ tiles: Tile[]; hidden: Record<string, number> }> {
+  const hidden: Record<string, number> = {};
+  const shown = await mapAsync(tiles, async (tile) => {
+    if (tile.type === "links") {
+      const links = await filterAsync(tile.links, async (l) => await mayKnow(user, l.page));
+      if (links.length < tile.links.length) hidden[tile.id] = tile.links.length - links.length;
+      return { ...tile, links };
+    }
+    if (!("source" in tile) || (await mayKnow(user, tile.source))) return tile;
+    const { id, type, size, title, source } = tile;
+    return tileSchema.parse({ id, type, size, title, source });
+  });
+  return { tiles: shown, hidden };
+}
+
+// The links a person saved with those they cannot see put back, each behind
+// the link it stood behind (or the nearest one before that is still there).
+// Links to pages deleted for good go.
+async function withHiddenLinks(user: Identity, next: LinksOf, stored: LinksOf): Promise<LinksOf> {
+  const known = await mapAsync(stored.links, async (l) => await mayKnow(user, l.page));
+  if (known.every(Boolean)) return next;
+  const secret = new Set(stored.links.filter((_, i) => !known[i]).map((l) => l.page));
+  const links = next.links.filter((l) => !secret.has(l.page));
+  let previous: TileLink | null = null;
+  for (const [i, link] of stored.links.entries()) {
+    if (known[i]) {
+      previous = links.find((l) => l.page === link.page) ?? previous;
+      continue;
+    }
+    if (!(await one("SELECT id FROM pages WHERE id=?", link.page))) continue;
+    links.splice(previous ? links.indexOf(previous) + 1 : 0, 0, link);
+    previous = link;
+  }
+  return { ...next, links };
+}
+
+// Runs inside the command transaction; the caller checked editor rights and
+// locks. `user`: whoever saves, to keep what they were not shown.
+export async function saveDashboard(user: Identity | null, page: Page, input: unknown) {
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
   // A Flowlet's state and bindings are changed by saveFlowletTile() only: a
   // tile that is there already keeps them, whatever copy of it was sent.
   const stored = new Map((await dashboardTiles(page.id)).map((t) => [t.id, t]));
-  const tiles = tilesSchema.parse(input).map((t) => {
+  const tiles = tilesSchema.parse(await mapAsync(tilesSchema.parse(input), async (t) => {
     const before = stored.get(t.id);
-    return t.type === "flowlet" ? keepStored(t, before?.type === "flowlet" ? before : undefined) : t;
-  });
+    if (t.type === "flowlet") return keepStored(t, before?.type === "flowlet" ? before : undefined);
+    if (!user || !before) return t;
+    if (t.type === "links" && before.type === "links") return await withHiddenLinks(user, t, before);
+    // The settings of a tile over a page they may not read stay as they are.
+    if ("source" in t && "source" in before && t.type === before.type && t.source === before.source && !(await mayKnow(user, t.source)))
+      return { ...before, size: t.size, title: t.title };
+    return t;
+  }));
   await run(
     "INSERT INTO dashboards(page_id,tiles,updated_at) VALUES(?,?,?) ON CONFLICT(page_id) DO UPDATE SET tiles=excluded.tiles,updated_at=excluded.updated_at",
     page.id,
@@ -51,7 +109,7 @@ export async function saveDashboard(page: Page, input: unknown) {
     html, nowText(),
   );
   await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), page.id);
-  return { tiles };
+  return { tiles: user ? (await shownTiles(user, tiles)).tiles : tiles };
 }
 
 // dashboard.flowlet {pageId, tileId, data?, bindings?}: the state of one
@@ -120,7 +178,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
     case "number": {
       const page = await readableSource(user, dashboard, tile.source, "database");
       if (!page) return unavailable;
-      const metric = await computeMetric(user, { source: page.id, view: tile.view, aggregate: tile.aggregate, field: tile.field });
+      const metric = await computeMetric(user, { source: page.id, view: tile.view, aggregate: tile.aggregate, field: tile.field }, tile.target);
       const progress =
         tile.target && metric.value !== null ? Math.max(0, Math.min(1, metric.value / tile.target)) : null;
       return { available: true, ...metric, target: tile.target, progress };
@@ -160,7 +218,9 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
         fields,
         rows: shown,
         related: { ...related, [page.id]: shown },
-        view: { ...source, id: tile.id, name: tile.title || source.name, type: "chart", chart } satisfies View,
+        // The filters did their work above: they may name values of
+        // properties this person cannot see.
+        view: { id: tile.id, name: tile.title || source.name, type: "chart", filters: [], sorts: [], chart } satisfies View,
       };
     }
     case "journal": {
@@ -251,7 +311,8 @@ export async function dashboardSources(user: Identity, dashboard: Page): Promise
 
 // Tiles with their data for this person; editors also get the sources.
 export async function dashboardData(user: Identity, page: Page, role: Role | null) {
-  const tiles = await dashboardTiles(page.id);
+  const { tiles, hidden } = await shownTiles(user, await dashboardTiles(page.id));
+  const edits = !!role && role !== "viewer";
   const cache = {};
   const data: Record<string, unknown> = {};
   for (const tile of tiles) {
@@ -261,11 +322,13 @@ export async function dashboardData(user: Identity, page: Page, role: Role | nul
       // A failing source never takes the dashboard down nor tells why.
       data[tile.id] = unavailable;
     }
+    // Who edits learns that something is there, not what.
+    if (edits && hidden[tile.id]) data[tile.id] = { ...(data[tile.id] as object), hidden: hidden[tile.id] };
   }
   return {
     tiles,
     data,
-    ...(role && role !== "viewer" ? { sources: await dashboardSources(user, page) } : {}),
+    ...(edits ? { sources: await dashboardSources(user, page) } : {}),
   };
 }
 

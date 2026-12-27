@@ -22,6 +22,7 @@ import { escapeInline, isFormattedText } from "./inline-markdown";
 import { validDateValue } from "./date-values";
 import { csvListValues } from "./cell-text";
 import { fileIdOf } from "./file-cells";
+import { yesNoWord } from "./checkbox-words";
 
 // One value a page brings.
 export type PageValue = {
@@ -63,8 +64,8 @@ export type Converted = { value: unknown; options?: string[] };
 const SKIP = new Set<string>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sprint", "sla", "last_contact", "next_step"]);
 export const takesPageValue = (field: Field, fields: Field[]) => field.id !== fields[0]?.id && !SKIP.has(field.type);
 
-const YES = new Set(["ja", "yes", "oui", "tak", "sim", "да", "是", "true", "wahr", "x", "✓", "✔", "1", "on"]);
-const NO = new Set(["nein", "no", "non", "nie", "não", "nao", "нет", "否", "false", "falsch", "0", "off"]);
+const YES = new Set(["x", "✓", "✔", "1", "on"]);
+const NO = new Set(["0", "off"]);
 const RECORD_LINK = /#page=([0-9a-f-]{36})&row=([0-9a-f-]{36})/i;
 const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
 const URL_TEXT = /^(?:https?:\/\/|mailto:)\S+$|^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?:[/?#]\S*)?$/iu;
@@ -101,7 +102,7 @@ export function dateFrom(text: string): string | null {
 }
 export function booleanFrom(text: string): boolean | null {
   const t = text.trim().toLocaleLowerCase();
-  return YES.has(t) ? true : NO.has(t) ? false : null;
+  return YES.has(t) ? true : NO.has(t) ? false : yesNoWord(t);
 }
 
 // Option names for `wanted`: the existing spelling, or new ones where the
