@@ -258,7 +258,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   };
 
   const steps: StepDialogStep[] = [
-    { id: "kind", label: t("Ziel", "Target"), content: <KindStep draft={draft} onChoose={chooseKind} /> },
+    { id: "kind", label: t("Ziel", "Target||backup"), content: <KindStep draft={draft} onChoose={chooseKind} /> },
     {
       id: "connection",
       label: t("Verbindung", "Connection"),
@@ -722,7 +722,7 @@ function FirstRunStep({ draft, change }: StepProps) {
 function SummaryStep({ draft, hostKey, test, space }: { draft: Draft; hostKey: string | null; test: SftpTest | null; space: SftpState["status"]["space"] }) {
   const t = useT();
   const rows: SummaryRow[] = [
-    { label: t("Ziel", "Target"), value: draft.kind === "storagebox" ? t("Hetzner Storage Box", "Hetzner Storage Box") : t("Eigener SFTP-Server", "Your own SFTP server"), state: "ok" },
+    { label: t("Ziel", "Target||backup"), value: draft.kind === "storagebox" ? t("Hetzner Storage Box", "Hetzner Storage Box") : t("Eigener SFTP-Server", "Your own SFTP server"), state: "ok" },
     { label: t("Server", "Server"), value: `${draft.username.trim()}@${draft.host.trim()}:${draft.port}`, state: "ok" },
     { label: t("Ordner", "Folder"), value: draft.directory.trim() || DEFAULT_BACKUP_FOLDER, state: "ok" },
     { label: t("Anmeldung", "Sign-in"), value: draft.auth === "key" ? t("Privater Schlüssel", "Private key") : t("Passwort", "Password"), state: "ok" },

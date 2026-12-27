@@ -2,6 +2,7 @@
 // the server: "only show if …" conditions on questions, text blocks and
 // page breaks, placeholders like {Name} in the thank-you texts, and the
 // redirect after sending. Client-safe (no server imports).
+import { readNumber } from "./table-database";
 import { z } from "zod";
 
 export const conditionOps = ["is", "isNot", "includes", "notIncludes", "contains", "answered", "notAnswered", "gt", "lt", "gte", "lte"] as const;
@@ -15,7 +16,7 @@ export type Condition = z.infer<typeof conditionSchema>;
 
 const empty = (v: unknown) =>
   v === undefined || v === null || v === "" || v === false || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length);
-const number = (v: string) => Number(v.replace(",", "."));
+const number = (v: string) => readNumber(v) ?? Number.NaN;
 
 // Is a condition met by the answers so far?
 export function conditionMet(c: Condition | undefined, values: Record<string, unknown>) {

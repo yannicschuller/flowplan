@@ -183,7 +183,7 @@ export function AiResultsPanel({
       <div className="ai-results-target">
         <div className="ai-results-target-row">
           <label className="ai-results-target-pick">
-            <span>{t("Ziel", "Target")}</span>
+            <span>{t("Ziel", "Target||destination")}</span>
             <Select value={targetValue(target)} onChange={(e) => setTarget(group, e.target.value)} disabled={phase === "running"}>
               <option value="">{t("Bitte wählen", "Please choose")}</option>
               {proposal?.source.summarized && <option value="summary">{t("In der Zusammenfassung lassen", "Keep in the summary")}</option>}

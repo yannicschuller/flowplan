@@ -44,6 +44,7 @@ import { FileNameField } from "./file-name-field";
 import { onFileRenamed } from "./file-rename";
 import { openFileVersions } from "./file-versions";
 import { OfficeEditLink } from "./office-edit-link";
+import { tellReplaced } from "./replaced-draft";
 // The records of a relation's database that can be made in its picker (#1517):
 // the database's name and what creates one there; true once it is there. The
 // id is the picker's, so trying the same title again never makes a second one.
@@ -196,6 +197,7 @@ function CellInputBody({
   // What was typed into a plain field (commit "blur") and not saved yet.
   const unsaved = useRef<{ value: unknown } | null>(null);
   useEffect(() => {
+    if (unsaved.current && draft !== shown(value)) tellReplaced(draft);
     // A number typed as "1,50" stays as typed when it is the value.
     setDraft((d) => (isNumber && d.trim() !== "" && readNumber(d) === value ? d : shown(value)));
     unsaved.current = null;

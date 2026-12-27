@@ -78,7 +78,7 @@ export function DashboardAiDialog({
     min: t("Minimum", "Minimum"),
     max: t("Maximum", "Maximum"),
   };
-  const chartNames: Record<string, string> = { bar: t("Säulen", "Columns"), horizontal: t("Balken", "Bars"), line: t("Linie", "Line"), donut: t("Donut", "Donut") };
+  const chartNames: Record<string, string> = { bar: t("Säulen", "Columns||chart"), horizontal: t("Balken", "Bars"), line: t("Linie", "Line"), donut: t("Donut", "Donut") };
   // What a tile shows, in words: source, view and values.
   function describe(tile: Tile): { source: string; detail: string } {
     if (tile.type === "journal") return { source: sources.journals.find((j) => j.id === tile.source)?.title || "", detail: "" };
@@ -93,7 +93,7 @@ export function DashboardAiDialog({
     if (tile.type === "view") return { source, detail: "" };
     const value = tile.aggregate === "count" ? aggregateNames.count : `${aggregateNames[tile.aggregate]}: ${field(tile.type === "chart" ? tile.yField : tile.field)}`;
     if (tile.type === "number") return { source, detail: tile.target !== null ? `${value} · ${t("Ziel", "Target")} ${tile.target}` : value };
-    const group = tile.xField ? t(`nach ${field(tile.xField)}`, `by ${field(tile.xField)}`) : t("automatisch gruppiert", "grouped automatically");
+    const group = tile.xField ? t(`nach ${field(tile.xField)}`, `by ${field(tile.xField)}||group`) : t("automatisch gruppiert", "grouped automatically");
     return { source, detail: `${chartNames[tile.kind]} · ${group} · ${value}` };
   }
   const reasons: Record<DroppedTile["reason"], string> = {

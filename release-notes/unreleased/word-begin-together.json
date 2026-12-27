@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Word-Dateien: Beginnen zwei Personen im selben Moment in derselben Datei zu schreiben, bleibt der Text von beiden vollständig erhalten. Auch was direkt vor dem Schließen des Tabs getippt wurde, kommt an.",
+  "en": "Word files: when two people begin to write in the same file at the same moment, the text of both is kept in full. What was typed right before closing the tab arrives, too.",
+  "issues": []
+}

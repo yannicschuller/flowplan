@@ -40,6 +40,8 @@ export function useTitleSave({
   // The last title sent (or the page's, when it changed elsewhere).
   const sent = useRef(title);
   const inflight = useRef(0);
+  // The title on its way, until it is answered.
+  const travelling = useRef<{ pageId: string; title: string } | null>(null);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const latest = useRef({ pageId, onTitle, onState, delay });
   latest.current = { pageId, onTitle, onState, delay };
@@ -64,6 +66,7 @@ export function useTitleSave({
     if (next === null) return;
     pending.current = null;
     if (next.pageId === latest.current.pageId) sent.current = next.title;
+    travelling.current = next;
     inflight.current++;
     // One after the other: an older title never lands after a newer one.
     chain.current = chain.current.then(async () => {
@@ -74,6 +77,7 @@ export function useTitleSave({
         ok = false;
       }
       inflight.current--;
+      if (travelling.current === next) travelling.current = null;
       if (!ok) latest.current.onState?.("failed");
       else if (!inflight.current && pending.current === null) latest.current.onState?.("saved");
     });
@@ -118,11 +122,12 @@ export function useTitleSave({
     // the browsers without "beforeunload" (Safari on iOS) and the
     // back-forward cache; whichever comes first sends it, once.
     const gone = () => {
-      const next = pending.current;
+      // Also one on its way: the browser drops that request with the page.
+      const next = pending.current ?? travelling.current;
       if (next === null) return;
       clearTimer();
       if (!navigator.onLine) return flush();
-      pending.current = null;
+      pending.current = travelling.current = null;
       sent.current = next.title;
       const body = JSON.stringify({ action: "page.update", pageId: next.pageId, patch: { title: next.title } });
       void fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true })

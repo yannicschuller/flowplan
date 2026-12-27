@@ -4,6 +4,9 @@
 // the due records of a workspace for the daily digest.
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
+import { cellLabel } from "./cell-label";
+import { fileIdOf, fileUrls } from "./file-cells";
+import { isFormattedText, toPlain } from "./inline-markdown";
 import { databaseSettings } from "./database-settings";
 import { doneRule, dueDates, isDone, recordDueField } from "./database-settings-schema";
 import type { Notice, NoticeEvent, NoticeItem } from "./notification-templates";
@@ -51,7 +54,8 @@ async function relatedTitles(field: Field, ids: string[], reader: Identity | nul
 }
 
 // A cell as people read it: names instead of user IDs, ✓ for checkboxes.
-async function display(field: Field, value: unknown, reader?: Identity | null): Promise<string> {
+// Dates stay ISO: the channel has no reader whose language would fit.
+async function display(field: Field, value: unknown, reader: Identity | null | undefined, page: { id: string; fields: Field[] }): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
   if (field.type === "checkbox") return value === true ? "✓" : "✗";
   if (field.type === "person" || field.type === "created_by" || field.type === "updated_by") {
@@ -62,6 +66,13 @@ async function display(field: Field, value: unknown, reader?: Identity | null): 
     const ids = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string").slice(0, 10);
     return (await relatedTitles(field, ids, reader)).filter(Boolean).join(", ");
   }
+  if (field.type === "checklist") return cellLabel(field, value);
+  if (field.type === "files") {
+    const files = fileUrls(value).slice(0, 20);
+    return (await mapAsync(files, async (url) => { const fid = fileIdOf(url); return fid ? ((await one<{ name: string }>("SELECT name FROM files WHERE id=? AND page_id=?", fid, page.id))?.name ?? "") : url; })).filter(Boolean).join(", ");
+  }
+  if (field.type === "sprint") return (await databaseSettings(page.id)).sprints?.find((s) => s.id === value)?.name ?? "";
+  if (isFormattedText(field, page.fields)) return toPlain(cellText(value));
   if (typeof value === "object" && !Array.isArray(value)) return "";
   return cellText(value);
 }
@@ -98,9 +109,9 @@ export async function buildNotice(event: NoticeEvent, data: Record<string, unkno
     event === "row.updated"
       ? fields.filter((f) => Array.isArray(data.changed) && data.changed.includes(f.id))
       : event === "row.created" || event === "form.submitted"
-        ? (await filterAsync(fields.slice(1), async (f) => await display(f, cells[f.id], reader)))
+        ? (await filterAsync(fields.slice(1), async (f) => await display(f, cells[f.id], reader, { id: pageId, fields })))
         : [];
-  notice.changes = await mapAsync(shown.slice(0, 20), async (f) => ({ name: f.name, value: await display(f, cells[f.id], reader) }));
+  notice.changes = await mapAsync(shown.slice(0, 20), async (f) => ({ name: f.name, value: await display(f, cells[f.id], reader, { id: pageId, fields }) }));
   return notice;
 }
 

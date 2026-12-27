@@ -1,0 +1,1842 @@
+{
+  "— none —": [
+    "— keine —",
+    "— keiner —"
+  ],
+  "“{0}” is now at position {1} of {2}.": [
+    "„{0}“ ist jetzt an Position {1} von {2}.",
+    "„{0}“ steht jetzt an Position {1} von {2}."
+  ],
+  "{0} (this one)": [
+    "{0} (diese)",
+    "{0} (dieser)"
+  ],
+  "{0} contacts imported": [
+    "{0} Kontakte importiert",
+    "{0} Kontakte übernommen"
+  ],
+  "{0} days without use": [
+    "{0} Tage ohne Nutzung",
+    "{0} Tagen ohne Nutzung"
+  ],
+  "{0} disabled": [
+    "{0} deaktiviert",
+    "{0} gesperrt"
+  ],
+  "{0} duplicates": [
+    "{0} Duplikate",
+    "{0} doppelt"
+  ],
+  "{0} h": [
+    "{0} Std",
+    "{0} Std."
+  ],
+  "{0} is presenting": [
+    "{0} präsentiert",
+    "{0} präsentiert gerade"
+  ],
+  "{0} min": [
+    "{0} Min",
+    "{0} Min.",
+    "{0} min"
+  ],
+  "{0} notes": [
+    "{0} Notizen",
+    "{0} Zettel"
+  ],
+  "{0} of {1} records": [
+    "{0} von {1} Datensätzen",
+    "{0} von {1} Einträgen"
+  ],
+  "{0} records imported.": [
+    "{0} Datensätze importiert.",
+    "{0} Einträge importiert."
+  ],
+  "{0} waiting": [
+    "{0} warten",
+    "{0} wartend"
+  ],
+  "1 contact imported": [
+    "1 Kontakt importiert",
+    "1 Kontakt übernommen"
+  ],
+  "1 hour before": [
+    "1 Std. vorher",
+    "1 Stunde vorher"
+  ],
+  "1 note": [
+    "1 Notiz",
+    "1 Zettel"
+  ],
+  "A page": [
+    "Eine Seite",
+    "Einer Seite"
+  ],
+  "A record": [
+    "Einem Eintrag",
+    "Einen Eintrag"
+  ],
+  "Accept": [
+    "Annehmen",
+    "Zusagen"
+  ],
+  "Access": [
+    "Zugang",
+    "Zugriff"
+  ],
+  "Access token": [
+    "Zugangstoken",
+    "Zugriffstoken"
+  ],
+  "Actions": [
+    "Aktionen",
+    "Handlungen"
+  ],
+  "Active now": [
+    "Gerade aktiv",
+    "Jetzt aktiv"
+  ],
+  "Add": [
+    "Erstellen",
+    "Hinzufügen",
+    "Nachtragen",
+    "Übernehmen"
+  ],
+  "Add a comment": [
+    "Kommentar hinzufügen",
+    "Kommentar schreiben"
+  ],
+  "Add a passkey": [
+    "Passkey erstellen",
+    "Passkey hinzufügen"
+  ],
+  "Add attendees": [
+    "Teilnehmende hinzufügen",
+    "Teilnehmer eintragen"
+  ],
+  "Add time: {0}": [
+    "Uhrzeit hinzufügen: {0}",
+    "Zeit hinzufügen: {0}"
+  ],
+  "Added": [
+    "Erstellt",
+    "Hinzugefügt"
+  ],
+  "Adding …": [
+    "Wird eingetragen …",
+    "Wird hinzugefügt …",
+    "Wird übernommen …"
+  ],
+  "Administrator": [
+    "Administration",
+    "Administrator"
+  ],
+  "Administrators only.": [
+    "Nur für Administratoren.",
+    "Nur für die Administration."
+  ],
+  "admins only": [
+    "nur Admins",
+    "nur für Admins"
+  ],
+  "after": [
+    "nach",
+    "nach dem"
+  ],
+  "Agenda||calendar": [
+    "Agenda",
+    "Termine"
+  ],
+  "Agree": [
+    "Einverstanden",
+    "Zustimmen"
+  ],
+  "Agree and join": [
+    "Einverstanden, teilnehmen",
+    "Zustimmen und beitreten"
+  ],
+  "AI is switched off.": [
+    "Die KI ist ausgeschaltet.",
+    "KI ist ausgeschaltet."
+  ],
+  "Align left": [
+    "Links ausrichten",
+    "Linksbündig"
+  ],
+  "Align right": [
+    "Rechts ausrichten",
+    "Rechtsbündig"
+  ],
+  "All": [
+    "Alle",
+    "Alles"
+  ],
+  "All messages": [
+    "Alle Nachrichten",
+    "Allen Nachrichten"
+  ],
+  "All records": [
+    "Alle Datensätze",
+    "Alle Einträge"
+  ],
+  "Answer options": [
+    "Antwortmöglichkeiten",
+    "Antwortoptionen"
+  ],
+  "Anyone": [
+    "Alle",
+    "Irgendwer",
+    "Jeder"
+  ],
+  "App settings": [
+    "App-Einstellungen",
+    "Einstellungen der App"
+  ],
+  "Appearance": [
+    "Aussehen",
+    "Darstellung",
+    "Erscheinungsbild"
+  ],
+  "Apply": [
+    "Anwenden",
+    "Zuweisen",
+    "Übernehmen"
+  ],
+  "Applying …": [
+    "Wird angewendet …",
+    "Wird übernommen …"
+  ],
+  "Approve": [
+    "Annehmen",
+    "Genehmigen"
+  ],
+  "Approved": [
+    "Abgenommen",
+    "Genehmigt"
+  ],
+  "Arrow": [
+    "Pfeil",
+    "Pfeilform"
+  ],
+  "Assignee": [
+    "Verantwortlich",
+    "Zugewiesene Person",
+    "Zuständig"
+  ],
+  "Assignees": [
+    "Zuständig",
+    "Zuständige"
+  ],
+  "At most 50 MB per file.": [
+    "Höchstens 50 MB pro Datei.",
+    "Maximal 50 MB pro Datei."
+  ],
+  "Average": [
+    "Durchschnitt",
+    "Mittel",
+    "Mittelwert"
+  ],
+  "Back beside the page": [
+    "Wieder neben der Seite zeigen",
+    "Zurück neben die Seite"
+  ],
+  "Back to “{0}”": [
+    "Zurück zu „{0}“",
+    "Zurück zur Ansicht „{0}“"
+  ],
+  "Backup": [
+    "Backup",
+    "Sicherung"
+  ],
+  "Backup failed": [
+    "Backup fehlgeschlagen",
+    "Sicherung fehlgeschlagen"
+  ],
+  "before": [
+    "vor",
+    "vor dem"
+  ],
+  "Before": [
+    "Bisher",
+    "Vorher"
+  ],
+  "Bibliography": [
+    "Literaturliste",
+    "Literaturverzeichnis"
+  ],
+  "Booking": [
+    "Buchen",
+    "Buchung"
+  ],
+  "Bring forward": [
+    "Eine Ebene nach vorne",
+    "Nach vorne"
+  ],
+  "Bring to front": [
+    "Ganz nach vorne",
+    "Nach vorne"
+  ],
+  "Calculate": [
+    "Berechnen",
+    "Rechnen"
+  ],
+  "Calendar sync": [
+    "Kalender-Abgleich",
+    "Kalender-Sync",
+    "Kalender-Synchronisierung"
+  ],
+  "Callout": [
+    "Callout",
+    "Hinweis"
+  ],
+  "Cancel meeting": [
+    "Meeting absagen",
+    "Termin absagen"
+  ],
+  "Cancelled": [
+    "Abgebrochen",
+    "Abgesagt"
+  ],
+  "Carried-over tasks": [
+    "Übernommene Aufgaben",
+    "Übertragene Aufgaben"
+  ],
+  "Centre": [
+    "Mitte",
+    "Zentriert"
+  ],
+  "Centre horizontally": [
+    "Horizontal zentrieren",
+    "Waagerecht zentrieren"
+  ],
+  "Centre vertically": [
+    "Senkrecht zentrieren",
+    "Vertikal zentrieren"
+  ],
+  "Centred": [
+    "In der Mitte",
+    "Zentriert"
+  ],
+  "Change icon": [
+    "Icon ändern",
+    "Symbol ändern"
+  ],
+  "Chart type": [
+    "Diagrammart",
+    "Diagrammtyp"
+  ],
+  "Check again": [
+    "Erneut prüfen",
+    "Noch einmal prüfen"
+  ],
+  "Check now": [
+    "Erreichbarkeit prüfen",
+    "Jetzt prüfen"
+  ],
+  "Checkbox": [
+    "Checkbox",
+    "Kontrollkästchen"
+  ],
+  "Checking …": [
+    "Prüfe …",
+    "Wird geprüft …"
+  ],
+  "Choices": [
+    "Auswahl",
+    "Auswahlwerte"
+  ],
+  "Choose …": [
+    "Auswählen …",
+    "Wählen …"
+  ],
+  "Choose files …": [
+    "Dateien auswählen …",
+    "Dateien wählen …"
+  ],
+  "Choose pages": [
+    "Seiten auswählen",
+    "Seiten wählen"
+  ],
+  "Chosen: {0}": [
+    "Ausgewählt: {0}",
+    "Gewählt: {0}"
+  ],
+  "Clear": [
+    "Klar",
+    "Leeren",
+    "Zurücksetzen"
+  ],
+  "Clear formatting": [
+    "Formatierung entfernen",
+    "Formatierung löschen"
+  ],
+  "Clear search": [
+    "Suche beenden",
+    "Suche leeren"
+  ],
+  "Clear selection": [
+    "Auswahl aufheben",
+    "Auswahl leeren"
+  ],
+  "Close": [
+    "Beenden",
+    "Schließen"
+  ],
+  "Collapse": [
+    "Einklappen",
+    "Verkleinern",
+    "Zuklappen"
+  ],
+  "Collapse {0}": [
+    "{0} einklappen",
+    "{0} schließen",
+    "{0} zuklappen"
+  ],
+  "Collapse all": [
+    "Alle einklappen",
+    "Alle zuklappen"
+  ],
+  "Colour": [
+    "Farbe",
+    "Färben"
+  ],
+  "Confirm your e-mail address": [
+    "Bestätige deine E-Mail-Adresse",
+    "E-Mail-Adresse bestätigen"
+  ],
+  "Connected": [
+    "Verbindung steht",
+    "Verbunden"
+  ],
+  "Connecting …": [
+    "Verbinde …",
+    "Verbindet sich …",
+    "Verbindet …",
+    "Verbindung wird aufgebaut …"
+  ],
+  "Content": [
+    "Inhalt",
+    "Inhalte"
+  ],
+  "Continue": [
+    "Fortsetzen",
+    "Weiter",
+    "Weiterschreiben"
+  ],
+  "Create": [
+    "Anlegen",
+    "Erstellen",
+    "Erzeugen",
+    "Neu erzeugen"
+  ],
+  "Create link": [
+    "Link erstellen",
+    "Link erzeugen"
+  ],
+  "Create record": [
+    "Datensatz erstellen",
+    "Eintrag erstellen"
+  ],
+  "Create records": [
+    "Datensätze erstellen",
+    "Einträge erstellen"
+  ],
+  "Create token": [
+    "Token erstellen",
+    "Token erzeugen"
+  ],
+  "Created": [
+    "Erstellt",
+    "Erstellt am"
+  ],
+  "Creating …": [
+    "Erstellt …",
+    "Wird erstellt …"
+  ],
+  "Current password": [
+    "Aktuelles Passwort",
+    "Bisheriges Passwort"
+  ],
+  "Custom": [
+    "Eigene",
+    "Eigene Auswahl",
+    "Eigener"
+  ],
+  "Custom …": [
+    "Eigene Anweisung …",
+    "Eigene Zeit …",
+    "Eigene …",
+    "Eigenes …"
+  ],
+  "Custom instructions": [
+    "Eigene Anweisung",
+    "Eigene Anweisungen"
+  ],
+  "Custom size": [
+    "Eigene Größe",
+    "Eigenes Format"
+  ],
+  "Database view": [
+    "Ansicht einer Datenbank",
+    "Datenbankansicht"
+  ],
+  "Date": [
+    "Datum",
+    "Termin"
+  ],
+  "Date and time": [
+    "Datum und Uhrzeit",
+    "Zeitpunkt"
+  ],
+  "Day of the month": [
+    "Tag des Monats",
+    "Tag im Monat"
+  ],
+  "days": [
+    "Tage",
+    "Tagen"
+  ],
+  "Decisions": [
+    "Beschlüsse",
+    "Entscheidungen"
+  ],
+  "Deck": [
+    "Deck",
+    "Kartensatz",
+    "Stapel"
+  ],
+  "Decline": [
+    "Ablehnen",
+    "Absagen"
+  ],
+  "Declined": [
+    "Abgelehnt",
+    "Abgesagt"
+  ],
+  "Decrypting …": [
+    "Entschlüsselt …",
+    "Wird entschlüsselt …"
+  ],
+  "Default": [
+    "Grundsatz",
+    "Standard",
+    "Standardwert",
+    "Vorgabe"
+  ],
+  "Defaults": [
+    "Standard",
+    "Standardwerte"
+  ],
+  "Details": [
+    "Angaben",
+    "Details"
+  ],
+  "Disable account": [
+    "Konto deaktivieren",
+    "Konto sperren"
+  ],
+  "Disk": [
+    "Datenträger",
+    "Festplatte",
+    "Speicherplatz"
+  ],
+  "Dismiss": [
+    "Ausblenden",
+    "Hinweis schließen"
+  ],
+  "Dismiss||reject": [
+    "Abweisen",
+    "Verwerfen"
+  ],
+  "Display": [
+    "Anzeige",
+    "Darstellung"
+  ],
+  "Does not repeat": [
+    "Nicht wiederholen",
+    "Wiederholt sich nicht"
+  ],
+  "done": [
+    "erledigt",
+    "fertig"
+  ],
+  "Done for today": [
+    "Für heute geschafft",
+    "Geschafft für heute"
+  ],
+  "Done||state": [
+    "Erledigt",
+    "Fertig"
+  ],
+  "Download PNG": [
+    "Als PNG herunterladen",
+    "PNG herunterladen"
+  ],
+  "Download SVG": [
+    "Als SVG herunterladen",
+    "SVG herunterladen"
+  ],
+  "Downloading the backup …": [
+    "Lädt die Sicherung herunter …",
+    "Lädt die Sicherung …"
+  ],
+  "Dropdown": [
+    "Auswahlliste",
+    "Dropdown"
+  ],
+  "Due": [
+    "Fällig",
+    "Fällig am",
+    "Fälligkeit"
+  ],
+  "Due date": [
+    "Fälligkeit",
+    "Fälligkeitsdatum"
+  ],
+  "E-mail address": [
+    "E-Mail-Adresse",
+    "Mailadresse"
+  ],
+  "Edited at": [
+    "Bearbeitet am",
+    "Geändert am"
+  ],
+  "Edited by": [
+    "Bearbeitet von",
+    "Geändert von"
+  ],
+  "Emergency access granted or used for an export": [
+    "Notfallzugriff freigegeben oder darüber exportiert",
+    "Notfallzugriff freigegeben oder für einen Export genutzt"
+  ],
+  "Enabled": [
+    "Aktiv",
+    "Aktiviert"
+  ],
+  "End access": [
+    "Zugang beenden",
+    "Zugriff beenden"
+  ],
+  "Engineering": [
+    "Entwicklung",
+    "Technik"
+  ],
+  "English": [
+    "Deutsch",
+    "Englisch",
+    "German"
+  ],
+  "Error rate (1 h)": [
+    "Fehlerquote (1 Std.)",
+    "Fehlerrate (1 Std.)"
+  ],
+  "Every … (interval)": [
+    "Alle … (Abstand)",
+    "Alle … (Intervall)"
+  ],
+  "everyone": [
+    "alle",
+    "alle Personen"
+  ],
+  "Everyone": [
+    "Alle",
+    "Alle Personen"
+  ],
+  "Expand": [
+    "Aufklappen",
+    "Ausklappen"
+  ],
+  "Expand {0}": [
+    "{0} aufklappen",
+    "{0} ausklappen",
+    "{0} öffnen"
+  ],
+  "Expand all": [
+    "Alle aufklappen",
+    "Alle ausklappen"
+  ],
+  "Fill": [
+    "Füllen",
+    "Füllung"
+  ],
+  "Fit to width": [
+    "An Breite anpassen",
+    "An die Breite anpassen"
+  ],
+  "Flag||action": [
+    "Markieren",
+    "Markieren (Fahne)"
+  ],
+  "Font": [
+    "Schrift",
+    "Schriftart"
+  ],
+  "Format": [
+    "Format",
+    "Formatieren"
+  ],
+  "Forward": [
+    "Vorwärts",
+    "Weiter"
+  ],
+  "Frames": [
+    "Rahmen",
+    "Rahmenübersicht"
+  ],
+  "Frequency": [
+    "Häufigkeit",
+    "Rhythmus"
+  ],
+  "From": [
+    "Absender",
+    "Aus",
+    "Von"
+  ],
+  "From||range": [
+    "Ab",
+    "Von"
+  ],
+  "From||source": [
+    "Aus",
+    "Von",
+    "Woher"
+  ],
+  "General": [
+    "Allgemein",
+    "Standard"
+  ],
+  "Group name": [
+    "Gruppenname",
+    "Name der Gruppe"
+  ],
+  "Hide": [
+    "Ausblenden",
+    "Verdecken"
+  ],
+  "Highlight": [
+    "Hervorheben",
+    "Markieren"
+  ],
+  "Icon": [
+    "Icon",
+    "Symbol"
+  ],
+  "imported": [
+    "importiert",
+    "übernommen"
+  ],
+  "Importing …": [
+    "Import läuft …",
+    "Importiere …",
+    "Wird importiert …",
+    "Wird übernommen …"
+  ],
+  "Include comments and earlier versions": [
+    "Kommentare und frühere Versionen einschließen",
+    "Kommentare und frühere Versionen mitnehmen"
+  ],
+  "Include sub-pages": [
+    "Mit Unterseiten",
+    "Unterseiten einbeziehen"
+  ],
+  "Inline code": [
+    "Code im Text",
+    "Inline-Code"
+  ],
+  "Install the app": [
+    "App installieren",
+    "Die App installieren"
+  ],
+  "Instance default": [
+    "Instanz-Standard",
+    "Standard der Instanz"
+  ],
+  "Invalid signature.": [
+    "Signatur ungültig.",
+    "Ungültige Signatur."
+  ],
+  "is checked": [
+    "ist abgehakt",
+    "ist angehakt"
+  ],
+  "is not checked": [
+    "ist nicht abgehakt",
+    "ist nicht angehakt"
+  ],
+  "Item": [
+    "Eintrag",
+    "Element"
+  ],
+  "Keep": [
+    "Aufbewahren",
+    "Behalten"
+  ],
+  "Label": [
+    "Beschriftung",
+    "Bezeichnung"
+  ],
+  "Label (optional)": [
+    "Bezeichnung (optional)",
+    "Label (optional)"
+  ],
+  "Lane": [
+    "Lane",
+    "Spur"
+  ],
+  "last used {0}": [
+    "zuletzt benutzt {0}",
+    "zuletzt genutzt {0}"
+  ],
+  "Later today": [
+    "Heute noch",
+    "Später heute"
+  ],
+  "Layout": [
+    "Anordnung",
+    "Aufbau",
+    "Darstellung",
+    "Layout"
+  ],
+  "Learn more": [
+    "Mehr dazu",
+    "Mehr erfahren"
+  ],
+  "Learning": [
+    "In der Lernphase",
+    "Lernen",
+    "Lernphase"
+  ],
+  "Leave": [
+    "Auflegen",
+    "Verlassen"
+  ],
+  "Left to right": [
+    "Links nach rechts",
+    "Von links nach rechts"
+  ],
+  "Left||remaining": [
+    "Rest",
+    "Übrig"
+  ],
+  "Line width": [
+    "Linienstärke",
+    "Strichstärke"
+  ],
+  "Link": [
+    "Link",
+    "Verknüpfung"
+  ],
+  "Link a page": [
+    "Seite verknüpfen",
+    "Seite verlinken"
+  ],
+  "Link address": [
+    "Adresse des Links",
+    "Link-Adresse",
+    "Linkadresse"
+  ],
+  "Linked from": [
+    "Verknüpft von",
+    "Verlinkt von"
+  ],
+  "List item": [
+    "Listeneintrag",
+    "Listenpunkt"
+  ],
+  "Load more": [
+    "Mehr laden",
+    "Weitere laden"
+  ],
+  "Loading …": [
+    "Laden …",
+    "Lädt …",
+    "Wird geladen …"
+  ],
+  "Loading mail …": [
+    "Mail wird geladen …",
+    "Mails werden geladen …"
+  ],
+  "Location": [
+    "Ort",
+    "Standort"
+  ],
+  "Location||position": [
+    "Ort",
+    "Standort"
+  ],
+  "Looking for duplicates …": [
+    "Duplikate werden gesucht …",
+    "Suche Dubletten …"
+  ],
+  "Mark all as open": [
+    "Alle als offen markieren",
+    "Alle wieder öffnen"
+  ],
+  "Me": [
+    "Ich",
+    "Mir"
+  ],
+  "Measure": [
+    "Kennzahl",
+    "Messwert"
+  ],
+  "Media": [
+    "Medien",
+    "Medium"
+  ],
+  "meeting": [
+    "Besprechung",
+    "Meeting"
+  ],
+  "Meeting": [
+    "Besprechung",
+    "Meeting"
+  ],
+  "Meeting cancelled.": [
+    "Meeting abgesagt.",
+    "Termin abgesagt."
+  ],
+  "Meeting not found.": [
+    "Besprechung nicht gefunden.",
+    "Meeting nicht gefunden."
+  ],
+  "meetings": [
+    "Besprechungen",
+    "Meetings"
+  ],
+  "Meetings": [
+    "Besprechungen",
+    "Meetings"
+  ],
+  "Meetings are switched off in this workspace.": [
+    "Besprechungen sind in diesem Arbeitsbereich ausgeschaltet.",
+    "Meetings sind in diesem Arbeitsbereich ausgeschaltet."
+  ],
+  "Meetings are switched off on this instance.": [
+    "Besprechungen sind auf dieser Instanz ausgeschaltet.",
+    "Meetings sind auf dieser Instanz ausgeschaltet."
+  ],
+  "Memory": [
+    "Arbeitsspeicher",
+    "Speicher"
+  ],
+  "Merge": [
+    "Verbinden",
+    "Zusammenführen"
+  ],
+  "min": [
+    "Min",
+    "Min."
+  ],
+  "Mode": [
+    "Betriebsart",
+    "Modus"
+  ],
+  "Monitoring": [
+    "Monitoring",
+    "Überwachung"
+  ],
+  "months": [
+    "Monate",
+    "Monaten"
+  ],
+  "More": [
+    "Mehr",
+    "Weitere"
+  ],
+  "More formatting": [
+    "Mehr Formatierung",
+    "Weitere Formatierungen"
+  ],
+  "More options": [
+    "Mehr Optionen",
+    "Weitere Optionen"
+  ],
+  "Move {0} down": [
+    "{0} nach hinten",
+    "{0} nach unten"
+  ],
+  "Move {0} up": [
+    "{0} nach oben",
+    "{0} nach vorne"
+  ],
+  "Move earlier": [
+    "Nach vorn",
+    "Nach vorne"
+  ],
+  "Move left": [
+    "Nach links",
+    "Nach links verschieben"
+  ],
+  "Move right": [
+    "Nach rechts",
+    "Nach rechts verschieben"
+  ],
+  "Move up: {0}": [
+    "Nach oben: {0}",
+    "Weiter nach oben: {0}"
+  ],
+  "Muted||microphone": [
+    "Stumm",
+    "Stummgeschaltet"
+  ],
+  "Network": [
+    "Netz",
+    "Netzwerk"
+  ],
+  "never": [
+    "nie",
+    "noch nie"
+  ],
+  "Never": [
+    "Nie",
+    "Noch nie"
+  ],
+  "New conversation": [
+    "Neue Unterhaltung",
+    "Neues Gespräch"
+  ],
+  "New line": [
+    "Neue Zeile",
+    "Zeilenumbruch"
+  ],
+  "New meeting": [
+    "Neue Besprechung",
+    "Neues Meeting"
+  ],
+  "No colour": [
+    "Keine Farbe",
+    "Ohne Farbe"
+  ],
+  "No date": [
+    "Kein Datum",
+    "Ohne Datum"
+  ],
+  "No group": [
+    "Keine Gruppe",
+    "Ohne Gruppe"
+  ],
+  "No grouping": [
+    "Keine Gruppierung",
+    "Nicht gruppieren"
+  ],
+  "no limit": [
+    "keine Grenze",
+    "ohne Grenze"
+  ],
+  "No owner": [
+    "Kein Besitzer",
+    "Ohne Besitzer"
+  ],
+  "No password": [
+    "Kein Passwort",
+    "Ohne Passwort"
+  ],
+  "Nobody": [
+    "Niemand",
+    "Niemandem"
+  ],
+  "none": [
+    "keine",
+    "keins",
+    "ohne"
+  ],
+  "None": [
+    "Keine",
+    "Keinem",
+    "Keiner",
+    "Ohne"
+  ],
+  "Normal": [
+    "Normal",
+    "Standard"
+  ],
+  "Not available": [
+    "Gibt es nicht",
+    "Nicht verfügbar"
+  ],
+  "Not saved": [
+    "Nicht gespeichert",
+    "Ungespeichert"
+  ],
+  "not set": [
+    "nicht festgelegt",
+    "nicht gesetzt"
+  ],
+  "not used yet": [
+    "noch nicht benutzt",
+    "noch nicht genutzt"
+  ],
+  "Note (optional)": [
+    "Anmerkung (freiwillig)",
+    "Notiz (optional)"
+  ],
+  "Nothing to save.": [
+    "Kein Inhalt zum Speichern.",
+    "Nichts zu speichern.",
+    "Nichts zum Speichern."
+  ],
+  "Notice for everyone": [
+    "Hinweis für alle",
+    "Hinweis für alle Personen"
+  ],
+  "Notify me about": [
+    "Benachrichtige mich bei",
+    "Benachrichtigen bei"
+  ],
+  "OK": [
+    "In Ordnung",
+    "OK"
+  ],
+  "On": [
+    "An",
+    "Eingeschaltet"
+  ],
+  "one of your groups": [
+    "eine deiner Gruppen",
+    "einer deiner Gruppen"
+  ],
+  "Only me": [
+    "Nur für mich",
+    "Nur mich"
+  ],
+  "Open again": [
+    "Neu öffnen",
+    "Wieder offen"
+  ],
+  "Open conversation": [
+    "Unterhaltung öffnen",
+    "Zur Unterhaltung"
+  ],
+  "Open meeting": [
+    "Meeting öffnen",
+    "Zum Meeting"
+  ],
+  "Open profile": [
+    "Profil öffnen",
+    "Zum Profil"
+  ],
+  "Open record": [
+    "Eintrag öffnen",
+    "Zum Eintrag"
+  ],
+  "Other": [
+    "Andere",
+    "Sonstige",
+    "Sonstiges",
+    "Weitere"
+  ],
+  "Output": [
+    "Ausgabe",
+    "Ausgang"
+  ],
+  "Overview": [
+    "Überblick",
+    "Übersicht"
+  ],
+  "Owner": [
+    "Besitzer",
+    "Eigentümer"
+  ],
+  "Owners only": [
+    "Nur Besitzer",
+    "Nur Eigentümer",
+    "Nur für Eigentümer"
+  ],
+  "Parent page": [
+    "Elternseite",
+    "Übergeordnete Seite"
+  ],
+  "Passkey added": [
+    "Passkey erstellt",
+    "Passkey hinzugefügt"
+  ],
+  "Pause": [
+    "Pause",
+    "Pausieren"
+  ],
+  "Permissions": [
+    "Berechtigungen",
+    "Rechte"
+  ],
+  "Permissions of {0} in {1}": [
+    "Rechte von {0} in {1}",
+    "Rechte {0} in {1}"
+  ],
+  "Personal": [
+    "Persönlich",
+    "Persönliches",
+    "Privat"
+  ],
+  "Pink": [
+    "Pink",
+    "Rosa"
+  ],
+  "Plain text": [
+    "Klartext",
+    "Nur Text"
+  ],
+  "Please choose a space.": [
+    "Bitte einen Bereich wählen.",
+    "Bitte wähle einen Bereich."
+  ],
+  "Please choose one of the answers.": [
+    "Bitte eine der Antworten wählen.",
+    "Wähle bitte eine der Antworten."
+  ],
+  "Please enter a name.": [
+    "Bitte einen Namen angeben.",
+    "Bitte einen Namen eingeben.",
+    "Bitte gib einen Namen ein."
+  ],
+  "Please enter a valid date.": [
+    "Bitte ein gültiges Datum eingeben.",
+    "Bitte ein gültiges Datum."
+  ],
+  "Please enter a valid e-mail address.": [
+    "Bitte eine gültige E-Mail-Adresse angeben.",
+    "Bitte eine gültige E-Mail-Adresse.",
+    "Bitte eine gültige Mailadresse eingeben.",
+    "Bitte gib eine gültige E-Mail-Adresse ein."
+  ],
+  "Please enter a valid phone number.": [
+    "Bitte eine gültige Telefonnummer.",
+    "Gib bitte eine gültige Telefonnummer ein."
+  ],
+  "Please enter an address starting with https://.": [
+    "Bitte eine Adresse mit https:// angeben.",
+    "Bitte eine Adresse mit https://."
+  ],
+  "Please select at most {0} records per {1} export.": [
+    "Bitte höchstens {0} Datensätze je {1}-Export auswählen.",
+    "Bitte höchstens {0} Einträge je {1}-Export auswählen."
+  ],
+  "Polygon": [
+    "Polygon",
+    "Vieleck"
+  ],
+  "Prefix": [
+    "Beginn",
+    "Präfix"
+  ],
+  "Previous month": [
+    "Vorheriger Monat",
+    "Voriger Monat"
+  ],
+  "Previous slide": [
+    "Vorherige Folie",
+    "Vorige Folie"
+  ],
+  "Previous week": [
+    "Vorherige Woche",
+    "Vorige Woche"
+  ],
+  "Project kickoff": [
+    "Projekt-Kickoff",
+    "Projektstart"
+  ],
+  "Property name": [
+    "Eigenschaftsname",
+    "Name der Eigenschaft"
+  ],
+  "Propose at least two times.": [
+    "Mindestens zwei Zeiten vorschlagen.",
+    "Schlag mindestens zwei Zeiten vor."
+  ],
+  "Purple": [
+    "Lila",
+    "Violett"
+  ],
+  "Questions": [
+    "Bei Fragen",
+    "Fragen"
+  ],
+  "Queued": [
+    "Eingereiht",
+    "Wartet"
+  ],
+  "Quick capture": [
+    "Schnell erfassen",
+    "Schnellerfassung"
+  ],
+  "Rating": [
+    "Bewertung",
+    "Wertung"
+  ],
+  "Read": [
+    "Lesen",
+    "Sehen"
+  ],
+  "Read-only": [
+    "Schreibgeschützt",
+    "Schreibschutz"
+  ],
+  "Rear": [
+    "Hinten",
+    "Rückseite"
+  ],
+  "Reason": [
+    "Begründung",
+    "Grund"
+  ],
+  "Recently used": [
+    "Zuletzt benutzt",
+    "Zuletzt verwendet"
+  ],
+  "Record": [
+    "Datensatz",
+    "Eintrag"
+  ],
+  "Record cover": [
+    "Cover des Eintrags",
+    "Datensatz-Cover"
+  ],
+  "Record missing.": [
+    "Datensatz fehlt.",
+    "Eintrag fehlt."
+  ],
+  "Record not found.": [
+    "Datensatz nicht gefunden.",
+    "Eintrag nicht gefunden."
+  ],
+  "Record permissions": [
+    "Eintragsrechte",
+    "Rechte des Eintrags"
+  ],
+  "Record template": [
+    "Datensatzvorlage",
+    "Eintragsvorlage"
+  ],
+  "Recording": [
+    "Aufnahme",
+    "Aufzeichnung"
+  ],
+  "Recording …": [
+    "Aufnahme läuft …",
+    "Wird gerade aufgenommen …"
+  ],
+  "Recording||running": [
+    "Aufnahme läuft",
+    "Wird aufgezeichnet"
+  ],
+  "Recordings": [
+    "Aufnahmen",
+    "Aufzeichnungen"
+  ],
+  "records": [
+    "Einträge",
+    "Einträgen"
+  ],
+  "Records": [
+    "Datensätze",
+    "Einträge"
+  ],
+  "Release notes": [
+    "Release Notes",
+    "Versionshinweise"
+  ],
+  "Reload": [
+    "Erneut laden",
+    "Neu laden"
+  ],
+  "Remove cover": [
+    "Cover entfernen",
+    "Titelbild entfernen"
+  ],
+  "Remove link": [
+    "Link entfernen",
+    "Verknüpfung entfernen"
+  ],
+  "Remove time": [
+    "Uhrzeit entfernen",
+    "Zeit entfernen"
+  ],
+  "Required": [
+    "Pflicht",
+    "Pflichtfeld",
+    "Pflichtfrage"
+  ],
+  "Reset to defaults": [
+    "Auf Standard zurücksetzen",
+    "Auf Vorgabe zurücksetzen"
+  ],
+  "Resolved": [
+    "Erledigt",
+    "Gelöst"
+  ],
+  "Restore waits for a restart": [
+    "Wiederherstellung wartet auf Neustart",
+    "Wiederherstellung wartet auf den Neustart"
+  ],
+  "Resume": [
+    "Fortsetzen",
+    "Weiter"
+  ],
+  "Retry": [
+    "Erneut",
+    "Erneut versuchen"
+  ],
+  "retrying": [
+    "Wiederholung",
+    "wird wiederholt"
+  ],
+  "Revoke": [
+    "Widerrufen",
+    "Zurückziehen"
+  ],
+  "Running …": [
+    "Läuft gerade …",
+    "Läuft …",
+    "Wird ausgeführt …"
+  ],
+  "Saving …": [
+    "Speichern …",
+    "Speichert …",
+    "Wird gespeichert …"
+  ],
+  "Scope": [
+    "Geltungsbereich",
+    "Recht",
+    "Umfang"
+  ],
+  "Search icons": [
+    "Symbole durchsuchen",
+    "Symbole suchen"
+  ],
+  "Search pages": [
+    "Seite suchen",
+    "Seiten durchsuchen"
+  ],
+  "Search records": [
+    "Einträge durchsuchen",
+    "Einträge suchen"
+  ],
+  "Search records …": [
+    "Eintrag suchen …",
+    "Einträge durchsuchen …",
+    "Einträge suchen …"
+  ],
+  "Search templates": [
+    "Vorlagen durchsuchen",
+    "Vorlagen suchen"
+  ],
+  "Searching …": [
+    "Suche läuft …",
+    "Wird gesucht …"
+  ],
+  "Select all shown": [
+    "Alle angezeigten auswählen",
+    "Alle gezeigten auswählen"
+  ],
+  "Send backward": [
+    "Eine Ebene nach hinten",
+    "Nach hinten"
+  ],
+  "Send to back": [
+    "Ganz nach hinten",
+    "Nach hinten"
+  ],
+  "sent by {0}": [
+    "geschickt von {0}",
+    "gesendet von {0}"
+  ],
+  "Serif": [
+    "Mit Serifen",
+    "Serif",
+    "Serifenschrift"
+  ],
+  "Set": [
+    "Festlegen",
+    "Setzen"
+  ],
+  "Set due date": [
+    "Fälligkeit festlegen",
+    "Fälligkeit setzen"
+  ],
+  "Set up": [
+    "Eingerichtet",
+    "Einrichten"
+  ],
+  "Share": [
+    "Freigeben",
+    "Teilen"
+  ],
+  "Shared page": [
+    "Freigegebene Seite",
+    "Geteilte Seite"
+  ],
+  "Sheets||table": [
+    "Blätter",
+    "Tabellenblätter"
+  ],
+  "Show": [
+    "Anzahl",
+    "Anzeigen",
+    "Einblenden",
+    "Zeigen"
+  ],
+  "Show all {0}": [
+    "Alle {0} anzeigen",
+    "Alle {0} zeigen"
+  ],
+  "Show the whole image": [
+    "Ganzes Bild anzeigen",
+    "Ganzes Bild zeigen"
+  ],
+  "Sign in with {0}": [
+    "Bei {0} anmelden",
+    "Mit {0} anmelden"
+  ],
+  "Signing secret": [
+    "Signiergeheimnis",
+    "Signing Secret"
+  ],
+  "Skip": [
+    "Nicht übernehmen",
+    "Überspringen"
+  ],
+  "Source": [
+    "Herkunft",
+    "Quelle"
+  ],
+  "Speaker notes": [
+    "Notizen",
+    "Sprechernotizen"
+  ],
+  "Spoiler": [
+    "Spoiler",
+    "Verdecken"
+  ],
+  "Square": [
+    "Quadrat",
+    "Quadratisch"
+  ],
+  "Start": [
+    "Beginn",
+    "Start"
+  ],
+  "Start||action": [
+    "Start",
+    "Starten"
+  ],
+  "Starting …": [
+    "Startet …",
+    "Wird gestartet …"
+  ],
+  "Status": [
+    "Stand",
+    "Status"
+  ],
+  "Status property": [
+    "Status-Eigenschaft",
+    "Statuseigenschaft"
+  ],
+  "Stop": [
+    "Anhalten",
+    "Beenden",
+    "Stopp"
+  ],
+  "Stop publishing": [
+    "Nicht mehr veröffentlichen",
+    "Veröffentlichung beenden"
+  ],
+  "Stop recording": [
+    "Aufnahme beenden",
+    "Aufzeichnung beenden"
+  ],
+  "Stop sharing": [
+    "Freigabe beenden",
+    "Teilen beenden"
+  ],
+  "Stopped.": [
+    "Abgebrochen.",
+    "Beendet."
+  ],
+  "Storage": [
+    "Speicher",
+    "Storage"
+  ],
+  "Stored encrypted and never shown again.": [
+    "Verschlüsselt gespeichert und nie wieder angezeigt.",
+    "Wird verschlüsselt gespeichert und nie wieder angezeigt."
+  ],
+  "Strikethrough": [
+    "Durchgestrichen",
+    "Durchstreichen"
+  ],
+  "Submit button label": [
+    "Beschriftung der Senden-Schaltfläche",
+    "Beschriftung zum Absenden"
+  ],
+  "Subprocess": [
+    "Teilprozess",
+    "Unterprozess"
+  ],
+  "Summary": [
+    "Zusammenfassung",
+    "Übersicht"
+  ],
+  "switched off": [
+    "abgeschaltet",
+    "ausgeschaltet"
+  ],
+  "Sync now": [
+    "Jetzt abgleichen",
+    "Jetzt synchronisieren"
+  ],
+  "Synced": [
+    "Abgeglichen",
+    "Synchronisiert"
+  ],
+  "Tabs": [
+    "Reiter",
+    "Tabs"
+  ],
+  "Teal": [
+    "Petrol",
+    "Türkis"
+  ],
+  "Teamspace": [
+    "Teamraum",
+    "Teamspace"
+  ],
+  "Test notification": [
+    "Test-Benachrichtigung",
+    "Testbenachrichtigung"
+  ],
+  "Text colour": [
+    "Schriftfarbe",
+    "Textfarbe"
+  ],
+  "Text size": [
+    "Schriftgröße",
+    "Textgröße"
+  ],
+  "The linked database is read-only.": [
+    "Die verknüpfte Datenbank ist schreibgeschützt.",
+    "Verknüpfte Datenbank ist schreibgeschützt."
+  ],
+  "The record was changed. Please reload.": [
+    "Datensatz wurde geändert. Bitte neu laden.",
+    "Der Eintrag wurde geändert. Bitte neu laden."
+  ],
+  "The request could not be processed.": [
+    "Anfrage konnte nicht verarbeitet werden.",
+    "Die Anfrage konnte nicht verarbeitet werden."
+  ],
+  "The webhook could not be processed.": [
+    "Der Webhook konnte nicht verarbeitet werden.",
+    "Webhook konnte nicht verarbeitet werden."
+  ],
+  "Theme": [
+    "Design",
+    "Theme"
+  ],
+  "This browser cannot record.": [
+    "Dieser Browser kann keine Aufnahmen machen.",
+    "Dieser Browser kann nicht aufnehmen."
+  ],
+  "This database has no date property.": [
+    "Diese Datenbank hat keine Datumseigenschaft.",
+    "Diese Datenbank hat keine Eigenschaft „Datum“."
+  ],
+  "This ID is already taken.": [
+    "Diese Kennung ist bereits vergeben.",
+    "Diese Kennung ist schon vergeben."
+  ],
+  "This month": [
+    "Diesen Monat",
+    "Dieser Monat"
+  ],
+  "This workspace": [
+    "Diesen Arbeitsbereich",
+    "Dieser Arbeitsbereich"
+  ],
+  "Time": [
+    "Uhrzeit",
+    "Zeit"
+  ],
+  "Time format": [
+    "Uhrzeit",
+    "Zeitformat"
+  ],
+  "Time||moment": [
+    "Zeit",
+    "Zeitpunkt"
+  ],
+  "Timeline": [
+    "Timeline",
+    "Verlauf",
+    "Zeitleiste"
+  ],
+  "To": [
+    "An",
+    "Empfänger"
+  ],
+  "Toggle": [
+    "Aufklappbaren Block",
+    "Aufklappbarer Block",
+    "Toggle"
+  ],
+  "tokens": [
+    "Tokens",
+    "tokens"
+  ],
+  "total": [
+    "gesamt",
+    "zusammen"
+  ],
+  "Total": [
+    "Gesamt",
+    "Summe",
+    "Zusammen"
+  ],
+  "Transcription failed.": [
+    "Die Transkription ist fehlgeschlagen.",
+    "Transkription fehlgeschlagen."
+  ],
+  "Try again": [
+    "Erneut versuchen",
+    "Noch einmal"
+  ],
+  "Turn into page": [
+    "In Seite umwandeln",
+    "Umwandeln"
+  ],
+  "Type": [
+    "Art",
+    "Typ"
+  ],
+  "Unblock": [
+    "Entsperren",
+    "Freigeben",
+    "Sperre aufheben"
+  ],
+  "Underline": [
+    "Unterstreichen",
+    "Unterstrichen"
+  ],
+  "Undone": [
+    "Rückgängig gemacht",
+    "Zurückgenommen"
+  ],
+  "Ungroup": [
+    "Gruppe auflösen",
+    "Gruppe lösen",
+    "Gruppierung aufheben"
+  ],
+  "Unmute": [
+    "Aufheben",
+    "Stummschaltung aufheben"
+  ],
+  "Unpin": [
+    "Lösen",
+    "Nicht mehr anheften"
+  ],
+  "Unpin {0}": [
+    "{0} lösen",
+    "{0} nicht mehr anheften"
+  ],
+  "untitled": [
+    "ohne Text",
+    "ohne Titel"
+  ],
+  "Untitled": [
+    "Ohne Titel",
+    "Unbenannt"
+  ],
+  "up to date": [
+    "aktuell",
+    "auf dem Stand"
+  ],
+  "Update": [
+    "Aktualisierung",
+    "Update"
+  ],
+  "Updated": [
+    "Geändert",
+    "Geändert am"
+  ],
+  "Upload failed. Try again.": [
+    "Hochladen fehlgeschlagen. Versuche es noch einmal.",
+    "Upload fehlgeschlagen. Versuche es noch einmal."
+  ],
+  "Uploading …": [
+    "Lädt hoch …",
+    "Wird hochgeladen …"
+  ],
+  "Uploading … {0} %": [
+    "Hochladen … {0} %",
+    "Wird hochgeladen … {0} %"
+  ],
+  "URL": [
+    "Adresse",
+    "URL"
+  ],
+  "Use": [
+    "Bedienen",
+    "Nutzen",
+    "Verwenden",
+    "Übernehmen"
+  ],
+  "Verification": [
+    "Bestätigung",
+    "Prüfung"
+  ],
+  "Verified": [
+    "Bestätigt",
+    "Geprüft"
+  ],
+  "Waiting": [
+    "Wartend",
+    "Wartet"
+  ],
+  "Warning": [
+    "Achtung",
+    "Warnung"
+  ],
+  "Webhook address": [
+    "Adresse des Webhooks",
+    "Webhook-Adresse"
+  ],
+  "Welcome text": [
+    "Begrüßung",
+    "Text der Begrüßung"
+  ],
+  "What & where": [
+    "Was & wo",
+    "Was & wohin"
+  ],
+  "Whole workspace": [
+    "Ganzer Arbeitsbereich",
+    "Im ganzen Arbeitsbereich"
+  ],
+  "Workflows are switched off on this instance.": [
+    "Workflows sind auf dieser Instanz abgeschaltet.",
+    "Workflows sind auf dieser Instanz ausgeschaltet."
+  ],
+  "Working …": [
+    "Läuft …",
+    "Wird ausgeführt …"
+  ],
+  "Workshop": [
+    "Werkstatt",
+    "Workshop"
+  ],
+  "Write a comment …": [
+    "Kommentar schreiben …",
+    "Schreibe einen Kommentar …"
+  ],
+  "years": [
+    "Jahre",
+    "Jahren"
+  ],
+  "Your choice": [
+    "Deine Auswahl",
+    "Von dir gewählt"
+  ],
+  "Your displays": [
+    "Deine Displays",
+    "Eigene Displays"
+  ]
+}

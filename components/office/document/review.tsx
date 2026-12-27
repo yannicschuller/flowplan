@@ -58,7 +58,7 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
   const thread = ({ root, replies }: (typeof threads)[number]) => (
     <li key={root.id} className="office-doc-note" data-active={active.includes(root.id) || undefined}>
       <button type="button" className="office-doc-quote" onClick={() => show(root.id, "comments")}>
-        {root.anchoredText || t("Kommentar", "Comment")}
+        {root.anchoredText || t("Kommentar", "Comment||noun")}
       </button>
       {[root, ...replies].map((c) => (
         <div key={c.id} className="office-doc-comment">
@@ -201,7 +201,7 @@ function Compose({ quote, send, cancel }: { quote?: string; send: (text: string)
       }}
     >
       {quote && <span className="office-doc-quote">{quote}</span>}
-      <textarea ref={area} rows={2} value={text} onChange={(event) => setText(event.target.value)} placeholder={quote ? t("Kommentar schreiben …", "Write a comment …") : t("Antwort schreiben …", "Write a reply …")} aria-label={quote ? t("Kommentar", "Comment") : t("Antwort", "Reply")} />
+      <textarea ref={area} rows={2} value={text} onChange={(event) => setText(event.target.value)} placeholder={quote ? t("Kommentar schreiben …", "Write a comment …") : t("Antwort schreiben …", "Write a reply …")} aria-label={quote ? t("Kommentar", "Comment||noun") : t("Antwort", "Reply||noun")} />
       <div className="office-doc-note-tools">
         <Button size="sm" variant="ghost" onClick={cancel}>
           {t("Abbrechen", "Cancel")}

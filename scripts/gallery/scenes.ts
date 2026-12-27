@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { englishText } from "../../lib/i18n";
 import { SETTINGS_SECTIONS, settingsHash } from "../../lib/settings-sections";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9410,13 +9411,13 @@ async function pairedDisplays(page: Page, ctx: SceneContext, own: "" | "on" | "o
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   id: `${s.area}-${s.id}`,
   group: s.area === "admin" ? "Admin" : "Settings",
-  title: s.title.en,
+  title: englishText(s.title.en),
   path: settingsHash({ area: s.area, section: s.id }),
   ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
   // Only there while the administration has it on (#1663).
   ...(s.id === "drive" ? { instanceSettings: { webdav: true } } : {}),
   steps: async (page: Page) => {
-    await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
+    await page.getByRole("heading", { name: englishText(s.title.en), level: 1 }).first().waitFor();
   },
 }));
 

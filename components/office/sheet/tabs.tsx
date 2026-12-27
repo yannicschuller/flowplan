@@ -39,7 +39,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
   const add = () => {
     grid.settle();
     const s = crypto.randomUUID().slice(0, 8);
-    view.run([{ k: "add", s, name: freeName(view, t("Tabelle", "Sheet")) }]);
+    view.run([{ k: "add", s, name: freeName(view, t("Tabelle", "Sheet||table")) }]);
     view.go(s, null);
     grid.focus();
   };
@@ -70,7 +70,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
           </Item>
         ))}
       </Menu>
-      <div className="sheet-tabs" role="tablist" aria-label={t("Blätter", "Sheets")} ref={strip}>
+      <div className="sheet-tabs" role="tablist" aria-label={t("Blätter", "Sheets||table")} ref={strip}>
         {shown.map((sheet, i) =>
           naming === sheet.id ? (
             <Naming

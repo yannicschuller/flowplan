@@ -171,6 +171,9 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
     if (isPropKey(config.group)) return item.values[propName(config.group)] ?? "";
     return "";
   };
+  // A property's group is named as its cells are.
+  const groupNames = new Map<string, string>();
+  const shownOf = new Map<string, Record<string, string>>();
   const items: QueryItem[] = result.items.map((i) => {
     const item = {
       key: i.rowId ? `${i.pageId}:${i.rowId}` : i.pageId,
@@ -187,7 +190,10 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
       creatorName: i.creatorName,
       values: i.values ?? {},
     };
-    return { ...item, group: groupOf(item) };
+    const group = groupOf(item);
+    if (isPropKey(config.group) && group && !groupNames.has(group)) groupNames.set(group, i.shown?.[propName(config.group)] || group);
+    shownOf.set(item.key, i.shown ?? item.values);
+    return { ...item, group };
   });
   // The order within (and of) the groups.
   const text = (item: QueryItem) =>
@@ -204,7 +210,7 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
   const { entries, groups } = grouped(
     items,
     dated ? (a, b) => (!a ? 1 : !b ? -1 : b.localeCompare(a)) : config.group === "none" ? () => 0 : byName,
-    (key) => key,
+    (key) => groupNames.get(key) ?? key,
     limit,
   );
   return {
@@ -212,7 +218,8 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
     configured: true,
     missing: false,
     collection,
-    items: entries,
+    // Sorted and grouped by the values as stored, sent as people read them.
+    items: entries.map((item) => ({ ...item, values: shownOf.get(item.key)! })),
     groups: config.group === "none" ? [] : groups,
     total: result.total,
     more: items.length > entries.length || result.total > items.length,

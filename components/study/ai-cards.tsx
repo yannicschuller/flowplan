@@ -317,7 +317,7 @@ export function StudyAiCards({
                     aria-label={t("Erste Seite", "First page")}
                     onChange={(e) => range && setRange({ ...range, from: Number(e.target.value) })}
                   />
-                  <span>{t("bis", "to")}</span>
+                  <span>{t("bis", "to||range")}</span>
                   <input
                     type="number"
                     min={1}

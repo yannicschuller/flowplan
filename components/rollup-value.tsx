@@ -1,48 +1,33 @@
 import { useT } from "./i18n";
-import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import type { Field } from "@/lib/types";
-import { cellText } from "@/lib/database";
+import { cellLabel, ROLLUP_ERROR_TEXT, type CellLabelContext } from "@/lib/cell-label";
 import { percentAggregate } from "@/lib/rollups";
-import { formatFieldNumber, ratingMax } from "@/lib/field-format";
-import { browserZone, validDateValue } from "@/lib/date-values";
-import { formatDateValueHere } from "@/lib/clock-date";
-const errors: Record<string, string> = {
-  "#ACCESS": tr("Kein Zugriff auf die verknüpfte Datenbank", "No access to the linked database"),
-  "#PROPERTY": tr("Verknüpfte Eigenschaft fehlt", "Linked property missing"),
-  "#RELATION": tr("Relation fehlt", "Relation missing"),
-  "#CYCLE": tr("Zirkuläre Berechnung", "Circular calculation"),
-  "#LIMIT": tr("Berechnung zu komplex", "Calculation too complex"),
-};
+import { formatFieldNumber, ratingMax, rollupValueText } from "@/lib/field-format";
 export function RollupValue({
   field,
   value,
+  names,
 }: {
   field: Field;
   value: unknown;
+  // The names behind the ids a rollup lists (people, records, files).
+  names?: CellLabelContext;
 }) {
   const t = useT();
-  if (typeof value === "string" && errors[value])
+  if (typeof value === "string" && Object.hasOwn(ROLLUP_ERROR_TEXT, value))
     return (
-      <span className="rollup-error" title={errors[value]}>
-        {errors[value]}
+      <span className="rollup-error" title={t(...ROLLUP_ERROR_TEXT[value])}>
+        {t(...ROLLUP_ERROR_TEXT[value])}
       </span>
     );
   if (value === null || value === undefined)
     return <span className="muted">—</span>;
-  // Earliest/latest date like a date property (#1643); Created or Edited
-  // time (#129) and other instants read in the viewer's time zone.
-  if (typeof value === "string" && validDateValue(value))
-    return <span>{formatDateValueHere(value, browserZone())}</span>;
-  if (typeof value !== "number") return <span>{cellText(value) || "—"}</span>;
+  // Earliest/latest date like a date property (#1643), listed values each as
+  // their own property shows them.
+  if (typeof value !== "number") return <span>{cellLabel(field, value, { ...names, t }) || "—"}</span>;
   // Number properties use the same bar/ring display with their own format.
   const percent = field.type === "rollup" && percentAggregate(field.aggregate);
-  const label =
-    field.type === "number"
-      ? formatFieldNumber(value, field)
-      : new Intl.NumberFormat(LOCALE_TAG, {
-          maximumFractionDigits: 2,
-          ...(percent ? { style: "percent" as const } : {}),
-        }).format(value);
+  const label = field.type === "number" ? formatFieldNumber(value, field) : rollupValueText(field, value);
   if (!field.rollupDisplay || field.rollupDisplay === "number")
     return <span>{label}</span>;
   if (field.rollupDisplay === "rating") {
@@ -72,7 +57,7 @@ export function RollupValue({
         aria-valuemin={0}
         aria-valuemax={max}
         aria-valuenow={Math.max(0, Math.min(max, value))}
-        aria-valuetext={label}
+        aria-valuetext={label ?? undefined}
       >
         {field.rollupDisplay === "ring" ? (
           <svg viewBox="0 0 36 36" aria-hidden="true">

@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { publicTemplate } from "@/lib/public-templates";
 import { ReadOnlyDocument } from "@/components/read-only-document";
 import { publicField } from "@/lib/shared-content";
-import { displayText } from "@/lib/field-format";
+import { publicText } from "@/lib/public-value";
 import { cellText } from "@/lib/cell-text";
 import { HttpError } from "@/lib/auth";
 import { resolveCatalogDates } from "@/lib/template-catalog";
 import { catalogFor } from "@/lib/template-catalogs";
 import { catalogRows } from "@/lib/template-rows";
 import { requestClockHours, requestLocale } from "@/lib/i18n-server";
+import { localeTag } from "@/lib/i18n";
 import { computedCells } from "@/lib/database";
 import type { Row } from "@/lib/types";
 import { templateCategories, templateKindLabel } from "@/lib/template-categories";
@@ -43,7 +44,8 @@ export default async function TemplatePreview({
   const t = await serverT();
   const { id } = await params;
   // Times of date properties without their own format (#1276).
-  const hours = await requestClockHours(await requestLocale());
+  const locale = await requestLocale();
+  const reader = { t, tag: localeTag(locale), hours: await requestClockHours(locale) };
   // Templates that come with Flowplan: "starter-<key>".
   const builtIn = id.startsWith("starter-") ? catalogFor(await requestLocale())[id.slice(8)] : undefined;
   if (id.startsWith("starter-") && !builtIn) notFound();
@@ -89,7 +91,7 @@ export default async function TemplatePreview({
                     <tr key={i}>
                       {fields.map((f) => (
                         <td key={f.id}>
-                          {f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC", hours)}
+                          {f.type === "text" ? cellText(cells[f.id]) : publicText(f, cells[f.id], reader)}
                         </td>
                       ))}
                     </tr>
@@ -130,7 +132,7 @@ export default async function TemplatePreview({
                               ? cellText(row.cells[f.id])
                               : f.type === "rollup"
                                 ? ""
-                                : displayText(f, resolveCatalogDates(row.cells)[f.id], "UTC", hours)}
+                                : publicText(f, resolveCatalogDates(row.cells)[f.id], reader)}
                         </td>
                       ))}
                     </tr>
@@ -185,7 +187,7 @@ export default async function TemplatePreview({
                     <td key={f.id}>
                       {f.type === "text"
                         ? cellText(row.cells[f.id])
-                        : displayText(f, row.cells[f.id], "UTC", hours)}
+                        : publicText(f, row.cells[f.id], reader)}
                     </td>
                   ))}
                 </tr>

@@ -4,7 +4,8 @@ import { cleanHtml, escaped } from "./document-server";
 import { cellText, computedCells, queryRows } from "./database";
 import { database, publicRows as rows } from "./api";
 import { availableLinkedViews, parseLinkedAttributes } from "./linked-views";
-import { displayText } from "./field-format";
+import { publicText } from "./public-value";
+import { localeTag, translate, type Locale } from "./i18n";
 import { publicFieldsOf } from "./shared-content";
 import type { Page } from "./types";
 import type { ClockHours } from "./clock-pref";
@@ -26,7 +27,10 @@ export function withPublicEmbeds(
   host?: ThisRecord,
   // The reader's clock for dates without their own format (#1276).
   hours?: ClockHours,
+  // The visitor's language.
+  locale: Locale = "de",
 ) {
+  const t = translate(locale);
   const blocks = new Map<string, Record<string, string>>();
   cleanHtml(original, (tagName, attribs) => {
     if (attribs["data-linked-database"])
@@ -76,17 +80,17 @@ export function withPublicEmbeds(
             `<tr>${fields
               .map((f) =>
                 f.id === title?.id
-                  ? `<td><a href="${link(r.id)}">${escaped(cellText(r.cells[f.id]) || "Ohne Titel")}</a></td>`
+                  ? `<td><a href="${link(r.id)}">${escaped(cellText(r.cells[f.id]) || t("Ohne Titel", "Untitled"))}</a></td>`
                   : isFormattedText(f, d.fields)
                     ? `<td>${inlineToHtml(r.cells[f.id])}</td>`
-                    : `<td>${escaped(displayText(f, r.cells[f.id], "UTC", hours))}</td>`,
+                    : `<td>${escaped(publicText(f, r.cells[f.id], { t, tag: localeTag(locale), hours, fields: d.fields, sprints: d.settings?.sprints }))}</td>`,
               )
               .join("")}</tr>`,
         )
         .join("");
       const more =
         shown.length > MAX_EMBED_ROWS
-          ? `<p>… und ${shown.length - MAX_EMBED_ROWS} weitere Einträge in <a href="${escaped(`/share/${token}/${source.id}`)}">${escaped(source.title)}</a></p>`
+          ? `<p>${escaped(t(`… und ${shown.length - MAX_EMBED_ROWS} weitere Einträge:`, `… and ${shown.length - MAX_EMBED_ROWS} more records:`))} <a href="${escaped(`/share/${token}/${source.id}`)}">${escaped(source.title)}</a></p>`
           : "";
       // A compact block (#852) shows the table alone: no title line, and
       // the page adds no search field (components/read-only-document.tsx).

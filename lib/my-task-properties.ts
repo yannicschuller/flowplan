@@ -25,6 +25,7 @@ import { journalLocked } from "./journal-extras";
 import { visibleRows } from "./row-access";
 import { hiddenFieldsFor } from "./field-access";
 import { cellText } from "./cell-text";
+import { isFormattedText, toPlain } from "./inline-markdown";
 import { isEmptyValue } from "./empty-value";
 import { optionColor, type OptionColor } from "./option-colors";
 import { isTagField } from "./page-properties";
@@ -177,6 +178,8 @@ export function rawValues(
   shown: Field[],
   settings: DatabaseSettings | undefined,
   tagColor: (name: string) => OptionColor | null,
+  // All properties of the database: which text is formatted (#126).
+  fields: Field[] = shown,
 ): RawValues {
   const out: RawValues = {};
   for (const f of shown) {
@@ -202,7 +205,7 @@ export function rawValues(
       const name = settings?.sprints?.find((s) => s.id === v)?.name;
       if (name) out[f.id] = { kind: "text", value: name };
     } else {
-      const text = cellText(v);
+      const text = isFormattedText(f, fields) ? toPlain(cellText(v)) : cellText(v);
       if (text.trim()) out[f.id] = { kind: "text", value: text.slice(0, 300) };
     }
   }
