@@ -3,6 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { openPasswordForm } from "./sign-in-form";
 
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
 // Accounts with e-mail and password, and passkeys, next to optional SSO.
 const setSignup = (on: boolean) => {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

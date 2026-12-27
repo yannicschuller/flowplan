@@ -422,7 +422,8 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
 .load-slow {
   position: sticky;
   top: var(--space-6);
-  z-index: 2;
+  /* Over a whiteboard's floating title card. */
+  z-index: 4;
   display: flex;
   justify-content: center;
   height: 0;

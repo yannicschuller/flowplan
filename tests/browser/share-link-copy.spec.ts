@@ -40,7 +40,7 @@ test("a new link offers to copy it in words", async ({ page }) => {
   await dialog.getByRole("button", { name: "Neuer Link" }).click();
   await dialog.getByLabel("Linkname").fill("Familie");
   await dialog.getByRole("button", { name: "Link erstellen" }).click();
-  const copy = dialog.locator(".sh-link").getByRole("button", { name: "Link kopieren", exact: true });
+  const copy = dialog.locator(".sh-link").locator(".confirm-button.primary");
   await expect(copy).toBeFocused();
   await expect(copy).toHaveText("Link kopieren");
   await copy.click();

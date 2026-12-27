@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { switchOn } from "./workspace-modules";
 
 // What does not come says so in its own place, with "Erneut versuchen" –
 // the page itself, "Meine Aufgaben", a chat channel – instead of a bare
@@ -55,7 +56,7 @@ test("a page that takes long says so after eight seconds", async ({ page }) => {
 test("„Meine Aufgaben“ that cannot be loaded offers another try", async ({ page }) => {
   await workspace(page);
   let failing = true;
-  await page.route("**/api/tasks/all?*", (route) => (failing ? route.fulfill(broken) : route.continue()));
+  await page.route(/\/api\/(tasks|records)\b/, (route) => (failing ? route.fulfill(broken) : route.continue()));
   await page.goto("/#tasks");
   const failed = page.locator("main .load-failed");
   await expect(failed).toContainText("Konnte nicht geladen werden.", { timeout: 30_000 });
@@ -67,13 +68,18 @@ test("„Meine Aufgaben“ that cannot be loaded offers another try", async ({ p
 
 test("a chat channel that cannot be loaded offers another try", async ({ page }, info) => {
   const { boot, command } = await workspace(page);
-  const { id } = await command({ action: "chat.channel.create", spaceId: boot.spaces[0].id, name: `laden-${info.project.name}-${Date.now()}` });
-  let failing = true;
-  await page.route(`**/api/chat/messages?*channel=${id}*`, (route) => (failing ? route.fulfill(broken) : route.continue()));
-  await page.goto(`/#chat/${id}`);
-  const failed = page.locator("main .load-failed");
-  await expect(failed).toContainText("Konnte nicht geladen werden.", { timeout: 30_000 });
-  failing = false;
-  await failed.getByRole("button", { name: "Erneut versuchen" }).click();
-  await expect(failed).toHaveCount(0);
+  const switchBack = await switchOn(page.request, boot.workspace.id, ["chat"]);
+  try {
+    const { id } = await command({ action: "chat.channel.create", spaceId: boot.spaces[0].id, name: `laden-${info.project.name}-${Date.now()}` });
+    let failing = true;
+    await page.route(`**/api/chat/messages?*channel=${id}*`, (route) => (failing ? route.fulfill(broken) : route.continue()));
+    await page.goto(`/#chat/${id}`);
+    const failed = page.locator("main .load-failed");
+    await expect(failed).toContainText("Konnte nicht geladen werden.", { timeout: 30_000 });
+    failing = false;
+    await failed.getByRole("button", { name: "Erneut versuchen" }).click();
+    await expect(failed).toHaveCount(0);
+  } finally {
+    await switchBack();
+  }
 });
