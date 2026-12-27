@@ -20,6 +20,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { saveInstanceSettings } = await import("../lib/instance-settings");
 const { blankOfficeFile } = await import("../lib/office-blank");
 const { newOfficeFile } = await import("../lib/office-new");
+const { withContentLocale } = await import("../lib/content-locale");
 const { officeOffer } = await import("../lib/office-server");
 const { currentLock } = await import("../lib/office-locks");
 const { replaceFileContent } = await import("../lib/file-versions");
@@ -170,6 +171,9 @@ test("a new file starts with what was chosen, only what fits its kind", async ()
   const dated = await newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Rechnung", start: "invoice", today: "2031-05-06" });
   const cells = new TextDecoder().decode((await unzip(new Uint8Array((await readUpload(dated.id))!))).get("xl/worksheets/sheet1.xml"));
   assert.match(cells, new RegExp(`<v>${Date.UTC(2031, 4, 6) / 86400000 + 25569}</v>`));
+  // In the language of the person, not only in German and English.
+  const french = await withContentLocale("fr", () => newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Facture", start: "invoice" }));
+  assert.match(new TextDecoder().decode((await unzip(new Uint8Array((await readUpload(french.id))!))).get("xl/sharedStrings.xml")), />Numéro de facture</);
   await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Falsch", start: "invoice", today: "6.5.2031" }));
   await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "slides", name: "Falsch", start: "budget" }), refusal(400));
   await assert.rejects(newOfficeFile(owner, { pageId: folder, kind: "sheet", name: "Falsch", start: "../budget" }));
