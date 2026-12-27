@@ -256,6 +256,7 @@
   "“{0}” stays a page and becomes a sub-page of a new record of the chosen database, with the same title and icon. The database's default record template applies.": "„{0}“ bleibt eine Seite und wird Unterseite eines neuen Eintrags der gewählten Datenbank, mit demselben Titel und Symbol. Die Standardvorlage der Datenbank wird übernommen.",
   "“{0}” unscheduled": "Termin von „{0}“ entfernt",
   "“{0}” uploaded": "„{0}“ hochgeladen",
+  "“{0}” was changed meanwhile. Which value counts?": "„{0}“ wurde inzwischen geändert. Welcher Wert zählt?",
   "“{0}” was changed while you were offline": "„{0}“ wurde geändert, während du offline warst",
   "“{0}” was due {1} – no device had Mail open.": "„{0}“ sollte schon {1} gesendet werden – kein Gerät hatte Mail offen.",
   "“{0}” was not created.": "„{0}“ wurde nicht erstellt.",

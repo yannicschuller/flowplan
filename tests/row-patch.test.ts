@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { patchBase, patchStillApplies, sameCell } from "../lib/row-patch";
+import { changedMeanwhile, patchBase, patchStillApplies, sameCell } from "../lib/row-patch";
 import type { Identity } from "../lib/types";
 
 test("cells compare by value; empty values are alike", () => {
@@ -34,6 +34,19 @@ test("a patch applies when its properties are unchanged, not otherwise", () => {
   assert.ok(!patchStillApplies(stored, { priority: null }, { priority: "Hoch", status: "Erledigt" }));
   assert.ok(!patchStillApplies(stored, [], { priority: "Hoch" }));
   assert.ok(!patchStillApplies(stored, { priority: null }, {}));
+});
+
+test("asked is only where somebody else changed the same value to another one", () => {
+  const base = { note: "Alt", amount: null };
+  assert.deepEqual(changedMeanwhile({ note: "Fremd", title: "Beta" }, base, { note: "Mein" }), ["note"]);
+  assert.deepEqual(changedMeanwhile({ note: "Alt", title: "Beta" }, base, { note: "Mein" }), []);
+  // Both wrote the same, or the server only took the spaces off.
+  assert.deepEqual(changedMeanwhile({ note: "Mein" }, base, { note: "Mein" }), []);
+  assert.deepEqual(changedMeanwhile({ note: "Mein" }, { note: "Mein " }, { note: "Mein Text" }), []);
+  // Emptied by somebody else.
+  assert.deepEqual(changedMeanwhile({ note: null }, base, { note: "Mein" }), ["note"]);
+  assert.deepEqual(changedMeanwhile({ amount: 12 }, base, { amount: 4711 }), ["amount"]);
+  assert.deepEqual(changedMeanwhile({ x: ["b"] }, { x: ["a"] }, { x: ["a", "c"] }), ["x"]);
 });
 
 test("the base holds the shown values of the changed properties", () => {

@@ -26,7 +26,19 @@ async function database(server: Server) {
   const restore = async () => server.command({ action: "snapshot.restore", pageId: id, snapshotId: (await read()).snapshots.at(-1).id });
   return { id, rowId, rows, record, restore };
 }
-const alert = (page: Page) => page.getByText(/Datensatz wurde geändert|von jemand anderem geändert/);
+// Two people changed the same value: which one counts.
+const question = (page: Page, mine: string, theirs: string) => {
+  const dialog = page.getByRole("alertdialog", { name: /wurde inzwischen geändert/ });
+  return {
+    dialog,
+    asked: async () => {
+      await expect(dialog).toBeVisible({ timeout: 20_000 });
+      await expect(dialog.getByRole("definition")).toHaveText([mine, theirs]);
+    },
+    mine: () => dialog.getByRole("button", { name: "Meine Änderung übernehmen" }).click(),
+    theirs: () => dialog.getByRole("button", { name: "Aktuellen Wert behalten" }).click(),
+  };
+};
 const pending = (page: Page) => page.locator(".offline-pending");
 
 type Cell = Editor & { rows: () => Promise<{ version: number; cells: Cells }[]>; id: string; rowId: string; input: (page: Page) => ReturnType<Page["getByRole"]> };
@@ -68,9 +80,17 @@ async function cell(server: Server): Promise<Cell> {
       await Promise.all([page.keyboard.press("Enter"), other.keyboard.press("Enter")]);
       await Promise.all(both.map((line) => line.tried()));
       await expect.poll(async () => (await rows())[0].cells.note, { timeout: 20_000 }).toMatch(/^Von der (einen|anderen)$/);
-      // Whose change came second is told.
-      const second = (await rows())[0].cells.note === "Von der einen" ? other : page;
-      await expect(alert(second).first()).toBeVisible({ timeout: 20_000 });
+      // Whose change came second is asked, and nothing is written over
+      // before the answer.
+      const first = (await rows())[0].cells.note!;
+      const [second, mine] = first === "Von der einen" ? [other, "Von der anderen"] : [page, "Von der einen"];
+      const ask = question(second, mine, first);
+      await ask.asked();
+      expect((await rows())[0].cells.note).toBe(first);
+      await ask.mine();
+      await editor.arrived(mine, 20_000);
+      await editor.shows(page, mine);
+      await editor.shows(other, mine);
     },
     replaced: async (page, text, back) => {
       // The version has the old note; the change waits and is made on it.
@@ -84,45 +104,114 @@ async function cell(server: Server): Promise<Cell> {
 }
 dataLossTests("Cell", cell);
 
+// Somebody else's change on the server, and this window hears of it.
+async function changed(page: Page, server: Server, editor: Editor, cells: Partial<Cells>) {
+  const { id, rowId, rows } = editor as Cell;
+  await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells });
+  await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
+}
+
 withEditor("Cell: somebody else's value arrives while one is still typing", "desktop", cell, async ({ page, editor, server }) => {
-  const { id, rowId, rows, input } = editor as Cell;
-  const theirs = async (cells: Partial<Cells>) => {
-    await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells });
-    await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
-  };
-  const told = page.locator(".toast", { hasText: "Deine Eingabe wurde nicht gespeichert" });
+  const { rowId, rows, input } = editor as Cell;
   const row = page.locator(`.data-table tbody tr[data-row-id="${rowId}"]`);
-  await editor.open(page);
-  // A plain field (a number) shows the new value – today's behaviour, who
-  // wins is an open question; what was typed is told.
-  await row.locator("td").nth(3).click();
   const number = row.getByRole("textbox", { name: "Zahl", exact: true });
-  await expect(number).toBeFocused();
-  await page.keyboard.type("4711");
-  await theirs({ amount: 12 });
-  await expect(told).toContainText("4711", { timeout: 20_000 });
-  await expect(number).toHaveValue("12");
-  await page.keyboard.press("Escape");
-  // A formatted text keeps what is being typed, and saves it over the new
-  // value – today's behaviour, the same open question.
-  await editor.type(page, "Noch nicht fertig", "open");
-  await theirs({ note: "Fremd", title: "Beta" });
+  const amount = async (text: string) => {
+    await row.locator("td").nth(3).click();
+    await expect(number).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type(text);
+  };
+  await editor.open(page);
+  // What is typed stays; saving asks. Escape answers nothing.
+  await amount("4711");
+  await changed(page, server, editor, { amount: 12, title: "Beta" });
   await expect(row).toContainText("Beta", { timeout: 20_000 });
+  await expect(number).toHaveValue("4711");
+  await page.keyboard.press("Enter");
+  let ask = question(page, "4711", "12");
+  await ask.asked();
+  await page.keyboard.press("Escape");
+  await expect(ask.dialog).toBeVisible();
+  expect((await rows())[0].cells.amount).toBe(12);
+  await ask.mine();
+  await expect.poll(async () => (await rows())[0].cells.amount, { timeout: 20_000 }).toBe(4711);
+  await expect(row).toContainText("4711");
+  // Escape in the cell drops it, as ever: nothing to ask.
+  await amount("1");
+  await changed(page, server, editor, { amount: 13, title: "Gamma" });
+  await expect(row).toContainText("Gamma", { timeout: 20_000 });
+  await page.keyboard.press("Escape");
+  await expect(row).toContainText("13");
+  await expect(ask.dialog).toHaveCount(0);
+  // A formatted text the same; the other value may stay.
+  await editor.type(page, "Noch nicht fertig", "open");
+  await changed(page, server, editor, { note: "Fremd", title: "Delta" });
+  await expect(row).toContainText("Delta", { timeout: 20_000 });
   await expect(input(page)).toHaveText("Noch nicht fertig");
   await page.keyboard.press("Enter");
-  await editor.arrived("Noch nicht fertig", 20_000);
+  ask = question(page, "Noch nicht fertig", "Fremd");
+  await ask.asked();
+  await ask.theirs();
+  await expect(ask.dialog).toHaveCount(0);
+  await editor.shows(page, "Fremd");
+  expect((await rows())[0].cells.note).toBe("Fremd");
+  // Another property changed meanwhile: no question.
+  await editor.type(page, "Nur die Notiz", "open");
+  await changed(page, server, editor, { title: "Epsilon" });
+  await expect(row).toContainText("Epsilon", { timeout: 20_000 });
+  await page.keyboard.press("Enter");
+  await editor.arrived("Nur die Notiz", 20_000);
+  await expect(ask.dialog).toHaveCount(0);
 });
 
-withEditor("Record page: somebody else's title arrives while one is still typing", "desktop", recordPage, async ({ page, editor, server }) => {
+withEditor("Cell: the window closes while it asks which value counts", "desktop", cell, async ({ page, context, editor, server }) => {
+  const { rows } = editor as Cell;
+  questions(page);
   await editor.open(page);
-  const { id, rowId, rows } = editor as Editor & { id: string; rowId: string; rows: () => Promise<{ version: number }[]> };
-  const title = page.getByRole("textbox", { name: "Titel des Eintrags" });
-  await title.fill("Halb fertig");
-  await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells: { title: "Von anderen" } });
-  await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
-  await expect(page.locator(".toast", { hasText: "Deine Eingabe wurde nicht gespeichert" })).toContainText("Halb fertig", { timeout: 20_000 });
-  await expect(title).toHaveValue("Von anderen");
+  await editor.type(page, "Getippt", "open");
+  await changed(page, server, editor, { note: "Fremd", title: "Beta" });
+  await expect(page.locator(".data-table")).toContainText("Beta", { timeout: 20_000 });
+  await page.keyboard.press("Enter");
+  await question(page, "Getippt", "Fremd").asked();
+  await closeTab(page);
+  // The next visit asks again; until then the other value stays.
+  const again = await context.newPage();
+  await again.goto(`/#page=${(editor as Cell).id}`);
+  const conflict = again.getByRole("dialog", { name: "Konflikt mit Offline-Änderungen" });
+  await expect(conflict).toContainText("Getippt", { timeout: 60_000 });
+  expect((await rows())[0].cells.note).toBe("Fremd");
+  await conflict.getByRole("button", { name: "Meine Änderung übernehmen" }).click();
+  await editor.arrived("Getippt", 20_000);
 });
+
+for (const project of ["desktop", "mobile"] as const)
+  withEditor(`Record page: somebody else's value arrives while one is still typing (${project})`, project, recordPage, async ({ page, editor, server }) => {
+    const { rows } = editor as Cell;
+    await editor.open(page);
+    const title = page.getByRole("textbox", { name: "Titel des Eintrags" });
+    await title.fill("Halb fertig");
+    await changed(page, server, editor, { title: "Von anderen", amount: 12 });
+    await expect(page.getByRole("button", { name: "Zahl: 12, ändern" })).toBeVisible({ timeout: 20_000 });
+    await expect(title).toHaveValue("Halb fertig");
+    await title.blur();
+    let ask = question(page, "Halb fertig", "Von anderen");
+    await ask.asked();
+    await ask.theirs();
+    await expect(title).toHaveValue("Von anderen");
+    expect((await rows())[0].cells.title).toBe("Von anderen");
+    // A property in its panel.
+    await page.getByRole("button", { name: "Notiz: Alt, ändern" }).click();
+    const note = page.getByRole("dialog", { name: "Notiz ändern" }).getByRole("textbox", { name: "Notiz" });
+    await note.fill("Getippt");
+    await changed(page, server, editor, { note: "Fremd", title: "Neu" });
+    await expect(title).toHaveValue("Neu", { timeout: 20_000 });
+    await expect(note).toHaveText("Getippt");
+    await note.blur();
+    ask = question(page, "Getippt", "Fremd");
+    await ask.asked();
+    await ask.mine();
+    await expect.poll(async () => (await rows())[0].cells.note, { timeout: 20_000 }).toBe("Getippt");
+  });
 
 withEditor("Cell: two quick changes, the tab closed while the first is on its way", "desktop", cell, async ({ page, context, editor }) => {
   const { rows, rowId } = editor as Cell;

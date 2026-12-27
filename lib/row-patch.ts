@@ -42,3 +42,12 @@ export function patchStillApplies(
 export function patchBase(cells: Record<string, unknown> | undefined, patch: Record<string, unknown>) {
   return Object.fromEntries(Object.keys(patch).map((k) => [k, cells?.[k] ?? null]));
 }
+
+// The changed properties that somebody else changed as well since `base`:
+// which value counts is asked (components/database-view.tsx). The same text
+// without its spaces around it – as the server stores it – is no change.
+const trimmed = (v: unknown) => (typeof v === "string" ? v.trim() : v);
+export function changedMeanwhile(now: Record<string, unknown>, base: Record<string, unknown>, patch: Record<string, unknown>) {
+  const same = (a: unknown, b: unknown) => sameCell(trimmed(a), trimmed(b));
+  return Object.keys(patch).filter((k) => !same(now[k], base[k]) && !same(now[k], patch[k]));
+}

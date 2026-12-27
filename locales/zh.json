@@ -256,6 +256,7 @@
   "“{0}” stays a page and becomes a sub-page of a new record of the chosen database, with the same title and icon. The database's default record template applies.": "“{0}”仍是一个页面，并成为所选数据库中一条新记录的子页面，标题和图标保持不变。将应用数据库的默认记录模板。",
   "“{0}” unscheduled": "已移除“{0}”的日期",
   "“{0}” uploaded": "“{0}”已上传",
+  "“{0}” was changed meanwhile. Which value counts?": "“{0}”在此期间已被更改。以哪个值为准？",
   "“{0}” was changed while you were offline": "“{0}”在你离线时已被更改",
   "“{0}” was due {1} – no device had Mail open.": "“{0}” 原定于 {1} 发送 – 当时没有设备打开邮件。",
   "“{0}” was not created.": "未创建“{0}”。",

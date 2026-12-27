@@ -19,6 +19,23 @@
   margin-top: 20px;
   flex-wrap: wrap;
 }
+/* Two values of which one counts (mineCounts). */
+.confirm-values {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+.confirm-values dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.confirm-values dd {
+  max-height: 30vh;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 /* A name or text asked for (promptText): the question as the field's
    label, the field across the dialog. */
 label.confirm-dialog-text {

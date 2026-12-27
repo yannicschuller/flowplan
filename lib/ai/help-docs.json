@@ -2990,7 +2990,7 @@
     "– Farbige Cursor und Auswahlen mit Namen zeigen, wo andere gerade schreiben; Bewegungen kommen ebenfalls sofort an.",
     "– Auch Seitenleiste, offene Datenbanken und Posteingang bleiben aktuell, ohne neu zu laden: Legt jemand eine Seite an, benennt sie um, ändert einen Eintrag in der Datenbank, die du offen hast, oder erwähnt dich, siehst du das nach wenigen Sekunden. Der Server meldet nur, dass sich etwas geändert hat – nie Titel oder Seiten, die du nicht sehen darfst; dein Browser holt dann das Geänderte mit deinen Rechten. Mehrere Tabs teilen sich dafür eine Verbindung. Ohne diese Verbindung (etwa hinter einem Proxy, der Server-Sent Events puffert) gleicht Flowplan wie bisher alle 10 Sekunden ab. {since=0.11.0}",
     "– Ohne Verbindung arbeitest du weiter; die Änderungen werden abgeglichen, sobald das Netz zurück ist.",
-    "– Datenbank-Änderungen werden auf Versionskonflikte geprüft: Hat jemand denselben Eintrag inzwischen geändert, wird deine Änderung nicht stillschweigend darübergeschrieben, sondern abgelehnt, und du siehst den neuen Stand.",
+    "– Datenbanken: Hat jemand denselben Wert geändert, während du ihn tippst, bleibt dein Text stehen. Beim Speichern fragt Flowplan, welcher Wert zählt, und zeigt beide. Andere Werte desselben Eintrags bleiben davon unberührt. {since=0.17.1}",
     "– Gäste mit Bearbeitungslink arbeiten ebenfalls live mit und sehen die Cursor der Mitglieder; Mitglieder sehen die Gäste als „Gast · “. Kommentare von Gästen sind nur über Freigabelinks zu sehen, nicht auf einer im Web veröffentlichten Seite. {since=0.11.5}",
     "– Auf Whiteboards gibt es zusätzlich Live-Cursor wie in Miro."
    ]
@@ -25492,7 +25492,7 @@
     "– Coloured cursors and selections with names show where others are writing; their movements arrive immediately too.",
     "– The sidebar, open databases and the inbox stay current too, without reloading: when someone creates or renames a page, changes a record in the database you have open, or mentions you, you see it within a few seconds. The server only says that something changed – never titles or pages you may not see; your browser then fetches what changed with your permissions. Tabs share one connection. Without that connection (for example behind a proxy that buffers server-sent events), Flowplan syncs every 10 seconds as before. {since=0.11.0}",
     "– Without a connection you keep working; changes are merged as soon as the network is back.",
-    "– Database changes are checked for version conflicts: if someone changed the same record in the meantime, your change is not silently written over it but refused, and you see the new state.",
+    "– Databases: when someone changes a value while you are typing it, your text stays. On saving, Flowplan asks which value counts and shows both. Other values of the same record are not affected. {since=0.17.1}",
     "– Guests with an edit link also work live and see the members' cursors; members see the guests as \"Guest · \". Guest comments are only visible through share links, not on a page published on the web. {since=0.11.5}",
     "– Whiteboards also have live cursors as in Miro."
    ]

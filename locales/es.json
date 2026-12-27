@@ -256,6 +256,7 @@
   "“{0}” stays a page and becomes a sub-page of a new record of the chosen database, with the same title and icon. The database's default record template applies.": "“{0}” sigue siendo una página y pasa a ser subpágina de un nuevo registro de la base de datos elegida, con el mismo título e icono. Se aplica la plantilla de registro predeterminada de la base de datos.",
   "“{0}” unscheduled": "Fecha de “{0}” quitada",
   "“{0}” uploaded": "“{0}” subido",
+  "“{0}” was changed meanwhile. Which value counts?": "«{0}» se ha cambiado entretanto. ¿Qué valor cuenta?",
   "“{0}” was changed while you were offline": "“{0}” se modificó mientras estabas sin conexión",
   "“{0}” was due {1} – no device had Mail open.": "“{0}” debía enviarse {1}: ningún dispositivo tenía el correo abierto.",
   "“{0}” was not created.": "No se ha creado «{0}».",
