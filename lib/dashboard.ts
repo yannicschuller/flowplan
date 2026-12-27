@@ -9,6 +9,7 @@ import { pageRole, requirePage } from "./permissions";
 import { visibleFields } from "./field-access";
 import { queryDatabaseRows } from "./database-query";
 import { relatedData } from "./related-data";
+import { databaseSettings } from "./database-settings";
 import { computeMetric } from "./dashboard-metric";
 import { defaultChart, type ChartConfig } from "./database-chart";
 import { journalDayDetails, journalLocked, lockedPageIds, requireUnlocked } from "./journal-extras";
@@ -218,6 +219,9 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
         fields,
         rows: shown,
         related: { ...related, [page.id]: shown },
+        // What the names in groups come from: a rollup's listed values, sprints.
+        ...(fields.some((f) => f.type === "rollup") ? { schemas: relatedSchemas } : {}),
+        ...(fields.some((f) => f.type === "sprint") ? { sprints: (await databaseSettings(page.id)).sprints ?? [] } : {}),
         // The filters did their work above: they may name values of
         // properties this person cannot see.
         view: { id: tile.id, name: tile.title || source.name, type: "chart", filters: [], sorts: [], chart } satisfies View,

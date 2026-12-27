@@ -6,6 +6,7 @@
 import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "./link-cell";
 import { linkIconHref, showsLinkIcon } from "@/lib/cell-links";
+import { databaseSettings } from "@/lib/database-settings";
 import { requestClockHours, requestLocale, serverT } from "@/lib/i18n-server";
 import type { ClockHours } from "@/lib/clock-pref";
 import { localeTag } from "@/lib/i18n";
@@ -23,7 +24,7 @@ import { PersonalFontStyle } from "./personal-font-style";
 import { recordHtml, recordPropertiesPlace, recordReferenceNames, recordSharePages, recordSubPagesPlace, recordTitle, type RecordScope } from "@/lib/record-share";
 import { publicHiddenFieldIds, stripCells } from "@/lib/field-access";
 import { computedCells } from "@/lib/database";
-import { displayText } from "@/lib/field-format";
+import { publicText, type PublicReader } from "@/lib/public-value";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { fileIdOf, fileUrls } from "@/lib/file-cells";
 import { publicPluginIds } from "@/lib/plugins";
@@ -55,7 +56,8 @@ const empty = (value: unknown) =>
 export async function renderPublicRecord(scope: RecordScope) {
   const t = await serverT();
   // Times of date properties without their own format (#1276).
-  const hours = await requestClockHours(await requestLocale());
+  const locale = await requestLocale();
+  const reader: PublicReader = { t, tag: localeTag(locale), hours: await requestClockHours(locale), sprints: (await databaseSettings(scope.page.id)).sprints };
   const { token, page, row } = scope;
   // Images only through this share, and only the record's own.
   const shareImage = async (value: string | undefined) => {
@@ -137,7 +139,7 @@ export async function renderPublicRecord(scope: RecordScope) {
             ) : f.type === "checkbox" ? (
               t("Ja", "Yes")
             ) : (
-              propertyValue(f, values[f.id], scope.fields, hours)
+              propertyValue(f, values[f.id], scope.fields, reader)
             )}
           </dd>
         </div>
@@ -158,7 +160,7 @@ export async function renderPublicRecord(scope: RecordScope) {
       {subPagesPlace === "bottom" && subPages}
     </>
   );
-  const tag = localeTag(await requestLocale());
+  const tag = localeTag(locale);
   const look = await shareAppearance(token);
   // The workspace's own logo, else the host's or the instance's (#1127).
   const branding = await publicBranding(page.workspace_id);
@@ -241,7 +243,7 @@ export async function renderPublicRecord(scope: RecordScope) {
     </main>
   );
 }
-function propertyValue(f: Field, value: unknown, fields: Field[], hours?: ClockHours) {
+function propertyValue(f: Field, value: unknown, fields: Field[], reader: PublicReader) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
@@ -251,7 +253,7 @@ function propertyValue(f: Field, value: unknown, fields: Field[], hours?: ClockH
     if (href) return <LinkFileIcon href={href} text={typeof value === "string" ? value : href} />;
     if (f.type === "formula") return "";
   }
-  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC", hours);
+  if (!isFormattedText(f, fields)) return publicText(f, value, { ...reader, fields });
   if (typeof value !== "string" || !value.trim()) return "";
   return <InlineText value={value} links oneLine={false} />;
 }

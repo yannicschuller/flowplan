@@ -101,7 +101,7 @@ function describe(draft: Draft, t: T): string {
       .flatMap(([, list]) => list)
       .find(([kind]) => kind === draft.kind)?.[1] ?? "",
   );
-  if (draft.kind === "between" || draft.kind === "outside") return t(`${name} ${draft.a} und ${draft.b}`, `${name} ${draft.a} and ${draft.b}`);
+  if (draft.kind === "between" || draft.kind === "outside") return t(`${name} ${draft.a} und ${draft.b}`, `${name} ${draft.a} and ${draft.b}||condition`);
   if (draft.kind in VALUES) return `${name} ${draft.a}`;
   if (draft.kind in TEXTS) return `${name}: ${draft.a}`;
   if (draft.kind === "date") return `${name} ${dates(t)[draft.period] ?? ""}`;

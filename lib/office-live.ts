@@ -428,15 +428,21 @@ async function freeLock(fileId: string, now = Date.now()) {
 }
 // A window closes: what it had not sent yet comes along, in its order, and
 // the file is free once no other window writes in it.
-export async function leaveOffice(user: Identity, fileId: string, client: string, generation: string | null, updates: { op: string; data: string }[]) {
+// `stays`: the browser asks before it closes the window; what waits is sent
+// already, and the window goes only with the next one.
+export async function leaveOffice(user: Identity, fileId: string, client: string, generation: string | null, updates: { op: string; data: string }[], stays = false) {
   await access(user, fileId);
+  const push = async () => {
+    if (generation) for (const { op, data } of updates) await pushOfficeUpdate(user, fileId, { generation, client, op, data: Buffer.from(data, "base64") });
+  };
+  if (stays) return await push();
   for (const listener of hub.listeners.get(fileId) ?? [])
     if (listener.client === client) {
       listener.editing = false;
       listener.left?.();
     }
   try {
-    if (generation) for (const { op, data } of updates) await pushOfficeUpdate(user, fileId, { generation, client, op, data: Buffer.from(data, "base64") });
+    await push();
   } finally {
     await signal(fileId, { type: "presence", client, user: { id: user.id, name: user.name }, data: null });
     await freeLock(fileId);

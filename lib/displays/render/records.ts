@@ -115,6 +115,7 @@ async function withRelated(source: Source, fields: Field[]) {
   if (source.related || !fields.some((f) => f.type === "relation" || COMPUTED.has(f.type))) return;
   source.related = await relatedData(source.reader.user, source.page);
   const { related, relatedSchemas } = source.related;
+  source.cells.schemas = relatedSchemas;
   // Rollups count only what a display may bring along, too.
   for (const [pageId, rows] of Object.entries(related)) {
     if (await source.reader.source(pageId)) source.cells.related[pageId] = related[pageId] = rows.filter((row) => row.access !== "private");

@@ -335,25 +335,34 @@ export async function exportDocx({ superdoc, core }: DocView): Promise<Blob> {
   return made.type === DOCX ? made : new Blob([made], { type: DOCX });
 }
 // What is done in a view, as steps another view of the same document can take.
-export type Recorded = { make: Step["constructor"]; json: unknown }[];
-export function record(view: DocView, into: Recorded, counts: () => boolean): () => void {
+// Transaction by transaction: only the person's own steps are heard of, not
+// what the library adds to each (the first letter in an empty paragraph gets
+// a run around it), and the next one counts on that.
+export type Recorded = { make: Step["constructor"]; json: unknown }[][];
+export function record(view: Pick<DocView, "core">, into: Recorded, counts: () => boolean): () => void {
   const editor = view.core();
   const hear = ({ transaction }: { transaction: Transaction }) => {
-    if (transaction.docChanged && counts()) for (const step of transaction.steps) into.push({ make: step.constructor, json: step.toJSON() });
+    if (transaction.docChanged && counts()) into.push(transaction.steps.map((step) => ({ make: step.constructor, json: step.toJSON() })));
   };
   editor.on("transaction", hear as never);
   return () => editor.off("transaction", hear as never);
 }
-export function replay(view: DocView, steps: Recorded) {
-  const { state, schema, view: pm } = view.core();
-  const tr = state.tr;
-  for (const { make, json } of steps)
-    try {
-      tr.step(make.fromJSON(schema, json));
-    } catch {
-      // Does not fit any more: the rest may.
-    }
-  if (tr.docChanged) pm.dispatch(tr);
+// False: something did not fit any more and is missing, which is told.
+export function replay(view: Pick<DocView, "core">, transactions: Recorded): boolean {
+  let all = true;
+  for (const steps of transactions) {
+    const { state, schema, view: pm } = view.core();
+    const tr = state.tr;
+    for (const { make, json } of steps)
+      try {
+        tr.step(make.fromJSON(schema, json));
+      } catch {
+        // The rest may fit.
+        all = false;
+      }
+    if (tr.docChanged) pm.dispatch(tr);
+  }
+  return all;
 }
 
 // What is selected in one view, in another of the same document. The library's

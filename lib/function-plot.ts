@@ -281,7 +281,7 @@ export function plotSvg(config: PlotConfig, view: PlotView, label: string): stri
       for (const p of analysed.points()) {
         if (p.kind === "zero" || p.x < view.xMin || p.x > view.xMax || p.y < view.yMin || p.y > view.yMax) continue;
         const [cx, cy] = [sx(p.x), sy(p.y)];
-        const letter = { max: tr("H", "max"), min: tr("T", "min"), inflection: tr("W", "IP"), saddle: tr("S", "S") }[p.kind];
+        const letter = { max: tr("H", "max"), min: tr("T", "min||maths"), inflection: tr("W", "IP"), saddle: tr("S", "S") }[p.kind];
         const shape =
           p.kind === "max" || p.kind === "min"
             ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${color}"/>`
@@ -647,7 +647,7 @@ export function mountPlot(element: HTMLElement, initial: PlotConfig, options: Mo
       return input;
     };
     const area = f.area || null;
-    const areaBox = toggle(tr("Fläche", "Area"), tr("Fläche unter dem Graphen schraffieren, mit Integral und Mittelwert", "Hatch the area under the graph, with the integral and the mean value"), !!area, (on) => {
+    const areaBox = toggle(tr("Fläche", "Area||measure"), tr("Fläche unter dem Graphen schraffieren, mit Integral und Mittelwert", "Hatch the area under the graph, with the integral and the mean value"), !!area, (on) => {
       update(i, { area: on ? { from: "0", to: "1" } : null });
       renderInputs();
     });
@@ -656,7 +656,7 @@ export function mountPlot(element: HTMLElement, initial: PlotConfig, options: Mo
       const to = bound(area.to, tr("Obere Grenze", "Upper bound"), (text) => update(i, { area: { from: config.functions[i].area?.from ?? "0", to: text } }));
       const span = document.createElement("span");
       span.className = "plot-bounds";
-      span.append(document.createTextNode(tr("von", "from")), from, document.createTextNode(tr("bis", "to")), to);
+      span.append(document.createTextNode(tr("von", "from||range")), from, document.createTextNode(tr("bis", "to||range")), to);
       areaBox.parentElement!.after(span);
     }
     return row;

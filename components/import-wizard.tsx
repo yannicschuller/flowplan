@@ -1249,7 +1249,7 @@ function Warnings({ list }: { list: string[] }) {
   return (
     <div className="import-wizard-warnings">
       <strong>
-        <WarningCircle size={15} aria-hidden /> {t(`${list.length} Hinweise`, `${list.length} notes`)}
+        <WarningCircle size={15} aria-hidden /> {t(`${list.length} Hinweise`, `${list.length} notes||hints`)}
       </strong>
       <ul>
         {list.map((w) => (
@@ -1532,7 +1532,7 @@ function Target({
   const t = useT();
   return (
     <fieldset className="import-wizard-target">
-      <legend>{t("Wohin", "Where")}</legend>
+      <legend>{t("Wohin", "Where||target")}</legend>
       <p className="import-wizard-workspace">
         {t("Arbeitsbereich", "Workspace")}: <strong className="ws-break">{workspace}</strong>
       </p>

@@ -5,6 +5,7 @@
 // answer is still a record: each question is a property of the database
 // (a matrix has one per row). Client-safe: the same checks run in the
 // browser and on the server.
+import { readNumber } from "./table-database";
 import { z } from "zod";
 import { newTimeRefused, validDateValue } from "./date-values";
 import type { Field, FieldType } from "./types";
@@ -221,7 +222,7 @@ export function validateSurvey(survey: Survey, fields: Field[], values: Record<s
       else if (q.maxChoices && list.length > q.maxChoices) bad(`Bitte höchstens ${q.maxChoices} wählen.`, `Please choose at most ${q.maxChoices}.`);
       else cells[q.field] = list;
     } else if (["rating", "nps", "scale", "slider", "number"].includes(q.type)) {
-      const n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
+      const n = typeof v === "number" ? v : (readNumber(String(v)) ?? Number.NaN);
       const r = range(q);
       if (!Number.isFinite(n)) bad("Bitte eine Zahl angeben.", "Please enter a number.");
       else if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) bad(`Bitte zwischen ${r.min ?? "…"} und ${r.max ?? "…"}.`, `Please enter a value between ${r.min ?? "…"} and ${r.max ?? "…"}.`);
@@ -282,7 +283,7 @@ export function newQuestion(type: SurveyType, locale: Locale): { question: Surve
             { field: `new:${id}-1`, label: t("Aussage 1", "Statement 1") },
             { field: `new:${id}-2`, label: t("Aussage 2", "Statement 2") },
           ],
-          columns: [t("Stimme gar nicht zu", "Strongly disagree"), t("Eher nicht", "Disagree"), t("Neutral", "Neutral"), t("Eher ja", "Agree"), t("Stimme voll zu", "Strongly agree")],
+          columns: [t("Stimme gar nicht zu", "Strongly disagree"), t("Eher nicht", "Disagree"), t("Neutral", "Neutral"), t("Eher ja", "Agree||survey"), t("Stimme voll zu", "Strongly agree")],
         },
         title: t("Bewerte die Aussagen", "Rate the statements"),
       };

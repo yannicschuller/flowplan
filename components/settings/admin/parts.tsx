@@ -331,7 +331,7 @@ export function Pager({
   return (
     <footer className="ux-pager">
       <span className="ux-pager-count muted" aria-live="polite">
-        {t(`${from}–${to} von ${all}`, `${from}–${to} of ${all}`)}
+        {t(`${from}–${to} von ${all}`, `${from}–${to} of ${all}||range`)}
       </span>
       {pages > 1 && (
         <nav className="ux-pages" aria-label={label || t("Seiten", "Pages")}>

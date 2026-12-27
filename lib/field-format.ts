@@ -141,8 +141,10 @@ export function formatFieldDate(
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
   hours?: ClockHours,
+  tag?: string,
 ) {
   return formatDateValue(value, zone, {
+    tag,
     date: field?.format || "",
     time: String(propertyClock(field?.timeFormat, hours)),
   });
@@ -156,8 +158,9 @@ export function formatTimestamp(
   field?: Pick<Field, "format" | "timeFormat">,
   zone?: string,
   hours?: ClockHours,
+  tag?: string,
 ) {
-  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone, hours) : "";
+  return value ? formatFieldDate(sqlTimestampToIso(value), field, zone, hours, tag) : "";
 }
 // A formula's date or timestamp result with the format "Datum" (#1385),
 // like a date property in the standard format (times in the reader's clock,
@@ -168,9 +171,27 @@ export function formulaDateText(
   value: unknown,
   zone?: string,
   hours?: ClockHours,
+  tag?: string,
 ): string | null {
   if (!isFormulaDate(field) || !validDateValue(value)) return null;
-  return formatFieldDate(value, undefined, zone, hours);
+  return formatFieldDate(value, undefined, zone, hours, tag);
+}
+// A rollup's result that is one number or one date: shares as percent, other
+// numbers with at most two decimals, the earliest or latest date like a date
+// property (#1643). null: anything else (a list, an error, no result).
+export function rollupValueText(
+  field: Pick<Field, "aggregate">,
+  value: unknown,
+  zone?: string,
+  hours?: ClockHours,
+  tag: string = LOCALE_TAG,
+): string | null {
+  if (typeof value === "number")
+    return new Intl.NumberFormat(tag, {
+      maximumFractionDigits: 2,
+      ...(percentAggregate(field.aggregate) ? { style: "percent" as const } : {}),
+    }).format(value);
+  return validDateValue(value) ? formatFieldDate(value, undefined, zone, hours, tag) : null;
 }
 // A formula's number result: in its format or with its unit, else as the
 // page's language writes numbers, without grouping (a year stays "2026") and
@@ -183,22 +204,25 @@ export function formulaNumberText(
   if (field.type !== "formula" || typeof value !== "number") return null;
   return formulaNumberFormat(field) ? formatFieldNumber(value, field, field.decimals, tag) : formatNumber(value, "plain", field.decimals, tag);
 }
-// Plain text of a cell as people see it (public pages, previews).
+// Plain text of a cell as people see it, for the types whose value says it
+// all. People, related records, files and sprints need names: lib/cell-label.ts.
 export function displayText(
-  field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
+  field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit" | "aggregate">,
   value: unknown,
   zone?: string,
   hours?: ClockHours,
+  tag: string = LOCALE_TAG,
 ) {
-  if (field.type === "number" && typeof value === "number") return formatFieldNumber(value, field);
-  const formulaNumber = formulaNumberText(field, value);
+  if (field.type === "number" && typeof value === "number") return formatFieldNumber(value, field, field.decimals, tag);
+  const formulaNumber = formulaNumberText(field, value, tag);
   if (formulaNumber !== null) return formulaNumber;
-  if (field.type === "date" && typeof value === "string" && value)
-    return formatFieldDate(value, field, zone, hours);
+  if (["date", "last_contact", "next_step"].includes(field.type) && typeof value === "string" && value)
+    return formatFieldDate(value, field, zone, hours, tag);
   if (isTimestampType(field.type) && typeof value === "string")
-    return formatTimestamp(value, field, zone, hours);
-  const formulaDate = formulaDateText(field, value, zone, hours);
+    return formatTimestamp(value, field, zone, hours, tag);
+  const formulaDate = formulaDateText(field, value, zone, hours, tag);
   if (formulaDate !== null) return formulaDate;
+  if (field.type === "rollup") return rollupValueText(field, value, zone, hours, tag) ?? cellText(value);
   return cellText(value);
 }
 

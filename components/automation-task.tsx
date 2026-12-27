@@ -4,6 +4,7 @@
 // database – text with placeholders (and a heading with them, #413; both
 // with the placeholder picker), person, due date relative to the run, and
 // for a database the properties it fills.
+import { useWorkspaceChanges } from "./use-workspace-changes";
 import { useEffect, useState, type ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -64,6 +65,8 @@ export function taskLabel(a: TaskAction, databases: DatabaseRef[], t: T) {
 // The task database's properties (and whether the person may write there).
 function useTaskSchema(id: string, t: T) {
   const [schema, setSchema] = useState<{ id: string; value: TaskSchema } | null>(null);
+  const [changes, setChanges] = useState(0);
+  useWorkspaceChanges(() => setChanges((n) => n + 1), [id], !!id);
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -84,7 +87,7 @@ function useTaskSchema(id: string, t: T) {
     return () => {
       active = false;
     };
-  }, [id, t]);
+  }, [id, t, changes]);
   return schema?.id === id ? schema.value : null;
 }
 

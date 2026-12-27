@@ -12,7 +12,7 @@ const count = (n: number) => n.toLocaleString(LOCALE_TAG);
 export function summaryLine(t: T, s: ImportSummary) {
   return [
     t(`${count(s.updated)} aktualisiert`, `${count(s.updated)} updated`),
-    t(`${count(s.added)} neu`, `${count(s.added)} added`),
+    t(`${count(s.added)} neu`, `${count(s.added)} added||count`),
     t(`${count(skippedTotal(s))} übersprungen`, `${count(skippedTotal(s))} skipped`),
   ].join(" · ");
 }

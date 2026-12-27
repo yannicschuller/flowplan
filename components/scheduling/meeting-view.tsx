@@ -116,7 +116,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
     const live = meetingLive(i, now);
     const meta = [
       i.people === 1 ? t("1 Person", "1 person") : t(`${i.people} Personen`, `${i.people} people`),
-      ...(i.series ? [t("Serie", "Series")] : []),
+      ...(i.series ? [t("Serie", "Series||meeting")] : []),
       ...(i.response === "needs" ? [t("Antwort offen", "Not answered")] : []),
     ];
     return (
@@ -134,7 +134,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           </span>
           <span className="meetings-item-text">
             <span className="meetings-item-title">
-              {live && <span className="meetings-item-live">{t("Läuft", "Live")}</span>}
+              {live && <span className="meetings-item-live">{t("Läuft", "Live||meeting")}</span>}
               {i.title}
             </span>
             <small>{i.status === "poll" ? t("Abstimmung läuft", "Poll running") : meta.join(" · ")}</small>
@@ -211,7 +211,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             <nav className="meetings-list" aria-label={t("Meetings", "Meetings")}>
               {polls.length > 0 && (
                 <section className="meetings-day">
-                  <h2>{t("Terminabstimmungen", "Polls")}</h2>
+                  <h2>{t("Terminabstimmungen", "Polls||times")}</h2>
                   <ul>{polls.map(item)}</ul>
                 </section>
               )}
@@ -259,7 +259,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
 }
 
 function responseLabel(t: ReturnType<typeof useT>, r: MeetingResponse) {
-  return { needs: t("Offen", "Pending"), accepted: t("Zugesagt", "Accepted"), declined: t("Abgesagt", "Declined"), tentative: t("Vielleicht", "Maybe") }[r];
+  return { needs: t("Offen", "Pending||reply"), accepted: t("Zugesagt", "Accepted"), declined: t("Abgesagt", "Declined"), tentative: t("Vielleicht", "Maybe") }[r];
 }
 
 // One meeting (rebuilt with the settings dialogs' groups): the waiting
@@ -364,7 +364,7 @@ function MeetingDetailView({
         <div className="mv-top-text">
           <span className="mv-status" data-status={status}>
             {status === "poll" ? t("Termin wird abgestimmt", "Time is being voted on") : status === "running" ? t("Läuft gerade", "Running now") : t("Geplant", "Planned")}
-            {series && ` · ${t("Serie", "Series")}`}
+            {series && ` · ${t("Serie", "Series||meeting")}`}
           </span>
           <h1 id="mv-title">{m.title}</h1>
           {m.status !== "poll" && (
@@ -677,7 +677,7 @@ function MeetingDetailView({
               if (await command({ action: "scheduling.cancel", meetingId: m.id }, t("Meeting abgesagt.", "Meeting cancelled."))) navigate("#meetings");
             }}
           >
-            {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel")}
+            {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel||meeting")}
           </button>
         </footer>
       )}

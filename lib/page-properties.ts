@@ -8,6 +8,7 @@
 // the commands. Pages of end-to-end encrypted spaces have neither: the
 // server would read them.
 
+import { readNumber } from "./table-database";
 import { tagIdsWithinName } from "./tag-paths";
 export const PAGE_TAG_COLORS = ["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"] as const;
 export type PageTagColor = (typeof PAGE_TAG_COLORS)[number];
@@ -274,10 +275,10 @@ export function matchesPropertyFilter(
       return !!value === (filter.value === "true");
     case "number": {
       const n = Number(value),
-        a = Number(filter.value.replace(",", "."));
+        a = readNumber(filter.value) ?? Number.NaN;
       if (!Number.isFinite(n) || !Number.isFinite(a)) return false;
       if (filter.op === "between") {
-        const b = Number(String(filter.to).replace(",", "."));
+        const b = readNumber(String(filter.to)) ?? Number.NaN;
         return Number.isFinite(b) && n >= Math.min(a, b) && n <= Math.max(a, b);
       }
       return compare(n - a, filter.op);

@@ -51,7 +51,7 @@ export async function publicDocumentHtml(html: string, options: PublicDocumentOp
 }
 async function documentHtml(html: string, options: PublicDocumentOptions) {
   const { token, pages, page, row } = options;
-  const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined, options.hours);
+  const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined, options.hours, contentLocale());
   const shown = new Set([...options.plugins, ...(await flowletIdsIn(embedded))]);
   const drawn = await withInkPictures(shortShareLinks(withPublicPlugins(embedded, shown), token, options.customHost), page, row ? { row } : {});
   // Flowlets as their still pictures, last: nothing cleans or rewrites them.

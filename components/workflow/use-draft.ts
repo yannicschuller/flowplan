@@ -41,6 +41,10 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
   const [history, setHistory] = useState({ undo: false, redo: false });
   const dirty = useRef(false),
     inflight = useRef(false),
+    // Own changes are on their way: not on the server yet, no longer dirty.
+    travelling = useRef(false),
+    keepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    keepNow = useRef(() => {}),
     lastVector = useRef<Uint8Array>(Y.encodeStateVector(doc));
   // Made in an effect (not during render): React may run effects twice and
   // a destroyed manager would track nothing.
@@ -56,6 +60,8 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       if (origin !== "remote") {
         dirty.current = true;
         setSave("pending");
+        // The browser may be ended before the next save.
+        keepTimer.current ??= setTimeout(() => keepNow.current(), 200);
       }
     };
     const undo = new Y.UndoManager([doc.getMap("nodes"), doc.getMap("edges"), doc.getMap("settings")], { trackedOrigins: new Set([LOCAL]), captureTimeout: 400 });
@@ -77,11 +83,16 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
   const part = useRef<PartWriter<BoardPart> | null>(null);
   const kept = useRef<Y.Snapshot | null>(null);
   const keep = useCallback(() => {
+    clearTimeout(keepTimer.current);
+    keepTimer.current = undefined;
     const now = Y.snapshot(doc);
     if (kept.current && Y.equalSnapshots(kept.current, now)) return;
     kept.current = now;
     void part.current?.keep({ update: Y.encodeStateAsUpdate(doc, lastVector.current) });
   }, [doc]);
+  useEffect(() => {
+    keepNow.current = keep;
+  }, [keep]);
   useEffect(() => {
     part.current = null;
     if (!editable) return;
@@ -104,6 +115,7 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     const update = send ? Y.encodeStateAsUpdate(doc, lastVector.current) : null;
     if (send) {
       dirty.current = false;
+      travelling.current = true;
       setSave("saving");
     }
     try {
@@ -119,7 +131,12 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       Y.applyUpdate(doc, from64(result.state), "remote");
       if (send) {
         lastVector.current = vector;
-        if (!dirty.current) {
+        // Everything is on the server – or changed while it was sent: kept anew.
+        if (dirty.current) {
+          if (keepTimer.current) keep();
+        } else {
+          clearTimeout(keepTimer.current);
+          keepTimer.current = undefined;
           kept.current = null;
           void part.current?.drop();
         }
@@ -140,13 +157,20 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       }
     } finally {
       inflight.current = false;
+      if (send) travelling.current = false;
     }
   }, [doc, editable, generation, keep, onError, onReload, pageId]);
   useEffect(() => {
     void sync();
     const timer = setInterval(() => void sync(), 1000);
+    // As for a whiteboard: also what a save still carries (the browser drops
+    // that request with the page), asked while the page still runs, and kept
+    // on this device before a phone ends the app in the background.
+    const unsent = () => editable && (dirty.current || travelling.current);
+    let left: Y.Snapshot | null = null;
     const leave = () => {
-      if (!editable || !dirty.current) return;
+      if (!unsent() || (left && Y.equalSnapshots(left, Y.snapshot(doc)))) return;
+      left = Y.snapshot(doc);
       const body = JSON.stringify({ action: "workflow.sync", pageId, generation, update: to64(Y.encodeStateAsUpdate(doc, lastVector.current)), cursor: null });
       const writer = part.current,
         sent = Y.snapshot(doc);
@@ -158,10 +182,24 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
         })
         .catch(() => {});
     };
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (!unsent()) return;
+      leave();
+      event.preventDefault();
+    };
+    const hidden = () => {
+      if (document.visibilityState !== "hidden" || !unsent()) return;
+      keep();
+      void sync();
+    };
+    window.addEventListener("beforeunload", leaving);
     window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("beforeunload", leaving);
       window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
       leave();
     };
   }, [sync, doc, editable, generation, keep, pageId]);

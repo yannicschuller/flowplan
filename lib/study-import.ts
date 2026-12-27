@@ -19,6 +19,7 @@
 // - Text properties other than the title hold inline Markdown: imported
 //   text is escaped so it shows as written (as the CSV import does); the
 //   cloze syntax {{c1::…}} stays as it is.
+import { readNumber } from "./table-database";
 import Papa from "papaparse";
 import { csvImportText } from "./cell-text";
 import { escapeInline, isFormattedText } from "./inline-markdown";
@@ -173,7 +174,7 @@ export function planImport(rows: string[][], mapping: string[], header: boolean,
       if (raw.length > MAX_IMPORT_VALUE) tooLong = true;
       if (!raw) return;
       if (field.type === "multiselect") cells[id] = [...new Set([...((cells[id] as string[]) || []), ...splitTags(raw)])];
-      else if (field.type === "number") cells[id] = Number.isFinite(Number(raw.replace(",", "."))) ? Number(raw.replace(",", ".")) : raw;
+      else if (field.type === "number") cells[id] = readNumber(raw) ?? raw;
       else cells[id] = isFormattedText(field, fields) ? escapeInline(raw) : raw;
     });
     if (tooLong) {

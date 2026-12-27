@@ -98,7 +98,7 @@ export function RecordToPage({
             )}
           </p>
           <label>
-            {t("Ort", "Location")}
+            {t("Ort", "Location||position")}
             <Select value={target} onChange={(e) => setTarget(e.target.value)}>
               {plan.targets.map((x) => (
                 <option key={keyOf(x)} value={keyOf(x)}>

@@ -22,7 +22,8 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useMasonry } from "./use-masonry";
-import { Modal, PageIcon, api } from "./ui";
+import { ApiError, Modal, PageIcon, api } from "./ui";
+import { useWorkspaceChanges } from "./use-workspace-changes";
 import { Select } from "./select";
 import { TagSymbol } from "./tag-symbol";
 import { TileLookFields, lookFromDraft, type LookDraft } from "./tile-look-fields";
@@ -77,6 +78,8 @@ type TileData =
       fields: Field[];
       rows: Row[];
       related: Record<string, Row[]>;
+      schemas: Record<string, Field[]>;
+      sprints: { id: string; name: string }[];
       journalId: string;
       days: { id: string; date: string; written: boolean; excerpt: string }[];
       tasks: { pageId: string; rowId: string | null; index: number; text: string; due: string | null; dueAt?: string | null; title: string; icon: string }[];
@@ -492,6 +495,8 @@ function TileBody({
             rows={data.rows}
             related={data.related || {}}
             members={members}
+            schemas={data.schemas}
+            sprints={data.sprints}
             editable={false}
             valuesFolded
             onSave={async () => undefined}
@@ -619,9 +624,12 @@ function ViewTile({
   async function load() {
     try {
       const next = await api<DatabaseData & { page: Page; role: Role }>(`/api/pages/${tile.source}`);
-      if (alive.current) setSource(next);
-    } catch {
-      if (alive.current) setFailed(true);
+      if (!alive.current) return;
+      setSource(next);
+      setFailed(false);
+    } catch (error) {
+      // Offline or the server restarting: what is shown stays.
+      if (alive.current && (!source || (error instanceof ApiError && [403, 404, 423].includes(error.status)))) setFailed(true);
     }
   }
   useEffect(() => {
@@ -632,6 +640,8 @@ function ViewTile({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tile.source]);
+  // Records, properties and views changed elsewhere.
+  useWorkspaceChanges(() => void load(), [tile.source]);
   if (failed || !data.available) return <Unavailable />;
   if (!source || !source.database) return <p className="dashboard-muted">{t("Ansicht wird geöffnet …", "Opening view …")}</p>;
   const chosen = source.database.views.filter((v) => v.id === (data.view || tile.view) && v.type !== "form");
@@ -850,7 +860,7 @@ function TileEditor({
                 <label>
                   {t("Diagrammart", "Chart type")}
                   <Select value={String(draft.kind)} onChange={(e) => set({ kind: e.target.value })}>
-                    <option value="bar">{t("Säulen", "Columns")}</option>
+                    <option value="bar">{t("Säulen", "Columns||chart")}</option>
                     <option value="horizontal">{t("Balken", "Bars")}</option>
                     <option value="line">{t("Linie", "Line")}</option>
                     <option value="donut">{t("Donut", "Donut")}</option>

@@ -4,11 +4,10 @@
 // written as people read them in the table – names instead of ids, formatted
 // numbers and dates. Client-safe and pure.
 import { CSV_FORMULA, cellText } from "./cell-text";
-import { fieldUnit, formatFieldDate, formatFieldNumber, formatTimestamp, formulaDateText, formulaNumberFormat } from "./field-format";
+import { formatFieldDate, formatFieldNumber, formatTimestamp, formulaDateText, formulaNumberText } from "./field-format";
+import { cellLabel } from "./cell-label";
 import { fileLabel, fileUrls } from "./file-cells";
 import { formatDuration } from "./durations";
-import { LOCALE_TAG } from "./locale-tag";
-import { percentAggregate } from "./rollups";
 import type { Field, Row } from "./types";
 import { isFormattedText, toPlain } from "./inline-markdown";
 
@@ -19,6 +18,10 @@ export type ClipboardContext = {
   related?: Record<string, readonly Pick<Row, "id" | "cells">[]>;
   files?: readonly { url: string; name: string }[];
   sprints?: readonly { id: string; name: string }[];
+  // This database's properties and those of the linked ones: what a rollup lists.
+  fields?: readonly Field[];
+  schemas?: Readonly<Record<string, readonly Field[]>>;
+  t?: (de: string, en: string) => string;
   // Checkbox values and placeholders in the reader's language.
   yes: string;
   no: string;
@@ -30,7 +33,7 @@ export type ClipboardContext = {
 
 // Values of these types are numbers, dates or ids: never a formula for a
 // spreadsheet, so they keep a leading "-" without an apostrophe.
-const NON_TEXT: Field["type"][] = ["number", "date", "checkbox", "created_at", "updated_at", "id", "progress", "time", "rollup"];
+const NON_TEXT: Field["type"][] = ["number", "date", "checkbox", "created_at", "updated_at", "id", "progress", "time", "last_contact", "next_step"];
 
 const list = (value: unknown) => (Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value]);
 
@@ -75,16 +78,15 @@ export function clipboardCell(field: Field, value: unknown, ctx: ClipboardContex
       return typeof value === "number" && value ? formatDuration(value) : "";
     case "progress":
       return typeof value === "number" ? `${Math.round(value * 100)} %` : "";
+    // Numbers, dates, listed values and errors as the table says them.
     case "rollup":
-      if (typeof value !== "number") return cellText(value);
-      return new Intl.NumberFormat(LOCALE_TAG, {
-        maximumFractionDigits: 2,
-        ...(percentAggregate(field.aggregate) ? { style: "percent" as const } : {}),
-      }).format(value);
+    case "sla":
+    case "last_contact":
+    case "next_step":
+      return cellLabel(field, value, ctx);
     case "formula":
-      if (typeof value === "number" && formulaNumberFormat(field)) return formatFieldNumber(value, field);
       // A date result in the chosen date format (#1385).
-      return formulaDateText(field, value, ctx.zone) ?? cellText(value);
+      return formulaNumberText(field, value) ?? formulaDateText(field, value, ctx.zone) ?? cellText(value);
     case "checklist":
       return list(value)
         .map((item) =>
@@ -107,7 +109,7 @@ export function clipboardTable(fields: Field[], rows: Pick<Row, "cells">[], ctx:
     header: fields.map((f) => f.name),
     rows: rows.map((r) => fields.map((f) => clipboardCell(f, r.cells[f.id], ctx, isFormattedText(f, fields)))),
     numeric: rows.map((r) =>
-      fields.map((f) => NON_TEXT.includes(f.type) || (f.type === "formula" && typeof r.cells[f.id] === "number")),
+      fields.map((f) => NON_TEXT.includes(f.type) || ((f.type === "formula" || f.type === "rollup") && typeof r.cells[f.id] === "number")),
     ),
   };
 }

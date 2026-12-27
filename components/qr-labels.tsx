@@ -229,7 +229,7 @@ export default function QrLabelsDialog({
       </p>
       <div className="qr-labels-layout">
         <div className="qr-labels-form">
-          <SettingsGroup title={t("Bogen", "Sheet")}>
+          <SettingsGroup title={t("Bogen", "Sheet||labels")}>
             <SettingsRow label={t("Etikettenbogen", "Label sheet")} htmlFor={`${ids}-preset`}>
               <Select id={`${ids}-preset`} value={settings.preset} onChange={(e) => set("preset", e.target.value)}>
                 {LABEL_PRESETS.map((p) => (

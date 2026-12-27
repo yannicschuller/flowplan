@@ -20971,7 +20971,8 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Ein Vokabular sammelt die Begriffe deines Teams und erklärt sie dort, wo sie stehen: Flowplan markiert sie in Dokumenten, Einträgen und Whiteboards und zeigt beim Überfahren die Erklärung."
+    "Ein Vokabular sammelt die Begriffe deines Teams und erklärt sie dort, wo sie stehen: Flowplan markiert sie in Dokumenten, Einträgen und Whiteboards und zeigt beim Überfahren die Erklärung.",
+    "Der erste Schritt ist immer, eine Datenbank zum Vokabular zu machen. Erst danach kannst du Begriffe auch direkt aus einem Text aufnehmen."
    ]
   },
   {
@@ -21014,7 +21015,8 @@
    "heading": "Begriff aus einem Text aufnehmen",
    "anchor": "begriff-aus-einem-text-aufnehmen",
    "paragraphs": [
-    "Markiere im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü Zum Vokabular hinzufügen. Du kannst die Erklärung gleich dazuschreiben oder mit Hinzufügen und öffnen im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag Im Vokabular öffnen. Du siehst ihn nur, wenn du in mindestens einem Vokabular Einträge anlegen darfst.",
+    "Dafür braucht der Arbeitsbereich schon ein Vokabular, also eine Datenbank, in der Diese Datenbank ist ein Vokabular eingeschaltet ist. Ohne eines fehlt der Eintrag im Textmenü.",
+    "Markiere dann im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü Zum Vokabular hinzufügen. Du kannst die Erklärung gleich dazuschreiben oder mit Hinzufügen und öffnen im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag Im Vokabular öffnen. Fehlt der Eintrag trotz Vokabular, darfst du in keinem davon Einträge anlegen.",
     "Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Hat das Vokabular keine, schreibst du sie im Eintrag."
    ]
   },
@@ -43466,7 +43468,8 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "A vocabulary collects your team's terms and explains them where they stand: Flowplan marks them in documents, records and whiteboards and shows the explanation on hover."
+    "A vocabulary collects your team's terms and explains them where they stand: Flowplan marks them in documents, records and whiteboards and shows the explanation on hover.",
+    "The first step is always to turn a database into a vocabulary. Only then can you also add terms straight from a text."
    ]
   },
   {
@@ -43509,7 +43512,8 @@
    "heading": "Add a term from a text",
    "anchor": "add-a-term-from-a-text",
    "paragraphs": [
-    "Select a word or a short phrase in the document and choose Add to vocabulary in the text menu. You can write the explanation right there, or continue in the record with Add and open. With several vocabularies you pick one. If the term already exists, the entry reads Open in vocabulary. You only see it when you may add records to at least one vocabulary.",
+    "For this, the workspace needs a vocabulary first: a database with This database is a vocabulary switched on. Without one, the entry is missing from the text menu.",
+    "Then select a word or a short phrase in the document and choose Add to vocabulary in the text menu. You can write the explanation right there, or continue in the record with Add and open. With several vocabularies you pick one. If the term already exists, the entry reads Open in vocabulary. If the entry is missing although there is a vocabulary, you may not add records to any of them.",
     "The explanation goes into the first text property that everyone may read. If the vocabulary has none, you write it in the record."
    ]
   },
