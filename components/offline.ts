@@ -266,7 +266,9 @@ export async function enableOffline(
     includeRecords: previous?.user === userId ? (previous.includeRecords ?? includeRecords) : includeRecords,
   });
   await notifyWorker();
-  await persistOffline();
+  // Not waited for: Firefox asks the person first, and the copy would only
+  // start once they have answered.
+  void persistOffline();
   // The app's files follow with the refresh: all of them, not only the
   // ones this page loaded (#47).
   const result = await refreshOffline({ full: true, onProgress });

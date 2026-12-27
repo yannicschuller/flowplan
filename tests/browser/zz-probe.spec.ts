@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { boardDraw, boardInsert, boardView } from "./whiteboard-ui";
+import { startWriting } from "./phone-bar";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const log = (name: string, v: unknown) => console.log(`PROBE ${test.info().project.name} ${name}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
 test.describe.configure({ timeout: 90_000 });
@@ -11,41 +12,35 @@ async function setup(page: Page, kind = "document", title = `Probe ${Date.now()}
   const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind });
   return { boot, command, p };
 }
-test("resize observer, exact flow", async ({ page }) => {
-  await page.addInitScript(() => {
-    const Own = ResizeObserver, w = window as unknown as { ro: string[]; roErr: string[] };
-    w.ro = [];
-    w.roErr = [];
-    addEventListener("error", (e) => w.roErr.push(`${e.message} after ${w.ro.slice(-6).join(" ; ")}`));
-    window.ResizeObserver = class extends Own {
-      constructor(run: ResizeObserverCallback) {
-        super((entries, self) => {
-          const before = entries.map((e) => e.target);
-          run(entries, self);
-          w.ro.push(`${Math.round(performance.now())} ` + before.map((el) => `${el.tagName}.${String(el.getAttribute("class")).slice(0, 60)} ${Math.round(el.getBoundingClientRect().width * 100) / 100}x${Math.round(el.getBoundingClientRect().height * 100) / 100}`).join(","));
-        });
-      }
-    } as typeof ResizeObserver;
-  });
-  page.on("pageerror", (e) => void page.evaluate(() => ({ now: performance.now(), ro: (window as unknown as { ro: string[] }).ro.slice(-10), err: (window as unknown as { roErr: string[] }).roErr })).then((v) => log("ro at error " + e.message, v)));
+test("templates", async ({ page }, info) => {
+  page.on("pageerror", (e) => log("error at", `${Date.now()} ${e.message}`));
   const { p: board } = await setup(page, "whiteboard");
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
   // Templates wait in the "+" panel (phones: the sheet behind "Weitere Werkzeuge").
+  log("step", "1 " + Date.now());
   const templates = () => boardInsert(wb, "Vorlagen");
+  log("step", "2 " + Date.now());
   await templates();
+  log("step", "3 " + Date.now());
   await page
     .getByRole("dialog", { name: "Vorlagen" })
     .locator('[data-template="mindmap"]')
     .click();
+  log("step", "7 " + Date.now());
   await expect(wb.locator(".wb-shape")).toHaveCount(5);
+  log("step", "8 " + Date.now());
   await expect(wb.locator(".wb-connector")).toHaveCount(4);
+  log("step", "9 " + Date.now());
   await templates();
+  log("step", "10 " + Date.now());
   await page
     .getByRole("dialog", { name: "Vorlagen" })
     .locator('[data-template="retro"]')
     .click();
+  log("step", "14 " + Date.now());
   await expect(wb.locator(".wb-frame")).toHaveCount(3);
+  log("step", "15 " + Date.now());
   await expect
     .poll(
       async () =>
@@ -53,70 +48,68 @@ test("resize observer, exact flow", async ({ page }) => {
     )
     .toContain("Zentrales Thema");
   // Presenting walks through the frames.
+  log("step", "22 " + Date.now());
   await wb.getByRole("button", { name: "Präsentieren" }).click();
+  log("step", "23 " + Date.now());
   const bar = wb.locator(".wb-present");
+  log("step", "24 " + Date.now());
   await expect(bar).toContainText("1 / 3");
+  log("step", "25 " + Date.now());
   await bar.getByRole("button", { name: "Nächster Rahmen" }).click();
+  log("step", "26 " + Date.now());
   await expect(bar).toContainText("2 / 3");
+  log("step", "27 " + Date.now());
   await page.keyboard.press("ArrowRight");
+  log("step", "28 " + Date.now());
   await expect(bar).toContainText("Maßnahmen · 3 / 3");
+  log("step", "29 " + Date.now());
   await page.keyboard.press("Escape");
+  log("step", "30 " + Date.now());
   await expect(bar).toHaveCount(0);
+  log("step", "31 " + Date.now());
+  await page.screenshot({
+    path: `test-results/whiteboard/templates-${info.project.name}.png`,
+  });
+
   await page.waitForTimeout(500);
 });
-test.describe("cut off", () => {
-  test.use({ serviceWorkers: "block" });
-  test("requests cut off by a reload", async ({ page }) => {
-    await setup(page);
-    await page.route("**/api/slow-probe", () => {});
-    await page.goto("/login?probe=1");
-    await page.waitForTimeout(1500);
-    await page.evaluate(() => {
-      addEventListener("error", (e) => localStorage.setItem("probe-e", String(e.message)));
-      addEventListener("unhandledrejection", (e) => localStorage.setItem("probe-r", String(e.reason)));
-      fetch("/api/slow-probe").catch((e) => localStorage.setItem("probe-c", String(e)));
-    });
-    await page.waitForTimeout(300);
-    log("reload now", "-");
-    await page.reload();
-    log("seen by scripts", await page.evaluate(() => [localStorage.getItem("probe-e"), localStorage.getItem("probe-r"), localStorage.getItem("probe-c")]));
-  });
-});
-test("requests cut off in the app", async ({ page }) => {
+test("persist", async ({ page }) => {
   await setup(page);
   await page.goto("/#home");
-  await page.evaluate(() => {
-    addEventListener("error", (e) => localStorage.setItem("probe-e", String(e.message)));
-    addEventListener("unhandledrejection", (e) => localStorage.setItem("probe-r", String(e.reason)));
-  });
-  for (let i = 0; i < 3; i++) {
-    log("app reload", i);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(400 * i);
-  }
-  log("seen by scripts", await page.evaluate(() => [localStorage.getItem("probe-e"), localStorage.getItem("probe-r")]));
+  await page.waitForTimeout(1500);
+  log("persist", await page.evaluate(async () => {
+    const at = performance.now();
+    const state = await navigator.permissions.query({ name: "persistent-storage" as PermissionName }).then((p) => p.state, String);
+    const result = await Promise.race([navigator.storage.persist().then(String, String), new Promise((r) => setTimeout(() => r("pending"), 15_000))]);
+    return { state, result, ms: Math.round(performance.now() - at) };
+  }));
 });
-test("where the button is let go", async ({ page }) => {
-  const { command } = await setup(page);
-  const other = await command({ action: "workspace.create", name: `Privat ${Date.now()}` });
-  const boot = await (await page.request.get(`/api/bootstrap?workspace=${other.id}`)).json();
-  const text = `Kartons ${Date.now()}`;
-  await command({ action: "page.import", workspaceId: other.id, spaceId: boot.spaces[0].id, title: "Umzug", content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2020-01-01"><p>${text}</p></li></ul>`, format: "html" });
-  await page.goto("/#tasks");
-  const row = page.locator("li", { hasText: text }).locator(".my-task-text").first();
-  await expect(row).toBeVisible();
+test("add a block on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile");
+  const { p } = await setup(page);
+  await page.goto(`/#page=${p.id}`);
+  await startWriting(page);
+  const state = async (when: string) => log(when, await page.evaluate(() => ({
+    html: document.querySelector(".tiptap")?.innerHTML.slice(0, 600),
+    editable: document.querySelector(".tiptap")?.getAttribute("contenteditable"),
+    focus: `${document.activeElement?.tagName}.${document.activeElement?.className}`,
+    dialogs: [...document.querySelectorAll("[role=dialog], .slash-menu")].map((d) => `${d.className}|${(d.textContent || "").slice(0, 80)}`),
+    toasts: [...document.querySelectorAll("[role=alert], [role=status]")].map((d) => d.textContent).slice(0, 5),
+  })));
+  await state("writing");
+  await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
+  await page.waitForTimeout(800);
+  await state("menu");
   await page.evaluate(() => {
     const w = window as unknown as { ev: string[] };
     w.ev = [];
-    for (const t of ["pointerdown", "pointerup", "contextmenu", "click"])
-      addEventListener(t, (e) => {
-        const m = e as PointerEvent, el = e.target as Element;
-        w.ev.push(`${t}@${Math.round(m.clientX)},${Math.round(m.clientY)} trusted=${e.isTrusted} ${el.tagName}.${el.getAttribute("class")} "${(el.textContent || "").slice(0, 30)}" menu=${document.querySelectorAll(".my-task-menu").length}`);
-      }, true);
+    for (const t of ["pointerdown", "mousedown", "pointerup", "click", "focusin", "focusout"]) addEventListener(t, (e) => w.ev.push(`${t} ${(e.target as Element).tagName}.${String((e.target as Element).className).slice(0, 40)}`), true);
   });
-  await row.click({ button: "right", delay: 400 });
-  await page.waitForTimeout(800);
-  log("held right click", await page.evaluate(() => (window as unknown as { ev: string[] }).ev));
-  log("menus after", await page.locator(".my-task-menu").count());
+  await page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first().click();
+  for (const ms of [50, 500, 2000]) {
+    await page.waitForTimeout(ms);
+    await state(`picked +${ms}`);
+  }
+  log("events", await page.evaluate(() => (window as unknown as { ev: string[] }).ev));
 });
 void [boardDraw, boardInsert, boardView];

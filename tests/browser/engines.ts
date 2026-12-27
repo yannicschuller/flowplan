@@ -1,6 +1,6 @@
 // What differs between the browsers the specs run in: Chromium (browser.yml),
 // WebKit and Firefox (other-browsers.yml).
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 type Point = { x: number; y: number };
 const engine = (page: Page) => page.context().browser()!.browserType().name() as "chromium" | "webkit" | "firefox";
@@ -10,11 +10,16 @@ const engine = (page: Page) => page.context().browser()!.browserType().name() as
 // (lib/device-os.ts) and expects ⌘ there, as in Safari.
 export const appMod = (page: Page) => (engine(page) === "webkit" ? "Meta" : "ControlOrMeta");
 
-// The text editor (Tiptap) goes by navigator.platform ("Linux …" there), so
-// Control stays right, except on a Mac with a touch screen: that is an iPad
-// to it, with ⌘.
-export const editorMod = async (page: Page) =>
-  engine(page) === "webkit" && (await page.evaluate(() => "ontouchend" in document)) ? "Meta" : "ControlOrMeta";
+// Everything in a text field of the editor. With the Mac's user agent, a touch
+// screen and Linux as navigator.platform, as Playwright's WebKit has them on
+// a phone, no key does it: Tiptap takes it for an iPad, where Ctrl+A goes to
+// the start of the line, and ProseMirror takes its ⌘A for Ctrl+A. A real
+// iPhone or iPad names itself in both and has ⌘A.
+export async function selectAll(field: Locator) {
+  const page = field.page();
+  if (engine(page) !== "webkit" || !(await page.evaluate(() => "ontouchend" in document))) return field.press("ControlOrMeta+a");
+  await field.evaluate((el) => (el as HTMLElement & { editor: { commands: { selectAll(): boolean } } }).editor.commands.selectAll());
+}
 
 // A finger that rests on something, moves and lifts. Only Chromium takes
 // real touches from a test (CDP); elsewhere the page gets the pointer events
@@ -39,16 +44,14 @@ export async function touchDrag(page: Page, from: Point, to: Point, beforeLift?:
   const send = (type: string, at: Point) =>
     pressed.evaluate(
       (el, { type, at }) => {
-        // No such pointer for the browser: capturing it would throw.
+        // The browser knows no such pointer: capturing it would throw.
         const id = 99;
-        const own = Element.prototype.setPointerCapture;
-        Element.prototype.setPointerCapture = function (pointer) {
-          if (pointer !== id) own.call(this, pointer);
-        };
+        const { setPointerCapture, releasePointerCapture } = Element.prototype;
+        Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = () => {};
         el.dispatchEvent(
           new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, button: type === "pointermove" ? -1 : 0, buttons: type === "pointerup" ? 0 : 1 }),
         );
-        Element.prototype.setPointerCapture = own;
+        Object.assign(Element.prototype, { setPointerCapture, releasePointerCapture });
       },
       { type, at },
     );
