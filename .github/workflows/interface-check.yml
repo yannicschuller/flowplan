@@ -25,14 +25,12 @@ on:
         description: Only scenes whose id, title or group contains one of these (comma-separated)
         type: string
         default: ""
-  push:
-    branches: [test/interface-states]
 
 permissions:
   contents: read
 
 concurrency:
-  group: interface-check-${{ github.ref }}-${{ inputs.what || github.run_id }}
+  group: interface-check-${{ github.ref }}-${{ inputs.what }}
   cancel-in-progress: false
 
 env:
@@ -51,13 +49,7 @@ jobs:
         env:
           WHAT: ${{ inputs.what }}
           ONLY: ${{ inputs.only }}
-          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          # Temporary (push): [run:states] [only:home,tasks] in the message.
-          if [ -z "$WHAT" ]; then
-            WHAT=$(sed -n 's/.*\[run:\([a-z,]*\)\].*/\1/p' <<< "$MESSAGE" | head -1)
-            ONLY=$(sed -n 's/.*\[only:\([a-z0-9,-]*\)\].*/\1/p' <<< "$MESSAGE" | head -1)
-          fi
           if ! [[ "$ONLY" =~ ^[A-Za-z0-9,\ -]*$ ]]; then echo "::error::only: words, commas and dashes"; exit 1; fi
           jobs=""
           add() { for i in $(seq "$2"); do jobs="$jobs{\"set\":\"$1\",\"shard\":\"$i/$2\",\"name\":\"$1-$i\"},"; done; }
