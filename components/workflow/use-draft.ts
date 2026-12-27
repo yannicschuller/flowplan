@@ -43,6 +43,8 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     inflight = useRef(false),
     // Own changes are on their way: not on the server yet, no longer dirty.
     travelling = useRef(false),
+    keepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    keepNow = useRef(() => {}),
     lastVector = useRef<Uint8Array>(Y.encodeStateVector(doc));
   // Made in an effect (not during render): React may run effects twice and
   // a destroyed manager would track nothing.
@@ -58,6 +60,8 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       if (origin !== "remote") {
         dirty.current = true;
         setSave("pending");
+        // The browser may be ended before the next save.
+        keepTimer.current ??= setTimeout(() => keepNow.current(), 200);
       }
     };
     const undo = new Y.UndoManager([doc.getMap("nodes"), doc.getMap("edges"), doc.getMap("settings")], { trackedOrigins: new Set([LOCAL]), captureTimeout: 400 });
@@ -79,11 +83,16 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
   const part = useRef<PartWriter<BoardPart> | null>(null);
   const kept = useRef<Y.Snapshot | null>(null);
   const keep = useCallback(() => {
+    clearTimeout(keepTimer.current);
+    keepTimer.current = undefined;
     const now = Y.snapshot(doc);
     if (kept.current && Y.equalSnapshots(kept.current, now)) return;
     kept.current = now;
     void part.current?.keep({ update: Y.encodeStateAsUpdate(doc, lastVector.current) });
   }, [doc]);
+  useEffect(() => {
+    keepNow.current = keep;
+  }, [keep]);
   useEffect(() => {
     part.current = null;
     if (!editable) return;
@@ -122,7 +131,12 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       Y.applyUpdate(doc, from64(result.state), "remote");
       if (send) {
         lastVector.current = vector;
-        if (!dirty.current) {
+        // Everything is on the server – or changed while it was sent: kept anew.
+        if (dirty.current) {
+          if (keepTimer.current) keep();
+        } else {
+          clearTimeout(keepTimer.current);
+          keepTimer.current = undefined;
           kept.current = null;
           void part.current?.drop();
         }

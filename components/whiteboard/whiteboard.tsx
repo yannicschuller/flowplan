@@ -795,7 +795,8 @@ export default function Whiteboard({
         dirty.current = true;
         setStatus("Änderungen …");
         written.current++;
-        if (away.current || !navigator.onLine) keepTimer.current ??= setTimeout(keep, 500);
+        // Also with a connection: the browser may be ended before the next save.
+        keepTimer.current ??= setTimeout(keep, away.current || !navigator.onLine ? 500 : 200);
       }
     };
     doc.on("update", onUpdate);
