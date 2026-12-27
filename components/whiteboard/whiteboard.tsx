@@ -92,7 +92,8 @@ import {
   Moon,
   Graph,
 } from "@phosphor-icons/react";
-import { Modal, PageIcon, api, requireConnection, sessionEnded } from "../ui";
+import { useNotSaved } from "../not-saved";
+import { Modal, PageIcon, api, isTransient, requireConnection, sessionEnded } from "../ui";
 import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { isPendingPage } from "@/lib/offline-pending";
@@ -412,6 +413,7 @@ export default function Whiteboard({
   editable,
   pages,
   onReload,
+  onSaveFailed,
   onError,
   onOpenPage,
   userId = "",
@@ -439,6 +441,8 @@ export default function Whiteboard({
   editable: boolean;
   pages: PageRef[];
   onReload: () => void;
+  // The board's changes could not be saved (true), or can be again.
+  onSaveFailed?: (failed: boolean) => void;
   onError: (message: string) => void;
   onOpenPage: (pageId: string) => void;
 }) {
@@ -833,6 +837,14 @@ export default function Whiteboard({
     return () => clearTimeout(timer);
   }, [view, pageId]);
   // Exchange with the server like documents do; cursors travel along.
+  const notSaved = useNotSaved();
+  // The page's top bar says it too: on a phone the board's own state is in a menu.
+  const refusedSave = status === "failed";
+  useEffect(() => {
+    if (!refusedSave) return;
+    onSaveFailed?.(true);
+    return () => onSaveFailed?.(false);
+  }, [refusedSave, onSaveFailed]);
   const sync = useCallback(async () => {
     // Signed out: the board's changes wait here until the next sign-in.
     // Made offline and not created yet: nothing to exchange.
@@ -877,6 +889,7 @@ export default function Whiteboard({
         keptUpTo.current = written.current;
         void parts.current?.drop();
       }
+      if (send) notSaved.clear();
       setStatus(dirty.current ? "Änderungen …" : "Gespeichert");
     } catch (e) {
       if (send) {
@@ -888,14 +901,17 @@ export default function Whiteboard({
       // The server's message, in the language it is shown in.
       if (message === serverMessage(NEW_GENERATION)) onReload();
       else {
-        setStatus(navigator.onLine ? "Speichern fehlgeschlagen" : "Offline");
-        if (navigator.onLine && send) onError(message);
+        // The server is briefly away, or only the check for others' changes
+        // failed: the next tick asks again. Signed out, the banner says so.
+        const refused = navigator.onLine && send && !isTransient(e) && !sessionEnded();
+        setStatus(!navigator.onLine ? "offline" : refused ? "failed" : sessionEnded() ? "unsaved" : "retrying");
+        if (refused) notSaved.show("drawing", message, () => syncNow.current());
       }
     } finally {
       inflight.current = false;
       if (send) travelling.current = false;
     }
-  }, [doc, editable, generation, onError, onReload, pageId, guest, keep]);
+  }, [doc, editable, generation, onReload, pageId, guest, keep, notSaved]);
   // Own changes go out within the tick, others' after their signal; without
   // the live channel every tick asks, with it a full check every 20 s.
   const syncNow = useRef(() => {});
@@ -5757,7 +5773,7 @@ export default function Whiteboard({
         >
           {layout.dock && (
             <div className="wb-actions-zoom">
-              <span className="wb-status" aria-live="polite">
+              <span className={`wb-status${refusedSave ? " wb-status-failed" : ""}`} aria-live="polite">
                 {statusLabel(status)}
               </span>
               {zoomButtons}
@@ -5940,7 +5956,7 @@ export default function Whiteboard({
           )}
           <span className="wb-sep" />
           {actionsToggle}
-          <span className="wb-status" aria-live="polite">
+          <span className={`wb-status${refusedSave ? " wb-status-failed" : ""}`} aria-live="polite">
             {statusLabel(status)}
           </span>
         </div>

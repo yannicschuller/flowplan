@@ -9,16 +9,21 @@ import { WifiSlash } from "@phosphor-icons/react";
 import { calmOffline } from "@/lib/calm-offline";
 import { useT } from "./i18n";
 
-export function OfflineStatus({ online }: { online: boolean }) {
+// `onBack`: online again after the icon showed (lib/back-online.ts).
+export function OfflineStatus({ online, onBack }: { online: boolean; onBack?: () => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const calm = useRef<ReturnType<typeof calmOffline> | null>(null);
   const box = useRef<HTMLSpanElement>(null);
+  const back = useRef(onBack);
+  back.current = onBack;
   useEffect(() => {
     const c = calmOffline((value) => {
       setShown(value);
-      if (!value) setOpen(false);
+      if (value) return;
+      setOpen(false);
+      back.current?.();
     });
     calm.current = c;
     return () => {

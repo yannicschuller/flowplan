@@ -44,6 +44,8 @@ import {
   TextHTwo,
   TextItalic,
 } from "@phosphor-icons/react";
+import { LoadState } from "./load-state";
+import { useNotSaved } from "./not-saved";
 import { api, download, needsConnection } from "./ui";
 import { useT } from "./i18n";
 import * as e2ee from "@/lib/e2ee";
@@ -164,6 +166,8 @@ export default function EncryptedEditor({
     ready = useRef(false),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [loaded, setLoaded] = useState(false);
+  // Why the content did not come (components/load-state.tsx).
+  const [failed, setFailed] = useState<unknown>(null);
   const [uploading, setUploading] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
   const context = useRef({ spaceId, pageId });
@@ -294,6 +298,7 @@ export default function EncryptedEditor({
           );
         ready.current = true;
         setLoaded(true);
+        setFailed(null);
         status("saved");
       }
       // Many updates since the snapshot: store the encrypted full state.
@@ -309,14 +314,16 @@ export default function EncryptedEditor({
           }).catch(() => {});
       }
     } catch (error) {
-      fail((error as Error).message);
-      status("failed");
+      // Nothing of one's own is at stake: the next check comes by itself.
+      if (ready.current) status("retrying");
+      else setFailed(error);
     } finally {
       loading.current = false;
     }
-  }, [doc, pageId, spaceId, editable, decrypt, status, fail, partName]);
+  }, [doc, pageId, spaceId, editable, decrypt, status, partName]);
 
   // Local changes: merged, encrypted, appended.
+  const notSaved = useNotSaved();
   const send = useCallback(async () => {
     if (sending.current || !pending.current.length || !ready.current) return;
     sending.current = true;
@@ -347,17 +354,18 @@ export default function EncryptedEditor({
       }
       if (!pending.current.length) void part.current?.drop();
       if (result.seq === complete.current + 1) complete.current = result.seq;
+      notSaved.clear();
       status(pending.current.length ? "unsaved" : "saved");
     } catch (error) {
       pending.current.unshift(...batch);
       status(navigator.onLine ? "failed" : "saved-offline");
-      fail((error as Error).message);
+      if (navigator.onLine) notSaved.show("text", (error as Error).message, () => void send());
     } finally {
       sending.current = false;
       // Closed: what is kept is the sender's now (settle below).
       if (pending.current.length && !(gone.current && part.current)) timer.current = setTimeout(() => void send(), 2000);
     }
-  }, [pageId, spaceId, liveId, status, fail, partName]);
+  }, [pageId, spaceId, liveId, status, notSaved, partName]);
 
   // Locking (button or auto-lock) waits for unsaved changes to go out.
   const settle = useCallback(async () => {
@@ -535,7 +543,18 @@ export default function EncryptedEditor({
           </a>
         </span>
       </div>
-      {!loaded && <p className="muted">{t("Wird entschlüsselt …", "Decrypting …")}</p>}
+      {!loaded && (
+        <LoadState
+          error={failed}
+          name={title}
+          onRetry={() => {
+            setFailed(null);
+            void load();
+          }}
+        >
+          <p className="muted">{t("Wird entschlüsselt …", "Decrypting …")}</p>
+        </LoadState>
+      )}
       <EditorContent editor={editor} />
       <TaskStatusMenu editor={editor} target={statusMenu} onClose={() => setStatusMenu(null)} />
       {aiRequest && editor && (

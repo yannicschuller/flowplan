@@ -220,7 +220,7 @@ export default function RowDocument({
     <section className="row-document" ref={section}>
       <div className="row-document-heading">
         <h3>{t("Inhalt", "Content")}</h3>
-        <span className="muted" role="status">
+        <span className={status === "failed" ? "save-status-alert" : "muted"} role="status">
           {statusLabel(status)}
         </span>
         <button

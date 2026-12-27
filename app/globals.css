@@ -2049,6 +2049,10 @@ a.icon-button {
 .save-status > span {
   justify-content: flex-end;
 }
+.save-status-alert {
+  color: var(--warn);
+  font-weight: 600;
+}
 /* Everything saved: the cloud fades out on wide screens too (#599), as
    on phones – it shows while saving, and the words when something needs
    attention. It keeps its place, so the page's buttons do not move. */
@@ -7517,6 +7521,22 @@ td:hover .link-cell-edit,
   font-size: var(--text-md);
   line-height: 1.4;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+}
+/* Phones: the bar's other buttons are right of the icon, so the note takes
+   the bar's width instead of hanging from the icon off the screen. */
+@media (max-width: 767.98px) {
+  .topbar:has(.offline-status-note) {
+    position: relative;
+  }
+  .offline-status {
+    position: static;
+  }
+  .offline-status-note {
+    right: var(--space-3);
+    left: var(--space-3);
+    width: auto;
+    max-width: none;
+  }
 }
 :root[data-theme="dark"] .offline-status-note {
   background: var(--warn-soft);
@@ -18279,6 +18299,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-status {
   padding: 0 8px;
   color: var(--muted);
+}
+.wb-status-failed {
+  color: var(--warn);
+  font-weight: 600;
 }
 .wb-style-bar {
   position: absolute;

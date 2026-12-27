@@ -33,6 +33,8 @@ export type ToastInput = {
   action?: { label: string; run: () => void };
   // Milliseconds until it goes (paused while hovered or focused).
   duration?: number;
+  // About the missing connection: goes once it is back.
+  offline?: boolean;
 };
 type Shown = ToastInput & { id: number; tone: ToastTone };
 

@@ -777,7 +777,7 @@ label.hit-check {
     min-width: 44px;
     height: 44px;
   }
-  .save-status > span > span {
+  .save-status:not(.save-status-alert) > span > span {
     position: absolute;
     width: 1px;
     height: 1px;

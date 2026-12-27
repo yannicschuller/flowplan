@@ -23,6 +23,9 @@ import { currentOS } from "@/lib/device-os";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
 import { confirmDanger, promptText } from "./confirm-dialog";
+import { backOnline } from "@/lib/back-online";
+import { unsentEntries } from "@/lib/unsent";
+import { unsentStorage } from "./unsent-store";
 import { OfflineStatus } from "./offline-status";
 import { UnsentNote } from "./unsent-note";
 import { useUnsentSync } from "./unsent-sync";
@@ -1123,6 +1126,27 @@ export default function WorkspaceApp({
   const pagesNow = boot.pages;
   const titleOf = useCallback((id: string) => pagesNow.find((p) => p.id === id)?.title || undefined, [pagesNow]);
   const unsent = useUnsentSync(boot.user.id, titleOf, online);
+  // Back online: the messages about it go, and once nothing waits on this
+  // device that is said (lib/back-online.ts).
+  const queueWaits = useRef(false);
+  queueWaits.current = !!(offlineQueue.queue.length || offlineQueue.failed.length || offlineQueue.syncing);
+  const [returned] = useState(() =>
+    backOnline({
+      waiting: () => {
+        const notes = unsentStorage();
+        return queueWaits.current || studyPendingFlag() || !!(notes && unsentEntries(notes, bootState.user.id).length);
+      },
+      onSent: () => {
+        if (!currentToast()) showToast({ text: tr("Wieder online, alles übertragen.", "Back online, everything sent."), duration: 4000 });
+      },
+    }),
+  );
+  useEffect(() => {
+    if (!online) return returned.stop();
+    const shown = currentToast();
+    if (shown?.offline) dismissToast(shown.id);
+  }, [online, returned]);
+  useEffect(() => returned.stop, [returned]);
   // The workspace's automatic link rules (#202) for every editor; set while
   // rendering so editors created in this render already have them.
   setAutoLinkRules(boot.linkRules);
@@ -1736,6 +1760,7 @@ export default function WorkspaceApp({
           text: view.title,
           detail: view.detail,
           tone: "error",
+          offline: view.kind === "offline",
           // Errors stay a little longer; one with a retry until it is used.
           duration: retry ? 12000 : 8000,
           ...(retry ? { action: { label: tr("Erneut versuchen", "Retry"), run: retry } } : {}),
@@ -2517,6 +2542,7 @@ export default function WorkspaceApp({
     },
     [setStatus, saveStatus],
   );
+  const boardSave = useCallback((failed: boolean) => setStatus(failed ? "failed" : "saved"), [setStatus]);
   // "Passwort wieder verlangen" on an unlocked protected page (#950): the space closes
   // for this session.
   const lockProtectedNow = async () => {
@@ -8220,7 +8246,7 @@ export default function WorkspaceApp({
           </div>
           {/* Offline: a small icon instead of a banner over the page (#296),
               after a few seconds offline (#1354). */}
-          <OfflineStatus online={online} />
+          <OfflineStatus online={online} onBack={() => returned.back()} />
           {/* What is only on this device (#1561), on every screen. */}
           <UnsentNote
             userId={boot.user.id}
@@ -9324,6 +9350,7 @@ export default function WorkspaceApp({
                       members={boot.members}
                       workspaceId={data.page.workspace_id}
                       onReload={refresh}
+                      onSaveFailed={boardSave}
                       onError={notifyError}
                       onOpenPage={(id) => void openPage(id)}
                       userId={boot.user.id}

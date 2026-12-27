@@ -43,7 +43,7 @@ async function whiteboard(server: Server): Promise<Editor> {
       if (typed === "done") await page.keyboard.press("Escape");
     },
     shows: (page, text) => expect(at(page, text)).toHaveCount(1, { timeout: 20_000 }),
-    waiting: (page) => expect(board(page).getByText(/^(Offline|Speichern fehlgeschlagen)$/).first()).toBeAttached({ timeout: 20_000 }),
+    waiting: (page) => expect(board(page).getByText(/^(Offline|Nicht gespeichert|Verbindung unterbrochen – wird wiederholt …)$/).first()).toBeAttached({ timeout: 20_000 }),
     saved: (page) => expect(board(page).getByText("Gespeichert", { exact: true }).first()).toBeAttached({ timeout: 40_000 }),
     arrived: (text, timeout) => expect.poll(async () => (await texts()).join("|").split(text).length - 1, { timeout }).toBe(1),
     unsent: "kept",
