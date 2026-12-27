@@ -92,7 +92,7 @@ test("group labels, the clipboard and the CSV import know the unit; the CSV expo
   const groups = databaseGroups(rows(12.5, 3), f, {});
   assert.deepEqual(
     groups.filter((g) => g.rows.length).map((g) => g.label).sort(),
-    [`12.5${UNIT_SPACE}kg`, `3${UNIT_SPACE}kg`].sort(),
+    [`12,5${UNIT_SPACE}kg`, `3${UNIT_SPACE}kg`].sort(),
   );
   assert.equal(clipboardCell(f, 12.5, { yes: "Ja", no: "Nein", untitled: "", unavailable: "" } as never), u("12,5 kg"));
   // Typed or pasted with the unit, the number reads.

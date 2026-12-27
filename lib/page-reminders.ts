@@ -34,6 +34,7 @@ import { all, id, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
 import { requireRow } from "./row-documents";
+import { journalLocked } from "./journal-extras";
 import { mayHear } from "./comment-recipients";
 import { cellText } from "./cell-text";
 import { isEncryptedPage } from "./e2ee-server";
@@ -190,16 +191,19 @@ export async function listPageReminders(user: Identity, input: unknown) {
     ...params,
   );
   const readable = new Map<string, Page | null>();
+  // Databases locked for the person: their records have no title here.
+  const locked = new Set<string>();
   const done = doneCache();
   const reminders: PageReminder[] = [];
   for (const r of rows) {
     if (!readable.has(r.page_id)) {
       const page = await one<Page>("SELECT * FROM pages WHERE id=?", r.page_id);
       readable.set(r.page_id, page && (await pageRole(user, page)) ? page : null);
+      if (page && (await journalLocked(user, page))) locked.add(r.page_id);
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(shape(r, await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
+    reminders.push(shape(r, r.row_id && locked.has(page.id) ? "" : await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }

@@ -6,9 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   mergeChange,
   recreatedCells,
-  queueKey,
+  alreadyApplied,
+  answerKind,
   queueableActions,
+  queuedChange,
   retryLater,
+  sendingKey,
+  takeOver,
   withoutConflict,
   type Conflict,
   type OfflinePageChange,
@@ -34,9 +38,11 @@ import { setKick, setPending, setPreview, setUploader } from "@/lib/offline-pend
 import { cellText } from "@/lib/cell-text";
 import { browserZone } from "@/lib/date-values";
 import { endedSession, friendlyError, Modal, sessionEnded } from "./ui";
-import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/lib/idempotency-key";
+import { IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/lib/idempotency-key";
 import { primePlaceholder } from "./image-placeholder";
 import { boardStore, documentStore, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStore } from "./offline-uploads";
+import { alone, isListKey, openList, tabLocks, whenFree } from "@/lib/offline-lists";
+import { rowChanges } from "@/lib/row-queue";
 import { forgetUnsent } from "./unsent-store";
 import type { Field, Row } from "@/lib/types";
 
@@ -44,6 +50,7 @@ class HttpFailure extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: unknown,
   ) {
     super(message);
   }
@@ -53,20 +60,17 @@ class HttpFailure extends Error {
 class NotYet extends Error {}
 async function answer(response: Response, url: string) {
   const result = await response.json().catch(() => null);
-  // No JSON: a proxy answered while the server restarts (#284) – even its
-  // "404 page not found" says nothing about the change, which stays queued.
-  if (result === null && !response.ok) throw new NotYet();
-  if (result?.code === IDEMPOTENCY_CODES.processing) throw new NotYet();
   // Signed out: the change waits for the next sign-in instead of being
   // discarded.
   if (response.status === 401) {
     endedSession(url, 401);
     throw new NotYet();
   }
-  // The server briefly unreachable: sent again later, not discarded.
-  if (retryLater(response.status)) throw new NotYet();
-  if (!response.ok)
-    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status);
+  const kind = answerKind(response.status, result);
+  // Sent again later, not discarded.
+  if (kind === "wait") throw new NotYet();
+  if (kind !== "ok")
+    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status, result?.code);
   return result ?? {};
 }
 async function post(body: Record<string, unknown>, key?: string, url = "/api/command") {
@@ -137,6 +141,28 @@ const read = <T,>(key: string): T[] => {
   }
 };
 const offline = (e: unknown) => !(e instanceof HttpFailure);
+// The lists before the browser has any (rendered on the server).
+const lists = (userId: string) => ({
+  queue: openList(localStorage, userId, "queue"),
+  failed: openList(localStorage, userId, "failed"),
+  conflicts: openList(localStorage, userId, "conflicts"),
+});
+const sameItems = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((item, i) => item === b[i]);
+const applied = (e: unknown) => e instanceof HttpFailure && alreadyApplied(e.code);
+// Applied by an earlier attempt: done.
+const once = (sent: Promise<unknown>) =>
+  sent.catch((e) => {
+    if (!applied(e)) throw e;
+  });
+// A field that saves when it is left (a table cell, a record's title) saves
+// now: told what the browser tells it when the window loses the focus –
+// which it does not when the page goes, nor on every phone.
+function leaveField() {
+  const field = document.activeElement;
+  if (!field?.matches("input, textarea") && !field?.closest(".rich-text-field")) return;
+  field.dispatchEvent(new FocusEvent("blur"));
+  field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+}
 
 // Waiting changes of this person on this device – record changes (see
 // lib/offline-queue.ts) and pages, pictures and files made offline
@@ -151,58 +177,94 @@ export function useOfflineQueue({
   // `error`: a page or file the server refused (shown as an error).
   notify: (message: string, error?: boolean) => void;
 }) {
-  const key = queueKey(userId);
   const [queue, setQueue] = useState<QueuedChange[]>([]),
     [conflicts, setConflicts] = useState<Conflict[]>([]),
     [failed, setFailed] = useState<FailedChange[]>([]),
     [syncing, setSyncing] = useState(false);
   const queueRef = useRef<QueuedChange[]>([]),
     failedRef = useRef<FailedChange[]>([]),
+    conflictsRef = useRef<Conflict[]>([]),
+    stored = useRef<ReturnType<typeof lists> | null>(null),
     running = useRef(false);
   // Pages made offline that the server does not have (waiting or failed)
   // and the uploads that wait, for the editor, board and notebook.
+  // This window's own changes on their way (see the leaving below).
+  const ownKey = useRef("");
+  const kickRef = useRef(() => {});
+  const syncedRef = useRef(onSynced);
+  syncedRef.current = onSynced;
   const publish = useCallback(() => {
     const failedPages = failedRef.current.flatMap((f) => (f.change.kind === "page" && !f.change.created ? [f.change.pageId] : []));
     setPending([...pendingPageIds(queueRef.current), ...failedPages], pendingUploads(queueRef.current), pendingRows(queueRef.current, failedRef.current));
   }, []);
+  // As the lists are stored now, with what other tabs did.
+  const reload = useCallback(() => {
+    const now = stored.current;
+    if (!now) return;
+    const queue = now.queue.read(),
+      failed = now.failed.read(),
+      conflicts = now.conflicts.read();
+    if (!sameItems(queue, queueRef.current)) setQueue((queueRef.current = queue));
+    if (!sameItems(failed, failedRef.current)) setFailed((failedRef.current = failed));
+    if (!sameItems(conflicts, conflictsRef.current)) setConflicts((conflictsRef.current = conflicts));
+    publish();
+  }, [publish]);
+  // `next` is made of the list as this tab knows it; only what differs is
+  // written (lib/offline-lists.ts).
   const store = useCallback(
     (next: QueuedChange[]) => {
-      queueRef.current = next;
-      setQueue(next);
-      publish();
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {
+      if (stored.current && !stored.current.queue.write(queueRef.current, next))
         notify(
           tr("Offline-Änderungen konnten auf diesem Gerät nicht gesichert werden.", "Offline changes could not be stored on this device."),
         );
-      }
+      reload();
     },
-    [key, notify, publish],
+    [notify, reload],
   );
   const storeFailed = useCallback(
     (next: FailedChange[]) => {
-      failedRef.current = next;
-      setFailed(next);
-      publish();
-      try {
-        if (next.length) localStorage.setItem(`${key}:failed`, JSON.stringify(next));
-        else localStorage.removeItem(`${key}:failed`);
-      } catch {}
+      stored.current?.failed.write(failedRef.current, next);
+      reload();
     },
-    [key, publish],
+    [reload],
   );
+  // Kept by a window that went, or that is only hidden: taken over once that
+  // window is done with them or gone – until then its own requests are under
+  // way, and it tells the person when one is refused.
+  const awaited = useRef(new Set<string>());
+  const adopt = useCallback(() => {
+    for (const name of Object.keys(localStorage)) {
+      if (!name.startsWith(sendingKey(userId)) || name === ownKey.current || awaited.current.has(name)) continue;
+      const take = async () => {
+        awaited.current.delete(name);
+        const left = read<QueuedChange>(name);
+        if (!left.length) return;
+        reload();
+        store(takeOver(queueRef.current, left));
+        localStorage.removeItem(name);
+        kickRef.current();
+      };
+      awaited.current.add(name);
+      void whenFree(tabLocks(), name, take).catch(() => awaited.current.delete(name));
+    }
+  }, [userId, reload, store]);
   useEffect(() => {
-    queueRef.current = read<QueuedChange>(key);
-    failedRef.current = read<FailedChange>(`${key}:failed`);
-    setQueue(queueRef.current);
-    setFailed(failedRef.current);
-    publish();
-    try {
-      setConflicts(
-        JSON.parse(localStorage.getItem(`${key}:conflicts`) || "[]"),
-      );
-    } catch {}
+    stored.current = lists(userId);
+    reload();
+    adopt();
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const other = (e: StorageEvent) => {
+      if (!isListKey(e.key, userId)) return;
+      const before = queueRef.current.length;
+      reload();
+      adopt();
+      // Sent by another tab: the views get the server's rows.
+      if (queueRef.current.length < before) {
+        clearTimeout(later);
+        later = setTimeout(() => void syncedRef.current().catch(() => {}), 300);
+      }
+    };
+    window.addEventListener("storage", other);
     // The local copies of pictures that wait, for the editor to show.
     let alive = true;
     void keptUploads(userId).then((list) => {
@@ -211,71 +273,68 @@ export function useOfflineQueue({
     });
     return () => {
       alive = false;
+      clearTimeout(later);
+      window.removeEventListener("storage", other);
     };
-  }, [key, userId, publish]);
+  }, [userId, reload, adopt]);
   // Takes the list or a function of the current one, like setState: a long
   // flush must not overwrite conflicts resolved while it ran.
   const storeConflicts = useCallback(
     (next: Conflict[] | ((current: Conflict[]) => Conflict[])) => {
-      setConflicts((current) => {
-        const list = typeof next === "function" ? next(current) : next;
-        try {
-          localStorage.setItem(`${key}:conflicts`, JSON.stringify(list));
-        } catch {}
-        return list;
-      });
+      stored.current?.conflicts.write(conflictsRef.current, typeof next === "function" ? next(conflictsRef.current) : next);
+      reload();
     },
-    [key],
+    [reload],
   );
+  // The window goes (or a phone's app into the background, where it may end
+  // without another word): what a cell's request carries would go with it.
+  useEffect(() => {
+    const mine = (ownKey.current = sendingKey(userId, crypto.randomUUID()));
+    const unsent = () => rowChanges.unsent().filter((u) => isQueueable(u.body));
+    const write = () => {
+      const left = unsent().map((u) => queuedChange(u.body, [], Date.now(), idempotencyKeyOf(u.body, true)!));
+      try {
+        if (left.length) localStorage.setItem(mine, JSON.stringify(left));
+        else localStorage.removeItem(mine);
+      } catch {}
+    };
+    // Still here: each is answered (or in the queue) before it is let go.
+    const settle = async () => {
+      for (let open = unsent(); open.length; open = unsent()) {
+        await Promise.race(open.map((u) => u.done));
+        write();
+      }
+    };
+    let holding = false;
+    const leave = () => {
+      leaveField();
+      if (!holding && unsent().length) {
+        holding = true;
+        // Held as long as this window lives and works on them: no other tab
+        // takes them over (adopt above).
+        const over = () => void (holding = false);
+        void whenFree(tabLocks(), mine, settle).then(over, over);
+      }
+      write();
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") leave();
+    };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [userId]);
   // Takes a command instead of sending it; returns what the server would.
   const enqueue = useCallback(
     (b: Record<string, unknown>, rows: Row[]) => {
-      const pageId = String(b.pageId),
-        at = Date.now(),
-        id = crypto.randomUUID(),
-        // The key of the attempt that failed (api() put it on the body).
-        key = idempotencyKeyOf(b, true);
-      let change: QueuedChange;
-      if (b.action === "row.create") {
-        change = {
-          id,
-          kind: "create",
-          pageId,
-          rowId: typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
-          cells: (b.cells as Record<string, unknown>) || {},
-          at,
-        };
-      } else if (b.action === "capture.record")
-        change = {
-          id,
-          kind: "capture",
-          pageId,
-          rowId: typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
-          title: String(b.title || ""),
-          text: String(b.text || ""),
-          at,
-        };
-      else if (b.action === "row.delete")
-        change = { id, kind: "delete", pageId, rowId: String(b.rowId), at };
-      else {
-        const row = rows.find((r) => r.id === b.rowId);
-        const cells = (b.cells as Record<string, unknown>) || {};
-        change = {
-          id,
-          kind: "update",
-          pageId,
-          rowId: String(b.rowId),
-          version: Number(b.version),
-          cells,
-          base: Object.fromEntries(
-            Object.keys(cells).map((f) => [f, row?.cells[f] ?? null]),
-          ),
-          // The whole record, to bring it back if it is deleted elsewhere (#1412).
-          ...(row ? { snapshot: { ...row.cells } } : {}),
-          at,
-        };
-      }
-      store([...queueRef.current, { ...change, key }]);
+      // The key of the attempt that failed (api() put it on the body).
+      const change = queuedChange(b, rows, Date.now(), idempotencyKeyOf(b, true)!);
+      store([...queueRef.current, change]);
       return { id: change.rowId, offline: true };
     },
     [store],
@@ -359,8 +418,9 @@ export function useOfflineQueue({
       if (index < 0) return;
       const change = queueRef.current[index];
       const next = failChange(queueRef.current, failedRef.current, index, reason, Date.now());
-      store(next.queue);
+      // In the new list before it leaves the old one.
       storeFailed(next.failed);
+      store(next.queue);
       const what = change.kind === "page" ? change.title : change.kind === "upload" ? change.name : "";
       notify(
         tr(
@@ -392,9 +452,9 @@ export function useOfflineQueue({
       const docStore = documentStore(userId, change.pageId);
       if (!change.created) {
         const content = change.pageKind === "document" ? await storedUpdate(docStore) : null;
-        await post(createCommand(change, !!content), key);
+        await once(post(createCommand(change, !!content), key));
         const after = afterCreate(change, !!content);
-        if (after) await post(after, `${key.slice(0, 110)}-after`);
+        if (after) await once(post(after, `${key.slice(0, 110)}-after`));
         store(queueRef.current.map((c) => (c.id === change.id ? { ...change, created: true } : c)));
       }
       for (const upload of queueRef.current.filter((c): c is OfflineUploadChange => c.kind === "upload" && c.pageId === change.pageId)) {
@@ -458,19 +518,17 @@ export function useOfflineQueue({
     },
     [userId],
   );
-  const flush = useCallback(async () => {
-    if (running.current || !queueRef.current.length || !navigator.onLine || sessionEnded())
-      return;
-    running.current = true;
+  const sendAll = useCallback(async () => {
+    reload();
+    if (!queueRef.current.length) return;
     setSyncing(true);
-    const found: Conflict[] = [];
     // A record that was created stays in the queue, marked `sent`, until
     // the views have the server's rows (onSynced below): otherwise it
     // would leave the view – and its open record, with an editor that
     // still sends its text – for a moment in between.
     const waiting = (c: QueuedChange) => !(c.kind === "create" && c.sent);
     try {
-      while (queueRef.current.some(waiting)) {
+      for (reload(); queueRef.current.some(waiting); reload()) {
         const index = queueRef.current.findIndex(waiting);
         const change = queueRef.current[index];
         // Made in a page that failed: it fails along, unsent.
@@ -479,8 +537,8 @@ export function useOfflineQueue({
           const reason = failedRef.current.find((f) => f.change.kind === "page" && f.change.pageId === lost)?.reason || "";
           const before = failedRef.current.length;
           const next = failChange(queueRef.current, failedRef.current, index, reason, Date.now());
-          store(next.queue);
           storeFailed(next.failed.map((f, i) => (i >= before ? { ...f, cause: lost } : f)));
+          store(next.queue);
           continue;
         }
         // Changes queued before keys existed: their id is a UUID too.
@@ -489,7 +547,7 @@ export function useOfflineQueue({
           if (change.kind === "page") await sendPage(change);
           else if (change.kind === "upload") await sendUpload(change);
           else if (change.kind === "create") {
-            await post({
+            await once(post({
               action: "row.create",
               pageId: change.pageId,
               rowId: change.rowId,
@@ -500,7 +558,7 @@ export function useOfflineQueue({
               timeZone: browserZone(),
               // The document written offline goes on in the same store.
               documentGeneration: offlineRowGeneration(change.rowId),
-            }, key);
+            }, key));
             try {
               await sendRowDocument(change.pageId, change.rowId);
             } catch (e) {
@@ -519,20 +577,20 @@ export function useOfflineQueue({
             continue;
           }
           else if (change.kind === "capture")
-            await post({
+            await once(post({
               action: "capture.record",
               pageId: change.pageId,
               rowId: change.rowId,
               title: change.title,
               text: change.text,
-            }, key);
+            }, key));
           else if (change.kind === "delete") {
             try {
-              await post({
+              await once(post({
                 action: "row.delete",
                 pageId: change.pageId,
                 rowId: change.rowId,
-              }, key);
+              }, key));
             } catch (e) {
               if (!(e instanceof HttpFailure && e.status === 404)) throw e;
             }
@@ -546,22 +604,25 @@ export function useOfflineQueue({
                 cells: change.cells,
               }, key);
             } catch (e) {
-              if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
+              // Applied already: nothing is left to send, unless somebody
+              // changed it since.
+              if (!(e instanceof HttpFailure) || !(applied(e) || [404, 409].includes(e.status)))
                 throw e;
               const current = (await currentRows(change.pageId)).find(
                 (r) => r.id === change.rowId,
               );
               const merged = mergeChange(change, current);
-              if ("conflict" in merged) found.push(merged.conflict);
+              // Kept before the change leaves the queue: the window may go.
+              if ("conflict" in merged) storeConflicts((current) => [...current, merged.conflict]);
               else if ("send" in merged)
                 // Another request than the first: a key of its own.
-                await post({
+                await once(post({
                   action: "row.update",
                   pageId: change.pageId,
                   rowId: change.rowId,
                   version: merged.version,
                   cells: merged.send,
-                }, `${key.slice(0, 120)}-merged`);
+                }, `${key.slice(0, 120)}-merged`));
             }
           }
         } catch (e) {
@@ -579,9 +640,7 @@ export function useOfflineQueue({
         removeById(change.id);
       }
     } finally {
-      running.current = false;
       setSyncing(false);
-      if (found.length) storeConflicts((current) => [...current, ...found]);
       const synced = await onSynced().then(
         () => true,
         () => false,
@@ -589,17 +648,25 @@ export function useOfflineQueue({
       // The views have the created records now (else: after the next flush).
       if (synced && !queueRef.current.every(waiting)) store(queueRef.current.filter(waiting));
     }
-  }, [store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
+  }, [reload, store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
+  const flush = useCallback(async () => {
+    if (running.current || !queueRef.current.length || !navigator.onLine || sessionEnded())
+      return;
+    running.current = true;
+    // One tab at a time: the next one finds what is left.
+    await alone(tabLocks(), `flowplan:offline-queue:${userId}`, sendAll).finally(() => void (running.current = false));
+  }, [userId, sendAll]);
   const retry = useCallback(
     (id: string) => {
       const next = retryFailed(queueRef.current, failedRef.current, id);
-      storeFailed(next.failed);
       store(next.queue);
+      storeFailed(next.failed);
       void flush();
     },
     [store, storeFailed, flush],
   );
   useEffect(() => {
+    kickRef.current = () => void flush();
     const online = () => void flush();
     window.addEventListener("online", online);
     const timer = setInterval(() => {

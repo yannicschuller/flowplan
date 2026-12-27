@@ -69,6 +69,9 @@ test("generated labels follow the reader's language, property names stay", async
   const labels = (t: typeof fr) => chartSeries(chartPoints(rows, fields, config, {}, [], t), fields, config, {}, [], t).series.map((s) => s.label);
   assert.deepEqual(labels(fr), ["Somme de Umsatz", "Moyenne de Kosten"]);
   assert.deepEqual(labels(en), ["Sum of Umsatz", "Average of Kosten"]);
+  // The names from the report: of several words.
+  const named = fields.map((f) => (f.id === "cost" ? { ...f, name: "Budget prévisionnel figé" } : f.name === "Umsatz" ? { ...f, name: "Salaire du mois" } : f));
+  assert.deepEqual(chartSeries(chartPoints(rows, named, config, {}, [], fr), named, config, {}, [], fr).series.map((s) => s.label), ["Somme de Salaire du mois", "Moyenne de Budget prévisionnel figé"]);
 
   const more: Field[] = [...fields, { id: "done", name: "Fertig", type: "checkbox" }, { id: "day", name: "Tag", type: "date" }];
   const data = [row("1", { done: true, day: "2026-12-23" }), row("2", { done: false })];

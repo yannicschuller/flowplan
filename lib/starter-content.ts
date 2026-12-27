@@ -69,7 +69,7 @@ export async function starterSpaceStatus(settings?: InstanceSettings) {
     id: starterSpace,
     name: space?.name ?? null,
     workspace: space?.workspace_name ?? null,
-    pages: space ? Number((await one<{ n: number }>("SELECT count(*) n FROM pages WHERE space_id=? AND deleted_at IS NULL", space.id))?.n ?? 0) : 0,
+    pages: space ? Number((await one<{ n: number }>("SELECT count(*) n FROM pages WHERE space_id=? AND deleted_at IS NULL AND template_draft IS NULL", space.id))?.n ?? 0) : 0,
     problem: problem as null | "admin gone" | "space gone" | "space end-to-end encrypted" | "space not readable by the administrator who chose it",
   };
 }
@@ -116,7 +116,7 @@ export async function copyStarterContent(settings: InstanceSettings, owner: Iden
     const shielded = await protectedTreeIds(space!.workspace_id);
     const pages = (
       await all<Page>(
-        "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL ORDER BY position,id",
+        "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL AND template_draft IS NULL ORDER BY position,id",
         space!.id,
         space!.workspace_id,
       )

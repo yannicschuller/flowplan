@@ -7,6 +7,7 @@
 import { one } from "../db";
 import { pageRole } from "../permissions";
 import { isEncryptedPage } from "../e2ee-server";
+import { hiddenFieldsFor } from "../field-access";
 import type { Field, Identity, Page } from "../types";
 import { nodeSpec, RECORD_TRIGGERS } from "./catalog";
 import { checkGraph, type GraphIssue, type WorkflowGraph } from "./graph";
@@ -106,7 +107,10 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
       if (!String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
       for (const f of (c.fields as string[]) || []) await checkField(n.id, target, f);
       if (target && UUID.test(target) && typeof c.pattern === "string") {
-        const names = (await fields(target)).map((f) => f.name);
+        // Without the properties the runner does not read: not there for them.
+        const page = await one<Page>("SELECT * FROM pages WHERE id=?", target);
+        const hidden = ctx.runner && page ? await hiddenFieldsFor(ctx.runner, page, await fields(target)) : new Set<string>();
+        const names = (await fields(target)).filter((f) => !hidden.has(f.id)).map((f) => f.name);
         for (const p of titlePatternProblems(c.pattern, "record", names)) if (p.code === "title_pattern_field") issues.push({ level: "error", code: p.code, nodeId: n.id, params: p.params });
       }
     }

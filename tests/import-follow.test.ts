@@ -119,3 +119,17 @@ test("asked to cancel just before it writes, it stops without writing", async ()
   assert.equal((await jobs.jobOutcome(owner, job))?.status, "failed");
   assert.equal(wrote, false);
 });
+
+test("an import that ends while its state is being read is done, not interrupted", async () => {
+  // PostgreSQL: the row read as running arrives after the end was written.
+  for (let round = 0; round < 40; round++) {
+    const job = await jobs.launchJob(owner, "import", "short", async () => round);
+    const seen = await Promise.all(
+      Array.from({ length: 12 }, async (_, i) => {
+        await new Promise((resolve) => setTimeout(resolve, i / 4));
+        return await jobs.jobOutcome(owner, job);
+      }),
+    );
+    assert.ok(seen.every(Boolean), `round ${round}: ${seen.map((s) => s?.status ?? "interrupted").join(", ")}`);
+  }
+});

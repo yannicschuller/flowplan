@@ -59,7 +59,12 @@ const address = (fileId: string, action: string, query: Record<string, string | 
 };
 async function answered(response: Response): Promise<Response> {
   if (response.ok) return response;
-  const body = (await response.json().catch(() => ({}))) as { error?: string; gone?: boolean };
+  const answer = (await response.json().catch(() => null)) as { error?: string; gone?: boolean } | null;
+  // Not Flowplan's answer: a proxy speaks while the server restarts, even
+  // its "404 page not found" says nothing about the file (#284). Only what
+  // is too large for the proxy will be so again.
+  if (!answer && response.status !== 413) throw new OfficeError(`HTTP ${response.status}`, 0);
+  const body = answer ?? {};
   if (PAGE_LOCALE !== "de") await loadServerMessages().catch(() => {});
   throw new OfficeError(serverMessage(body.error) || `HTTP ${response.status}`, response.status, !!body.gone);
 }
@@ -241,7 +246,21 @@ export class OfficeChannel {
     void this.pump();
   }
   get pending() {
-    return this.queue.length + (this.sending ? 1 : 0);
+    return this.queue.length + (this.sending ? 1 : 0) + this.making;
+  }
+  // Something the editor still makes of the person's changes before it can
+  // push them: nothing here is done until then.
+  private making = 0;
+  hold(work: Promise<unknown>) {
+    this.making++;
+    const over = () => {
+      this.making--;
+      if (!this.sending) this.settle();
+    };
+    void work.then(over, over);
+  }
+  private settle() {
+    if (!this.queue.length && !this.making) this.idle.splice(0).forEach(({ done }) => done());
   }
   // Resolves once everything pushed is in the server's order and the editor
   // has it back; rejects when the session is over.
@@ -277,7 +296,7 @@ export class OfficeChannel {
         this.status();
       }
       if (this.known > this.seq) await this.catchUp();
-      if (!this.queue.length) this.idle.splice(0).forEach(({ done }) => done());
+      this.settle();
     } catch (error) {
       if (error instanceof OfficeError && error.gone) return this.end("gone");
       // Refused: the same again would be, too. It stays in the queue, so the
@@ -344,15 +363,24 @@ export class OfficeChannel {
   // The window closes, or the editor is left: the others see it at once and
   // the file is free for other programs. What is still waiting goes along,
   // as far as it fits; what arrives twice counts once (`op`).
-  leave = () => {
+  leave = () => this.lastWords();
+  // Asked before it closes: what waits is sent now, while the page still
+  // runs. Sent only when it goes, Chromium loses it now and then.
+  asking() {
+    if (this.pending && this.generation) this.lastWords(true);
+  }
+  private lastWords(stays = false) {
     const updates: { op: string; data: string }[] = [];
     let room = LAST_BYTES;
     for (const { op, data } of this.over ? [] : this.queue) {
       if ((room -= Math.ceil(data.length / 3) * 4 + op.length + 30) < 0) break;
       updates.push({ op, data: toBase64(data) });
     }
-    navigator.sendBeacon?.(address(this.fileId, "leave", { client: this.client, ...(this.generation ? { generation: this.generation } : {}) }), new Blob([JSON.stringify({ updates })], { type: "application/json" }));
-  };
+    const url = address(this.fileId, "leave", { client: this.client, ...(this.generation ? { generation: this.generation } : {}), ...(stays ? { stays: 1 } : {}) });
+    const say = (words: typeof updates) => navigator.sendBeacon?.(url, new Blob([JSON.stringify({ updates: words })], { type: "application/json" }));
+    // No room beside what is still on its way: at least the goodbye.
+    if (say(updates) === false && !stays) say([]);
+  }
   private end(why: Gone, reason?: string) {
     if (this.over) return;
     this.stop();
@@ -373,10 +401,14 @@ export class OfficeChannel {
   private finish() {
     if (this.over || !this.pending) return this.leave();
     // On its way in the background; closing the app now would lose it.
-    addEventListener("beforeunload", askToStay);
+    const asked = (event: BeforeUnloadEvent) => {
+      this.asking();
+      askToStay(event);
+    };
+    addEventListener("beforeunload", asked);
     addEventListener("pagehide", this.leave);
     void this.settled().then(() => {
-      removeEventListener("beforeunload", askToStay);
+      removeEventListener("beforeunload", asked);
       removeEventListener("pagehide", this.leave);
       this.leave();
     });

@@ -26,6 +26,7 @@ import { maintainRowOrders } from "./row-order-server";
 import { ROWS_BULK_MAX } from "./bulk-limits";
 import { rowCreated } from "./automations";
 import { cellText } from "./cell-text";
+import { readNumber } from "./table-database";
 import type { Field, Identity, Page, Row } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 import { colorOptions, hasOwnOptions, optionColor } from "./option-colors";
@@ -91,8 +92,8 @@ function convert(value: unknown, from: Field, to: Field, addOption: (f: Field, o
     case "text":
       return from.type === "checkbox" ? (value ? "✓" : "") : cellText(value);
     case "number": {
-      const n = typeof value === "number" ? value : Number(String(value).replace(",", "."));
-      return Number.isFinite(n) ? n : undefined;
+      const n = typeof value === "number" ? value : readNumber(String(value));
+      return n !== null && Number.isFinite(n) ? n : undefined;
     }
     case "relation":
       // Same target database only; parents of subtasks do not carry over.
@@ -219,7 +220,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
       const rewrite = (text: string) => text.replace(FILE_URL, (all, f: string) => `/api/files/${swap.get(f.toLowerCase()) || f}`);
       const rid = id();
       await run(
-        "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence,access) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         rid,
         target.id,
         rewrite(JSON.stringify(cells)),
@@ -230,6 +231,13 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
         row.icon || "",
         row.cover || "",
         row.recurrence || "",
+        // A private record stays one, for the same people – as in every other copy.
+        row.access || "inherit",
+      );
+      await run(
+        "INSERT INTO row_grants(row_id,user_id,group_id,role) SELECT ?,user_id,group_id,role FROM row_grants WHERE row_id=?",
+        rid,
+        row.id,
       );
       if (html) await replaceRowDocument(rid, rewrite(html), user.id);
       results.push(rid);

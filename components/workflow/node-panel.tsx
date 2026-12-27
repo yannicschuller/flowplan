@@ -79,7 +79,7 @@ export function NodePanel({
       <div className="wf-panel-body">
         {spec && <p className="muted small">{t(spec.description[0], spec.description[1])}</p>}
         {own.length > 0 && (
-          <ul className="wf-issues" aria-label={t("Prüfung", "Check")}>
+          <ul className="wf-issues" aria-label={t("Prüfung", "Check||noun")}>
             {own.map((i, n) => (
               <li key={n} className={`is-${i.level}`}>
                 {i.level === "error" ? <WarningCircle weight="fill" aria-hidden /> : <Warning aria-hidden />}
@@ -141,7 +141,7 @@ export function NodePanel({
               </div>
               <div className="wf-field">
                 <label className="wf-field-label" htmlFor={thenId}>
-                  {t("Danach", "Then")}
+                  {t("Danach", "Then||next")}
                 </label>
                 <Select
                   id={thenId}

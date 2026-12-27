@@ -5,6 +5,7 @@ import { FEATURE_LEVELS } from "../feature-levels";
 import { INSTANCE_OPT_IN_MODULES, OPT_IN_MODULES } from "../feature-modules";
 import { MEDIA_LOCALES, featureMedia, featureStill, featureVideo } from "../feature-media";
 import { QUESTIONS } from "./questions";
+import { englishText } from "../i18n";
 import { REASON_TEXTS, RULES, SETTING_RULES } from "./rules";
 import { setupLinkFormat } from "./setup-link";
 
@@ -68,7 +69,7 @@ function loadCatalogs(): Record<string, Record<string, string>> {
 export function featureCatalog() {
   const catalogs = loadCatalogs();
   const text = (x: Text): CatalogText =>
-    Object.fromEntries(CATALOG_LOCALES.map((code) => [code, code === "de" ? x.de : code === "en" ? x.en : catalogs[code][x.en] || x.en])) as CatalogText;
+    Object.fromEntries(CATALOG_LOCALES.map((code) => [code, code === "de" ? x.de : code === "en" ? englishText(x.en) : catalogs[code][x.en] || englishText(x.en)])) as CatalogText;
   return {
     format: CATALOG_FORMAT,
     version: CATALOG_VERSION,

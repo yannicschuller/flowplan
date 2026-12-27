@@ -2,6 +2,7 @@
 // Obsidian keeps notes): the title from "title:", the first heading or the
 // file name, properties from the frontmatter by name, the rest as the
 // record document. Missing properties can be created with a guessed type.
+import { parseCheckbox, readNumber } from "./table-database";
 import { isMultiPerson, personCell } from "./person-values";
 import { colorOptions } from "./option-colors";
 import { isTagField, syncTagFieldOptions, tagCells } from "./tag-fields";
@@ -233,11 +234,11 @@ export async function importMarkdownRecords(
       const text = asText(value).trim();
       switch (field.type) {
         case "number": {
-          const n = typeof value === "number" ? value : Number(text.replace(",", "."));
-          return text && Number.isFinite(n) ? n : undefined;
+          const n = typeof value === "number" ? value : readNumber(text);
+          return n !== null && Number.isFinite(n) ? n : undefined;
         }
         case "checkbox":
-          return typeof value === "boolean" ? value : /^(true|yes|ja|1|x)$/i.test(text);
+          return typeof value === "boolean" ? value : (parseCheckbox(text) ?? text === "1");
         case "date":
           return importDate(text) ?? undefined;
         case "select":

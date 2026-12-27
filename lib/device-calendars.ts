@@ -188,7 +188,7 @@ type Event = z.infer<typeof eventSchema>;
 export function eventCells(event: Event, times: Times): Record<string, unknown> {
   const F = DEVICE_FIELDS;
   return {
-    [F.title]: event.title.trim() || ct("Termin", "Event"),
+    [F.title]: event.title.trim() || ct("Termin", "Event||calendar"),
     [F.start]: times.start,
     [F.end]: times.end === times.start && event.allDay ? "" : times.end,
     [F.location]: (event.location || "").trim(),

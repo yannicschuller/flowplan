@@ -196,8 +196,8 @@ function PipContent({ view, session, lastSpeaker }: { view: SessionView; session
               type="button"
               className={`call-control small${view.mic ? " on" : ""}`}
               aria-pressed={view.mic}
-              title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")}
-              aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")}
+              title={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")}
+              aria-label={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")}
               onClick={() => void session.toggleMic()}
             >
               {view.mic ? <Microphone size={18} /> : <MicrophoneSlash size={18} />}

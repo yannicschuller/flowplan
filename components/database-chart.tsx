@@ -795,7 +795,7 @@ function ChartSettings({
             </Select>
           </SettingsRow>
           {flow && (
-            <SettingsRow label={t("Ziel", "Target")} htmlFor={`${id}-target`}>
+            <SettingsRow label={t("Ziel", "Target||destination")} htmlFor={`${id}-target`}>
               <Select
                 id={`${id}-target`}
                 value={draft.targetField || ""}
@@ -1004,7 +1004,7 @@ function ChartSettings({
                     aria-label={t("Werteachse von", "Value axis from")}
                     type="number"
                     step="any"
-                    placeholder={t("von", "from")}
+                    placeholder={t("von", "from||range")}
                     value={draft.valueMin ?? ""}
                     onChange={(e) =>
                       patch({
@@ -1020,7 +1020,7 @@ function ChartSettings({
                     aria-label={t("Werteachse bis", "Value axis to")}
                     type="number"
                     step="any"
-                    placeholder={t("bis", "to")}
+                    placeholder={t("bis", "to||range")}
                     value={draft.valueMax ?? ""}
                     onChange={(e) =>
                       patch({
@@ -1120,6 +1120,8 @@ export default function DatabaseChart({
   rows,
   related,
   members,
+  schemas,
+  sprints,
   editable,
   valuesFolded = false,
   onSave,
@@ -1131,6 +1133,9 @@ export default function DatabaseChart({
   rows: Row[];
   related: Record<string, Row[]>;
   members: User[];
+  // Names of sprints and of what a rollup lists, where the caller has them.
+  schemas?: Record<string, Field[]>;
+  sprints?: { id: string; name: string }[];
   editable: boolean;
   // The value table starts folded (a dashboard's tile, #1814).
   valuesFolded?: boolean;
@@ -1138,6 +1143,7 @@ export default function DatabaseChart({
   onOpenRow: (id: string) => void;
 }) {
   const t = useT();
+  const names = useMemo(() => ({ schemas, sprints }), [schemas, sprints]);
   const [settings, setSettings] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
     [tablePage, setTablePage] = useState(0),
@@ -1160,8 +1166,8 @@ export default function DatabaseChart({
     colors = paletteOf(config);
   const flow = config.kind === "flow";
   const flowData = useMemo(
-    () => (flow ? chartFlows(rows, fields, config, related, members, t) : null),
-    [flow, rows, fields, config, related, members, t],
+    () => (flow ? chartFlows(rows, fields, config, related, members, t, names) : null),
+    [flow, rows, fields, config, related, members, t, names],
   );
   // A flow diagram's value table lists its flows ("Source → Target").
   const points = useMemo(
@@ -1174,15 +1180,15 @@ export default function DatabaseChart({
             rows: f.rows,
             numericCount: f.rows.length,
           }))
-        : chartPoints(rows, fields, config, related, members, t),
-    [flowData, rows, fields, config, related, members, t],
+        : chartPoints(rows, fields, config, related, members, t, names),
+    [flowData, rows, fields, config, related, members, t, names],
   );
   const { series, values } = useMemo(
     () =>
       flow
         ? { series: [] as ChartSeries[], values: new Map<string, Map<string, SeriesValue>>() }
-        : chartSeries(points, fields, config, related, members, t),
-    [flow, points, fields, config, related, members, t],
+        : chartSeries(points, fields, config, related, members, t, names),
+    [flow, points, fields, config, related, members, t, names],
   );
   // What is shown: dates as the reader writes them (#1813). The CSV keeps
   // the sortable labels and plain numbers.
@@ -1333,7 +1339,7 @@ export default function DatabaseChart({
                 <caption>{t("Wertetabelle ·", "Value table ·")}{" "}{title}</caption>
                 <thead>
                   <tr>
-                    <th>{flow ? t("Fluss", "Flow") : t("Gruppe", "Group")}</th>
+                    <th>{flow ? t("Fluss", "Flow||chart") : t("Gruppe", "Group")}</th>
                     {shownSeries.map((x) => (
                       <th key={x.key}>{x.label}</th>
                     ))}

@@ -297,7 +297,8 @@ function neverPublished(p: Page, pinned: Set<string>) {
 // (or a publisher who left) stops being published; the stored list – what
 // was chosen by hand – stays as it is.
 async function joinedSubPages(root: Page, publishedBy: string | null, descendants: Page[], selected: Set<string>, pinned: Set<string>) {
-  const candidates = descendants.filter((p) => !selected.has(p.id) && !neverPublished(p, pinned));
+  // A template's open edits (lib/template-drafts.ts) never join by themselves.
+  const candidates = descendants.filter((p) => !selected.has(p.id) && !p.template_draft && !neverPublished(p, pinned));
   if (!candidates.length || !publishedBy) return [];
   const account = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", publishedBy);
   if (!account) return [];

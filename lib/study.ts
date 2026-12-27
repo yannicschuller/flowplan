@@ -1613,7 +1613,7 @@ export async function studyPrefs(user: Identity, raw: unknown) {
 }
 // The card mapping and the deck's defaults (write access; `settings: null`
 // removes the mapping – everyone's learning state rests and returns with it).
-export async function saveStudySettings(page: Page, raw: unknown) {
+export async function saveStudySettings(user: Identity, page: Page, raw: unknown) {
   const input = z.object({ settings: z.unknown() }).parse(raw);
   const current = await databaseSettings(page.id);
   if (input.settings === null) {
@@ -1624,9 +1624,13 @@ export async function saveStudySettings(page: Page, raw: unknown) {
   const next = studySettingsSchema.parse(input.settings);
   const db = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id);
   const fields: Field[] = JSON.parse(db?.fields || "[]");
+  // A property the person does not read is unknown to them; one the mapping
+  // already names may stay.
+  const hidden = await hiddenFieldsFor(user, page, fields);
+  const kept = new Set(current.study ? studyFieldIds(current.study) : []);
   for (const id of studyFieldIds(next)) {
     const field = fields.find((f) => f.id === id);
-    if (!field) throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
+    if (!field || (hidden.has(id) && !kept.has(id))) throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
     if (!STUDY_FIELD_TYPES.has(field.type)) throw new HttpError(400, `„${field.name}“ lässt sich nicht als Kartenseite verwenden.`);
   }
   if (JSON.stringify(next.front) === JSON.stringify(next.back)) throw new HttpError(400, "Vorder- und Rückseite brauchen verschiedene Inhalte.");
@@ -1672,7 +1676,7 @@ export async function studyExport(user: Identity, raw: unknown) {
   const types: Record<string, string> = { basic: ct("Vorder-/Rückseite", "Front/back"), cloze: ct("Lückentext", "Cloze"), typed: ct("Eintippen", "Typed"), choice: ct("Multiple Choice", "Multiple choice"), occlusion: ct("Bildverdeckung", "Image occlusion") };
   const states: Record<number, string> = { 0: ct("Neu", "New"), 1: ct("Lernen", "Learning"), 2: ct("Wiederholung", "Review||card state"), 3: ct("Wiederlernen", "Relearning") };
   const header = [ct("Vorderseite", "Front"), ct("Rückseite", "Back||card"), ct("Hinweis", "Hint"), ct("Zusatz", "Extra"), "Tags", ct("Kartentyp", "Card type"), ct("Karte", "Card")];
-  if (input.state) header.push(ct("Zustand", "State"), ct("Fällig", "Due"), ct("Stabilität (Tage)", "Stability (days)"), ct("Schwierigkeit", "Difficulty"), ct("Wiederholungen", "Reviews"), ct("Vergessen", "Lapses"), ct("Ausgesetzt", "Suspended"));
+  if (input.state) header.push(ct("Zustand", "State"), ct("Fällig", "Due||cards"), ct("Stabilität (Tage)", "Stability (days)"), ct("Schwierigkeit", "Difficulty"), ct("Wiederholungen", "Reviews"), ct("Vergessen", "Lapses"), ct("Ausgesetzt", "Suspended"));
   const lines: string[][] = [];
   const sorted = [...cards].sort((a, b) => a.position - b.position || (a.rowId < b.rowId ? -1 : a.rowId > b.rowId ? 1 : 0) || (a.sub < b.sub ? -1 : 1));
   for (let i = 0; i < sorted.length; i += 500) {

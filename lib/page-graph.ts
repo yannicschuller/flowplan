@@ -6,7 +6,7 @@ import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { all, one, sql } from "./db";
 import { pageRole, requirePage } from "./permissions";
-import { journalLocked, lockedPageIds } from "./journal-extras";
+import { journalLocked, lockedPageIds, requireUnlocked } from "./journal-extras";
 import { htmlParagraphs } from "./version-history";
 import { rewriteDocument } from "./document-rewrite";
 import { assertRowAccess, rowRoleResolver } from "./row-access";
@@ -281,6 +281,9 @@ export async function linkMention(
 ) {
   const sourcePage = await requirePage(user, source.pageId, true);
   const targetPage = await requirePage(user, target.pageId);
+  // Like every other edit of a document; the title is compared with its text.
+  await requireUnlocked(user, sourcePage);
+  await requireUnlocked(user, targetPage);
   if (target.rowId) await requireRow(user, targetPage.id, target.rowId);
   if (sourcePage.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (source.rowId) {

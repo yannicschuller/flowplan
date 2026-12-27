@@ -59,7 +59,7 @@ import {
 } from "@/lib/offline-keep";
 import { desktopApp, inDesktopApp } from "@/lib/native-app";
 import { isPendingFile, isPendingPage } from "@/lib/offline-pending";
-import { queueKey } from "@/lib/offline-queue";
+import { changesOnDevice } from "@/lib/offline-lists";
 import { isDrawioCache } from "@/lib/drawio-offline";
 
 export const PERIODIC_SYNC_TAG = "flowplan-offline";
@@ -363,16 +363,10 @@ function lockedKeys(userId: string): (key: string) => boolean {
     pages = new Set<string>(),
     files = new Set<string>();
   try {
-    const key = queueKey(userId);
-    for (const name of [key, `${key}:failed`, `${key}:conflicts`]) {
-      const list = JSON.parse(localStorage.getItem(name) || "[]");
-      if (!Array.isArray(list)) continue;
-      for (const item of list) {
-        const change = (item && typeof item === "object" && "change" in item ? item.change : item) as { pageId?: unknown; rowId?: unknown; fileId?: unknown } | null;
-        if (typeof change?.pageId === "string" && typeof change.rowId === "string") rows.add(`${change.pageId}/${change.rowId}`.toLowerCase());
-        if (typeof change?.pageId === "string" && !change.rowId) pages.add(change.pageId.toLowerCase());
-        if (typeof change?.fileId === "string") files.add(change.fileId.toLowerCase());
-      }
+    for (const change of changesOnDevice(localStorage, userId) as { pageId?: unknown; rowId?: unknown; fileId?: unknown }[]) {
+      if (typeof change.pageId === "string" && typeof change.rowId === "string") rows.add(`${change.pageId}/${change.rowId}`.toLowerCase());
+      if (typeof change.pageId === "string" && !change.rowId) pages.add(change.pageId.toLowerCase());
+      if (typeof change.fileId === "string") files.add(change.fileId.toLowerCase());
     }
   } catch {}
   return (key) => {

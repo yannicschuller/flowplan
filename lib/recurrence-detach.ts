@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { all, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
+import { hiddenFieldsFor } from "./field-access";
 import { requireRow, replaceRowDocument } from "./row-documents";
 import { maintainRowOrders } from "./row-order-server";
 import { Temporal, validZone } from "./date-values";
@@ -33,7 +34,7 @@ const input = z.object({
 // Both happen in the surrounding command transaction.
 export async function detachOccurrence(user: Identity, raw: unknown) {
   const b = input.parse(raw);
-  const { row } = await requireRow(user, b.pageId, b.rowId, true);
+  const { row, page } = await requireRow(user, b.pageId, b.rowId, true);
   if (row.version !== b.version)
     throw new HttpError(
       409,
@@ -47,8 +48,9 @@ export async function detachOccurrence(user: Identity, raw: unknown) {
       b.pageId,
     ))!.fields,
   ) as Field[];
+  const hidden = await hiddenFieldsFor(user, page, fields);
   const dateField = (fid?: string) =>
-    fid ? fields.find((f) => f.id === fid && f.type === "date") : undefined;
+    fid ? fields.find((f) => f.id === fid && f.type === "date" && !hidden.has(f.id)) : undefined;
   const start = dateField(b.startField),
     end = dateField(b.endField);
   if (!start || (b.endField && (!end || end.id === start.id)))

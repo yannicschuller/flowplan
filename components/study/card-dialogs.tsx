@@ -128,7 +128,7 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
         return t("Zurückgesetzt – wieder neu", "Reset – new again");
       case "due": {
         const day = (e.value as { day?: string } | null)?.day;
-        return day ? t(`Fällig am ${dayText(day)}`, `Due on ${dayText(day)}`) : t("Fälligkeit festgelegt", "Due date set");
+        return day ? t(`Fällig am ${dayText(day)}`, `Due on ${dayText(day)}||cards`) : t("Fälligkeit festgelegt", "Due date set");
       }
       case "leech":
         return e.value === "suspend" ? t("Lernbremse – ausgesetzt", "Leech – suspended") : t("Lernbremse", "Leech");
@@ -158,7 +158,7 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
               <dd>{info.added ? dateText(info.added) : "–"}</dd>
             </div>
             <div>
-              <dt>{t("Fällig", "Due")}</dt>
+              <dt>{t("Fällig", "Due||cards")}</dt>
               <dd>{dueText(info.due)}</dd>
             </div>
             <div>
@@ -213,7 +213,7 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
                     <th scope="col">{t("Intervall", "Interval")}</th>
                     <th scope="col">{t("Stabilität", "Stability")}</th>
                     <th scope="col">{t("Schwierigkeit", "Difficulty")}</th>
-                    <th scope="col">{t("Zeit", "Time")}</th>
+                    <th scope="col">{t("Zeit", "Time||duration")}</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -99,6 +99,29 @@ test("what is on its way when the editor is left still arrives, and only then th
   assert.deepEqual(await lastWords(), []);
 });
 
+test("an editor that is still making the changes to send holds the goodbye up", async () => {
+  const channel = new OfficeChannel(FILE, ROOM, true);
+  await channel.start();
+  channel.push(bytes("seed"));
+  let made = () => {};
+  // Asked for while the answer to the last update comes in.
+  channel.on("update", () => log.length === 1 && channel.hold(new Promise<void>((done) => (made = done)).then(() => channel.push(bytes("again")))));
+  channel.close();
+  let settled = false;
+  void channel.settled().then(() => (settled = true));
+  await soon();
+  assert.deepEqual([channel.pending, settled, beacons.length], [1, false, 0]);
+  assert.equal(closing(), false, "the browser asks");
+  made();
+  await channel.settled();
+  await soon();
+  assert.deepEqual([log.map((u) => atob(u.data)), channel.pending, settled], [["seed", "again"], 0, true]);
+  assert.equal(closing(), true);
+  // Work that failed holds nothing up either.
+  channel.hold(Promise.reject(new Error("no")));
+  await channel.settled();
+});
+
 test("without a connection a closing window asks, and sends what fits along", async () => {
   online = false;
   const channel = new OfficeChannel(FILE, ROOM, true);
@@ -109,9 +132,12 @@ test("without a connection a closing window asks, and sends what fits along", as
   channel.close();
   await soon();
   assert.equal(closing(), false);
+  // Already with the question, while the page still runs.
+  assert.match(beacons[0].url, /&stays=1$/);
+  assert.deepEqual(await lastWords(), ["one", "two"]);
   page.dispatchEvent(new Event("pagehide"));
   // In order: nothing goes that would come before something missing.
-  assert.deepEqual(await lastWords(), ["one", "two"]);
+  assert.deepEqual(await lastWords(1), ["one", "two"]);
   assert.ok(beacons[0].body.size < 64 * 1024);
   assert.equal(channel.pending, 4);
 });
@@ -152,4 +178,29 @@ test("a refused change after the editor was left is said once and not kept waiti
   channel.push(bytes("one"));
   await channel.settled();
   assert.equal(refused.length, 1);
+});
+
+test("a proxy's answer while the server restarts is no refusal: what waits is sent once it is back (#284)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const turn = () => new Promise((done) => setImmediate(done));
+  for (const [status, text] of [[404, "404 page not found\n"], [502, "<html>Bad Gateway</html>"], [403, "Forbidden"]] as const) {
+    log = [];
+    let turned = 0;
+    answer = (action) => (action === "push" ? (turned++, new Response(text, { status })) : undefined);
+    const channel = new OfficeChannel(FILE, ROOM, true);
+    const refused: string[] = [];
+    channel.on("refused", (message) => refused.push(message));
+    channel.push(bytes("one"));
+    // Also for an editor that was left meanwhile.
+    channel.close();
+    for (let i = 0; i < 20; i++) await turn();
+    assert.deepEqual([turned > 0, channel.pending, refused], [true, 1, []], String(status));
+    answer = null;
+    for (let i = 0; i < 20 && channel.pending; i++) {
+      t.mock.timers.tick(30_000);
+      await turn();
+      await turn();
+    }
+    assert.deepEqual([log.map((u) => atob(u.data)), channel.pending], [["one"], 0]);
+  }
 });

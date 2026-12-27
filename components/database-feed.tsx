@@ -238,10 +238,11 @@ export default function DatabaseFeed({
   folds?: FeedViewFolds;
   // Comments hidden (#794): no count and no comment field.
   commentsShown?: boolean;
+  // None for a record this person only reads.
   editor?: (row: Row) => {
     property: (field: Field) => ReactNode;
     document: ReactNode;
-  };
+  } | undefined;
   onComment?: (row: Row, body: string) => Promise<unknown>;
   rows: Row[];
   fields: Field[];
@@ -307,7 +308,7 @@ export default function DatabaseFeed({
           orderHandle={orderHandle(row)}
           editing={editingRow === row.id}
           onEdit={
-            editor ? (on) => setEditingRow(on ? row.id : null) : undefined
+            editor?.(row) ? (on) => setEditingRow(on ? row.id : null) : undefined
           }
           editor={editingRow === row.id ? editor?.(row) : undefined}
           onComment={onComment ? (body) => onComment(row, body) : undefined}

@@ -1,4 +1,5 @@
 "use client";
+import { readNumber } from "@/lib/table-database";
 import { LocaleProvider, useLocale, useT } from "./i18n";
 import { mountConsentEmbeds } from "./consent-embed";
 import { mountNextcloudEmbeds } from "./nextcloud-embed-lazy";
@@ -197,8 +198,8 @@ export function ReadOnlyDocument({
           rows.sort((a, b) => {
             const x = text(a),
               y = text(b);
-            const nx = Number(x.replace(/\./g, "").replace(",", ".")),
-              ny = Number(y.replace(/\./g, "").replace(",", "."));
+            const nx = readNumber(x) ?? NaN,
+              ny = readNumber(y) ?? NaN;
             const order =
               x && y && !isNaN(nx) && !isNaN(ny)
                 ? nx - ny

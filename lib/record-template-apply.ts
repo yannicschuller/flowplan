@@ -15,6 +15,7 @@ import { contentLocale } from "./content-locale";
 import { localeTag } from "./i18n";
 import { browserZone, Temporal, validZone } from "./date-values";
 import { cellText } from "./cell-text";
+import { databaseSettings } from "./database-settings";
 import { isEmptyValue } from "./empty-value";
 import { publicHiddenFieldIds } from "./field-access";
 import { ensureRowDocument, replaceRowDocument, requireRow, type RowTemplate } from "./row-documents";
@@ -83,7 +84,8 @@ const names = async (ids: string[]) =>
     : new Map<string, string>();
 
 // How values become text for `actor` (lib/resolve-ahead.ts lookups).
-export function formatFor(actor: Identity | null, zone: string): Awaitable<PlaceholderFormat> {
+// `databaseId`: whose sprints a sprint property names.
+export function formatFor(actor: Identity | null, zone: string, databaseId?: string): Awaitable<PlaceholderFormat> {
   const people = new Map<string, string>();
   return {
     tag: localeTag(contentLocale()),
@@ -108,6 +110,7 @@ export function formatFor(actor: Identity | null, zone: string): Awaitable<Place
       );
       return ids.filter((rid) => rows.has(rid) && !hidden.has(rid)).map((rid) => rows.get(rid)!);
     },
+    sprint: async (sprintId) => (databaseId && (await databaseSettings(databaseId)).sprints?.find((s) => s.id === sprintId)?.name) || "",
     file: async (url) => {
       const fid = /^\/api\/files\/([0-9a-f-]{36})$/i.exec(url)?.[1];
       return (fid && (await one<{ name: string }>("SELECT name FROM files WHERE id=?", fid))?.name) || url.split("/").pop() || url;
@@ -139,7 +142,7 @@ export async function withPlaceholders<T>(
 ): Promise<T> {
   const tz = placeholderZone(zone);
   const space = await spaceName(page.space_id);
-  return withLookups<PlaceholderFormat, T>(formatFor(reader, tz), (fmt) => render(placeholderResolver(page, fields, record, actor, tz, space, fmt)));
+  return withLookups<PlaceholderFormat, T>(formatFor(reader, tz, page.id), (fmt) => render(placeholderResolver(page, fields, record, actor, tz, space, fmt)));
 }
 export const placeholderZone = (zone: string | undefined) => (zone && validZone(zone) ? zone : browserZone());
 // The name of the space a page is in ({{Space}}).

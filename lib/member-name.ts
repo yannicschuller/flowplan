@@ -38,7 +38,7 @@ export const NAME_CHANGED_LINK = "#settings/account/profile";
 export function parseDisplayName(input: unknown, locale: Locale): string {
   const t = translate(locale);
   const value = typeof input === "string" ? input.trim() : "";
-  if (!value) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name."));
+  if (!value) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name.||person"));
   if (value.length > NAME_MAX) throw new HttpError(400, t(`Der Name darf höchstens ${NAME_MAX} Zeichen lang sein.`, `The name may be at most ${NAME_MAX} characters long.`));
   if (CONTROL.test(value)) throw new HttpError(400, t("Der Name darf keine Steuerzeichen oder Zeilenumbrüche enthalten.", "The name must not contain control characters or line breaks."));
   return value;
@@ -108,8 +108,6 @@ export async function renameMember(actor: Actor, userId: string, input: unknown,
     const target = await one<{ name: string }>("SELECT name FROM users WHERE id=? AND demo_until IS NULL AND subject NOT LIKE 'deleted:%'", userId);
     if (!target) throw new HttpError(404, t("Konto nicht gefunden.", "Account not found."));
     if (userId === actor.id) throw new HttpError(400, t("Deinen eigenen Namen änderst du in deinen Einstellungen unter Konto & Sicherheit.", "You change your own name in your settings under Account & security."));
-    const source = await nameManagedBy(userId);
-    if (source) throw new HttpError(409, managedReason(source, locale));
     if ("workspaceId" in via) {
       if (!(await one("SELECT 1 FROM members WHERE workspace_id=? AND user_id=?", via.workspaceId, userId)))
         throw new HttpError(404, t("Mitglied nicht gefunden.", "Member not found."));
@@ -128,6 +126,8 @@ export async function renameMember(actor: Actor, userId: string, input: unknown,
           ),
         );
     }
+    const source = await nameManagedBy(userId);
+    if (source) throw new HttpError(409, managedReason(source, locale));
     if (target.name === name) throw new HttpError(400, t("Das ist schon der Name dieser Person.", "That already is this person's name."));
     await run("UPDATE users SET name=? WHERE id=?", name, userId);
     await auditAsync(actor.id, "admin" in via ? "admin.changeName" : "member.changeName", userId, `${target.name} → ${name}`.slice(0, 500));

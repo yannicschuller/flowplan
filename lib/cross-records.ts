@@ -264,7 +264,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       const key = idField ? ticketId(idField, r.number) : "";
       if (filter.query && !`${title} ${key}`.toLowerCase().includes(filter.query.toLowerCase())) continue;
       const status = rule && rule.field.type === "select" ? cellText(r.cells[rule.field.id]) : "";
-      if (choice?.full.length) raw.set(`${page.id}:${r.id}`, rawValues(r, choice.full, settings, (name) => tagColor?.(name) ?? null));
+      if (choice?.full.length) raw.set(`${page.id}:${r.id}`, rawValues(r, choice.full, settings, (name) => tagColor?.(name) ?? null, fields));
       listed = true;
       out.push({
         pageId: page.id,

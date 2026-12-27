@@ -344,7 +344,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // Notices of organising: sent later, back from snoozing, no answer.
   useEffect(() => {
     if (!org) return;
-    org.onNotice = (notice) => showToast({ text: notice.text, tone: notice.kind === "sendFailed" ? "error" : "info", ...(notice.kind === "followUp" || notice.kind === "sendFailed" ? { action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) } } : {}) });
+    org.onNotice = (notice) => showToast({ text: notice.text, tone: notice.kind === "sendFailed" ? "error" : "info", ...(notice.kind === "followUp" || notice.kind === "sendFailed" ? { action: { label: t("Ansehen", "View||action"), run: () => setScheduledOpen(true) } } : {}) });
     return () => {
       org.onNotice = null;
     };
@@ -357,7 +357,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     setSendLater(null);
     showToast({
       text: t(`Geplant für ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`, `Scheduled for ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`),
-      action: { label: t("Ansehen", "View"), run: () => setScheduledOpen(true) },
+      action: { label: t("Ansehen", "View||action"), run: () => setScheduledOpen(true) },
     });
   };
   const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
@@ -671,8 +671,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              placeholder={t(`In „${title}“ suchen`, `Search “${title}”`)}
-              aria-label={t(`In „${title}“ suchen`, `Search “${title}”`)}
+              placeholder={t(`In „${title}“ suchen`, `Search in “${title}”`)}
+              aria-label={t(`In „${title}“ suchen`, `Search in “${title}”`)}
             />
             {results && (
               <IconButton

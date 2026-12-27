@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Wörter mit zwei Bedeutungen haben jetzt in jeder Sprache an jeder Stelle die passende Übersetzung, etwa „Fällig“ bei Lernkarten und Aufgaben oder „Ziel“ bei Sicherungen und Diagrammen. Viele kurze Texte mit Namen lesen sich natürlicher, vor allem auf Polnisch und Russisch.",
+  "en": "Words with two meanings now have the right translation in every place and every language, such as “Due” for flashcards and tasks or “Target” for backups and charts. Many short texts with names read more naturally, above all in Polish and Russian.",
+  "fr": "Les mots à double sens ont désormais la bonne traduction à chaque endroit et dans chaque langue, comme « À réviser » pour les cartes et « Échéance » pour les tâches. De nombreux textes courts contenant un nom sont plus naturels, surtout en polonais et en russe.",
+  "zh": "有两种含义的词语现在在每种语言、每个位置都有合适的翻译，例如学习卡片的“待复习”和任务的“到期”。许多包含名称的短文本也更加自然，尤其是波兰语和俄语。",
+  "issues": [1804]
+}

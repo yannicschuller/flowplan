@@ -947,7 +947,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                       <span
                         className="meeting-level-bar"
                         role="meter"
-                        aria-label={t(`Pegel ${trackLabel(track)}`, `Level ${trackLabel(track)}`)}
+                        aria-label={t(`Pegel ${trackLabel(track)}`, `Level ${trackLabel(track)}||audio`)}
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={Math.round((levels[track] || 0) * 100)}
