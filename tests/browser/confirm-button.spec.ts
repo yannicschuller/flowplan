@@ -75,3 +75,18 @@ test("with reduced motion the button still changes, without movement", async ({ 
   await expect.poll(() => button.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length)).toBe(0);
   expect(await button.evaluate((el) => getComputedStyle(el).backgroundSize)).not.toMatch(/^0/);
 });
+
+test("the finished label fits into the button in a narrow row", async ({ page }, info) => {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  await page.goto("/#settings/workspace");
+  await page.locator("#workspace-name").fill(`Bereich ${info.project.name} ${Date.now()}`);
+  const button = page.locator("form").filter({ has: page.locator("#workspace-name") }).locator("button.confirm-button");
+  await button.click();
+  await expect(button).toHaveAttribute("data-confirm", "done");
+  const spare = await button.evaluate((el) => {
+    const outer = el.getBoundingClientRect(), text = el.querySelector(".confirm-text")!.getBoundingClientRect();
+    return Math.min(text.left - outer.left, outer.right - text.right);
+  });
+  expect(spare).toBeGreaterThanOrEqual(8);
+});

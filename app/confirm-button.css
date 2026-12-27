@@ -51,12 +51,13 @@
   }
 }
 
-/* ---------- The label holds the place of both texts ---------- */
+/* ---------- The label holds the place of both texts ----------
+   No min-width: 0 here: a narrow row would press the button smaller than
+   its finished label. */
 .confirm-label {
   position: relative;
   display: inline-grid;
   justify-items: center;
-  min-width: 0;
 }
 .confirm-label::after {
   content: attr(data-other);
@@ -67,7 +68,6 @@
 .confirm-text,
 .confirm-label::after {
   grid-area: 1 / 1;
-  min-width: 0;
 }
 .confirm-text {
   display: inline-flex;
