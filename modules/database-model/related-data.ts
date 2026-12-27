@@ -2,7 +2,7 @@ import { visibleRows } from "@/modules/record-access/row-access";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { visibleFields } from "@/modules/database-model/visible-fields";
 import { eq } from "drizzle-orm";
-import { all } from "@/modules/platform/db";
+import { all, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { requirePage } from "@/modules/workspaces/permissions";
@@ -23,6 +23,9 @@ async function databaseFields(pageId: string): Promise<{ fields: string } | unde
 // Raw: the whole row, read as a Row (columns the schema does not list reach the response).
 async function databaseRows(pageId: string) {
   return all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position", pageId);
+}
+async function recordCount(pageId: string) {
+  return Number((await all<{ n: number }>("SELECT count(*) AS n FROM rows WHERE page_id=?", pageId))[0]?.n || 0);
 }
 
 // Load only databases this user can read. No server-computed value may bypass that graph.
@@ -83,12 +86,17 @@ function schemaReader(user: Identity, root: Page) {
             entry = { page, fields: await visibleFields(user, page, fields) };
           }
         }
-      } catch {}
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+      }
       schemas.set(pageId, entry);
     }
     return schemas.get(pageId) ?? null;
   };
 }
+const linkedRowsSql = () =>
+  sql.name === "sqlite" ? `SELECT rows.* FROM ${sql.jsonValues()} link CROSS JOIN rows ON rows.id=link.value` : `SELECT * FROM rows WHERE id IN ${sql.jsonValues()}`;
+const WORKED_OUT = new Set<Field["type"]>(["formula", "rollup", "progress"]);
 // What the computed properties of a few records need (#1726, workflows):
 // only the records they link to, followed through the rollups and formulas
 // read there, as the person may see them. A database without rollups or
@@ -107,21 +115,22 @@ export async function relatedForRows(user: Identity, root: Page, fields: Field[]
     let store = loaded.get(databaseId);
     if (!store) loaded.set(databaseId, (store = { rows: new Map(), asked: new Set(), whole: false }));
     if (!store.whole) {
-      const missing = ids && [...new Set(ids)].filter((id) => !store.asked.has(id));
-      const raw: (Row & { cells: string })[] = [];
+      let missing = ids && [...new Set(ids)].filter((id) => !store.asked.has(id));
+      if (missing && missing.length > 500 && missing.length * 2 > (await recordCount(databaseId))) missing = null;
+      const parsed: Row[] = [];
+      const read = (raw: (Row & { cells: string })[]) => {
+        for (const r of raw) parsed.push({ ...r, cells: JSON.parse(r.cells) });
+      };
       if (!missing) {
         store.whole = true;
-        raw.push(...(await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", databaseId)));
-      } else
-        for (let i = 0; i < missing.length; i += 500) {
-          const part = missing.slice(i, i + 500);
-          for (const id of part) store.asked.add(id);
-          raw.push(...(await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=? AND id IN (${part.map(() => "?").join(",")})`, databaseId, ...part)));
-        }
-      const parsed = raw.map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
+        read(await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", databaseId));
+      } else if (missing.length) {
+        for (const id of missing) store.asked.add(id);
+        read((await all<Row & { cells: string }>(linkedRowsSql(), JSON.stringify(missing))).filter((r) => r.page_id === databaseId));
+      }
       if (parsed.length) for (const r of await visibleRows(user, schema.page, parsed)) store.rows.set(r.id, r);
     }
-    return { fields: schema.fields, rows: ids ? ids.flatMap((id) => store.rows.get(id) ?? []) : [...store.rows.values()] };
+    return { fields: schema.fields, rows: ids ? [...new Set(ids)].flatMap((id) => store.rows.get(id) ?? []) : [...store.rows.values()] };
   }
   for (const field of fields) if (field.type === "rollup" || field.type === "progress") work.push({ databaseId: root.id, fields, field, rows });
   // Each property of a record once: rollups may lead back in a circle.
@@ -136,7 +145,7 @@ export async function relatedForRows(user: Identity, root: Page, fields: Field[]
       const refs = formulaReferences(field.formula || "");
       if (!refs) continue;
       for (const prop of refs.dynamic ? own : own.filter((p) => refs.names.includes(p.name) || refs.names.includes(p.id)))
-        if (["formula", "rollup", "progress"].includes(prop.type)) work.push({ databaseId, fields: own, field: prop, rows: open });
+        if (WORKED_OUT.has(prop.type)) work.push({ databaseId, fields: own, field: prop, rows: open });
     } else if (field.type === "rollup") {
       const relation = own.find((f) => f.id === field.relationField && f.type === "relation");
       if (!relation?.relationPage) continue;
@@ -148,11 +157,11 @@ export async function relatedForRows(user: Identity, root: Page, fields: Field[]
         }),
       );
       const target = linked?.fields.find((f) => f.id === field.rollupField);
-      if (linked && target) work.push({ databaseId: relation.relationPage, fields: linked.fields, field: target, rows: linked.rows });
+      if (linked && target && WORKED_OUT.has(target.type)) work.push({ databaseId: relation.relationPage, fields: linked.fields, field: target, rows: linked.rows });
     }
   }
   const related: Record<string, Row[]> = {};
-  for (const [databaseId, store] of loaded) related[databaseId] = [...store.rows.values()].sort((a, b) => a.position - b.position);
+  for (const [databaseId, store] of loaded) related[databaseId] = [...store.rows.values()].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
   return { related, relatedSchemas };
 }
 // What the database view needs of the databases its relations point to
@@ -165,7 +174,7 @@ export async function relatedForRows(user: Identity, root: Page, fields: Field[]
 // modules/database-model/database.ts computedCells() does, into further databases only where a
 // rollup leads there. The root database's own records come separately
 // (pageContent: `rows`), its entry stays empty as with relatedData(…,
-// { rootRows: false }). Exports, dashboards and MCP keep relatedData().
+// { rootRows: false }).
 const ALL = Symbol("all");
 // `ownRows`: a relation of the view leads back into this database (a
 // relation to itself, or a rollup of a related database over its relation

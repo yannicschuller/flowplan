@@ -62,7 +62,7 @@ export const headingOf = (a: Access, max = 40) =>
   a.encrypted || (a.locked && a.page.kind !== "journal") ? "" : clip(a.page.title || untitled(), max);
 
 // A database with the rows of one view as the person sees them.
-type Loaded = { page: Page; fields: Field[]; shown: Field[]; views: View[]; view: View; rows: Row[]; settings: unknown };
+type Loaded = { page: Page; fields: Field[]; shown: Field[]; views: View[]; view: View; rows: Row[]; total: number; settings: unknown };
 
 export type StoredWidgetRow = Omit<Row, "cells"> & { cells: string };
 export const decodeWidgetRow = (row: StoredWidgetRow): Row => ({ ...row, cells: parse<Row["cells"]>(row.cells, {}) });
@@ -73,7 +73,7 @@ export const decodeWidgetRow = (row: StoredWidgetRow): Row => ({ ...row, cells: 
 // rollup, progress or a relation sort needs them. `days`: a calendar's
 // first and last day – only records whose start or end may lie near them,
 // or that repeat, are read.
-export async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date(), days?: { first: string; last: string }): Promise<Loaded> {
+export async function loadView(user: Identity, page: Page, viewKey?: string, now = new Date(), days?: { first: string; last: string }, limit?: number): Promise<Loaded> {
   if (page.kind !== "database") throw new HttpError(400, ct("Keine Datenbank.", "Not a database."));
   const raw = await databaseOf(page.id);
   if (!raw) throw new HttpError(404, ct("Datenbank nicht gefunden.", "Database not found."));
@@ -85,8 +85,8 @@ export async function loadView(user: Identity, page: Page, viewKey?: string, now
   if (viewKey && view.id !== viewKey) throw new HttpError(404, ct("Ansicht nicht gefunden.", "View not found."));
   const shown = await visibleFields(user, page, fields);
   const within = days ? calendarWindow(shown, view, days) : undefined;
-  const { rows } = await queryDatabaseRows(user, page, fields, view, { now, ...(within && { within }) });
-  return { page, fields, shown, views, view, rows, settings: parse(raw.settings, undefined) };
+  const { rows, total } = await queryDatabaseRows(user, page, fields, view, { now, limit, ...(within && { within }) });
+  return { page, fields, shown, views, view, rows, total, settings: parse(raw.settings, undefined) };
 }
 
 export { calendarWindow };
