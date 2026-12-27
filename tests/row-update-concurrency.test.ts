@@ -137,3 +137,51 @@ test("two devices that send edits of the same records in opposite order keep eve
     assert.equal(version, 3);
   }
 });
+
+test("the automatic version of a quiet database is made before the record is locked", { skip: !postgres }, async () => {
+  const owner = await person("Owner5");
+  const { pageId, rows } = await tasks(owner, ["Alpha"]);
+  const quiet = "2020-01-01 00:00:00";
+  await run("UPDATE rows SET updated_at=? WHERE page_id=?", quiet, pageId);
+  await run("UPDATE pages SET updated_at=? WHERE id=?", quiet, pageId);
+  await run("DELETE FROM snapshots WHERE page_id=?", pageId);
+  let free = "";
+  const outcome = await whileHeld(
+    owner,
+    async () => {
+      await run("LOCK TABLE snapshots IN SHARE ROW EXCLUSIVE MODE");
+    },
+    () => command(owner, { action: "row.update", pageId, rowId: rows[0], version: 1, cells: { title: "Beta" } }),
+    async () => {
+      free = await transaction(async () => await one("SELECT id FROM rows WHERE id=? FOR UPDATE NOWAIT", rows[0])).then(() => "free", String);
+    },
+  );
+  assert.deepEqual(outcome, ["saved", "saved"]);
+  assert.equal(free, "free");
+  assert.equal((await stored(rows[0])).cells.title, "Beta");
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM snapshots WHERE page_id=?", pageId))!.n), 1);
+});
+
+test("what readers store for a record does not wait for an open edit of that record", { skip: !postgres }, async () => {
+  const owner = await person("Owner6");
+  const { pageId, rows } = await tasks(owner, ["Alpha"]);
+  await run("DELETE FROM row_previews WHERE row_id=?", rows[0]);
+  const written = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const edit = transaction(async () => {
+    await command(owner, { action: "row.update", pageId, rowId: rows[0], version: 1, cells: { title: "Beta" } }, true);
+    written.resolve();
+    await release.promise;
+  }, owner);
+  try {
+    await Promise.race([written.promise, edit]);
+    await transaction(async () => {
+      await run("SET LOCAL lock_timeout='2s'");
+      await run("INSERT INTO row_previews(row_id,preview,format) VALUES(?,?,?)", rows[0], "Alpha", 1);
+    });
+  } finally {
+    release.resolve();
+  }
+  await edit;
+  assert.equal((await stored(rows[0])).cells.title, "Beta");
+});

@@ -4076,8 +4076,9 @@ async function runCommand(
           if (!schema || Number(schema.version) !== z.number().int().parse(b.databaseVersion))
             throw new HttpError(409, "Die Datenbank wurde geändert. Bitte erneut prüfen.");
         }
+        await autoDatabaseSnapshot(user, p);
         const lists = Object.fromEntries(Object.entries(commandFields(b.cells) ?? {}).filter(([, value]) => Array.isArray(value) && value.length <= 100));
-        if (Object.keys(lists).length) await tagCells(user, p, (await database(pid())).fields, lists, false);
+        if (Object.keys(lists).length && !(await isGuest(user, p.workspace_id))) await tagCells(user, p, (await database(pid())).fields, lists, false);
         // The whole row goes to assertRowAccess(): raw.
         const rid = uuid.parse(b.rowId),
           row = await one<{
@@ -4086,10 +4087,9 @@ async function runCommand(
             cells: string;
             access: string;
             created_by: string;
-          }>(`SELECT * FROM rows WHERE id=? AND page_id=?${sql.forUpdate()}`, rid, pid());
+          }>(`SELECT * FROM rows WHERE id=? AND page_id=?${sql.forNoKeyUpdate()}`, rid, pid());
         if (!row) throw new HttpError(404, "Datensatz fehlt.");
         await assertRowAccess(user, p, row, true);
-        await autoDatabaseSnapshot(user, p);
         const before = JSON.parse(row.cells);
         // An older version still applies when the properties it changes
         // are as the person saw them (`base`, modules/databases/row-patch.ts): the newer

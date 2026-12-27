@@ -9,12 +9,15 @@ import {
   mergeChange,
   recreatedCells,
   retryLater,
+  mergedKey,
   updateAttempts,
   updateCommand,
+  updateKey,
   withoutConflict,
   type Conflict,
   type QueuedChange,
 } from "../modules/offline/offline-queue";
+import { isIdempotencyKey, newIdempotencyKey } from "../modules/platform/idempotency-key";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-offline-queue-"),
@@ -137,16 +140,30 @@ test("a waiting change is sent with the values it was made on", () => {
 });
 
 test("a long old value goes along only when the first request of a record is refused", () => {
-  const short = update({ note: "b" }, { note: "a" });
-  assert.deepEqual(updateAttempts(short, false), [updateCommand(short)]);
-  const long = update({ note: "b" }, { note: "a".repeat(9000) });
+  const key = updateKey();
+  const short = { ...update({ note: "b" }, { note: "a" }), key };
+  assert.deepEqual(updateAttempts(short, false), [{ key, command: updateCommand(short) }]);
+  const long = { ...update({ note: "b" }, { note: "a".repeat(9000) }), key };
   const attempts = updateAttempts(long, false);
   assert.equal(attempts.length, 2);
   assert.ok(!JSON.stringify(attempts[0]).includes("base"));
-  assert.deepEqual(attempts[1], updateCommand(long));
-  assert.deepEqual(updateAttempts(long, true), [updateCommand(long)]);
+  assert.deepEqual(attempts[1], { key, command: updateCommand(long) });
+  assert.deepEqual(updateAttempts(long, true), [{ key, command: updateCommand(long) }]);
   const { base: _, ...old } = JSON.parse(JSON.stringify(long));
   assert.equal(updateAttempts(old, false).length, 1);
+});
+
+test("every request for a waiting edit goes under one key, or under the two the previous version used", () => {
+  const own = updateKey();
+  assert.ok(isIdempotencyKey(own));
+  assert.notEqual(own, updateKey());
+  assert.equal(mergedKey(own), own);
+  const change = { ...update({ note: "b" }, { note: "a" }), key: newIdempotencyKey() };
+  for (const sentBefore of [false, true])
+    assert.deepEqual(updateAttempts(change, sentBefore), [
+      { key: change.key, command: { ...updateCommand(change), base: undefined } },
+      { key: `${change.key}-merged`, command: updateCommand(change) },
+    ]);
 });
 
 test("records created offline keep their id and repeats are harmless", async () => {

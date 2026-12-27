@@ -137,8 +137,8 @@ async function openRecord(page: Page, testInfo: TestInfo, note = "Alt") {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async <Input extends { action: string }>(data: Input) => {
-    const response = await page.request.post("/api/command", { headers: { origin }, data });
+  const command = async <Input extends { action: string }>(data: Input, key?: string) => {
+    const response = await page.request.post("/api/command", { headers: { origin, ...(!!key && { "Idempotency-Key": key }) }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
@@ -299,5 +299,55 @@ test("two tabs send the same waiting changes once and without a conflict", async
     await expect(tab.getByText("Offline-Änderung verworfen")).toHaveCount(0);
   }
   expect(await stored()).toMatchObject({ note: "Zwei", version: 3 });
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("an edit the server could not save for the moment stays queued and is sent again", async ({ page, context }, testInfo) => {
+  const { command, db, stored } = await openRecord(page, testInfo);
+  await context.setOffline(true);
+  await typeCell(page, 2, "Notiz", "Neu");
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  const keys: string[] = [];
+  let busy = true;
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON()?.action !== "row.update") return await route.continue();
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (busy) await route.fulfill({ status: 503, json: { error: "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal." } });
+    else await route.continue();
+  });
+  const refused = page.waitForResponse((r) => r.url().endsWith("/api/command") && r.status() === 503);
+  await context.setOffline(false);
+  await refused;
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  expect(await stored()).toMatchObject({ note: "Alt", version: 1 });
+
+  busy = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15000 });
+  expect(await stored()).toMatchObject({ note: "Neu", version: 2 });
+  expect(new Set(keys).size).toBe(1);
+  await expect(page.getByText("Offline-Änderung verworfen")).toHaveCount(0);
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("an edit the previous version saved without hearing back does not overwrite a value restored since", async ({ page }, testInfo) => {
+  const { command, db, row, stored } = await openRecord(page, testInfo);
+  const key = crypto.randomUUID();
+  await command({ action: "row.update", pageId: db.id, rowId: row.id, version: 1, cells: { place: "Hamburg" } });
+  await command({ action: "row.update", pageId: db.id, rowId: row.id, version: 2, cells: { note: "Neu" } }, `${key}-merged`);
+  await command({ action: "row.update", pageId: db.id, rowId: row.id, version: 3, cells: { note: "Alt" } });
+  const { user } = await (await page.request.get("/api/bootstrap")).json();
+  const entry = { id: crypto.randomUUID(), key, kind: "update", pageId: db.id, rowId: row.id, version: 1, cells: { note: "Neu" }, base: { note: "Alt" }, at: Date.now() };
+  await page.evaluate(([name, value]) => localStorage.setItem(name, value), [`flowplan-offline-queue:${user.id}`, JSON.stringify([entry])]);
+  const statuses: number[] = [];
+  page.on("response", (r) => {
+    if (r.request().method() === "POST" && r.url().endsWith("/api/command") && r.request().postDataJSON()?.action === "row.update") statuses.push(r.status());
+  });
+  await page.reload();
+  await expect.poll(() => statuses, { timeout: 30_000 }).toEqual([409, 422]);
+  await expect(waiting(page)).toHaveCount(0);
+  await expect(page.getByText("Offline-Änderung verworfen")).toHaveCount(0);
+  await expect(conflictDialog(page)).toHaveCount(0);
+  expect(await stored()).toMatchObject({ note: "Alt", place: "Hamburg", version: 4 });
   await command({ action: "page.delete", pageId: db.id });
 });

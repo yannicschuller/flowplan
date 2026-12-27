@@ -4443,7 +4443,7 @@
     },
     "tests/browser/offline-database.spec.ts": {
       "upstream": "8a85a0758d2a36746ca490b64300192cd1629b29",
-      "fork": "0dd4dcff8fb4bdd757a6702578a6a9a837591204"
+      "fork": "d5dbd061605b9eebc93631b9c978d43c85f4b866"
     },
     "tests/browser/offline-journal.spec.ts": {
       "upstream": "db79cd9594f87a8d47ee05166647bfe3b70af591",
@@ -8331,7 +8331,7 @@
     },
     "tests/offline-queue.test.ts": {
       "upstream": "103cdd1a9fb228edb7ed01309b4983b8aa0b8f7a",
-      "fork": "49db408b6a5c30a5d762c20406564830a1330bc3"
+      "fork": "e46797b60a9740b04659929af668ae0223f277cc"
     },
     "tests/offline-stuck.test.ts": {
       "upstream": "56ac02efa5923f9870bb0bd80eebd1892dc16bd5",
@@ -9515,7 +9515,7 @@
     },
     "tests/tag-fields.test.ts": {
       "upstream": "63ea1814e3ef564d24a1bd73e07f485cafaa2040",
-      "fork": "bac86c46cc256e7163295e177264d54263fe40d0"
+      "fork": "ed02b6b3d0a9707a294e2f3f7b94ac6d86ccafa4"
     },
     "tests/tag-look.test.ts": {
       "upstream": "71ab238445b3c32bd11accf4995ad9258ae56d8f",

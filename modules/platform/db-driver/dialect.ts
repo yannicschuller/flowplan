@@ -66,6 +66,7 @@ export type Dialect = {
   // until the commit, so concurrent writers wait instead of overwriting
   // each other. Nothing on SQLite (one writer at a time).
   forUpdate(): string;
+  forNoKeyUpdate(): string;
   // A queue claim: the rows read are locked and rows locked by another
   // transaction are skipped, so several workers (instances) take different
   // jobs. Nothing on SQLite (one process claims).
@@ -115,6 +116,7 @@ export const sqliteDialect: Dialect = {
   dayOfMs: (c, m = "?") => `date(${c}/1000,'unixepoch',${m})`,
   byteLength: (e) => `length(CAST(${e} AS BLOB))`,
   forUpdate: () => "",
+  forNoKeyUpdate: () => "",
   skipLocked: () => "",
 };
 
@@ -146,6 +148,7 @@ export const postgresDialect: Dialect = {
   dayOfMs: (c, m = "?") => `to_char(to_timestamp((${c})/1000.0) AT TIME ZONE 'UTC'+(${m})::interval,'YYYY-MM-DD')`,
   byteLength: (e) => `octet_length(${e})`,
   forUpdate: () => " FOR UPDATE",
+  forNoKeyUpdate: () => " FOR NO KEY UPDATE",
   skipLocked: () => " FOR UPDATE SKIP LOCKED",
 };
 
@@ -179,6 +182,7 @@ export const sql: Dialect = {
   dayOfMs: (...args) => active().dayOfMs(...args),
   byteLength: (...args) => active().byteLength(...args),
   forUpdate: (...args) => active().forUpdate(...args),
+  forNoKeyUpdate: (...args) => active().forNoKeyUpdate(...args),
   skipLocked: (...args) => active().skipLocked(...args),
 };
 

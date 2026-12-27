@@ -14,7 +14,9 @@ import {
   queueKeys,
   queueableActions,
   retryLater,
+  mergedKey,
   updateAttempts,
+  updateKey,
   withoutConflict,
   type Conflict,
   type OfflinePageChange,
@@ -40,7 +42,7 @@ import { setKick, setPending, setPreview, setUploader } from "@/modules/ui/offli
 import { cellText } from "@/modules/shared/cell-text";
 import { browserZone } from "@/modules/shared/date-values";
 import { endedSession, friendlyError, Modal, sessionEnded } from "@/modules/ui/ui/ui";
-import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/modules/platform/idempotency-key";
+import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, keyed, newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import { primePlaceholder } from "@/modules/files/ui/image-placeholder";
 import { boardStore, documentStore, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStore } from "./offline-uploads";
 import { forgetUnsent } from "@/modules/unsent/ui/unsent-store";
@@ -81,7 +83,7 @@ async function answer(response: Response, url: string) {
 }
 type SyncRequest =
   | ReturnType<typeof createCommand>
-  | ReturnType<typeof updateAttempts>[number]
+  | ReturnType<typeof updateAttempts>[number]["command"]
   | NonNullable<ReturnType<typeof afterCreate>>
   | { action: "document.sync" | "whiteboard.sync" | "row.document.sync"; pageId: string; rowId?: string; generation: string; update: string }
   | { action: "row.create"; pageId: string; rowId?: string; cells: Row["cells"]; templateId: null; createdAt?: number; timeZone?: string; documentGeneration?: string }
@@ -255,7 +257,7 @@ export function useOfflineQueue<SyncResult>({
         at = Date.now(),
         id = crypto.randomUUID(),
         // The key of the attempt that failed (api() put it on the body).
-        key = idempotencyKeyOf(b, true);
+        key = idempotencyKeyOf(b) ?? idempotencyKeyOf(b.action === "row.update" ? keyed(b, updateKey()) : b, true);
       let change: QueuedChange;
       if (b.action === "row.create") {
         change = {
@@ -548,11 +550,10 @@ export function useOfflineQueue<SyncResult>({
             } else {
               const [first, second] = updateAttempts(change, updated.has(change.rowId));
               updated.add(change.rowId);
-              await post(first, key).catch((e) => {
-                if (second && e instanceof HttpFailure && e.status === 409) return post(second, key);
+              await post(first.command, first.key).catch((e) => {
+                if (second && e instanceof HttpFailure && e.status === 409) return post(second.command, second.key);
                 throw e;
               }).catch(async (e) => {
-                if (e instanceof HttpFailure && e.code === IDEMPOTENCY_CODES.mismatch) return;
                 if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
                   throw e;
                 const current = (await currentRows(change.pageId)).find(
@@ -568,7 +569,9 @@ export function useOfflineQueue<SyncResult>({
                     rowId: change.rowId,
                     version: merged.version,
                     cells: merged.send,
-                  }, `${key.slice(0, 120)}-merged`);
+                  }, mergedKey(key));
+              }).catch((e) => {
+                if (!(e instanceof HttpFailure && e.code === IDEMPOTENCY_CODES.mismatch)) throw e;
               });
             }
           } catch (e) {

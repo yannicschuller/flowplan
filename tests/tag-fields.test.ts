@@ -236,3 +236,19 @@ test("rows.import creates missing tags under the same rule", async () => {
   assert.deepEqual(JSON.parse(guestRow.cells).themen, ["Kunde"]);
   assert.equal(await tagId("Gast-Neu"), undefined);
 });
+
+test("a guest's change of a tag reads the records of the database once", async (t) => {
+  const plain = JSON.parse;
+  let read = 0;
+  t.mock.method(JSON, "parse", (text: string, reviver?: Parameters<typeof plain>[1]) => {
+    if (String(text).includes('"Zählprobe')) read++;
+    return plain(text, reviver);
+  });
+  const names = Array.from({ length: 20 }, (_, i) => `Zählprobe ${i}`);
+  for (const name of names) await record(name, { themen: ["Zählung"] });
+  const own = await record("Gezählt");
+  read = 0;
+  await update(own, { themen: ["Zählung"] }, guest);
+  assert.equal(read, names.length);
+  assert.deepEqual((await cells(own)).themen, ["Zählung"]);
+});

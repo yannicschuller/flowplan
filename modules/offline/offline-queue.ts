@@ -6,6 +6,7 @@
 import type { Field, Row } from "@/modules/shared/types";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { browserZone } from "@/modules/shared/date-values";
+import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
 
 // `key`: the Idempotency-Key the change is sent with, also on every later
 // attempt (modules/platform/idempotency-key.ts) – the one of the online attempt that
@@ -188,9 +189,14 @@ export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>)
   cells: change.cells,
   base: change.base,
 });
+export const mergedKey = (key: string) => `${key.slice(0, 120)}-merged`;
+export const updateKey = () => mergedKey(newIdempotencyKey().padEnd(120, "-"));
 export function updateAttempts(change: Extract<QueuedChange, { kind: "update" }>, sentBefore: boolean) {
   const command = updateCommand(change);
-  return sentBefore || JSON.stringify(change.base ?? {}).length <= 2000 ? [command] : [{ ...command, base: undefined }, command];
+  const key = change.key || change.id;
+  const last = mergedKey(key);
+  const direct = key === last && (sentBefore || JSON.stringify(change.base ?? {}).length <= 2000);
+  return direct ? [{ key, command }] : [{ key, command: { ...command, base: undefined } }, { key: last, command }];
 }
 // Decides how a waiting change is sent against the record as it is now.
 export function mergeChange(

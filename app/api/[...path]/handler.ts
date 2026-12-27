@@ -3,6 +3,7 @@ import { storedObject } from "@/modules/shared/stored-object";
 import { ACCOUNT_CHANGED, otherAccount } from "@/modules/shared/account-header";
 import { after, cookies } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
+import { rolledBackConflict } from "@/modules/platform/db-driver";
 // The hooks the notification channels ask the features through (modules/notifications/notification-hooks.ts).
 import "@/modules/api/notification-hooks";
 import { RepositoryTaken } from "@/modules/issues/issue-connections";
@@ -281,6 +282,12 @@ function error(cause: unknown) {
     },
     { status },
   );
+}
+function sendAgain(cause: unknown): never {
+  if (!rolledBackConflict(cause)) throw cause;
+  serverError(cause);
+  console.error(cause);
+  throw new HttpError(503, "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal.");
 }
 export const GET = withRequestLocale(handleGET);
 async function handleGET(
@@ -2371,7 +2378,7 @@ async function handlePOST(
       // The editor's cursor carried in its save (#418): checked before,
       // applied after it; its answer brings the others' cursors.
       const cursor = carriedPresence(body);
-      const result = await command(user, body, false, idempotencyHook());
+      const result = await command(user, body, false, idempotencyHook()).catch(sendAgain);
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);
       return Response.json(peers ? { ...storedObject.parse(result), peers } : result);
