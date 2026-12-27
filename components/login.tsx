@@ -7,7 +7,6 @@
 // button for the way last used on this device, the other ways below it,
 // "Mit E-Mail und Passwort" opens the form in place – on phones at the
 // bottom, in reach of the thumb.
-import { ConfirmButton } from "./confirm-button";
 import { BrandLogo, useBrand } from "./brand-logo";
 import { formReturnPath, loginReturnPath } from "@/lib/page-location";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -38,6 +37,8 @@ import { isAccountTabKey } from "@/lib/tab-storage";
 
 // Restoring a backup at setup is rare: its code (and the table of server
 // messages it uses) loads only when chosen.
+// Only for "Link erneut senden": it is not part of the first load of the sign-in page.
+const ConfirmButton = lazy(() => import("./confirm-button").then((m) => ({ default: m.ConfirmButton })));
 const SetupRestore = lazy(() => import("./setup-restore").then((m) => ({ default: m.SetupRestore })));
 
 // SSO and the app's hand-offs leave the page: the way is noted when they
@@ -729,23 +730,25 @@ export default function Login({
                 )}
               </p>
               <small className="muted">{t("Nichts angekommen? Schau auch im Spam-Ordner nach.", "Nothing arrived? Also check the spam folder.")}</small>
-              <ConfirmButton
-                className="button wide"
-                disabled={!!busy}
-                icon={<EnvelopeSimple size={18} />}
-                done={t("Unterwegs", "On its way")}
-                onClick={async () => {
-                  let sent = false;
-                  await run("resend", async () => {
-                    await post("verify-resend", { email: pendingEmail });
-                    setBusy("");
-                    sent = true;
-                  });
-                  return sent;
-                }}
-              >
-                {t("Link erneut senden", "Send the link again")}
-              </ConfirmButton>
+              <Suspense fallback={<div className="button wide" aria-hidden="true" style={{ visibility: "hidden" }} />}>
+                <ConfirmButton
+                  className="button wide"
+                  disabled={!!busy}
+                  icon={<EnvelopeSimple size={18} />}
+                  done={t("Unterwegs", "On its way")}
+                  onClick={async () => {
+                    let sent = false;
+                    await run("resend", async () => {
+                      await post("verify-resend", { email: pendingEmail });
+                      setBusy("");
+                      sent = true;
+                    });
+                    return sent;
+                  }}
+                >
+                  {t("Link erneut senden", "Send the link again")}
+                </ConfirmButton>
+              </Suspense>
             </div>
           )}
           {passwordForm && mode === "totp" && (
