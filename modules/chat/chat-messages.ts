@@ -431,10 +431,9 @@ export const snoozedUntil = (row: { muted_until: number | null } | undefined, no
 // The person left the public channel (a private one or a direct conversation is left by leaving its members).
 export const leftPublic = (row: { left_at: number | null } | undefined, channel: Pick<ChatChannel, "kind" | "private">) =>
   row?.left_at != null && channel.kind === "channel" && !channel.private;
-// A person's read state and notification level, by conversation (none stored: no entry).
+// A person's read state and notification level in a conversation.
 export type ReadState = { notify: NotifyLevel | null; muted_until: number | null; left_at: number | null };
 export async function readStates(userId: string, channelIds: string[]): Promise<Map<string, ReadState>> {
-  // raw: any number of ids as one JSON list parameter
   const rows = await all<ReadState & { channel_id: string }>(
     `SELECT channel_id,notify,muted_until,left_at FROM chat_reads WHERE user_id=? AND channel_id IN ${sql.jsonValues()}`,
     userId,
@@ -443,17 +442,10 @@ export async function readStates(userId: string, channelIds: string[]): Promise<
   return new Map(rows.map(({ channel_id, ...state }) => [channel_id, state]));
 }
 // Messages one did not write after what one read: in the channel itself
-// (replies only when also sent to the channel), not deleted. An entry for
-// every conversation asked for. Counted up to `last_seq` of the row given,
-// never to what came since: the person's access was checked for that row,
-// and the messages shown beside the count end there. In a subquery per
-// conversation, so that both databases read only that stretch of messages
-// (joined and grouped, PostgreSQL reads every message of an unread channel);
-// both counts as one text, so that it is read once.
+// (replies only when also sent to the channel), not deleted.
 type ReadUpTo = Pick<ChatChannel, "id" | "last_seq">;
 export async function unreadCounts(userId: string, channels: ReadUpTo[]): Promise<Map<string, { messages: number; mentions: number }>> {
   const counts = new Map(channels.map(({ id }) => [id, { messages: 0, mentions: 0 }]));
-  // raw: a subquery per conversation, and any number of them as one JSON list parameter
   const rows = await all<{ id: string; counted: string }>(
     `WITH asked(item) AS ${sql.jsonValues()}, c AS (SELECT ${sql.jsonText("item", "$.id")} id,CAST(${sql.jsonText("item", "$.seq")} AS BIGINT) last_seq FROM asked)
      SELECT c.id,(SELECT COUNT(*) || ':' || COUNT(CASE WHEN m.mentions LIKE ? OR m.mentions LIKE '%"channel"%' THEN 1 END) FROM chat_messages m

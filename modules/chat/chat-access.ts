@@ -212,12 +212,6 @@ export const isMember = async (channelId: string, userId: string) =>
   (await orm.select({ x: q`1` }).from(chatMembersTable).where(and(eq(chatMembersTable.channel_id, channelId), eq(chatMembersTable.user_id, userId))).limit(1)).length > 0;
 
 type ChatReader = Pick<Identity, "id" | "apiScope">;
-// What the rule below asks about a person in a workspace: whether they are
-// one of its people with chat, their standing in the spaces of the
-// conversations (only those they may read), and which conversations they
-// belong to (chat_members) or are promoted in (chat_admins). Read for one
-// conversation or for a whole list with the same few statements; good for
-// the one answer it was read for.
 type SpaceStanding = { role: Role; manages: boolean; encrypted: boolean };
 type AccessFacts = { workspaceId: string; person: boolean; spaces: ReadonlyMap<string, SpaceStanding>; member: ReadonlySet<string>; promoted: ReadonlySet<string> };
 
@@ -260,12 +254,10 @@ async function accessFacts(user: ChatReader, workspaceId: string, channels: Chat
   const facts = { workspaceId, person: !!(await chatRole(user, workspaceId)), spaces, member, promoted };
   if (!facts.person || !channels.length) return facts;
   const spaceIds = [...new Set(channels.flatMap((c) => c.space_id ?? []))];
-  // raw: whole Space rows, and any number of ids as one JSON list parameter
   for (const space of spaceIds.length ? await all<Space>(`SELECT * FROM spaces WHERE id IN ${sql.jsonValues()}`, JSON.stringify(spaceIds)) : []) {
     const role = space.deleted_at || space.workspace_id !== workspaceId ? null : await spaceRole(user, space);
     if (role) spaces.set(space.id, { role, manages: await canManageSpace(user, space), encrypted: !!(await encryptedSpace(space.id)) });
   }
-  // raw: the ids as one JSON list parameter
   const ids = JSON.stringify(channels.map((c) => c.id));
   const rows = await all<{ channel_id: string; admin: number }>(
     `SELECT channel_id,0 admin FROM chat_members WHERE user_id=? AND channel_id IN ${sql.jsonValues()} UNION ALL SELECT channel_id,1 admin FROM chat_admins WHERE user_id=? AND channel_id IN ${sql.jsonValues()}`,
@@ -280,7 +272,6 @@ async function accessFacts(user: ChatReader, workspaceId: string, channels: Chat
 export async function chatAccess(user: ChatReader, channel: ChatChannel): Promise<ChatAccess> {
   return accessFrom(user, channel, await accessFacts(user, channel.workspace_id, [channel]));
 }
-// The conversations of `channels` (of one workspace) the person may read, with what they may do there.
 export async function readableAccess(user: ChatReader, workspaceId: string, channels: ChatChannel[]): Promise<{ channel: ChatChannel; access: ChatAccess }[]> {
   const facts = await accessFacts(user, workspaceId, channels);
   return channels.map((channel) => ({ channel, access: accessFrom(user, channel, facts) })).filter(({ access }) => access.read);

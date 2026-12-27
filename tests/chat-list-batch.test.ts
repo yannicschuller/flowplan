@@ -1,11 +1,3 @@
-// The conversations of a workspace (modules/chat/chat.ts listChannels): read
-// with a number of statements that does not grow with the channels, and
-// exactly the answer that the channel-by-channel reading gave – every kind
-// of channel (public, private, direct, encrypted, archived, left, muted,
-// snoozed, voice, with a linked page, "Allgemein"), every way into a space
-// (member, owner, editor, sub-space, group, trashed space, guest, read-only
-// token) and every message that counts or does not. Somebody whose access
-// ends while the list is read gets nothing of the conversation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -20,7 +12,6 @@ import { onPostgres } from "./helpers/backend";
 import { rejectionStatus } from "./helpers/rejection";
 import { beforeStatements } from "./helpers/statement-hook";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-list-"));
-// Counts the SQL statements (modules/platform/runtime-metrics.ts).
 process.env.FLOWPLAN_METRICS_LOOP = "1";
 const { all, id, one, run } = await import("../modules/platform/db");
 const { writeGeneration } = await import("../modules/platform/db-write-notes");
@@ -40,10 +31,7 @@ const { lockedPageIds } = await import("../modules/page-locks/page-locks");
 startRuntimeMetrics();
 
 const metrics: typeof globalThis & { flowplanRuntimeMetrics?: { sqlCount: number } } = globalThis;
-// Statements are counted on SQLite only (modules/platform/db.ts).
 const statements = () => metrics.flowplanRuntimeMetrics?.sqlCount ?? 0;
-
-// ---- The list as it was read before: channel by channel ----
 
 const NONE: ChatAccess = { read: false, post: false, top: false, reply: false, also: false, channelMention: false, call: false, manage: false, channelAdmin: false, admin: false, editor: false, encrypted: false };
 const has = async (table: "chat_members" | "chat_admins", channelId: string, userId: string) => !!(await one(`SELECT 1 x FROM ${table} WHERE channel_id=? AND user_id=?`, channelId, userId));
@@ -94,8 +82,6 @@ async function unreadBefore(userId: string, channel: ChatChannel) {
   );
   return { messages: Number(row?.n || 0), mentions: Number(row?.m || 0) };
 }
-// It named no order, so the database was free to choose one; the list now asks
-// for the order by account, and so does this copy, to be comparable.
 async function receiptsBefore(userId: string, channel: ChatChannel) {
   if ((await one<{ on: number | null }>('SELECT chat_receipts "on" FROM users WHERE id=?', userId))?.on === 0) return undefined;
   const rows = await all<{ user_id: string; read_seq: number }>(
@@ -167,8 +153,6 @@ async function listBefore(user: Identity, workspaceId: string) {
   return { channels, direct };
 }
 
-// ---- A workspace with every state ----
-
 async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
@@ -231,7 +215,6 @@ const state = async (channelId: string, who: Identity, extra: Record<string, str
   const values = { channel_id: channelId, user_id: who.id, read_seq: 0, updated_at: clock, ...extra };
   await run(`INSERT INTO chat_reads(${Object.keys(values).join(",")}) VALUES(${Object.keys(values).map(() => "?").join(",")})`, ...Object.values(values));
 };
-// Messages that count as unread, and those that do not: a reply in its thread, a deleted one, one's own.
 async function talk(channelId: string) {
   const root = await say(channelId, owner);
   await say(channelId, editor, { mentions: JSON.stringify([viewer.id]) });
@@ -277,7 +260,6 @@ await state(direct, hidden, { read_seq: 5 });
 await channel(null, null, { dm_key: "b" }, [viewer, owner]);
 await talk(await channel(null, null, { dm_key: "c", archived_at: clock }, [viewer, fresh]));
 await talk(await channel(null, null, { dm_key: "d" }, [owner, editor]));
-// A workspace beside it: nothing of it in this one's list.
 const elsewhere = await createWorkspace(viewer.id, "Nebenan");
 await command(viewer, { action: "workspace.modules", workspaceId: elsewhere, turnOn: ["chat"] });
 
@@ -294,10 +276,8 @@ const READERS: [string, Identity][] = [
 
 test("the general channel of a space is made once, and a list writes nothing after that", async () => {
   const general = async () => (await rowsOf(wid)).filter((c) => c.general).map((c) => c.space_id);
-  // A read-only token makes none.
   await listChannels({ ...owner, apiScope: "read" }, wid);
   assert.deepEqual(await general(), []);
-  // Only those of the spaces the person may read, answered in the same list.
   const seen = await listChannels(viewer, wid);
   const open = [team, vault, sub, owned].sort();
   assert.deepEqual((await general()).toSorted(), open);
@@ -315,7 +295,6 @@ for (const [who, user] of READERS)
     const list = await withReadMemo(() => listChannels(user, wid));
     assert.equal(JSON.stringify(list.channels), JSON.stringify(expected.channels));
     assert.equal(JSON.stringify(list.direct), JSON.stringify(expected.direct));
-    // Without the memo of a request as well (MCP, the app's share sheet).
     assert.deepEqual(await listChannels(user, wid), list);
     const listed = new Map([...list.channels, ...list.direct].map((c) => [c.id, c]));
     for (const { id: channelId } of await rowsOf(wid)) {
@@ -327,9 +306,7 @@ for (const [who, user] of READERS)
 test("the workspace has every state the comparison is about", async () => {
   const { channels, direct: people } = await listChannels(viewer, wid);
   const named = (name: string) => channels.find((c) => c.name === name)!;
-  // From the third message on: the @channel of an editor, the reply sent to the channel too, the webhook.
   assert.deepEqual([named("projekt").unread, named("projekt").mentions], [3, 2]);
-  // No row in chat_reads: from the first message on.
   assert.deepEqual([named("unten").unread, named("unten").mentions], [5, 3]);
   assert.deepEqual(named("intern").members!.map((m) => m.name), ["ed", "Olga", "Vera"]);
   assert.equal(named("intern").mayAdmin, true);
@@ -340,7 +317,6 @@ test("the workspace has every state the comparison is about", async () => {
   assert.equal(named("lounge").voicePeople!.length, 1);
   assert.equal(channels.some((c) => ["nur-olga", "gruppe", "geheim", "weg"].includes(c.name ?? "")), false);
   assert.deepEqual(people.find((c) => c.id === direct)!.receipts, [{ userId: editor.id, seq: 8 }]);
-  // Direct conversations stay in the order of their last message.
   assert.deepEqual(people.map((c) => c.lastMessageAt), people.map((c) => c.lastMessageAt).toSorted((a, b) => (b ?? 0) - (a ?? 0)));
   assert.equal((await listChannels(grouped, wid)).channels.some((c) => c.name === "gruppe"), true);
   const receipts = (await listChannels(hidden, wid)).direct.map((c) => c.receipts);
@@ -352,8 +328,6 @@ test("guests and strangers get no list", async () => {
 });
 
 test("somebody whose access ends while the list is read gets nothing of the conversation", async () => {
-  // The read receipts are asked for after the access of each conversation
-  // is known: what happens there comes between the two.
   const during = async (change: () => Promise<void>) => {
     let changed = false;
     const stop = beforeStatements(async (statement) => {
@@ -372,25 +346,21 @@ test("somebody whose access ends while the list is read gets nothing of the conv
   const all = [plain, privateRoom, direct];
   const ids = await during(async () => {});
   assert.ok(all.every((c) => ids.includes(c)));
-  // Out of a private channel and a direct conversation.
   const removed = await during(async () => {
     await run("DELETE FROM chat_members WHERE user_id=? AND channel_id IN (?,?)", viewer.id, privateRoom, direct);
   });
   assert.deepEqual(all.filter((c) => removed.includes(c)), [plain]);
-  // A public channel turned private.
   const closed = await during(async () => {
     await run("UPDATE chat_channels SET private=1 WHERE id=?", plain);
   });
   assert.equal(closed.includes(plain), false);
   assert.ok(closed.includes(left));
   await run("UPDATE chat_channels SET private=0 WHERE id=?", plain);
-  // The space itself no longer the person's.
   const shut = await during(async () => {
     await run("UPDATE spaces SET visibility='private' WHERE id=?", team);
   });
   assert.equal(shut.includes(plain), false);
   await run("UPDATE spaces SET visibility='team' WHERE id=?", team);
-  // Deleted: gone from the list, not half in it.
   const deleted = await during(async () => {
     await run("DELETE FROM chat_channels WHERE id=?", left);
   });
@@ -398,8 +368,6 @@ test("somebody whose access ends while the list is read gets nothing of the conv
   assert.ok(deleted.includes(plain));
 });
 
-// Runs `change` once, right before the messages are counted, or before
-// another statement on them.
 const handle: typeof globalThis & { flowplanAsyncDb?: Db } = globalThis;
 async function beforeCount<T>(change: () => Promise<void>, read: () => Promise<T>, which = /\bcount\(/i): Promise<T> {
   const db = handle.flowplanAsyncDb!;
@@ -435,24 +403,18 @@ test("what is unread is counted up to the message the conversation was read at",
   const post = async () => {
     await say(room, editor);
   };
-  // The list: everything read, a message comes while it is made.
   const listed = (await beforeCount(post, () => listChannels(viewer, wid))).channels.find((c) => c.id === room)!;
   assert.deepEqual([listed.lastSeq, listed.unread], [5, 0]);
-  // The conversation: no "New" line above a message already read.
   await run("UPDATE chat_reads SET read_seq=6 WHERE channel_id=? AND user_id=?", room, viewer.id);
   const opened = await beforeCount(post, () => channelMessages(viewer, { channelId: room }));
   assert.equal(opened.messages.at(-1)!.seq, 6);
   assert.equal(firstUnread(opened.messages, opened.channel.unread, viewer.id), null);
-  // One unread message: the line stays above that one.
   const again = await beforeCount(post, () => channelMessages(viewer, { channelId: room }));
   assert.equal(firstUnread(again.messages, again.channel.unread, viewer.id), again.messages.find((m) => m.seq === 7)!.id);
-  // A message between the check of the access and the reading of the messages:
-  // it follows with its own signal, and the line stays above the first of the two unread ones.
   const early = await beforeCount(post, () => channelMessages(viewer, { channelId: room }), /m\.seq</);
   assert.equal(early.messages.at(-1)!.seq, 8);
   assert.equal(firstUnread(early.messages, early.channel.unread, viewer.id), early.messages.find((m) => m.seq === 7)!.id);
   assert.deepEqual((await channelMessages(viewer, { channelId: room, after: 8 })).messages.map((m) => m.seq), [9]);
-  // The next list has them all.
   assert.equal((await listChannels(viewer, wid)).channels.find((c) => c.id === room)!.unread, 3);
 });
 
@@ -465,13 +427,11 @@ test("the widget shows nothing written after the person left the private channel
     await say(room, editor, { text: "Nur noch für uns" });
   };
   const widget = async (change: () => Promise<void>) => (await beforeCount(change, () => unreadConversations(viewer))).find((c) => c.id === room);
-  // Read to the end, removed, then somebody writes: nothing to show.
   const read = await widget(async () => {
     await run("UPDATE chat_reads SET read_seq=5 WHERE channel_id=? AND user_id=?", room, viewer.id);
     await removed();
   });
   assert.equal(read, undefined);
-  // With one message unread before that: at most that one.
   await run("DELETE FROM chat_messages WHERE channel_id=? AND seq=6", room);
   await run("UPDATE chat_channels SET last_seq=5 WHERE id=?", room);
   await run("UPDATE chat_reads SET read_seq=4 WHERE channel_id=? AND user_id=?", room, viewer.id);

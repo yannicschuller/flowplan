@@ -239,13 +239,11 @@ export async function setReceipts(user: Identity, input: Parameters<typeof setRe
   await orm.update(usersTable).set({ chat_receipts: b.on ? null : 0 }).where(eq(usersTable.id, user.id));
   return { receipts: b.on };
 }
-// Who of the others in each of these direct conversations read up to which
-// message – only for a person who shows receipts themselves (else
-// undefined), only of people who do.
+// Who of the others in a direct conversation read up to which message –
+// only for a person who shows receipts themselves, only of people who do.
 export async function readReceipts(userId: string, directIds: string[]): Promise<Map<string, { userId: string; seq: number }[]> | undefined> {
   if (!directIds.length || !(await receiptsOn(userId))) return undefined;
   const receipts = new Map<string, { userId: string; seq: number }[]>(directIds.map((channelId) => [channelId, []]));
-  // raw: any number of ids as one JSON list parameter
   const rows = await all<{ channel_id: string; user_id: string; read_seq: number }>(
     `SELECT r.channel_id,r.user_id,r.read_seq FROM chat_reads r JOIN chat_members m ON m.channel_id=r.channel_id AND m.user_id=r.user_id JOIN users u ON u.id=r.user_id
      WHERE r.channel_id IN ${sql.jsonValues()} AND r.user_id<>? AND (u.chat_receipts IS NULL OR u.chat_receipts<>0) ORDER BY r.channel_id,r.user_id`,

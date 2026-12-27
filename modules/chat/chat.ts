@@ -311,10 +311,8 @@ export async function joinChannel(user: Identity, input: Parameters<typeof chann
   chatsChanged([channel.id]);
   return { ok: true };
 }
-// Who belongs to each of these conversations (an entry for every one), by name.
 async function memberLists(channelIds: string[]): Promise<Map<string, { id: string; name: string }[]>> {
   const lists = new Map<string, { id: string; name: string }[]>(channelIds.map((channelId) => [channelId, []]));
-  // raw: any number of ids as one JSON list parameter
   const rows = channelIds.length
     ? await all<{ channel_id: string; id: string; name: string }>(
         `SELECT m.channel_id,u.id,u.name FROM chat_members m JOIN users u ON u.id=m.user_id WHERE m.channel_id IN ${sql.jsonValues()} ORDER BY lower(u.name),u.id`,
@@ -357,14 +355,13 @@ export async function openDirect(user: Identity, input: Parameters<typeof openDi
   return { id: channelId, created: true };
 }
 
-// The channels' linked pages as this reader may see them, by page id (modules/chat/chat-settings.ts).
+// The channel's linked page as this reader may see it (modules/chat/chat-settings.ts).
 type LinkedPage = NonNullable<ChannelSummary["linkedPage"]>;
 async function linkedPages(user: Identity, workspaceId: string, channels: ChatChannel[]): Promise<Map<string, LinkedPage>> {
   const shown = new Map<string, LinkedPage>();
   const ids = [...new Set(channels.flatMap((c) => c.linked_page_id ?? []))];
   if (!ids.length) return shown;
   let locked: Set<string> | undefined;
-  // raw: whole Page rows, and any number of ids as one JSON list parameter
   for (const page of await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify(ids))) {
     if (page.deleted_at || page.workspace_id !== workspaceId || !(await pageRole(user, page))) continue;
     // Behind a journal PIN or a protection password: not shown either.
@@ -376,7 +373,6 @@ async function linkedPages(user: Identity, workspaceId: string, channels: ChatCh
   }
   return shown;
 }
-// What a conversation's summary shows besides its own row and the person's rights there.
 type SummaryFacts = {
   read: ReadState | undefined;
   unread: { messages: number; mentions: number };
@@ -426,9 +422,6 @@ function summaryFrom(channel: ChatChannel, access: ChatAccess, { read, unread, m
     ...(isVoiceRoom(channel) && { voicePeople }),
   };
 }
-// The summaries of conversations of one workspace the person may read: a
-// fixed number of statements for all of them, besides those of the linked
-// pages' rights and of the voice rooms' calls.
 async function summaries(user: Identity, workspaceId: string, conversations: { channel: ChatChannel; access: ChatAccess }[]): Promise<ChannelSummary[]> {
   if (!conversations.length) return [];
   const channels = conversations.map((c) => c.channel);
@@ -456,8 +449,6 @@ const summary = async (user: Identity, channel: ChatChannel, access: ChatAccess)
 // GET /api/chat/channels: the conversations of the workspace this person
 // may read – the channels of the spaces (each space's "Allgemein" made
 // when chat is on) and the direct conversations – with unread counts.
-// Every open tab asks for it after every message: read for all
-// conversations at once, never one by one.
 export async function listChannels(user: Identity, workspaceId: string) {
   await requireChatPerson(user, uuid.parse(workspaceId));
   const enabled = await chatEnabled(workspaceId);
@@ -465,7 +456,6 @@ export async function listChannels(user: Identity, workspaceId: string) {
   let rows = await stored();
   if (enabled && user.apiScope !== "read" && (await addGenerals(user, workspaceId, rows))) rows = await stored();
   const listed = await summaries(user, workspaceId, await readableAccess(user, workspaceId, rows));
-  // Whose access ended while the list was read sees nothing of what came since.
   const readable = new Set((await readableAccess(user, workspaceId, await stored())).map(({ channel }) => channel.id));
   const channels = listed.filter((c) => c.kind === "channel" && readable.has(c.id));
   const direct = listed.filter((c) => c.kind === "direct" && readable.has(c.id));
@@ -475,7 +465,6 @@ export async function listChannels(user: Identity, workspaceId: string) {
   const showTyping = await typingShown(user.id);
   return { enabled, retentionDays: retention === null ? null : Number(retention), showTyping, channels, direct };
 }
-// Makes "Allgemein" in the spaces the person may read that have none among `rows`; whether there were any.
 async function addGenerals(user: Identity, workspaceId: string, rows: ChatChannel[]) {
   const having = new Set(rows.flatMap((c) => (c.general && c.space_id) || []));
   let added = false;
@@ -530,7 +519,6 @@ export async function unreadConversations(user: Identity, now = Date.now()): Pro
       const count = left || channel.archived_at || (channel.kind !== "direct" && level !== "all") ? unread.mentions : unread.messages;
       if (count <= 0) continue;
       const read = Number(channel.read_seq || 0);
-      // Up to the row the access was checked for, as the count.
       const newest = await one<ChatMessageRow & { author_name: string | null }>(
         `SELECT m.*,u.name author_name FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id
          WHERE m.channel_id=? AND m.seq>? AND m.seq<=? AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?) ORDER BY m.seq DESC LIMIT 1`,
@@ -576,9 +564,6 @@ export async function channelMessages(user: Identity, input: { channelId: string
           await all<ChatMessageRow>(
             `SELECT m.* FROM chat_messages m WHERE m.channel_id=? AND m.seq<? AND (m.thread_id IS NULL OR m.also_channel=1) ORDER BY m.seq DESC LIMIT ?`,
             channel.id,
-            // The newest page ends where the unread count does (unreadCounts), or
-            // the "New" line would stand above the wrong message; what came
-            // since follows with its own signal.
             input.before ?? Number(channel.last_seq) + 1,
             limit + 1,
           )
