@@ -169,7 +169,8 @@ export const WAY_SCENES: Scene[] = [
     await page.waitForTimeout(600);
     await ctx.shot("09-add-view", "adding a board");
     await page.locator(".view-type-card").filter({ hasText: /^Board/ }).first().click();
-    await page.waitForTimeout(1500);
+    await button(page, "Create view").click();
+    await page.waitForTimeout(2000);
     await ctx.shot("10-board", "the board");
   }, { signedOut: true }),
 
@@ -199,10 +200,14 @@ export const WAY_SCENES: Scene[] = [
     await field.press("Enter");
     await row(page, theirs).waitFor(LONG_WAIT);
     // No button for it in the row: the context menu (a long press on phones).
-    await row(page, theirs).locator(".my-task-text").click({ button: "right" });
+    const more = page.getByRole("menuitem", { name: "Assign …" });
+    if (ctx.variant.device === "phone") {
+      await row(page, theirs).getByRole("checkbox").focus();
+      await page.keyboard.press("Shift+F10");
+    } else await row(page, theirs).locator(".my-task-text").click({ button: "right" });
     await page.waitForTimeout(400);
     await ctx.shot("04-menu", "the task's menu");
-    await page.getByRole("menuitem", { name: "Assign …" }).click();
+    await more.click();
     const assign = dialog(page, /^Assign/);
     await assign.getByRole("combobox").waitFor(LONG_WAIT);
     await ctx.shot("05-assign", "assign");
