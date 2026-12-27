@@ -13874,6 +13874,10 @@ tr.order-drop-after > td {
   overflow-y: auto;
   margin-top: 16px;
 }
+/* The search above a list to choose from is as wide as the list. */
+:has(> .linked-source-list, > .transfer-targets) > input {
+  width: 100%;
+}
 .linked-source-list > button {
   text-align: left;
   justify-content: flex-start;
