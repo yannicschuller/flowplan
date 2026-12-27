@@ -12,6 +12,8 @@ on:
   schedule:
     # On the default branch (main), after the nightly Chromium run started.
     - cron: "11 3 * * *"
+  push: # temporary, for one run
+    branches: [test/safari-firefox]
   workflow_dispatch:
     inputs:
       only:
