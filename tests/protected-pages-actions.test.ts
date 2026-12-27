@@ -60,7 +60,7 @@ test("a meeting's action items come from its minutes only while they are unlocke
 });
 
 test("the list of reminders names a record only while its database is unlocked", async () => {
-  await as(max, { action: "pageReminder.set", pageId: open.db, rowId: open.row, at: "2027-03-01T09:00:00Z" });
+  await as(max, { action: "pageReminder.set", pageId: open.db, rowId: open.row, at: Date.now() + 86400e3 });
   const titles = async () => (await as<{ reminders: { title: string }[] }>(max, { action: "pageReminder.list" })).reminders.map((r) => r.title);
   assert.deepEqual(await titles(), ["Shown record"]);
   await protect(open.db);
