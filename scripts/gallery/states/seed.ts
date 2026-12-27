@@ -209,7 +209,9 @@ export async function seedStates(api: Api, origin: string, { dataDir }: { fresh:
 
   // A journal of a few days, the last one long.
   const journalId = await page("journal", "Tagebuch der Geschäftsstelle, geführt von allen im Wechsel");
-  const { dayId } = (await command({ action: "journal.roll", workspaceId, pageId: journalId, date: GALLERY_DAY, day: GALLERY_DAY })) as { dayId?: string };
+  // The server only takes its own day: the journal's scenes run in real time.
+  const now = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  const { dayId } = (await command({ action: "journal.roll", workspaceId, pageId: journalId, date: now, day: now })) as { dayId?: string };
   if (dayId) await writeDocument(api, command, dayId, documentHtml("").slice(0, 2400)).catch((e) => console.warn(`States seed: journal day (${String(e.message).slice(0, 120)})`));
 
   const whiteboardId = await page("whiteboard", "Ablaufplan Hafenfest mit allen Zuständigkeiten, Fluchtwegen und Stromanschlüssen");

@@ -97,7 +97,7 @@ const isData = (url: URL) => url.pathname.startsWith("/api/") && !/^\/api\/(heal
 const failing = (page: Page) => page.route(isData, (route) => route.fulfill({ status: 500, json: { error: "Der Server hat einen Fehler gemeldet." } }));
 
 const wants = (state: NonNullable<View["skip"]>[number]) => VIEWS.filter((v) => !v.skip?.includes(state));
-const scene = (state: string, view: View, title: string, more: Partial<Scene>): Scene => ({ id: `${state}-${view.id}`, group: "States", title: `${view.name} – ${title}`, ...more });
+const scene = (state: string, view: View, title: string, more: Partial<Scene>): Scene => ({ id: `${state}-${view.id}`, group: "States", title: `${view.name} – ${title}`, ...(view.id === "journal" ? { realTime: true } : {}), ...more });
 
 const LANGUAGES = [
   { id: "de", language: "de-DE", name: "German" },

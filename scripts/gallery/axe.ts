@@ -35,7 +35,7 @@ export async function runAxe(page: Page): Promise<AxeNode[]> {
 
 const COLLECT = `async (tags) => {
   // Classes that say what state an element is in, not what it is.
-  const state = /^(active|open|on|off|selected|current|checked|disabled|loading|visible|hidden|show|shown|collapsed|expanded|focus|first|last|empty|today|done|primary|ghost|small|is-.*|has-.*|no-.*|ProseMirror-.*|css-.*|level-\\d+)$/;
+  const state = /^(active|open|on|off|selected|current|checked|disabled|loading|visible|hidden|show|shown|collapsed|expanded|focus|first|last|empty|today|done|primary|ghost|small|fixed|library-nav|wb-dark-canvas|wb-layout-.*|ic-.*--hidden|is-.*|has-.*|no-.*|ProseMirror-.*|css-.*|level-\\d+)$/;
   const classes = (el) => [...el.classList].filter((c) => !state.test(c) && !/\\d{3,}/.test(c)).slice(0, 2);
   const tag = (el) => el.tagName.toLowerCase() + (el.getAttribute("role") ? "[role=" + el.getAttribute("role") + "]" : "");
   const place = (el) => {
@@ -49,6 +49,13 @@ const COLLECT = `async (tags) => {
     }
     return path.join(" > ") || tag(el);
   };
+  // Outside every landmark: one cause per part of the page (a toast, a menu,
+  // a display's screen), not one per element in it.
+  const part = (el) => {
+    let at = el;
+    while (at.parentElement && at.parentElement !== document.body) at = at.parentElement;
+    return "body > " + tag(at) + (at.id && !/\\d|:|radix/.test(at.id) ? "#" + at.id : "") + classes(at).map((c) => "." + c).join("");
+  };
   const result = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"], iframes: false });
   return result.violations.flatMap((v) =>
     v.nodes.map((n) => {
@@ -60,7 +67,7 @@ const COLLECT = `async (tags) => {
         rule: v.id,
         impact: v.impact || "minor",
         help: v.help,
-        where: el ? place(el) : String(target),
+        where: el ? (v.id === "region" ? part(el) : place(el)) : String(target),
         html: n.html.slice(0, 220),
         detail: data ? data.fgColor + " on " + data.bgColor + ", " + data.contrastRatio + ":1 (" + data.expectedContrastRatio + ")" : (n.failureSummary || "").split("\\n").slice(1, 3).join(" ").trim().slice(0, 200),
       };
