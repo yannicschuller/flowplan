@@ -415,7 +415,7 @@ jobs:
           IDS: ${{ steps.scenes.outputs.ids }}
         run: |
           tar -xf "$RUNNER_TEMP/e2e-build.tar"
-          pnpm run gallery -- --dist dist-e2e --scene "$IDS" --out "$RUNNER_TEMP/gallery" --concurrency 2 || echo "::warning::Some scenes failed; their cards show the error."
+          pnpm run gallery --dist dist-e2e --scene "$IDS" --out "$RUNNER_TEMP/gallery" --concurrency 2 || echo "::warning::Some scenes failed; their cards show the error."
       - name: Pack for the comment
         if: steps.scenes.outputs.ids != ''
         env:
