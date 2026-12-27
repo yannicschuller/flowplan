@@ -1,14 +1,14 @@
 // A person's own things on pages everybody shares: favourites, reminders,
 // capture and its inbox, saved searches; and journals, which are pages.
-import { EDITORS, EVERYONE, MEMBERS, type Area, type Case, type Who } from "./matrix";
-import { as, editor, extend, owner, workspace } from "./world";
+import { EDITORS, EVERYONE, MEMBERS, type Area, type Case } from "./matrix";
+import { as, editor, extend, owner, workspace, type Who } from "./world";
 const { run } = await import("../../lib/db");
 const { htmlState } = await import("../../lib/document-server");
 
 // Whoever sees the open space; the guest has only `shared`.
 const READERS: readonly Who[] = ["owner", "editor", "viewer"];
 const PIN = "471108";
-const FUTURE = "2027-03-01T09:00:00Z";
+const FUTURE = Date.now() + 30 * 86400e3;
 const today = new Date().toISOString().slice(0, 10);
 
 await extend(async (c) => {
@@ -106,7 +106,7 @@ export const pages: Area = {
     { name: "the workspace", as: MEMBERS, body: () => ({ workspaceId: workspace, date: today }) },
   ],
   // The day of the first journal one may read; the guest has none.
-  "journal.link": { as: MEMBERS, body: (c) => ({ workspaceId: workspace, date: today, today, fromPageId: c.day }), hidden: READERS },
+  "journal.link": { as: READERS, body: (c) => ({ workspaceId: workspace, date: today, today, fromPageId: c.day }), hidden: READERS },
   "journal.removeEmpty": { as: EDITORS, body: (c) => ({ pageId: c.journal, dayIds: [c.day], today }) },
   "meeting.note": [
     { name: "an appointment", as: EDITORS, body: (c) => ({ pageId: c.day, event: { title: "Call", start: "09:00" } }) },
