@@ -12082,6 +12082,31 @@ const secretScenes: Scene[] = [
       await page.getByText("stored readable").waitFor();
     },
   },
+  {
+    // The copy arrived, but the original could not be removed.
+    id: "encrypted-folder-left",
+    group: "Pages",
+    title: "Moving out of an encrypted folder: the original was left",
+    covers: ["components/encrypted-transfers.tsx"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      const target = `Shared papers (${ctx.variant.id})`;
+      await ctx.fixture({ kind: "folder", title: target });
+      await openSecretFolder(page, ctx, "list");
+      await page.route("**/api/command", async (route) => {
+        if (!route.request().postData()?.includes("file.delete")) return await route.fallback();
+        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Seite ist schreibgeschützt" }) });
+      });
+      await button(page, "Actions for Tax return 2025.pdf").click();
+      await page.getByRole("menuitem", { name: "Move …" }).click();
+      await waitDialog(page, "Move to a folder");
+      await page.getByLabel("Search folder").fill(target);
+      await page.getByRole("option").filter({ hasText: target }).first().click();
+      await page.getByText("stored readable").waitFor();
+      await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
+      await page.getByText("the original is still there").waitFor({ timeout: 20_000 });
+    },
+  },
 ];
 
 export const SCENES: Scene[] = [
