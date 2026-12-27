@@ -470,7 +470,7 @@ function useFileReferences(workspaceId: string | undefined, query: string) {
     }
     let active = true;
     const timer = setTimeout(() => {
-      api<{ items: FileHit[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, q: term })}`)
+      api<{ items: FileHit[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, q: term, names: "1" })}`)
         .then((found) => active && setHits(found.items.filter((f) => f.kind !== "video" && f.kind !== "audio").slice(0, 8)))
         .catch(() => active && setHits([]));
     }, 250);

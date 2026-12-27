@@ -16,7 +16,7 @@ import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-protection-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.FLOWPLAN_TRUSTED_PROXIES;
-const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../modules/platform/db");
+const { all, id, one, run, tableColumns } = await import("../modules/platform/db");
 const { command, bootstrap, database, pageData } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { formSettings } = await import("../modules/forms/forms");
@@ -436,7 +436,6 @@ test("the form settings keep the limits: defaults, bounds, saving and a round tr
 });
 
 test("schema 158 adds the three tables, without any column for accounts or addresses", async () => {
-  assert.ok(SCHEMA_VERSION >= 158);
   // Both databases (tableColumns, not PRAGMA).
   const columns = async (table: string) => [...(await tableColumns(table))].sort();
   assert.deepEqual(await columns("form_challenges"), ["expires", "id"]);

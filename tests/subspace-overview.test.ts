@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Space } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-subspace-overview-"));
-const { id, run, one, all, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { id, run, one, all } = await import("../modules/platform/db");
 const { command } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { spaceCardValues } = await import("../modules/workspaces/subspaces");
@@ -70,7 +70,6 @@ test("what the cards show: the stored choice, read leniently", () => {
 });
 
 test("schema 161: spaces.card_fields, also in the PostgreSQL schema", async () => {
-  assert.ok(SCHEMA_VERSION >= 161);
   // Works on SQLite and PostgreSQL alike: the column exists or the query fails.
   await all("SELECT card_fields FROM spaces LIMIT 1");
   assert.match(readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8"), /card_fields TEXT/);

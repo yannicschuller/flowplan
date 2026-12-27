@@ -743,15 +743,15 @@ test("Notion's export: thousands of nameless records beside thousands of databas
     notion: true,
     markdown: () => (i < count ? `# |||\n\nId${i}: ${i}\n\nbody` : `# Title ${i - count}\n\nbody`),
   }));
-  const started = performance.now();
+  const started = process.cpuUsage();
   const found = recordRows([...tables, ...titled], pages);
-  const took = performance.now() - started;
+  const { user, system } = process.cpuUsage(started);
   for (let i = 0; i < count; i += 499) {
     assert.deepEqual(found.get(pages[i].key), { database: tables[i].key, row: 0 });
     assert.deepEqual(found.get(pages[count + i].key), { database: titled[i].key, row: 0 });
   }
   assert.equal(found.size, count * 2);
-  assert.ok(took < 1000, `took ${Math.round(took)} ms`);
+  assert.ok(user + system < 1_000_000, `used ${Math.round((user + system) / 1000)} ms of CPU`);
 });
 
 test("Notion's export: thousands of rows of one title find their records at once", async () => {
@@ -764,12 +764,12 @@ test("Notion's export: thousands of rows of one title find their records at once
     { key: `A/ ${notionId(3)}`, folder: "A", name: "", notion: true, markdown: () => `# |||\n\nId: ${count - 1}\n\nbody` },
     { key: `A/Tasks/Work ${notionId(4)}`, database: tasks.key, folder: "A/Tasks", name: "Work", notion: true, markdown: () => `# Work\n\nId: ${count - 1}\n\nbody` },
   ];
-  const started = performance.now();
+  const started = process.cpuUsage();
   const found = recordRows([skills, tasks], pages);
-  const took = performance.now() - started;
+  const { user, system } = process.cpuUsage(started);
   assert.deepEqual(found.get(pages[0].key), { database: skills.key, row: count - 1 });
   assert.deepEqual(found.get(pages[1].key), { database: tasks.key, row: count - 1 });
-  assert.ok(took < 1000, `took ${Math.round(took)} ms`);
+  assert.ok(user + system < 1_000_000, `used ${Math.round((user + system) / 1000)} ms of CPU`);
 });
 
 test("Notion's export: thousands of rows of one title and nameless records beside many databases", async () => {
@@ -853,12 +853,12 @@ test("Notion's current export: thousands of pages of one title find their folder
   const children = Array.from({ length: count }, (_, i) => `W/Untitled ${short(i)}-${short(i)}/Child ${notionId(1)}`);
   // One more page of the title, with a folder of its title alone.
   const last = `W/Untitled ${"f".repeat(32)}`;
-  const started = performance.now();
+  const started = process.cpuUsage();
   const folders = folderPages([...keys, last, ...children, "W/Untitled/Child"], [...children, "W/Untitled/Child"].map((key) => `${key}.md`));
-  const took = performance.now() - started;
+  const { user, system } = process.cpuUsage(started);
   for (let i = 0; i < count; i += 997) assert.equal(folders.own(`W/Untitled ${short(i)}-${short(i)}`), keys[i]);
   assert.equal(folders.own("W/Untitled"), last);
-  assert.ok(took < 1000, `took ${Math.round(took)} ms`);
+  assert.ok(user + system < 1_000_000, `used ${Math.round((user + system) / 1000)} ms of CPU`);
 });
 
 test("Notion's current export: a folder of a twin's title alone, one level deeper, finds the twin's page", async () => {

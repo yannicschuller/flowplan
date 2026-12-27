@@ -8,8 +8,8 @@ import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-media-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { command, bootstrap } = await import("../modules/api/api");
-const { mediaLibrary, MEDIA_PAGE } = await import("../modules/files/media-library");
+const { command, bootstrap, database } = await import("../modules/api/api");
+const { mediaLibrary, mediaNames, MEDIA_PAGE } = await import("../modules/files/media-library");
 
 async function account(name: string): Promise<Identity> {
   const uid = id();
@@ -134,4 +134,124 @@ test("a file that can't be deleted says why: a locked page, or a page this perso
   const viewer = (await mediaLibrary(member, wid, { query: "offen.pdf" })).items[0];
   assert.equal(viewer.canDelete, false);
   assert.equal(viewer.deleteBlocked, "read-only");
+});
+
+const HITS = 8;
+let added = 0;
+const named = async (pageId: string, name: string, mime: string | null = "application/pdf", createdAt = "") => {
+  const fid = id();
+  await run(
+    "INSERT INTO files(id,page_id,name,mime,size,created_by,created_at) VALUES(?,?,?,?,?,?,?)",
+    fid,
+    pageId,
+    name,
+    mime,
+    2048,
+    owner.id,
+    createdAt || new Date(Date.UTC(2030, 0, 1, 0, 0, added++)).toISOString().slice(0, 19).replace("T", " "),
+  );
+  return fid;
+};
+const suggested = async (as: Identity, query: string) => (await mediaNames(as, wid, { query })).items.map((i) => i.id);
+const fromFullList = async (as: Identity, query: string) =>
+  (await mediaLibrary(as, wid, { query })).items.filter((i) => i.kind !== "video" && i.kind !== "audio").slice(0, HITS).map((i) => i.id);
+
+test("the names of the files are the first eight of the full list, and nothing about their use", async () => {
+  const doc = await page("Vorschläge");
+  for (let i = 0; i < HITS + 4; i++) await named(doc, `Vorschlag ${i}.pdf`, i % 3 ? "image/png" : "application/pdf");
+  await named(doc, "Vorschlag Ton.mp3", "audio/mpeg");
+  await run("UPDATE documents SET html=? WHERE page_id=?", `<p><img src="/api/files/${(await suggested(owner, "vorschlag"))[0]}"></p>`, doc);
+  const { items, ...rest } = await mediaNames(owner, wid, { query: "VORSCHLAG" });
+  assert.deepEqual(rest, {});
+  assert.equal(items.length, HITS);
+  assert.deepEqual(items.map((i) => i.id), await fromFullList(owner, "vorschlag"));
+  assert.deepEqual(items[0], { id: items[0].id, name: `Vorschlag ${HITS + 3}.pdf`, url: `/api/files/${items[0].id}`, kind: "image", pageTitle: "Vorschläge" });
+  for (const item of items) assert.deepEqual(Object.keys(item).sort(), ["id", "kind", "name", "pageTitle", "url"]);
+  assert.deepEqual(await suggested(owner, "gibt es nicht"), []);
+  assert.deepEqual(await suggested(member, "vorschlag"), await fromFullList(member, "vorschlag"));
+  await assert.rejects(async () => await mediaNames(stranger, wid, { query: "vorschlag" }), /Mitglied|Zugriff|Berechtigung/i);
+});
+
+test("a document behind many newer videos is named, a file without a type too", async () => {
+  const doc = await page("Aufnahmen");
+  const plan = await named(doc, "Aufnahme Plan.pdf");
+  const untyped = await named(doc, "Aufnahme ohne Typ", null);
+  for (let i = 0; i < MEDIA_PAGE + 1; i++) await named(doc, `Aufnahme ${i}.mp4`, "video/mp4");
+  assert.deepEqual(await suggested(owner, "aufnahme"), [untyped, plan]);
+  assert.deepEqual(await fromFullList(owner, "aufnahme"), []);
+});
+
+test("files of the same second keep the order of the full list", async () => {
+  const doc = await page("Stapel");
+  for (let i = 0; i < HITS + 2; i++) await named(doc, `Stapel ${i}.pdf`, "application/pdf", "2031-01-01 00:00:00");
+  assert.equal((await suggested(owner, "stapel")).length, HITS);
+  assert.deepEqual(await suggested(owner, "stapel"), await fromFullList(owner, "stapel"));
+});
+
+test("files this person may not read do not take the place of those they may", async () => {
+  const open = await page("Offen"),
+    secret = await page("Geheim", privateSpace);
+  const readable = await named(open, "Bericht offen.pdf");
+  const removed = await named(open, "Bericht gelöscht.pdf");
+  for (let i = 0; i < HITS + 2; i++) await named(secret, `Bericht geheim ${i}.pdf`);
+  await act({ action: "file.delete", fileIds: [removed] });
+  assert.deepEqual(await suggested(member, "bericht"), [readable]);
+  assert.equal((await suggested(owner, "bericht")).length, HITS);
+});
+
+test("files only hidden records or hidden properties use are not named", async () => {
+  const db = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Personal", kind: "database" })).id;
+  await act({
+    action: "database.update",
+    pageId: db,
+    version: (await database(db)).version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "files", name: "Dateien", type: "files" },
+      { id: "secret", name: "Vertraulich", type: "files", access: { read: "owners", write: "owners" } },
+    ],
+    views: (await database(db)).views,
+  });
+  const shown = await named(db, "Akte sichtbar.pdf"),
+    inRecord = await named(db, "Akte im privaten Eintrag.pdf"),
+    inField = await named(db, "Akte im verborgenen Feld.pdf");
+  await act({ action: "row.create", pageId: db, cells: { title: "Offen", files: [`/api/files/${shown}`], secret: [`/api/files/${inField}`] } });
+  const row = createdResult(await act({ action: "row.create", pageId: db, cells: { title: "Privat", files: [`/api/files/${inRecord}`] } })).id;
+  await act({ action: "row.access", pageId: db, rowId: row, access: "private", grants: [] });
+  assert.deepEqual(await suggested(member, "akte"), [shown]);
+  assert.deepEqual(await suggested(owner, "akte"), [inField, inRecord, shown]);
+});
+
+test("the media overview and the names leave out locked journals, encrypted spaces and pages not shared with a guest", async () => {
+  const guest = await account("media-guest");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
+  await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
+  const shared = await page("Für den Gast"),
+    unshared = await page("Nur intern");
+  await act({ action: "grant.set", resourceId: shared, userId: guest.id, role: "viewer" });
+  const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Tagebuch", kind: "journal" })).id;
+  const below = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Notiz", parentId: journal })).id;
+  const vault = createdResult(await act({ action: "space.create", workspaceId: wid, name: "Tresor" })).id;
+  const sealed = await page("Verschlüsselt", vault);
+  const forGuest = await named(shared, "Beleg geteilt.pdf"),
+    internal = await named(unshared, "Beleg intern.pdf"),
+    inJournal = await named(journal, "Beleg im Journal.pdf"),
+    belowJournal = await named(below, "Beleg unter dem Journal.pdf"),
+    encrypted = await named(sealed, "Beleg im Tresor.pdf");
+  const reads = async (as: Identity, expected: string[]) => {
+    assert.deepEqual((await mediaLibrary(as, wid, { query: "beleg" })).items.map((i) => i.id), expected);
+    assert.deepEqual(await fromFullList(as, "beleg"), expected);
+    assert.deepEqual(await suggested(as, "beleg"), expected);
+  };
+  for (const as of [owner, member]) await reads(as, [encrypted, belowJournal, inJournal, internal, forGuest]);
+  await reads(guest, [forGuest]);
+
+  await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
+  await act({ action: "journal.lock", pageId: journal, pin: "471108" });
+  await act({ action: "journal.relock", pageId: journal });
+  for (const as of [owner, member]) await reads(as, [internal, forGuest]);
+  await reads(guest, [forGuest]);
+  await command(member, { action: "journal.unlock", pageId: journal, pin: "471108" });
+  await reads(member, [belowJournal, inJournal, internal, forGuest]);
+  await reads(owner, [internal, forGuest]);
 });

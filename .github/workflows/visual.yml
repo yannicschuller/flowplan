@@ -40,8 +40,8 @@ env:
   NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES: de,fr
 
 jobs:
-  # Pull requests that change only unit tests (tests/*.test.ts), Markdown
-  # or .claude/ can't change what a browser sees: the jobs below are skipped
+  # Unit tests, their runner, CI configuration and docs do not affect the UI.
+  # For these changes alone the browser jobs are skipped
   # and the required check passes. Every other pull request – also one
   # behind main: it runs on its merge ref, the branch with main – and every
   # other event runs everything.
@@ -67,11 +67,11 @@ jobs:
           why=""
           if [ "$EVENT" = pull_request ] && [ "$CHANGED" -gt 0 ] && [ "$CHANGED" -le 300 ]; then
             pages=$(( (CHANGED + 99) / 100 ))
-            files=$(for p in $(seq 1 "$pages"); do gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$p" --jq '.[].filename'; done)
+            files=$(for p in $(seq 1 "$pages"); do gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$p" --jq '.[] | if .previous_filename then "renamed" else .filename end'; done)
             echo "$files"
-            if [ "$(echo "$files" | wc -l)" -eq "$CHANGED" ] && ! echo "$files" | grep -qvE '^(tests/[^/]+\.test\.ts|.+\.md|\.claude/.+)$'; then
+            if [ "$(echo "$files" | wc -l)" -eq "$CHANGED" ] && ! echo "$files" | grep -qvE '^(tests/[^/]+\.test\.ts|scripts/(test|test-bundle|db-tests)\.mjs|\.github/workflows/ci\.yml|.+\.md|\.claude/.+)$'; then
               run=false
-              why="Only unit tests, Markdown or .claude/ changed."
+              why="Only unit tests, their runner, CI configuration, Markdown or .claude/ changed."
             fi
           fi
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"

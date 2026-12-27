@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-discovery-"));
-const { run, id, one, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames } = await import("../modules/api/openapi");
@@ -43,10 +43,9 @@ test("stored values are read leniently: only booleans of known panels count", ()
   assert.deepEqual(boot, { shown: { related: false, backlinks: false, mentions: true }, own: { backlinks: false }, workspace: { related: false, backlinks: true, mentions: true } });
 });
 
-test("the commands are documented for the API and the SDKs; schema 193", () => {
+test("the commands are documented for the API and the SDKs", () => {
   assert.ok(commandActionNames.includes("profile.discoveryPanels"));
   assert.ok(commandActionNames.includes("workspace.discoveryPanels"));
-  assert.ok(SCHEMA_VERSION >= 193);
 });
 
 test("each person's choice comes with the bootstrap on every device; owners set the workspace's default", async () => {

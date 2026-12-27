@@ -155,7 +155,7 @@ jobs:
           if (dropped.length) {
             const shown = dropped.slice(0, 40);
             const more = dropped.length > shown.length ? ` and ${dropped.length - shown.length} more` : "";
-            lines.push(`**Not rendered** (limit of ${(meta.scenes || []).length} scenes): ${shown.map((id) => `\`${id}\``).join(", ")}${more}. \`pnpm run gallery -- --scene ${shown.join(",")}\` renders them locally.`, "");
+            lines.push(`**Not rendered** (limit of ${(meta.scenes || []).length} scenes): ${shown.map((id) => `\`${id}\``).join(", ")}${more}. \`pnpm run gallery --scene ${shown.join(",")}\` renders them locally.`, "");
           }
           lines.push("<sub>Updated on every commit; scenes are chosen from scripts/gallery/scenes.ts (covers, and scenes whose definition changed) and the files' names.</sub>");
           console.log(lines.join("\n"));

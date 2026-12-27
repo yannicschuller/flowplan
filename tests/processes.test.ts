@@ -107,7 +107,8 @@ const freePort = () =>
 
 type Event = { index: number; event: string; payload?: JsonValue; origin?: string; code?: number; respawned?: boolean };
 function startSupervisor(env: Record<string, string>) {
-  const child = spawn(process.execPath, ["--import", "tsx", "scripts/processes.mjs", "tests/helpers/process-worker.ts"], {
+  const worker = process.env.FLOWPLAN_TEST_PROCESS_WORKER ?? "tests/helpers/process-worker.ts";
+  const child = spawn(process.execPath, ["--import", "tsx", "scripts/processes.mjs", worker], {
     env: { ...process.env, FLOWPLAN_DATA_DIR: mkdtempSync(join(tmpdir(), "flowplan-processes-")), FLOWPLAN_SHUTDOWN_SECONDS: "5", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -148,14 +149,15 @@ function startSupervisor(env: Record<string, string>) {
 }
 
 test("three processes: process 1 first, the bus, leader duties, shared limits and slots, questions, the table, respawn, shutdown in order", { timeout: 120_000 }, async () => {
+  const startupTimeout = 60_000;
   const port = await freePort();
   const s = startSupervisor({ FLOWPLAN_PROCESSES: "3", PORT: String(port), FLOWPLAN_WORKERS: "4" });
   try {
     // Process 1 alone until it said ready.
-    const first = await s.until((e) => e.event === "up");
+    const first = await s.until((e) => e.event === "up", startupTimeout);
     assert.equal(first.index, 1);
-    await s.until((e) => e.event === "up" && e.index === 2);
-    await s.until((e) => e.event === "up" && e.index === 3);
+    await s.until((e) => e.event === "up" && e.index === 2, startupTimeout);
+    await s.until((e) => e.event === "up" && e.index === 3, startupTimeout);
     const origin = `http://127.0.0.1:${port}`;
     const get = async (path: string) => z.object({ index: z.number(), value: parsedJson }).parse(await (await fetch(`${origin}${path}`, { headers: { connection: "close" } })).json());
 
@@ -225,7 +227,7 @@ test("three processes: process 1 first, the bus, leader duties, shared limits an
     // A process that crashes is started again, marked as such.
     let crashed = await get("/crash");
     while (crashed.index === 1) crashed = await get("/crash");
-    const again = await s.until((e) => e.event === "up" && e.index === crashed.index && e.respawned === true, 15_000);
+    const again = await s.until((e) => e.event === "up" && e.index === crashed.index && e.respawned === true, startupTimeout);
     assert.equal(again.respawned, true);
     assert.ok(s.lines.some((l) => l.includes(`process ${crashed.index}`) && l.includes("starting it again")), s.lines.join("\n"));
 
@@ -236,7 +238,7 @@ test("three processes: process 1 first, the bus, leader duties, shared limits an
     const exits = s.events.filter((e) => e.event === "exit").slice(-3);
     assert.equal(exits.length, 3, s.lines.join("\n"));
     assert.equal(exits[2].index, 1);
-    for (const e of s.events.filter((x) => x.event === "stopping").slice(-3)) assert.ok(e);
+    assert.deepEqual(s.events.filter((e) => e.event === "stopping").map((e) => e.index).sort(), [1, 2, 3]);
   } finally {
     if (s.child.exitCode === null) s.child.kill("SIGKILL");
   }

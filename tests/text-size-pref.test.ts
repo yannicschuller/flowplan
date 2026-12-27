@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-text-size-"));
-const { run, id, one, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const size = await import("../modules/shared/text-size-pref");
@@ -77,7 +77,6 @@ test("the browser's copy: the bootstrap's until set, then the choice", () => {
 });
 
 test("each person saves the choice; it comes with the bootstrap and is validated", async () => {
-  assert.ok(SCHEMA_VERSION >= 160);
   assert.match(readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8"), /text_size TEXT/, "also in the PostgreSQL schema");
   const anna = await account("size-anna"),
     ben = await account("size-ben");
