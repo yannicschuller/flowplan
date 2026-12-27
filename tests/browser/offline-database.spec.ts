@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { test, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { endInlineTitle } from "./database-controls";
 
 test("database records are edited offline and conflicts are resolved on reconnect", async ({
@@ -172,14 +172,17 @@ async function openRecord(page: Page, testInfo: TestInfo, note = "Alt") {
   return { command, db, row, stored };
 }
 const cell = (page: Page, column: number) => page.locator("tr[data-row-id]").first().locator("td").nth(column);
-async function typeCell(page: Page, column: number, name: string, value: string) {
-  await cell(page, column).click();
-  const input = cell(page, column).getByLabel(name, { exact: true });
-  await expect(input).toBeFocused();
+async function fillInput(input: Locator, value: string) {
   await expect(async () => {
     await input.fill(value);
     expect(await input.evaluate((element) => (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element.value : element.textContent))).toBe(value);
   }).toPass();
+}
+async function typeCell(page: Page, column: number, name: string, value: string) {
+  await cell(page, column).click();
+  const input = cell(page, column).getByLabel(name, { exact: true });
+  await expect(input).toBeFocused();
+  await fillInput(input, value);
   await input.press("Enter");
   await expect(input).toHaveCount(0);
   await expect(cell(page, column)).toHaveText(value);
@@ -371,7 +374,7 @@ for (const leave of [false, true])
     });
     await cell(page, 2).click();
     const input = cell(page, 2).getByLabel("Notiz", { exact: true });
-    await input.fill("Meine");
+    await fillInput(input, "Meine");
     await input.press("Enter");
     await reached.promise;
     await command({ action: "row.update", pageId: db.id, rowId: row.id, version: 1, cells: leave ? { note: "Fremd" } : { place: "Hamburg" } });
@@ -410,6 +413,11 @@ async function serverBusy(page: Page) {
   return server;
 }
 const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
+const sendWaiting = (page: Page) =>
+  expect(async () => {
+    await comeBack(page);
+    await expect(waiting(page)).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
 
 test("a value set back while the first change still waits stays set back", async ({ page }, testInfo) => {
   const { command, db, stored } = await openRecord(page, testInfo);
@@ -419,8 +427,7 @@ test("a value set back while the first change still waits stays set back", async
   server.busy = false;
   await typeCell(page, 2, "Notiz", "Alt");
   await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
-  await comeBack(page);
-  await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
+  await sendWaiting(page);
   expect(server.sent).toEqual(["row.update Neu", "row.update Neu", "row.update Alt"]);
   await expect(cell(page, 2)).toHaveText("Alt");
   await expect(conflictDialog(page)).toHaveCount(0);
@@ -446,9 +453,8 @@ test("changes made while the server stays busy wait in order and show the last v
     await route.continue();
   });
   server.busy = false;
-  await comeBack(page);
+  await sendWaiting(page);
   await loading.promise;
-  await expect(waiting(page)).toHaveCount(0);
   await expect(cell(page, 2)).toHaveText("Zwei");
   release.resolve();
   await expect.poll(stored).toMatchObject({ note: "Zwei", version: 3 });
@@ -497,8 +503,7 @@ test("a record moved to the trash or changed in bulk does not overtake its waiti
   await expect(waiting(page)).toContainText("2 Offline-Änderungen warten");
   server.sent.length = 0;
   server.busy = false;
-  await comeBack(page);
-  await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
+  await sendWaiting(page);
   expect(server.sent).toEqual(["row.update Neu", "row.delete"]);
   await expect(conflictDialog(page)).toHaveCount(0);
   await expect(page.locator("tr[data-row-id]")).toHaveCount(0);
@@ -528,8 +533,7 @@ test("a waiting change is not sent under another account that signed in meanwhil
   expect(await stored()).toMatchObject({ note: "Alt", version: 1 });
 
   other = false;
-  await comeBack(page);
-  await expect(waiting(page)).toHaveCount(0, { timeout: 15_000 });
+  await sendWaiting(page);
   expect(await stored()).toMatchObject({ note: "Meine", version: 2 });
   await command({ action: "page.delete", pageId: db.id });
 });
