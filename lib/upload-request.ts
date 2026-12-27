@@ -22,7 +22,7 @@ import { enforceQuota } from "./instance-ops";
 import { requireUnlocked } from "./journal-extras";
 import { imageMimes } from "./page-appearance";
 import { storeUploadFile } from "./page-upload";
-import { requirePage } from "./permissions";
+import { requireCommentRight, requirePage } from "./permissions";
 import { requireRow } from "./row-documents";
 import { uploadPath } from "./storage";
 import type { Identity } from "./types";
@@ -57,6 +57,7 @@ export async function uploadTarget(user: Identity, fields: UploadFields) {
     const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")));
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
     await requireUnlocked(user, p);
+    await requireCommentRight(user, p);
     if (fields.get("rowId")) await requireRow(user, p.id, z.uuid().parse(fields.get("rowId")));
     if (await isEncryptedPage(p)) throw new HttpError(409, "Anhänge an Kommentaren gibt es in verschlüsselten Bereichen nicht.");
     return { p, encrypted: false };

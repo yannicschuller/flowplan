@@ -223,8 +223,8 @@ test("drafts left alone expire; recent ones stay", async () => {
 test("copying a space leaves open template edits out, one's own and a colleague's", async () => {
   const space = (await act({ action: "space.create", workspaceId: wid, name: "To copy" })).id;
   const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kept" })).id;
-  const tid = (await act({ action: "template.save", pageId: page, name: "Letter" })).id;
   for (const who of [owner, editor]) {
+    const tid = (await act({ action: "template.save", pageId: page, name: `Letter of ${who.name}` }, who)).id;
     const mine = (await act({ action: "template.draft", workspaceId: wid, templateId: tid }, who)).id;
     await run("UPDATE pages SET space_id=? WHERE id=?", space, mine);
   }

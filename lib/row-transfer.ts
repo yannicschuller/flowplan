@@ -219,7 +219,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
       const rewrite = (text: string) => text.replace(FILE_URL, (all, f: string) => `/api/files/${swap.get(f.toLowerCase()) || f}`);
       const rid = id();
       await run(
-        "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence,access) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         rid,
         target.id,
         rewrite(JSON.stringify(cells)),
@@ -230,6 +230,13 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
         row.icon || "",
         row.cover || "",
         row.recurrence || "",
+        // A private record stays one, for the same people – as in every other copy.
+        row.access || "inherit",
+      );
+      await run(
+        "INSERT INTO row_grants(row_id,user_id,group_id,role) SELECT ?,user_id,group_id,role FROM row_grants WHERE row_id=?",
+        rid,
+        row.id,
       );
       if (html) await replaceRowDocument(rid, rewrite(html), user.id);
       results.push(rid);

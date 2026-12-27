@@ -35,6 +35,10 @@ export type Case = {
   noMixed?: string;
   // Another refusal than 401, 403, 404 that is right here, with the reason.
   refusal?: { status: number; why: string };
+  // An action that leaves out what the person may not change and answers
+  // without an error: `is` recognises the answer of having done nothing.
+  // Accepted from those who may not, never from those who may.
+  nothing?: { is: (answer: any) => boolean; why: string };
 };
 export type Area = Record<string, Case | Case[]>;
 export const MEMBERS: readonly Who[] = ["owner", "editor", "viewer", "guest"];
@@ -105,8 +109,10 @@ export async function check(action: string, item: Case, call: Call = send) {
     });
   const expect = async (who: Who, content: Content, may: boolean, where: string) => {
     const outcome = await tryIt(who, content);
+    const nothing = outcome.ok && !!item.nothing?.is(JSON.parse(outcome.answer));
+    if (may) assert.ok(!nothing, `${who} should be able to (${where}), but nothing happened: ${tell(outcome)}`);
     if (may) assert.ok(outcome.ok, `${who} should be able to (${where}), but: ${tell(outcome)}`);
-    else {
+    else if (!nothing) {
       assert.ok(!outcome.ok, `${who} must be refused (${where}), but ${tell(outcome)}`);
       assert.ok([401, 403, 404, item.refusal?.status].includes(outcome.status ?? -1), `${who} was refused for another reason (${where}): ${tell(outcome)}`);
     }

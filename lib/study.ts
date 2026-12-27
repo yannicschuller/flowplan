@@ -1613,7 +1613,7 @@ export async function studyPrefs(user: Identity, raw: unknown) {
 }
 // The card mapping and the deck's defaults (write access; `settings: null`
 // removes the mapping – everyone's learning state rests and returns with it).
-export async function saveStudySettings(page: Page, raw: unknown) {
+export async function saveStudySettings(user: Identity, page: Page, raw: unknown) {
   const input = z.object({ settings: z.unknown() }).parse(raw);
   const current = await databaseSettings(page.id);
   if (input.settings === null) {
@@ -1624,9 +1624,13 @@ export async function saveStudySettings(page: Page, raw: unknown) {
   const next = studySettingsSchema.parse(input.settings);
   const db = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id);
   const fields: Field[] = JSON.parse(db?.fields || "[]");
+  // A property the person does not read is unknown to them; one the mapping
+  // already names may stay.
+  const hidden = await hiddenFieldsFor(user, page, fields);
+  const kept = new Set(current.study ? studyFieldIds(current.study) : []);
   for (const id of studyFieldIds(next)) {
     const field = fields.find((f) => f.id === id);
-    if (!field) throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
+    if (!field || (hidden.has(id) && !kept.has(id))) throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
     if (!STUDY_FIELD_TYPES.has(field.type)) throw new HttpError(400, `„${field.name}“ lässt sich nicht als Kartenseite verwenden.`);
   }
   if (JSON.stringify(next.front) === JSON.stringify(next.back)) throw new HttpError(400, "Vorder- und Rückseite brauchen verschiedene Inhalte.");

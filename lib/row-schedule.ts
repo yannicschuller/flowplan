@@ -15,13 +15,23 @@ import {
 import { followShifts, linkedDelta, planInputs, planShifts, rangePatch, shiftModeOf } from "./timeline-plan";
 import { calendarChangeSchema, calendarPatch } from "./database-calendar";
 import { assertNoNewTimes } from "./database-operations";
-import { assertFieldsWritable } from "./field-access";
-import type { Field, Identity, View } from "./types";
+import { assertFieldsWritable, hiddenFieldsFor, HIDDEN_FIELD_MESSAGE } from "./field-access";
+import type { Field, Identity, Page, View } from "./types";
 import { rowChanged } from "./automations";
 // The properties a write changes: property write rules apply to them as
 // they do for row.update (lib/field-access.ts, #488).
 const changedKeys = (before: Record<string, unknown>, after: Record<string, unknown>) =>
   Object.keys(after).filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
+// The properties a view plans with have to be there for the person – before
+// anything is worked out from their values.
+async function requireVisible(user: Identity, page: Page, fields: Field[], used: (Field | undefined)[]) {
+  const hidden = await hiddenFieldsFor(user, page, fields);
+  if (used.some((f) => f && hidden.has(f.id))) throw new HttpError(403, HIDDEN_FIELD_MESSAGE);
+}
+const datesOf = (fields: Field[], view: View) => {
+  const { start, end } = scheduleFields(fields, view);
+  return [start, end];
+};
 const changeSchema = z.discriminatedUnion("operation", [
   z.object({
     operation: z.literal("set"),
@@ -75,6 +85,7 @@ export async function scheduleRow(
       409,
       "Datensatz wurde inzwischen geändert. Dein Entwurf bleibt erhalten.",
     );
+  await requireVisible(user, page, db.fields, datesOf(db.fields, view));
   const cells = JSON.parse(row.cells),
     change = z.union([changeSchema, calendarChangeSchema]).parse(input.change);
   let patch;
@@ -161,6 +172,7 @@ export async function linkTimeline(
   if (!view || view.type !== "timeline") throw new HttpError(400, "Timeline-Ansicht fehlt.");
   const field = dependencyFields(fields, pageId).find((f) => f.id === view.timeline?.dependencyField);
   if (!field) throw new HttpError(400, "Keine Abhängigkeiten eingerichtet.");
+  await requireVisible(user, page, fields, [field]);
   const from = z.string().uuid().parse(input.from),
     to = z.string().uuid().parse(input.to);
   const rows = await all<{ id: string; cells: string; version: number; access: string; created_by: string }>(
@@ -203,6 +215,7 @@ export async function unlinkTimeline(user: Identity, pageId: string, input: Reco
   if (!view || view.type !== "timeline") throw new HttpError(400, "Timeline-Ansicht fehlt.");
   const field = dependencyFields(fields, pageId).find((f) => f.id === view.timeline?.dependencyField);
   if (!field) throw new HttpError(400, "Keine Abhängigkeiten eingerichtet.");
+  await requireVisible(user, page, fields, [field]);
   const from = z.string().uuid().parse(input.from),
     to = z.string().uuid().parse(input.to);
   const target = await one<{ id: string; cells: string; version: number; access: string; created_by: string }>(
@@ -256,6 +269,7 @@ export async function restoreTimeline(user: Identity, pageId: string, input: Rec
   if (!start || invalidEnd) throw new HttpError(400, "Gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.");
   // Placed by a formula (#1385): nothing to restore.
   if (computed) throw new HttpError(400, COMPUTED_SCHEDULE_MESSAGE);
+  await requireVisible(user, page, fields, [start, end]);
   const entries = restoreSchema.parse(input.rows);
   const value = (v: string | null) => {
     if (v === null || v === "") return v ?? null;
@@ -320,6 +334,7 @@ export async function cascadeTimeline(
     (f) => f.id === view.timeline?.dependencyField,
   );
   if (!field) throw new HttpError(400, "Keine Abhängigkeiten eingerichtet.");
+  await requireVisible(user, page, fields, [field, ...datesOf(fields, view)]);
   const rows = (await all<{ id: string; cells: string }>(
     "SELECT id,cells FROM rows WHERE page_id=?",
     pageId,

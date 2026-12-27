@@ -47,6 +47,9 @@ const { setWorkspaceModules } = await import("../lib/workspace-modules");
 const { requirePage, pageRole } = await import("../lib/permissions");
 const { listShareLinks } = await import("../lib/share-links");
 const { publicTree } = await import("../lib/publication");
+const { htmlState } = await import("../lib/document-server");
+const { withCommentDocument } = await import("../lib/inline-comments");
+const { commentAnchor } = await import("../lib/comment-positions");
 const { withShareCookie } = await import("../lib/share-access");
 const { saveInstanceSettings } = await import("../lib/instance-settings");
 const store = await import("../lib/calls/store");
@@ -114,6 +117,18 @@ test("a shared page: everyone in the call gets the right – while in it and whi
   await requirePage(vera, plan);
   await fails(() => requirePage(vera, plan, true), 403);
   await fails(() => act(vera, { action: "comment.create", pageId: plan, body: "Hallo" }), 403);
+  const note = (await act(mara, { action: "comment.create", pageId: plan, body: "Notiz" })).id as string;
+  await run("UPDATE documents SET html=?,state=? WHERE page_id=?", "<p>Alpha Bravo</p>", htmlState("<p>Alpha Bravo</p>"), plan);
+  const thread = async (who: Identity) => {
+    const names = { pageId: plan, threadId: id(), messageId: id() };
+    await act(who, { action: "thread.create", ...names, anchor: await withCommentDocument(plan, null, (b, g) => commentAnchor(b, 1, 6, g)), body: "Hallo" });
+    return names;
+  };
+  const talk = await thread(mara);
+  await fails(() => act(vera, { action: "comment.react", pageId: plan, commentId: note, emoji: "👍" }), 403);
+  await fails(() => thread(vera), 403);
+  await fails(() => act(vera, { action: "thread.reply", ...talk, messageId: id(), body: "Hallo" }), 403);
+  await fails(() => act(vera, { action: "thread.react", ...talk, emoji: "👍", active: true }), 403);
   // Ida is not in the call: nothing; an API token of Vera's: nothing.
   assert.equal(await roleOf(ida, plan), null);
   assert.equal(await roleOf({ ...vera, apiScope: "write" } as Identity, plan), null);
@@ -133,6 +148,9 @@ test("a shared page: everyone in the call gets the right – while in it and whi
   await pageShare.startPageShare(mara, call.id, mc, { page: plan, role: "commenter" });
   assert.equal(await roleOf(vera, plan), "viewer");
   await act(vera, { action: "comment.create", pageId: plan, body: "Gute Idee" });
+  await act(vera, { action: "comment.react", pageId: plan, commentId: note, emoji: "👍" });
+  await act(vera, { action: "thread.reply", ...talk, messageId: id(), body: "Gute Idee" });
+  await thread(vera);
   await store.leaveCall(vera, call.id, vc);
   await store.leaveCall(mara, call.id, mc);
   assert.equal(await store.callViewOf(call.id), null);
