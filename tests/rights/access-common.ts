@@ -33,8 +33,8 @@ export function forCase<T extends object>(target: T, values: { [K in keyof T]?: 
 }
 export const withEnv = (values: Record<string, string>) => forCase(process.env, values);
 // E-mail counts as set up: messages are queued in the database (and undone
-// with it), nothing is sent.
-export const withMail = () => withEnv({ SMTP_HOST: "mail.invalid" });
+// with it); nobody listens at this address, so nothing is sent.
+export const withMail = () => withEnv({ SMTP_HOST: "127.0.0.1", SMTP_PORT: "9" });
 export const signedIn = (me: Identity, values: Partial<Identity>) => forCase(me, values);
 export const withSettings = async (settings: Record<string, unknown>) => void (await saveInstanceSettings(settings));
 
