@@ -4443,7 +4443,7 @@
     },
     "tests/browser/offline-database.spec.ts": {
       "upstream": "8a85a0758d2a36746ca490b64300192cd1629b29",
-      "fork": "3bcfc87fa865d76a920ecb33c1446f0e2a4ab80e"
+      "fork": "d3c06e04cdb2f78f41f53c970261c555a46b6223"
     },
     "tests/browser/offline-journal.spec.ts": {
       "upstream": "db79cd9594f87a8d47ee05166647bfe3b70af591",

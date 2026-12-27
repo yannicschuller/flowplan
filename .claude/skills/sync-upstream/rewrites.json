@@ -49796,7 +49796,7 @@
       "to": [
         "tests/browser/offline-database.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. A new table row's title is typed in place: Escape ends that edit (endInlineTitle)."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. A new table row's title is typed in place: Escape ends that edit (endInlineTitle). Fork test: without offline use, several offline edits of one record read only that record."
     },
     {
       "from": "tests/browser/public-guest-edits.spec.ts",
@@ -51223,7 +51223,7 @@
       "to": [
         "modules/offline/ui/offline-queue.tsx"
       ],
-      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes."
+      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Offline queue (2026-12-27): currentRows is the fork's currentRow: after a 404 or 409 a device without the offline marker (keepsCopies, the condition of public/sw.js and offline-app.ts) reads the one record (/api/pages/<id>/rows?row=<row>), and the whole database when that answer cannot be used or lacks the record. A device with the marker, or whose marker cannot be read, always reads the whole database like upstream, because that answer keeps its offline copy fresh."
     },
     {
       "from": "modules/offline/ui/offline-queue.tsx",

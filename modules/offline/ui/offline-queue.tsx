@@ -36,6 +36,7 @@ import {
   type FailedChange,
 } from "@/modules/offline/offline-create";
 import { setKick, setPending, setPreview, setUploader } from "@/modules/ui/offline-pending";
+import { OFFLINE_MARKER, SETTINGS_CACHE, offlineStore } from "@/modules/ui/offline-store";
 import { cellText } from "@/modules/shared/cell-text";
 import { browserZone } from "@/modules/shared/date-values";
 import { endedSession, friendlyError, Modal, sessionEnded } from "@/modules/ui/ui/ui";
@@ -106,8 +107,26 @@ async function currentDatabase(pageId: string): Promise<{ rows: Row[]; fields?: 
   if (!response.ok) throw new HttpFailure(tr("Seite fehlt.", "Page missing."), response.status);
   return { rows: body?.rows || [], fields: body?.database?.fields, readOnlyFields: body?.readOnlyFields || [] };
 }
-async function currentRows(pageId: string): Promise<Row[]> {
-  return (await currentDatabase(pageId)).rows;
+async function keepsCopies(): Promise<boolean> {
+  try {
+    const store = offlineStore();
+    return !!store && !!(await (await store.open(SETTINGS_CACHE)).match(OFFLINE_MARKER));
+  } catch {
+    return true;
+  }
+}
+async function currentRow(pageId: string, rowId: string): Promise<Row | undefined> {
+  if (!(await keepsCopies())) {
+    const response = await fetch(`/api/pages/${pageId}/rows?row=${rowId}`, { cache: "no-store" });
+    if (retryLater(response.status)) throw new NotYet();
+    const body: { rows?: Row[] } | null = !response.ok ? null : await response.json().catch(() => {
+      console.warn("Offline response was not JSON");
+      return null;
+    });
+    const found = Array.isArray(body?.rows) ? body.rows.find((r) => r.id === rowId) : undefined;
+    if (found) return found;
+  }
+  return (await currentDatabase(pageId)).rows.find((r) => r.id === rowId);
 }
 // A record as the device's offline copy of its database still has it
 // (public/sw.js keeps the full answer as `?rows=slim`); null without one.
@@ -551,9 +570,7 @@ export function useOfflineQueue<SyncResult>({
               }, key).catch(async (e) => {
                 if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
                   throw e;
-                const current = (await currentRows(change.pageId)).find(
-                  (r) => r.id === change.rowId,
-                );
+                const current = await currentRow(change.pageId, change.rowId);
                 const merged = mergeChange(change, current);
                 if ("conflict" in merged) found.push(merged.conflict);
                 else if ("send" in merged)

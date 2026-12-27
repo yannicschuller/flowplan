@@ -131,3 +131,54 @@ test("database records are edited offline and conflicts are resolved on reconnec
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });
 });
+
+test("without offline use, edits of one record sent after a reconnect read only that record", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "One run covers the shared code path.");
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async <Input extends { action: string }>(data: Input) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Offline ${Date.now()}`, kind: "database" });
+  const whole = `/api/pages/${p.id}`;
+  const { database } = await (await page.request.get(whole)).json();
+  await command({
+    action: "database.update",
+    pageId: p.id,
+    version: database.version,
+    fields: [{ id: "title", name: "Name", type: "text" }, { id: "note", name: "Notiz", type: "text" }],
+    views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }],
+  });
+  const row = await command({ action: "row.create", pageId: p.id, cells: { title: "Alpha", note: "Alt" } });
+  await page.goto(`/?v=1#page=${p.id}`);
+  const line = page.locator("tr", { has: page.locator(".title-cell", { hasText: "Alpha" }) });
+  const waiting = page.locator(".offline-pending");
+  await expect(line).toContainText("Alt");
+  await context.route("**/api/offline/changes**", (route) => route.abort());
+
+  await context.setOffline(true);
+  for (const [i, text] of ["Eins", "Zwei", "Drei"].entries()) {
+    await line.locator("td").nth(2).click();
+    const input = line.getByLabel("Notiz", { exact: true });
+    await input.fill(text);
+    await input.press("Tab");
+    await expect(waiting).toContainText(String(i + 1));
+  }
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    const { pathname, search } = new URL(request.url());
+    if (pathname === whole && !search) reads.push("whole database");
+    if (pathname === `${whole}/rows`) reads.push(search);
+  });
+  await context.setOffline(false);
+  await expect(waiting).toHaveCount(0);
+  await expect(line).toContainText("Drei");
+  expect(reads).toEqual([`?row=${row.id}`, `?row=${row.id}`]);
+  const { rows }: { rows: { id: string; cells: Record<string, string> }[] } = await (await page.request.get(whole)).json();
+  expect(rows.find((entry) => entry.id === row.id)?.cells.note).toBe("Drei");
+  await command({ action: "page.delete", pageId: p.id });
+});
