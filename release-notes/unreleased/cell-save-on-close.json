@@ -1,6 +1,6 @@
 {
   "section": "fixes",
-  "de": "Datenbanken: Was in einer Zelle oder im Titel eines Eintrags steht, bleibt erhalten, wenn der Tab direkt nach dem Tippen geschlossen oder neu geladen wird. Kommt die Antwort des Servers nicht an, meldet Flowplan die gespeicherte Änderung nicht mehr als verworfen. Ändert jemand anderes einen Wert, während du ihn gerade tippst, sagt Flowplan dir das und zeigt deinen Text.",
-  "en": "Databases: what you typed into a cell or a record's title is kept when the tab is closed or reloaded right after typing. When the server's answer gets lost, Flowplan no longer reports the saved change as discarded. When somebody else changes a value while you are typing it, Flowplan tells you and shows your text.",
+  "de": "Datenbanken: Was du in eine Zelle oder den Titel eines Eintrags tippst, bleibt erhalten, wenn du den Tab direkt danach schließt oder neu lädst. Kommt die Antwort des Servers nicht an, gilt die gespeicherte Änderung nicht mehr als verworfen.",
+  "en": "Databases: what you type into a cell or a record's title is kept when you close or reload the tab right afterwards. When the server's answer gets lost, the saved change is no longer reported as discarded.",
   "issues": []
 }
