@@ -7,7 +7,6 @@ import type { Field, Row } from "@/modules/shared/types";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { browserZone } from "@/modules/shared/date-values";
 import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
-import type { CommandRunner } from "@/modules/platform/command-runner";
 
 // `key`: the Idempotency-Key the change is sent with, also on every later
 // attempt (modules/platform/idempotency-key.ts) – the one of the online attempt that
@@ -137,20 +136,6 @@ export const queueableActions = new Set([
   "row.delete",
   "capture.record",
 ]);
-type SentCommand = Parameters<CommandRunner>[1];
-const NOT_QUEUED = new Map([
-  ["row.update", ["databaseVersion"]],
-  ["row.create", ["filterCells", "match", "notes", "rawTemplate"]],
-  ["capture.record", ["url", "article", "templateId"]],
-]);
-export const queuedAsSent = (b: SentCommand) =>
-  (b.action !== "row.create" || b.templateId === null) && (NOT_QUEUED.get(String(b.action)) ?? []).every((key) => b[key] === undefined);
-const overtaking = new Set(["row.update", "row.delete", "row.schedule"]);
-export function waitsBehind(queue: QueuedChange[], b: SentCommand) {
-  const bulk = b.action === "rows.bulk" && b.operation === "update" && Array.isArray(b.rows) ? b.rows.map((r) => r.id) : [];
-  const records = new Set<unknown>(overtaking.has(String(b.action)) ? [b.rowId] : bulk);
-  return queue.some((c) => "rowId" in c && c.pageId === b.pageId && records.has(c.rowId) && !(c.kind === "create" && c.sent));
-}
 const same = (a: Row["cells"][string], b: Row["cells"][string]) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -196,8 +181,6 @@ export function applyQueue(
   }
   return result;
 }
-export const changeBase = (cells: Row["cells"], submitted: Row["cells"] | undefined, row: Row | undefined): Row["cells"] =>
-  Object.fromEntries(Object.keys(cells).map((f) => [f, (submitted && Object.hasOwn(submitted, f) ? submitted[f] : row?.cells[f]) ?? null]));
 export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>) => ({
   action: "row.update" as const,
   pageId: change.pageId,
@@ -206,6 +189,7 @@ export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>)
   cells: change.cells,
   base: change.base,
 });
+export const QUEUE_HEADER = "X-Flowplan-Queue";
 export const mergedKey = (key: string) => `${key.slice(0, 120)}-merged`;
 export const updateKey = () => mergedKey(newIdempotencyKey().padEnd(120, "-"));
 export function updateAttempts(change: Extract<QueuedChange, { kind: "update" }>, sentBefore: boolean) {

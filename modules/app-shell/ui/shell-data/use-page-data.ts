@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useOfflineQueue, isQueueable } from "@/modules/offline/ui/offline-queue";
-import { applyQueue, waitsBehind, type QueuedChange } from "@/modules/offline/offline-queue";
-import { serverMessage } from "@/modules/i18n/server-message";
+import { applyQueue } from "@/modules/offline/offline-queue";
 import { localPageChange, withLocalPages } from "@/modules/offline/offline-create";
 import { needsServer } from "@/modules/offline/offline-actions";
 import { useState, useCallback, useMemo, useRef } from "react";
@@ -87,13 +86,10 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
   // show them meanwhile – pages made offline in the sidebar and lists.
   const refreshRef = useRef<() => Promise<void>>(async () => {});
   const queueSynced = useCallback(() => refreshRef.current(), []);
-  const queueSaved = useCallback((change: QueuedChange) =>
-    setData((d) => (d && d.page.id === change.pageId ? { ...d, rows: applyQueue(d.rows || [], [change], change.pageId) } : d)), []);
   const queueNote = useCallback((text: string, error?: boolean) => showToast({ text, tone: error ? "error" : "info" }), []);
   const offlineQueue = useOfflineQueue({
     userId: bootState.user.id,
     onSynced: queueSynced,
-    onSaved: queueSaved,
     notify: queueNote,
   });
   // A page made offline that the server does not have yet, from the lists
@@ -299,7 +295,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
       const rows = () =>
         applyQueue(
           dataRef.current?.rows || [],
-          peekQueue().queue,
+          offlineQueue.queue,
           String(b.pageId),
         );
       // A page made offline that the server does not have yet (#370): a
@@ -326,17 +322,10 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
       }
       if (isQueueable(b) && !navigator.onLine)
         return offlineQueue.enqueue(b, rows());
-      if (waitsBehind(peekQueue().queue, b)) {
-        const waiting = isQueueable(b) ? offlineQueue.enqueue(b, rows()) : null;
-        offlineQueue.requestFlush();
-        if (waiting) return waiting;
-        throw new Error(serverMessage("Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal."));
-      }
       // New pages, spaces, imports … need the server (#333): a calm note.
       if (needsServer(b) && deviceOffline()) throw new OfflineNotice();
       // Taken before the first await: callers may leave the page right after.
       const before = { boot: bootRef.current, data: dataRef.current };
-      const rowsBefore = isQueueable(b) ? rows() : [];
       const openBefore = screenRef.current === "page" ? currentId.current : null;
       const overlay = commandOverlay<PageData>(b, {
         userId: before.boot.user.id,
@@ -352,7 +341,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
         } catch (e) {
           // A failed request without a response means the network is gone.
           if (isQueueable(b) && isTransient(e))
-            return offlineQueue.enqueue(b, rowsBefore);
+            return offlineQueue.enqueue(b, rows());
           throw e;
         }
         // modules/app-shell/undo.ts loads with the first change (not with the app).
@@ -371,7 +360,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
         if (layer) setLayers((list) => list.filter((x) => x !== layer));
       }
     },
-    [refresh, offlineQueue, peekQueue, localWaiting],
+    [refresh, offlineQueue, localWaiting],
   );
   const act = useCallback(
     async (b: Command, retry?: () => void) => {

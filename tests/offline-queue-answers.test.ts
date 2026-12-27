@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mergeChange, mergedKey, retryLater, updateAttempts, updateKey, type QueuedChange } from "../modules/offline/offline-queue";
+import { mergeChange, mergedKey, QUEUE_HEADER, retryLater, updateAttempts, updateKey, type QueuedChange } from "../modules/offline/offline-queue";
 import { createdResult } from "./helpers/created-result";
 import type { Identity, Row } from "../modules/shared/types";
 
@@ -31,11 +31,11 @@ const spaceId = (await bootstrap(owner, wid)).spaces[0].id;
 const { token } = await createSession(uid, [], undefined, {}, new Headers());
 const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title: "Tasks", kind: "database" })).id;
 
-async function post<Body extends { action: string }>(body: Body, key: string) {
+async function post<Body extends { action: string }>(body: Body, key: string, caller: Record<string, string> = { [QUEUE_HEADER]: "1" }) {
   const req = new Request(`${APP}/api/command`, {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": "application/json", "Idempotency-Key": key },
+    headers: { origin: APP, cookie: `${cookieName}=${token}`, "content-type": "application/json", "Idempotency-Key": key, ...caller },
   });
   return (await inRequestScope(req, () => general.POST(req, { params: Promise.resolve({ path: ["command"] }) }))).value;
 }
@@ -152,29 +152,22 @@ test("an edit with a new tag that waits too long for the workspace's tags answer
   assert.deepEqual((await current(rowId)).cells.topics, ["Fresh"]);
 });
 
-for (const [name, extra, status] of [
-  ["without a template", { templateId: null }, 503],
-  ["with the database's template", {}, 500],
-  ["with the values of a view's filter", { templateId: null, filterCells: { priority: "Hoch" } }, 500],
-  ["with a record to match", { templateId: null, match: "title" }, 500],
-] as const)
-  test(`a new record ${name} that waits too long for its workspace's tags answers ${status} and is not made`, { skip: !postgres }, async (t) => {
-    t.mock.method(console, "error", () => {});
-    const { fields, views, version } = await database(pageId);
-    if (!fields.some((f) => f.id === "labels"))
-      await command(owner, { action: "database.update", pageId, version, views, fields: [...fields, { id: "labels", name: "Labels", type: "multiselect", options: [], tagOptions: true }] });
-    const held = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const other = transaction(async () => {
-      await lockFor(`tags:${wid}`);
-      held.resolve();
-      await release.promise;
-    });
-    await Promise.race([held.promise, other]);
-    const rowId = crypto.randomUUID();
-    const body = { action: "row.create", pageId, rowId, cells: { title: "New", labels: [`Fresh ${rowId}`] }, ...extra };
-    const refused = await post(body, newIdempotencyKey()).finally(() => release.resolve());
-    await other;
-    assert.equal(refused.status, status);
-    assert.equal(await one("SELECT id FROM rows WHERE id=?", rowId), undefined);
+test("the same wait answers a caller outside the queue 500 and leaves nothing behind", { skip: !postgres }, async (t) => {
+  t.mock.method(console, "error", () => {});
+  const rowId = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Alpha" } })).id;
+  const body = { action: "row.update", pageId, rowId, version: 1, base: { title: "Alpha" }, cells: { title: "Beta" } };
+  const key = newIdempotencyKey();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const other = transaction(async () => {
+    await one("SELECT id FROM rows WHERE id=? FOR UPDATE", rowId);
+    held.resolve();
+    await release.promise;
   });
+  await Promise.race([held.promise, other]);
+  const answers = await Promise.all([post(body, key, {}), post(body, newIdempotencyKey(), { "X-Flowplan-Offline": "1" })]).finally(() => release.resolve());
+  await other;
+  assert.deepEqual(answers.map((answer) => answer.status), [500, 500]);
+  assert.deepEqual(await stored(rowId), { title: "Alpha", version: 1 });
+  assert.equal((await post(body, key, {})).status, 200);
+});

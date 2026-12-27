@@ -6,16 +6,13 @@ import { join } from "node:path";
 import type { Identity, Row } from "../modules/shared/types";
 import {
   applyQueue,
-  changeBase,
   mergeChange,
   recreatedCells,
   retryLater,
   mergedKey,
-  queuedAsSent,
   updateAttempts,
   updateCommand,
   updateKey,
-  waitsBehind,
   withoutConflict,
   type Conflict,
   type QueuedChange,
@@ -156,19 +153,6 @@ test("a long old value goes along only when the first request of a record is ref
   assert.equal(updateAttempts(old, false).length, 1);
 });
 
-test("an edit that waits after a failed attempt keeps the values it was made on", () => {
-  const cells = { note: "Mine", tags: ["a"] };
-  const submitted = { note: "Old", tags: null };
-  const leftThePage = undefined;
-  const optimistic = row("r", { note: "Mine", tags: ["a"], place: "Hamburg" }, 2);
-  const colleague = row("r", { note: "Theirs", tags: ["b"] }, 2);
-  for (const shown of [leftThePage, optimistic, colleague]) assert.deepEqual(changeBase(cells, submitted, shown), submitted);
-  const beforeSending = row("r", { note: "Old", place: "Berlin" });
-  assert.deepEqual(changeBase(cells, undefined, beforeSending), submitted);
-  assert.deepEqual(changeBase(cells, { note: "Older" }, beforeSending), { note: "Older", tags: null });
-  assert.deepEqual(changeBase(cells, undefined, undefined), { note: null, tags: null });
-});
-
 test("every request for a waiting edit goes under one key, or under the two the previous version used", () => {
   const own = updateKey();
   assert.ok(isIdempotencyKey(own));
@@ -258,56 +242,4 @@ test("a record deleted elsewhere comes back whole (#1412)", () => {
   const old = update({ status: "Done" }, { status: "Open" });
   assert.deepEqual(recreatedCells(old, { title: "Order 7", status: "Open" }, [...fields]), { title: "Order 7", status: "Done" });
   assert.deepEqual(recreatedCells(old, null, [...fields]), { status: "Done" });
-});
-
-test("a change of a record waits behind the ones of the same record still in the queue", () => {
-  const change = update({ status: "Done" }, { status: "Open" });
-  const { pageId, rowId } = change;
-  const behind = [
-    { action: "row.update", pageId, rowId, cells: { status: "Open" } },
-    { action: "row.delete", pageId, rowId },
-    { action: "row.schedule", pageId, rowId },
-    { action: "rows.bulk", operation: "update", pageId, rows: [{ id: "other" }, { id: rowId }] },
-  ];
-  for (const command of behind) {
-    assert.equal(waitsBehind([change], command), true, command.action);
-    assert.equal(waitsBehind([], command), false, command.action);
-    assert.equal(waitsBehind([change], { ...command, pageId: "elsewhere" }), false, command.action);
-  }
-  for (const command of [
-    { action: "row.update", pageId, rowId: "other" },
-    { action: "row.create", pageId, rowId },
-    { action: "row.move", pageId, rowId },
-    { action: "rows.bulk", operation: "duplicate", pageId, rows: [{ id: rowId }] },
-    { action: "rows.bulk", operation: "update", pageId, rows: [{ id: "other" }] },
-    { action: "page.update", pageId },
-  ])
-    assert.equal(waitsBehind([change], command), false, command.action);
-  const created: QueuedChange = { id: "c", kind: "create", pageId, rowId, cells: {}, at: 0 };
-  assert.equal(waitsBehind([created], behind[0]), true);
-  assert.equal(waitsBehind([{ ...created, sent: true }], behind[0]), false);
-});
-
-test("a command counts as queued as sent only when the queue keeps all of it", () => {
-  const record = { pageId: "p", rowId: "r" };
-  for (const command of [
-    { action: "row.update", ...record, version: 1, cells: {}, base: {} },
-    { action: "row.delete", ...record },
-    { action: "row.create", ...record, cells: {}, templateId: null, createdAt: 1, timeZone: "UTC", documentGeneration: "g" },
-    { action: "capture.record", ...record, title: "", text: "" },
-    { action: "rows.bulk", operation: "update", rows: [], cells: {} },
-  ])
-    assert.equal(queuedAsSent(command), true, command.action);
-  for (const command of [
-    { action: "row.update", ...record, databaseVersion: 1 },
-    { action: "row.create", ...record },
-    { action: "row.create", ...record, templateId: "t" },
-    { action: "row.create", ...record, templateId: null, filterCells: {} },
-    { action: "row.create", ...record, templateId: null, match: "title" },
-    { action: "row.create", ...record, templateId: null, notes: [] },
-    { action: "capture.record", ...record, url: "https://example.test" },
-    { action: "capture.record", ...record, article: "<p>Text</p>" },
-    { action: "capture.record", ...record, templateId: null },
-  ])
-    assert.equal(queuedAsSent(command), false, JSON.stringify(command));
 });
