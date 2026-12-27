@@ -40,6 +40,7 @@ import { Select } from "./select";
 import { LIST_TURNS, listTurnTransaction, type ListKind } from "@/lib/ai/list-turn";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { useBackLayer } from "./use-back-layer";
 
 export type AiWriterRequest =
   // Actions on selected text (or the current line).
@@ -305,6 +306,8 @@ export function AiWriter({
     onClose();
     if (!editor.isDestroyed) editor.commands.focus();
   }, [editor, onClose]);
+  // As Escape: the first one only stops a running answer.
+  useBackLayer(!actions, () => (phase === "running" ? controller.current?.abort() : close()));
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || actions) return;

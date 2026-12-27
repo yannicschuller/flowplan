@@ -35,6 +35,7 @@ import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
 import type { ReplyKind } from "./mail-reader";
 import type { ContactValues } from "./compose-helpers";
+import { useBackLayer } from "../use-back-layer";
 
 const SnippetSuggestions = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetSuggestions })));
 const SnippetPicker = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetPicker })));
@@ -372,7 +373,21 @@ export function MailCompose({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId]);
+  // At once when the app goes to the background: the system may end it there
+  // before the seconds are over.
+  const saveNow = useRef(saveDraft);
+  saveNow.current = saveDraft;
+  useEffect(() => {
+    const hidden = () => document.visibilityState === "hidden" && void saveNow.current();
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, []);
 
+  // Back keeps the draft and closes, as Escape does.
+  useBackLayer(true, () => {
+    void saveDraft();
+    onClose();
+  });
   // The focus goes into the panel; Escape keeps the draft and closes.
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>("input, textarea")?.focus();

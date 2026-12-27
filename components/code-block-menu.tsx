@@ -14,6 +14,7 @@ import {
   startLine,
   type CodeBlockOptions,
 } from "@/lib/code-block-options";
+import { useBackLayer } from "./use-back-layer";
 
 // The options of a code block (#93, #94): line numbers with their start,
 // highlighted lines and the collapsed height. A small dialog below the
@@ -86,6 +87,8 @@ export function CodeBlockMenu({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useBackLayer(open, close);
 
   const saveLines = () => {
     const next = normalizeLineRanges(lines, start);

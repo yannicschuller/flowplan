@@ -4,6 +4,8 @@ import { safeInsets } from "./safe-area";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";
+import { useBackLayer } from "./use-back-layer";
+import { onWindowResize } from "./window-resize";
 
 // The phone's sheet loads when a menu first opens there: the Modal
 // (components/ui.tsx) stays out of the pages that only import this file
@@ -51,15 +53,16 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
     document.addEventListener("mousedown", away, true);
     document.addEventListener("keydown", key);
     window.addEventListener("scroll", scrolled, true);
-    window.addEventListener("resize", shut);
+    const unwatch = onWindowResize({ close: shut });
     menu.current?.querySelector<HTMLElement>("[role^=menuitem]:not(:disabled)")?.focus();
     return () => {
       document.removeEventListener("mousedown", away, true);
       document.removeEventListener("keydown", key);
       window.removeEventListener("scroll", scrolled, true);
-      window.removeEventListener("resize", shut);
+      unwatch();
     };
   }, []);
+  useBackLayer(true, onClose);
   // Stays inside the window and out of its safe areas (notch, home indicator).
   const height = items.length * 36;
   const safe = safeInsets();

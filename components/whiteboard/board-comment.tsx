@@ -34,6 +34,7 @@ import {
   withMentionTitles,
 } from "@/lib/whiteboard-comments";
 import type { WhiteboardItem, WhiteboardMessage } from "@/lib/whiteboard-model";
+import { useBackLayer } from "../use-back-layer";
 
 const CommentComposer = lazy(() => import("../comment-composer").then((m) => ({ default: m.CommentComposer })));
 
@@ -256,6 +257,7 @@ export function BoardCommentPopover({
     setEditing(null);
     await notify(messageId, stored.content);
   }
+  useBackLayer(true, actions.close);
   return (
     <div
       ref={root}

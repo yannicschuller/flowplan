@@ -254,6 +254,10 @@ export function PageGraph({
           onPointerUp={() => {
             drag.current = null;
           }}
+          // The system took the finger (a back swipe, a call): no drag goes on.
+          onPointerCancel={() => {
+            drag.current = null;
+          }}
         >
           <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
             {edges.map((edge) => {

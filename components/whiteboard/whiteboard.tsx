@@ -255,6 +255,7 @@ import { textMeasure } from "./text-fit-measure";
 import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
+import { useBackLayer } from "../use-back-layer";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -1422,6 +1423,14 @@ export default function Whiteboard({
       document.removeEventListener("keydown", key, true);
     };
   }, [moreOpen, actionsOpen, plusOpen, moderationOpen]);
+  useBackLayer(moreOpen || actionsOpen || plusOpen || moderationOpen, () => {
+    setMoreOpen(false);
+    setActionsOpen(false);
+    setPlusOpen(false);
+    setModerationOpen(false);
+  });
+  // (Private mode and estimating too, components/whiteboard/facilitation.tsx.)
+  useBackLayer(!!toolPanel, () => setToolPanel(null));
   // A tool's setup panel stays open while people work on the board (votes
   // are cast with it open); Escape in it closes it, back to "Moderation".
   useEffect(() => {

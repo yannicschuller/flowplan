@@ -26,6 +26,8 @@ import { Modal, SHEET_MEDIA } from "./ui";
 import { safeInsets } from "./safe-area";
 import { followScroll, scrollSnapshot, stopFollowing, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { useBackLayer } from "./use-back-layer";
+import { onWindowResize } from "./window-resize";
 
 export type BlockMenuItem =
   | {
@@ -146,6 +148,7 @@ export function BlockMenu({
     const el = menu.current;
     if (!phone && el) return () => stopFollowing(el);
   }, [phone]);
+  const positionAgain = useRef(() => {});
   useLayoutEffect(() => {
     if (phone) return;
     const from = owner?.isConnected ? owner : root.current;
@@ -180,6 +183,7 @@ export function BlockMenu({
       setPlace((last) => (last && last.left === at.left && last.top === at.top && last.leftward === at.leftward ? last : at));
     };
     position();
+    positionAgain.current = position;
     // Below a button it changes sides as the page scrolls.
     if (placement !== "below") return;
     window.addEventListener("scroll", position, true);
@@ -200,14 +204,17 @@ export function BlockMenu({
     if (phone) return;
     const away = (e: Event) =>
       !root.current?.contains(e.target as Node) && !owner?.contains(e.target as Node) && close.current("away");
-    const resize = () => close.current("away");
     document.addEventListener("pointerdown", away, true);
-    window.addEventListener("resize", resize);
+    // The keyboard of its own search field changes only the height.
+    const unwatch = onWindowResize({ close: () => close.current("away"), place: () => positionAgain.current() });
     return () => {
       document.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("resize", resize);
+      unwatch();
     };
   }, [phone, owner]);
+
+  // (On phones a sheet of its own, which back finds.)
+  useBackLayer(!phone, () => close.current("escape"));
 
   // The search: every entry that does something, on every level, with
   // the level's title as its context ("Umwandeln in … › Toggle").

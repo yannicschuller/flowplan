@@ -7,6 +7,7 @@
 // Keys it handles don't reach the shortcuts around it (the whiteboard's).
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { nextMenuIndex, type MenuOrientation } from "@/lib/menu-keys";
+import { useBackLayer } from "./use-back-layer";
 
 const ITEMS = "[role^='menuitem']:not([aria-disabled='true']):not(:disabled)";
 
@@ -70,6 +71,7 @@ export function useMenuKeys<T extends HTMLElement = HTMLElement>({
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [open, dismissOnOutside]);
+  useBackLayer(open, close);
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
