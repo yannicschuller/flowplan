@@ -367,12 +367,13 @@ async function linkedPages(user: Identity, workspaceId: string, channels: ChatCh
       if (!page.deleted_at && page.workspace_id === workspaceId && (await pageRole(user, page))) pages.push(page);
     return pages;
   };
-  const before = new Set((await readable()).map((page) => page.id));
+  const before = new Map((await readable()).map((page) => [page.id, page]));
   if (!before.size) return shown;
   // Behind a journal PIN or a protection password: not shown either.
   const locked = await lockedPageIds(user, workspaceId);
-  for (const page of await readable()) {
-    if (!before.has(page.id) || locked.has(page.id)) continue;
+  for (const { id: pageId } of await readable()) {
+    const page = before.get(pageId);
+    if (!page || locked.has(pageId)) continue;
     // An encrypted title stays in the browser (the client knows it).
     const encrypted = !!(await encryptedSpace(page.space_id));
     shown.set(page.id, { id: page.id, title: encrypted ? null : page.title, icon: encrypted ? "" : page.icon || "", kind: page.kind });

@@ -423,6 +423,29 @@ test("a linked page that moves from a locked journal to a private space while th
   });
 });
 
+test("a linked page that gets a PIN and then a new title while the list is read does not show the new title", async () => {
+  const page = await make({ action: "page.create", workspaceId: wid, spaceId: team, title: "Offener Titel" });
+  const channelId = await channel("umbenannt", team, { linked_page_id: page });
+  let asked = false,
+    changed = false;
+  const stop = beforeStatements(async (statement) => {
+    if (asked && !changed) {
+      changed = true;
+      await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x')", page);
+      await run("UPDATE pages SET title='Geheimer Titel' WHERE id=?", page);
+    }
+    asked ||= statement.includes("lock_hash");
+  });
+  try {
+    const list = await withReadMemo(() => listChannels(viewer, wid));
+    assert.ok(changed);
+    assert.equal(list.channels.find((c) => c.id === channelId)!.linkedPage?.title, "Offener Titel");
+  } finally {
+    stop();
+  }
+  await run("DELETE FROM chat_channels WHERE id=?", channelId);
+});
+
 const handle: typeof globalThis & { flowplanAsyncDb?: Db } = globalThis;
 async function beforeCount<T>(change: () => Promise<void>, read: () => Promise<T>, which = /\bcount\(/i): Promise<T> {
   const db = handle.flowplanAsyncDb!;
