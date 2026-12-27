@@ -84,6 +84,7 @@ export const FOLDERS = {
   "lib/rooms": ["rooms", false],
   "lib/displays": ["displays", false],
   "lib/appointments": ["appointments", false],
+  "lib/office-start": ["office", true],
   "components/ui-kit": ["ui", true],
   "components/study": ["study", false],
   "components/whiteboard": ["whiteboards", false],
@@ -101,6 +102,7 @@ export const FOLDERS = {
   "components/displays": ["displays", false],
   "components/mail": ["mail", false],
   "components/appointments": ["appointments", false],
+  "components/office": ["office", false],
 };
 // Never rewritten (contents), though files in them may still move.
 const EXCLUDE = [/^CHANGELOG\.md$/, /^release-notes\//, /^locales\//, /^lib\/ai\/help-docs\.json$/, /^modules\/ai\/help-docs\.json$/, /^tests\/fixtures\//, /(^|\/)node_modules\//, /^\.next/, /^pnpm-lock\.yaml$/, /^public\//];
