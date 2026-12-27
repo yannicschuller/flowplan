@@ -52,7 +52,7 @@ Hat sich eine Datei geändert, lade sie als neue Version hoch statt als zweite D
 **Versionen …** zeigt, wer wann welche Version hochgeladen hat und wie groß sie ist. Du kannst jede ansehen, herunterladen und **wiederherstellen**. Wiederherstellen legt eine neue Version an; auch die bisherige bleibt erhalten.
 
 - **Dieselbe Art**: Ein PDF ersetzt ein PDF, ein Bild ein Bild. Der Name bleibt, die Endung folgt dem neuen Inhalt.
-- **Anmerkungen in PDFs** bleiben bei der Version, auf der sie entstanden sind. Die neue beginnt ohne; Flowplan sagt es dir vor dem Hochladen. Stellst du die alte Version wieder her, sind sie wieder da.
+- **Anmerkungen in PDFs** bleiben bei der Version, auf der sie entstanden sind. Die neue beginnt ohne; Flowplan sagt es dir vor dem Hochladen. Stellst du die alte Version wieder her, sind sie wieder da. Kommt eine neue Version, während du noch schreibst, lassen sich deine Striche nicht mehr speichern: Flowplan sagt es dir, und **Mit Anmerkungen herunterladen** gibt dir das PDF, auf dem du geschrieben hast, mit ihnen.
 - **Wer darf das?** Alle, die die Seite der Datei bearbeiten dürfen. Wer nur liest, sieht immer die aktuelle Version, ebenso alle mit einem Freigabelink.
 - **Wie lange?** Normalerweise bleiben die letzten 20 früheren Versionen, jede 90 Tage lang. Sie zählen zum [Speicher](/account-limits). Administratoren [ändern beides](/administration#grenzen-aufbewahrung) – 0 Versionen heißt, dass eine neue Version den Inhalt endgültig ersetzt – und sehen unter **Speicher & Sicherung**, wie viel Platz sie belegen.
 

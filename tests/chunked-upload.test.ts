@@ -234,7 +234,10 @@ test("an assembled import file becomes an import upload (moved, not copied)", as
 });
 
 // The browser's side against the same functions: a fetch() that routes to them.
-function server(user: string, options: { failPut?: (offset: number, attempt: number) => "drop" | "error" | null } = {}) {
+function server(user: string, options: { failPut?: (offset: number, attempt: number) => "drop" | "error" | null; failComplete?: (attempt: number) => "drop" | "error" | "busy" | number | null } = {}) {
+  let completions = 0;
+  // As the route: a completion is answered again under the upload's id.
+  const completed = new Map<string, unknown>();
   const attempts = new Map<number, number>();
   const calls: string[] = [];
   const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -265,10 +268,18 @@ function server(user: string, options: { failPut?: (offset: number, attempt: num
       if (method === "GET") return json(await uploadStatus(user, id));
       if (method === "DELETE") return json(await cancelUpload(user, id));
       if (method === "POST" && action === "complete") {
-        const taken = await takeUpload(user, id, JSON.parse(String(init.body)).size);
-        const content = readFileSync(taken.file.path);
-        await taken.discard();
-        return json({ ok: true, size: content.length, sha: content.toString("base64").slice(0, 40) });
+        const fail = options.failComplete?.(++completions);
+        if (fail === "error") throw new TypeError("Failed to fetch");
+        if (fail === "busy") return json({ error: "Diese Anfrage wird noch bearbeitet.", code: "idempotency_in_progress" }, 409);
+        if (!completed.has(id)) {
+          const taken = await takeUpload(user, id, JSON.parse(String(init.body)).size);
+          const content = readFileSync(taken.file.path);
+          await taken.discard();
+          if (typeof fail === "number") return json({ error: "kaputt" }, fail);
+          completed.set(id, { ok: true, file: completed.size + 1, size: content.length, sha: content.toString("base64").slice(0, 40) });
+        }
+        if (fail === "drop") throw new TypeError("Failed to fetch");
+        return json(completed.get(id));
       }
       return json({ error: "Nicht gefunden." }, 404);
     } catch (error) {
@@ -276,7 +287,7 @@ function server(user: string, options: { failPut?: (offset: number, attempt: num
       throw error;
     }
   }) as typeof globalThis.fetch;
-  return { fetch, calls };
+  return { fetch, calls, completed };
 }
 const memory = () => {
   const map = new Map<string, string>();
@@ -346,6 +357,40 @@ test("after a reload the same file continues its upload; refusals are answers; c
   await assert.rejects(uploadInParts(new File([data], "b"), { purpose: "upload", fields: {}, fetch: third.fetch, storage: null, signal: controller.signal, wait: async () => {} }));
   await new Promise((r) => setTimeout(r, 50));
   assert.ok(third.calls.some((c) => c.startsWith("DELETE")));
+});
+
+test("a completion that loses its connection is sent again and makes one file", async () => {
+  const user = randomUUID();
+  const data = randomBytes(2 * MB);
+  const file = new File([data], "film.mp4", { lastModified: 2 });
+  const waits: number[] = [];
+  const wait = async (ms: number) => void waits.push(ms);
+  // Never arrived, then still at work, then the answer lost.
+  const lossy = server(user, { failComplete: (n) => (["error", "busy", "drop"] as const)[n - 1] ?? null });
+  const storage = memory();
+  const response = await uploadInParts(file, { purpose: "upload", fields: {}, fetch: lossy.fetch, storage, wait });
+  assert.equal(((await response.json()) as { file: number }).file, 1);
+  assert.equal(lossy.completed.size, 1);
+  assert.deepEqual(waits, [1000, 2000, 2000]);
+  assert.equal(storage.map.size, 0);
+
+  // Away for longer: an error, but the same file chosen again is there at
+  // once – nothing is sent twice.
+  let online = false;
+  const away = server(user, { failComplete: () => (online ? null : "drop") });
+  await assert.rejects(uploadInParts(file, { purpose: "upload", fields: {}, fetch: away.fetch, storage, wait }), TypeError);
+  assert.equal(storage.map.size, 1);
+  online = true;
+  away.calls.length = 0;
+  const later = await uploadInParts(file, { purpose: "upload", fields: {}, fetch: away.fetch, storage, wait });
+  assert.equal(((await later.json()) as { file: number }).file, 1);
+  assert.equal(away.completed.size, 1);
+  assert.equal(storage.map.size, 0);
+  assert.deepEqual(away.calls.map((c) => c.replace(/[0-9a-f-]{36}/, "ID")), ["GET /api/uploads/ID", "POST /api/uploads/ID/complete"]);
+
+  // Failed on the server: that error, not the "no longer there" after it.
+  const broken = server(user, { failComplete: (n) => (n === 1 ? 500 : null) });
+  assert.equal((await uploadInParts(file, { purpose: "upload", fields: {}, fetch: broken.fetch, storage: null, wait })).status, 500);
 });
 
 test("a form's fields name the target, its file goes in parts", () => {

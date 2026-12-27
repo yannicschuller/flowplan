@@ -27,7 +27,7 @@ import { requireRow } from "./row-documents";
 import { uploadPath } from "./storage";
 import type { Identity } from "./types";
 import { sanitizeDriveName } from "./file-name";
-import { sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety";
+import { losesLocation, sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety";
 import { reusableFile, sha256File } from "./file-hashes";
 import { fileAnswer, linkFile } from "./file-links";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
@@ -121,7 +121,7 @@ async function versionRoom(fileId: string, size: number) {
 
 // The hash of a photo as it was sent: it may lose its location, and the same
 // folder uploaded again is recognised by it (#1660, lib/folder-tree.ts).
-const sentHash = async (path: string, mime: string) => (/^image\/(jpeg|png)$/.test(mime) ? await sha256File(path) : null);
+const sentHash = async (file: UploadedFile, mime: string) => (losesLocation(mime, file.head) ? await sha256File(file.path) : null);
 
 const COVER_TYPES = "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.";
 
@@ -222,7 +222,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     // The same checks as for any upload: the type from the content, no
     // location in photos, a clean name.
     const mime = uploadMime(file.type, file.name, file.head);
-    const sent = await sentHash(file.path, mime);
+    const sent = await sentHash(file, mime);
     const changed = await stripped(file, mime, options);
     const { replaceFileContent } = await import("./file-versions");
     return await replaceFileContent(user, fileId, { path: file.path, name: cleanName(file.name, options), mime, size: file.size, sourceSha256: changed ? sent : null }, { expected, session: options.session, sameName: options.sameName });
@@ -284,7 +284,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   // content is bound to, with its encrypted name.
   if (sealedFolder && !claimed) throw new HttpError(400, "Ungültige Eingabe.");
   const cipher = sealedFolder ? await (await import("./e2ee-folders")).fileCipher(user, p, fields.get("cipher")) : undefined;
-  const sent = folder ? await sentHash(file.path, mime) : null;
+  const sent = folder ? await sentHash(file, mime) : null;
   const changed = !encrypted && (await stripped(file, mime, options));
   const name = encrypted ? "encrypted.bin" : cleanName(file.name, options);
   const sha256 = await sha256File(file.path);

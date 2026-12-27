@@ -26,7 +26,7 @@ The progress is at the bottom edge, and you can go on working. **Cancel** stops 
 
 **Download folder as ZIP** packs a folder with its subfolders, **Download as ZIP** the files you ticked. The same entry is in the page's **⋯** menu.
 
-- The ZIP holds only what you may read, in the current version. Locked subfolders are missing.
+- The ZIP holds only what you may read, in the current version. Subfolders that are [protected](/encrypted-spaces#protected-pages) or below a journal with a PIN are missing as long as you have not opened them. Read-only ones are included.
 - Other pages below the folder, such as documents, aren't in it. The [export](/export) is there for them.
 - At most 20,000 files and 50 GB fit into one ZIP, and two can run at a time per person.
 - If a file is deleted during the download, `Missing files.txt` in the ZIP names it.
