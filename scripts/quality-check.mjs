@@ -154,6 +154,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-25: the workflow page at 1265.9 KB, 2.9 KB over its budget; main was at 1261.6. The screen "All calendars" (#1738) loads when it opens and adds one module to the start, its loader; sharing the month and week with it, the bundler cuts the same code into more, smaller files, which compress less well (about 4 KB on every signed-in page) - no library slipped in, compared module by module with main: measured workflow 1265.9, settings 1028.3, instance 1027.7 KB.
 // 2026-12-25: the monitoring page at 1049.5 KB, 0.5 KB over its budget; main was at 1048.0. The way to the phone app's own settings (its entries in the settings search and the functions that open them, #1756) adds 1.4 to 1.5 KB to every signed-in page - no library slipped in: measured monitoring 1049.5, database 1214.9 KB.
 // 2026-12-26: push status at 1040.0 KB, a few bytes over its budget; main was at 1039.3. Its value was still that of 2026-12-23, from before the calmer start and search, "All calendars" and the phone app's settings, which the other settings pages were measured again with (above); the charts' formats and folding value table (#1813, #1814) add 0.7 KB: measured push status 1040.0 KB.
+// 2026-12-27: home at 994.1 KB, 0.1 KB over its budget; main was at 990.9. Its value was still that of an earlier state. New in the shell: buttons that confirm their click (components/confirm-button.tsx, #1844) and the small changes of the same batch (reading mode, toggle headings, column layouts, list properties); every signed-in page grew by 2 to 4 KB, no library slipped in. The sign-in page loads the button on demand and stays at 266.5 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -220,7 +221,7 @@ const PAGES = [
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 973.6, ready: ".home-grid" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 994.1, ready: ".home-grid" },
   { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1028.3, ready: ".sv-side-home a:visible" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1072.2, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
