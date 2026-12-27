@@ -50,6 +50,10 @@ test("an invitation link offers creating the account while sign-ups are closed",
   assert.equal(await auth.signupOpen(), false);
   assert.equal(await auth.signupOpen(undefined, token), true);
   assert.equal((await auth.loginOptions(undefined, token)).invitedEmail, "eva@example.test");
+  // Who invites, and to what – never whether the address has an account.
+  assert.deepEqual((await auth.loginOptions(undefined, token)).invitation, { inviter: "Ana", workspace: "Eingeladen", page: null });
+  assert.equal((await auth.loginOptions(undefined, "einladung-unbekannt-0123")).invitation, null);
+  assert.equal((await auth.loginOptions()).invitation, null);
   // Unknown or malformed links change nothing.
   for (const other of ["einladung-unbekannt-0123", "kurz", "x".repeat(65)]) {
     assert.equal(await auth.signupOpen(undefined, other), false);
@@ -75,10 +79,34 @@ test("an invitation link offers creating the account while sign-ups are closed",
   // A used link no longer opens sign-ups, and the server refuses it.
   assert.equal(await auth.signupOpen(undefined, token), false);
   assert.equal((await auth.loginOptions(undefined, token)).invitedEmail, "");
+  assert.equal((await auth.loginOptions(undefined, token)).invitation, null);
   await assert.rejects(
     auth.register({ name: "Fritz", email: "fritz@example.test", password: "ein-langes-passwort", invite: token }, "de"),
     /nur Admins/,
   );
+});
+
+test("an invitation to one page names the page and leads there", async () => {
+  const ana = (await one<{ user_id: string }>("SELECT user_id FROM local_accounts WHERE email='ana@example.test'"))!.user_id;
+  const wid = id(),
+    sid = id(),
+    pid = id(),
+    token = "einladung-gast-0123456789";
+  await run("INSERT INTO workspaces(id,name,created_by) VALUES(?,?,?)", wid, "Hafen", ana);
+  await run("INSERT INTO spaces(id,workspace_id,name,visibility) VALUES(?,?,?,'workspace')", sid, wid, "Team");
+  await run("INSERT INTO pages(id,workspace_id,space_id,title,created_by) VALUES(?,?,?,?,?)", pid, wid, sid, "Hafenfest", ana);
+  await run("INSERT INTO invites(id,workspace_id,email,role,created_by,guest,token) VALUES(?,?,?,?,?,1,?)", id(), wid, "lena@example.test", "viewer", ana, token);
+  await run("INSERT INTO invite_grants(workspace_id,email,resource_id,role) VALUES(?,?,?,?)", wid, "lena@example.test", pid, "viewer");
+  const invitation = { inviter: "Ana", workspace: "Hafen", page: { id: pid, title: "Hafenfest" } };
+  assert.deepEqual(await auth.invitationPreview(token), invitation);
+  const { user } = await auth.register({ name: "Lena", email: "lena@example.test", password: "ein-langes-passwort", invite: token }, "de");
+  // The same answer now that the address has an account.
+  assert.deepEqual(await auth.invitationPreview(token), invitation);
+  assert.equal(await auth.sharedPageOf(user.id), undefined);
+  await acceptInviteToken(user, token);
+  assert.equal(await auth.sharedPageOf(user.id), pid);
+  await run("UPDATE users SET onboarded_at=? WHERE id=?", Date.now(), user.id);
+  assert.equal(await auth.sharedPageOf(user.id), undefined);
 });
 
 test("signing in with e-mail and password; failed attempts are limited", async () => {

@@ -24,7 +24,7 @@ import { instanceSettings } from "@/lib/instance-settings";
 import { authFrame } from "@/lib/auth-frame";
 import { requestBrand } from "@/lib/branding";
 import { SecondFactorRequired, SignIn as Login } from "@/components/sign-in-entry";
-import { loginOptions } from "@/lib/local-auth";
+import { invitationPreview, loginOptions } from "@/lib/local-auth";
 import { marketplaceConfig } from "@/lib/marketplace-config";
 import { MarketplaceSignInReceiver } from "@/components/marketplace-signin-receiver";
 export const dynamic = "force-dynamic";
@@ -61,6 +61,8 @@ export default async function Home({
   await rememberLocale(user.id, locale);
   await withContentLocale(locale, async () => await ensureWorkspace(user.id));
   const { useTemplate, invite, join } = await searchParams;
+  // The page it shares, read before it is used up: the app opens there.
+  const invitePage = invite ? (await invitationPreview(invite))?.page?.id : undefined;
   // An invitation link: taken over by whoever opens it signed in, and the
   // app opens in that workspace.
   const invited = invite ? (await acceptInviteToken((await one<User>("SELECT * FROM users WHERE id=?", user.id))!, invite)) : null;
@@ -91,6 +93,7 @@ export default async function Home({
         // a bar in the page above the top bar (#683).
         maintenance={await maintenanceNotice()}
         initial={initial as never}
+        invitePage={invited ? invitePage : undefined}
         inviteResult={invite ? (invited ? "accepted" : "invalid") : undefined}
         joinResult={joined ? (joined.status === "refused" ? joined.reason : joined.status) : undefined}
         // The sidebar and "KI fragen" widths kept on this device, so the

@@ -279,6 +279,7 @@ export const WAY_SCENES: Scene[] = [
     await guest.waitForTimeout(4000);
     await ctx.shot("06-guest-arrived", "signed up: is the page there?", guest);
     const intro = dialog(guest, "Welcome to Flowplan");
+    // Not any more since the invitation leads straight to the page.
     if (await intro.isVisible()) {
       await button(intro, /Skip introduction/).click();
       await guest.waitForTimeout(1000);

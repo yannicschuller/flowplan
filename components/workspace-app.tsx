@@ -829,6 +829,7 @@ export default function WorkspaceApp({
   initial,
   useTemplate,
   inviteResult,
+  invitePage,
   joinResult,
   layout,
   maintenance = null,
@@ -844,6 +845,8 @@ export default function WorkspaceApp({
   useTemplate?: string;
   // Opened through an invitation link (?invite=…).
   inviteResult?: "accepted" | "invalid";
+  // The page the invitation shared.
+  invitePage?: string;
   // Opened through an invitation link for several people (?join=…, #320):
   // joined, a member already, or why the link did not open.
   joinResult?: string;
@@ -2066,6 +2069,13 @@ export default function WorkspaceApp({
     const url = new URL(location.href);
     url.searchParams.delete("invite");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (invitePage && !url.hash) location.hash = `page=${invitePage}`;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A guest who comes for a page sees that page first; the introduction
+  // waits for a visit that starts elsewhere.
+  useLayoutEffect(() => {
+    if (initial.onboarding && initial.workspace.guest && (invitePage || /^#page=/.test(location.hash))) setOnboarding(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
