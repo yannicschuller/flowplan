@@ -8512,6 +8512,25 @@ function DatabaseViewBody({
               )
                 return;
             }
+            // People or linked records as text (0.17.1): only their names stay.
+            if (
+              stored &&
+              draft.type === "text" &&
+              (stored.type === "person" || stored.type === "relation") &&
+              !(await confirmDanger(
+                stored.type === "person"
+                  ? t(
+                      `„${stored.name}“ in Text umwandeln? In den Einträgen stehen dann die Namen der Personen. Die Verknüpfung mit den Personen geht verloren.`,
+                      `Turn “${stored.name}” into text? The records then hold the people’s names. The link to the people is lost.`,
+                    )
+                  : t(
+                      `„${stored.name}“ in Text umwandeln? In den Einträgen stehen dann die Titel der verknüpften Einträge. Die Verknüpfung geht verloren.`,
+                      `Turn “${stored.name}” into text? The records then hold the titles of the linked records. The link is lost.`,
+                    ),
+                t("Umwandeln", "Convert"),
+              ))
+            )
+              return;
             setOptionConfirm(null);
             const next = fields.some((f) => f.id === fieldDraft.id)
               ? fields.map((f) => (f.id === fieldDraft.id ? draft : f))
@@ -8536,14 +8555,6 @@ function DatabaseViewBody({
               carry ? renames : undefined,
               takenOver ? { ticketTakeover: { fieldId: draft.id, ...(takeover.keepOld ? { copyName } : {}) } } : undefined,
             );
-            const numbers = (r as { ticketNumbers?: { taken: number } } | null)?.ticketNumbers;
-            if (numbers)
-              showToast({
-                text:
-                  numbers.taken === 1
-                    ? t("1 Nummer übernommen.", "1 number kept.")
-                    : t(`${numbers.taken.toLocaleString(LOCALE_TAG)} Nummern übernommen.`, `${numbers.taken.toLocaleString(LOCALE_TAG)} numbers kept.`),
-              });
             if (r) setNewField(false);
             else
               setFieldError(

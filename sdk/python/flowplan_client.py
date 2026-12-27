@@ -3192,10 +3192,11 @@ CommandDatabaseUpdate = TypedDict("CommandDatabaseUpdate", {
     "views": list[dict[str, Any]],
     "optionRenames": list[dict[str, Any]],
     "restoreValues": bool,
+    "undoTypes": str,  # Since 0.17.1 (undo): the `typeVersion` of your own call that changed a property's type. A property that gets its earlier type back gets its earlier values too, except where a value was changed since
     "ticketTakeover": dict[str, Any],  # #1087: the property's values become the records' ticket numbers – 17, 0042 or PRJ-17 (any prefix of letters and a dash; the number after it counts) up to 9999999. Empty or unreadable values and the second and later record of a repeated number (by their current number) get new numbers after the highest; new records continue after the highest number. References in text (PRJ-17) point at whichever record has the number now; links of Git commits already made stay with their records. The database before the change is kept as a version. Preview with `ticket.numbers`.
 }, total=False)
 
-# With `ticketTakeover`: `ticketNumbers` (`taken`, `invalid`, `duplicates`, `highest`) and `copyField`, the new property's ID
+# With `ticketTakeover`: `ticketNumbers` (`taken`, `invalid`, `duplicates`, `highest`) and `copyField`, the new property's ID. When a property with values changed its type: `typeVersion`, the version kept before (see `undoTypes`)
 CommandDatabaseUpdateResult = TypedDict("CommandDatabaseUpdateResult", {
 
 }, total=False)

@@ -418,12 +418,13 @@ export async function databaseVersionJson(pageId: string) {
     comments: await all("SELECT * FROM comments WHERE page_id=?", pageId),
     inlineThreads: await exportInlineComments(pageId),
     rowTemplates: (await all<{
+      id: string;
       name: string;
       cells: string;
       html: string;
       is_default: number;
     }>(
-      "SELECT name,cells,html,is_default FROM row_templates WHERE page_id=?",
+      "SELECT id,name,cells,html,is_default FROM row_templates WHERE page_id=?",
       pageId,
     )).map((t) => ({ ...t, cells: JSON.parse(t.cells) })),
     formConfig: JSON.parse(

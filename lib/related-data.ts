@@ -61,7 +61,7 @@ export async function relatedData(user: Identity, root: Page, options: { rootRow
 // Readable databases of the root's workspace by id: the page and its
 // visible properties (null: not readable – the view shows #ACCESS).
 type ReadableSchema = { page: Page; fields: Field[] } | null;
-function schemaReader(user: Identity, root: Page) {
+export function schemaReader(user: Identity, root: Page) {
   const schemas = new Map<string, ReadableSchema>();
   return async (pageId: string): Promise<ReadableSchema> => {
     if (!schemas.has(pageId)) {
