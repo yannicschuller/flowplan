@@ -31,6 +31,7 @@ import { useOpenMode } from "@/lib/page-mode-client";
 import { featureModules } from "@/lib/feature-modules-client";
 import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
 import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "./page-chrome";
+import { ReadOnlyNote } from "./read-only-note";
 import { COMPACT_HEADER_CLASS, compactHeaderOn } from "@/lib/compact-header";
 import { WhiteboardTitleCard } from "./whiteboard/title-card";
 import { boardFillsPage } from "@/lib/whiteboard-title-card";
@@ -522,6 +523,11 @@ export function SplitPane({
       aria-label={center ? undefined : t(`Geteilte Ansicht: ${page?.title || t("Seite", "Page")}`, `Split view: ${page?.title || t("Seite", "Page")}`)}
     >
       {tabBar}
+      {data && !["editor", "owner"].includes(data.role) && (
+        <div className="split-read-only">
+          <ReadOnlyNote />
+        </div>
+      )}
       <div className={center ? "center-pane-scroll" : "split-pane-scroll"} {...(center ? {} : { id: panelId, role: "tabpanel" })}>
         {loading && <SlowLoad key={pageId} onRetry={() => void reload().catch(() => {})} />}
         {/* The same layout and classes as the main frame's page (#652). */}

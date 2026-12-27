@@ -5774,7 +5774,8 @@ export default function Whiteboard({
           {layout.dock && (
             <div className="wb-actions-zoom">
               <span className={`wb-status${refusedSave ? " wb-status-failed" : ""}`} aria-live="polite">
-                {statusLabel(status)}
+                {/* Nothing to save for whoever may only look ("Nur lesen" in the top bar). */}
+                {editable && statusLabel(status)}
               </span>
               {zoomButtons}
             </div>
@@ -5957,7 +5958,7 @@ export default function Whiteboard({
           <span className="wb-sep" />
           {actionsToggle}
           <span className={`wb-status${refusedSave ? " wb-status-failed" : ""}`} aria-live="polite">
-            {statusLabel(status)}
+            {editable && statusLabel(status)}
           </span>
         </div>
       )}

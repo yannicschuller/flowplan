@@ -2049,6 +2049,23 @@ a.icon-button {
 .save-status > span {
   justify-content: flex-end;
 }
+.read-only-note {
+  flex-shrink: 0;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+/* The second frame has no top bar of its own. */
+.split-read-only {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  padding: var(--space-1) var(--space-2) 0;
+}
 .save-status-alert {
   color: var(--warn);
   font-weight: 600;
@@ -9707,7 +9724,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   .with-comments .page-content {
     padding: 30px 25px;
   }
-  .save-status {
+  .save-status:not(.save-status-alert) {
     display: none;
   }
   .utility-content {
@@ -40012,6 +40029,9 @@ tr:hover .row-open-mark,
   .mobile-tab-new {
     justify-content: center;
     color: var(--text);
+  }
+  .mobile-tab-new[aria-disabled="true"] {
+    opacity: var(--disabled-opacity);
   }
   .mobile-tab:active .mobile-tab-new-icon,
   .mobile-tab:active > svg,

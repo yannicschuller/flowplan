@@ -17,6 +17,8 @@ Seiten erben die Rechte ihres Bereichs und ihrer übergeordneten Seiten; der Rei
 | **Ansehen** | Lesen und kommentieren |
 | **Bearbeiten** | Inhalte, Einträge und Ansichten ändern |
 
+{since=0.17.1} Darfst du eine Seite nur ansehen, steht oben rechts **Nur lesen** – auf Dokumenten, Datenbanken, Dashboards, Whiteboards und allen anderen Seiten.
+
 Private Bereiche und Seiten sind nur für Freigegebene sichtbar. Gäste sehen ausschließlich, was ihnen ausdrücklich freigegeben wurde (siehe [Arbeitsbereiche, Mitglieder und Rechte](/workspaces-and-permissions)).
 
 ### Eine Seite mit einer Person teilen

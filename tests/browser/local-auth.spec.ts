@@ -184,7 +184,7 @@ test("an invitation link creates the account while sign-ups are closed", async (
   }
 });
 
-test("an invitation to one page: who shares it, and after signing up straight to it", async ({ browser, page }) => {
+test("an invitation to one page: who shares it, and after signing up straight to it", async ({ browser, page }, info) => {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
@@ -212,6 +212,12 @@ test("an invitation to one page: who shares it, and after signing up straight to
     await expect(guest).toHaveURL(new RegExp(`#page=${id}`), { timeout: 30_000 });
     await expect(guest.locator(".breadcrumb")).toContainText(title, { timeout: 30_000 });
     await expect(guest.getByRole("dialog", { name: /Willkommen/ })).toHaveCount(0);
+    await expect(guest.locator(".read-only-note").first()).toHaveText("Nur lesen");
+    // The phone's grey "+" says why it is grey.
+    if (info.project.name === "mobile") {
+      await guest.locator(".mobile-tab-new").click({ force: true });
+      await expect(guest.locator(".toast")).toContainText("keine Seiten erstellen");
+    }
   } finally {
     await context.close();
   }

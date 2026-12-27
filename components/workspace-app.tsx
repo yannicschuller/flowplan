@@ -30,6 +30,7 @@ import { copyOrShow } from "./copy-refused";
 import { OfflineStatus } from "./offline-status";
 import { UnsentNote } from "./unsent-note";
 import { useUnsentSync } from "./unsent-sync";
+import { ReadOnlyNote } from "./read-only-note";
 import { SaveStatusBadge, useSaveStatusStore } from "./save-status-badge";
 import { BrandMark } from "./brand-mark";
 import { BrandLogo, useBrand } from "./brand-logo";
@@ -497,6 +498,7 @@ import { OtherDeviceCall } from "./calls/other-device-call";
 import { isUndoSink } from "@/lib/system-undo";
 // The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
 // its own: loaded only when a theme other than Flowplan's is active.
+const FeatureOff = dynamic(() => import("./feature-off"), { ssr: false });
 const VocabularyHost = dynamic(() => import("./vocabulary-host").then((m) => m.VocabularyHost), { ssr: false });
 const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
 // Shown while the parts load, in the shape of the part (#1354): the
@@ -4063,6 +4065,8 @@ export default function WorkspaceApp({
     [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, chatPages],
   );
   // Scheduled meetings (#953): on for the workspace (opt-in), full members only.
+  // Who sees the screen of a switched-off block (components/feature-off.tsx).
+  const featureOffFor = { guest: !!boot.workspace.guest, owner: boot.workspace.role === "owner", admin: !!boot.user.isAdmin };
   const meetingsShown = featureShown("scheduling") && !boot.workspace.guest;
   const meetingCtx = useMemo(
     () => ({
@@ -8276,7 +8280,8 @@ export default function WorkspaceApp({
                   report – changes on their way, an error – not while all is
                   saved (nor while a page that just opened checks in). Offline
                   the icon before it is the one indicator (#332). */}
-              <SaveStatusBadge store={saveStatus} online={online} />
+              {/* Whoever may only read has nothing to save: that, in its place. */}
+              {["editor", "owner"].includes(data.role) ? <SaveStatusBadge store={saveStatus} online={online} /> : <ReadOnlyNote />}
               {/* The theme's quiet top bar (docs/specs/themes.md): when the page last changed. */}
               {quietTopbar && !recordFull && <TopbarEdited updatedAt={data.page.updated_at} />}
               <PresenceAvatars users={data.present.filter((u) => u.id !== boot.user.id).slice(0, 3)} />
@@ -9647,7 +9652,7 @@ export default function WorkspaceApp({
             />
           )}
           {screen === "meetings" && !meetingsShown && !meetingId && (
-            <div className="loading-content">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
+            <FeatureOff module="scheduling" {...featureOffFor} />
           )}
           {screen === "office" && officeFile && (
             <OfficeScreen key={officeFile} fileId={officeFile} me={{ id: boot.user.id, name: boot.user.name }} dark={dark} onTitle={officeTitle} />
@@ -9664,14 +9669,10 @@ export default function WorkspaceApp({
                 }}
               />
             ) : (
-              <div className="loading-content">
-                {boot.workspace.guest
-                  ? t("„Alle Kalender“ gibt es nur für Mitglieder. Kalender auf Seiten, die mit dir geteilt sind, öffnest du dort.", "“All calendars” is for members only. Calendars on pages shared with you open there.")
-                  : t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}
-              </div>
+              <FeatureOff module="calendar" {...featureOffFor} />
             ))}
           {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
-            <div className="loading-content">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>
+            <FeatureOff module="chat" {...featureOffFor} />
           )}
           {screen === "inbox" && (
             <div className="utility-content inbox-screen">

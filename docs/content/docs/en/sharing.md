@@ -17,6 +17,8 @@ Pages inherit the permissions of their space and parent pages; below the list, t
 | **View** | Read and comment |
 | **Edit** | Change content, records and views |
 
+{since=0.17.1} If you may only view a page, **Read only** is shown at the top right – on documents, databases, dashboards, whiteboards and every other page.
+
 Private spaces and pages are only visible to the people they are shared with. Guests only see what has been explicitly shared with them (see [Workspaces, members and permissions](/workspaces-and-permissions)).
 
 ### Share a page with a person

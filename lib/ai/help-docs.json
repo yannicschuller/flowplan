@@ -15352,7 +15352,7 @@
     "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
     "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
-    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
+    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. {since=0.17.1} Eine Seite, eine Ansicht oder ein Eintrag, die nicht in der Kopie liegen, zeigen „Offline, auf diesem Gerät nicht gespeichert.“ und laden von selbst, sobald du wieder verbunden bist.",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
     "– Neue Seiten kommen dazu, geänderte Seiten, Einträge und Dokumente werden neu geladen.",
@@ -15382,7 +15382,7 @@
     "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
     "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
-    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
+    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. {since=0.17.1} Eine Seite, eine Ansicht oder ein Eintrag, die nicht in der Kopie liegen, zeigen „Offline, auf diesem Gerät nicht gespeichert.“ und laden von selbst, sobald du wieder verbunden bist.",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
     "– Neue Seiten kommen dazu, geänderte Seiten, Einträge und Dokumente werden neu geladen.",
@@ -15412,7 +15412,7 @@
     "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
     "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
-    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
+    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. {since=0.17.1} Eine Seite, eine Ansicht oder ein Eintrag, die nicht in der Kopie liegen, zeigen „Offline, auf diesem Gerät nicht gespeichert.“ und laden von selbst, sobald du wieder verbunden bist.",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
     "– Neue Seiten kommen dazu, geänderte Seiten, Einträge und Dokumente werden neu geladen.",
@@ -18662,7 +18662,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Teilen oben rechts auf jeder Seite (auf dem Telefon oben im Menü ⋯) öffnet Seite teilen. Eine Zeile oben fasst zusammen, wie die Seite gerade geteilt ist – Bereich, Personen, Links und ob sie veröffentlicht ist. Darunter regeln drei Reiter je eine Sache: Personen (wer im Arbeitsbereich zugreifen darf), Links (benannte Links für Außenstehende; nur für alle, die mehr als lesen dürfen) und Web (die Veröffentlichung). Längere Erklärungen stehen hinter dem kleinen (i). Unten kopiert Link zur Seite kopieren die Adresse der Seite für alle mit Zugriff, Fertig schließt den Dialog.",
+    "Teilen oben rechts auf jeder Seite (auf dem Telefon oben im Menü ⋯) öffnet Seite teilen. Eine Zeile oben fasst zusammen, wie die Seite gerade geteilt ist – Bereich, Personen, Links und ob sie veröffentlicht ist. Darunter regeln drei Reiter je eine Sache: Personen (wer im Arbeitsbereich zugreifen darf), Links (benannte Links für Außenstehende; nur für alle, die mehr als lesen dürfen) und Web (die Veröffentlichung). Längere Erklärungen stehen hinter dem kleinen (i). Unten kopiert Interner Link (nur Mitglieder) die Adresse der Seite für alle, die sie schon öffnen dürfen, Fertig schließt den Dialog.",
     "Eine Seite für alle mit dem Link öffentlich machen: Im Web veröffentlichen."
    ]
   },
@@ -18676,6 +18676,7 @@
     "Rolle Darf",
     "Ansehen Lesen und kommentieren",
     "Bearbeiten Inhalte, Einträge und Ansichten ändern",
+    "{since=0.17.1} Darfst du eine Seite nur ansehen, steht oben rechts Nur lesen – auf Dokumenten, Datenbanken, Dashboards, Whiteboards und allen anderen Seiten.",
     "Private Bereiche und Seiten sind nur für Freigegebene sichtbar. Gäste sehen ausschließlich, was ihnen ausdrücklich freigegeben wurde (siehe Arbeitsbereiche, Mitglieder und Rechte)."
    ]
   },
@@ -18687,7 +18688,7 @@
    "paragraphs": [
     "Eine Seite oder Datenbank lässt sich mit einer Person teilen, die nicht im Arbeitsbereich ist – ohne sie in den ganzen Arbeitsbereich aufzunehmen. Teilen → Personen: E-Mail-Adresse eingeben (Mitglieder werden vorgeschlagen), Ansehen oder Bearbeiten wählen, Hinzufügen.",
     "– Die Person hat schon ein Konto auf dieser Instanz (mit bestätigter Adresse): Sie hat sofort Zugriff auf die Seite samt Unterseiten und bekommt eine Benachrichtigung im Posteingang („… hat „Seite“ mit dir geteilt“) und – wenn die Instanz E-Mails verschickt – sofort eine E-Mail mit Link zur Seite. Unter Einstellungen → Benachrichtigungen → Mit dir geteilte Seiten lässt sich die E-Mail abschalten. Ist sie noch nicht im Arbeitsbereich, kommt sie als Gast dazu und sieht nur, was mit ihr geteilt ist.",
-    "– Noch kein Konto: Sie bekommt eine Einladung per E-Mail (wenn eingerichtet) und steht als „Eingeladen“ in der Liste. Legt sie mit dieser Adresse ein Konto an, ist die Seite sofort da. Das gilt auch für ein Konto, dessen Adresse noch nicht bestätigt ist – dann öffnet erst der Einladungslink (Einstellungen → Mitglieder → Ausstehende Einladungen → Link kopieren) die Seite. Verschickt die Instanz keine E-Mails, kopieren Eigentümer des Arbeitsbereichs neben der Adresse mit Einladungslink kopieren den Link. Gib ihn nur dieser Person. {since=0.17.0}",
+    "– Noch kein Konto: Sie bekommt eine Einladung per E-Mail (wenn eingerichtet) und steht als „Eingeladen“ in der Liste. Legt sie mit dieser Adresse ein Konto an, ist die Seite sofort da. {since=0.17.1} Der Einladungslink nennt dich und die Seite, bietet zuerst Konto erstellen an und öffnet danach gleich die Seite. Das gilt auch für ein Konto, dessen Adresse noch nicht bestätigt ist – dann öffnet erst der Einladungslink (Einstellungen → Mitglieder → Ausstehende Einladungen → Link kopieren) die Seite. Verschickt die Instanz keine E-Mails, kopieren Eigentümer des Arbeitsbereichs neben der Adresse mit Einladungslink kopieren den Link. Gib ihn nur dieser Person. {since=0.17.0}",
     "– Gäste sehen die Liste der Personen mit Zugriff nicht; E-Mail-Adressen sehen nur, wer teilen darf. Pro Person gehen höchstens einige Dutzend Einladungen pro Stunde hinaus und an jede Adresse wenige E-Mails.",
     "– In der Liste lassen sich Rollen ändern und Personen wieder Entfernen. Hat ein Gast danach keine geteilte Seite mehr, ist er auch nicht mehr im Arbeitsbereich.",
     "– Teilen dürfen Eigentümer des Arbeitsbereichs und Eigentümer des Bereichs, in dem die Seite liegt. Alle anderen sehen die Liste nur.",
@@ -18729,7 +18730,7 @@
    "heading": "Links mit eigenen Berechtigungen",
    "anchor": "links-mit-eigenen-berechtigungen",
    "paragraphs": [
-    "Im Reiter Links entstehen mit + Neuer Link beliebig viele benannte Links, z. B. „Feedback vom Kunden“: Name und Berechtigung wählen, auf Wunsch Unterseiten, Passwort und Ablaufdatum, dann Link erstellen. Jeder Link in der Liste hat einen Knopf zum Kopieren und ein Menü ⋯.",
+    "Im Reiter Links entstehen mit + Neuer Link beliebig viele benannte Links, z. B. „Feedback vom Kunden“: Name und Berechtigung wählen, auf Wunsch Unterseiten, Passwort und Ablaufdatum, dann Link erstellen. {since=0.17.1} Danach steht beim neuen Link gleich Link kopieren. Jeder Link in der Liste hat einen Knopf zum Kopieren und ein Menü ⋯.",
     "Linkberechtigung Besucher dürfen",
     "Lesen die Seite ansehen",
     "Lesen und kommentieren zusätzlich kommentieren; Kommentare tragen einen Gastvermerk und erscheinen nur auf diesem Link und bei Mitgliedern {since=0.16.0}",
@@ -19892,7 +19893,7 @@
     "Titel bearbeiten: {since=0.14.0} Ein Doppelklick auf einen Titel macht ihn bearbeitbar – Enter speichert, Esc bricht ab. Auf dem Handy: Titel bearbeiten im Menü der Aufgabe. Aufgaben ändern ihre Zeile im Dokument, Einträge ihren Titel – nur wo du bearbeiten darfst.",
     "In eine andere Seite verschieben: {since=0.14.0} Ein Klick oder Rechtsklick auf die Seite einer Aufgabe – oder In Seite verschieben … im Menü – verschiebt sie mit Status, Datum, Person und Unteraufgaben in ein anderes Dokument oder wird zum Eintrag einer Aufgaben-Datenbank; Einträge werden zur Aufgabe in einem Dokument. Rückgängig holt sie zurück.",
     "Mehrere auf einmal: {since=0.14.0} Strg/⌘-Klick wählt Aufgaben aus, Umschalt-Klick einen Bereich; auf dem Handy Auswählen im Menü einer Aufgabe. Die Leiste darunter setzt die Fälligkeit, hakt ab, weist zu, verschiebt oder löscht alle; ziehst du eine, wandern alle mit. Gesperrtes wird übersprungen; Rückgängig nimmt alles zurück.",
-    "Zuweisen: {since=0.14.3} Zuweisen … im Menü gibt eine Aufgabe anderen; zur Wahl stehen nur, die sie sehen dürfen. Die Gewählten ersetzen die bisherigen und werden wie im Editor benachrichtigt. Einträge setzen ihre erste Personen-Eigenschaft, mehrere nur mit Mehrere Personen. Gibst du eine Aufgabe ab, verschwindet sie aus der Liste; Rückgängig holt sie zurück. Bei Einträgen öffnet auch ein Klick auf die Personen in der Zeile Zuweisen …, wenn du sie ändern darfst. {since=0.15.0}",
+    "Zuweisen: {since=0.14.3} Zuweisen … im Menü gibt eine Aufgabe anderen; zur Wahl stehen nur, die sie sehen dürfen. {since=0.17.1} Die anderen stehen mit „sieht diese Seite nicht“ darunter: Teile zuerst die Seite. Die Gewählten ersetzen die bisherigen und werden wie im Editor benachrichtigt. Einträge setzen ihre erste Personen-Eigenschaft, mehrere nur mit Mehrere Personen. Gibst du eine Aufgabe ab, verschwindet sie aus der Liste; Rückgängig holt sie zurück. Bei Einträgen öffnet auch ein Klick auf die Personen in der Zeile Zuweisen …, wenn du sie ändern darfst. {since=0.15.0}",
     "Zu früh abgehakt? {since=0.14.1} Rückgängig oder ⌘ Z (Strg Z) holt die zuletzt abgehakte Aufgabe zurück, nochmal die davor – Einträge mit ihrem alten Status. Nicht beim Tippen."
    ]
   },
@@ -21155,7 +21156,8 @@
    "anchor": "nicht-gesendete-aenderungen",
    "paragraphs": [
     "Was du ohne Verbindung in Dokumente, Einträge, Whiteboards, Workflows, Notizbücher und Zeichenblöcke schreibst, bleibt auf dem Gerät und wird gesendet, sobald die Instanz wieder antwortet – auch wenn die Seite geschlossen ist und auch nach dem Neuladen oder einem Neustart der App. Flowplan muss dafür nur geöffnet sein.",
-    "Bis dahin steht oben die Wolke Nicht gesendet mit der Zahl der Seiten. Ein Klick zeigt, welche es sind und worauf sie warten; Jetzt senden versucht es sofort.",
+    "Bis dahin steht oben die Wolke Nicht gesendet mit der Zahl der Seiten. Ein Klick zeigt, welche es sind und worauf sie warten; Jetzt senden versucht es sofort. {since=0.17.1} Ist nach einer Unterbrechung alles auf dem Server, sagt Flowplan kurz „Wieder online, alles übertragen.“",
+    "{since=0.17.1} Lehnt der Server das Speichern ab, obwohl du verbunden bist, steht dort „Nicht gespeichert. Dein Text steht noch hier.“ mit Erneut speichern, und oben auf der Seite Nicht gespeichert, bis es geklappt hat. Flowplan versucht es auch von selbst weiter.",
     "– Gesperrte Seite: Die Änderungen warten, bis du die Seite entsperrst.",
     "– Seite gelöscht, nur noch lesbar oder durch eine andere Version ersetzt (Whiteboard, Workflow): Die Änderungen bleiben mit dem Grund in der Liste. Text kopieren rettet den Text eines Dokuments, Verwerfen löscht die Änderungen vom Gerät. Kommt die Seite aus dem Papierkorb zurück, werden sie doch noch gesendet.",
     "– Abgemeldet oder mit einem anderen Konto angemeldet: Die Änderungen warten auf dem Gerät, bis du dich dort wieder mit deinem Konto anmeldest."
@@ -22300,6 +22302,7 @@
     "– Für alle Mitglieder ausgeblendet: Die Einstiege fehlen in Neue Seite, im „/“-Menü, bei Ansicht hinzufügen und an den übrigen Stellen. In den eigenen Einstellungen ist die Karte ausgegraut und gesperrt, mit In diesem Arbeitsbereich ausgeschaltet.",
     "– Der Server lehnt es ab: Neue Seiten, Ansichten, Eigenschaften, Kommentare, öffentliche Links und anderes Neue antworten mit 403 und „… in diesem Arbeitsbereich ausgeschaltet“ – auch über die API und MCP. Bei KI ist die KI in diesem Arbeitsbereich aus.",
     "– Vorhandenes bleibt lesbar und bearbeitbar: Ein Whiteboard von vorher öffnet sich wie immer, mit dem Hinweis „Whiteboards“ ist in diesem Arbeitsbereich ausgeschaltet.",
+    "– {since=0.17.1} Links zu Chat, Meetings und Kalender: Wer einen öffnet, liest, dass der Baustein aus ist; Eigentümer kommen mit In den Einstellungen einschalten direkt zum Schalter.",
     "Braucht ein Baustein einen anderen, geht er mit aus (Weitere Ansichten nimmt Kalender-Abgleich mit). Gibt es im Arbeitsbereich schon etwas davon, fragt Flowplan vorher nach, etwa „Dieser Arbeitsbereich hat 2 Whiteboards – „Whiteboards“ trotzdem ausschalten?“. Mitglieder sehen die Karten nur zum Lesen und darunter, wer sie zuletzt geändert hat; jede Person kann darüber hinaus für sich selbst ausblenden. Was die Administration für die ganze Instanz ausgeschaltet hat (Funktionen dieser Instanz), ist auch hier ausgegraut. Wie die drei Ebenen – Instanz, Arbeitsbereich und du – zusammenspielen, steht in Funktionen auswählen.",
     "Chat, Anrufe, Meetings planen und Gastlinks sind in jedem Arbeitsbereich aus, bis die Eigentümer sie hier einschalten (Chat, Anrufe, Meetings planen), ebenso die Terminbuchung {since=0.17.0}. Den Chat kann die Administration für neue Arbeitsbereiche gleich einschalten (Funktionen dieser Instanz). {since=0.14.0}"
    ]
@@ -37850,7 +37853,7 @@
     "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
     "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
-    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
+    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. {since=0.17.1} A page, a view or a record that is not in the copy shows “Offline, not saved on this device.” and loads by itself as soon as you are connected again.",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
     "– New pages are added; changed pages, records and documents are loaded again.",
@@ -37880,7 +37883,7 @@
     "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
     "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
-    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
+    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. {since=0.17.1} A page, a view or a record that is not in the copy shows “Offline, not saved on this device.” and loads by itself as soon as you are connected again.",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
     "– New pages are added; changed pages, records and documents are loaded again.",
@@ -37910,7 +37913,7 @@
     "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
     "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
-    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
+    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. {since=0.17.1} A page, a view or a record that is not in the copy shows “Offline, not saved on this device.” and loads by itself as soon as you are connected again.",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
     "– New pages are added; changed pages, records and documents are loaded again.",
@@ -41159,7 +41162,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Share at the top right of every page (on a phone at the top of the ⋯ menu) opens Share page. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: People (who in the workspace may access it), Links (named links for outsiders; only for those who may do more than read) and Web (publishing). Longer explanations sit behind the small (i). At the bottom, Copy link to page copies the page's address for everyone with access, and Done closes the dialog.",
+    "Share at the top right of every page (on a phone at the top of the ⋯ menu) opens Share page. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: People (who in the workspace may access it), Links (named links for outsiders; only for those who may do more than read) and Web (publishing). Longer explanations sit behind the small (i). At the bottom, Internal link (members only) copies the page's address for everyone who may already open it, and Done closes the dialog.",
     "To make a page public for everyone with the link, see Publish on the web."
    ]
   },
@@ -41173,6 +41176,7 @@
     "Role May",
     "View Read and comment",
     "Edit Change content, records and views",
+    "{since=0.17.1} If you may only view a page, Read only is shown at the top right – on documents, databases, dashboards, whiteboards and every other page.",
     "Private spaces and pages are only visible to the people they are shared with. Guests only see what has been explicitly shared with them (see Workspaces, members and permissions)."
    ]
   },
@@ -41184,7 +41188,7 @@
    "paragraphs": [
     "A page or database can be shared with someone who is not in the workspace – without taking them into the whole workspace. Share → People: enter an e-mail address (members are suggested), choose View or Edit, Add.",
     "– The person already has an account on this instance (with a confirmed address): they have access to the page and its sub-pages right away and get a notification in the inbox (\"… shared “Page” with you\") and – when the instance sends e-mail – right away an e-mail with a link to the page. Settings → Notifications → Pages shared with you turns the e-mail off. If they are not in the workspace yet, they join as a guest and see only what is shared with them.",
-    "– No account yet: they get an invitation by e-mail (when set up) and are listed as \"Invited\". Once they create an account with this address, the page is there. The same goes for an account whose address is not confirmed yet – then only the invitation link (Settings → Members → Pending invitations → Copy link) opens the page. Without e-mail on the instance, workspace owners share the page's invitation with Copy invitation link beside the address. Give the link only to that person. {since=0.17.0}",
+    "– No account yet: they get an invitation by e-mail (when set up) and are listed as \"Invited\". Once they create an account with this address, the page is there. {since=0.17.1} The invitation link names you and the page, offers Create account first and then opens the page right away. The same goes for an account whose address is not confirmed yet – then only the invitation link (Settings → Members → Pending invitations → Copy link) opens the page. Without e-mail on the instance, workspace owners share the page's invitation with Copy invitation link beside the address. Give the link only to that person. {since=0.17.0}",
     "– Guests do not see the list of people with access; only those who may share see e-mail addresses. Each person sends at most a few dozen invitations an hour, and each address gets only a few e-mails.",
     "– In the list, roles can be changed and people removed. A guest without any shared page left is no longer in the workspace either.",
     "– Owners of the workspace and owners of the page's space may share. Everyone else only sees the list.",
@@ -41226,7 +41230,7 @@
    "heading": "Links with their own permissions",
    "anchor": "links-with-their-own-permissions",
    "paragraphs": [
-    "In the Links tab, + New link creates as many named links as you like, e.g. \"Feedback from the customer\": choose a name and permission, optionally sub-pages, a password and an expiry date, then Create link. Each link in the list has a copy button and a ⋯ menu.",
+    "In the Links tab, + New link creates as many named links as you like, e.g. \"Feedback from the customer\": choose a name and permission, optionally sub-pages, a password and an expiry date, then Create link. {since=0.17.1} The new link then offers Copy link right away. Each link in the list has a copy button and a ⋯ menu.",
     "Link permission Visitors may",
     "Read look at the page",
     "Read and comment also comment; comments carry a guest note and show only on this link and to members {since=0.16.0}",
@@ -42389,7 +42393,7 @@
     "Edit titles: {since=0.14.0} Double-click a title to edit it: Enter saves, Esc cancels; on phones, Edit title in the task's menu. A task changes its line in the document, a record its title, only where you may edit.",
     "Move to another page: {since=0.14.0} A click or right click on a task's page – or Move to page … in its menu – moves it with status, date, person and subtasks to another document or task database; records become a task in a document. Undo brings it back.",
     "Several at once: {since=0.14.0} Ctrl/⌘-click selects tasks, Shift-click a range; on phones, Select in a task's menu. The bar below sets the due date, ticks off, assigns, moves or deletes them all; dragging one moves all. Locked ones are skipped; Undo reverts all.",
-    "Assign: {since=0.14.3} Assign … in the menu gives a task to people who may see it, replacing the previous ones; they are notified as in the editor. Records set their first person property, several only with Several people. A task you give away leaves your list; Undo brings it back. For records, clicking the people in the row opens Assign … too, if you may change them. {since=0.15.0}",
+    "Assign: {since=0.14.3} Assign … in the menu gives a task to people who may see it, replacing the previous ones; they are notified as in the editor. {since=0.17.1} The others are listed below with “can't see this page”: share the page first. Records set their first person property, several only with Several people. A task you give away leaves your list; Undo brings it back. For records, clicking the people in the row opens Assign … too, if you may change them. {since=0.15.0}",
     "Ticked off too soon? {since=0.14.1} Undo or ⌘ Z (Ctrl Z) brings back the last one ticked off, again the one before – records with their previous status. Not while typing."
    ]
   },
@@ -43652,7 +43656,8 @@
    "anchor": "unsent-changes",
    "paragraphs": [
     "What you write without a connection in documents, records, whiteboards, workflows, notebooks and drawing blocks stays on the device and is sent as soon as the instance answers again – also while the page is closed, and after a reload or a restart of the app. Flowplan only has to be open.",
-    "Until then the cloud Not sent at the top shows the number of pages. A click shows which ones they are and what they wait for; Send now tries at once.",
+    "Until then the cloud Not sent at the top shows the number of pages. A click shows which ones they are and what they wait for; Send now tries at once. {since=0.17.1} Once everything is on the server after an interruption, Flowplan briefly says “Back online, everything sent.”",
+    "{since=0.17.1} When the server refuses to save although you are connected, it says “Not saved. Your text is still here.” with Save again, and Not saved at the top of the page until it worked. Flowplan also keeps trying by itself.",
     "– Locked page: The changes wait until you unlock the page.",
     "– Page deleted, read-only by now, or replaced by another version (whiteboard, workflow): The changes stay in the list with the reason. Copy text saves the text of a document, Discard deletes the changes from the device. If the page comes back from the trash, they are sent after all.",
     "– Signed out, or signed in with another account: The changes wait on the device until you sign in there with your account again."
@@ -44788,6 +44793,7 @@
     "– Hidden for every member: the ways in are gone from New page, the \"/\" menu, Add view and everywhere else. In their own settings the card is greyed and locked with Switched off in this workspace.",
     "– The server refuses it: new pages, views, properties, comments, public links and the like answer 403 with \"… switched off in this workspace\" – also through the API and MCP. With AI, the AI is off in this workspace.",
     "– What exists stays readable and editable: a whiteboard from before opens as always, with the notice “Whiteboards” is switched off in this workspace.",
+    "– {since=0.17.1} Links to chat, meetings and calendar: whoever opens one reads that the block is off; owners get to the switch with Switch on in the settings.",
     "A block another one needs takes it along (More views takes Calendar sync). If the workspace already has something of it, Flowplan asks first, such as \"This workspace has 2 whiteboards – switch “Whiteboards” off anyway?\". Members see the cards read-only with who changed them last; everyone can also hide more for themselves. What the administration switched off for the whole instance (Features of this instance) is greyed here as well. How the three levels – instance, workspace and you – work together is in Choosing features.",
     "Chat, Calls, Scheduled meetings and Guest links are off in every workspace until the owners switch them on here (Chat, Calls, Scheduled meetings), and so are Appointments {since=0.17.0}. The administration can switch chat on for new workspaces from the start (Features of this instance). {since=0.14.0}"
    ]
