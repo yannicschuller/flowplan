@@ -336,6 +336,7 @@ import {
   validateImportedCells,
   addImportedOptions,
   importNewFields,
+  assertDates,
   assertNoNewTimes,
   assertEditableTitle,
 } from "./database-operations";
@@ -3980,6 +3981,10 @@ async function runCommand(
         await assertFieldsWritable(user, await write(), (await database(pid())).fields, Object.keys(given));
         // A date property without time takes no time (#327).
         assertNoNewTimes((await database(pid())).fields, given);
+        // Anything else that is no date is refused as in row.update – not in
+        // a record made offline (its `createdAt` is a number), which would
+        // hold up the device's queue, and not from the server's own steps.
+        if (!withinTransaction && typeof b.createdAt !== "number") assertDates((await database(pid())).fields, given);
         // Tag-backed properties: tag names, new ones only where allowed (#79).
         Object.assign(given, await tagCells(user, await write(), (await database(pid())).fields, given, true));
         // The record's notes (#1285, lib/record-import.ts): its comment

@@ -198,6 +198,12 @@ export function assertNoNewTimes(fields: Field[], cells: Record<string, unknown>
     if (f.id in cells && newTimeRefused(f, cells[f.id], before[f.id]))
       throw new HttpError(400, `${f.name}: ${NO_TIME_MESSAGE}`);
 }
+// The dates of a new record: a text such as "2026-12-27", empty or none.
+export function assertDates(fields: Field[], cells: Record<string, unknown>) {
+  for (const f of fields)
+    if (f.type === "date" && cells[f.id] !== undefined && cells[f.id] !== null && cells[f.id] !== "" && !validDateValue(cells[f.id]))
+      throw new HttpError(400, `${f.name}: Ungültiges Datum.`);
+}
 // `before`: the record's cells as stored, when it exists – links to
 // records hidden from this person that it already has may stay.
 export async function validateCellPatch(
