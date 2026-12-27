@@ -17,6 +17,7 @@ const { bootstrap, command, rows, database } = await import("../lib/api");
 const { importZip } = await import("../lib/zip-import");
 const { exportMarkdown } = await import("../lib/markdown-export");
 const { htmlState } = await import("../lib/document-server");
+const { yesNoWord } = await import("../lib/checkbox-words");
 const { withContentLocale } = await import("../lib/content-locale");
 const { ensureCatalog } = await import("../lib/i18n-catalogs-server");
 const { readZip, writeZip } = await import("../lib/archive");
@@ -106,10 +107,29 @@ test("a record file without its record stays a page and is reported", async () =
   assert.deepEqual(sorted(kept), sorted(expected.filter(([title]) => title !== "=1+1")));
 });
 
+test("a checkbox stays a checkbox in every language", async () => {
+  const space = await newSpace("Checkboxes");
+  const done = (await act({ action: "page.create", spaceId: space, title: "Done", kind: "database" })).id;
+  const { version, views } = await database(done);
+  await act({ action: "database.update", pageId: done, version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "done", name: "Done", type: "checkbox" }], views });
+  const values = [true, false, true, false, true];
+  for (const [i, value] of values.entries()) await act({ action: "row.create", pageId: done, cells: { title: `R${i}`, done: value } });
+  for (const locale of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const) {
+    const target = await newSpace(`Checkboxes ${locale}`);
+    await importZip(owner, wid, target, await zipIn(locale, { pageId: done }));
+    const copy = (await tree(target)).list.find((p) => p.kind === "database")!.id;
+    const field = (await database(copy)).fields.find((f: { name: string }) => f.name === "Done")!;
+    assert.equal(field.type, "checkbox", locale);
+    assert.deepEqual(Object.fromEntries((await rows(copy)).map((r) => [r.cells.title, !!r.cells[field.id]])), Object.fromEntries(values.map((v, i) => [`R${i}`, v])), locale);
+  }
+  for (const word of ["x", "maybe", "1", ""]) assert.equal(yesNoWord(word), null);
+});
+
 test("the words of the export are known in every language", () => {
   for (const file of readdirSync("locales").filter((f) => f.endsWith(".json"))) {
     const catalog = JSON.parse(readFileSync(join("locales", file), "utf8")) as Record<string, string>;
     assert.ok(SUBPAGE_WORDS.includes(catalog["Sub-pages"]), `${file}: ${catalog["Sub-pages"]}`);
+    assert.deepEqual([yesNoWord(catalog.Yes), yesNoWord(catalog.No)], [true, false], file);
     assert.ok(RECORD_WORDS.includes(catalog.Record), `${file}: ${catalog.Record}`);
     const heading = catalog["Flowplan Markdown export\n\n"];
     assert.ok(/Flowplan/.test(heading) && /Markdown/.test(heading), `${file}: ${heading}`);

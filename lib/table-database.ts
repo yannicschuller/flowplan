@@ -10,6 +10,7 @@
 //   values (empty cells do not count): number, date, checkbox, URL, else text.
 import type { Field, FieldType } from "./types";
 import { escapeInline } from "./inline-markdown";
+import { yesNoWord } from "./checkbox-words";
 
 // The limits of a document's table that becomes a database (written in one
 // transaction): 5,000 rows – a CSV goes in batches and may have more
@@ -67,11 +68,11 @@ export function parseDate(raw: string): string | null {
   return null;
 }
 
-const CHECKED = new Set(["✓", "✔", "☑", "✅", "x", "yes", "ja", "true", "wahr"]);
-const UNCHECKED = new Set(["✗", "✘", "☐", "❌", "no", "nein", "false", "falsch"]);
+const CHECKED = new Set(["✓", "✔", "☑", "✅", "x"]);
+const UNCHECKED = new Set(["✗", "✘", "☐", "❌"]);
 export function parseCheckbox(raw: string): boolean | null {
   const value = raw.trim().toLowerCase();
-  return CHECKED.has(value) ? true : UNCHECKED.has(value) ? false : null;
+  return CHECKED.has(value) ? true : UNCHECKED.has(value) ? false : yesNoWord(value);
 }
 
 const URL_PATTERN = /^(?:https?:\/\/|www\.)[^\s<>"]+\.[^\s<>"]+$|^https?:\/\/[^\s<>"]+$/i;
