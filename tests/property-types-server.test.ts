@@ -86,6 +86,25 @@ test("a notice names values, never ids, JSON or marks", async () => {
   assert.deepEqual([values.note, values.checklist, values.sprint, values.person, values.relation], ["Fett", "1/2", "Sprint 4", "Anna", "Druckerei"]);
 });
 
+test("a notice writes numbers in the language of its messages, the data stays as stored", async () => {
+  const hook = async (format: string, language: string) => {
+    const hookId = id();
+    await run("INSERT INTO webhooks(id,workspace_id,url,secret,events,format,config,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)", hookId, wid, "http://127.0.0.1:9/hook", "s", '["row.created"]', format, JSON.stringify({ language }), uid, Date.now());
+    return hookId;
+  };
+  const hooks = { de: await hook("slack", "de"), en: await hook("slack", "en"), json: await hook("json", "de") };
+  const { emitWebhook } = await import("../lib/webhooks");
+  await emitWebhook(wid, "row.created", { pageId: db, rowId: row, cells: { number: 1234.5 } }, "Anna");
+  const body = async (hookId: string) => JSON.parse((await one<{ body: string }>("SELECT body FROM webhook_deliveries WHERE webhook_id=?", hookId))!.body);
+  const shown = (b: { notice: { changes: { name: string; value: string }[] } }) => plain(b.notice.changes.find((c) => c.name === "number")!.value);
+  assert.equal(shown(await body(hooks.de)), "1.234,50 €");
+  assert.equal(shown(await body(hooks.en)), "€1,234.50");
+  const raw = await body(hooks.json);
+  assert.equal(raw.data.cells.number, 1234.5);
+  assert.equal(raw.notice, undefined);
+  await run("DELETE FROM webhooks WHERE workspace_id=?", wid);
+});
+
 test("a record's history writes numbers as its cells, for assistants as stored", async () => {
   const { version } = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!;
   await act({ action: "row.update", pageId: db, rowId: row, version, cells: { number: 99.5, note: "*neu*" } });

@@ -2495,6 +2495,7 @@
     "{text} Kommentartext bzw. Name der erwähnten Person, bei einer Buchung die Zeit",
     "{date} Datum und Uhrzeit (in der Übersicht: der Tag)",
     "{count} Anzahl der Änderungen bzw. fälligen Einträge",
+    "Zahlen stehen im Format ihrer Eigenschaft und in der Sprache der Nachrichten, etwa 1.234,50 €. Webhooks im Format JSON behalten den gespeicherten Wert. {since=0.17.1}",
     "Erlaubt ist ein kleines Markdown: fett, _kursiv_, ` Code , Text, Zeilen mit - als Liste und > als Zitat. Flowplan übersetzt das in die Auszeichnung der Plattform (Slack mrkdwn, Matrix-HTML, Teams-Markdown, Discord-Markdown). Werte aus Flowplan werden nie als Auszeichnung gelesen – ein im Titel bleibt ein . Steht {changes}` nicht in der Vorlage, zeigen Slack, Teams und Discord die Änderungen als eigene Felder, Matrix als Liste darunter. Lange Werte werden gekürzt (Titel 200 Zeichen, Kommentar 1.000, höchstens 10 Änderungen und 25 fällige Einträge), damit die Grenzen der Plattformen eingehalten werden. Die Sprache der Nachrichten (Standardtexte, Datumsformat) ist je Webhook einstellbar.",
     "Beispiel:",
     "{actor} hat [{title}]({url}) in **{page}** geändert:",
@@ -24996,6 +24997,7 @@
     "{text} Comment text or the name of the mentioned person, for a booking the time",
     "{date} Date and time (in the digest: the day)",
     "{count} Number of changes or due records",
+    "Numbers are written in the format of their property and in the Language of the messages, for example €1,234.50. Webhooks in the JSON format keep the stored value. {since=0.17.1}",
     "A small Markdown is allowed: bold, _italic_, ` code , text, lines starting with - as a list and > as a quote. Flowplan converts it to the platform's markup (Slack mrkdwn, Matrix HTML, Teams Markdown, Discord Markdown). Values from Flowplan are never read as markup – a in a title stays a . When {changes}` is not in the template, Slack, Teams and Discord show the changes as fields of their own and Matrix as a list below. Long values are shortened (titles 200 characters, comments 1,000, at most 10 changes and 25 due records) so the platforms' limits are kept. The language of the messages (default texts, date format) is set per webhook.",
     "Example:",
     "{actor} changed [{title}]({url}) in **{page}**:",
@@ -39591,7 +39593,7 @@
    "heading": "Edit properties",
    "anchor": "edit-properties",
    "paragraphs": [
-    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to formulas with a numeric result; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
+    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
     "A date's Time format Automatic follows the reader's time format; 24 hours or 12 hours applies to everyone. A formula with Format Date shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}",
     "Now beside them fills in today's date and current time in your time zone, once. {since=0.13.2}",
     "You add a new property in any view with ⋯ → Add property …, in tables also with + at the end of the column headers. {since=0.13.0}",
@@ -39725,7 +39727,7 @@
     "– Create a relation first.",
     "– Add property → Rollup, then choose the relation and a property of the target database.",
     "– Choose a calculation – 22 are available, depending on the type: original values, unique values, count, empty/not empty (also as a percentage), sum, average, median, minimum, maximum, range, checked/unchecked, earliest and latest date, date range.",
-    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range carry the currency, unit and decimals of the property they are worked out from; counts and percentages do not. {since=0.17.1} Values from databases someone may not read are not loaded for that person."
+    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded for that person."
    ]
   },
   {
@@ -39734,7 +39736,7 @@
    "heading": "AI properties",
    "anchor": "ai-properties",
    "paragraphs": [
-    "When AI is switched on, a property can take its value from an instruction to the AI – such as a summary or a category from other properties. See AI in databases."
+    "When AI is switched on, a property can take its value from an instruction to the AI. See AI in databases."
    ]
   },
   {
@@ -39743,13 +39745,13 @@
    "heading": "Formulas",
    "anchor": "formulas",
    "paragraphs": [
-    "Choose the type Formula in the property dialog. The editor offers 58 functions with search and examples, suggestions while you type and a live preview on a record.",
+    "Choose the type Formula in the property dialog. The editor offers 58 functions with search and examples, suggestions and a live preview.",
     "round(prop(\"Effort\") * prop(\"Hourly rate\"), 2)",
     "if(prop(\"Done\"), \"✓\", concat(format(dateBetween(prop(\"Due\"), today(), \"days\")), \" days\"))",
     "– References with prop(\"Name\") stay valid when the property is renamed.",
     "– Syntax errors show their position and prevent saving.",
     "– Numeric results are available in filters, sorting, charts and column calculations.",
-    "– True and false results read Yes and No; the API, JSON and CSV keep true and false. {since=0.17.1}",
+    "– True or false shows Yes or No; the API and CSV keep true and false. {since=0.17.1}",
     "– Date functions calculate in UTC unless a zone is given; now() and today() update every minute.",
     "– If a date is empty, date functions return an empty result instead of #ERROR. In comparisons of numbers it counts as 0: dateBetween(prop(\"Due\"), today()) < 3 also matches records without a date unless !empty(prop(\"Due\")) && stands before it.",
     "– Dates compare directly, and and, or, not also work as words: prop(\"Due\") < today() and not prop(\"Done\"). Days start at midnight UTC; an empty date never matches. {since=0.17.0}",
