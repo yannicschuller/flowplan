@@ -238,9 +238,7 @@ const DISTURBANCES = {
 export type Disturbance = keyof typeof DISTURBANCES;
 
 // Every disturbance for one editor. `make` creates a fresh page or file for
-// each test. `known`: combinations whose right behaviour is an open
-// question, with what is asked – never a way to skip one: the test then
-// documents what happens today.
+// each test.
 export function dataLossTests(name: string, make: (server: Server) => Promise<Editor>) {
   for (const [disturbance, run] of Object.entries(DISTURBANCES))
     test(`${name}: ${disturbance}`, async ({ page, context, browser }, info) => {
