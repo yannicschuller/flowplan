@@ -21,6 +21,8 @@ const EXEMPT: Record<string, string> = {
   "components/link-preview.tsx": "a person's card under the pointer: only a mouse opens it, and leaving closes it",
   "components/public-calendar-grid.tsx": "a page for visitors, without the app's back",
   "components/text-menu.tsx": "the tools of a text selection: they go with the selection",
+  "components/whiteboard/rack-panels.tsx": "the library beside the board; on phones a Modal",
+  "components/whiteboard/shape-library.tsx": "the library beside the board; on phones a Modal",
   "components/whiteboard/facilitation.tsx": "whiteboard.tsx registers its panel (toolPanel)",
 };
 

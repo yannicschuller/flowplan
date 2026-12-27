@@ -75,7 +75,6 @@ import {
 import { deviceItem, deviceKindNames, libraryGroups, rackItem, rackPresets, searchTemplates, templateDevice, type DeviceTemplate } from "@/lib/whiteboard-rack-library";
 import { deviceSvg, rackContext } from "@/lib/whiteboard-rack-svg";
 import { DraftInput, DraftTextarea, useDraft } from "./draft-field";
-import { useBackLayer } from "../use-back-layer";
 
 type T = (de: string, en: string) => string;
 // Colours for devices (besides the colour of their kind).
@@ -397,8 +396,6 @@ type OwnTemplate = { id: string; name: string; device: DeviceData; fill?: string
 export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClose: () => void; title: string }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  // On phones it lies over the board; elsewhere it stands beside it.
-  useBackLayer(board.dock, onClose);
   const [own, setOwn] = useState<OwnTemplate[]>([]);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
