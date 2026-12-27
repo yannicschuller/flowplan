@@ -105,8 +105,10 @@ follows them; existing interface is changed only where he picked it.
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;
   the website (flowplan-docs) only renders it. Mark new or changed sections with the version
   marker of the next server release. Desktop- and app-only docs carry no server marker.
-- The next server release is **0.17.0** (a minor release, Yannic's decision of 2026-12-23; 0.16.1 is
-  released): new sections carry `{since=0.17.0}`, the release runs `release.yml` with `bump: minor`.
+- The next server release is **0.17.1** (a stability release, Yannic's decision of 2026-12-27; 0.17.0 is
+  released): new sections carry `{since=0.17.1}`, the release runs `release.yml` with `bump: patch`.
+  Only corrections and tests, no new features. Done when the rights and data-loss tests are green in
+  CI, no known bug with data loss or wrong rights is open, and he did a short local round.
   `scripts/bring-main.mjs` reads this sentence.
 - The same release train (Yannic's decision of 2026-12-22): server **0.16.0**, desktop app **1.6.0**
   (`release.yml` with `bump: minor`; the 1.5.2 betas lead to it, there is no 1.5.2 release) and

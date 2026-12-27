@@ -28,6 +28,7 @@ import { checkGraph, GRAPH_FORMAT, GRAPH_VERSION, issueMessage, nodePorts, parse
 import { layoutGraph } from "./templates";
 import { draftOf, requireWorkflow } from "./store";
 import { databaseFields } from "./nodes/data";
+import { visibleFields } from "../field-access";
 
 export const AI_BUILDER_LIMITS = { prompt: 1000, nodes: 30, pages: 300, databases: 40 } as const;
 type Locale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi";
@@ -212,7 +213,7 @@ async function builderMeta(user: Identity, workspaceId: string): Promise<Builder
   const spaces = await all<{ id: string; name: string }>("SELECT id,name FROM spaces WHERE workspace_id=? ORDER BY name", workspaceId);
   const visibleSpaces = spaces.filter((s) => readable.some((p) => p.space_id === s.id));
   return {
-    databases: await Promise.all(dbs.map(async (d) => ({ id: d.page.id, title: d.page.title, fields: (await databaseFields(d.page.id)).map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}) }) as Field) }))),
+    databases: await Promise.all(dbs.map(async (d) => ({ id: d.page.id, title: d.page.title, fields: (await visibleFields(user, d.page, await databaseFields(d.page.id))).map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}) }) as Field) }))),
     pages: allowed.filter((a) => a.page.kind !== "database").slice(0, AI_BUILDER_LIMITS.pages).map((a) => ({ id: a.page.id, title: a.page.title, kind: a.page.kind })),
     spaces: visibleSpaces,
     chatHooks: (await workflowChatHooks(workspaceId)).map((h) => ({ id: h.id, host: h.host })),

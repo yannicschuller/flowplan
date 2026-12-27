@@ -336,3 +336,10 @@ export function isDone(rule: Awaited<ReturnType<typeof doneRule>>, cells: Record
   if (rule.field.type === "checkbox") return value === true;
   return typeof value === "string" && rule.values.includes(value);
 }
+
+// Settings for a person who does not read the story points: without the
+// property and the sums the closed sprints keep of it.
+export function withoutHiddenPoints<S extends Pick<DatabaseSettings, "sprints" | "pointsField">>(settings: S, hidden: ReadonlySet<string>): S {
+  if (!settings.pointsField || !hidden.has(settings.pointsField)) return settings;
+  return { ...settings, pointsField: undefined, sprints: settings.sprints?.map(({ completed: _completed, committed: _committed, ...sprint }) => sprint) };
+}

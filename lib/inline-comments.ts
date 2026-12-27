@@ -22,7 +22,7 @@ import { z } from "zod";
 import * as Y from "yjs";
 import { initProseMirrorDoc } from "@tiptap/y-tiptap";
 import { all, one, run, id, nowText } from "./db";
-import { isGuest, requirePage, pageRole } from "./permissions";
+import { isGuest, requireCommentRight, requirePage, pageRole } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { HttpError } from "./auth";
 import { requireRow, ensureRowDocument } from "./row-documents";
@@ -327,6 +327,8 @@ export async function inlineCommentCommand(
     rowId = input.rowId ? z.uuid().parse(input.rowId) : undefined;
   const page = await scope(user, pageId, rowId),
     action = input.action;
+  // Taking back an own message stays possible.
+  if (["thread.create", "thread.reply", "thread.edit", "thread.react"].includes(String(action))) await requireCommentRight(user, page);
   if (action === "thread.create") {
     const threadId = z.uuid().parse(input.threadId),
       messageId = z.uuid().parse(input.messageId),

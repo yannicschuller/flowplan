@@ -4,6 +4,7 @@ import { HttpError } from "./auth";
 import { isGuest, requirePage } from "./permissions";
 import { databaseSettings } from "./database-settings";
 import { assertRowAccess } from "./row-access";
+import { hiddenFieldsFor, HIDDEN_FIELD_MESSAGE, stripCells } from "./field-access";
 import { relatedData } from "./related-data";
 import { queryRows } from "./database";
 import {
@@ -165,9 +166,12 @@ export async function moveRow(
   )
     throw new HttpError(400, "Ungültiger Zieleintrag.");
   const related = await relatedData(user, page);
+  // Properties the person does not read count as empty, as in the view.
+  const hidden = await hiddenFieldsFor(user, page, d.fields);
+  const seen = hidden.size ? rows.map((r) => ({ ...r, cells: stripCells(r.cells, hidden) })) : rows;
   let order = view.sorts.length
     ? queryRows(
-        rows,
+        seen,
         d.fields,
         { ...view, filters: [], filterGroup: undefined },
         "",
@@ -220,8 +224,9 @@ export async function moveRow(
       ].includes(f.type);
     if (locked(field) || (b.subgroup && locked(subfield)))
       throw new HttpError(400, "Gruppe kann nicht bearbeitet werden.");
+    if (hidden.has(field!.id) || (subfield && hidden.has(subfield.id))) throw new HttpError(403, HIDDEN_FIELD_MESSAGE);
     const viewRows = queryRows(
-        rows,
+        seen,
         d.fields,
         { ...view, filters: [], filterGroup: undefined },
         "",

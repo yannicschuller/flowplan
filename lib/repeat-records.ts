@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { all, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
+import { hiddenFieldsFor } from "./field-access";
 import { requireRow, replaceRowDocument } from "./row-documents";
 import { localDay, nextOccurrence, parseRepeat, repeatSchema, shiftDateValue } from "./recurrence";
 import { Temporal, validDateValue } from "./date-values";
@@ -25,12 +26,12 @@ const repeatInput = z.object({
 // Command "row.repeat": sets or removes the rule of a record.
 export async function setRowRepeat(user: Identity, input: unknown) {
   const b = repeatInput.parse(input);
-  const { row } = await requireRow(user, b.pageId, b.rowId, true);
+  const { row, page } = await requireRow(user, b.pageId, b.rowId, true);
   if (row.version !== b.version) throw new HttpError(409, "Der Eintrag wurde inzwischen geändert. Bitte erneut versuchen.");
   let stored = "";
   if (b.repeat) {
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", b.pageId))!.fields) as Field[];
-    if (fields.find((f) => f.id === b.repeat!.field)?.type !== "date")
+    if (fields.find((f) => f.id === b.repeat!.field)?.type !== "date" || (await hiddenFieldsFor(user, page, fields)).has(b.repeat.field))
       throw new HttpError(400, "Die Wiederholung braucht eine Datumseigenschaft.");
     const rule = { ...b.repeat };
     // Monthly and yearly rules keep the day of the month they start on.

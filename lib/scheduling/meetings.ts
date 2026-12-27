@@ -730,7 +730,8 @@ export async function takeActionItems(user: Identity, input: unknown) {
   const own = b.pageId === m.page_id || !!(await one("SELECT 1 FROM sched_occurrences WHERE meeting_id=? AND page_id=?", m.id, b.pageId));
   if (!own) fail(404, "Seite nicht gefunden.");
   const { requirePage } = await import("../permissions");
-  await requirePage(user, b.pageId);
+  const { requireUnlocked } = await import("../journal-extras");
+  await requireUnlocked(user, await requirePage(user, b.pageId));
   const { indexPageTasks, taskKey } = await import("../doc-tasks");
   await indexPageTasks(b.pageId, false);
   const tasks = await all<{ text: string; assignee: string | null; due: string | null }>("SELECT text,assignee,due FROM doc_tasks WHERE page_id=? AND row_id='' AND checked=0 ORDER BY idx", b.pageId);
