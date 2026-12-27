@@ -8,6 +8,7 @@ import { takeDropped, type Dropped } from "@/lib/dropped-files";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
+import { tellReplaced } from "./replaced-draft";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import { patchBase } from "@/lib/row-patch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -2803,7 +2804,10 @@ function DatabaseViewBody({
       b.action === "row.update" && rowId && b.cells && typeof b.cells === "object" && b.base === undefined
         ? { ...b, base: patchBase(rowsNow.current.find((r) => r.id === rowId)?.cells, b.cells as Record<string, unknown>) }
         : b;
-    return rowChanges.run(withBase, shown, send);
+    // The page along with it, for a change kept when the window goes.
+    const body = { pageId: page.id, ...withBase };
+    const key = idempotencyKeyOf(b);
+    return rowChanges.run(key ? keyed(body, key) : body, shown, send);
   };
   const sendCommand = (sent: Record<string, unknown>) => {
     // The action's Idempotency-Key stays with it (lib/idempotency-key.ts).
@@ -10520,6 +10524,7 @@ function RowTitle({
   }).current;
   useEffect(() => () => save(), [save]);
   useEffect(() => {
+    if (typed.current !== null && typed.current.trim() !== value) tellReplaced(typed.current);
     setDraft(value);
     typed.current = null;
   }, [value]);

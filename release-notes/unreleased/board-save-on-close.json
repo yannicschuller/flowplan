@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Whiteboards, Workflows und Seitentitel: Eine Änderung, die gerade gespeichert wird, geht nicht mehr verloren, wenn der Tab genau dann geschlossen oder neu geladen wird.",
+  "en": "Whiteboards, workflows and page titles: a change that is being saved is no longer lost when the tab is closed or reloaded at that very moment.",
+  "issues": []
+}

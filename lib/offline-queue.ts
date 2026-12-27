@@ -6,6 +6,7 @@
 import type { Field, Row } from "./types";
 import { withDefaults } from "./field-defaults";
 import { browserZone } from "./date-values";
+import { IDEMPOTENCY_CODES } from "./idempotency-key";
 
 // `key`: the Idempotency-Key the change is sent with, also on every later
 // attempt (lib/idempotency-key.ts) – the one of the online attempt that
@@ -225,10 +226,63 @@ export function mergeChange(
 // final answer (lib/auth.ts checkOrigin).
 const RETRY_STATUSES = new Set([408, 429, 502, 503, 504]);
 export const retryLater = (status: number) => RETRY_STATUSES.has(status);
+// "wait": no answer yet (also while the server still works on the first
+// request with this key, which it says with a 409 – no conflict).
+export function answerKind(status: number, body: { code?: unknown } | null): "ok" | "wait" | "applied" | "refused" {
+  const ok = status >= 200 && status < 300;
+  // No JSON: a proxy answered while the server restarts (#284) – even its
+  // "404 page not found" says nothing about the change, which stays queued.
+  if (body === null && !ok) return "wait";
+  if (body?.code === IDEMPOTENCY_CODES.processing || retryLater(status)) return "wait";
+  return ok ? "ok" : alreadyApplied(body?.code) ? "applied" : "refused";
+}
+// The server knows the key already: an earlier attempt, whose answer never
+// came, was applied – as another request than the one from the queue (it
+// carries other details), so there is no answer to repeat.
+export const alreadyApplied = (code: unknown) => code === IDEMPOTENCY_CODES.mismatch || code === IDEMPOTENCY_CODES.applied;
 // The conflicts once one is resolved, from the list as it is now: a flush
 // may have added others while resolving waited for the server.
 export const withoutConflict = (list: Conflict[], resolved: Conflict) =>
   list.filter((c) => c.change.id !== resolved.change.id);
+// A command of queueableActions as it waits on the device.
+export function queuedChange(b: Record<string, unknown>, rows: Row[], at: number, key: string): Exclude<QueuedChange, { kind: "page" | "upload" }> {
+  const pageId = String(b.pageId),
+    // One of the browser's ids, or a new one.
+    rowId = typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
+    cells = (b.cells as Record<string, unknown>) || {},
+    // One change, one id: kept by a closing window and queued by its request
+    // that failed, it is still the same entry.
+    shared = { id: key, pageId, rowId, at, key };
+  if (b.action === "row.create") return { ...shared, kind: "create", cells };
+  if (b.action === "capture.record") return { ...shared, kind: "capture", title: String(b.title || ""), text: String(b.text || "") };
+  if (b.action === "row.delete") return { ...shared, kind: "delete" };
+  const row = rows.find((r) => r.id === b.rowId);
+  // The values the person saw (lib/row-patch.ts). Those shown now may hold
+  // somebody else's newer change, which would be overwritten unasked.
+  const seen = (b.base && typeof b.base === "object" ? b.base : row?.cells) as Record<string, unknown> | undefined;
+  return {
+    ...shared,
+    kind: "update",
+    version: Number(b.version),
+    cells,
+    base: Object.fromEntries(Object.keys(cells).map((f) => [f, seen?.[f] ?? null])),
+    // The whole record, to bring it back if it is deleted elsewhere (#1412).
+    ...(row ? { snapshot: { ...row.cells } } : {}),
+  };
+}
+// Changes still on their way when a window went (lib/row-queue.ts unsent):
+// an entry per window, taken over by the next one that opens.
+export const sendingKey = (userId: string, windowId = "") => `${queueKey(userId)}:sending:${windowId}`;
+export function takeOver(queue: QueuedChange[], left: QueuedChange[]) {
+  const known = new Set(queue.map((c) => c.key || c.id));
+  const next = [...queue];
+  for (const c of left.filter((c) => !known.has(c.key || c.id)).sort((a, b) => a.at - b.at)) {
+    // Before what was made after it: that may build on it.
+    const later = next.findIndex((other) => other.at > c.at);
+    next.splice(later < 0 ? next.length : later, 0, c);
+  }
+  return next;
+}
 export function queueKey(userId: string) {
   return `flowplan-offline-queue:${userId}`;
 }

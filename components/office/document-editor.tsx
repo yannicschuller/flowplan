@@ -12,6 +12,7 @@ import { docxLosses } from "@/lib/office-doc-losses";
 import { cursorColor } from "@/lib/cursor-protocol";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { useT } from "../i18n";
+import { showToast } from "../toast";
 import { useMedia } from "../use-media";
 import { OfficeAwareness } from "./document/awareness";
 import { exportDocx, inText, openView, record, replay, sameSelection, type DocView, type Recorded } from "./document/view";
@@ -48,6 +49,10 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       saving: Promise<unknown> = Promise.resolve();
     // Changes made while the shown document is not the one that counts.
     const between: Recorded = [];
+    const lost = () => showToast({ tone: "error", text: t("Deine letzten Eingaben in der Office-Datei konnten nicht gespeichert werden.", "Your last changes to the Office file could not be saved.") });
+    // The view with everything of this person: the one shown, or after the
+    // editor was left the one made out of sight (`takeAlong`).
+    let whole: Shown | null = null;
     const drop = (old: Shown | null) => {
       old?.stopRecording?.();
       old?.awareness?.destroy();
@@ -76,7 +81,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       }
       if (again && between.length) {
         room?.touch();
-        replay(next, between.splice(0));
+        if (!replay(next, between.splice(0))) lost();
       }
       // The same document as the one before, up to here: the caret goes along
       // with what the others add.
@@ -87,7 +92,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
         // Until the seed is settled the own changes may have to move.
         if (!room.seeded && !readOnly) next.stopRecording = record(next, between, () => room.changed);
       }
-      shown = next;
+      shown = whole = next;
       next.element.dataset.shown = "";
       const zoom = before?.ui.zoom.getSnapshot();
       if (zoom && zoom.mode !== "fit-width") next.ui.zoom.set(zoom.value);
@@ -99,17 +104,17 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       keepNote.current = next.keepNote;
       if (!readOnly)
         register({
-          flush: () => {
+          flush: (last) => {
             next.keepNote();
-            room?.send();
+            room?.send(last);
           },
           copy: () => {
-            const made = exportDocx(next);
+            const made = exportDocx(whole ?? next);
             saving = made.catch(() => {});
             return made;
           },
           capture: () => {
-            const made = exportDocx(next);
+            const made = exportDocx(whole ?? next);
             saving = made.catch(() => {});
             return { state: room!.state(), file: () => made };
           },
@@ -134,6 +139,39 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       });
       return work;
     };
+    // Left before it was settled whose document counts, and it is somebody
+    // else's: the changes are made there all the same, out of sight.
+    const takeAlong = (room: DocSync) =>
+      (work = work
+        .then(async () => {
+          if (!between.length) return;
+          const doc = room.document(true),
+            awareness = new OfficeAwareness(doc, channel, false),
+            place = document.body.appendChild(document.createElement("div"));
+          place.className = "office-doc office-doc-print";
+          place.setAttribute("aria-hidden", "true");
+          place.inert = true;
+          const opened = await openView({ host: place, file: file!, room: { doc, awareness }, me, color, readOnly: false, phone: false, label: "" }).catch((error) => {
+            place.remove();
+            throw error;
+          });
+          whole = {
+            ...opened,
+            awareness,
+            destroy() {
+              opened.destroy();
+              place.remove();
+            },
+          };
+          room.touch();
+          if (!replay(whole, between.splice(0))) lost();
+          room.join(doc);
+          room.send();
+        })
+        .catch((error) => {
+          console.error(error);
+          lost();
+        }));
     void next(async () => {
       if (!opened.room) {
         await mount(null);
@@ -143,7 +181,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
         {
           channel,
           onError: (error) => console.error(error),
-          onSeed: () => void next(() => mount(room)),
+          onSeed: () => channel.hold(over ? takeAlong(room) : next(() => mount(room))),
           onOwnSeed: () => {
             shown?.stopRecording?.();
             between.length = 0;
@@ -166,6 +204,8 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       sync.current?.send();
       const last = shown,
         room = sync.current;
+      // The other view was still opening.
+      if (room?.seeded && between.length) channel.hold(takeAlong(room));
       shown = null;
       sync.current = null;
       register(null);
@@ -174,7 +214,10 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       void channel.settled().then(() =>
         setTimeout(() => {
           room?.stop();
-          void saving.finally(() => drop(last));
+          void saving.finally(() => {
+            drop(last);
+            if (whole !== last) drop(whole);
+          });
         }),
       );
       setView(null);

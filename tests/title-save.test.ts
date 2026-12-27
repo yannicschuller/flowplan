@@ -35,7 +35,7 @@ globalThis.fetch = ((url: string, init: RequestInit) => {
 }) as typeof fetch;
 
 type Hook = ReturnType<typeof useTitleSave>;
-async function mount(title = "Alt") {
+async function mount(title = "Alt", answered: () => unknown = () => ({ ok: true })) {
   const saved: string[] = [];
   const states: string[] = [];
   let hook: Hook | null = null;
@@ -45,7 +45,7 @@ async function mount(title = "Alt") {
       title,
       onTitle: (value) => {
         saved.push(value);
-        return { ok: true };
+        return answered();
       },
       onState: (state) => states.push(state),
     });
@@ -135,4 +135,23 @@ test("after the page goes away, the listeners go too", async () => {
   leave("beforeunload");
   leave("pagehide");
   assert.equal(sent.length, 0);
+});
+
+test("a title on its way when the page goes is sent again: the browser drops that request with the page", async () => {
+  sent.length = 0;
+  let answered = () => {};
+  const view = await mount("Alt", () => new Promise<void>((done) => (answered = done)));
+  await act(async () => view.hook().change("Unterwegs"));
+  await act(async () => view.hook().flush());
+  assert.equal(sent.length, 0, "the page's own save has it");
+  leave("beforeunload");
+  leave("pagehide");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].init.keepalive, true);
+  assert.deepEqual(bodyOf(sent[0]).patch, { title: "Unterwegs" });
+  await act(async () => answered());
+  // Answered: nothing is on its way any more.
+  leave("beforeunload");
+  assert.equal(sent.length, 1);
+  await view.unmount();
 });
