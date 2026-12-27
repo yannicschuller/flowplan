@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy stehen die Knöpfe eines Dialogs immer sichtbar an seinem unteren Rand, der Posteingang zeigt mehr vom Text, und beim Hinzufügen einer Aufgabe hat der Text die ganze Zeile.",
+  "en": "On a phone the buttons of a dialog always show at its bottom edge, the inbox shows more of the text, and a task you add has the whole line while you type.",
+  "fr": "Sur téléphone, les boutons d’une fenêtre restent toujours visibles en bas, la boîte de réception montre davantage de texte, et la tâche que vous ajoutez dispose de toute la ligne pendant la saisie.",
+  "zh": "在手机上，对话框的按钮始终显示在底部，收件箱会显示更多文字，添加任务时输入的文字占满整行。",
+  "issues": []
+}

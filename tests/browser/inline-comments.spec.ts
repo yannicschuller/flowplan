@@ -231,7 +231,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
     await picker.getByLabel("Emoji suchen", { exact: true }).fill("Rakete");
     await picker.getByRole("button", { name: /Rakete 🚀/i }).click();
     await expect(
-      message.getByRole("button", { name: "🚀 1 Reaktionen", exact: true }),
+      message.getByRole("button", { name: "🚀 1 Reaktion", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await page.screenshot({
       path: `test-results/inline-comments-verification/thread-${info.project.name}.png`,

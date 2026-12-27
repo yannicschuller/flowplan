@@ -222,3 +222,16 @@ test("a large table's footer stays at the bottom while scrolling, in the same fr
   check(await scrollAndMeasure(page, 0), "end");
   expect(errors).toEqual([]);
 });
+
+// The rule that switches animations off with "reduce motion" leaves out what
+// holds the column names and the footer in place (app/globals.css).
+test("the column names and the footer stay with \"reduce motion\" too", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const id = await largeTable(page, 120);
+  await page.goto(`/#page=${id}`);
+  const table = page.locator("table.configurable-table");
+  await expect(table.locator("tbody tr[data-row-id]").first()).toBeVisible({ timeout: 30_000 });
+  await expect(table.locator("tfoot")).toHaveAttribute("data-sticky-scroll", "");
+  for (let step = 0; step < 4; step++) check(await scrollAndMeasure(page, 337), `step ${step}`);
+  await expect(table.locator("thead th").first()).toBeInViewport();
+});

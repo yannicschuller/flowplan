@@ -2418,7 +2418,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
   await expect(alpha.locator(".katex")).toBeVisible();
   await expect(
     alpha.getByRole("button", {
-      name: "1 Kommentare zu Feed Alpha",
+      name: "1 Kommentar zu Feed Alpha",
       exact: true,
     }),
   ).toBeVisible();
@@ -2447,7 +2447,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
   await searchView(page, "");
   await expect(feed.getByRole("article")).toHaveCount(20);
   await alpha
-    .getByRole("button", { name: "1 Kommentare zu Feed Alpha", exact: true })
+    .getByRole("button", { name: "1 Kommentar zu Feed Alpha", exact: true })
     .click();
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(

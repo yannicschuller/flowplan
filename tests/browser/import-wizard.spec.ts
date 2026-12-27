@@ -70,14 +70,13 @@ test("quick path: a dropped Markdown ZIP is recognised and imported with the def
   // Straight to "Was & wohin": the ZIP's names counted in the browser.
   await expect(currentStep(dialog)).toContainText("Was & wohin");
   const found = dialog.getByRole("region", { name: "Vorschau des Imports" });
-  await expect(found).toContainText("1 Seiten");
-  await expect(found).toContainText("1 Datenbanken");
-  await expect(found).toContainText("1 Ordner als Seiten");
+  await expect(found).toContainText("1 Seite");
+  await expect(found).toContainText("1 Datenbank");
   await expect(dialog.getByLabel("Zielbereich des Imports")).toBeVisible();
   if (info.project.name === "mobile") await noSidewaysScroll(page);
   await dialog.getByRole("button", { name: "Jetzt importieren" }).click();
   await expect(dialog.getByText("Import abgeschlossen")).toBeVisible({ timeout: 30_000 });
-  await expect(dialog).toContainText("Seiten, 2 Einträge");
+  await expect(dialog).toContainText("Importiert: 1 Seite, 1 Datenbank, 2 Einträge.");
   await dialog.getByRole("button", { name: "Öffnen" }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/#page=/);

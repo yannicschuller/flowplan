@@ -191,7 +191,7 @@ test("the graph offers journal days hidden, per month or each", async ({ page },
   await expect(select).toHaveValue("month");
   const month = page.locator(`.graph-node.kind-journal-month[aria-label*="${name}"]`);
   await expect(month).toHaveCount(1);
-  await expect(month).toHaveAttribute("aria-label", /1 Journaltage/);
+  await expect(month).toHaveAttribute("aria-label", /1 Journaltag$/);
   await expect(page.locator(".graph-count")).toContainText("Journaltage");
   await info.attach("graph", { body: await page.screenshot(), contentType: "image/png" });
   await select.selectOption("hide");
