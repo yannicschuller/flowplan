@@ -5,8 +5,9 @@
 // share opens only this record (lib/record-share.ts); members get access
 // through the database and the record's permissions instead.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowSquareOut, CaretRight, Check, Copy, Globe, Link as LinkIcon, ListChecks } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretRight, Globe, Link as LinkIcon, ListChecks } from "@phosphor-icons/react";
 import type { RecordShares } from "@/lib/record-share";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { ExpiryEditor, PasswordEditor, formatExpiry } from "./link-protection";
 import { Hint } from "./share-hint";
@@ -38,8 +39,6 @@ export function RecordShareDialog({
   const id = useId();
   const [tab, setTab] = useState<Tab>("links"),
     [shares, setShares] = useState<RecordShares | null>(null),
-    [copied, setCopied] = useState(false),
-    [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   // Who may share publicly (#819): asked once per opening.
@@ -60,7 +59,6 @@ export function RecordShareDialog({
     if (!open) return;
     setTab("links");
     setProtection(null);
-    setStatus("");
     setShares(null);
     void actRef.current({ action: "record.shares" });
   }, [open, pageId, rowId]);
@@ -80,16 +78,6 @@ export function RecordShareDialog({
     e.preventDefault();
     setTab(list[next].key);
     tabs.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
-  };
-  const copy = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setStatus(t("Link kopiert", "Link copied"));
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-    }
   };
   const [now] = useState(() => Date.now());
   const expiresAt = publication?.expiresAt ?? null;
@@ -213,10 +201,7 @@ export function RecordShareDialog({
             <>
               <div className="sh-url">
                 <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                <button type="button" className="button compact" onClick={() => void copy(publicUrl)}>
-                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                  {t("Kopieren", "Copy")}
-                </button>
+                <CopyButton className="button compact" value={publicUrl} onRefused={onError} />
                 <a className="icon-button" href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Veröffentlichten Eintrag öffnen", "Open the published record")}>
                   <ArrowSquareOut aria-hidden />
                 </a>
@@ -321,9 +306,6 @@ export function RecordShareDialog({
             {t("Fertig", "Done")}
           </button>
         </div>
-        <p role="status" className="sr-only">
-          {status}
-        </p>
       </div>
     </Modal>
   );

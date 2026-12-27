@@ -5,6 +5,7 @@
 // the import dialog with the directory's organizational units.
 import { formatDateTime } from "@/lib/clock";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { CopyButton } from "./confirm-button";
 import { MenuContent } from "./menu-sheet";
 import dynamic from "next/dynamic";
 import {
@@ -14,7 +15,6 @@ import {
   Cake,
   CaretDown,
   CaretRight,
-  Copy,
   DeviceMobile,
   DownloadSimple,
   Envelope,
@@ -777,9 +777,7 @@ function CardDavDialog({
       {label}
       <span className="copy-field">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="button compact" onClick={() => void navigator.clipboard.writeText(value).catch(() => {})}>
-          <Copy size={14} /> {t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button compact" value={value} />
       </span>
     </label>
   );

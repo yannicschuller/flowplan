@@ -5,8 +5,9 @@
 // and the keys for Pexels and Pixabay. Keys are stored sealed and never
 // come back – only where they come from and their last characters.
 import { useState, type FormEvent } from "react";
+import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
-import { SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
+import { SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState, confirmOf, useSaveButton } from "../../settings-ui";
 import { useAdmin, type AdminData, type ImageLibraryKeyView } from "../admin-context";
 import { FixLink, InstanceSelect, InstanceSwitch, useDocs, useInstanceSettings } from "./parts";
 
@@ -90,9 +91,11 @@ function KeyForm({ provider, view }: { provider: "pexels" | "pixabay"; view: Ima
   const t = useT();
   const { mutate, load } = useAdmin();
   const [key, setKey] = useState("");
-  const [status, run] = useSaveState();
+  const [status, runSave] = useSaveButton();
+  const [removing, runRemove] = useSaveState();
+  const busy = status.state === "saving" || removing.state === "saving";
   const send = (apiKey: string | null) =>
-    run(async () => {
+    (apiKey === null ? runRemove : runSave)(async () => {
       await mutate({ action: "admin.imageLibrary", keyFor: provider, apiKey });
       setKey("");
       await load();
@@ -134,12 +137,13 @@ function KeyForm({ provider, view }: { provider: "pexels" | "pixabay"; view: Ima
           <input type="password" autoComplete="off" spellCheck={false} maxLength={200} value={key} onChange={(e) => setKey(e.target.value)} />
         </label>
         <div className="messenger-actions">
-          <SaveState status={status} />
-          <button className="button primary" disabled={status.state === "saving" || !key.trim()}>
+          <SaveState status={status} errorOnly />
+          <SaveState status={removing} />
+          <ConfirmButton type="submit" className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} disabled={busy || !key.trim()}>
             {t("Speichern", "Save")}
-          </button>
+          </ConfirmButton>
           {view.source === "stored" && (
-            <button type="button" className="button" disabled={status.state === "saving"} onClick={() => void send(null)}>
+            <button type="button" className="button" disabled={busy} onClick={() => void send(null)}>
               {t("Schlüssel entfernen", "Remove key")}
             </button>
           )}

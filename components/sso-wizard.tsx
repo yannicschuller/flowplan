@@ -50,6 +50,7 @@ import {
   type SsoDraftProblem,
   type SsoKind,
 } from "@/lib/sso-setup";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { Select } from "./select";
@@ -218,7 +219,7 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
           report={[...(data?.ssoGroups ?? [])].sort((a, b) => b.at - a.at)[0] ?? null}
           busy={busy}
           error={error}
-          onLdapTest={() => void directoryAct("ldap", { action: "ldap.test" })}
+          onLdapTest={async () => !!(await directoryAct("ldap", { action: "ldap.test" }))?.ldap.lastTest?.ok}
           onReload={async () => {
             setBusy("reload");
             await Promise.all([load(), loadDirectory()]);
@@ -479,7 +480,7 @@ function TestStep({
   report: { at: number; claim: string; claimMissing: boolean | null; groupCount: number; adminGroup: string; hasAdminGroup: boolean } | null;
   busy: string;
   error: string;
-  onLdapTest: () => void;
+  onLdapTest: () => Promise<boolean>;
   onReload: () => Promise<void>;
 }) {
   const t = useT();
@@ -543,9 +544,9 @@ function TestStep({
           <>
             <CopyValue label={t("Jetzt eingerichtet", "Set up now")} value={ldap.url} />
             <div className="setup-inline">
-              <button type="button" className="button" disabled={!!busy} onClick={onLdapTest}>
-                <Plugs size={16} aria-hidden /> {busy === "ldap" ? t("Prüft …", "Checking …") : t("Verbindung testen", "Test connection")}
-              </button>
+              <ConfirmButton className="button" disabled={!!busy} icon={<Plugs size={16} aria-hidden />} done={t("Verbunden", "Connected")} onClick={onLdapTest}>
+                {t("Verbindung testen", "Test connection")}
+              </ConfirmButton>
             </div>
             {last &&
               (last.ok ? (

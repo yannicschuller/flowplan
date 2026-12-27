@@ -5,7 +5,8 @@
 // once a minute per instance), then loads /api/admin again, so the hint
 // shows at once. Beside it the time of the last check.
 import { useState } from "react";
-import { ArrowsClockwise, SpinnerGap } from "@phosphor-icons/react";
+import { ArrowsClockwise } from "@phosphor-icons/react";
+import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { useAdmin } from "../admin-context";
 import { ago } from "./monitoring-format";
@@ -30,8 +31,10 @@ export default function UpdateCheckNow({ checkedAt }: { checkedAt: number | null
             ? t(`Flowplan ${result.update.latest} ist verfügbar.`, `Flowplan ${result.update.latest} is available.`)
             : t("Du hast die neueste Version.", "You have the latest version."),
       );
+      return result.reached;
     } catch (e) {
       setNote((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -39,10 +42,9 @@ export default function UpdateCheckNow({ checkedAt }: { checkedAt: number | null
   return (
     <span className="update-check-now">
       <small>{checkedAt ? t(`Zuletzt geprüft: ${ago(checkedAt, t)}`, `Last checked: ${ago(checkedAt, t)}`) : t("Noch nicht geprüft", "Not checked yet")}</small>
-      <button type="button" className="button compact" onClick={() => void check()} disabled={busy} aria-busy={busy}>
-        {busy ? <SpinnerGap size={15} className="spin" aria-hidden="true" /> : <ArrowsClockwise size={15} aria-hidden="true" />}
-        {busy ? t("Prüfe …", "Checking …") : t("Jetzt prüfen", "Check now")}
-      </button>
+      <ConfirmButton className="button compact" onClick={check} disabled={busy} icon={<ArrowsClockwise size={15} aria-hidden="true" />} done={t("Geprüft", "Checked")}>
+        {t("Jetzt prüfen", "Check now")}
+      </ConfirmButton>
       <small role="status">{note}</small>
     </span>
   );

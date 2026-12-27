@@ -3907,7 +3907,7 @@ const pages: Scene[] = [
     group: "Dialogs",
     title: "Set up a custom domain",
     path: docPath,
-    covers: ["components/domain-wizard.tsx"],
+    covers: ["components/domain-wizard.tsx", "components/setup-wizard-parts.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "admin.settings", settings: { customDomains: true } });
       await ctx.command({ action: "page.publish", pageId: ctx.ids.documentId, enabled: true });
@@ -4914,6 +4914,7 @@ const editorScenes: Scene[] = [
     id: "markdown-edit",
     group: "Documents & editor",
     title: "Edit as Markdown",
+    covers: ["components/markdown-source.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await pageAction(page, "Edit as Markdown");
@@ -9254,6 +9255,26 @@ const dialogScenes: Scene[] = [
       },
     }),
   ),
+  // A copy button right after its click (#1844): green, with the check mark.
+  // It goes back after two seconds, so that timer never fires here.
+  {
+    id: "settings-api-copied",
+    group: "Settings",
+    title: "API: a copied address",
+    path: "#settings/api",
+    covers: ["components/confirm-button.tsx", "app/confirm-button.css", "components/integration-settings.tsx"],
+    steps: async (page) => {
+      const copy = page.locator(".confirm-button").first();
+      await copy.waitFor();
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } });
+        const later = window.setTimeout.bind(window);
+        window.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => (ms === 2000 ? 0 : later(run, ms, ...rest))) as typeof window.setTimeout;
+      });
+      await copy.click();
+      await page.locator('.confirm-button[data-confirm="done"]').waitFor();
+    },
+  },
   {
     id: "delete-account",
     group: "Dialogs",
@@ -9274,15 +9295,18 @@ const dialogScenes: Scene[] = [
 const SECTION_COVERS: Record<string, string[]> = {
   "admin-threats": ["components/settings/admin/security-center.tsx"],
   "admin-mail": ["components/settings/admin/mail.tsx"],
-  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
-  "admin-general": ["components/settings/admin/branding.tsx"],
-  "admin-extensions": ["components/settings/admin/flowlets.tsx"],
+  "admin-push": ["components/settings/admin/push.tsx"],
+  "admin-messengers": ["components/settings/admin/messengers.tsx"],
+  "admin-maintenance": ["components/settings/admin/maintenance.tsx"],
+  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "app/admin-monitoring.css"],
+  "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx"],
+  "admin-extensions": ["components/settings/admin/flowlets.tsx", "components/settings/admin/image-library.tsx"],
   "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
-  "admin-signin": ["components/settings/admin/signin.tsx"],
-  "admin-storage": ["components/admin-storage.tsx"],
+  "admin-signin": ["components/settings/admin/signin.tsx", "components/admin-directory.tsx"],
+  "admin-storage": ["components/admin-storage.tsx", "components/settings/admin/storage.tsx", "components/settings/admin/sftp-backup.tsx"],
   "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx"],
-  "settings-security": ["components/settings/user/security.tsx"],
+  "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx"],
   "settings-ai": ["components/ai-settings.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
@@ -9293,7 +9317,9 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
-  "settings-connections": ["components/settings/user/connections.tsx"],
+  "settings-connections": ["components/settings/user/connections.tsx", "components/issue-sync-settings.tsx"],
+  "settings-workspace": ["components/settings/user/workspace.tsx", "components/inbound-mail-settings.tsx"],
+  "settings-notifications": ["components/messenger-settings.tsx", "components/push-test.tsx"],
   "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
 };
 
@@ -10878,7 +10904,7 @@ const designSystemScenes: Scene[] = [
     title: "UI building blocks",
     path: "/ui-kit",
     fullPage: true,
-    covers: ["components/ui-kit/controls.tsx", "components/ui-kit/rows.tsx", "components/ui-kit/panels.tsx", "components/ui-kit/gallery.tsx", "app/ui-kit.css"],
+    covers: ["components/ui-kit/controls.tsx", "components/ui-kit/rows.tsx", "components/ui-kit/panels.tsx", "components/ui-kit/gallery.tsx", "app/ui-kit.css", "components/confirm-button.tsx", "app/confirm-button.css", "components/settings-ui.tsx"],
     steps: async (page) => {
       await page.locator(".ui-kit-page").waitFor();
     },

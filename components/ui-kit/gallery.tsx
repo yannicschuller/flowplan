@@ -8,12 +8,14 @@
 import {
   Archive,
   CalendarBlank,
+  Copy,
   DotsThree,
   FileText,
   Funnel,
   Gear,
   House,
   MagnifyingGlass,
+  PaperPlaneTilt,
   PencilSimple,
   Plus,
   SortAscending,
@@ -24,6 +26,7 @@ import {
   CheckSquare,
 } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
+import { ConfirmButton, CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { Button, Chip, CountBadge, IconButton } from "./controls";
 import { DialogHeader, EmptyState, SheetHeader } from "./panels";
@@ -97,6 +100,26 @@ export function UiKitGallery() {
           <Button variant="ghost" disabled>
             {t("Abbrechen", "Cancel")}
           </Button>
+        </Line>
+      </Section>
+
+      <Section name="ConfirmButton / CopyButton">
+        {(["idle", "busy", "done"] as const).map((state) => (
+          <Line key={state} caption={`state="${state}"`}>
+            <ConfirmButton className="button" state={state} icon={<Copy />} done={t("Kopiert", "Copied")}>
+              {t("Kopieren", "Copy")}
+            </ConfirmButton>
+            <ConfirmButton className="button primary" state={state} done={t("Gespeichert", "Saved")}>
+              {t("Speichern", "Save")}
+            </ConfirmButton>
+            <ConfirmButton className="button compact" state={state} icon={<PaperPlaneTilt />} done={t("Gesendet", "Sent")}>
+              {t("Testnachricht senden", "Send test message")}
+            </ConfirmButton>
+            <ConfirmButton className="icon-button" state={state} icon={<Copy size={16} />} done={t("Kopiert", "Copied")} label={t("Link kopieren", "Copy link")} />
+          </Line>
+        ))}
+        <Line caption="CopyButton">
+          <CopyButton className="button" value="https://example.org" />
         </Line>
       </Section>
 

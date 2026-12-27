@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Copy, EnvelopeSimple, LinkSimple, Plus, UserPlus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Bootstrap } from "@/lib/types";
+import { ConfirmButton, CopyButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal } from "../../ui";
@@ -211,32 +212,19 @@ function InviteItem({ invite: i }: { invite: Invite }) {
       </div>
       <div className="ws-item-controls">
         {boot.instance?.mail && (
-          <button
-            type="button"
-            className="button"
-            onClick={async () => {
-              if (await act({ action: "invite.resend", inviteId: i.id })) showToast({ text: t(`Einladung an ${i.email} erneut gesendet.`, `Invitation sent to ${i.email} again.`) });
-            }}
-          >
+          <ConfirmButton className="button" done={t("Unterwegs", "On its way")} onClick={() => act({ action: "invite.resend", inviteId: i.id })}>
             {t("Erneut senden", "Send again")}
-          </button>
+          </ConfirmButton>
         )}
         {i.token && (
-          <button
-            type="button"
+          <CopyButton
             className="button"
             title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(`${location.origin}/?invite=${i.token}`);
-                showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-              } catch {
-                onError(`${location.origin}/?invite=${i.token}`);
-              }
-            }}
+            value={() => `${location.origin}/?invite=${i.token}`}
+            onRefused={() => onError(`${location.origin}/?invite=${i.token}`)}
           >
             {t("Link kopieren", "Copy link")}
-          </button>
+          </CopyButton>
         )}
         <button
           type="button"
@@ -252,25 +240,10 @@ function InviteItem({ invite: i }: { invite: Invite }) {
   );
 }
 
-// Copies a link; where the clipboard is refused, the link shows as the error.
-function useCopyLink() {
-  const t = useT();
-  const { onError } = useUserSettings();
-  return async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-    } catch {
-      onError(url);
-    }
-  };
-}
-
 function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
   const t = useT();
   const roleName = useRoleName();
   const { act } = useUserSettings();
-  const copy = useCopyLink();
   const until = new Date(l.expiresAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   return (
     <li className="ws-item ws-invite" data-invite-link={l.id}>
@@ -297,10 +270,9 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
       </div>
       <div className="ws-item-controls">
         {l.url && (
-          <button type="button" className="button" onClick={() => void copy(l.url!)}>
-            <Copy aria-hidden />
+          <CopyButton className="button" value={l.url!}>
             {t("Kopieren", "Copy")}
-          </button>
+          </CopyButton>
         )}
         <button
           type="button"
@@ -320,7 +292,6 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
 function InviteLinkSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
   const { boot, mutate, reload, onError } = useUserSettings();
-  const copy = useCopyLink();
   const [role, setRole] = useState("editor"),
     [guest, setGuest] = useState(false),
     [expires, setExpires] = useState("7d"),
@@ -341,10 +312,9 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
             <button type="button" className="button" onClick={onClose}>
               {t("Fertig", "Done")}
             </button>
-            <button type="button" className="button primary" onClick={() => void copy(created)}>
-              <Copy aria-hidden />
+            <CopyButton className="button primary" value={created}>
               {t("Kopieren", "Copy")}
-            </button>
+            </CopyButton>
           </div>
         </div>
       ) : (

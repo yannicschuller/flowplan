@@ -7,12 +7,11 @@ import { Copy, LinkSimple } from "@phosphor-icons/react";
 import type { OwnAppointments } from "@/lib/appointments/manage";
 import { APPOINTMENT_LIMITS, type OneTimeLink } from "@/lib/appointments/shared";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { copyToClipboard } from "../clipboard-fallback";
+import { CopyButton } from "../confirm-button";
 import { confirmDanger } from "../confirm-dialog";
 import { useT } from "../i18n";
 import { Select } from "../select";
 import { NumberField, SaveState, SettingGroup, StatusBadge, useSaveState } from "../settings-ui";
-import { showToast } from "../toast";
 import { api } from "../ui";
 
 const dayText = (ms: number) => new Date(ms).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "long", year: "numeric" });
@@ -40,7 +39,6 @@ export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<Own
       await onChanged();
     });
   };
-  const copy = (url: string) => void copyToClipboard(url).then((ok) => ok && showToast({ text: t("Adresse kopiert.", "Address copied.") }));
   return (
     <SettingGroup
       id="appointment-links"
@@ -82,9 +80,9 @@ export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<Own
         <div className="booking-link-made" role="status">
           <p>{t("Kopiere den Link jetzt, später zeigt Flowplan ihn nicht mehr an.", "Copy the link now, Flowplan won't show it again.")}</p>
           <p className="booking-url">{made.url}</p>
-          <button type="button" className="button primary" onClick={() => copy(made.url)}>
-            <Copy size={16} aria-hidden /> {t("Link kopieren", "Copy link")}
-          </button>
+          <CopyButton key={made.url} className="button primary" icon={<Copy size={16} aria-hidden />} value={made.url}>
+            {t("Link kopieren", "Copy link")}
+          </CopyButton>
         </div>
       )}
       {data.links.length > 0 && (

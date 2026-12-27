@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, Copy, GithubLogo, MagnifyingGlass, Trash, X } from "@phosphor-icons/react";
 import type { ErrorDetails, UpstreamFailures } from "@/lib/error-details";
 import { frameText, githubSearchUrl, issueReport, publicReport, type BuildVersion, type ErrorGroupView, type ErrorOccurrence, type UpstreamFailureView } from "@/lib/error-report";
+import { CopyButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
@@ -236,7 +237,6 @@ function ErrorGroup({
   onData: (d: ErrorDetails) => void;
 }) {
   const { onError } = useAdmin();
-  const [copied, setCopied] = useState<"" | "report" | "stack">("");
   const [dialog, setDialog] = useState<"" | "issue" | "reported">("");
   const [busy, setBusy] = useState(false);
   const mark = async (body: Record<string, unknown>) => {
@@ -250,14 +250,6 @@ function ErrorGroup({
   const act = (body: Record<string, unknown>) => void mark(body).catch((e) => onError((e as Error).message));
   const reported = !!g.mark?.reportedAt;
   const muted = g.mark?.mutedUntil ?? null;
-  const copy = (what: "report" | "stack", text: string) =>
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        setCopied(what);
-        setTimeout(() => setCopied(""), 2000);
-      })
-      .catch(() => {});
   const where = g.action ? `${g.route} · ${g.action}` : g.route;
   const kind = kindName(g, t);
   const stack = g.frames.map((f) => `at ${frameText(f)}`).join("\n");
@@ -366,18 +358,18 @@ function ErrorGroup({
             )}
           </div>
           <div className="mon-error-actions">
-            <button
-              type="button"
+            <CopyButton
               className="button compact"
-              onClick={() => copy("report", issueReport(g))}
+              icon={<Copy size={15} aria-hidden />}
+              value={() => issueReport(g)}
               title={t("Mit Fehler-IDs und Instanznamen – zum Suchen im Log dieser Instanz, nicht für ein öffentliches Issue.", "With error IDs and instance names – to search this instance's log, not for a public issue.")}
             >
-              <Copy size={15} aria-hidden /> {copied === "report" ? t("Kopiert", "Copied") : t("Intern kopieren (mit Fehler-IDs)", "Copy internal report (with error IDs)")}
-            </button>
+              {t("Intern kopieren (mit Fehler-IDs)", "Copy internal report (with error IDs)")}
+            </CopyButton>
             {!!g.frames.length && (
-              <button type="button" className="button compact" onClick={() => copy("stack", stack)}>
-                {copied === "stack" ? t("Kopiert", "Copied") : t("Stack kopieren", "Copy stack")}
-              </button>
+              <CopyButton className="button compact" value={stack}>
+                {t("Stack kopieren", "Copy stack")}
+              </CopyButton>
             )}
           </div>
         </div>

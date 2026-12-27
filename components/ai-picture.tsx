@@ -12,6 +12,7 @@ import { askPictureAi } from "@/lib/ai/client";
 import { PICTURE_LIMITS, type PictureAnswer, type PictureMode, type PicturePlace } from "@/lib/ai/picture-shared";
 import { renderDiagram } from "@/lib/mermaid-render";
 import { serverMessage } from "@/lib/server-message";
+import { CopyButton } from "./confirm-button";
 import { AiProviderFooter } from "./ai-context";
 import { blobBase64 } from "./ink/ink-image";
 import { useT } from "./i18n";
@@ -68,7 +69,6 @@ export function AiPictureDialog({
   const [step, setStep] = useState<Step>("ready");
   const [answer, setAnswer] = useState<PictureAnswer | null>(null);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [placing, setPlacing] = useState(false);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -117,7 +117,6 @@ export function AiPictureDialog({
         setStep("ready");
         return;
       }
-      setCopied(false);
       setAnswer(result);
       setStep("done");
     } catch (e) {
@@ -160,15 +159,6 @@ export function AiPictureDialog({
   const checked = source === null || diagram?.source === source;
   const problem = source !== null && checked ? diagram!.problem : "";
 
-  const copy = async () => {
-    if (!answer) return;
-    try {
-      await navigator.clipboard.writeText(contentOf(answer));
-      setCopied(true);
-    } catch {
-      // No clipboard access here: the text stays in the field to copy by hand.
-    }
-  };
   const run = async (action: PictureAction) => {
     if (placing) return;
     setPlacing(true);
@@ -219,7 +209,6 @@ export function AiPictureDialog({
               spellCheck={answer.kind === "text"}
               rows={Math.min(12, Math.max(4, contentOf(answer).split("\n").length + 1))}
               onChange={(e) => {
-                setCopied(false);
                 setAnswer(withContent(answer, e.target.value));
               }}
             />
@@ -229,9 +218,7 @@ export function AiPictureDialog({
             <button type="button" className="button" disabled={placing} onClick={() => setStep("ready")}>
               <ArrowLeft size={16} /> {t("Zurück", "Back")}
             </button>
-            <button type="button" className="button" onClick={() => void copy()}>
-              <ClipboardText size={16} /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-            </button>
+            <CopyButton className="button" icon={<ClipboardText size={16} />} value={contentOf(answer)} />
             {actions(answer, mode).map((action) => (
               <button
                 key={action.key}

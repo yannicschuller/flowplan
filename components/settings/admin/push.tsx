@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowClockwise, ArrowsClockwise, PaperPlaneTilt } from "@phosphor-icons/react";
 import type { PushStatus } from "@/lib/push-status";
+import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api, Modal } from "../../ui";
 import { ChoiceCards } from "../../settings-dialog";
@@ -48,8 +49,10 @@ export default function PushSection() {
     if (check) setChecking(true);
     try {
       setStatus(await api<PushStatus>("/api/admin/push", check ? { action: "check" } : undefined));
+      return true;
     } catch (e) {
       errorRef.current((e as Error).message);
+      return false;
     } finally {
       if (check) setChecking(false);
     }
@@ -88,10 +91,9 @@ export default function PushSection() {
         );
 
   const checkButton = (
-    <button type="button" className="button compact" onClick={() => void load(true)} disabled={checking || !r.enabled} aria-busy={checking}>
-      <ArrowClockwise size={15} aria-hidden className={checking ? "spin" : undefined} />
-      {checking ? t("Wird geprüft …", "Checking …") : t("Erreichbarkeit prüfen", "Check now")}
-    </button>
+    <ConfirmButton className="button compact" onClick={() => load(true)} disabled={checking || !r.enabled} icon={<ArrowClockwise size={15} aria-hidden />} done={t("Geprüft", "Checked")}>
+      {t("Erreichbarkeit prüfen", "Check now")}
+    </ConfirmButton>
   );
   const pendingKey = r.keys.find((k) => !k.signing && k.activeFrom > status.at);
   const signingKey = r.keys.find((k) => k.signing);

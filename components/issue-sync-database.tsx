@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowsClockwise, GithubLogo, Plus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
@@ -164,8 +165,9 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     setMessage("");
     setTaken(null);
     try {
-      await fn();
+      const result = await fn();
       await load(keep);
+      return result;
     } catch (error) {
       // Already synced with another database: named and linked when the person may open it.
       // Anyone else gets the neutral message alone.
@@ -557,9 +559,15 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                   title={t("Status", "Status")}
                   actions={
                     editable ? (
-                      <button type="button" className="button" disabled={busy} onClick={() => void work(() => api("/api/issue-sync", { op: "run", pageId: page.id }), true)}>
-                        <ArrowsClockwise aria-hidden /> {t("Jetzt synchronisieren", "Sync now")}
-                      </button>
+                      <ConfirmButton
+                        className="button"
+                        disabled={busy}
+                        icon={<ArrowsClockwise aria-hidden />}
+                        done={t("Synchronisiert", "Synced")}
+                        onClick={async () => !!((await work(() => api("/api/issue-sync", { op: "run", pageId: page.id }), true)) as { ok?: boolean } | undefined)?.ok}
+                      >
+                        {t("Jetzt synchronisieren", "Sync now")}
+                      </ConfirmButton>
                     ) : undefined
                   }
                 >

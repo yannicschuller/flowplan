@@ -23,6 +23,7 @@
 // (read-only), then proposes steps to check and run (components/ai-plan.tsx,
 // loaded only then). Plain questions go straight to the answer; the switch
 // "Nur antworten" turns plans off.
+import { CopyButton } from "./confirm-button";
 import { AiQuotaNote } from "./ai-quota";
 import { AiModelRadios } from "./ai-model-choice";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -168,7 +169,6 @@ export function AskPanel({
   const [loaded, setLoaded] = useState<string | null>(null);
   // Phones: the sheet swiped down to a pill; the answer goes on.
   const [minimised, setMinimised] = useState(false);
-  const [copied, setCopied] = useState<number | null>(null);
   // "Diese Seite": on whenever a page is opened.
   const [withPage, setWithPage] = useState(true);
   useEffect(() => setWithPage(true), [currentPage?.id]);
@@ -268,11 +268,6 @@ export function AskPanel({
       root.classList.remove("ask-keyboard");
     };
   }, [sheet, visible]);
-  useEffect(() => {
-    if (copied === null) return;
-    const timer = setTimeout(() => setCopied(null), 1600);
-    return () => clearTimeout(timer);
-  }, [copied]);
 
   // Where to look and whether the open page goes along – the state, or what
   // a suggestion asks for (it sets both before it sends).
@@ -630,20 +625,7 @@ export function AskPanel({
                 )}
                 {!m.streaming && !m.error && !!m.content && !m.plan && (
                   <div className="ai-ask-answer-tools">
-                    <button
-                      type="button"
-                      className="icon-button ai-ask-tool"
-                      aria-label={copied === i ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-                      title={copied === i ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(m.content).then(
-                          () => setCopied(i),
-                          () => {},
-                        );
-                      }}
-                    >
-                      {copied === i ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                    </button>
+                    <CopyButton className="icon-button ai-ask-tool" label={t("Kopieren", "Copy")} icon={<Copy size={15} aria-hidden="true" />} value={m.content} />
                     {m.page && currentPage?.id === m.page.id && currentPage.editable && (
                       <button
                         type="button"

@@ -70,12 +70,12 @@ import {
   type WorkspaceDraft,
 } from "@/lib/workspace-presets";
 import { MAX_SETUP_INVITES, MAX_SETUP_SPACES, type WorkspaceSetup } from "@/lib/workspace-setup";
+import { CopyButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { aiLocale } from "@/lib/i18n";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { Select } from "./select";
 import { Switch } from "./settings-ui";
-import { showToast } from "./toast";
 import { FeatureCards, type CardNote } from "./feature-cards";
 import { WorkspaceIcon, WorkspaceIconPicker } from "./workspace-icon";
 import { AccentPicker } from "./settings/user/look-pickers";
@@ -631,14 +631,6 @@ function SidebarPreview({ draft, instanceOff }: { draft: WorkspaceDraft; instanc
 // stays listed under Settings → Mitglieder → Einladungslinks).
 function CreatedView({ link, onDone }: { link: string; onDone: () => void }) {
   const t = useT();
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-    } catch {
-      /* the field stays selectable */
-    }
-  };
   return (
     <div className="wizard-created">
       <p>
@@ -650,9 +642,7 @@ function CreatedView({ link, onDone }: { link: string; onDone: () => void }) {
       </label>
       <p className="wizard-hint">{t("Wer den Link hat, kann beitreten, solange er gilt. Teile ihn nur mit Personen, die dazugehören sollen.", "Whoever has the link can join while it is valid. Share it only with people who should belong.")}</p>
       <div className="modal-actions">
-        <button type="button" className="button" onClick={() => void copy()}>
-          <Copy size={15} aria-hidden /> {t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button" icon={<Copy size={15} aria-hidden />} value={link} />
         <button type="button" className="button primary" autoFocus onClick={onDone}>
           {t("Fertig", "Done")}
         </button>

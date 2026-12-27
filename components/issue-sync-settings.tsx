@@ -1,10 +1,10 @@
 "use client";
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useState } from "react";
-import { Copy, GithubLogo, Plus, Trash } from "@phosphor-icons/react";
+import { GithubLogo, Plus, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
-import { copyRefusedText, copyToClipboard } from "./clipboard-fallback";
+import { ConfirmButton, CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
@@ -53,7 +53,6 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState("");
-  const [copied, setCopied] = useState("");
   const load = () =>
     api<Overview>(`/api/issue-sync?workspace=${workspaceId}`)
       .then(setOverview)
@@ -102,16 +101,6 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
       await load();
     });
   };
-  // A refused clipboard (#747): the field gets the focus, which selects it.
-  const copy = async (field: HTMLInputElement | null, text: string, what: string) => {
-    if (await copyToClipboard(text)) {
-      setCopied(what);
-      setTimeout(() => setCopied(""), 1500);
-    } else {
-      field?.focus();
-      onError(copyRefusedText(t));
-    }
-  };
   // Forgejo/Gitea has no public server: its address is needed.
   const forgejo = draft?.provider === "forgejo";
   // Where the webhook is set up, per provider.
@@ -139,13 +128,11 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
       <Plus aria-hidden /> {t("GitHub, GitLab oder Forgejo verbinden", "Connect GitHub, GitLab or Forgejo")}
     </button>
   );
-  const copyField = (id: string, label: string, value: string, what: string) => (
+  const copyField = (id: string, label: string, value: string) => (
     <SettingRow wide id={id} label={label}>
       <div className="copy-field">
         <input id={id} readOnly value={value} onFocus={(e) => e.target.select()} />
-        <button type="button" className="button" onClick={(e) => void copy(e.currentTarget.previousElementSibling as HTMLInputElement | null, value, what)}>
-          <Copy aria-hidden /> {copied === what ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button" value={value} onRefused={onError} />
       </div>
     </SettingRow>
   );
@@ -197,8 +184,8 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
                 <Trash aria-hidden /> {t("Entfernen", "Remove")}
               </button>
             </SettingRow>
-            {copyField(`hook-url-${c.id}`, t("Webhook-Adresse (Ereignisse: Issues, Kommentare)", "Webhook address (events: issues, comments)"), c.hookUrl, `url-${c.id}`)}
-            {c.hookSecret && copyField(`hook-secret-${c.id}`, c.provider === "gitlab" ? t("Secret token", "Secret token") : t("Secret", "Secret"), c.hookSecret, `secret-${c.id}`)}
+            {copyField(`hook-url-${c.id}`, t("Webhook-Adresse (Ereignisse: Issues, Kommentare)", "Webhook address (events: issues, comments)"), c.hookUrl)}
+            {c.hookSecret && copyField(`hook-secret-${c.id}`, c.provider === "gitlab" ? t("Secret token", "Secret token") : t("Secret", "Secret"), c.hookSecret)}
             <div className="setting-row wide">
               <small className="muted">{hookHint(c.provider)}</small>
             </div>
@@ -279,9 +266,9 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
             </p>
           )}
           <div className="account-form-actions">
-            <button type="button" className="button" disabled={busy || !draft.repo.trim() || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => void test(draft)}>
+            <ConfirmButton className="button" done={t("Verbunden", "Connected")} disabled={busy || !draft.repo.trim() || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => test(draft)}>
               {t("Verbindung testen", "Test connection")}
-            </button>
+            </ConfirmButton>
             <button type="button" className="button primary" disabled={busy || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => void save(draft)}>
               {t("Speichern", "Save")}
             </button>

@@ -5,7 +5,8 @@
 // what to do when it did not arrive. Administrators also see where the
 // relay is and what this instance calls itself.
 import { useState } from "react";
-import { CheckCircle, CircleNotch, WarningCircle, Info } from "@phosphor-icons/react";
+import { CheckCircle, WarningCircle, Info } from "@phosphor-icons/react";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import type { PushTestReport, PushTestTarget } from "@/lib/push-test";
@@ -133,10 +134,13 @@ export default function PushTest({ thisBrowser = null, actions }: { thisBrowser?
     setBusy(true);
     setError("");
     try {
-      setReport(await api<PushTestReport>("/api/push", { action: "test" }));
+      const sent = await api<PushTestReport>("/api/push", { action: "test" });
+      setReport(sent);
+      return sent.targets.length > 0 && sent.targets.every((target) => target.status === "delivered");
     } catch (e) {
       setReport(null);
       setError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -147,10 +151,9 @@ export default function PushTest({ thisBrowser = null, actions }: { thisBrowser?
     <div className="push-test">
       <div className="push-actions">
         {actions}
-        <button type="button" className="button" onClick={() => void send()} disabled={busy} aria-busy={busy} aria-describedby="push-test-hint">
-          {busy && <CircleNotch size={14} aria-hidden className="spin" />}
-          {busy ? t("Wird gesendet …", "Sending …") : t("Testbenachrichtigung senden", "Send test notification")}
-        </button>
+        <ConfirmButton className="button" onClick={send} disabled={busy} done={t("Gesendet", "Sent")} aria-describedby="push-test-hint">
+          {t("Testbenachrichtigung senden", "Send test notification")}
+        </ConfirmButton>
       </div>
       <p id="push-test-hint" className="push-test-hint">
         {t(

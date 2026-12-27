@@ -20,7 +20,6 @@ import {
   PuzzlePiece,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { showToast } from "../toast";
 import { openPdf, primePdf } from "../pdf-viewer";
 import { PdfPagesDialog, type PdfPagesChoice } from "./pdf-pages-dialog";
 import { currentPage, steppedPage, storedPages } from "@/lib/whiteboard-pdf-pages";
@@ -235,16 +234,7 @@ export function useBoardExtras(api: BoardApi) {
     const timer = setTimeout(() => setFlashed(null), 2400);
     return () => clearTimeout(timer);
   }, [flashed]);
-  const copyLink = useCallback(
-    (itemId: string) => {
-      const link = elementLink(location.origin, ref.current.pageId, itemId);
-      void navigator.clipboard
-        ?.writeText(link)
-        .then(() => showToast({ text: t("Link kopiert", "Link copied") }))
-        .catch(() => showToast({ text: link }));
-    },
-    [t],
-  );
+  const linkTo = useCallback((itemId: string) => elementLink(location.origin, ref.current.pageId, itemId), []);
 
   // ---- pointer on links and buttons inside elements ----
   function onPointerDownCapture(e: React.PointerEvent): boolean {
@@ -769,7 +759,7 @@ export function useBoardExtras(api: BoardApi) {
             api.change(() => places.forEach((slide, frame) => api.setProps(frame, { slide })));
           }}
           onNotes={(id, notes) => api.change(() => api.setProps(id, { notes: notes.slice(0, 20000) || undefined }))}
-          onCopyLink={copyLink}
+          linkTo={linkTo}
           onExport={(id) => setExportScope({ kind: "frame", id })}
           onPresent={present}
           onClose={() => setFramesOpen(false)}
@@ -868,7 +858,7 @@ export function useBoardExtras(api: BoardApi) {
       textStyle={textStyle}
       onTextLink={onTextLink}
       onTags={(id, list) => api.change(() => api.setProps(id, { tags: list.length ? list : undefined }))}
-      onCopyLink={copyLink}
+      linkTo={linkTo}
       onCrop={setCropId}
       onExport={() => setExportScope({ kind: "selection" })}
       onSaveTemplate={() => {

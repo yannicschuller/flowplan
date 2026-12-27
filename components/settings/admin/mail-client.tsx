@@ -8,7 +8,7 @@
 import { useEffect, useId, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
-import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
+import { SettingGroup, SettingRow, useSaveButton, SaveActions } from "../../settings-ui";
 import { FixLink, InstanceNumber, InstanceSwitch, InstanceText, useDocs, useInstanceSettings } from "./parts";
 
 const listOf = (text: string) =>
@@ -139,7 +139,7 @@ function HostList({ field, label, description, placeholder }: { field: "mailRela
   const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const stored = (settings?.[field] ?? []).join("\n");
   const [draft, setDraft] = useState(stored);
   useEffect(() => setDraft(stored), [stored]);
@@ -148,21 +148,7 @@ function HostList({ field, label, description, placeholder }: { field: "mailRela
     <SettingRow wide id={id} label={label} description={description}>
       <div className="admin-text-setting multiline">
         <textarea id={id} rows={3} maxLength={20_000} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
-        {(dirty || status.state !== "idle") && (
-          <span className="admin-text-actions">
-            {dirty && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={() => void run(() => save({ [field]: listOf(draft) }))} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
-          </span>
-        )}
+        <SaveActions dirty={dirty} status={status} onDiscard={() => setDraft(stored)} onSave={() => void run(() => save({ [field]: listOf(draft) }))} />
       </div>
     </SettingRow>
   );

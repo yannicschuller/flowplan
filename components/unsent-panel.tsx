@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { waitsForUnlock, type UnsentReason, type WaitingPage } from "@/lib/unsent";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { showToast } from "./toast";
 import { Modal } from "./ui";
@@ -44,13 +45,13 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
         return t("Der Server hat die Änderungen abgelehnt.", "The server refused the changes.");
     }
   };
-  async function copy(page: WaitingPage) {
+  // The page's text; null when it could not be read.
+  async function textOf(page: WaitingPage) {
     try {
-      const texts = await Promise.all(page.names.map(unsentText));
-      await navigator.clipboard.writeText(texts.filter(Boolean).join("\n\n"));
-      showToast({ text: t("Text kopiert", "Text copied") });
+      return (await Promise.all(page.names.map(unsentText))).filter(Boolean).join("\n\n");
     } catch {
       showToast({ text: t("Der Text konnte nicht kopiert werden.", "The text could not be copied."), tone: "error" });
+      return null;
     }
   }
   async function send() {
@@ -92,9 +93,9 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
               {stuck && (
                 <div className="unsent-actions">
                   {page.names.length > 0 && (
-                    <button type="button" className="button" onClick={() => void copy(page)}>
+                    <CopyButton className="button" value={() => textOf(page)}>
                       {t("Text kopieren", "Copy text")}
-                    </button>
+                    </CopyButton>
                   )}
                   {discarding === page.id ? (
                     <button

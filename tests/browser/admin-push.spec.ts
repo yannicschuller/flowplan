@@ -152,7 +152,7 @@ test("admins see the push relay's state: tile, monitoring and detail page", asyn
 
   // Check again: the answer of the forced check.
   await page.getByRole("button", { name: "Erreichbarkeit prüfen" }).click();
-  await expect(page.getByRole("button", { name: "Wird geprüft …" })).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("button", { name: "Erreichbarkeit prüfen" })).toHaveAttribute("aria-busy", "true");
   await expect(health).toHaveText("Nicht erreichbar: Zeitüberschreitung (5 s)");
   await expect(health.locator(".status-badge")).toHaveClass(/error/);
   expect(checks).toBe(1);

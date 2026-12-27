@@ -9,7 +9,6 @@ import {
   CaretCircleDown,
   CheckSquare,
   Clock,
-  Copy,
   Gauge,
   GridFour,
   Hash,
@@ -29,6 +28,7 @@ import {
   Article,
   DotsThreeOutline,
 } from "@phosphor-icons/react";
+import { CopyButton } from "./confirm-button";
 import { useT, useLocale } from "./i18n";
 import { Select } from "./select";
 import { SurveyRunner } from "./survey-runner";
@@ -174,7 +174,6 @@ export function SurveyBuilder({
     revision.current += 1;
     setDirtyState(on);
   };
-  const [copied, setCopied] = useState(false);
   // Sharing switches answer at once and fall back when saving fails.
   const [share, setShare] = useState({ enabled: !!form?.enabled, public: form ? form.internal === 0 : false, anonymous: !!form?.anonymous });
   // Who may share publicly (#819): asked while the survey is not public yet.
@@ -620,17 +619,7 @@ export function SurveyBuilder({
           {share.enabled && link ? (
             <div className="copy-field">
               <input readOnly value={link} aria-label={t("Link zur Umfrage", "Survey link")} onFocus={(e) => e.currentTarget.select()} />
-              <button
-                type="button"
-                className="button compact"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(link).catch(() => {});
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-              >
-                <Copy /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-              </button>
+              <CopyButton className="button compact" value={link} />
               <a className="button compact" href={link} target="_blank" rel="noreferrer">
                 {t("Öffnen", "Open")}
               </a>

@@ -6,7 +6,8 @@
 // hover with the mouse, a long press with a finger, or I on the keyboard
 // for the selected device (components/whiteboard/whiteboard.tsx).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Check, Copy, X } from "@phosphor-icons/react";
+import { Copy, X } from "@phosphor-icons/react";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { deviceKindNames, deviceName, deviceOf, deviceUnits, formatPower, portConnections, zeroU } from "@/lib/whiteboard-rack";
@@ -118,26 +119,9 @@ export function cardPosition(box: ScreenBox, card: { w: number; h: number }, vie
   return { left: clampX(box.left), top: clampY(box.top - GAP - card.h), side: "above" as const };
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
+function CopyValue({ value, label }: { value: string; label: string }) {
   const t = useT();
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className="wb-device-card-copy"
-      aria-label={done ? t("Kopiert", "Copied") : t(`${label} kopieren`, `Copy ${label}`)}
-      title={done ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        } catch {}
-      }}
-    >
-      {done ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-    </button>
-  );
+  return <CopyButton className="wb-device-card-copy" label={t(`${label} kopieren`, `Copy ${label}`)} icon={<Copy size={13} aria-hidden="true" />} value={value} />;
 }
 
 export function DeviceCard({
@@ -238,7 +222,7 @@ export function DeviceCard({
               <dt>{a.label}</dt>
               <dd>
                 <bdi dir="ltr">{a.value}</bdi>
-                <CopyButton value={a.value} label={a.label === "IP" ? t(`IP-Adresse ${a.value}`, `IP address ${a.value}`) : a.label} />
+                <CopyValue value={a.value} label={a.label === "IP" ? t(`IP-Adresse ${a.value}`, `IP address ${a.value}`) : a.label} />
               </dd>
             </div>
           ))}

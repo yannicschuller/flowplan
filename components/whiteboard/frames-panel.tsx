@@ -17,6 +17,7 @@ import {
   PresentationChart,
   X,
 } from "@phosphor-icons/react";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { SHEET_HANDLE } from "../sheet-drag";
 import { WhiteboardDefs, WhiteboardShape, type PageRef, type RowCard } from "./render";
@@ -70,7 +71,7 @@ export function FramesPanel({
   onMove,
   onStep,
   onNotes,
-  onCopyLink,
+  linkTo,
   onExport,
   onPresent,
   onClose,
@@ -93,7 +94,7 @@ export function FramesPanel({
   // the frame twice.
   onStep: (id: string, step: -1 | 1) => void;
   onNotes: (id: string, notes: string) => void;
-  onCopyLink: (id: string) => void;
+  linkTo: (id: string) => string;
   onExport: (id: string) => void;
   onPresent: (frameId?: string) => void;
   onClose: () => void;
@@ -258,9 +259,7 @@ export function FramesPanel({
                       >
                         <Notepad size={15} />
                       </button>
-                      <button type="button" aria-label={t("Link zu diesem Element kopieren", "Copy link to this element")} title={t("Link zu diesem Element kopieren", "Copy link to this element")} onClick={() => onCopyLink(frame.id)}>
-                        <LinkSimple size={15} />
-                      </button>
+                      <CopyButton label={t("Link zu diesem Element kopieren", "Copy link to this element")} icon={<LinkSimple size={15} />} value={() => linkTo(frame.id)} />
                       <button type="button" aria-label={t("Rahmen exportieren", "Export frame")} title={t("Rahmen exportieren", "Export frame")} onClick={() => onExport(frame.id)}>
                         <DownloadSimple size={15} />
                       </button>

@@ -5,9 +5,10 @@
 // which server addresses people may use, and the deliveries of 24 hours.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { messengerErrorText, messengerNames, messengerServices, TELEGRAM_API, type MessengerAdminStatus, type MessengerService } from "@/lib/messenger-services";
+import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
-import { SaveState, SettingGroup, SettingRow, StatusBadge, Switch, useSaveState } from "../../settings-ui";
+import { SaveState, SettingGroup, SettingRow, StatusBadge, Switch, useSaveState, confirmOf, useSaveButton } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
@@ -32,9 +33,10 @@ export default function MessengersSection() {
   const [saveState, run] = useSaveState();
   const [token, setToken] = useState("");
   const [apiUrl, setApiUrl] = useState<string | null>(null);
-  const [botState, runBot] = useSaveState();
+  const [botState, runBot] = useSaveButton();
+  const [removal, runRemoval] = useSaveState();
   const [hosts, setHosts] = useState<string | null>(null);
-  const [hostState, runHosts] = useSaveState();
+  const [hostState, runHosts] = useSaveButton();
   if (!status) return <AdminLoading />;
 
   const post = async (body: Record<string, unknown>) => setStatus(await api<MessengerAdminStatus>("/api/admin/messengers", body));
@@ -120,7 +122,7 @@ export default function MessengersSection() {
           "Mit einem Bot der Instanz verbinden Personen Telegram mit einem Link und einem Einmal-Code – ohne eigenen Bot. Flowplan fragt die Nachrichten des Bots nur ab, während ein Code wartet (getUpdates); eine öffentliche Adresse ist nicht nötig. Erstelle den Bot bei @BotFather.",
           "With a bot of the instance people connect Telegram with a link and a one-time code – without an own bot. Flowplan only asks for the bot's messages while a code waits (getUpdates); no public address is needed. Create the bot with @BotFather.",
         )}
-        actions={<SaveState status={botState} />}
+        actions={<SaveState status={removal} />}
       >
         {bot.configured && (
           <SettingRow
@@ -159,14 +161,15 @@ export default function MessengersSection() {
             <small>{t("Leer: api.telegram.org. Sonst ein eigener Bot-API-Server oder ein Relay/Proxy (auch im eigenen Netz).", "Empty: api.telegram.org. Otherwise an own Bot API server or a relay/proxy (also in the own network).")}</small>
           </label>
           <div className="messenger-actions">
-            <button className="button primary" disabled={botState.state === "saving" || (!token.trim() && bot.source !== "stored")}>
+            <ConfirmButton type="submit" className="button primary" state={confirmOf(botState)} done={t("Gespeichert", "Saved")} disabled={botState.state === "saving" || (!token.trim() && bot.source !== "stored")}>
               {t("Prüfen und speichern", "Check and save")}
-            </button>
+            </ConfirmButton>
             {bot.source === "stored" && (
-              <button type="button" className="button" disabled={botState.state === "saving"} onClick={() => void runBot(() => post({ action: "bot.remove" }))}>
+              <button type="button" className="button" disabled={botState.state === "saving" || removal.state === "saving"} onClick={() => void runRemoval(() => post({ action: "bot.remove" }))}>
                 {t("Bot entfernen", "Remove bot")}
               </button>
             )}
+            <SaveState status={botState} errorOnly />
           </div>
         </form>
       </SettingGroup>
@@ -178,7 +181,6 @@ export default function MessengersSection() {
           "Leer: Personen dürfen jeden öffentlichen Server für Gotify, ntfy, Matrix und eigene Telegram-Bots angeben. Sonst nur diese Hosts, einer pro Zeile (*.example.org für Subdomains); api.telegram.org und ntfy.sh gehen immer.",
           "Empty: people may name any public server for Gotify, ntfy, Matrix and own Telegram bots. Otherwise only these hosts, one per line (*.example.org for subdomains); api.telegram.org and ntfy.sh always work.",
         )}
-        actions={<SaveState status={hostState} />}
       >
         <SettingRow
           label={t("Interne Adressen", "Internal addresses")}
@@ -204,9 +206,10 @@ export default function MessengersSection() {
             <textarea className="messenger-hosts" placeholder={"ntfy.example.org\n*.example.org"} value={hostText} onChange={(e) => setHosts(e.target.value)} />
           </label>
           <div className="messenger-actions">
-            <button className="button" disabled={hostState.state === "saving" || hosts === null}>
+            <ConfirmButton type="submit" className="button" state={confirmOf(hostState)} done={t("Gespeichert", "Saved")} disabled={hostState.state === "saving" || hosts === null}>
               {t("Speichern", "Save")}
-            </button>
+            </ConfirmButton>
+            <SaveState status={hostState} errorOnly />
           </div>
         </form>
       </SettingGroup>

@@ -3,9 +3,10 @@
 // code, quotes and links – rendered as React elements, never as HTML from
 // the answer. Plain text goes through `renderText`, which turns citations
 // like [1] into buttons (components/ai-ask.tsx).
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Check, Copy } from "@phosphor-icons/react";
+import { Fragment, type ReactNode } from "react";
+import { Copy } from "@phosphor-icons/react";
 import { Marked, type Token, type Tokens } from "marked";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 
 const marked = new Marked({ gfm: true, breaks: true });
@@ -133,31 +134,12 @@ function blocks(tokens: Token[], renderText: TextRenderer, prefix: string): Reac
 // to take along – an issue, a command, a snippet – inside a code block.
 function CodeBlock({ text }: { text: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
   return (
     <div className="ai-md-code">
       <pre>
         <code>{text}</code>
       </pre>
-      <button
-        type="button"
-        className="icon-button ai-md-code-copy"
-        aria-label={copied ? t("Kopiert", "Copied") : t("Code kopieren", "Copy code")}
-        title={copied ? t("Kopiert", "Copied") : t("Code kopieren", "Copy code")}
-        onClick={() => {
-          void navigator.clipboard?.writeText(text).then(
-            () => setCopied(true),
-            () => {},
-          );
-        }}
-      >
-        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      </button>
+      <CopyButton className="icon-button ai-md-code-copy" label={t("Code kopieren", "Copy code")} icon={<Copy size={14} aria-hidden="true" />} value={text} />
     </div>
   );
 }

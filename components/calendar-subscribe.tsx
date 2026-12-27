@@ -1,10 +1,10 @@
 "use client";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
-import { useEffect, useRef, useState } from "react";
-import { CalendarPlus, Copy } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { CalendarPlus } from "@phosphor-icons/react";
 import { Modal, api } from "./ui";
 import { canInstallProfile, installProfile } from "./caldav-profile-install";
-import { copyRefusedText, copyToClipboard } from "./clipboard-fallback";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 
@@ -25,7 +25,6 @@ function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [caldav, setCaldav] = useState(false);
-  const linkField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
     setUrl("");
@@ -64,23 +63,12 @@ function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
             <>
               <label>
                 {t("Abo-Link (nur jetzt sichtbar)", "Subscription link (visible only now)")}
-                <input ref={linkField} readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
+                <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
               </label>
               <div className="calendar-subscribe-actions">
-                <button
-                  className="button primary"
-                  onClick={async () => {
-                    // Success only when it was copied (#747); otherwise the
-                    // link is selected in its field to copy by hand.
-                    if (await copyToClipboard(url)) setMessage(t("Link kopiert.", "Link copied."));
-                    else {
-                      linkField.current?.focus();
-                      setMessage(copyRefusedText(t));
-                    }
-                  }}
-                >
-                  <Copy size={15} /> {t("Kopieren", "Copy")}
-                </button>
+                {/* Refused by the browser (#747): the link is selected in its
+                    field to copy by hand. */}
+                <CopyButton className="button primary" value={url} onRefused={setMessage} />
                 <a className="button" href={url.replace(/^https?:/, "webcal:")}>
                   {t("In Kalender-App öffnen", "Open in calendar app")}
                 </a>
@@ -150,9 +138,7 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       {label}
       <span className="copy-field">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="button compact" onClick={() => void navigator.clipboard.writeText(value).catch(() => {})}>
-          <Copy size={14} /> {t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button compact" value={value} />
       </span>
     </label>
   );
