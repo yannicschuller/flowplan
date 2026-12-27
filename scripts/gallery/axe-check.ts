@@ -12,7 +12,9 @@ import { join } from "node:path";
 import type { AxeFinding } from "./axe";
 
 export type Cause = { rule: string; impact: string; where: string; help: string; count: number; scenes: string[]; variants: string[]; html: string; details: string[] };
-export type Known = { rule: string; where: string; impact: string };
+// `reason`: why a cause stays (a false finding, or meant that way) – the others
+// are still to be fixed.
+export type Known = { rule: string; where: string; impact: string; reason?: string };
 export const KNOWN_FILE = join(import.meta.dirname, "axe-known.json");
 
 const IMPACT = ["critical", "serious", "moderate", "minor"];
@@ -38,9 +40,9 @@ export function compareKnown(causes: Cause[], known: Known[], complete: boolean)
   return { added: causes.filter((c) => !listed.has(keyOf(c))), gone: complete ? known.filter((k) => !found.has(keyOf(k))) : [] };
 }
 
-const knownText = (list: Known[]) =>
-  `{\n  "//": "What axe-core finds over the gallery's scenes and is not fixed yet (scripts/gallery/axe-check.ts). It may only shrink.",\n  "causes": [\n${list
-    .map((k) => `    ${JSON.stringify({ rule: k.rule, impact: k.impact, where: k.where })}`)
+export const knownText = (list: Known[]) =>
+  `{\n  "//": "What axe-core finds over the gallery's scenes and is not fixed (scripts/gallery/axe-check.ts); a reason says why one stays. It may only shrink.",\n  "causes": [\n${list
+    .map((k) => `    ${JSON.stringify({ rule: k.rule, impact: k.impact, where: k.where, reason: k.reason })}`)
     .sort()
     .join(",\n")}\n  ]\n}\n`;
 
@@ -61,7 +63,7 @@ function main(args: string[]) {
   if (gone.length) console.log(`\nGone – take them out of scripts/gallery/axe-known.json (--shrink):\n\n${gone.map((k) => `- ${k.rule} \`${k.where}\``).join("\n")}`);
   if (failed.length) console.log(`\nScenes that failed:\n\n${failed.map((f) => `- ${f}`).join("\n")}`);
   if (args.includes("--json")) writeFileSync("axe-causes.json", JSON.stringify(causes, null, 1));
-  if (args.includes("--init")) writeFileSync(KNOWN_FILE, knownText(causes));
+  if (args.includes("--init")) writeFileSync(KNOWN_FILE, knownText(causes.map((c) => ({ ...c, reason: known.find((k) => keyOf(k) === keyOf(c))?.reason }))));
   else if (args.includes("--shrink")) writeFileSync(KNOWN_FILE, knownText(known.filter((k) => !gone.includes(k))));
   else if (added.length || gone.length) process.exitCode = 1;
 }

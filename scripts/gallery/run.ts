@@ -400,7 +400,11 @@ async function main() {
         settle: () => settlePage(page),
         open: async (path: string) => {
           if (!scene.realTime) await page.clock.setFixedTime(FIXED_TIME);
-          await page.goto(path.startsWith("#") ? `${origin}/${path}` : `${origin}${path}`);
+          const url = path.startsWith("#") ? `${origin}/${path}` : `${origin}${path}`;
+          // The address that is open already: going there again would load
+          // nothing, and what the scene made meanwhile would be missing.
+          if (page.url() === url) await page.reload();
+          else await page.goto(url);
           if (path.startsWith("#")) await page.locator(".sidebar").first().waitFor({ state: "attached" });
           await settlePage(page);
         },
