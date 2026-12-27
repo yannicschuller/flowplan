@@ -27,6 +27,7 @@
 // else): everywhere else fpo_… is no token at all.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { allow } from "./action-limits";
 import { apiTokenIdentity, noteTokenUse } from "./api-tokens";
 import { appUrl, HttpError } from "./auth";
 import { all, id, lockFor, one, run, transaction } from "./db";
@@ -163,6 +164,7 @@ export async function decide(user: Identity, input: unknown, headers?: Headers, 
   if (b.account !== user.id) throw new HttpError(409, "Du bist inzwischen mit einem anderen Konto angemeldet. Lade die Seite neu.");
   const checked = await checkRequest(b.request, user, now);
   if (!checked.ok) throw new HttpError(400, "Diese Anfrage gilt nicht mehr. Starte die Verbindung in der App noch einmal.");
+  if (!allow(`oauth-consent:${user.id}`, 30, MINUTE, now)) throw new HttpError(429, "Zu viele Anfragen. Bitte warte eine Minute.");
   const { client, request, host } = checked;
   const back = new URL(request.redirect_uri);
   // Added to a query the app's address may already have (RFC 6749 §3.1.2).

@@ -21,6 +21,8 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 export const MAX_REDIRECTS = 10;
 const MAX_URI = 1000;
+// All addresses of one registration together: what strangers may store.
+const MAX_URIS = 3000;
 const MAX_NAME = 80;
 // Registrations: per address and for the whole instance, per hour.
 export const REGISTRATIONS_PER_ADDRESS = 20;
@@ -112,6 +114,7 @@ export async function registerClient(input: unknown, address: string, now = Date
   if (!parsed.success) throw new OAuthError(400, "invalid_client_metadata", `redirect_uris is required, with at most ${MAX_REDIRECTS} addresses.`);
   const { redirect_uris: uris, grant_types: grants, response_types: responses } = parsed.data;
   if (!uris.every(validRedirect)) throw new OAuthError(400, "invalid_redirect_uri", "Every redirect URI has to be https, or http on 127.0.0.1, [::1] or localhost, without a fragment.");
+  if (uris.join("").length > MAX_URIS) throw new OAuthError(400, "invalid_client_metadata", `The redirect URIs together may have at most ${MAX_URIS} characters.`);
   if ((grants && !grants.includes("authorization_code")) || (responses && !responses.includes("code")))
     throw new OAuthError(400, "invalid_client_metadata", "Only the authorization code grant is supported.");
   await run(

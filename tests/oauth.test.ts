@@ -240,6 +240,7 @@ test("registration: limits per address, checked addresses, clean names, unused o
     assert.equal((await register({ redirect_uris: [uri] })).body.error, "invalid_redirect_uri", String(uri));
   assert.equal((await register({})).body.error, "invalid_client_metadata");
   assert.equal((await register({ redirect_uris: Array(11).fill(BACK) })).status, 400);
+  assert.equal((await register({ redirect_uris: [1, 2, 3, 4].map((n) => `https://chat.example.com/${n}${"a".repeat(900)}`) })).status, 400);
   assert.equal((await register({ redirect_uris: [BACK], grant_types: ["client_credentials"] })).status, 400);
   assert.equal((await register({ redirect_uris: [BACK], client_name: "x".repeat(40_000) })).status, 413);
   const odd = await register({ redirect_uris: [BACK], client_name: `  Flow\u202Eplan\u0000\n${"x".repeat(200)}` });
@@ -345,6 +346,13 @@ test("the consent page is in no frame, and its answer needs no other form target
   const config = (await import("../next.config")).default as { headers?: () => Promise<{ source: string; headers: { key: string; value: string }[] }[]> };
   const rule = (await config.headers!()).filter((r) => r.source === "/oauth/:path*").flatMap((r) => r.headers);
   assert.deepEqual(rule.find((h) => h.key === "X-Frame-Options")?.value, "DENY");
+});
+
+test("a sign-in on the way comes back to the consent, and only there", async () => {
+  const { loginReturnPath } = await import("../lib/page-location");
+  const path = `/oauth/authorize?${new URLSearchParams(authorizeRequest("app_x").request)}`;
+  assert.equal(loginReturnPath(path), path);
+  for (const other of ["/oauth/authorize", `/${path}`, `https://evil.test${path}`, `${path}#x`, `${path}\\evil`, "/oauth/other?x=1", `${path} x`, `${path}${"a".repeat(9000)}`]) assert.equal(loginReturnPath(other), "/", other);
 });
 
 // ---- Codes ----
