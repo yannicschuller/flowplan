@@ -13216,9 +13216,11 @@ tr.order-drop-after > td {
   height: 16px;
   cursor: pointer;
 }
+.database-group-header > .icon-button {
+  flex: none;
+}
 .database-group-header .group-toggle {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--text);
@@ -13228,20 +13230,22 @@ tr.order-drop-after > td {
   text-align: left;
 }
 .group-toggle > span:first-of-type {
-  /* The name keeps its width on narrow screens, where the group's
-     checkbox now takes the selection column (#1347); the totals shorten
-     instead. */
-  flex-shrink: 0;
+  /* On narrow screens, where the group's checkbox takes the selection
+     column (#1347), the totals shorten first (.group-summary), then the
+     name – never the buttons after them, which left the screen. */
+  min-width: 0;
   max-width: min(250px, 40vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.group-toggle svg {
+.group-toggle svg,
+.group-toggle > .muted {
   flex-shrink: 0;
 }
 .group-summary {
   display: flex;
+  flex-shrink: 1000;
   gap: 12px;
   flex-wrap: wrap;
   min-width: 0;
@@ -32852,6 +32856,18 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   padding-top: var(--safe-top);
 }
 
+/* Shared pages have no app shell around them that keeps out of the notch. */
+.public-page {
+  padding-left: max(25px, var(--safe-left));
+  padding-right: max(25px, var(--safe-right));
+}
+@media (max-width: 767.98px) {
+  .public-page {
+    padding-left: max(20px, var(--safe-left));
+    padding-right: max(20px, var(--safe-right));
+  }
+}
+
 /* Dialogs keep out of the safe areas as well. A centred dialog is centred
    in the room between them and never taller or wider than that room (with
    a margin), so its heading and buttons do not slide under the status bar
@@ -47581,6 +47597,11 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
    CSS build rewrites :dir() into language lists). */
 .document-editor > :is(h1, h2, h3, h4, h5, h6) {
   position: relative;
+}
+/* A heading on the first line stands beside the outline's button (a float),
+   not under it: its arrow at the end of the line lay below the button. */
+.document-editor > :first-child:has(> .heading-fold) {
+  display: flow-root;
 }
 .heading-fold {
   position: absolute;

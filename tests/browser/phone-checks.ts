@@ -125,7 +125,21 @@ export async function phoneProblems(page: Page, { safe }: { safe: (typeof SAFE_A
           continue;
         }
         if ((r.right > W + 2 || r.left < -2) && r.width <= W && !scrollerX(el)) say("cut off", el, `from ${Math.round(r.left)} to ${Math.round(r.right)}`);
-        const hit = document.elementFromPoint(cx, cy);
+        let hit = document.elementFromPoint(cx, cy);
+        // Not a cover: a bar still on its way (it hides while scrolling), and
+        // a frozen column the control scrolls out from under.
+        if (hit && !target.contains(hit) && !hit.contains(target)) {
+          await Promise.race([Promise.allSettled(document.getAnimations().map((a) => (a.effect?.getComputedTiming().endTime === Infinity ? null : a.finished))), new Promise((r) => setTimeout(r, 600))]);
+          const scroller = scrollerX(target);
+          let frozen: Element | null = scroller?.contains(hit) ? hit : null;
+          while (frozen && frozen !== scroller && getComputedStyle(frozen).position !== "sticky") frozen = frozen.parentElement;
+          if (scroller && frozen && frozen !== scroller) {
+            scroller.scrollLeft -= frozen.getBoundingClientRect().right - target.getBoundingClientRect().left;
+            await frame();
+          }
+          const now = target.getBoundingClientRect();
+          hit = document.elementFromPoint(now.left + now.width / 2, now.top + now.height / 2);
+        }
         const labels = [...((el as HTMLInputElement).labels ?? [])];
         if (!hit || hit === target || target.contains(hit) || hit.contains(target) || labels.some((l) => l.contains(hit))) continue;
         // A link in several lines: its middle may be the line's end.
