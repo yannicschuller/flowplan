@@ -10254,7 +10254,7 @@ const publicScenes: Scene[] = [
     group: "Public",
     title: "Published pages with side bar",
     signedOut: true,
-    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/document-outline.tsx"],
+    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/local-day.tsx", "components/document-outline.tsx"],
     steps: async (page, ctx) => {
       await publishedSite(ctx);
       if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();

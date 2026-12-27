@@ -1,5 +1,5 @@
 // A new text document, spreadsheet or presentation in a folder, empty or
-// with something to start from (`start`, lib/office-start/)
+// with something to start from (`start`, lib/office-start/; `today`: the day it is where the person is)
 // (#1664, POST /api/office/new), stored like an upload: the folder's rights,
 // names, quota and storage (lib/page-upload.ts). Only while there is an
 // office server that can edit it.
@@ -23,9 +23,9 @@ import { uploadsDir } from "./storage";
 import { pagesChanged } from "./workspace-live";
 import type { Identity } from "./types";
 
-const input = z.object({ pageId: z.uuid().optional(), spaceId: z.uuid().optional(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190), start: z.enum(OFFICE_START_IDS).optional() });
+const input = z.object({ pageId: z.uuid().optional(), spaceId: z.uuid().optional(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190), start: z.enum(OFFICE_START_IDS).optional(), today: z.iso.date().optional() });
 export async function newOfficeFile(user: Identity, raw: unknown) {
-  const { pageId: into, spaceId, kind, name, start } = input.parse(raw);
+  const { pageId: into, spaceId, kind, name, start, today } = input.parse(raw);
   if (start && !officeStarts(kind).includes(start)) throw new HttpError(400, "Ungültige Eingabe.");
   const pageId = into ?? (await officeFolder(user, z.uuid().parse(spaceId)));
   const page = await requireFolder(user, pageId, true);
@@ -36,7 +36,7 @@ export async function newOfficeFile(user: Identity, raw: unknown) {
   const extension = newOfficeExtension(offer.newFormat, kind) as BlankExtension;
   // Another office server may want OpenDocument: those are only made empty.
   if (start && !["docx", "xlsx", "pptx"].includes(extension)) throw new HttpError(400, "Ungültige Eingabe.");
-  const content = start ? (await import("./office-start")).startedOfficeFile(start, contentLocale() === "de") : blankOfficeFile(extension);
+  const content = start ? (await import("./office-start")).startedOfficeFile(start, contentLocale() === "de", today ? new Date(`${today}T00:00:00Z`) : undefined) : blankOfficeFile(extension);
   const file = { id: id(), name: sanitizeFileName(`${name.replace(new RegExp(`\\.${extension}$`, "i"), "")}.${extension}`), mime: OFFICE_MIMES[extension], size: content.length };
   mkdirSync(incomingDir(uploadsDir()), { recursive: true });
   const path = resolve(incomingDir(uploadsDir()), `office-${randomBytes(12).toString("hex")}`);

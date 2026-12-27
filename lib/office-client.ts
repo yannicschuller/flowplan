@@ -64,7 +64,9 @@ async function post<T>(action: string, body: unknown): Promise<T> {
   if (!r.ok) throw new Error(serverMessage(answer.error) || `HTTP ${r.status}`);
   return answer;
 }
+// A template with a date in it means the day it is here, not in UTC.
+const dayHere = (at: Date) => `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
 // Into a folder, or into the folder "Office" of a space.
-export const newOfficeFile = (where: { pageId: string } | { spaceId: string }, kind: OfficeKind, name: string, start?: OfficeStart | null) => post<{ id: string; name: string; pageId: string }>("new", { ...where, kind, name, ...(start ? { start } : {}) });
+export const newOfficeFile = (where: { pageId: string } | { spaceId: string }, kind: OfficeKind, name: string, start?: OfficeStart | null) => post<{ id: string; name: string; pageId: string }>("new", { ...where, kind, name, ...(start ? { start, today: dayHere(new Date()) } : {}) });
 export const openOfficeFile = (fileId: string, dark: boolean) => post<import("./office-sessions").OfficeSession>("open", { fileId, dark });
 export const testOfficeServer = (url?: string) => post<import("./office-server").OfficeCheck>("test", url === undefined ? {} : { url });

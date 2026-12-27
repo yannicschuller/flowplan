@@ -81,6 +81,8 @@ import { PublicFolder } from "./public-folder";
 import { publicFolder, publicFolderState } from "@/lib/folder-share";
 import { publicPageClass } from "@/lib/public-page-class";
 import { recordCrumb, recordHref, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/lib/public-nav";
+import { LocalDay } from "./local-day";
+import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
 import { PublicSiteNav } from "./public-site-nav";
 import { showsSidebar, siteAncestors, siteNodes } from "@/lib/public-site";
@@ -346,15 +348,7 @@ async function renderPublishedPage({
   const tag = localeTag(readerLocale);
   // Times of date properties without their own format (#1276).
   const hours = await requestClockHours(readerLocale);
-  const date = (value: string | null | undefined) =>
-    value
-      ? new Date(value.replace(" ", "T") + "Z").toLocaleDateString(tag, {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : "";
+  const date = (value: string | null | undefined) => value && <LocalDay long at={Date.parse(value.replace(" ", "T") + "Z")} tag={tag} />;
   const href = (id: string) =>
     customHost ? `/${id === root.id ? "" : id}` : `/share/${token}${id === root.id ? "" : "/" + id}`;
   const rowHref = (rowId: string) => recordHref(href(page.id), rowId, viewState);
@@ -451,8 +445,7 @@ async function renderPublishedPage({
       {publication && (
         <div className="publication-meta">
           <span className="muted">
-            {publication.published_at &&
-              t(`Veröffentlicht am ${date(publication.published_at)} · `, `Published on ${date(publication.published_at)} · `)}
+            {publication.published_at && around(t(`Veröffentlicht am ${DAY} · `, `Published on ${DAY} · `), date(publication.published_at))}
             {t("Zuletzt geändert am", "Last changed on")}{" "}{date(page.updated_at)}
           </span>
           {/* On the address for public pages (#819) there is no session: the
