@@ -939,8 +939,9 @@ export default function Whiteboard({
     };
     // Asked, as for a document (components/editor.tsx): while the page still
     // runs, the changes get to this device and mostly to the server, too.
+    // Not for a board made offline: all of it is on this device.
     const leaving = (event: BeforeUnloadEvent) => {
-      if (!editable || !(dirty.current || travelling.current)) return;
+      if (!editable || !(dirty.current || travelling.current) || isPendingPage(pageId)) return;
       leave();
       event.preventDefault();
     };
