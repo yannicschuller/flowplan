@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { pageErrors } from "./engines";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { openPasswordForm } from "./sign-in-form";
@@ -37,8 +38,7 @@ test("create an account, sign out, sign in with the password and change it", asy
   test.skip(info.project.name !== "desktop", "Instance setting is global.");
   const context = await browser.newContext();
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const email = `person-${Date.now()}@example.test`;
   try {
     // Closed sign-ups: the page offers signing in only.
@@ -132,8 +132,7 @@ test("an invitation link creates the account while sign-ups are closed", async (
   };
   const context = await browser.newContext();
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const email = `invited-${stamp}@example.test`,
     token = `einladung-${stamp}`;
   try {

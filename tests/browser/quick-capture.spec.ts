@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// This spec answers requests itself: in WebKit those of a page with a service
+// worker pass Playwright's routes by, even the ones the worker leaves alone.
+test.use({ serviceWorkers: "block" });
+
 // Quick capture save failures (#751): a refused capture must surface through
 // the workspace error path, while keeping the capture sheet open with the
 // entered text intact.

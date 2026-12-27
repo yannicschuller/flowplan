@@ -3,6 +3,12 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { ensureAccount } from "./sign-in-form";
+import { editorMod, pageErrors } from "./engines";
+
+// Some of these specs answer requests themselves: in WebKit those of a page
+// with a service worker pass Playwright's routes by, even the ones the worker
+// leaves alone.
+test.use({ serviceWorkers: "block" });
 // The first view after a full navigation (editor chunk, comments) may take
 // longer than an assertion's 5 s on a busy dev server.
 const LOAD = 30_000;
@@ -113,7 +119,7 @@ async function fixture(page: Page, browser: Browser) {
   const other = await context.newPage(),
     errors: string[] = [];
   for (const p of [page, other])
-    p.on("pageerror", (e) => errors.push(e.message));
+    pageErrors(p, errors);
   async function open(p: Page, record = false) {
     await p.goto("about:blank");
     await p.goto(`${origin}/#page=${record ? database.id : doc.id}`);
@@ -186,7 +192,7 @@ async function openThread(page: Page) {
 async function retypeEdit(page: Page, text: string) {
   const field = page.getByRole("textbox", { name: "Kommentartext bearbeiten", exact: true });
   await expect(field).toBeFocused();
-  await field.press("ControlOrMeta+a");
+  await field.press(`${await editorMod(page)}+a`);
   await page.keyboard.insertText(text);
   await expect(field).toHaveText(text);
 }
@@ -792,14 +798,14 @@ test("formatted comments support keyboard mentions, links, lists and rich edits 
     });
     const composer = page.locator(".comment-composer");
     await input.fill("Important");
-    await input.press("ControlOrMeta+a");
+    await input.press(`${await editorMod(page)}+a`);
     await composer
       .getByRole("button", { name: "Kommentar: Fett", exact: true })
       .click();
     await expect(input.locator("strong")).toHaveText("Important");
-    await input.press("ControlOrMeta+z");
+    await input.press(`${await editorMod(page)}+z`);
     await expect(input.locator("strong")).toHaveCount(0);
-    await input.press("ControlOrMeta+Shift+z");
+    await input.press(`${await editorMod(page)}+Shift+z`);
     await expect(input.locator("strong")).toHaveText("Important");
     await input.press("ArrowRight");
     await input.press("End");
@@ -808,7 +814,7 @@ test("formatted comments support keyboard mentions, links, lists and rich edits 
         (element as HTMLElement & { editor: any }).editor.state.selection.empty,
       ))
       .toBe(true);
-    await input.press("ControlOrMeta+b");
+    await input.press(`${await editorMod(page)}+b`);
     await input.pressSequentially(` @${readerName}`);
     await expect(
       composer.getByRole("option", {
@@ -936,8 +942,8 @@ test("rich reply drafts survive reload and revoked mention access keeps the unse
     await create(page, "Reply here");
     const reply = page.getByRole("textbox", { name: "Antwort", exact: true });
     await reply.fill("Pending");
-    await reply.press("ControlOrMeta+a");
-    await reply.press("ControlOrMeta+i");
+    await reply.press(`${await editorMod(page)}+a`);
+    await reply.press(`${await editorMod(page)}+i`);
     await reply.press("ArrowRight");
     const composer = page.locator(".inline-comment-panel .comment-composer");
     await composer
@@ -1026,7 +1032,7 @@ test("comment editors reject oversized input and unsafe links while retaining us
     await expect(composer.getByRole("alert")).toContainText("5.000");
     await expect(input).toHaveText(original);
     await input.fill("Safe comment");
-    await input.press("ControlOrMeta+a");
+    await input.press(`${await editorMod(page)}+a`);
     await composer
       .getByRole("button", { name: "Kommentar: Link", exact: true })
       .click();

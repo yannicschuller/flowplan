@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { appMod, pageErrors } from "./engines";
 
 test("quick search finds compound words and records, filters by kind and opens entries", async ({
   page,
 }, testInfo) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -47,7 +47,7 @@ test("quick search finds compound words and records, filters by kind and opens e
   });
   await page.goto(`/#page=${p.id}`);
   await expect(page.locator(".data-table")).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.press(`${appMod(page)}+k`);
   const dialog = page.getByRole("dialog", {
     name: "Schnellsuche",
     exact: true,
@@ -103,7 +103,7 @@ test("quick search finds compound words and records, filters by kind and opens e
     body: `Nachfrage beim Hausmeister ${tag}`,
   });
   await page.keyboard.press("Escape");
-  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.press(`${appMod(page)}+k`);
   await input.fill(`hausmeister ${tag}`);
   await dialog.getByRole("radio", { name: "Kommentare", exact: true }).click();
   const commentHit = dialog.getByRole("option", { name: /Kommentar von/ });
@@ -136,7 +136,7 @@ test("opening the quick search and typing do not render the workspace", async ({
   const list = dialog.getByRole("listbox", { name: "Ergebnisse und Befehle" });
   for (let i = 0; i < 3 && !counts.includes(0); i++) {
     const before = await renders();
-    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.press(`${appMod(page)}+k`);
     const input = dialog.getByLabel("Suchen oder Befehl");
     await expect(input).toBeFocused();
     await expect(list).toBeVisible();

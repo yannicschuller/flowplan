@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { appMod, pageErrors } from "./engines";
 
 // ⌘K. The start page is server-rendered: the shortcut works once the app
 // has hydrated (slow after a load on the dev server), so it is pressed
@@ -6,15 +7,14 @@ import { test, expect, type Page } from "@playwright/test";
 async function openPalette(page: Page) {
   const input = page.getByLabel("Suchen oder Befehl");
   await expect(async () => {
-    if (!(await input.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    if (!(await input.isVisible())) await page.keyboard.press(`${appMod(page)}+k`);
     await expect(input).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
   return input;
 }
 
 test("⌘K runs commands; focus mode counts words towards a goal", async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

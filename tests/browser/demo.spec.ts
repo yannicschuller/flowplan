@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { pageErrors } from "./engines";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
@@ -23,8 +24,7 @@ test("the demo button opens a throwaway workspace that is deleted on leaving", a
       .run(JSON.stringify(on));
   const context = await browser.newContext({ locale: "de-DE" });
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   try {
     // The website's "Demo ausprobieren" links to /demo (app/demo/page.tsx):
     // switched off it leads to the sign-in, switched on it starts a demo.

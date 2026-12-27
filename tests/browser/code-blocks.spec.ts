@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { allowClipboard, pageErrors, readClipboard } from "./engines";
 import { startWriting } from "./phone-bar";
 // The language picker (components/code-language-picker.tsx): a button with
 // the full name, a search in a list below it.
@@ -36,17 +37,13 @@ async function fixture(page: Page, title: string, kind = "document") {
 }
 test("code blocks select languages, preserve literal input, indent, wrap and copy on desktop and mobile", async ({
   page,
-  context,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const f = await fixture(
     page,
     `Code editor ${info.project.name} ${Date.now()}`,
   );
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: f.origin,
-  });
+  await allowClipboard(page, f.origin);
   await page.goto(`/#page=${f.host.id}`);
   await startWriting(page);
   await page
@@ -60,7 +57,7 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
     'const message = "<script>alert(1)</script>";\nconsole.log(message);';
   await code.click();
   await page.evaluate((text) => navigator.clipboard.writeText(text), source);
-  await page.keyboard.press("ControlOrMeta+V");
+  await page.keyboard.press("ControlOrMeta+v");
   await expect(code).toHaveText(source);
   // Pasted code in a plain block: a suggestion, applied only on a click.
   const suggestion = block.getByRole("button", { name: "Sieht aus wie JavaScript – übernehmen?", exact: true });
@@ -85,7 +82,7 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
   const text = await code.textContent();
   await block.getByRole("button", { name: "Kopieren", exact: true }).click();
   await expect(block.getByRole("button", { name: "Kopiert", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  expect(await readClipboard(page)).toBe(text);
   await expect
     .poll(async () => (await f.read()).html)
     .toContain("language-javascript");

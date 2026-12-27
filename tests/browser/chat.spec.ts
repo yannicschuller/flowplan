@@ -1,4 +1,5 @@
 import { test, expect, type Browser } from "@playwright/test";
+import { pageErrors } from "./engines";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -28,8 +29,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     const context = await b.newContext({ locale: "de-DE", storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] } });
     await context.addCookies([{ name: "flowplan_session", value: session, url: origin, httpOnly: true, sameSite: "Lax" }]);
     const page = await context.newPage();
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    const errors = pageErrors(page);
     return { context, page, errors };
   };
   const olgaUser = person("Olga Ost"),
