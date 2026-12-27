@@ -13,7 +13,7 @@ import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { useT } from "../i18n";
 import { useMedia } from "../use-media";
 import { OfficeAwareness } from "./document/awareness";
-import { exportDocx, inText, openView, record, replay, type DocView, type Recorded } from "./document/view";
+import { exportDocx, inText, openView, record, replay, sameSelection, type DocView, type Recorded } from "./document/view";
 import { documentFormats } from "./document/formats";
 import { DocumentShell } from "./document/shell";
 import "superdoc/style.css";
@@ -83,10 +83,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       }
       // The same document as the one before, up to here: the caret goes along
       // with what the others add.
-      if (again) {
-        const { from, to } = before!.core().state.selection;
-        next.core().commands.setTextSelection({ from, to });
-      }
+      if (again) sameSelection(before!.core(), next.core());
       if (room && doc) {
         room.join(doc);
         room.send();

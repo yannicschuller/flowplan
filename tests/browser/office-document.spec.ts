@@ -134,6 +134,25 @@ const insert = async (tab: Page, item: string) => {
 };
 const saved = { timeout: 90_000, intervals: [2000] };
 
+test("a text document: a menu stays open when somebody else begins to write", async ({ page: tab, browser }, info) => {
+  test.setTimeout(120_000);
+  const doc = await fresh(tab, info, "Menü");
+  const other = await visitor(browser, tab);
+  await other.goto(tab.url());
+  await ready(other);
+  await tab.getByRole("button", { name: "Zeilenabstand", exact: true }).click();
+  const menu = tab.getByRole("menu", { name: "Zeilenabstand" });
+  await expect(menu).toBeVisible();
+  // With the first words the document of whoever wrote them is everybody's.
+  await pages(other).locator(".superdoc-line").first().click();
+  await other.keyboard.type("Hallo");
+  await expect(pages(tab)).toContainText("Hallo");
+  await tab.waitForTimeout(500);
+  await expect(menu).toBeVisible();
+  await other.context().close();
+  await doc.done();
+});
+
 test("a text document: table of contents", async ({ page: tab }, info) => {
   test.setTimeout(180_000);
   const { file, done } = await fresh(tab, info, "Verzeichnis");
