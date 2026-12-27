@@ -4045,9 +4045,24 @@ tr:hover .row-open,
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* Values never get wider than the place they are in, in any view: a chip
+   ends in "…", a person's name wraps (one line in a table, below), and what
+   holds several of them may shrink. Views only say what differs. */
+.tags,
+.person-cell,
+.person-cells,
+.relation-links,
+.file-cell {
+  min-width: 0;
+  max-width: 100%;
+}
 .tag {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  vertical-align: middle;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: var(--radius-xs);
   padding: 2px 7px;
   font-size: var(--text-xs);
@@ -4125,6 +4140,26 @@ tr:hover .row-open,
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.person-cell > .avatar {
+  flex: none;
+}
+.person-cell-name,
+.relation-name {
+  min-width: 0;
+}
+.relation-links a {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* One line per value in a table without "Zellen umbrechen"; the title and
+   the opened record say all of it. */
+.data-table:not(.wrap-cells) td :is(.person-cell-name, .relation-name, .relation-links a) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Several people in one property (#535): side by side, wrapping. */
 .person-cells {
@@ -4167,6 +4202,10 @@ tr:hover .row-open,
   gap: 9px;
   padding: 0 0 12px;
 }
+/* A long group name ends in "…"; the count and the buttons stay. */
+:is(.board-column > header, .board-lane-column) > :not(.tag) {
+  flex-shrink: 0;
+}
 .board-column > header > .muted {
   font-size: var(--text-xs);
 }
@@ -4199,9 +4238,6 @@ tr:hover .row-open,
 .board-column.collapsed > header > .tag {
   writing-mode: vertical-rl;
   max-height: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .group-move {
   display: inline-flex;
@@ -4270,7 +4306,6 @@ tr:hover .row-open,
 }
 .board-lane-column.collapsed .tag {
   max-width: 24px;
-  overflow: hidden;
 }
 .board-lane {
   border-bottom: 1px solid var(--border);
@@ -4347,11 +4382,10 @@ tr:hover .row-open,
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.card-properties :is(.tags, .relation-links, .file-cell, .person-cell, .date-cell) {
+.card-properties .date-cell {
   min-width: 0;
   max-width: 100%;
 }
-.card-properties .tag,
 .card-properties .sprint-chip {
   display: inline-block;
   max-width: 100%;
@@ -4359,13 +4393,6 @@ tr:hover .row-open,
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
-}
-.card-properties .relation-links a {
-  min-width: 0;
-  max-width: 100%;
-}
-.card-properties .person-cell .avatar {
-  flex-shrink: 0;
 }
 .card-open {
   color: var(--paint-blue-80);
@@ -8615,6 +8642,7 @@ mark[data-color],
 .row-detail h2 {
   font-size: var(--display-md);
   margin-bottom: 27px;
+  overflow-wrap: anywhere;
 }
 .reminder-choice {
   display: flex;
@@ -8967,16 +8995,10 @@ button.record-value:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.record-value .tags {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: 0;
-}
-.record-value .person-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* The opened record says every value in full. */
+.record-value .tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* A web address, mail, phone or files: the links open, the rest of the
    row (a pencil at its end) opens the editor. */
@@ -11422,8 +11444,15 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table th > button {
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.configurable-table th > button > :not(.th-name) {
+  flex: none;
+}
+.th-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .configurable-table td:first-child {
   min-width: 0;
@@ -11553,6 +11582,11 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .column-fitting :is(th, td) * {
   white-space: nowrap !important;
   flex-wrap: nowrap !important;
+}
+/* … and every value at its own width, not cut to the column's. */
+.column-fitting :is(.tag, .tags, .person-cell, .person-cells, .relation-links, .relation-links a, .th-name) {
+  flex-shrink: 0;
+  max-width: none !important;
 }
 .column-resizer:hover,
 .column-resizer:focus {
@@ -13026,7 +13060,6 @@ tr.order-drop-after > td {
   overflow-wrap: anywhere;
 }
 .feed-properties .tag {
-  max-width: 100%;
   white-space: normal;
 }
 .feed-document {
@@ -38924,9 +38957,6 @@ tr:hover .row-open-mark,
 .data-table.wrap-cells :is(.tag, .cell-link, .cell-link-text, .person-cell),
 .data-table.wrap-cells td .date-cell-text {
   white-space: normal;
-}
-.data-table.wrap-cells .tag {
-  max-width: 100%;
 }
 /* Files cells with "Zellen umbrechen" (#1311, components/file-thumbnails.tsx):
    the images as square thumbnails, side by side and wrapping, as big as

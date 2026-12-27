@@ -217,6 +217,7 @@ import { DatabaseImportMenu } from "./database-import-menu";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked, type ContactsData } from "./contacts";
 import { DeviceCalendarNotice, deviceLocked, type DeviceCalendarData } from "./device-calendar-notice";
 import { RecordToPage } from "./record-to-page";
+import { MoreValues, CELL_VALUES } from "./more-values";
 import { RollupValue } from "./rollup-value";
 import {
   allowedAggregates,
@@ -3793,7 +3794,9 @@ function DatabaseViewBody({
   // `place`: a table cell (links open, line breaks as spaces), a card or
   // list entry (a button: no links inside, line breaks as spaces) or a
   // block (the feed: line breaks shown).
-  function display(r: Row, f: Field, place: "cell" | "button" | "block" = "cell") {
+  // `most`: how many values of one property are shown before "+3" (a table
+  // row stays low, components/more-values.tsx).
+  function display(r: Row, f: Field, place: "cell" | "button" | "block" = "cell", most = Infinity) {
     const v = r.cells[f.id];
     // Formatted text (#126).
     if (isFormattedText(f, fields))
@@ -3833,7 +3836,7 @@ function DatabaseViewBody({
               </span>
             ))}
             {urls.length > 3 && (
-              <span className="muted">+{urls.length - 3}</span>
+              <MoreValues names={urls.slice(3).map((url) => fileLabel(url, names))} />
             )}
           </span>
         )
@@ -3882,17 +3885,18 @@ function DatabaseViewBody({
         return (
           <span className="person-cell">
             <Avatar name={people[0].name} userId={people[0].id} small />
-            {people[0].name}
+            <span className="person-cell-name" title={people[0].name}>{people[0].name}</span>
           </span>
         );
       return (
         <span className="person-cells">
-          {people.map((u) => (
+          {people.slice(0, most).map((u) => (
             <span key={u.id} className="person-cell">
               <Avatar name={u.name} userId={u.id} small />
-              {u.name}
+              <span className="person-cell-name" title={u.name}>{u.name}</span>
             </span>
           ))}
+          <MoreValues names={people.slice(most).map((u) => u.name)} />
         </span>
       );
     }
@@ -3900,18 +3904,20 @@ function DatabaseViewBody({
       const values = Array.isArray(v) ? v : v ? [v] : [];
       return (
         <span className="tags">
-          {values.map((s, i) => (
+          {values.slice(0, most).map((s, i) => (
             <span
               key={String(s) + i}
               className={chipClass(f, String(s))}
               {...optionData(f, String(s))}
-              // A deep tag path shortened ("…/Skin/Eczema", #1045), whole in the title.
-              title={isTagField(f) && tagLabel(String(s)) !== String(s) ? String(s) : undefined}
+              // Whole in the title: a chip ends in "…", a deep tag path is
+              // shortened ("…/Skin/Eczema", #1045).
+              title={String(s)}
             >
               {isTagField(f) && <TagSymbol icon={tagByName(tagOptions.tags, String(s)).icon} />}
               {isTagField(f) ? tagLabel(String(s)) : String(s)}
             </span>
           ))}
+          <MoreValues names={values.slice(most).map(String)} />
         </span>
       );
     }
@@ -3924,10 +3930,11 @@ function DatabaseViewBody({
       );
     if (f.type === "relation") {
       const ids = Array.isArray(v) ? (v as string[]) : [];
+      const nameOf = (target: Row | undefined) => (target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
       // Each related record links to its own entry.
       return (
         <span className="relation-links">
-          {ids.map((rid) => {
+          {ids.slice(0, most).map((rid) => {
             const target = related[f.relationPage || ""]?.find(
               (x) => x.id === rid,
             );
@@ -3958,14 +3965,15 @@ function DatabaseViewBody({
                 ) : (
                   place === "button" && <span className="relation-dot" aria-hidden="true" />
                 )}
-                {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
+                <span className="relation-name" title={nameOf(target)}>{nameOf(target)}</span>
               </a>
             ) : (
               <span key={rid} className="muted">
-                {t("Nicht verfügbar", "Not available")}
+                {nameOf(undefined)}
               </span>
             );
           })}
+          <MoreValues names={ids.slice(most).map((rid) => nameOf(related[f.relationPage || ""]?.find((x) => x.id === rid)))} />
         </span>
       );
     }
@@ -5307,7 +5315,7 @@ function DatabaseViewBody({
                   // A required property without a value (#443).
                   <RequiredMissing />
                 ) : (
-                  display(r, f)
+                  display(r, f, "cell", wrapCells ? undefined : CELL_VALUES)
                 )}
               </span>
             )}
@@ -6423,7 +6431,7 @@ function DatabaseViewBody({
                       <span className="property-type">
                         <FieldTypeIcon field={f} />
                       </span>
-                      {f.name}
+                      <span className="th-name">{f.name}</span>
                       <FieldLock field={f} groups={data.groups || []} />
                     </button>
                     {viewEditable && (
@@ -6704,7 +6712,7 @@ function DatabaseViewBody({
                     }}
                   />
                 </button>
-                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))}>
+                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))} title={g.label}>
                   {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
                 </span>
@@ -6847,7 +6855,7 @@ function DatabaseViewBody({
                     }}
                   />
                 </button>
-                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))}>
+                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))} title={g.label}>
                   {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
                 </span>
