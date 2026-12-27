@@ -171,7 +171,7 @@ export function ChartGraphic({
     axis = (tick: number) => axisFormat(tick, wholeSteps);
   const label = (p: ChartPoint) =>
     describe?.(p) ??
-    t(`${p.label}: ${format(p.value)} · ${p.rows.length} Einträge`, `${p.label}: ${format(p.value)} · ${p.rows.length} records`);
+    `${p.label}: ${format(p.value)} · ${p.rows.length === 1 ? t("1 Eintrag", "1 record") : t(`${p.rows.length} Einträge`, `${p.rows.length} records`)}`;
   const interaction = (p: ChartPoint) => ({
     role: "button",
     tabIndex: 0,
@@ -490,8 +490,10 @@ function SeriesGraphic({
   const { ticks, scale } = chartDomain(extents, config);
   const wholeSteps = ticks.every(Number.isInteger),
     axis = (tick: number) => axisFormat(tick, wholeSteps);
-  const label = (p: ChartPoint, s: ChartSeries) =>
-    t(`${p.label} · ${s.label}: ${formatOf(s.key)(cell(p, s).value)} · ${cell(p, s).rows.length} Einträge`, `${p.label} · ${s.label}: ${formatOf(s.key)(cell(p, s).value)} · ${cell(p, s).rows.length} records`);
+  const label = (p: ChartPoint, s: ChartSeries) => {
+    const n = cell(p, s).rows.length;
+    return `${p.label} · ${s.label}: ${formatOf(s.key)(cell(p, s).value)} · ${n === 1 ? t("1 Eintrag", "1 record") : t(`${n} Einträge`, `${n} records`)}`;
+  };
   const interaction = (p: ChartPoint, s: ChartSeries) => ({
     role: "button",
     tabIndex: 0,

@@ -102,7 +102,7 @@ test("workspace settings confirmations show as info toasts, not as errors", asyn
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
   await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
-  await expect(wizard.getByText(/1 Einträge und 0 Kommentare importiert\./)).toBeVisible({ timeout: 30_000 });
+  await expect(wizard.getByText(/1 Eintrag und 0 Kommentare importiert\./)).toBeVisible({ timeout: 30_000 });
   await wizard.getByRole("button", { name: "Öffnen" }).click();
   await expect(page.locator(".toast-error")).toHaveCount(0);
   await expect(page.getByText("Erste Karte").first()).toBeVisible();

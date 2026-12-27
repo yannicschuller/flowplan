@@ -109,7 +109,7 @@ test("charts split groups into data series with legend, stacking, drill-down and
     fullPage: true,
   });
   await page
-    .getByRole("button", { name: "Open · App: 5 · 1 Einträge", exact: true })
+    .getByRole("button", { name: "Open · App: 5 · 1 Eintrag", exact: true })
     .click();
   const entries = page.getByRole("dialog", {
     name: "Einträge · Open · App",

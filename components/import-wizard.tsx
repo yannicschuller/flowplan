@@ -577,7 +577,7 @@ export function ImportWizard({
         const response = await fetch("/api/import/tracker", { method: "POST", body });
         const result = (await response.json().catch(() => ({}))) as { error?: string; rows?: number; comments?: number; pageId?: string };
         if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
-        return { lines: [t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };
+        return { lines: [result.rows === 1 ? t(`1 Eintrag und ${result.comments} Kommentare importiert.`, `1 record and ${result.comments} comments imported.`) : t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };
       }
       case "notion": {
         setProgress({ phase: "work", share: null });
@@ -1221,7 +1221,7 @@ function SourcePreview({ preview, mode, options, name }: { preview: Preview; mod
       </strong>
       <ul className="import-wizard-counts">
         {mode === "pages" && preview.wrapper && <li>{t(`Alles unter einer Seite „${preview.wrapper}“`, `Everything below a page “${preview.wrapper}”`)}</li>}
-        {!(preview.notebooks && !preview.pages) && <li>{mode === "database" ? t(`${shownPages} Einträge`, `${shownPages} records`) : t(`${shownPages} Seiten`, `${shownPages} pages`)}</li>}
+        {!(preview.notebooks && !preview.pages) && <li>{mode === "database" ? shownPages === 1 ? t("1 Eintrag", "1 record") : t(`${shownPages} Einträge`, `${shownPages} records`) : t(`${shownPages} Seiten`, `${shownPages} pages`)}</li>}
         {preview.folders > 0 && mode === "pages" && <li>{t(`${preview.folders} Ordner als Seiten`, `${preview.folders} folders as pages`)}</li>}
         <li>{t(`${preview.files} Dateien (${mb(preview.bytes)} MB)`, `${preview.files} files (${mb(preview.bytes)} MB)`)}</li>
         {preview.tags > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
@@ -1269,7 +1269,7 @@ function ZipPreview({ summary, files }: { summary: ZipSummary; files: File[] }) 
         {summary.pages > 0 && <li>{t(`${summary.pages} Seiten`, `${summary.pages} pages`)}</li>}
         {summary.folders > 0 && <li>{t(`${summary.folders} Ordner als Seiten`, `${summary.folders} folders as pages`)}</li>}
         {summary.databases > 0 && <li>{t(`${summary.databases} Datenbanken`, `${summary.databases} databases`)}</li>}
-        {!!summary.records && <li>{t(`${summary.records} Einträge`, `${summary.records} records`)}</li>}
+        {!!summary.records && <li>{summary.records === 1 ? t("1 Eintrag", "1 record") : t(`${summary.records} Einträge`, `${summary.records} records`)}</li>}
         {summary.whiteboards > 0 && <li>{t(`${summary.whiteboards} Whiteboards`, `${summary.whiteboards} whiteboards`)}</li>}
         <li>{t(`${summary.files} Dateien (${mb(summary.bytes)} MB)`, `${summary.files} files (${mb(summary.bytes)} MB)`)}</li>
       </ul>
@@ -1356,7 +1356,7 @@ function TrackerPreview({ summary }: { summary: TrackerSummary }) {
         {summary.kind === "trello" ? "Trello" : "Jira"}: {summary.name}
       </strong>
       <ul className="import-wizard-counts">
-        <li>{t(`${count(summary.records)} Einträge`, `${count(summary.records)} records`)}</li>
+        <li>{summary.records === 1 ? t("1 Eintrag", "1 record") : t(`${count(summary.records)} Einträge`, `${count(summary.records)} records`)}</li>
         {summary.lists !== undefined && <li>{t(`${summary.lists} Listen als Status`, `${summary.lists} lists as status`)}</li>}
         <li>{t(`${count(summary.comments)} Kommentare`, `${count(summary.comments)} comments`)}</li>
       </ul>
