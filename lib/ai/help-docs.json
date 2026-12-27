@@ -6279,7 +6279,7 @@
     "– Was geht: Dateien und ganze Ordner hochladen, umbenennen, verschieben, kopieren, Versionen, Papierkorb, als ZIP herunterladen. Bilder, PDFs, Videos, Audio und Textdateien öffnen sich in Flowplan, alles andere wird heruntergeladen.",
     "– Grenzen: 50 MB pro Datei, 500 MB pro ZIP. Ein Ordner zeigt die neuesten 5.000 Dateien.",
     "– In einen normalen Bereich verschieben oder kopieren: Dein Gerät entschlüsselt die Dateien, danach können der Server und alle mit Zugriff auf den Zielordner sie lesen.",
-    "– Aus einem normalen Bereich hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst Original sofort endgültig löschen. In älteren Sicherungen kann es länger bleiben.",
+    "– Aus einem normalen Bereich hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst Original sofort endgültig löschen. In älteren Sicherungen kann es länger bleiben, und sein Dateiname bleibt im Aktivitätsprotokoll der Instanz.",
     "– Zwischen Bereichen kommt nur die aktuelle Version mit.",
     "Wie viele Dateien es sind, ihre ungefähre Größe, wer sie wann hochgeladen hat und die Namen der Ordner (ohne Titel verschlüsseln) sieht der Server."
    ]
@@ -8263,7 +8263,7 @@
    "anchor": "als-zip-herunterladen",
    "paragraphs": [
     "Ordner als ZIP herunterladen packt einen Ordner mit seinen Unterordnern ein, Als ZIP herunterladen die angehakten Dateien. Denselben Eintrag gibt es im Menü ⋯ der Seite.",
-    "– Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Gesperrte Unterordner fehlen.",
+    "– Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Unterordner, die geschützt sind oder unter einem Journal mit PIN liegen, fehlen, solange du sie nicht geöffnet hast. Schreibgeschützte sind dabei.",
     "– Andere Seiten unter dem Ordner, etwa Dokumente, sind nicht dabei. Dafür gibt es den Export.",
     "– In ein ZIP passen höchstens 20.000 Dateien und 50 GB, und pro Person laufen zwei gleichzeitig.",
     "– Wird eine Datei während des Downloads gelöscht, nennt sie Fehlende Dateien.txt im ZIP."
@@ -12403,7 +12403,7 @@
     "Hat sich eine Datei geändert, lade sie als neue Version hoch statt als zweite Datei. Ihre Adresse bleibt, und jede Seite, die sie zeigt, zeigt den neuen Inhalt. Neue Version hochladen … und Versionen … stehen im Menü der Datei: in Ordnern, in den Medien, an Datei- und Bildblöcken, in einer Dateien-Eigenschaft und im PDF-Viewer.",
     "Versionen … zeigt, wer wann welche Version hochgeladen hat und wie groß sie ist. Du kannst jede ansehen, herunterladen und wiederherstellen. Wiederherstellen legt eine neue Version an; auch die bisherige bleibt erhalten.",
     "– Dieselbe Art: Ein PDF ersetzt ein PDF, ein Bild ein Bild. Der Name bleibt, die Endung folgt dem neuen Inhalt.",
-    "– Anmerkungen in PDFs bleiben bei der Version, auf der sie entstanden sind. Die neue beginnt ohne; Flowplan sagt es dir vor dem Hochladen. Stellst du die alte Version wieder her, sind sie wieder da.",
+    "– Anmerkungen in PDFs bleiben bei der Version, auf der sie entstanden sind. Die neue beginnt ohne; Flowplan sagt es dir vor dem Hochladen. Stellst du die alte Version wieder her, sind sie wieder da. Kommt eine neue Version, während du noch schreibst, lassen sich deine Striche nicht mehr speichern: Flowplan sagt es dir, und Mit Anmerkungen herunterladen gibt dir das PDF, auf dem du geschrieben hast, mit ihnen.",
     "– Wer darf das? Alle, die die Seite der Datei bearbeiten dürfen. Wer nur liest, sieht immer die aktuelle Version, ebenso alle mit einem Freigabelink.",
     "– Wie lange? Normalerweise bleiben die letzten 20 früheren Versionen, jede 90 Tage lang. Sie zählen zum Speicher. Administratoren ändern beides – 0 Versionen heißt, dass eine neue Version den Inhalt endgültig ersetzt – und sehen unter Speicher & Sicherung, wie viel Platz sie belegen.",
     "Kopien beginnen ohne frühere Versionen, und Exporte enthalten nur die aktuelle. Keine Versionen haben Dateien in verschlüsselten Bereichen, im Chat und in Kommentaren, Aufnahmen und Clips sowie die Dateien von Notizbüchern."
@@ -16314,7 +16314,7 @@
     "– Wiederherstellen holt eine Seite mit den Unterseiten zurück, die mit ihr zusammen gelöscht wurden. Unterseiten, die schon vorher im Papierkorb lagen, bleiben dort – mit ihrer eigenen Frist.",
     "– Endgültig löschen neben einer Seite löscht sie samt ihren Unterseiten im Papierkorb. Der Dialog nennt die Seite und wie viele Unterseiten mitgehen. Dazu brauchst du dasselbe Recht wie zum Löschen: Bearbeiten der Seite. Unterseiten, die du nicht bearbeiten darfst, bleiben einzeln im Papierkorb.",
     "– Papierkorb leeren löscht alles im Papierkorb, was du löschen darfst: Seiten, die du bearbeiten darfst, Bereiche, die du verwaltest, und gelöschte Einträge, die du bearbeiten darfst. Der Dialog zeigt vorher die Anzahl. Seiten aus privaten Bereichen anderer und Seiten, die du nur lesen kannst, bleiben unberührt.",
-    "– Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Das lässt sich nicht rückgängig machen; eine Sicherung bleibt der einzige Weg zurück.",
+    "– Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Zurück führt nur eine Sicherung. Dateinamen bleiben im Aktivitätsprotokoll.",
     "– Nach 30 Tagen im Papierkorb wird alles automatisch endgültig gelöscht – Seiten, Bereiche, Einträge, Dateien und Vorlagen. Die Zeile oben nennt die Frist, jede Seite zeigt, wie viele Tage ihr noch bleiben. Admins ändern die Frist unter Grenzen & Aufbewahrung (0 = nie automatisch).",
     "Direkt nach dem Löschen zeigt Flowplan unten einen Hinweis wie „„Notizen“ in den Papierkorb gelegt“ mit Rückgängig – etwa sechs Sekunden lang, solange der Mauszeiger oder der Fokus darauf liegt auch länger. Rückgängig oder ⌘ Z (außerhalb von Textfeldern) holt die Seite samt Unterseiten zurück und öffnet sie wieder. Dasselbe gilt fürs Verschieben von Seiten im Seitenbaum und für mehrere Seiten auf einmal."
    ]
@@ -28777,7 +28777,7 @@
     "– What works: upload files and whole folders, rename, move, copy, versions, trash, download as a ZIP. Images, PDFs, videos, audio and text files open in Flowplan, everything else is downloaded.",
     "– Limits: 50 MB per file, 500 MB per ZIP. A folder shows the newest 5,000 files.",
     "– Moving or copying to a normal space: your device decrypts the files; the server and everyone with access to the target folder can read them afterwards.",
-    "– From a normal space into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose Delete the original for good right away. In older backups it can stay longer.",
+    "– From a normal space into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose Delete the original for good right away. In older backups it can stay longer, and its file name stays in the instance's activity log.",
     "– Between spaces only the current version comes along.",
     "The server sees how many files there are, their approximate size, who uploaded them when, and the names of the folders (without Encrypt titles)."
    ]
@@ -30761,7 +30761,7 @@
    "anchor": "download-as-zip",
    "paragraphs": [
     "Download folder as ZIP packs a folder with its subfolders, Download as ZIP the files you ticked. The same entry is in the page's ⋯ menu.",
-    "– The ZIP holds only what you may read, in the current version. Locked subfolders are missing.",
+    "– The ZIP holds only what you may read, in the current version. Subfolders that are protected or below a journal with a PIN are missing as long as you have not opened them. Read-only ones are included.",
     "– Other pages below the folder, such as documents, aren't in it. The export is there for them.",
     "– At most 20,000 files and 50 GB fit into one ZIP, and two can run at a time per person.",
     "– If a file is deleted during the download, Missing files.txt in the ZIP names it."
@@ -34898,7 +34898,7 @@
     "When a file has changed, upload it as a new version instead of a second file. Its address stays, and every page that shows it shows the new content. Upload new version … and Versions … are in the file's menu: in folders, in Media, on file and image blocks, in a Files property and in the PDF viewer.",
     "Versions … shows who uploaded which version when, and how large it is. You can view, download and restore each one. Restoring makes a new version; the one so far is kept too.",
     "– The same kind: a PDF replaces a PDF, a picture a picture. The name stays, the extension follows the new content.",
-    "– Annotations on PDFs stay with the version they were made on. The new one starts without them; Flowplan tells you before the upload. When you restore the old version, they are back.",
+    "– Annotations on PDFs stay with the version they were made on. The new one starts without them; Flowplan tells you before the upload. When you restore the old version, they are back. If a new version arrives while you are still writing, your strokes can no longer be saved: Flowplan tells you, and Download with annotations gives you the PDF you wrote on together with them.",
     "– Who may do it? Everyone who may edit the file's page. People who can only read always see the current version, and so does everyone with a share link.",
     "– How long? Normally the last 20 earlier versions are kept, each for 90 days. They count towards the storage. Administrators change both – with 0 versions, a new version replaces the content for good – and see under Storage & backup how much space they take.",
     "Copies start without earlier versions, and exports contain only the current one. There are no versions for files in encrypted spaces, in the chat and in comments, for recordings and clips, and for the files of notebooks."
@@ -38809,7 +38809,7 @@
     "– Restore brings a page back with the sub-pages that were deleted together with it. Sub-pages that were already in the trash before stay there – with their own retention period.",
     "– Delete permanently next to a page deletes it together with its sub-pages in the trash. The dialog names the page and how many sub-pages go with it. You need the same right as for deleting it: editing the page. Sub-pages you may not edit stay in the trash on their own.",
     "– Empty trash deletes everything in the trash you may delete: pages you may edit, spaces you manage and deleted records you may edit. The dialog shows the counts first. Pages from other people's private spaces and pages you can only read are left untouched.",
-    "– Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links from other pages then point to a deleted page. This cannot be undone; a backup is the only way back.",
+    "– Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links then point to a deleted page. Only a backup restores it. File names stay in the activity log.",
     "– After 30 days in the trash everything is deleted permanently by itself – pages, spaces, records, files and templates. The line at the top names the period, and every page shows how many days it has left. Admins change the period under Limits & retention (0 = never automatically).",
     "Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with Undo – for about six seconds, longer while the pointer or the focus rests on it. Undo or ⌘ Z (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once."
    ]
