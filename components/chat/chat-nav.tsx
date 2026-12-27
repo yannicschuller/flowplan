@@ -28,7 +28,8 @@ import { Avatar } from "../ui";
 import { CountBadge, IconButton, SectionHeader } from "../ui-kit";
 import { ListSkeleton } from "../skeleton";
 import { safeCollisionPadding } from "../safe-area";
-import { useChatList } from "./chat-store";
+import { LoadState } from "../load-state";
+import { loadChatList, useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
 import { badgeOf, chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
 import { unreadFirstOrder } from "@/lib/sidebar-tabs";
@@ -76,7 +77,7 @@ export default function ChatNav({
   inTab?: boolean;
 }) {
   const t = useT();
-  const { list } = useChatList(workspaceId);
+  const { list, error } = useChatList(workspaceId);
   // Folded only as a section of the one list, never in the tab.
   const shut = folded && !inTab;
   // Who of the direct conversations is online (#951, components/chat/presence.tsx).
@@ -299,7 +300,11 @@ export default function ChatNav({
             {list && query && !channels.length && !direct.length && (
               <p className="sidebar-empty">{t("Keine Unterhaltung heißt so.", "No conversation has that name.")}</p>
             )}
-            {!list && <ListSkeleton rows={4} avatar />}
+            {!list && (
+              <LoadState size="sm" error={error} onRetry={() => void loadChatList(workspaceId, true)}>
+                <ListSkeleton rows={4} avatar />
+              </LoadState>
+            )}
             {groups.map(([spaceId, items]) => (
               <div key={spaceId} className="chat-nav-group" role="group" aria-label={groups.length > 1 ? spaceName(spaceId) : t("Kanäle", "Channels")}>
                 {groups.length > 1 && <div className="collection-nav-heading chat-nav-heading">{spaceName(spaceId)}</div>}

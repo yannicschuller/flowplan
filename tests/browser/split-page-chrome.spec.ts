@@ -198,7 +198,7 @@ test("the right frame shows the kept copy while the server cannot be reached (#6
   await page.goto(`/?split=${db}#page=${db}`);
   const [main, side] = frames(page);
   for (const frame of [main, side]) await expect(frame.locator("tr[data-row-id]", { hasText: `Karte ${stamp}` })).toBeVisible({ timeout: 30_000 });
-  const unavailable = page.getByText("Seite nicht verfügbar.");
+  const unavailable = page.locator(".load-failed, .page-missing");
 
   // The server restarts: the proxy in front of it answers 502 with its own
   // page. The right frame's refresh (every 10 s) fails – its page stays.
@@ -226,7 +226,7 @@ test("the right frame shows the kept copy while the server cannot be reached (#6
 
   // A page never opened has no copy: the same message as the main frame.
   await side.locator(".subpages").getByRole("button", { name: `Inventaire ${stamp} Unterseite` }).click();
-  await expect(page.locator(".split-pane").getByText("Seite nicht verfügbar.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".split-pane .load-failed").getByText("Konnte nicht geladen werden.")).toBeVisible({ timeout: 30_000 });
   if (shots) await page.screenshot({ path: join(shots, "s652-offline-not-kept.png") });
   expect(errors).toEqual([]);
 });

@@ -1,12 +1,12 @@
 "use client";
-import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { useT } from "./i18n";
 import { openPdfPanel } from "./pdf-viewer";
 import { FileThumb, fileViewerProps } from "./file-thumb";
 import { useItemMenu } from "./item-menu";
-import { Modal } from "./ui";
+import { LoadFailed, SlowLoad } from "./load-state";
+import { api, Modal } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
@@ -98,7 +98,7 @@ export function MediaLibrary({
     [unused, setUnused] = useState(0),
     [unusedDeletable, setUnusedDeletable] = useState(0),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
+    [error, setError] = useState<unknown>(null),
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [confirmUnused, setConfirmUnused] = useState(false),
     [busy, setBusy] = useState(false),
@@ -157,9 +157,9 @@ export function MediaLibrary({
   async function load(offset: number, signal?: AbortSignal) {
     const request = ++requested.current;
     setLoading(true);
-    setError("");
+    setError(null);
     try {
-      const response = await fetch(
+      const data = await api<{ items: MediaItem[]; total: number; bytes: number; unused?: number; unusedDeletable?: number; duplicates?: number }>(
         `/api/media?${new URLSearchParams({
           workspace: workspaceId,
           kind,
@@ -169,10 +169,10 @@ export function MediaLibrary({
           q: query,
           offset: String(offset),
         })}`,
-        { signal, cache: "no-store" },
+        undefined,
+        {},
+        signal,
       );
-      const data = await response.json();
-      if (!response.ok) throw new Error(serverMessage(data.error));
       if (request !== requested.current) return;
       setItems((current) =>
         offset ? [...current, ...data.items] : data.items,
@@ -183,7 +183,7 @@ export function MediaLibrary({
       setUnusedDeletable(data.unusedDeletable || 0);
       setDuplicates(data.duplicates || 0);
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      if ((e as Error).name !== "AbortError") setError(e);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -373,11 +373,8 @@ export function MediaLibrary({
           </button>
         </div>
       )}
-      {error && (
-        <p role="alert" className="field-error">
-          {error}
-        </p>
-      )}
+      {error !== null && <LoadFailed size={items.length ? "sm" : undefined} error={error} onRetry={() => setReload((n) => n + 1)} />}
+      {loading && !items.length && <SlowLoad onRetry={() => setReload((n) => n + 1)} />}
       {usage === "duplicates" && (
         <MediaDuplicates
           workspaceId={workspaceId}
@@ -508,7 +505,7 @@ export function MediaLibrary({
           ))}
         </ul>
       )}
-      {usage !== "duplicates" && !loading && !items.length && !error && (
+      {usage !== "duplicates" && !loading && !items.length && error === null && (
         <EmptyState
           icon={<Images />}
           title={t("Keine Dateien", "No files")}

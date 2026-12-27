@@ -14,6 +14,7 @@ import type { Page, User, Role } from "@/lib/types";
 import type { DatabaseData } from "./database-view";
 import { api, PageIcon } from "./ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
+import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
 import { useEditorEditable } from "./editor-editable";
 import { linkedDatabaseAccess, readingAllows } from "@/lib/embed-access";
@@ -62,7 +63,9 @@ function LinkedDatabaseView({
     hostRow = context().rowId,
     block = String(node.attrs.id);
   const [data, setData] = useState<LinkedData | null>(null),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    // Why the database itself did not come; null while it loads.
+    [failed, setFailed] = useState<unknown>(null);
   // Just made here (components/new-database-block.tsx): its title is
   // written first; `named`: shown until the data has it.
   const [naming, setNaming] = useState(() => !!freshDatabase(block)),
@@ -108,13 +111,14 @@ function LinkedDatabaseView({
       const next = await (takeLinked<LinkedData>(url) ?? api<LinkedData>(url));
       if (alive.current && request === sequence.current) {
         setData(next);
+        setFailed(null);
         setError("");
       }
       return next;
     } catch (error) {
       if (alive.current && request === sequence.current) {
         setData(null);
-        setError((error as Error).message);
+        setFailed(error);
       }
     }
   }
@@ -292,7 +296,18 @@ function LinkedDatabaseView({
           </button>
         </div>
       )}
-      {!data && !error && <ViewSkeleton />}
+      {!data && (
+        <LoadState
+          size="sm"
+          error={failed}
+          onRetry={() => {
+            setFailed(null);
+            void load();
+          }}
+        >
+          <ViewSkeleton />
+        </LoadState>
+      )}
       {data &&
         data.database.views.some((v) =>
           unresolvedThisRecord(v, data.database.fields, data.thisRecord),

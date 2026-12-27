@@ -422,6 +422,7 @@ import { RelationDefaultFilter } from "./relation-default-filter";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
+import { LoadState } from "./load-state";
 import { useRowWindow, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
@@ -7278,9 +7279,11 @@ function DatabaseViewBody({
       )}
       {!paging.ready && (
         // A large database: the view's records are on their way.
-        <p className="database-loading muted" role="status" aria-busy="true">
-          {paging.failed ? t("Die Einträge konnten nicht geladen werden. Lade die Seite neu.", "The records could not be loaded. Reload the page.") : t("Einträge werden geladen …", "Loading records …")}
-        </p>
+        <LoadState error={paging.failed} onRetry={paging.retry}>
+          <p className="database-loading muted" role="status" aria-busy="true">
+            {t("Einträge werden geladen …", "Loading records …")}
+          </p>
+        </LoadState>
       )}
       {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && view.type !== "flowlet" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
         // The view's one empty state (#717, #1601): the timeline, the feed

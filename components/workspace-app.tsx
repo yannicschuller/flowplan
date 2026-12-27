@@ -191,6 +191,7 @@ import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, pr
 import { RoutePendingPlaceholder } from "./route-pending";
 import { MeetingsLoading, MyTasksLoading, PageBodyLoading, PageLoading, PageLoadingContent, pageLoadingLayoutClass, SettingsScreenLoading } from "./page-skeleton";
 import { pageSkeletonVariant, rememberPageShape } from "@/lib/page-skeleton";
+import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { classifyError } from "@/lib/error-kinds";
 import { routePendingDone } from "@/lib/route-pending";
@@ -905,6 +906,9 @@ export default function WorkspaceApp({
     // A page that does not exist (any more) or is not shared with this
     // person (404/403): an empty state in its place instead of a toast.
     [missingPage, setMissingPage] = useState<{ id: string; status: number } | null>(null),
+    // A page that could not be loaded now (offline, a server error): why, in
+    // its place, with another try (components/load-state.tsx).
+    [failedPage, setFailedPage] = useState<{ id: string; error: unknown } | null>(null),
     [mobile, setMobile] = useState(false),
     // The keyboard shortcut overlay ("?", ⌘/, command, sidebar).
     [shortcuts, setShortcuts] = useState(false),
@@ -2685,6 +2689,11 @@ export default function WorkspaceApp({
   }, []);
   // For "Retry" on a page that failed to open.
   const openPageRef = useRef<(id: string, target?: PageLocation) => Promise<void>>(async () => {});
+  const lastOpened = useRef<{ id: string; target?: PageLocation } | null>(null);
+  const openAgain = useCallback(() => {
+    const last = lastOpened.current;
+    if (last && last.id === currentId.current) void openPageRef.current(last.id, last.target);
+  }, []);
   const openPage = useCallback(
     async (id: string, target?: PageLocation, keepNav = false) => {
       // A book or chapter of a library opens as its overview (#329); its
@@ -2700,6 +2709,7 @@ export default function WorkspaceApp({
       navigationPending.current = true;
       screenRef.current = "page";
       currentId.current = id;
+      lastOpened.current = { id, target };
       // Today's journal entry written offline (#333): it exists only on this
       // device; online it gives way to the day it creates.
       const localEntry = offlineEntryById(readOfflineJournal(), id);
@@ -2781,6 +2791,7 @@ export default function WorkspaceApp({
       if (location.hash !== hash) location.hash = hash;
       // Asked again: what the last answer said no longer counts.
       setMissingPage((missing) => (missing?.id === id ? null : missing));
+      setFailedPage(null);
       try {
         // A kept copy shown meanwhile gets only what changed since it.
         const kept = keptShown ? dataRef.current : null;
@@ -2824,6 +2835,7 @@ export default function WorkspaceApp({
         // Gone or no longer allowed: the kept copy goes too.
         if (e instanceof ApiError && [403, 404, 423].includes(e.status)) {
           appCache().delete(pageKey(id));
+          keptShown = false;
           if (version === navigationVersion.current && currentId.current === id) setData(null);
         }
         // Not there or not shared: the page area says so (PageMissing) – no
@@ -2832,28 +2844,15 @@ export default function WorkspaceApp({
           if (version === navigationVersion.current && currentId.current === id) setMissingPage({ id, status: e.status });
           return;
         }
+        if (version !== navigationVersion.current) return;
+        // Nothing to show: the page area says why and offers another try.
+        // The page loads by itself once the connection is back (#456).
+        if (!keptShown) return setFailedPage({ id, error: e });
         // The kept copy stays open offline (#332): that the fresh one could
         // not be fetched without a network is what the offline icon says –
         // no "Keine Verbindung" toast over the page one goes on editing.
-        // Without a kept copy, or online, the failure is shown – with Retry
-        // only where trying again can help (no network, a server error).
         const kind = classifyError(e).kind;
-        if (version === navigationVersion.current)
-          reportError(e, {
-            retry: kind === "offline" || kind === "server" ? () => void openPageRef.current(id, target) : undefined,
-            background: keptShown && currentId.current === id,
-          });
-        // Opened without a connection and without a kept copy (a journal is
-        // never kept, lib/swr-cache.ts): the page area stays empty until the
-        // connection is back, then the page loads by itself (#456) – unless
-        // another place was opened meanwhile.
-        if (kind === "offline" && !keptShown && deviceOffline() && version === navigationVersion.current) {
-          const again = () => {
-            if (version === navigationVersion.current && currentId.current === id && screenRef.current === "page" && !dataRef.current)
-              void openPageRef.current(id, target);
-          };
-          window.addEventListener("online", again, { once: true });
-        }
+        reportError(e, { retry: kind === "offline" || kind === "server" ? openAgain : undefined, background: currentId.current === id });
       } finally {
         if (version === navigationVersion.current) {
           navigationPending.current = false;
@@ -3932,6 +3931,7 @@ export default function WorkspaceApp({
   // has its kind's shape (#1354). The shape of each page opened is kept for
   // the placeholder of a reload (lib/page-skeleton.ts, lib/route-pending.ts).
   const openingPage = screen === "page" && !data && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
+  const openingTitle = openingPage && titledPages.find((p) => p.id === openingPage.id)?.title;
   const openedKind = data?.page.kind,
     openedId = data?.page.id;
   useEffect(() => {
@@ -8212,7 +8212,7 @@ export default function WorkspaceApp({
                     study: t("Lernen", "Study"),
                     settings: t("Einstellungen", "Settings"),
                     subspace: t("Unterbereich", "Sub-space"),
-                    page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : t("Seite", "Page"),
+                    page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openingTitle || t("Seite", "Page"),
                   }[screen]
                 }
               </span>
@@ -8984,6 +8984,7 @@ export default function WorkspaceApp({
               }
             />
           )}
+          {screen === "page" && busy && <SlowLoad key={pageId} onRetry={openAgain} />}
           {screen === "page" && (busy || !data) ? (
             busy ? (
               // In the page's own layout and shape (#1354); the same
@@ -9006,7 +9007,7 @@ export default function WorkspaceApp({
                 }}
               />
             ) : (
-              <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>
+              <LoadFailed error={failedPage?.id === pageId ? failedPage.error : undefined} name={openingTitle} onRetry={openAgain} />
             )
           ) : (
             screen === "page" &&

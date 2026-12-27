@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CalendarDots } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { LoadFailed, SlowLoad } from "./load-state";
 import { api } from "./ui";
 import { useMedia } from "./use-media";
 import DatabaseCalendar from "./database-calendar";
@@ -57,7 +58,7 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, navi
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [data, setData] = useState<AllCalendars | null>(null);
   const [planned, setPlanned] = useState<MeetingListItem[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [listOpen, setListOpen] = useState<boolean | null>(null);
   const asked = useRef(0);
   const hiddenPages = prefs.hidden.filter((id) => id !== MEETINGS_CALENDAR).join(",");
@@ -75,7 +76,7 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, navi
     if (ask !== asked.current) return;
     if (found.status === "fulfilled") setData(found.value);
     if (list.status === "fulfilled") setPlanned(list.value.meetings);
-    setFailed(found.status === "rejected" || list.status === "rejected");
+    setFailed(found.status === "rejected" ? found.reason : list.status === "rejected" ? list.reason : null);
   }, [workspaceId, meetings, range, hiddenPages]);
   useEffect(() => void load(), [load]);
   useEffect(() => () => void asked.current++, []);
@@ -118,20 +119,14 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, navi
         <CalendarDots size={30} aria-hidden />
         <h1>{t("Alle Kalender", "All calendars")}</h1>
       </header>
-      {failed && (
-        <p className="all-calendars-note" role="alert">
-          {t("Der Kalender konnte nicht geladen werden.", "The calendar could not be loaded.")}{" "}
-          <button type="button" className="text-button" onClick={() => void load()}>
-            {t("Erneut versuchen", "Try again")}
-          </button>
-        </p>
-      )}
+      {failed !== null && <LoadFailed size="sm" error={failed} onRetry={() => void load()} />}
+      {!data && failed === null && <SlowLoad onRetry={() => void load()} />}
       {data?.capped && (
         <p className="all-calendars-note" role="status">
           {t("Es gibt mehr Termine, als hier Platz haben. Blende Kalender aus oder wechsle zur Woche, um alle zu sehen.", "There are more events than fit here. Hide calendars or switch to the week to see them all.")}
         </p>
       )}
-      <div className="all-calendars-body" aria-busy={!data && !failed}>
+      <div className="all-calendars-body" aria-busy={!data && failed === null}>
         {calendars.length > 0 && (
           <details className="all-calendars-list" open={listOpen ?? !phone} onToggle={(e) => setListOpen(e.currentTarget.open)}>
             <summary>

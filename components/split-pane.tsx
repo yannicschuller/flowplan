@@ -23,6 +23,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
 import { api, ApiError, reportError } from "./ui";
 import type { DatabaseData } from "./database-view";
+import { LoadFailed, SlowLoad } from "./load-state";
+import { PageMissing } from "./page-missing";
 import { PageBodyLoading, PageLoadingContent, pageLoadingLayoutClass } from "./page-skeleton";
 import { pageSkeletonVariant } from "@/lib/page-skeleton";
 import { useOpenMode } from "@/lib/page-mode-client";
@@ -228,7 +230,8 @@ export function SplitPane({
     return value && value.page.workspace_id === workspaceId ? value : null;
   };
   const [data, setData] = useState<PaneData | null>(() => kept(pageId)),
-    [failed, setFailed] = useState(false),
+    // Why the page could not be shown; null while it loads or is there.
+    [failed, setFailed] = useState<unknown>(null),
     [iconPicker, setIconPicker] = useState(false),
     [coverPicker, setCoverPicker] = useState(false),
     [, setStatus] = useState("Gespeichert");
@@ -244,7 +247,7 @@ export function SplitPane({
       const next = await api<PaneData>(`/api/pages/${id}`);
       if (current.current === id) {
         setData(next);
-        setFailed(false);
+        setFailed(null);
         // The kept copy for the next visit, in either frame.
         appCache().set(pageKey(id), next, { version: next.page.updated_at, policy: policy.current(next) });
       }
@@ -254,21 +257,22 @@ export function SplitPane({
       if (error instanceof ApiError && [403, 404, 423].includes(error.status)) {
         appCache().delete(pageKey(id));
         setData(null);
-        setFailed(true);
+        setFailed(error);
       }
       // Otherwise (offline, the server restarting) the copy shown stays,
       // as in the main frame (#332); without one the page is not available.
-      else if (shown.current?.page.id !== id) setFailed(true);
+      else if (shown.current?.page.id !== id) setFailed(error);
       throw error;
     }
   }, []);
   useEffect(() => {
     const copy = kept(pageId);
     setData(copy);
-    setFailed(false);
+    setFailed(null);
     // With a kept copy showing, the failed fetch says nothing: the offline
     // icon in the top bar does (as in the main frame).
-    reload().catch((error) => reportError(error, { background: !!copy }));
+    // Without one the frame itself says it (LoadFailed, PageMissing).
+    reload().catch((error) => copy && shown.current && reportError(error, { background: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- kept() reads the cache once per page
   }, [pageId, reload]);
   // Databases and dashboards follow changes made elsewhere (documents sync live).
@@ -386,8 +390,22 @@ export function SplitPane({
       )}
     </>
   );
+  const loading = !data && failed === null;
   let body: React.ReactNode;
-  if (failed) body = <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
+  if (failed !== null)
+    body =
+      failed instanceof ApiError && [403, 404].includes(failed.status) && !failed.transient ? (
+        <PageMissing status={failed.status} />
+      ) : (
+        <LoadFailed
+          error={failed}
+          name={page?.title}
+          onRetry={() => {
+            setFailed(null);
+            void reload().catch(() => {});
+          }}
+        />
+      );
   // While it loads: the page's layout in its kind's shape (#1354).
   else if (!data) body = null;
   // Locked (#950, a journal PIN): the lock screen, whatever the kind – a
@@ -505,9 +523,10 @@ export function SplitPane({
     >
       {tabBar}
       <div className={center ? "center-pane-scroll" : "split-pane-scroll"} {...(center ? {} : { id: panelId, role: "tabpanel" })}>
+        {loading && <SlowLoad key={pageId} onRetry={() => void reload().catch(() => {})} />}
         {/* The same layout and classes as the main frame's page (#652). */}
-        <div className={!data && !failed ? pageLoadingLayoutClass(pageSkeletonVariant(page?.kind)) : `page-layout${boardFull ? " board-full" : ""}`}>
-          {!data && !failed ? (
+        <div className={loading ? pageLoadingLayoutClass(pageSkeletonVariant(page?.kind)) : `page-layout${boardFull ? " board-full" : ""}`}>
+          {loading ? (
             <PageLoadingContent
               page={page}
               fullWidth={showsFullWidth(page?.full_width, allPagesWide)}

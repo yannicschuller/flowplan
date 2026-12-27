@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GearSix, MagnifyingGlass, Rows, Smiley, Tag as TagIcon } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useT } from "./i18n";
+import { LoadFailed } from "./load-state";
 import { api, PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
 import { pageLocationHash } from "@/lib/page-location";
@@ -68,17 +69,27 @@ export function TagView({
   }, []);
   const links = useMemo(() => taxonomy?.links ?? {}, [taxonomy]);
   // Records with tags: counts for the cloud, the records of the chosen tag.
-  const [listing, setListing] = useState<Listing | null>(null);
+  const [listing, setListing] = useState<Listing | null>(null),
+    [failed, setFailed] = useState<unknown>(null),
+    [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     const path = selected ? `/api/tags/${selected}` : "/api/tags";
     api<Listing>(`${path}?workspace=${boot.workspace.id}${selected && sameName ? "&sameName=1" : ""}`)
-      .then((result) => live && setListing(result))
-      .catch(() => live && setListing(null));
+      .then((result) => {
+        if (!live) return;
+        setListing(result);
+        setFailed(null);
+      })
+      .catch((error) => {
+        if (!live) return;
+        setListing(null);
+        setFailed(error);
+      });
     return () => {
       live = false;
     };
-  }, [selected, boot.workspace.id, taxonomy, sameName]);
+  }, [selected, boot.workspace.id, taxonomy, sameName, attempt]);
   const tags = useMemo(() => taxonomy?.tags ?? [], [taxonomy]);
   // With the tags below each (#1045): a page or record counts once.
   const recordCounts = useMemo(() => new Map((listing?.tags ?? []).map((x) => [x.id, x.recordsWithin ?? x.records ?? 0])), [listing]);
@@ -277,6 +288,7 @@ export function TagView({
               </li>
             ))}
           </ul>
+          {failed !== null && <LoadFailed size="sm" name={t("Einträge", "Records")} error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
           {records.length > 0 && (
             <>
               <h2 className="tag-view-heading">{t("Einträge", "Records")}</h2>

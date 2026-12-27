@@ -21,6 +21,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { LoadFailed } from "./load-state";
 import { useMasonry } from "./use-masonry";
 import { ApiError, Modal, PageIcon, api } from "./ui";
 import { useWorkspaceChanges } from "./use-workspace-changes";
@@ -619,17 +620,17 @@ function ViewTile({
 }) {
   const t = useT();
   const [source, setSource] = useState<(DatabaseData & { page: Page; role: Role }) | null>(null),
-    [failed, setFailed] = useState(false);
+    [failed, setFailed] = useState<unknown>(null);
   const alive = useRef(true);
   async function load() {
     try {
       const next = await api<DatabaseData & { page: Page; role: Role }>(`/api/pages/${tile.source}`);
       if (!alive.current) return;
       setSource(next);
-      setFailed(false);
+      setFailed(null);
     } catch (error) {
       // Offline or the server restarting: what is shown stays.
-      if (alive.current && (!source || (error instanceof ApiError && [403, 404, 423].includes(error.status)))) setFailed(true);
+      if (alive.current && (!source || (error instanceof ApiError && [403, 404, 423].includes(error.status)))) setFailed(error);
     }
   }
   useEffect(() => {
@@ -642,7 +643,8 @@ function ViewTile({
   }, [tile.source]);
   // Records, properties and views changed elsewhere.
   useWorkspaceChanges(() => void load(), [tile.source]);
-  if (failed || !data.available) return <Unavailable />;
+  if (!data.available || (failed instanceof ApiError && [403, 404, 423].includes(failed.status))) return <Unavailable />;
+  if (failed !== null) return <LoadFailed size="sm" error={failed} onRetry={() => void load()} />;
   if (!source || !source.database) return <p className="dashboard-muted">{t("Ansicht wird geöffnet …", "Opening view …")}</p>;
   const chosen = source.database.views.filter((v) => v.id === (data.view || tile.view) && v.type !== "form");
   const views = chosen.length ? chosen : source.database.views.filter((v) => v.type !== "form").slice(0, 1);
