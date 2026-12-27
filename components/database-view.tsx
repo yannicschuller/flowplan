@@ -422,6 +422,7 @@ import { RelationDefaultFilter } from "./relation-default-filter";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
+import { copyOrShow, showCopyRefused } from "./copy-refused";
 import { LoadState } from "./load-state";
 import { useRowWindow, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
@@ -1890,7 +1891,6 @@ function DatabaseViewBody({
           label={t("Link kopieren", "Copy link")}
           icon={<LinkIcon size={17} />}
           value={() => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`}
-          onRefused={onError}
         />
         {editable && row.role !== "viewer" && (
           // Share this record alone (#231); the database's Share stays with the database.
@@ -1991,12 +1991,7 @@ function DatabaseViewBody({
         icon: <LinkIcon size={22} />,
         label: t("Link kopieren", "Copy link"),
         run: async () => {
-          try {
-            await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id })}`);
-            showToast({ text: t("Link kopiert", "Link copied") });
-          } catch {
-            onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-          }
+          if (await copyOrShow(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id })}`)) showToast({ text: t("Link kopiert", "Link copied") });
         },
       },
       ...(changes
@@ -2546,7 +2541,7 @@ function DatabaseViewBody({
       else await navigator.clipboard.writeText(copy.text);
       showToast({ text: copiedMessage(copy.count) });
     } catch {
-      onError(t("Die Zwischenablage ist nicht verfügbar.", "The clipboard is not available."));
+      showCopyRefused(copy.text);
     }
   }
   // ⌘C / Ctrl+C (and Edit › Copy) with selected records and nothing else to

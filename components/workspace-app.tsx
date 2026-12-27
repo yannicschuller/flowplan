@@ -26,6 +26,7 @@ import { confirmDanger, promptText } from "./confirm-dialog";
 import { backOnline } from "@/lib/back-online";
 import { unsentEntries } from "@/lib/unsent";
 import { unsentStorage } from "./unsent-store";
+import { copyOrShow } from "./copy-refused";
 import { OfflineStatus } from "./offline-status";
 import { UnsentNote } from "./unsent-note";
 import { useUnsentSync } from "./unsent-sync";
@@ -4610,12 +4611,7 @@ export default function WorkspaceApp({
   }, []);
   // "Link kopieren" and "Umbenennen …" of the page's menus (⋯ and the tree).
   const copyPageLink = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: id })}`);
-      notify(t("Link kopiert", "Link copied"));
-    } catch {
-      notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-    }
+    if (await copyOrShow(`${location.origin}${location.pathname}${pageLocationHash({ pageId: id })}`)) notify(t("Link kopiert", "Link copied"));
   };
   const renamePage = async (page: Page) => {
     const before = titledPages.find((p) => p.id === page.id)?.title ?? page.title;
@@ -5018,12 +5014,7 @@ export default function WorkspaceApp({
           onSelect={async () => {
             // One link per line, in the order the pages were selected.
             const links = chosen.map((p) => `${location.origin}${location.pathname}${pageLocationHash({ pageId: p.id })}`);
-            try {
-              await navigator.clipboard.writeText(links.join("\n"));
-              notify(t("Links kopiert", "Links copied"));
-            } catch {
-              notifyError(t("Links konnten nicht kopiert werden.", "The links could not be copied."));
-            }
+            if (await copyOrShow(links.join("\n"))) notify(t("Links kopiert", "Links copied"));
           }}
         >
           <LinkIcon />
@@ -5958,12 +5949,7 @@ export default function WorkspaceApp({
         tree={{ pages: boot.pages, spaces: boot.spaces }}
         onFold={(changes) => folds.change(changes)}
         onCopyLink={async () => {
-          try {
-            await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`);
-            notify(t("Link kopiert", "Link copied"));
-          } catch {
-            notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-          }
+          if (await copyOrShow(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`)) notify(t("Link kopiert", "Link copied"));
         }}
         onOffline={(keep) => void offlineKeep.toggle(item, keep)}
         onExport={encrypted ? undefined : () => setSpaceExport(sub.id)}

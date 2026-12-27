@@ -8179,6 +8179,18 @@ mark[data-color],
 .toast > svg {
   flex-shrink: 0;
 }
+.copy-by-hand {
+  width: 100%;
+  min-width: min(320px, 60vw);
+  padding: var(--space-1) var(--space-2);
+  resize: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
 .toast.toast-error {
   background: var(--danger-solid);
   color: var(--on-danger);

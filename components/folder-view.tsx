@@ -39,6 +39,7 @@ import {
   UploadSimple,
   X,
 } from "@phosphor-icons/react";
+import { copyOrShow } from "./copy-refused";
 import { useLocale, useT } from "./i18n";
 import { api, PageIcon, reportError } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
@@ -324,12 +325,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     link.remove();
   }
   const copyLink = async (file: FolderFile) => {
-    try {
-      await navigator.clipboard.writeText(`${location.origin}${file.url}`);
-      showToast({ text: t("Link kopiert", "Link copied"), tone: "info" });
-    } catch (e) {
-      reportError(e);
-    }
+    if (await copyOrShow(`${location.origin}${file.url}`)) showToast({ text: t("Link kopiert", "Link copied"), tone: "info" });
   };
   function menuItems(file: FolderFile, element: HTMLElement): ContextMenuItem[] {
     // On one of several selected files: for all of them.

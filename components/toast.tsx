@@ -17,7 +17,8 @@
 //   (--z-toast); into the element shown full screen while there is one.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ArrowCounterClockwise, Check, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Check, Copy, WarningCircle, X } from "@phosphor-icons/react";
+import { CopyByHand } from "./clipboard-fallback";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { eventMatches } from "@/lib/keymap";
@@ -33,6 +34,8 @@ export type ToastInput = {
   action?: { label: string; run: () => void };
   // Milliseconds until it goes (paused while hovered or focused).
   duration?: number;
+  // A text to select and copy by hand (components/copy-refused.tsx).
+  copy?: string;
   // About the missing connection: goes once it is back.
   offline?: boolean;
 };
@@ -146,10 +149,17 @@ export function Toaster() {
         <WarningCircle size={18} weight="fill" aria-hidden="true" />
       ) : toast.tone === "undo" ? (
         <ArrowCounterClockwise size={18} aria-hidden="true" />
+      ) : toast.copy !== undefined ? (
+        <Copy size={18} aria-hidden="true" />
       ) : (
         <Check size={18} aria-hidden="true" />
       )}
-      {toast.detail ? (
+      {toast.copy !== undefined ? (
+        <span className="toast-text">
+          <span>{toast.text}</span>
+          <CopyByHand text={toast.copy} />
+        </span>
+      ) : toast.detail ? (
         <span className="toast-text">
           <strong>{toast.text}</strong>
           <span>{toast.detail}</span>

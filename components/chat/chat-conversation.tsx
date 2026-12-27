@@ -9,6 +9,7 @@
 import { clockOptions } from "@/lib/clock";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { copyOrShow } from "../copy-refused";
 import { MenuContent } from "../menu-sheet";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
@@ -326,10 +327,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       : undefined,
     copyLink: (m) => {
       const link = `${location.origin}${location.pathname}#${chatHash(channelId, m.id)}`;
-      void navigator.clipboard?.writeText(link).then(
-        () => showNotice(t("Link kopiert.", "Link copied.")),
-        () => showNotice(link),
-      );
+      void copyOrShow(link).then((copied) => copied && showNotice(t("Link kopiert.", "Link copied.")));
     },
     retry: (m) => void send(m.text ?? "", [], m.threadId, m.alsoChannel, m),
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),

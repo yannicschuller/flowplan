@@ -4,7 +4,7 @@ keywords: share, link, share link, guests, invite, password, expiry date, permis
 
 # Sharing
 
-**Share** at the top right of every page (on a phone at the top of the `⋯` menu) opens **Share page**. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: **People** (who in the workspace may access it), **Links** (named links for outsiders; only for those who may do more than read) and **Web** (publishing). Longer explanations sit behind the small **(i)**. At the bottom, **Copy link to page** copies the page's address for everyone with access, and **Done** closes the dialog.
+**Share** at the top right of every page (on a phone at the top of the `⋯` menu) opens **Share page**. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: **People** (who in the workspace may access it), **Links** (named links for outsiders; only for those who may do more than read) and **Web** (publishing). Longer explanations sit behind the small **(i)**. At the bottom, **Internal link (members only)** copies the page's address for everyone who may already open it, and **Done** closes the dialog.
 
 To make a page public for everyone with the link, see [Publish on the web](/publishing).
 
@@ -56,7 +56,7 @@ Both need edit rights on the page: the **Links** tab only shows for people who m
 
 ## Links with their own permissions
 
-In the **Links** tab, **+ New link** creates as many named links as you like, e.g. "Feedback from the customer": choose a name and permission, optionally sub-pages, a password and an expiry date, then **Create link**. Each link in the list has a copy button and a **⋯** menu.
+In the **Links** tab, **+ New link** creates as many named links as you like, e.g. "Feedback from the customer": choose a name and permission, optionally sub-pages, a password and an expiry date, then **Create link**. {since=0.17.1} The new link then offers **Copy link** right away. Each link in the list has a copy button and a **⋯** menu.
 
 | Link permission | Visitors may |
 | --- | --- |

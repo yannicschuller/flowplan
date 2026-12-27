@@ -122,7 +122,7 @@ export function MarkdownSourceView({
       <div className="markdown-source-head">
         <strong>{editable ? t("Als Markdown bearbeiten", "Edit as Markdown") : t("Markdown-Ansicht", "Markdown view")}</strong>
         <span className="markdown-source-actions">
-          <CopyButton className="button compact" disabled={!source} value={text} onRefused={onError} />
+          <CopyButton className="button compact" disabled={!source} value={text} />
           <button type="button" className="button compact" onClick={onClose}>
             {edited ? t("Verwerfen", "Discard") : t("Schließen", "Close")}
           </button>

@@ -17,6 +17,7 @@ import { HeadingFolds } from "@/lib/heading-folds-plugin";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import { FlowTaskItem } from "@/lib/document-schema";
+import { copyOrShow } from "./copy-refused";
 import { TaskStatusMenu, type TaskStatusTarget } from "./task-status-menu";
 import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
@@ -232,10 +233,7 @@ export default function EncryptedEditor({
       editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "blockId", id).setMeta("addToHistory", false));
     }
     if (!id) return onError(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
-    void navigator.clipboard
-      ?.writeText(`${location.origin}${blockLinkHref({ pageId, blockId: id })}`)
-      .then(() => showToast({ text: t("Link zum Block kopiert", "Link to block copied") }))
-      .catch(() => onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard.")));
+    void copyOrShow(`${location.origin}${blockLinkHref({ pageId, blockId: id })}`).then((copied) => copied && showToast({ text: t("Link zum Block kopiert", "Link to block copied") }));
   };
   // The writing assistant on the device only (never the server's: encrypted).
   const aiWrite = useAiAvailability("write", pageId, { device: true, encrypted: true });

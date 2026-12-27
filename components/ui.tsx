@@ -19,6 +19,7 @@ import { LibraryIcon } from "./library-icons";
 import { useSheetDrag } from "./sheet-drag";
 import { DialogHeader, SheetHeader } from "./ui-kit/panels";
 import { useImagePlaceholder } from "./image-placeholder";
+import { CopyByHand } from "./clipboard-fallback";
 import { showToast } from "./toast";
 import { keepDialogForLayer } from "./layer-host";
 import { noteCreated } from "@/lib/page-mode-client";
@@ -198,7 +199,7 @@ export function Modal({
   // behind it (see showError below); confirmations likewise, as a neutral
   // notice (showNotice).
   const [alert, setAlert] = useState<ShownError | null>(null),
-    [notice, setNotice] = useState<string | null>(null),
+    [notice, setNotice] = useState<{ text: string; copy?: string } | null>(null),
     content = useRef<HTMLDivElement>(null),
     alertRef = useRef<HTMLDivElement>(null),
     overlay = useRef<HTMLDivElement>(null);
@@ -219,9 +220,9 @@ export function Modal({
     const sink: DialogSink = {
       el: () => content.current,
       show: showAlert,
-      notice: (text) => {
+      notice: (text, copy) => {
         setAlert(null);
-        setNotice(text);
+        setNotice({ text, copy });
       },
     };
     dialogSinks.push(sink);
@@ -307,7 +308,7 @@ export function Modal({
             <DialogHeader title={title} subtitle={subtitle} actions={actions} stuck={stuck} titleAs={Dialog.Title} closeAs={Dialog.Close} />
           )}
           {alert && <ErrorAlert ref={alertRef} error={alert} onDismiss={() => setAlert(null)} />}
-          {notice && <DialogNotice ref={alertRef} text={notice} onDismiss={() => setNotice(null)} />}
+          {notice && <DialogNotice ref={alertRef} {...notice} onDismiss={() => setNotice(null)} />}
           {children}
         </Dialog.Content>
       </Dialog.Portal>
@@ -326,7 +327,7 @@ export function Modal({
 // (an alert inside the dialog is read where the reader works; a toast's
 // action above a modal still takes clicks, see the Modal's onInteractOutside).
 export type ShownError = ErrorText & { kind: ErrorKind; retry?: () => void };
-type DialogSink = { el: () => HTMLElement | null; show: (e: ShownError) => void; notice: (text: string) => void };
+type DialogSink = { el: () => HTMLElement | null; show: (e: ShownError) => void; notice: (text: string, copy?: string) => void };
 const dialogSinks: DialogSink[] = [];
 const DialogErrorContext = createContext<((e: ShownError | null) => void) | null>(null);
 let toaster: ((e: ShownError) => void) | null = null;
@@ -400,18 +401,20 @@ export function requireConnection() {
   if (deviceOffline()) throw new OfflineNotice();
 }
 // Stays in the dialog until dismissed or the dialog closes.
-export function showNotice(text: string) {
+// `copy`: a text to select and copy by hand (components/copy-refused.tsx).
+export function showNotice(text: string, copy?: string) {
   const dialog = activeDialog();
-  if (dialog) dialog.notice(text);
-  else showToast({ text });
+  if (dialog) dialog.notice(text, copy);
+  else showToast(copy === undefined ? { text } : { text, copy, duration: 30_000 });
 }
-function DialogNotice({ text, onDismiss, ref }: { text: string; onDismiss: () => void; ref?: Ref<HTMLDivElement> }) {
+function DialogNotice({ text, copy, onDismiss, ref }: { text: string; copy?: string; onDismiss: () => void; ref?: Ref<HTMLDivElement> }) {
   const t = useT();
   return (
     <div className="error-alert dialog-notice" role="status" ref={ref}>
       <Info size={18} weight="fill" aria-hidden="true" />
       <div className="error-alert-text">
         <span>{text}</span>
+        {copy !== undefined && <CopyByHand text={copy} />}
       </div>
       <button type="button" className="icon-button" aria-label={t("Meldung schließen", "Dismiss message")} onClick={onDismiss}>
         <X size={16} />
