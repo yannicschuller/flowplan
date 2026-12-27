@@ -13,7 +13,7 @@ import type { Field, FieldType } from "../lib/types";
 // compile until it has a row here; a place that forgets it shows what is
 // stored (an id, JSON, 0.5, 2026-12-01) and fails.
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-matrix-"));
-const { cellLabel } = await import("../lib/cell-label");
+const { cellLabel, numberField } = await import("../lib/cell-label");
 const { clipboardCell } = await import("../lib/database-clipboard");
 const { databaseGroups, canGroupField } = await import("../lib/database-groups");
 const { chartDateLabel, chartGroupField, chartPoints } = await import("../lib/database-chart");
@@ -44,6 +44,10 @@ const linked: Field[] = [
   { id: "back", name: "Zurück", type: "relation", relationPage: "there" },
   { id: "note", name: "Notiz", type: "text" },
   { id: "ok", name: "Fertig", type: "checkbox" },
+  { id: "weight", name: "Gewicht", type: "number", unit: "kg", decimals: 1 },
+  { id: "gross", name: "Brutto", type: "formula", format: "eur" },
+  { id: "sum", name: "Summe", type: "rollup", relationField: "back", rollupField: "price", aggregate: "sum" },
+  { id: "share", name: "Anteil", type: "rollup", relationField: "back", rollupField: "ok", aggregate: "percent_checked" },
 ];
 const related = { there: [{ id: RECORD, cells: { title: "Druckerei" } }] };
 const schemas = { there: linked };
@@ -74,7 +78,7 @@ const SAMPLES: Record<FieldType, Sample[]> = {
   ],
   select: [{ field: { options: ["Offen"] }, value: "Offen", text: "Offen" }],
   multiselect: [{ field: { options: ["A", "B"] }, value: ["A", "B"], text: "A, B" }],
-  checkbox: [{ value: true, text: "✓ Feld", places: { clipboard: "Ja", public: "Ja", group: "Abgehakt", chart: "Abgehakt", display: "✓", placeholder: "✓", widget: "✓", title: "✓" } }],
+  checkbox: [{ value: true, text: "✓ Feld", places: { clipboard: "Ja", public: "Ja", group: "Abgehakt", chart: "Abgehakt", display: "✓", placeholder: "✓", title: "✓" } }],
   url: [{ value: "https://example.org/a", text: "https://example.org/a" }],
   email: [{ value: "a@example.org", text: "a@example.org" }],
   phone: [{ value: "+49 30 1234", text: "+49 30 1234" }],
@@ -82,7 +86,18 @@ const SAMPLES: Record<FieldType, Sample[]> = {
   person: [{ value: ANNA, text: "Anna Schmidt" }],
   relation: [{ field: { relationPage: "there" }, value: [RECORD], text: "Druckerei", places: { widget: "1" } }],
   rollup: [
-    rollup("price", "sum", 0.1 + 0.2, "0,3"),
+    // Sums and averages in the currency and unit of what they are worked out
+    // from, through formulas and other rollups; counts and shares without.
+    // A placeholder reads no other database.
+    rollup("price", "sum", 1234.5, "1.234,50 €", { placeholder: "1.234,5" }),
+    rollup("price", "average", 10 / 3, "3,33 €", { placeholder: "3,33" }),
+    rollup("weight", "max", 12.5, "12,5 kg", { placeholder: "12,5" }),
+    rollup("gross", "range", 20, "20,00 €", { placeholder: "20" }),
+    rollup("sum", "min", 5, "5,00 €", { placeholder: "5" }),
+    rollup("share", "average", 0.5, "50 %", { placeholder: "0,5" }),
+    rollup("price", "count", 3, "3"),
+    rollup("price", "count_values", 3, "3"),
+    rollup("price", "percent_empty", 0.5, "50 %"),
     rollup("ok", "percent_checked", 0.5, "50 %"),
     rollup("day", "earliest_date", "2026-12-01", "1. Dez. 2026"),
     rollup("who", "show_original", [ANNA], "Anna Schmidt", list),
@@ -98,6 +113,8 @@ const SAMPLES: Record<FieldType, Sample[]> = {
     { field: { format: "eur" }, value: 1353.28, text: "1.353,28 €" },
     { field: { format: "date" }, value: "2026-12-01", text: "1. Dez. 2026" },
     { value: "Hallo", text: "Hallo" },
+    { value: true, text: "Ja" },
+    { value: false, text: "Nein" },
   ],
   created_at: [{ value: "2026-12-01 09:30:00", text: "1. Dez. 2026, 09:30 (UTC+00:00)", places: { display: "1. Dez. 2026, 09:30", placeholder: "1. Dez. 2026, 09:30", widget: "1. Dez. 2026, 09:30", chart: "Dez. 2026" } }],
   updated_at: [{ value: "2026-12-01 09:30:00", text: "1. Dez. 2026, 09:30 (UTC+00:00)", places: { display: "1. Dez. 2026, 09:30", placeholder: "1. Dez. 2026, 09:30", widget: "1. Dez. 2026, 09:30", chart: "Dez. 2026" } }],
@@ -130,7 +147,7 @@ const PLACES: Record<Place, (field: Field, value: unknown) => string | null | Pr
   chart: (f, v) =>
     chartGroupField(f)
       ? chartPoints([{ id: "r", cells: { f: v } } as never], [title, relation, f], { kind: "bar", xField: "f", aggregate: "count", dateBucket: "day", order: "label_asc", includeEmpty: true, showValues: true }, related as never, members, de, { schemas, sprints })
-          .map((p) => chartDateLabel(p.key, p.label, f, "day", de))
+          .map((p) => chartDateLabel(p.key, p.label, numberField(f, ctx(f)), "day", de))
           .join(", ")
       : null,
   display: (f, v) => cell(f, v, { fields: [title, relation, f], members: new Map([[ANNA, "Anna Schmidt"]]), related: related as never, schemas, sprints, lang: "de", zone: "UTC", hour12: false })?.text ?? "",
@@ -139,9 +156,9 @@ const PLACES: Record<Place, (field: Field, value: unknown) => string | null | Pr
     f.type === "text" ? null : placeholderValue(f, v, { tag: "de-DE", zone: "UTC", person: () => "Anna Schmidt", relation: () => ["Druckerei"], file: () => "plan.pdf", sprint: () => "Sprint 4" }),
   // Formulas show there when everything they read does.
   public: (f, v) => (publicField(f) || f.type === "formula" ? publicText(f, v, { ...ctx(f), t: de }) : null),
-  widget: (f, v) => (["person", "created_by", "updated_by"].includes(f.type) || (f.type === "rollup" && Array.isArray(v)) ? null : valueText(f, v, { zone: "UTC", sprints })),
+  widget: (f, v) => (["person", "created_by", "updated_by"].includes(f.type) || (f.type === "rollup" && Array.isArray(v)) ? null : valueText(f, v, { ...ctx(f), zone: "UTC", sprints })),
   // The properties a title can be (lib/title-input.ts).
-  title: (f, v) => (["number", "date", "formula", "rollup", "person", "created_by", "updated_by", "created_at", "updated_at", "checkbox", "multiselect", "id"].includes(f.type) && !(f.type === "rollup" && Array.isArray(v)) ? titleDisplayText(f, v, { zone: "UTC", members }) : null),
+  title: (f, v) => (["number", "date", "formula", "rollup", "person", "created_by", "updated_by", "created_at", "updated_at", "checkbox", "multiselect", "id"].includes(f.type) && !(f.type === "rollup" && Array.isArray(v)) ? titleDisplayText(f, v, ctx(f)) : null),
 };
 
 for (const place of Object.keys(PLACES) as Place[])
@@ -168,6 +185,20 @@ test("a rollup in a cell says what the label says", () => {
   }
   // Why there is no result, in words.
   assert.equal(cellLabel({ ...SAMPLES.rollup[0].field, id: "f", name: "F", type: "rollup" } as Field, "#ACCESS", { t: de }), "Kein Zugriff auf die verknüpfte Datenbank");
+});
+
+test("calculations over a rollup are written like its cells", async () => {
+  const { numberFields } = await import("../lib/cell-label");
+  const { summaryText } = await import("../lib/database-summary");
+  const { chartNumberText } = await import("../lib/database-chart");
+  const of = (rollupField: string, aggregate: Field["aggregate"]) => numberFields([title, relation, { id: "f", name: "F", type: "rollup", relationField: "rel", rollupField, aggregate }], schemas);
+  const footer = (fields: Field[]) => plain(summaryText({ calculation: "sum", value: 2469, errors: 0 } as never, fields[2]));
+  assert.equal(footer(of("price", "sum")), "Σ 2.469,00 €");
+  assert.equal(footer(of("price", "count")), "Σ 2.469");
+  assert.equal(plain(chartNumberText(2469, "sum", "f", of("price", "sum"))), "2.469,00 €");
+  // Not to be read (another space, a hidden property): the plain number.
+  assert.equal(cellLabel(of("price", "sum")[0], 1, {}), "1");
+  assert.equal(cellLabel({ id: "f", name: "F", type: "rollup", relationField: "rel", rollupField: "price", aggregate: "sum" }, 1234.5, { fields: [relation], schemas: {} }), "1.234,5");
 });
 
 test("no place shows an id, JSON or rounding noise, and empty stays empty", async () => {

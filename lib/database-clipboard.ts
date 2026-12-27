@@ -86,7 +86,7 @@ export function clipboardCell(field: Field, value: unknown, ctx: ClipboardContex
       return cellLabel(field, value, ctx);
     case "formula":
       // A date result in the chosen date format (#1385).
-      return formulaNumberText(field, value) ?? formulaDateText(field, value, ctx.zone) ?? cellText(value);
+      return typeof value === "boolean" ? (value ? ctx.yes : ctx.no) : (formulaNumberText(field, value) ?? formulaDateText(field, value, ctx.zone) ?? cellText(value));
     case "checklist":
       return list(value)
         .map((item) =>

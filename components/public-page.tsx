@@ -116,6 +116,14 @@ function publicValue(f: Field, value: unknown, fields: Field[], options: { links
   if (typeof value !== "string" || !value.trim()) return "";
   return <InlineText value={value} links={options.links} oneLine={!options.block} />;
 }
+// The same on a card or in a list, which are links themselves: a checkbox
+// with its name, for a box or a "Yes" alone says nothing there.
+function cardValue(f: Field, row: Pick<Row, "cells">, fields: Field[], reader: PublicReader) {
+  const value = row.cells[f.id];
+  if (f.type === "checkbox")
+    return <CardCheck name={f.name} checked={value === true} state={value === true ? reader.t("Abgehakt", "Checked") : reader.t("Nicht abgehakt", "Not checked")} />;
+  return publicValue(f, value, fields, { links: false, reader });
+}
 
 type PublishedPageProps = {
   token: string;
@@ -661,7 +669,7 @@ async function renderPublishedPage({
           fields={d.fields}
           view={activeView}
           settings={d.settings}
-          value={(f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false, reader })}
+          value={(f, r) => cardValue(f, r, d.fields, reader)}
           recordLink={(r) => rowHref(r.id)}
         />
       ) : d && !record && activeView?.type === "chart" ? (
@@ -700,7 +708,7 @@ async function renderPublishedPage({
                   {cardRows(cardFields(visible || [], r.cells, [d.fields[0]?.id])).map((row) => (
                     <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
-                        <span key={f.id}>{f.type === "checkbox" ? <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} /> : publicValue(f, r.cells[f.id], d.fields, { links: false, reader })}</span>
+                        <span key={f.id}>{cardValue(f, r, d.fields, reader)}</span>
                       ))}
                     </span>
                   ))}
@@ -722,7 +730,7 @@ async function renderPublishedPage({
                 {cardFields(visible || [], r.cells, [d.fields[0]?.id], { unticked: false })
                   .map((f) => (
                     <span key={f.id}>
-                      {publicValue(f, r.cells[f.id], d.fields, { links: false, reader })}
+                      {cardValue(f, r, d.fields, reader)}
                     </span>
                   ))}
               </span>
@@ -887,7 +895,7 @@ async function PublicBoard({
                 {cardRows(cardFields(visible, r.cells, [fields[0]?.id, field?.id])).map((row) => (
                   <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                     {row.fields.map((f) => (
-                      <span key={f.id}>{f.type === "checkbox" ? <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} /> : publicValue(f, r.cells[f.id], fields, { links: false, reader })}</span>
+                      <span key={f.id}>{cardValue(f, r, fields, reader)}</span>
                     ))}
                   </span>
                 ))}

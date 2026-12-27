@@ -15,7 +15,7 @@ Ein Klick auf den Spaltenkopf oder **Ansicht und Eigenschaften** öffnet den Eig
 
 Das **Zeitformat** einer Datumseigenschaft steht auf **Automatisch**: Uhrzeiten folgen dem [Uhrzeitformat](/languages#uhrzeit-24-oder-12-stunden) der Person, die sie liest. **24 Stunden** oder **12 Stunden** legen es für alle fest. Eine Formel mit dem **Format** **Datum** zeigt ihr Ergebnis wie eine Datumseigenschaft, und ein Kalender kann Einträge danach platzieren, nur lesend; Exporte und API behalten den ISO-Wert. {since=0.16.0}
 
-**Jetzt** daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig, danach änderst du beides wie gewohnt. {since=0.13.2}
+**Jetzt** daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}
 
 Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit **+** am Ende der Spaltenköpfe. {since=0.13.0}
 
@@ -119,7 +119,7 @@ Jede Person sieht nur Eigenschaften, die sie lesen darf. Benennst du einen Termi
 
 :::
 
-Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (**Notizen · Bereiche**). Über Bereiche hinweg folgt der Bereich (**Notizen · Familie**). Andere Datenbankauswahlen sind genauso sortiert und beschriftet. {since=0.11.6}
+Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (**Notizen · Bereiche**). Über Bereiche hinweg folgt der Bereich (**Notizen · Familie**). Andere Datenbankauswahlen ebenso. {since=0.11.6}
 
 {since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten **„Beispiel-Stiftung“ in Kunden erstellen**, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.
 
@@ -131,7 +131,7 @@ Relationen erscheinen im Eintrag als Links. Die Datenbanksuche findet Einträge 
 
 In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst – sonst lehnt Flowplan die Änderung ab. {since=0.11.5}
 
-Verknüpfte Einträge zeigen ihr Symbol, in der Zelle wie in der Auswahl. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
+Verknüpfte Einträge zeigen ihr Symbol. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
 
 ## Rollups
 
@@ -143,7 +143,7 @@ Verknüpfte Einträge zeigen ihr Symbol, in der Zelle wie in der Auswahl. Ein Kl
 
 :::
 
-Frühestes und spätestes Datum über **Erstellt am** oder **Bearbeitet am** ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen.
+Frühestes und spätestes Datum über **Erstellt am** oder **Bearbeitet am** ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Summe, Mittelwert, Median, Minimum, Maximum und Spannweite übernehmen Währung und Einheit der Eigenschaft. {since=0.17.1} Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen.
 
 ## KI-Eigenschaften
 
@@ -164,6 +164,7 @@ if(prop("Erledigt"), "✓", concat(format(dateBetween(prop("Fällig"), today(), 
 - Bezüge mit `prop("Name")` bleiben beim Umbenennen der Eigenschaft gültig.
 - Syntaxfehler zeigen ihre Position und verhindern das Speichern.
 - Zahlenergebnisse gehen in Filtern, Sortierungen, Diagrammen und Spaltenberechnungen.
+- Wahr oder falsch zeigt **Ja** oder **Nein**; API und CSV behalten `true` und `false`. {since=0.17.1}
 - Datumsfunktionen rechnen ohne Angabe einer Zone in UTC; `now()` und `today()` aktualisieren sich minütlich.
 - Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt `#ERROR`. In Zahlenvergleichen zählt es als 0: `dateBetween(prop("Fällig"), today()) < 3` trifft auch Einträge ohne Datum, wenn nicht `!empty(prop("Fällig")) &&` davor steht.
 - Datumswerte lassen sich direkt vergleichen, und `and`, `or`, `not` gehen auch als Wörter: `prop("Fällig") < today() and not prop("Erledigt")`. Tage beginnen um Mitternacht UTC; ein leeres Datum passt nie. {since=0.17.0}

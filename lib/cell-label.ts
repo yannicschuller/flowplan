@@ -9,11 +9,12 @@
 import { cellText } from "./cell-text";
 import { formatDuration } from "./durations";
 import { isEmptyValue } from "./empty-value";
-import { formatFieldDate, formatFieldNumber, formatTimestamp, displayText, rollupValueText } from "./field-format";
+import { calculatedNumberText, formatFieldDate, formatFieldNumber, formatTimestamp, displayText, rollupValueText } from "./field-format";
 import { fileLabel, fileUrls } from "./file-cells";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { LOCALE_TAG } from "./locale-tag";
 import { personIds } from "./person-values";
+import { numericAggregates, percentAggregate } from "./rollups";
 import type { Field } from "./types";
 import type { ClockHours } from "./clock-pref";
 import { SLA_STATE_TEXT } from "./sla-schema";
@@ -53,6 +54,23 @@ export function rollupTarget(field: Pick<Field, "relationField" | "rollupField">
   const relation = ctx.fields?.find((f) => f.id === field.relationField && f.type === "relation");
   return ctx.schemas?.[relation?.relationPage || ""]?.find((f) => f.id === field.rollupField);
 }
+// The property in whose terms a calculated number is written: for a sum, an
+// average … of a rollup the number, formula or share it is worked out from
+// (its currency, unit and decimals), through rollups of rollups; counts,
+// shares and every other property speak for themselves.
+export function numberField(field: Field, ctx: Pick<CellLabelContext, "fields" | "schemas">, depth = 0): Field {
+  if (field.type !== "rollup" || !field.aggregate || !numericAggregates.has(field.aggregate) || depth > 5) return field;
+  const target = rollupTarget(field, ctx);
+  if (!target) return field;
+  if (target.type !== "rollup") return ["number", "formula"].includes(target.type) ? target : field;
+  if (percentAggregate(target.aggregate)) return target;
+  const relation = ctx.fields?.find((f) => f.id === field.relationField);
+  const there = numberField(target, { ...ctx, fields: ctx.schemas?.[relation?.relationPage || ""] }, depth + 1);
+  return there === target ? field : there;
+}
+// The same for a list of properties, each under its own id: what charts and
+// other calculations over a column take their number format from.
+export const numberFields = (fields: readonly Field[], schemas: CellLabelContext["schemas"]) => fields.map((f) => ({ ...numberField(f, { fields, schemas }), id: f.id }));
 // Values that say nothing by themselves: ids of people, records, files, sprints.
 const NAMED = new Set<Field["type"]>(["person", "created_by", "updated_by", "relation", "files", "sprint"]);
 export const listsNames = (field: Pick<Field, "type">) => NAMED.has(field.type);
@@ -73,6 +91,7 @@ const checklistText = (value: unknown) => {
 // `depth`: a rollup of a rollup reads the property behind it, and so on.
 function rollupLabel(field: Field, value: unknown, ctx: CellLabelContext, t: (de: string, en: string) => string, depth: number): string {
   if (typeof value === "string" && Object.hasOwn(ROLLUP_ERROR_TEXT, value)) return t(...ROLLUP_ERROR_TEXT[value]);
+  if (typeof value === "number") return calculatedNumberText(value, numberField(field, ctx), ctx.tag);
   if (!Array.isArray(value)) return rollupValueText(field, value, ctx.zone, ctx.hours, ctx.tag) ?? cellText(value);
   // "Show original values": each one as its own property shows it.
   const target = rollupTarget(field, ctx);
@@ -151,7 +170,9 @@ function typeLabel(field: Field, value: unknown, ctx: CellLabelContext, t: (de: 
       return typeof value === "string" && Object.hasOwn(SLA_STATE_TEXT, value) ? t(...SLA_STATE_TEXT[value as keyof typeof SLA_STATE_TEXT]) : "";
     case "rollup":
       return rollupLabel(field, value, ctx, t, depth);
+    // A yes/no result reads like the word for a checkbox, not "true".
     case "formula":
+      return typeof value === "boolean" ? (value ? t("Ja", "Yes") : t("Nein", "No")) : displayText(field, value, ctx.zone, ctx.hours, tag);
     case "text":
     case "select":
     case "multiselect":

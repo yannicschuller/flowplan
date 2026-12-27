@@ -143,7 +143,7 @@ Linked records show their icon. Clicking one opens it in a window over the curre
 
 :::
 
-Earliest and latest date over **Created at** or **Edited at** give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Values from databases someone may not read are not loaded for that person.
+Earliest and latest date over **Created at** or **Edited at** give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range carry the currency, unit and decimals of the property they are worked out from; counts and percentages do not. {since=0.17.1} Values from databases someone may not read are not loaded for that person.
 
 ## AI properties
 
@@ -164,6 +164,7 @@ if(prop("Done"), "✓", concat(format(dateBetween(prop("Due"), today(), "days"))
 - References with `prop("Name")` stay valid when the property is renamed.
 - Syntax errors show their position and prevent saving.
 - Numeric results are available in filters, sorting, charts and column calculations.
+- True and false results read **Yes** and **No**; the API, JSON and CSV keep `true` and `false`. {since=0.17.1}
 - Date functions calculate in UTC unless a zone is given; `now()` and `today()` update every minute.
 - If a date is empty, date functions return an empty result instead of `#ERROR`. In comparisons of numbers it counts as 0: `dateBetween(prop("Due"), today()) < 3` also matches records without a date unless `!empty(prop("Due")) &&` stands before it.
 - Dates compare directly, and `and`, `or`, `not` also work as words: `prop("Due") < today() and not prop("Done")`. Days start at midnight UTC; an empty date never matches. {since=0.17.0}

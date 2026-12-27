@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Datenbanken: Formeln mit dem Ergebnis wahr oder falsch zeigen „Ja“ oder „Nein“ statt „true“ und „false“.",
+  "en": "Databases: formulas with a true or false result show “Yes” or “No” instead of “true” and “false”.",
+  "fr": "Bases de données : les formules dont le résultat est vrai ou faux affichent « Oui » ou « Non » au lieu de « true » et « false ».",
+  "zh": "数据库：结果为真或假的公式显示“是”或“否”，不再显示“true”和“false”。",
+  "issues": []
+}

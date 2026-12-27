@@ -317,7 +317,7 @@ import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
 import { fileIdOf, fileLabel, fileUrls } from "@/lib/file-cells";
-import { cellLabel } from "@/lib/cell-label";
+import { cellLabel, numberField } from "@/lib/cell-label";
 import type { Backlink } from "@/lib/relation-backlinks";
 import {
   parseRecurrence,
@@ -1729,13 +1729,13 @@ function DatabaseViewBody({
   // The title as text, formatted like the table's first column (#529): a
   // date title "23.11.2026", a number with its unit, a formula's result.
   function computedTitleText(row: Row) {
-    return titleDisplayText(fields[0], computedCells(row, fields, related, data.relatedSchemas)[fields[0].id], { members });
+    return titleDisplayText(fields[0], computedCells(row, fields, related, data.relatedSchemas)[fields[0].id], labelContext);
   }
   function recordTitleText(row: Row) {
     const mode = titleMode(fields[0]);
     if (mode === "readonly") return computedTitleText(row);
     const v = row.cells[fields[0]?.id || "title"];
-    return mode === "text" ? cellText(v) : titleDisplayText(fields[0], v, { members });
+    return mode === "text" ? cellText(v) : titleDisplayText(fields[0], v, labelContext);
   }
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
@@ -3915,6 +3915,8 @@ function DatabaseViewBody({
         </span>
       );
     }
+    // In a list or on a card a box alone says nothing: with its name.
+    if (f.type === "checkbox" && place === "button") return <CardCheck name={f.name} checked={v === true} state={v === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />;
     if (f.type === "checkbox")
       return (
         <span className={`check-display ${v ? "checked" : ""}`}>
@@ -4024,6 +4026,8 @@ function DatabaseViewBody({
     // Formulas with a number result take the chosen number format and unit.
     const formulaNumber = formulaNumberText(f, v);
     if (formulaNumber !== null) return formulaNumber;
+    // A yes/no result in words.
+    if (typeof v === "boolean") return cellLabel(f, v, labelContext);
     return cellText(v) || <span className="muted">—</span>;
   }
   // A record's property, compact (#519): the value as text or chips on a
@@ -4300,11 +4304,7 @@ function DatabaseViewBody({
                     <div key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
                         <span key={f.id}>
-                          {f.type === "checkbox" ? (
-                            <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />
-                          ) : (
-                            display(r, f, "button")
-                          )}
+                          {display(r, f, "button")}
                         </span>
                       ))}
                     </div>
@@ -4718,7 +4718,7 @@ function DatabaseViewBody({
         rows,
         calculationFor(view.calculations, f.id),
       );
-      return summary ? [{ f, text: summaryText(summary, f, t) }] : [];
+      return summary ? [{ f, text: summaryText(summary, numberField(f, labelContext), t) }] : [];
     });
     const named = list.length > 1;
     return list.map(({ f, text }) => (
@@ -6643,7 +6643,7 @@ function DatabaseViewBody({
                         )}
                         <button
                           className={`column-calculation${summary ? "" : " column-calculation-empty"}`}
-                          title={summary ? `${f.name}: ${summaryText(summary, f, t)}` : undefined}
+                          title={summary ? `${f.name}: ${summaryText(summary, numberField(f, labelContext), t)}` : undefined}
                           disabled={schemaBusy}
                           onClick={() =>
                             setCalculationEdit({
@@ -6658,7 +6658,7 @@ function DatabaseViewBody({
                             // Below its column the name is only read out.
                             <>
                               <span className="sr-only">{f.name}: </span>
-                              <strong>{summaryText(summary, f, t)}</strong>
+                              <strong>{summaryText(summary, numberField(f, labelContext), t)}</strong>
                             </>
                           ) : (
                             // The name says which column: "Status: Berechnen"
@@ -9847,7 +9847,7 @@ function DatabaseViewBody({
                 <span className="row-title-value">
                   {titleMode(fields[0]) === "text"
                     ? cellText(selected.cells[fields[0].id]) || t("Ohne Titel", "Untitled")
-                    : titleDisplayText(fields[0], selected.cells[fields[0].id], { members }) || t("Ohne Titel", "Untitled")}
+                    : titleDisplayText(fields[0], selected.cells[fields[0].id], labelContext) || t("Ohne Titel", "Untitled")}
                 </span>
               )}
             </h2>

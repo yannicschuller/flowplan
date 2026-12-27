@@ -17095,7 +17095,7 @@
    "paragraphs": [
     "Ein Klick auf den Spaltenkopf oder Ansicht und Eigenschaften öffnet den Eigenschaftsdialog: Name, Typ (einer von 27 Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet + Uhrzeit ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); Uhrzeit entfernen macht wieder einen ganztägigen Termin daraus, Datum entfernen löscht Datum und Uhrzeit. {since=0.9.8}",
     "Das Zeitformat einer Datumseigenschaft steht auf Automatisch: Uhrzeiten folgen dem Uhrzeitformat der Person, die sie liest. 24 Stunden oder 12 Stunden legen es für alle fest. Eine Formel mit dem Format Datum zeigt ihr Ergebnis wie eine Datumseigenschaft, und ein Kalender kann Einträge danach platzieren, nur lesend; Exporte und API behalten den ISO-Wert. {since=0.16.0}",
-    "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig, danach änderst du beides wie gewohnt. {since=0.13.2}",
+    "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}",
     "Eine neue Eigenschaft legst du in jeder Ansicht über ⋯ → Eigenschaft hinzufügen … an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit + am Ende der Spaltenköpfe. {since=0.13.0}",
     "Eine Zahl kann eine eigene Einheit haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}",
     "Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere ausfüllen –, schalte im Eigenschaftsdialog Mit Uhrzeit aus. {since=0.10.0} Dann gibt es + Uhrzeit für diese Eigenschaft nirgends mehr: nicht in der Tabelle, im Eintrag, in Formularen und Umfragen, im Kalender und bei der Schnellerfassung. Werte, die schon eine Uhrzeit haben, bleiben so und zeigen sie weiter; Uhrzeit entfernen steht bei ihnen bereit, eine neue Uhrzeit lässt sich aber nicht mehr hinzufügen. Der Dialog zeigt, wie viele Einträge noch eine Uhrzeit haben. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum. Eingeschaltet (Standard) ist alles wie bisher.",
@@ -17209,13 +17209,13 @@
     "– Eigenschaft hinzufügen → Relation und die Zieldatenbank wählen.",
     "– Optional in beide Richtungen: Die Zieldatenbank erhält eine Gegen-Eigenschaft, Änderungen werden auf beiden Seiten gepflegt.",
     "– In der Zelle Einträge suchen und verknüpfen; mehrere Verknüpfungen lassen sich einzeln entfernen oder gemeinsam leeren.",
-    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen sind genauso sortiert und beschriftet. {since=0.11.6}",
+    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen ebenso. {since=0.11.6}",
     "{since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten „Beispiel-Stiftung“ in Kunden erstellen, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.",
     "{since=0.17.0} Filtern unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa Status: Aktiv, mit denselben Bedingungen wie die Filter einer Ansicht. Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.",
     "{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation Filter beim Auswählen, etwa Typ: Workshop oder ein Datum in Dieser Monat. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.",
     "Relationen erscheinen im Eintrag als Links. Die Datenbanksuche findet Einträge auch über die Namen verknüpfter Einträge, Relationsfilter bieten diese Namen direkt an.",
     "In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst – sonst lehnt Flowplan die Änderung ab. {since=0.11.5}",
-    "Verknüpfte Einträge zeigen ihr Symbol, in der Zelle wie in der Auswahl. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
+    "Verknüpfte Einträge zeigen ihr Symbol. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
    ]
   },
   {
@@ -17227,7 +17227,7 @@
     "– Zuerst eine Relation anlegen.",
     "– Eigenschaft hinzufügen → Rollup, dann Relation und Eigenschaft der Zieldatenbank wählen.",
     "– Berechnung wählen – 22 stehen zur Verfügung, passend zum Typ: Originalwerte, eindeutige Werte, Anzahl, leer/gefüllt (auch als Anteil), Summe, Mittelwert, Median, Minimum, Maximum, Spannweite, abgehakt/nicht abgehakt, frühestes und spätestes Datum, Zeitraum.",
-    "Frühestes und spätestes Datum über Erstellt am oder Bearbeitet am ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen."
+    "Frühestes und spätestes Datum über Erstellt am oder Bearbeitet am ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Summe, Mittelwert, Median, Minimum, Maximum und Spannweite übernehmen Währung und Einheit der Eigenschaft. {since=0.17.1} Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen."
    ]
   },
   {
@@ -17251,6 +17251,7 @@
     "– Bezüge mit prop(\"Name\") bleiben beim Umbenennen der Eigenschaft gültig.",
     "– Syntaxfehler zeigen ihre Position und verhindern das Speichern.",
     "– Zahlenergebnisse gehen in Filtern, Sortierungen, Diagrammen und Spaltenberechnungen.",
+    "– Wahr oder falsch zeigt Ja oder Nein; API und CSV behalten true und false. {since=0.17.1}",
     "– Datumsfunktionen rechnen ohne Angabe einer Zone in UTC; now() und today() aktualisieren sich minütlich.",
     "– Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt #ERROR. In Zahlenvergleichen zählt es als 0: dateBetween(prop(\"Fällig\"), today()) < 3 trifft auch Einträge ohne Datum, wenn nicht !empty(prop(\"Fällig\")) && davor steht.",
     "– Datumswerte lassen sich direkt vergleichen, und and, or, not gehen auch als Wörter: prop(\"Fällig\") < today() and not prop(\"Erledigt\"). Tage beginnen um Mitternacht UTC; ein leeres Datum passt nie. {since=0.17.0}",
@@ -39724,7 +39725,7 @@
     "– Create a relation first.",
     "– Add property → Rollup, then choose the relation and a property of the target database.",
     "– Choose a calculation – 22 are available, depending on the type: original values, unique values, count, empty/not empty (also as a percentage), sum, average, median, minimum, maximum, range, checked/unchecked, earliest and latest date, date range.",
-    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Values from databases someone may not read are not loaded for that person."
+    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range carry the currency, unit and decimals of the property they are worked out from; counts and percentages do not. {since=0.17.1} Values from databases someone may not read are not loaded for that person."
    ]
   },
   {
@@ -39748,6 +39749,7 @@
     "– References with prop(\"Name\") stay valid when the property is renamed.",
     "– Syntax errors show their position and prevent saving.",
     "– Numeric results are available in filters, sorting, charts and column calculations.",
+    "– True and false results read Yes and No; the API, JSON and CSV keep true and false. {since=0.17.1}",
     "– Date functions calculate in UTC unless a zone is given; now() and today() update every minute.",
     "– If a date is empty, date functions return an empty result instead of #ERROR. In comparisons of numbers it counts as 0: dateBetween(prop(\"Due\"), today()) < 3 also matches records without a date unless !empty(prop(\"Due\")) && stands before it.",
     "– Dates compare directly, and and, or, not also work as words: prop(\"Due\") < today() and not prop(\"Done\"). Days start at midnight UTC; an empty date never matches. {since=0.17.0}",
