@@ -67581,7 +67581,7 @@
       "to": [
         "modules/chat/chat.ts"
       ],
-      "note": "The channel list reads in bulk, with a number of statements that does not grow with the channels (tests/chat-list-batch.test.ts): summary is summaries() of one, which loads SummaryFacts for all conversations and builds each with the pure summaryFrom(); memberList is memberLists() of one; linkedPageFor became linkedPages(); listChannels makes \"Allgemein\" only where it is missing (addGenerals) and asks for the access again before it answers. On PostgreSQL listChannels only takes a turn (modules/chat/list-turns.ts, at most five lists at once), what it did is in readChannels. The newest message of unreadConversations ends at last_seq of its row as well. Port a new field of the summary into summaryFrom, and what it reads into SummaryFacts and summaries."
+      "note": "The channel list reads in bulk, with a number of statements that does not grow with the channels (tests/chat-list-batch.test.ts): summary is summaries() of one, which loads SummaryFacts for all conversations and builds each with the pure summaryFrom(); memberList is memberLists() of one; linkedPageFor became linkedPages(); listChannels makes \"Allgemein\" only where it is missing (addGenerals) and asks for the access again before it answers. The newest message of unreadConversations ends at last_seq of its row as well. Port a new field of the summary into summaryFrom, and what it reads into SummaryFacts and summaries."
     },
     {
       "from": "modules/chat/ui/call-conversation-chat.tsx",
