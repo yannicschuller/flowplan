@@ -47,6 +47,8 @@ export async function unpack(bytes: Uint8Array): Promise<DocMessage> {
 
 export type SyncChannel = {
   push: (data: Uint8Array) => void;
+  // The window is not done with its changes before `work` is.
+  hold?: (work: Promise<unknown>) => void;
   readonly pending: number;
   on: (event: "update", listener: (update: ChannelUpdate) => void) => () => void;
 };
@@ -103,6 +105,8 @@ export class DocSync {
       .then(async () => this.apply(await unpack(update.data), update.mine))
       .catch((error) => this.options.onError?.(error))
       .finally(() => void this.queued--);
+    // It may be the seed that counts instead of the own one.
+    if (!this.seed) this.options.channel.hold?.(this.work);
   }
   // Everything received so far is in `server`.
   async settled() {

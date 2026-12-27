@@ -50,6 +50,12 @@ class Window {
   get pending() {
     return this.out.length;
   }
+  // What it is not done with yet.
+  held = 0;
+  hold(work: Promise<unknown>) {
+    this.held++;
+    void work.finally(() => void this.held--);
+  }
   on(_event: "update", listener: (update: ChannelUpdate) => void) {
     this.hear.add(listener);
     return () => void this.hear.delete(listener);
@@ -174,6 +180,30 @@ test("a window that goes before its seed is answered sends what was written behi
   room.deliver();
   await cleo.settled();
   assert.deepEqual([ben.doc, ben.sync.server, cleo.server].map((doc) => text(doc).toString().replace(/x+$/, "")).map((all) => [...all.replace("base", "")].sort().join("")), ["AB", "AB", "AB"]);
+});
+
+test("a window that is left while another's document wins is not done before its changes are made there", async () => {
+  const room = new Room();
+  const anna = await person(room, null, 9000),
+    ben = await person(room, null, 9000);
+  room.online = false;
+  anna.type("A");
+  ben.type("B");
+  await wait(200);
+  // Ben leaves the editor: only his own document is on its way.
+  ben.sync.send();
+  room.online = true;
+  anna.channel.send();
+  ben.channel.send();
+  let seen = 0;
+  while (ben.channel.seen < 2) await wait(0);
+  // Both are answered, but Anna's is still being unpacked.
+  if (!ben.sync.seeded) seen = ben.channel.held;
+  assert.ok(ben.sync.seeded || seen > 0, "held until it is known what counts");
+  while (ben.channel.held) await wait(1);
+  assert.equal(ben.seeds, 1);
+  await wait(200);
+  assert.equal([...text(anna.sync.server).toString().replace(/x+$/, "").replace("base", "")].sort().join(""), "AB");
 });
 
 test("changes taken along to another view: every letter, though the library adds to each transaction", () => {

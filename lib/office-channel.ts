@@ -246,7 +246,21 @@ export class OfficeChannel {
     void this.pump();
   }
   get pending() {
-    return this.queue.length + (this.sending ? 1 : 0);
+    return this.queue.length + (this.sending ? 1 : 0) + this.making;
+  }
+  // Something the editor still makes of the person's changes before it can
+  // push them: nothing here is done until then.
+  private making = 0;
+  hold(work: Promise<unknown>) {
+    this.making++;
+    const over = () => {
+      this.making--;
+      if (!this.sending) this.settle();
+    };
+    void work.then(over, over);
+  }
+  private settle() {
+    if (!this.queue.length && !this.making) this.idle.splice(0).forEach(({ done }) => done());
   }
   // Resolves once everything pushed is in the server's order and the editor
   // has it back; rejects when the session is over.
@@ -282,7 +296,7 @@ export class OfficeChannel {
         this.status();
       }
       if (this.known > this.seq) await this.catchUp();
-      if (!this.queue.length) this.idle.splice(0).forEach(({ done }) => done());
+      this.settle();
     } catch (error) {
       if (error instanceof OfficeError && error.gone) return this.end("gone");
       // Refused: the same again would be, too. It stays in the queue, so the

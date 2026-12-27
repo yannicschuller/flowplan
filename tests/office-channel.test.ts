@@ -99,6 +99,29 @@ test("what is on its way when the editor is left still arrives, and only then th
   assert.deepEqual(await lastWords(), []);
 });
 
+test("an editor that is still making the changes to send holds the goodbye up", async () => {
+  const channel = new OfficeChannel(FILE, ROOM, true);
+  await channel.start();
+  channel.push(bytes("seed"));
+  let made = () => {};
+  // Asked for while the answer to the last update comes in.
+  channel.on("update", () => log.length === 1 && channel.hold(new Promise<void>((done) => (made = done)).then(() => channel.push(bytes("again")))));
+  channel.close();
+  let settled = false;
+  void channel.settled().then(() => (settled = true));
+  await soon();
+  assert.deepEqual([channel.pending, settled, beacons.length], [1, false, 0]);
+  assert.equal(closing(), false, "the browser asks");
+  made();
+  await channel.settled();
+  await soon();
+  assert.deepEqual([log.map((u) => atob(u.data)), channel.pending, settled], [["seed", "again"], 0, true]);
+  assert.equal(closing(), true);
+  // Work that failed holds nothing up either.
+  channel.hold(Promise.reject(new Error("no")));
+  await channel.settled();
+});
+
 test("without a connection a closing window asks, and sends what fits along", async () => {
   online = false;
   const channel = new OfficeChannel(FILE, ROOM, true);
