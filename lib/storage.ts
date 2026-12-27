@@ -152,6 +152,19 @@ const state = globalThis as unknown as {
 // The NOTIFY channel of the queue trigger on PostgreSQL (per schema).
 const QUEUE_CHANNEL = "flowplan_storage";
 
+// The function the queue's triggers call on SQLite. The triggers stay in the
+// file, the function belongs to the connection: lib/db.ts, db() registers it
+// as soon as the file is open, whatever becomes of setupStorage() – without
+// it every write to files fails ("no such function: storage_kick").
+// A trigger cannot wait for the commit; the kick runs after the current
+// synchronous transaction has finished.
+export function registerStorageKick(d: DatabaseSync) {
+  d.function("storage_kick", () => {
+    setImmediate(kickStorage);
+    return null;
+  });
+}
+
 // Called once when the database opens: with the SQLite connection
 // (lib/db.ts, db()), or without one on PostgreSQL (the first use of the
 // database). The queue tables are in the migrations.
@@ -176,12 +189,6 @@ export async function setupStorage(d?: DatabaseSync) {
     return;
   }
   if (d) {
-    // A trigger cannot wait for the commit; the kick runs after the current
-    // synchronous transaction has finished.
-    d.function("storage_kick", () => {
-      setImmediate(kickStorage);
-      return null;
-    });
     // A replaced file's content has a key of its own, and so has each earlier
     // version (#1659, lib/file-versions.ts). Dropped first: a database from
     // before has the triggers that knew only files.id.
