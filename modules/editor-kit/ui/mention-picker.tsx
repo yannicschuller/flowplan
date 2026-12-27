@@ -460,8 +460,6 @@ function useRecordReferences(workspaceId: string | undefined, query: string, exc
 }
 // Files for the mention dialog (#947): the media library's search by name,
 // images and documents (no videos or sound), only what the person may read.
-// `names`: just the first hits, not where each file is used; an older server
-// answers with the full list, so the filter and the limit stay here too.
 function useFileReferences(workspaceId: string | undefined, query: string) {
   const [hits, setHits] = useState<FileHit[]>([]);
   const term = query.trim();

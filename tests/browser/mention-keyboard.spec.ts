@@ -186,8 +186,6 @@ test("the highlight stays on its hit when server results arrive", async ({ page 
   expect(errors).toEqual([]);
 });
 
-// Files come from the server as names only (GET /api/media?names=1): the
-// menu lists them without videos, and Enter links the highlighted one.
 test("a file is found by its name and linked with Enter", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -224,7 +222,6 @@ test("a file is found by its name and linked with Enter", async ({ page }, info)
   await expect(dialog.getByRole("combobox", { name: "Seiten, Einträge und Personen suchen" })).toBeFocused();
   const answer = page.waitForResponse((r) => r.url().includes("/api/media?") && r.url().includes(encodeURIComponent(tag)));
   await page.keyboard.type(`Protokoll ${tag}`);
-  // Only what the menu shows, not the media library's list.
   expect(await (await answer).json()).toEqual({
     items: [{ id: file, name: `Protokoll ${tag}.txt`, url: `/api/files/${file}`, kind: "other", pageTitle: "Ablage" }],
   });

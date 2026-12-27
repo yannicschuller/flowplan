@@ -100,11 +100,6 @@ type FileRow = Page & {
   sha256: string | null;
   in_folder: number;
 };
-// Every file of the workspace this person may see (readable page outside
-// the trash, no journal behind a PIN, not of a hidden record, not in the
-// trash), newest first. With `pageId` only the files of that page (the cover
-// dialog's existing images, #396). One after the other, so that whoever has
-// enough stops there and the rest is not checked.
 async function* visibleFiles(user: Identity, workspaceId: string, options: FileFilter): AsyncGenerator<FileRow, void, undefined> {
   await requireMember(user, workspaceId);
   const kind = options.kind || "all",
@@ -137,8 +132,11 @@ async function* visibleFiles(user: Identity, workspaceId: string, options: FileF
 // With what only the server needs: the page, the content hash (#947,
 // modules/files/file-hashes.ts) and whether the space is end-to-end encrypted.
 type Entry = MediaItem & { page: Page; sha256: string | null; encrypted: boolean };
-// The files this person may see (visibleFiles) with whether each is used and
-// may be deleted; usage is judged against the whole workspace, with `pageId` too.
+// Every file of the workspace this person may see (readable page outside
+// the trash, no journal behind a PIN, not of a hidden record, not in the
+// trash), newest first, with whether it is used and may be deleted. With
+// `pageId` only the files of that page (the cover dialog's existing
+// images, #396); usage is still judged against the whole workspace.
 export async function mediaEntries(user: Identity, workspaceId: string, options: FileFilter = {}): Promise<Entry[]> {
   const visible: FileRow[] = [];
   for await (const row of visibleFiles(user, workspaceId, options)) visible.push(row);
@@ -176,10 +174,6 @@ export async function mediaEntries(user: Identity, workspaceId: string, options:
   return entries;
 }
 
-// The names of the newest files for the "@" menu: no videos or sound, and
-// without what the whole workspace is read for (is a file used, has it a
-// duplicate). So an item has no `unused`: never guess it here, files in use
-// could end in the trash.
 const MEDIA_NAMES = 8;
 export async function mediaNames(user: Identity, workspaceId: string, options: FileFilter = {}) {
   const items: Pick<MediaItem, "id" | "name" | "url" | "kind" | "pageTitle">[] = [];

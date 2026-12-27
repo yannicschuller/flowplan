@@ -1574,7 +1574,6 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         // Only the files of one page (the cover dialog, #396).
         pageId: url.searchParams.get("page") ? z.uuid().parse(url.searchParams.get("page")) : undefined,
       };
-      // The "@" menu: a few names, without looking for each file's uses.
       if (url.searchParams.get("names") === "1")
         return Response.json(await mediaNames(user, wid, filter), { headers: { "Cache-Control": "no-store" } });
       return Response.json(

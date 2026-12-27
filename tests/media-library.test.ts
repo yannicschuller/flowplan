@@ -136,8 +136,6 @@ test("a file that can't be deleted says why: a locked page, or a page this perso
   assert.equal(viewer.deleteBlocked, "read-only");
 });
 
-// The "@" menu's file hits (GET /api/media?names=1): the first eight of the
-// full list that are neither video nor sound, with the same rights and order.
 const HITS = 8;
 let added = 0;
 const named = async (pageId: string, name: string, mime: string | null = "application/pdf", createdAt = "") => {
@@ -150,13 +148,11 @@ const named = async (pageId: string, name: string, mime: string | null = "applic
     mime,
     2048,
     owner.id,
-    // Each file a second newer than the one before.
     createdAt || new Date(Date.UTC(2030, 0, 1, 0, 0, added++)).toISOString().slice(0, 19).replace("T", " "),
   );
   return fid;
 };
 const suggested = async (as: Identity, query: string) => (await mediaNames(as, wid, { query })).items.map((i) => i.id);
-// What the menu made of the full list before.
 const fromFullList = async (as: Identity, query: string) =>
   (await mediaLibrary(as, wid, { query })).items.filter((i) => i.kind !== "video" && i.kind !== "audio").slice(0, HITS).map((i) => i.id);
 
@@ -169,8 +165,6 @@ test("the names of the files are the first eight of the full list, and nothing a
   assert.deepEqual(rest, {});
   assert.equal(items.length, HITS);
   assert.deepEqual(items.map((i) => i.id), await fromFullList(owner, "vorschlag"));
-  // No `unused`: this list does not look for uses, and a client that
-  // believed a wrong one could move files in use to the trash.
   assert.deepEqual(items[0], { id: items[0].id, name: `Vorschlag ${HITS + 3}.pdf`, url: `/api/files/${items[0].id}`, kind: "image", pageTitle: "Vorschläge" });
   for (const item of items) assert.deepEqual(Object.keys(item).sort(), ["id", "kind", "name", "pageTitle", "url"]);
   assert.deepEqual(await suggested(owner, "gibt es nicht"), []);
@@ -184,7 +178,6 @@ test("a document behind many newer videos is named, a file without a type too", 
   const untyped = await named(doc, "Aufnahme ohne Typ", null);
   for (let i = 0; i < MEDIA_PAGE + 1; i++) await named(doc, `Aufnahme ${i}.mp4`, "video/mp4");
   assert.deepEqual(await suggested(owner, "aufnahme"), [untyped, plan]);
-  // The first 60 of the full list are all videos.
   assert.deepEqual(await fromFullList(owner, "aufnahme"), []);
 });
 
@@ -250,7 +243,6 @@ test("the media overview and the names leave out locked journals, encrypted spac
     assert.deepEqual(await fromFullList(as, "beleg"), expected);
     assert.deepEqual(await suggested(as, "beleg"), expected);
   };
-  // Without a lock everybody who may read the page sees its file.
   for (const as of [owner, member]) await reads(as, [encrypted, belowJournal, inJournal, internal, forGuest]);
   await reads(guest, [forGuest]);
 
@@ -259,7 +251,6 @@ test("the media overview and the names leave out locked journals, encrypted spac
   await act({ action: "journal.relock", pageId: journal });
   for (const as of [owner, member]) await reads(as, [internal, forGuest]);
   await reads(guest, [forGuest]);
-  // Whoever entered the PIN sees the journal's files again, nobody else.
   await command(member, { action: "journal.unlock", pageId: journal, pin: "471108" });
   await reads(member, [belowJournal, inJournal, internal, forGuest]);
   await reads(owner, [internal, forGuest]);
