@@ -33,7 +33,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-m
 process.env.APP_URL = "https://flowplan.example.test";
 process.env.FLOWPLAN_AI = "on";
 delete process.env.OIDC_ISSUER;
-const { id, one, all, run, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { id, one, all, run } = await import("../modules/platform/db");
 const { command, bootstrap, database } = await import("../modules/api/api");
 const { identityFromToken } = await import("../modules/auth/auth");
 const { HttpError } = await import("../modules/platform/http-error");
@@ -103,7 +103,6 @@ const setWorkspace = async (off: FeatureModule[]) => {
 const W = ws.WORKSPACE_OFF_TEXT;
 
 test("schema 159: the workspace's list and who set it, also in the PostgreSQL schema", async () => {
-  assert.ok(SCHEMA_VERSION >= 159);
   const row = await one<{ modules_off: unknown; modules_off_by: unknown }>("SELECT modules_off,modules_off_by FROM workspaces WHERE id=?", wid);
   assert.deepEqual(row, { modules_off: null, modules_off_by: null });
   const pg = readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8");

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-feed-folds-"));
-const { one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
 const { commandActionNames, commandActions } = await import("../modules/api/openapi");
@@ -70,7 +70,6 @@ async function account(name: string): Promise<Identity> {
 }
 
 test("stored per person, database and view; readers fold too", async () => {
-  assert.ok(SCHEMA_VERSION >= 186);
   const owner = await account("Olga"),
     viewer = await account("Vera"),
     stranger = await account("Sven");

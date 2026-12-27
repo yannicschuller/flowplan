@@ -450,8 +450,6 @@ test("MCP: list and plan meetings with the token owner's rights", async () => {
 });
 
 test("schema 173 and the PostgreSQL schema know the tables", async () => {
-  const { SCHEMA_VERSION } = await import("../modules/platform/db");
-  assert.ok(SCHEMA_VERSION >= 173);
   const { readFileSync } = await import("node:fs");
   const schema = z.object({ tables: z.array(z.object({ name: z.string() })) }).parse(
     JSON.parse(readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8")),

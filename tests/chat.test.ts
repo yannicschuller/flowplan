@@ -19,7 +19,7 @@ import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-"));
 process.env.APP_URL = "https://flowplan.example.test";
-const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../modules/platform/db");
+const { all, id, one, run, tableColumns } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const chat = { ...(await import("../modules/chat/chat")), ...(await import("../modules/chat/chat-access")), ...(await import("../modules/chat/chat-messages")) };
@@ -84,7 +84,6 @@ const send = async (as: Identity, channelId: string, text: string, extra: { thre
 
 test("schema 169: the chat tables, workspaces.modules_on and chat_retention_days", async () => {
   // 169 brought the chat; later schemas keep it (170: calls, #952).
-  assert.ok(SCHEMA_VERSION >= 169);
   for (const table of ["chat_channels", "chat_members", "chat_messages", "chat_reactions", "chat_reads", "chat_attachments", "chat_links"])
     assert.ok(await one(`SELECT 1 FROM ${table} WHERE 1=0 UNION SELECT 1`), table);
   const columns = await tableColumns("workspaces");

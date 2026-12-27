@@ -15,7 +15,7 @@ import type { Identity } from "../modules/shared/types";
 import type { JsonValue } from "../modules/shared/json-value";
 import { mcpClient, mcpJson } from "./helpers/mcp-response";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-activity-"));
-const { run, id, all, one, SCHEMA_VERSION, transaction, sql } = await import("../modules/platform/db");
+const { run, id, all, one, transaction, sql } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { rowActivity, drainRowActivity, pruneRowActivity, boundValue, COALESCE_MS } = await import("../modules/databases/row-activity");
@@ -61,7 +61,6 @@ const changes = async (user: Identity, rowId: string) => (await entries(user, ro
 const age = async (rowId: string) => await run("UPDATE row_activity SET at=at-? WHERE row_id=?", COALESCE_MS + 1000, rowId);
 
 test("schema 201: the tables, the queue triggers, account merge and deletion know the column", async () => {
-  assert.ok(SCHEMA_VERSION >= 201);
   for (const name of ["row_activity_insert", "row_activity_update"])
     assert.ok(
       sql.name === "sqlite"

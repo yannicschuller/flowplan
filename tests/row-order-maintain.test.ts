@@ -1,7 +1,3 @@
-// The manual orders of a database's views after records are deleted, restored
-// or duplicated (modules/databases/row-order-maintain.ts): kept as before,
-// but without loading the records – a delete in a database of 50,000 records
-// used to read and parse all of them, also when no view has a manual order.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -11,7 +7,6 @@ import type { Field, Identity, Page, View } from "../modules/shared/types";
 import { onPostgres } from "./helpers/backend";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-order-maintain-"));
-// Counts the SQL statements (modules/platform/runtime-metrics.ts).
 process.env.FLOWPLAN_METRICS_LOOP = "1";
 const { all, id, one, run } = await import("../modules/platform/db");
 const { command, bootstrap, database, rows } = await import("../modules/api/api");
@@ -33,7 +28,6 @@ const fields: Field[] = [
 ];
 const view = (name: string, extra: Partial<View> = {}): View => ({ id: name, name, type: "table", filters: [], sorts: [], ...extra });
 
-// A database with the records A–E at the positions 0–4.
 async function fixture(views: (ids: string[]) => View[], positions = [0, 1, 2, 3, 4]) {
   const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Records", kind: "database" })).id;
   await act({ action: "database.update", pageId: page, version: (await database(page)).version, fields, views: [view("table")] });
@@ -56,10 +50,8 @@ const copiesOf = async (page: string, before: string[]) =>
   (await all<{ id: string }>("SELECT id FROM rows WHERE page_id=? ORDER BY position,id", page)).map((r) => r.id).filter((r) => !before.includes(r));
 
 const metrics: typeof globalThis & { flowplanRuntimeMetrics?: { sqlCount: number } } = globalThis;
-// Statements are counted on SQLite only (modules/platform/db.ts).
 const statements = () => metrics.flowplanRuntimeMetrics?.sqlCount ?? 0;
 const expected = (count: number) => ({ statements: onPostgres ? 0 : count, cells: 0 });
-// How many statements `work` runs, and how many records' cells it parses.
 async function cost(work: () => Promise<void>) {
   const parse = mock.method(JSON, "parse"),
     before = statements();
@@ -126,7 +118,6 @@ test("a view with both orders keeps both, a view without any is left alone", asy
   await bulk(page, "duplicate", [b, d]);
   const copies = await copiesOf(page, ids);
   let [plain, board] = await viewsOf(page);
-  // Records outside the saved order follow at their position, each copy behind its original.
   assert.deepEqual(board.rowOrder, [c, b, copies[0], a, d, copies[1], e]);
   assert.deepEqual(board.groupRowOrder, { '"Todo"': [b, copies[0], a] });
   assert.deepEqual(plain, view("plain"));
@@ -172,7 +163,6 @@ test("ids of records that are gone leave the order, also when this delete was no
   await run("UPDATE rows SET access='private' WHERE id=?", d);
   await act({ action: "row.delete", pageId: page, rowId: e });
   const [table] = await viewsOf(page);
-  // A record only some may open is still there and keeps its place.
   assert.deepEqual(table.rowOrder, [c, a, b, d]);
   assert.deepEqual(table.groupRowOrder, { '"Done"': [d] });
 });

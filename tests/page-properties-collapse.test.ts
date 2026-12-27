@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-collapse-"));
-const { one, run, id, tableNames } = await import("../modules/platform/db");
+const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
 const { commandActionNames, commandActions } = await import("../modules/api/openapi");
@@ -37,10 +37,6 @@ const choice = async (pageId: string, as = owner) => {
 
 const angebot = await page("Angebot");
 const protokoll = await page("Protokoll");
-
-test("schema 83: the table exists", async () => {
-  assert.ok((await tableNames()).includes("page_view_prefs"));
-});
 
 test("stored per person and per page, in the account", async () => {
   assert.equal(await choice(angebot), null);

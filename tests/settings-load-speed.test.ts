@@ -63,12 +63,8 @@ async function get(handler: { GET: (req: Request) => Promise<Response> }, path: 
   return { res: value, ms: performance.now() - started };
 }
 
-test("the relay is on and slow in this test", () => {
-  const relay = relaySetup();
-  assert.equal(relay.enabled, true);
-});
-
 test("the summary answers without waiting for the relay's check (it took up to 1.5 s)", async () => {
+  assert.equal(relaySetup().enabled, true);
   const { res, ms } = await get(summary, "/api/admin/summary");
   assert.equal(res.status, 200);
   const body = await res.json();

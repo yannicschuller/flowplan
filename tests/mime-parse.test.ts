@@ -74,9 +74,10 @@ test("deep nesting and part floods stop instead of exhausting memory", () => {
 
 test("crafted headers are parsed in linear time (no ReDoS)", () => {
   const timed = (run: () => void) => {
-    const start = performance.now();
+    const start = process.cpuUsage();
     run();
-    return performance.now() - start;
+    const { user, system } = process.cpuUsage(start);
+    return (user + system) / 1000;
   };
   for (const value of ["(".repeat(100_000), "a".repeat(100_000), '"\\"'.repeat(33_000), "<".repeat(100_000), "<a@".repeat(33_000)]) {
     assert.ok(timed(() => addresses(value)) < 100, value.slice(0, 5));

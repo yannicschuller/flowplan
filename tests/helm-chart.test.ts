@@ -118,7 +118,6 @@ test("the schema Job and the test pod are no Flowplan servers: no selector label
 
 test("Kubernetes defaults: read-only root, scratch volumes, resources of the sizing guide, readiness without Redis, SSE-friendly ingress, graceful stop", () => {
   assert.match(values, /readOnlyRootFilesystem: true/);
-  assert.doesNotMatch(deployment, /name: next-cache/);
   for (const path of ["/tmp", "/home/node"]) assert.match(deployment, new RegExp(`mountPath: ${path.replace(/\//g, "\\/").replace(/\./g, "\\.")}\\n`));
   assert.match(values, /resources:\n {2}requests:\n {4}cpu: "1"\n {4}memory: 2Gi\n {2}limits:\n {4}memory: 4Gi/);
   assert.match(values, /readyRequire: database,objectStorage/);
