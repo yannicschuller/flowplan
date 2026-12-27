@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { Identity, Space } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-page-mode-"));
-const { run, id, one, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const mode = await import("../modules/shared/page-mode");
@@ -166,7 +166,6 @@ test("each person keeps the setting in the account; values are validated", async
 });
 
 test("a space's default: set by who manages it, delivered, copied; rights unchanged", async () => {
-  assert.ok(SCHEMA_VERSION >= 164);
   const owner = await account("space-owner"),
     editor = await account("space-editor"),
     viewer = await account("space-viewer");

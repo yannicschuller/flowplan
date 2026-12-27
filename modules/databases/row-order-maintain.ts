@@ -40,8 +40,12 @@ export async function maintainRowOrders(
   pageId: string,
   copies?: Map<string, string>,
 ) {
-  const d = await schema(pageId),
-    rows = await records(pageId),
+  const d = await schema(pageId);
+  if (!d.views.some((v) => v.rowOrder || v.groupRowOrder)) return;
+  const rows = await all<Pick<Row, "id" | "position">>(
+      "SELECT id,position FROM rows WHERE page_id=? ORDER BY position,id",
+      pageId,
+    ),
     ids = new Set(rows.map((r) => r.id)),
     copied = new Set(copies?.values());
   const views = d.views.map((v) => {

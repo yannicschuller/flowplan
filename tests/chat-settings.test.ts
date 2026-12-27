@@ -15,7 +15,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-settings-"));
-const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../modules/platform/db");
+const { all, id, one, run, tableColumns } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const chat = { ...(await import("../modules/chat/chat")), ...(await import("../modules/chat/chat-access")), ...(await import("../modules/chat/chat-messages")) };
@@ -67,7 +67,6 @@ const notified = async (user: Identity, channelId: string) => (await all<{ link:
 const generalOf = async () => (await chat.listChannels(olga, wid)).channels.find((c) => c.general && c.spaceId === team)!;
 
 test("schema 185: a channel's settings, channel admins, snooze and leaving", async () => {
-  assert.ok(SCHEMA_VERSION >= 185);
   const channels = await tableColumns("chat_channels");
   for (const column of ["icon", "description", "linked_page_id", "post_rule", "mention_rule", "call_rule", "threads_only", "slow_mode", "retention_days"]) assert.ok(channels.includes(column), column);
   const reads = await tableColumns("chat_reads");

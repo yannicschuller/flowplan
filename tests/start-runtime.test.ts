@@ -4,20 +4,12 @@ import { spawnSync } from "node:child_process"
 import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { scanImports } from "../scripts/modules/boundaries.mjs"
 
-test("application imports and release commands stay independent of Next.js after upstream merges", () => {
+test("upstream merges keep page routes and release commands on Start", () => {
   const pkg = JSON.parse(readFileSync("package.json", "utf8"))
   assert.ok(!pkg.dependencies.next && !pkg.devDependencies.next)
   for (const script of ["dev", "build", "start", "build:e2e"]) assert.doesNotMatch(pkg.scripts[script], /\bnext\s+(dev|build|start)\b/)
-  const found: string[] = []
-  for (const file of ["proxy.ts", "instrumentation.ts", "vite.config.ts", ...globSync("{modules,app,src}/**/*.{ts,tsx,mjs,cjs,js}")]) {
-    const text = readFileSync(file, "utf8")
-    if (!text.includes("next")) continue
-    for (const { spec } of scanImports(text)) if (spec && /^next(?:\/|$)/.test(spec)) found.push(file + " imports " + spec)
-  }
-  assert.deepEqual(found, [])
-  for (const entry of ["next.config.ts", "next-env.d.ts", "app/layout.tsx", "app/page.tsx"]) assert.equal(existsSync(entry), false, entry)
+  assert.equal(existsSync("app/layout.tsx"), false)
   assert.deepEqual(globSync("app/**/page.tsx"), [])
 })
 

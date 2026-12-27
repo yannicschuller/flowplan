@@ -73,10 +73,12 @@ jobs:
 
 ## This repository's workflows
 
+Browser and visual checks pass without rendering when a PR changes only top-level `tests/*.test.ts` files, `scripts/test.mjs`, `scripts/test-bundle.mjs`, `scripts/db-tests.mjs`, `.github/workflows/ci.yml`, Markdown or `.claude/`. Both suites run on renames, incomplete file lists and PRs over 300 files.
+
 | Workflow | When | What |
 | --- | --- | --- |
 | `ci.yml` (CI) | pull requests, pushes to main | Typecheck, tests on SQLite and PostgreSQL, build, budgets; required check **`test`** |
-| `browser.yml` (Browser specs) | pull requests, pushes to main, nightly, by hand | Browser specs on 12 shards of one build, on a pull request's merge ref (also when it is behind main); required check **`browser`** (skipped and passed for pull requests changing only unit tests, Markdown or `.claude/`; cancelled, not failed, when a newer push replaced the run); nightly flake report; the PR screenshots' rendering and the pending status `screenshots-posted` |
+| `browser.yml` (Browser specs) | pull requests, pushes to main, nightly, by hand | Browser specs on 12 shards of one build, on a pull request's merge ref (also when it is behind main); required check **`browser`** (cancelled when a newer push replaces the run); nightly flake report; the PR screenshots' rendering and the pending status `screenshots-posted` |
 | `browser-spec.yml` (Browser spec) | by hand | Chosen specs (paths or globs below `tests/browser`) on a ref, desktop, phone or both, with the same build; summary and Playwright report as artifact |
 | `visual.yml` (Visual regression) | pull requests, pushes to main, by hand | Screenshots against the baselines; required check **`visual`** (skipped and cancelled like `browser`); "update" makes new baselines |
 | `regen.yml` (Generated files) | pull requests from this repository; main every 30 minutes and by hand | `pnpm run regen`; commits stale generated files to the branch, or opens an auto-merge pull request from main (batched: one per half hour at most) |

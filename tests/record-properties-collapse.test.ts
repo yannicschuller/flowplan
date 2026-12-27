@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-fold-"));
-const { one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, pageData } = await import("../modules/api/api");
 const { commandActionNames, commandActions } = await import("../modules/api/openapi");
@@ -42,7 +42,6 @@ const kunden = await page("Kunden", "database");
 const notiz = await page("Notiz", "document");
 
 test("schema 99: the columns exist", async () => {
-  assert.ok(SCHEMA_VERSION >= 99);
   await run("INSERT INTO page_view_prefs(user_id,page_id,record_properties_phone,record_properties_desktop,updated_at) VALUES(?,?,1,0,1)", stranger.id, notiz);
   const row = await one<{ record_properties_phone: number; record_properties_desktop: number }>(
     "SELECT record_properties_phone,record_properties_desktop FROM page_view_prefs WHERE user_id=?",

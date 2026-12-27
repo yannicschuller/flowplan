@@ -30,10 +30,10 @@ function List({ items }: { items: string[] }) {
     entries.map(({ item, leaving }) => React.createElement("li", { key: item, "data-leaving": leaving ? "1" : "0" }, item)),
   );
 }
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const shown = () => [...document.querySelectorAll("li")].map((li) => (li.getAttribute("data-leaving") === "1" ? `${li.textContent}*` : li.textContent));
 
-test("items removed shortly after one another all fade out, in their old places", async () => {
+test("items removed shortly after one another all fade out, in their old places", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -41,17 +41,19 @@ test("items removed shortly after one another all fade out, in their old places"
   render(["a", "b", "c"]);
   render(["b", "c"]); // a leaves
   assert.deepEqual(shown(), ["a*", "b", "c"]);
-  await act(() => sleep(50));
+  act(() => t.mock.timers.tick(50));
   render(["c"]); // b leaves while a is still fading
   assert.deepEqual(shown(), ["a*", "b*", "c"], "both keep their place");
-  await act(() => sleep(400));
+  act(() => t.mock.timers.tick(150));
+  assert.deepEqual(shown().filter((item) => item.endsWith("*")), ["b*"]);
+  act(() => t.mock.timers.tick(50));
   assert.deepEqual(shown(), ["c"], "no ghost stays behind");
   // An item that comes back is shown as present at once.
   render(["b", "c"]);
   render(["c"]);
   render(["b", "c"]);
   assert.deepEqual(shown(), ["b", "c"]);
-  await act(() => sleep(300));
+  act(() => t.mock.timers.tick(200));
   assert.deepEqual(shown(), ["b", "c"]);
   act(() => root.unmount());
 });

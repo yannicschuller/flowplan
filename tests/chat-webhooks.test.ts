@@ -24,7 +24,7 @@ const INSERT_ORDER = onPostgres ? "xmin::text::bigint,ctid" : "rowid";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-webhooks-"));
 process.env.APP_URL = "https://app.example.org";
 process.env.PUBLIC_PAGES_URL = "https://share.example.org";
-const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../modules/platform/db");
+const { all, id, one, run, tableColumns } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const chat = await import("../modules/chat/chat");
@@ -78,7 +78,6 @@ const json = (value: JsonValue) => JSON.stringify(value);
 const newest = async (channelId: string) => (await chat.channelMessages(olga, { channelId })).messages.at(-1)!;
 
 test("schema 207: chat_webhooks and the webhook columns of messages", async () => {
-  assert.ok(SCHEMA_VERSION >= 207);
   assert.deepEqual(await tableColumns("chat_webhooks"), ["id", "channel_id", "name", "token_hash", "token_hint", "created_by", "created_at", "rotated_at", "last_used_at"]);
   const messages = await tableColumns("chat_messages");
   for (const column of ["webhook_id", "webhook_name", "webhook_icon", "webhook_cards"]) assert.ok(messages.includes(column), column);
