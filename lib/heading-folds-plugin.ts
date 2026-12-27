@@ -191,7 +191,7 @@ export function headingFoldsPlugin(key: string) {
         const folded = new Set(readFolds(storage(), key));
         return { sections, folded, decorations: buildDecorations(state.doc, sections, folded) };
       },
-      apply: (trn, value, _old, state) => {
+      apply: (trn, value, old, state) => {
         let { sections, folded } = value;
         if (trn.docChanged) {
           const next = documentSections(trn.doc);
@@ -223,12 +223,17 @@ export function headingFoldsPlugin(key: string) {
           }
         }
         // The caret never stays in a folded part: what it got into opens.
-        if (trn.selectionSet && !meta) {
+        // Also when a change carried it in without setting it (⌫ in the
+        // heading below a folded section joins it to the hidden text).
+        const remote = !!(trn.getMeta("y-sync$") as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin;
+        const carried = !trn.selectionSet && trn.docChanged && !remote;
+        if ((trn.selectionSet || carried) && !meta) {
           // A selected block counts where it starts (a selected heading
           // ends where its hidden part begins).
           const sel = state.selection;
           const points = sel instanceof NodeSelection ? [sel.from] : [sel.anchor, sel.head];
-          const around = points.flatMap((pos) => foldedAround(sections, folded, pos));
+          const already = carried ? foldedAround(value.sections, value.folded, old.selection.from).map((s) => s.id) : [];
+          const around = points.flatMap((pos) => foldedAround(sections, folded, pos)).filter((s) => !already.includes(s.id));
           if (around.length) {
             folded = new Set(folded);
             for (const s of around) folded.delete(s.id);
