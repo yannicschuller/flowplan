@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { Field, Identity, Page, Row, View } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
+import { beforeStatements } from "./helpers/statement-hook";
 import { mcpClient, mcpJson } from "./helpers/mcp-response";
 import { tokenResult } from "./helpers/token-result";
 
@@ -17,7 +18,7 @@ const { relatedData, relatedForRows } = await import("../modules/database-model/
 const { computedCells } = await import("../modules/database-model/database");
 const { visibleFields } = await import("../modules/database-model/visible-fields");
 const { queryDatabaseRows } = await import("../modules/databases/database-query");
-const { visibleRows } = await import("../modules/record-access/row-access");
+const { rowRoleResolver, visibleRows } = await import("../modules/record-access/row-access");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { handleMcpMessage } = await import("../modules/mcp/mcp");
 const W = await import("../modules/mobile/mobile-widgets");
@@ -78,7 +79,12 @@ const taskFields: Field[] = [
   { id: "laterGross", name: "Later gross", type: "rollup", relationField: "next", rollupField: "double", aggregate: "max" },
 ];
 await setFields(tasks, taskFields);
-const progressField: Field = { id: "progress", name: "Progress", type: "progress" };
+const progressField: Field = { id: "progress", name: "Progress", type: "progress", parentField: "parent", doneField: "closed" };
+const progressFields: Field[] = [
+  { id: "parent", name: "Parent", type: "relation", relationPage: tasks, parent: true },
+  { id: "closed", name: "Closed", type: "checkbox" },
+  progressField,
+];
 const views: Partial<View>[] = [
   { id: "plain", name: "Plain", default: true },
   { id: "filtered", name: "Filtered", filters: [{ field: "estimate", op: "gte", value: "3" }] },
@@ -110,19 +116,21 @@ for (let i = 0; i < 40; i++)
       i % 6 === 5 ? "private" : "inherit",
     ),
   );
+for (const [i, [closed, access]] of ([[true, "inherit"], [false, "inherit"], [true, "private"], [true, "inherit"]] as const).entries())
+  await record(tasks, { title: `Part ${i}`, estimate: 1, secret: "S", parent: [taskIds[0]], closed }, 40 + i, access);
 const page = await pageOf(tasks);
 const now = new Date("2026-01-05T12:00:00Z");
 const viewOf = (key: string): View => ({ name: "", type: "table", filters: [], sorts: [], ...views.find((v) => v.id === key), id: key });
 
 type Params = Parameters<typeof all> extends [string, ...infer P] ? P : never;
-async function watched<T>(work: () => Promise<T>, after?: { sql: RegExp; change: () => Promise<string> }) {
+async function watched<T>(work: () => Promise<T>, after?: { sql: RegExp; change: () => Promise<void> }) {
   const db = connection();
   const original = db.all.bind(db);
   let left = after;
   let read = 0;
   const spy = mock.method(db, "all", async (sql: string, ...params: Params) => {
     const found = await original(sql, ...params);
-    if (/^SELECT .*\bcells\b|^SELECT (rows\.)?\*.* FROM rows/s.test(sql)) read += found.length;
+    read += found.filter((r) => "cells" in r && r.cells !== null).length;
     if (left?.sql.test(sql)) {
       const { change } = left;
       left = undefined;
@@ -140,7 +148,7 @@ async function watched<T>(work: () => Promise<T>, after?: { sql: RegExp; change:
 
 test("the computed cells of a few records are those over the whole databases", async () => {
   for (const user of [ana, ben])
-    for (const extra of [[], [progressField]]) {
+    for (const extra of [[], progressFields]) {
       await setFields(tasks, [...taskFields, ...extra]);
       const fields = await visibleFields(user, page, [...taskFields, ...extra]);
       const shown = await visibleRows(user, page, await rows(tasks));
@@ -149,6 +157,7 @@ test("the computed cells of a few records are those over the whole databases", a
         const some = await relatedForRows(user, page, fields, few);
         for (const row of few)
           assert.deepEqual(computedCells(row, fields, some.related, some.relatedSchemas, now), computedCells(row, fields, whole.related, whole.relatedSchemas, now), `${user.name} ${String(row.cells.title)}`);
+        if (extra.length && few.length === 3) assert.equal(computedCells(few[0], fields, some.related, some.relatedSchemas, now).progress, user === ana ? 3 / 4 : 2 / 3);
       }
     }
   await setFields(tasks, taskFields);
@@ -182,20 +191,34 @@ test("more than 500 links, some to records of other databases: only records of t
   }
 });
 
-test("linked records are looked up by their id, not by reading the linked database", async () => {
+test("linked records are looked up by their id, also with statistics from when the table was small", async () => {
   const [task] = await rows(tasks);
-  const statements: string[] = [];
+  const lookups: [string, Params][] = [];
   const db = connection();
   const original = db.all.bind(db);
-  const spy = mock.method(db, "all", (sql: string, ...params: Params) => (statements.push(sql), original(sql, ...params)));
+  const spy = mock.method(db, "all", (sql: string, ...params: Params) => {
+    if (/json_/.test(sql)) lookups.push([sql, params]);
+    return original(sql, ...params);
+  });
   try {
     await relatedForRows(ana, page, taskFields, [task]);
   } finally {
     spy.mock.restore();
   }
-  const lookups = statements.filter((s) => /FROM rows\b/.test(s) && /\bid IN \(/.test(s));
   assert.ok(lookups.length >= 3, String(lookups.length));
-  for (const s of lookups) assert.doesNotMatch(s, /page_id\s*=/);
+  for (const [sql] of lookups) assert.doesNotMatch(sql, /page_id\s*=/);
+  if (onPostgres) return;
+  await db.exec("ANALYZE rows");
+  await run("UPDATE sqlite_stat1 SET stat='10 1' WHERE idx='sqlite_autoindex_rows_1'");
+  await db.exec("ANALYZE sqlite_schema");
+  try {
+    for (const [sql, params] of lookups) {
+      const plan = (await all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params)).map((p) => p.detail).join(" | ");
+      assert.match(plan, /SEARCH rows USING INDEX sqlite_autoindex_rows_1 \(id=\?\)/, plan);
+    }
+  } finally {
+    await db.exec("ANALYZE rows");
+  }
 });
 
 test("a record reached on many ways is worked on once", async () => {
@@ -265,7 +288,7 @@ test("a failure while a linked database is read is no missing right", async () =
 });
 
 test("a page of a view: the same records, cells and total as without a limit", async () => {
-  for (const extra of [[], [progressField]]) {
+  for (const extra of [[], progressFields]) {
     const stored = [...taskFields, ...extra];
     await setFields(tasks, stored);
     for (const user of [ana, ben])
@@ -278,6 +301,7 @@ test("a page of a view: the same records, cells and total as without a limit", a
             const label = `${user.name} ${v.id} ${offset} ${limit}`;
             assert.equal(got.total, whole.total, label);
             assert.deepEqual(got.rows, whole.rows.slice(offset, offset + limit), label);
+            if (extra.length && v.id === "plain" && offset === 0 && limit === 5) assert.equal(got.rows[0].cells.progress, user === ana ? 3 / 4 : 2 / 3);
           }
         }
   }
@@ -315,11 +339,73 @@ test("the total counts the records the person sees, also with a change in betwee
   await run("DELETE FROM row_grants WHERE row_id=?", hidden.id);
   assert.deepEqual(await ask(ben, { limit: 10, role: null }), { total: 0, rows: [] });
   assert.deepEqual(await ask(ben, { countOnly: true, role: null }), { total: 0, rows: [] });
-  const secret = await watched(() => ask(ben, { limit: 10 }), { sql: /FROM rows/, change: () => record(board, { title: "New secret" }, 0.5, "private") });
+  const secret = await watched(() => ask(ben, { limit: 10 }), { sql: /FROM rows/, change: async () => { await record(board, { title: "New secret" }, 0.5, "private"); } });
   assert.deepEqual([secret.result.total, secret.result.rows.length], [3, 3]);
   for (const sql of [/FROM rows/, /count\(\*\)/]) {
-    const { result } = await watched(() => ask(ben, { limit: 100 }), { sql, change: () => record(board, { title: "New" }, 0.7) });
+    const { result } = await watched(() => ask(ben, { limit: 100 }), { sql, change: async () => { await record(board, { title: "New" }, 0.7); } });
     assert.equal(result.total, result.rows.length, String(sql));
+  }
+});
+
+test("an empty page and its total are of the same moment", async () => {
+  const board = await database("Empty", [title]);
+  const root = await pageOf(board);
+  for (const user of [ana, ben])
+    for (const sql of [/count\(\*\)/, /LEFT JOIN/])
+      for (const [before, offset] of [[0, 0], [1, 1], [1, 5], [3, 4]]) {
+        await run("DELETE FROM rows WHERE page_id=?", board);
+        for (let i = 0; i < before; i++) await record(board, { title: `Old ${i}` }, i);
+        const change = async () => { await record(board, { title: "New" }, before); };
+        const { total, rows: shown } = (await watched(() => queryDatabaseRows(user, root, [title], viewOf("plain"), { offset, limit: 10 }), { sql, change })).result;
+        const label = `${user.name} ${String(sql)} ${before} ${offset}`;
+        assert.ok(total === before || total === before + 1, label);
+        assert.equal(shown.length, Math.max(0, total - offset), label);
+      }
+});
+
+test("a record made private in between stays with who made it, and is hidden from the others", async () => {
+  const board = await database("Own", [title]);
+  const own = await record(board, { title: "Ben's" }, 0);
+  await record(board, { title: "Ana's" }, 1);
+  await run("UPDATE rows SET created_by=? WHERE id=?", ben.id, own);
+  await run("UPDATE rows SET created_by=NULL WHERE id=?", await record(board, { title: "Nobody's" }, 2, "private"));
+  const root = await pageOf(board);
+  const { result } = await watched(() => queryDatabaseRows(ben, root, [title], viewOf("plain"), { limit: 10 }), {
+    sql: /FROM rows/,
+    change: async () => { await run("UPDATE rows SET access='private' WHERE page_id=?", board); },
+  });
+  assert.deepEqual([result.total, result.rows.map((r) => r.id)], [1, [own]]);
+  const visible = await visibleRows(ben, root, await rows(board));
+  assert.deepEqual(visible.map((r) => r.id), [own]);
+  for (const options of [{ limit: 10 }, {}, { countOnly: true }]) assert.equal((await queryDatabaseRows(ben, root, [title], viewOf("plain"), options)).total, 1);
+  assert.equal((await queryDatabaseRows(ben, root, [title], viewOf("plain"), { limit: 10, role: "viewer" })).rows[0].role, "viewer");
+  assert.equal((await queryDatabaseRows(ana, root, [title], viewOf("plain"), { limit: 10 })).total, 3);
+});
+
+test("an unfiltered view shows and counts the records rowRoleResolver() lets each role see", async () => {
+  const board = await database("Rights", [title]);
+  let position = 0;
+  for (const access of ["inherit", "readonly", "private"])
+    for (const creator of [ana.id, ben.id, null])
+      for (const grant of [null, "viewer", "editor"]) {
+        const rid = await record(board, { title: `${access} ${grant}` }, position++, access);
+        await run("UPDATE rows SET created_by=? WHERE id=?", creator, rid);
+        if (grant) await run("INSERT INTO row_grants VALUES(?,?,'',?)", rid, ben.id, grant);
+      }
+  const root = await pageOf(board);
+  const stored = await rows(board);
+  for (const role of ["owner", "editor", "viewer", null] as const) {
+    const resolve = await rowRoleResolver(ben, root, role);
+    const expected = stored.flatMap((r) => { const own = resolve(r); return own ? [[r.id, own]] : []; });
+    assert.equal(expected.length, role === "owner" ? 27 : role ? 25 : 0);
+    const ask = (options: Parameters<typeof queryDatabaseRows>[4]) => queryDatabaseRows(ben, root, [title], viewOf("plain"), { role, ...options });
+    for (const [offset, limit] of [[0, 100], [0, 7], [20, 7], [50, 7], [0, undefined], [20, undefined]] as const) {
+      const got = await ask({ offset, limit });
+      const label = `${role} ${offset} ${limit}`;
+      assert.equal(got.total, expected.length, label);
+      assert.deepEqual(got.rows.map((r) => [r.id, r.role]), expected.slice(offset, limit === undefined ? undefined : offset + limit), label);
+    }
+    assert.equal((await ask({ countOnly: true })).total, expected.length, String(role));
   }
 });
 
@@ -342,7 +428,32 @@ test("the start page's list: its records, and how many there are", async () => {
       assert.deepEqual(got.items.map((i) => i.title), whole.rows.slice(0, 4).map((r) => r.cells.title), label);
       for (const [i, item] of got.items.entries()) assert.equal(Number(item.values[0]), whole.rows[i].cells.gross, label);
     }
-  assert.doesNotMatch(JSON.stringify(await pinned(ben, "plain", 4)), /10\d\d/);
+  assert.deepEqual((await pinned(ben, "plain", 4)).items.flatMap((i) => i.values).filter((v) => /10\d\d/.test(v)), []);
+  assert.ok((await pinned(ana, "plain", 4)).items.flatMap((i) => i.values).some((v) => /\d{4}/.test(v)));
+});
+
+test("the start page's list after the person lost the database, also while it is read", async () => {
+  const widget = async () => (await W.widgetsData(ben, { widgets: [{ kind: "pinned", config: { mode: "page", pageId: tasks, viewId: "plain", max: 4 } }] })).widgets[0];
+  const leave = async () => { await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, ben.id); };
+  let left = false;
+  const stop = beforeStatements(async (sql) => {
+    if (left || !/from "databases"/.test(sql)) return;
+    left = true;
+    await leave();
+  });
+  try {
+    const during = await widget();
+    assert.ok(left);
+    assert.ok(during.ok, JSON.stringify(during));
+    const { total, items } = pinnedData.parse(during.data);
+    assert.deepEqual({ total, items }, { total: 0, items: [] });
+  } finally {
+    stop();
+  }
+  const after = await widget();
+  assert.deepEqual([after.ok, after.status], [false, 404]);
+  await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
+  assert.ok((await widget()).ok);
 });
 
 test("MCP: get_record and query_database give the same values, those of the whole databases", async () => {

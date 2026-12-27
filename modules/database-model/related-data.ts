@@ -94,6 +94,8 @@ function schemaReader(user: Identity, root: Page) {
     return schemas.get(pageId) ?? null;
   };
 }
+const linkedRowsSql = () =>
+  sql.name === "sqlite" ? `SELECT rows.* FROM ${sql.jsonValues()} link CROSS JOIN rows ON rows.id=link.value` : `SELECT * FROM rows WHERE id IN ${sql.jsonValues()}`;
 const WORKED_OUT = new Set<Field["type"]>(["formula", "rollup", "progress"]);
 // What the computed properties of a few records need (#1726, workflows):
 // only the records they link to, followed through the rollups and formulas
@@ -124,7 +126,7 @@ export async function relatedForRows(user: Identity, root: Page, fields: Field[]
         read(await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", databaseId));
       } else if (missing.length) {
         for (const id of missing) store.asked.add(id);
-        read((await all<Row & { cells: string }>(`SELECT * FROM rows WHERE id IN ${sql.jsonValues()}`, JSON.stringify(missing))).filter((r) => r.page_id === databaseId));
+        read((await all<Row & { cells: string }>(linkedRowsSql(), JSON.stringify(missing))).filter((r) => r.page_id === databaseId));
       }
       if (parsed.length) for (const r of await visibleRows(user, schema.page, parsed)) store.rows.set(r.id, r);
     }
