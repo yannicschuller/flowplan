@@ -55,7 +55,7 @@ import { notificationAction } from "@/modules/notifications/notification-actions
 import { INBOX_PAGE, inboxNotifications } from "@/modules/notifications/notification-inbox";
 import { avatarFor, deleteAvatar, uploadAvatar } from "@/modules/auth/avatars";
 import { workspaceIconOf } from "@/modules/workspaces/workspace-icon-file";
-import { mediaLibrary } from "@/modules/files/media-library";
+import { mediaLibrary, mediaNames } from "@/modules/files/media-library";
 import { resolveEmbed } from "@/modules/document-model/oembed";
 import { instanceSettings } from "@/modules/instance/instance-settings";
 import { publicSharingStatus } from "@/modules/publishing/public-sharing";
@@ -1565,15 +1565,20 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "media") {
       const wid = url.searchParams.get("workspace") || "";
+      const filter = {
+        kind: z
+          .enum(["all", "image", "video", "audio", "pdf", "model", "other"])
+          .catch("all")
+          .parse(url.searchParams.get("kind") || "all"),
+        query: url.searchParams.get("q") || "",
+        // Only the files of one page (the cover dialog, #396).
+        pageId: url.searchParams.get("page") ? z.uuid().parse(url.searchParams.get("page")) : undefined,
+      };
+      if (url.searchParams.get("names") === "1")
+        return Response.json(await mediaNames(user, wid, filter), { headers: { "Cache-Control": "no-store" } });
       return Response.json(
         await mediaLibrary(user, wid, {
-          kind: z
-            .enum(["all", "image", "video", "audio", "pdf", "model", "other"])
-            .catch("all")
-            .parse(url.searchParams.get("kind") || "all"),
-          query: url.searchParams.get("q") || "",
-          // Only the files of one page (the cover dialog, #396).
-          pageId: url.searchParams.get("page") ? z.uuid().parse(url.searchParams.get("page")) : undefined,
+          ...filter,
           offset: Number(url.searchParams.get("offset") || 0) || 0,
           usage: z.enum(["all", "unused"]).catch("all").parse(url.searchParams.get("usage") || "all"),
           // The media library itself: also the files uploaded into chat

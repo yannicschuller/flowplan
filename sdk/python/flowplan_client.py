@@ -4849,6 +4849,7 @@ MediaQuery = TypedDict("MediaQuery", {
     "page": str,  # Only the files of this page (usage still counts the whole workspace)
     "offset": int,  # Paging offset
     "usage": Literal["all", "unused"],  # `unused`: only files no current content refers to
+    "names": Literal["1"],  # Since 0.17.0. `1`: only `items` with `id`, `name`, `url`, `kind` and `pageTitle` of the newest 8 files that are neither video nor audio, for suggestions while typing; much faster, because it does not look for each file's uses. `kind`, `q` and `page` apply, `offset` and `usage` do not
 }, total=False)
 
 CitationsQuery = TypedDict("CitationsQuery", {

@@ -4155,7 +4155,7 @@
     },
     "tests/browser/mention-keyboard.spec.ts": {
       "upstream": "c0adc5768ee080b72d1bc505d20bfc82c3e4f4c4",
-      "fork": "410f521ae37118a78de1fefc20a8ad10d46170d8"
+      "fork": "79d01ec42e932598a149465e6ed3181810e4d5bf"
     },
     "tests/browser/menus-follow-scroll.spec.ts": {
       "upstream": "b72df66d6fbd509f5286f3184957d0bb18fdd2f3",
@@ -7951,7 +7951,7 @@
     },
     "tests/media-library.test.ts": {
       "upstream": "a9e3707c36d8ea011e7a923c65fb9ee300b34e3a",
-      "fork": "16c3c33cc04293d3eea8cd7eab1dded162af1041"
+      "fork": "82af370ad360d49212ac80f46b132dfbfda3cb28"
     },
     "tests/media-reuse.test.ts": {
       "upstream": "96cc660686f0bef71f16aa6b863309d80009ca4d",

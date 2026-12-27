@@ -185,3 +185,52 @@ test("the highlight stays on its hit when server results arrive", async ({ page 
   await expect(editor.getByRole("link")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("a file is found by its name and linked with Enter", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async <Input extends { action: string }>(data: Input) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const tag = `${info.project.name}${Date.now()}`;
+  const create = async (title: string) =>
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id;
+  const source = await create("Ablage");
+  const upload = async (name: string, mimeType: string) => {
+    const response = await page.request.post("/api/upload", {
+      headers: { origin },
+      multipart: { pageId: source, file: { name, mimeType, buffer: Buffer.from("Inhalt") } },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+    return createdResult(await response.json()).id;
+  };
+  const file = await upload(`Protokoll ${tag}.txt`, "text/plain");
+  const doc = await create("Verweis");
+
+  await page.goto(`/#page=${doc}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await editor.click();
+  const dialog = page.getByRole("dialog", { name: "Seite, Eintrag oder Person erwähnen" });
+  const files = dialog.getByRole("group", { name: "Dateien" });
+  await page.keyboard.press("@");
+  await expect(dialog.getByRole("combobox", { name: "Seiten, Einträge und Personen suchen" })).toBeFocused();
+  const answer = page.waitForResponse((r) => r.url().includes("/api/media?") && r.url().includes(encodeURIComponent(tag)));
+  await page.keyboard.type(`Protokoll ${tag}`);
+  expect(await (await answer).json()).toEqual({
+    items: [{ id: file, name: `Protokoll ${tag}.txt`, url: `/api/files/${file}`, kind: "other", pageTitle: "Ablage" }],
+  });
+  const hit = files.getByRole("option");
+  await expect(hit).toHaveCount(1);
+  await expect(hit).toContainText(`Protokoll ${tag}.txt`);
+  await expect(hit).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.getByRole("link", { name: `Protokoll ${tag}.txt` })).toHaveAttribute("href", `/api/files/${file}`);
+  expect(errors).toEqual([]);
+});
