@@ -132,8 +132,8 @@ test("database records are edited offline and conflicts are resolved on reconnec
   await command({ action: "page.delete", pageId: p.id });
 });
 
-test("edits of one record sent after a reconnect read only that record and leave a fresh offline copy", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "One service-worker run covers the shared code path.");
+test("without offline use, edits of one record sent after a reconnect read only that record", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "One run covers the shared code path.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
@@ -154,9 +154,6 @@ test("edits of one record sent after a reconnect read only that record and leave
     views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
   const row = await command({ action: "row.create", pageId: p.id, cells: { title: "Alpha", note: "Alt" } });
-  await page.goto("/#settings/devices");
-  await page.getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" }).click();
-  await expect(page.getByText(/offline verfügbar\./)).toBeVisible({ timeout: 180_000 });
   await page.goto(`/?v=1#page=${p.id}`);
   const line = page.locator("tr", { has: page.locator(".title-cell", { hasText: "Alpha" }) });
   const waiting = page.locator(".offline-pending");
@@ -179,15 +176,9 @@ test("edits of one record sent after a reconnect read only that record and leave
   });
   await context.setOffline(false);
   await expect(waiting).toHaveCount(0);
-  await expect
-    .poll(() =>
-      page.evaluate(async ({ url, id }) => {
-        const copy = await (await caches.open("flowplan-data-v1")).match(url);
-        const { rows }: { rows: { id: string; cells: Record<string, string> }[] } = copy ? await copy.json() : { rows: [] };
-        return rows.find((entry) => entry.id === id)?.cells.note;
-      }, { url: whole, id: row.id }),
-    )
-    .toBe("Drei");
-  expect(reads).toEqual([`?row=${row.id}`, `?row=${row.id}`, "whole database"]);
+  await expect(line).toContainText("Drei");
+  expect(reads).toEqual([`?row=${row.id}`, `?row=${row.id}`]);
+  const { rows }: { rows: { id: string; cells: Record<string, string> }[] } = await (await page.request.get(whole)).json();
+  expect(rows.find((entry) => entry.id === row.id)?.cells.note).toBe("Drei");
   await command({ action: "page.delete", pageId: p.id });
 });

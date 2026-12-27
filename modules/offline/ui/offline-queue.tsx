@@ -36,7 +36,7 @@ import {
   type FailedChange,
 } from "@/modules/offline/offline-create";
 import { setKick, setPending, setPreview, setUploader } from "@/modules/ui/offline-pending";
-import { offlineMarker } from "@/modules/ui/offline-marker";
+import { OFFLINE_MARKER, SETTINGS_CACHE, offlineStore } from "@/modules/ui/offline-store";
 import { cellText } from "@/modules/shared/cell-text";
 import { browserZone } from "@/modules/shared/date-values";
 import { endedSession, friendlyError, Modal, sessionEnded } from "@/modules/ui/ui/ui";
@@ -96,8 +96,7 @@ async function post(body: SyncRequest, key?: string, url = "/api/command") {
   });
   return await answer(response, url);
 }
-const stampOf = ({ headers }: Response) => (headers.get("date") ? `${headers.get("date")} ${headers.get("etag")}` : null);
-async function currentDatabase(pageId: string): Promise<{ rows: Row[]; fields?: Field[]; readOnlyFields: string[]; stamp: string | null }> {
+async function currentDatabase(pageId: string): Promise<{ rows: Row[]; fields?: Field[]; readOnlyFields: string[] }> {
   const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
   if (retryLater(response.status)) throw new NotYet();
   const body = await response.json().catch(() => {
@@ -106,45 +105,28 @@ async function currentDatabase(pageId: string): Promise<{ rows: Row[]; fields?: 
   });
   if (body === null && !response.ok) throw new NotYet(); // a proxy's page (#284)
   if (!response.ok) throw new HttpFailure(tr("Seite fehlt.", "Page missing."), response.status);
-  return { rows: body?.rows || [], fields: body?.database?.fields, readOnlyFields: body?.readOnlyFields || [], stamp: stampOf(response) };
+  return { rows: body?.rows || [], fields: body?.database?.fields, readOnlyFields: body?.readOnlyFields || [] };
 }
-type StaleCopies = { pages: Map<string, symbol>; running: boolean };
-async function downloadDatabase(pageId: string, { pages }: StaleCopies): Promise<Row[]> {
-  const mark = pages.get(pageId);
-  const kept = typeof caches === "undefined" ? undefined : await caches.match(`/api/pages/${pageId}`).catch(() => {
-    console.warn("Offline copy read failed");
-    return undefined;
-  });
-  const { rows, stamp } = await currentDatabase(pageId);
-  const fromCopy = !!kept && !!stamp && stampOf(kept) === stamp;
-  if (!fromCopy && pages.get(pageId) === mark) pages.delete(pageId);
-  return rows;
-}
-async function currentRow(pageId: string, rowId: string, stale: StaleCopies): Promise<Row | undefined> {
-  const response = await fetch(`/api/pages/${pageId}/rows?row=${rowId}`, { cache: "no-store" });
-  if (retryLater(response.status)) throw new NotYet();
-  const body: { rows?: Row[] } | null = !response.ok ? null : await response.json().catch(() => {
-    console.warn("Offline response was not JSON");
-    return null;
-  });
-  const found = Array.isArray(body?.rows) ? body.rows.find((r) => r.id === rowId) : undefined;
-  if (!found) return (await downloadDatabase(pageId, stale)).find((r) => r.id === rowId);
-  stale.pages.set(pageId, Symbol());
-  return found;
-}
-async function refreshCopies(stale: StaleCopies) {
-  if (stale.running || !stale.pages.size || !navigator.onLine) return;
-  stale.running = true;
+async function keepsCopies(): Promise<boolean> {
   try {
-    if (!(await offlineMarker())) stale.pages.clear();
-    for (const pageId of stale.pages.keys())
-      await downloadDatabase(pageId, stale).catch((e) => {
-        if (e instanceof HttpFailure && [403, 404].includes(e.status)) stale.pages.delete(pageId);
-        else console.warn("Offline copy refresh failed");
-      });
-  } finally {
-    stale.running = false;
+    const store = offlineStore();
+    return !!store && !!(await (await store.open(SETTINGS_CACHE)).match(OFFLINE_MARKER));
+  } catch {
+    return true;
   }
+}
+async function currentRow(pageId: string, rowId: string): Promise<Row | undefined> {
+  if (!(await keepsCopies())) {
+    const response = await fetch(`/api/pages/${pageId}/rows?row=${rowId}`, { cache: "no-store" });
+    if (retryLater(response.status)) throw new NotYet();
+    const body: { rows?: Row[] } | null = !response.ok ? null : await response.json().catch(() => {
+      console.warn("Offline response was not JSON");
+      return null;
+    });
+    const found = Array.isArray(body?.rows) ? body.rows.find((r) => r.id === rowId) : undefined;
+    if (found) return found;
+  }
+  return (await currentDatabase(pageId)).rows.find((r) => r.id === rowId);
 }
 // A record as the device's offline copy of its database still has it
 // (public/sw.js keeps the full answer as `?rows=slim`); null without one.
@@ -227,8 +209,7 @@ export function useOfflineQueue<SyncResult>({
     [syncing, setSyncing] = useState(false);
   const queueRef = useRef<QueuedChange[]>([]),
     failedRef = useRef<FailedChange[]>([]),
-    running = useRef(false),
-    staleCopies = useRef<StaleCopies>({ pages: new Map(), running: false });
+    running = useRef(false);
   // Pages made offline that the server does not have (waiting or failed)
   // and the uploads that wait, for the editor, board and notebook.
   const publish = useCallback(() => {
@@ -505,9 +486,6 @@ export function useOfflineQueue<SyncResult>({
         await sync(document.generation);
       }
     }, [userId]);
-  const requestCopies = useCallback(() => {
-    refreshCopies(staleCopies.current).catch(() => console.warn("Offline copy refresh failed"));
-  }, []);
   const flush = useCallback(async () => {
     if (running.current || !queueRef.current.length || !navigator.onLine || sessionEnded())
       return;
@@ -592,7 +570,7 @@ export function useOfflineQueue<SyncResult>({
               }, key).catch(async (e) => {
                 if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
                   throw e;
-                const current = await currentRow(change.pageId, change.rowId, staleCopies.current);
+                const current = await currentRow(change.pageId, change.rowId);
                 const merged = mergeChange(change, current);
                 if ("conflict" in merged) found.push(merged.conflict);
                 else if ("send" in merged)
@@ -631,9 +609,8 @@ export function useOfflineQueue<SyncResult>({
       );
       // The views have the created records now (else: after the next flush).
       if (synced && !queueRef.current.every(waiting)) store(queueRef.current.filter(waiting));
-      requestCopies();
     });
-  }, [store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId, requestCopies]);
+  }, [store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
   const requestFlush = useCallback(() => {
     flush().catch(() => console.warn("Offline queue sync failed"));
   }, [flush]);
@@ -650,13 +627,12 @@ export function useOfflineQueue<SyncResult>({
   useSubscription(() => {
     const timer = setInterval(() => {
       if (queueRef.current.length) requestFlush();
-      else requestCopies();
     }, 30000);
     requestFlush();
     return () => {
       clearInterval(timer);
     };
-  }, [requestFlush, requestCopies]);
+  }, [requestFlush]);
   // The editor hands files to this queue; open views ask it to send.
   useSubscription(() => {
     setUploader(addUpload);
