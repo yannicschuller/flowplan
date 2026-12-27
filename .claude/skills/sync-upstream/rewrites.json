@@ -40830,7 +40830,7 @@
       "to": [
         "tests/media-library.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in media-library act input while preserving fields for page.update, space.create, page.create. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in media-library act input while preserving fields for page.update, space.create, page.create. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it. Fork-added tests: the names for the \"@\" menu (mediaNames)."
     },
     {
       "from": "tests/memo-383.test.ts",
@@ -43103,7 +43103,7 @@
       "to": [
         "tests/browser/mention-keyboard.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Fork-added test: a file is found by its name and linked with Enter."
     },
     {
       "from": "tests/browser/mobile-scroll.spec.ts",
@@ -63174,7 +63174,7 @@
       "to": [
         "modules/files/media-library.ts"
       ],
-      "note": "Use the inferred page projection for permission checks and results after separating file columns."
+      "note": "Use the inferred page projection for permission checks and results after separating file columns. The query and the loop over what a person may see are visibleFiles, shared with the fork's mediaNames (GET /api/media?names=1, the names for the \"@\" menu): an upstream change to who sees a file goes there."
     },
     {
       "from": "modules/files/model-formats.ts",
@@ -71600,7 +71600,7 @@
       "to": [
         "modules/editor-kit/ui/mention-picker.tsx"
       ],
-      "note": "Cancel obsolete file lookups and their timer."
+      "note": "Cancel obsolete file lookups and their timer. Ask only for the names (names=1)."
     },
     {
       "from": "modules/documents/ui/mention-picker.tsx",
