@@ -160,7 +160,14 @@ test("long names, many values and the foot of a dialog fit a phone", async ({ pa
   await page.goto(`/#page=${db}`);
   await page.reload();
   await expect(page.locator(".tag").first()).toBeVisible({ timeout: LOAD });
-  await inside(".tag");
+  // The table scrolls sideways: there every value stays in its own cell.
+  const beyond = await page.locator("td .tag").evaluateAll((all) =>
+    all.flatMap((el) => {
+      const [tag, cell] = [el, el.closest("td")!].map((x) => x.getBoundingClientRect());
+      return tag.left >= cell.left - 1 && tag.right <= cell.right + 1 ? [] : [`${el.textContent} ${tag.left}–${tag.right} in ${cell.left}–${cell.right}`];
+    }),
+  );
+  expect(beyond).toEqual([]);
   await page.goto(`/#page=${db}&row=${row.id}`);
   await expect(page.locator(".record-dialog-phone .tag").first()).toBeVisible({ timeout: LOAD });
   await inside(".record-dialog-phone .tag");
