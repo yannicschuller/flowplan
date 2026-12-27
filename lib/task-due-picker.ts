@@ -11,6 +11,7 @@ import { localToday, dueLabel } from "./task-due";
 import { REPEAT_WEEKDAYS, firstTaskDue, formatTaskRepeat, nextTaskDue, parseTaskRepeat, type TaskRepeat } from "./task-repeat";
 import { followScroll, stopFollowing } from "./scroll-follow";
 import type { EditorView } from "@tiptap/pm/view";
+import { addBackCloser } from "./back-layers";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
   const node = document.createElement(tag);
@@ -79,6 +80,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
     setTimeout(() => unmount?.());
     stopFollowing(box);
     box.remove();
+    unregister();
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", escape, true);
   };
@@ -216,6 +218,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   document.body.append(box);
   // Moves with the task while the page scrolls (#1189).
   followScroll(box, anchor);
+  const unregister = addBackCloser(finish);
   document.addEventListener("pointerdown", outside, true);
   document.addEventListener("keydown", escape, true);
   input.addEventListener("change", () => {

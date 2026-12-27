@@ -22,6 +22,7 @@ import { layerHost } from "./layer-host";
 import { safeInsets } from "./safe-area";
 import { api } from "./ui";
 import { ADD_TERM_EVENT, knownTerm, openTerm, subscribeVocabulary } from "./vocabulary-store";
+import { useBackLayer } from "./use-back-layer";
 
 const ReadOnlyDocument = dynamic(() => import("./read-only-document").then((m) => m.ReadOnlyDocument), { ssr: false });
 const VocabularyAdd = dynamic(() => import("./vocabulary-add").then((m) => m.VocabularyAdd), { ssr: false });
@@ -62,6 +63,7 @@ function VocabularyCard() {
   const current = useRef<HTMLElement | null>(null);
   const cache = useRef(new Map<string, { at: number; data: VocabularyExplanation }>());
   const close = useRef<() => void>(() => {});
+  useBackLayer(!!shown, () => close.current());
   useEffect(() => {
     let opening: ReturnType<typeof setTimeout> | null = null;
     let closing: ReturnType<typeof setTimeout> | null = null;

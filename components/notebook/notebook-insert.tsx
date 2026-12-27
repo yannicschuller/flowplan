@@ -17,6 +17,7 @@ import { inkId, type InkImage } from "@/lib/ink/model";
 import { isPicture, notebookPictures, PICTURE_TYPES, preparePicture, uploadToPage, type NotebookPicture } from "./notebook-media";
 import { StickerPanel } from "./sticker-panel";
 import { CLIP_TYPE, getClip, type PdfClip } from "@/lib/pdf-clip";
+import { useBackLayer } from "../use-back-layer";
 
 type XY = { x: number; y: number };
 // Points per pixel of a picture (96 per inch).
@@ -189,6 +190,7 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
       window.removeEventListener("keydown", key, true);
     };
   }, [open]);
+  useBackLayer(open, () => setOpen(false));
   const choose = (input: React.RefObject<HTMLInputElement | null>) => {
     setOpen(false);
     input.current?.click();

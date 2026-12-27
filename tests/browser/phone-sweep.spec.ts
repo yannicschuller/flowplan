@@ -1,0 +1,128 @@
+import { test, expect, type Page } from "@playwright/test";
+import { onPhone } from "./phone-record";
+import { openPageMenu } from "./page-top-bar";
+import { phoneProblems, setSafeAreas, SAFE_AREAS } from "./phone-checks";
+
+// Every main view and the common dialogs on a small phone, a usual one and a
+// phone held sideways, with content that does not fit: words without a break,
+// long names, many properties. What is measured: phone-checks.ts.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const LOAD = 30_000;
+const SIZES = [
+  { width: 390, height: 844, kind: "portrait" },
+  { width: 320, height: 640, kind: "portrait" },
+  { width: 844, height: 390, kind: "landscape" },
+] as const;
+const LONG = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung";
+
+// What is meant to be so, each with its reason.
+const ALLOWED: { kind: string; what: RegExp; reason: string }[] = [];
+
+async function setup(page: Page) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const create = async (title: string, kind: string) => (await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind })).id as string;
+  return { command, create };
+}
+
+async function look(page: Page, name: string, found: string[]) {
+  for (const size of SIZES) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await setSafeAreas(page, size.kind);
+    await page.waitForTimeout(300);
+    for (const p of await phoneProblems(page, { safe: SAFE_AREAS[size.kind] }))
+      if (!ALLOWED.some((a) => a.kind === p.kind && a.what.test(p.what))) found.push(`${name} ${size.width}×${size.height}: ${p.kind} ${p.what} ${p.detail}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
+test("nothing is cut off, covered or too small on a phone, whatever the content", async ({ page }) => {
+  test.skip(!onPhone(page), "Phones only.");
+  test.setTimeout(300_000);
+  const found: string[] = [];
+  const { command, create } = await setup(page);
+  const doc = await create(`${LONG} und mehr`, "document");
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await page.request.get(`/api/pages/${doc}`)).json();
+  const html =
+    `<h2>${LONG}</h2><p>${LONG}${LONG} mit Text danach</p>` +
+    `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${LONG}</p></li></ul>` +
+    `<blockquote><p>${LONG}</p></blockquote><pre><code>const ${LONG} = "${LONG}${LONG}";</code></pre>` +
+    `<table><tbody>${[0, 1, 2].map((r) => `<tr>${[0, 1, 2, 3, 4, 5].map((c) => `<td><p>${r ? "Wert" : LONG} ${c}</p></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  await command({ action: "document.sync", pageId: doc, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+
+  const db = await create(`Datenbank ${LONG}`, "database");
+  const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "state", name: `Status ${LONG}`, type: "select", options: [LONG, "Offen", "Erledigt"] },
+      { id: "due", name: "Fällig", type: "date" },
+      { id: "link", name: "Adresse", type: "url" },
+      ...[1, 2, 3, 4].map((n) => ({ id: `t${n}`, name: `Eigenschaft ${n}`, type: "text" })),
+    ],
+    views: [
+      { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] },
+      { id: "board", name: `Board ${LONG}`, type: "board", groupBy: "state", filters: [], sorts: [] },
+      { id: "list", name: "Liste", type: "list", filters: [], sorts: [] },
+    ],
+  });
+  let first = "";
+  for (let i = 0; i < 12; i++) {
+    const row = await command({ action: "row.create", pageId: db, cells: { title: `${i} ${LONG}`, state: i % 2 ? LONG : "Offen", due: "2026-12-10", link: `https://example.org/${LONG}/${LONG}`, t1: LONG } });
+    first ||= row.id;
+  }
+
+  const views: [string, string][] = [
+    ["Seite", `page=${doc}`],
+    ["Tabelle", `page=${db}`],
+    ["Datensatz", `page=${db}&row=${first}`],
+    ["Start", "home"],
+    ["Posteingang", "inbox"],
+    ["Meine Aufgaben", "tasks"],
+    ["Papierkorb", "trash"],
+    ["Medien", "media"],
+    ["Lernen", "study"],
+    ["Kalender", "calendars"],
+    ["Einstellungen", "settings"],
+    ["Darstellung", "settings/appearance"],
+    ["Konto", "settings/account"],
+  ];
+  for (const [name, hash] of views) {
+    await page.goto(`/#${hash}`);
+    await page.reload();
+    await expect(page.locator(".mobile-tab-bar, .app-shell").first()).toBeAttached({ timeout: LOAD });
+    await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => {});
+    await look(page, name, found);
+  }
+
+  // The common dialogs, over the page with the long title.
+  await page.goto(`/#page=${doc}`);
+  await page.reload();
+  await expect(page.getByLabel("Seitentitel", { exact: true })).toBeVisible({ timeout: LOAD });
+  await page.waitForTimeout(1_000);
+  await openPageMenu(page);
+  await look(page, "Seitenmenü", found);
+  await page.getByRole("menuitem", { name: "Teilen", exact: true }).click();
+  await expect(page.getByRole("dialog").last()).toBeVisible();
+  await look(page, "Teilen", found);
+  await page.keyboard.press("Escape");
+  await page.locator(".mobile-tab-bar").getByRole("button", { name: "Suchen", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Schnellsuche", exact: true })).toBeVisible();
+  await look(page, "Suche", found);
+  await page.keyboard.press("Escape");
+  await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü|Navigation/ }).first().tap();
+  await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
+  await look(page, "Navigation", found);
+
+  expect(found).toEqual([]);
+});

@@ -15,6 +15,7 @@ import { CalendarGrid, type DayState } from "./calendar-grid";
 import { escapeForLayer, layerHost } from "./layer-host";
 import { dayPart, isDay, pickRange, withDayPart, type DayRange } from "@/lib/date-grid";
 import { followScroll, stopFollowing } from "@/lib/scroll-follow";
+import { useBackLayer } from "./use-back-layer";
 
 // Today on this device (YYYY-MM-DD).
 export function deviceToday() {
@@ -170,6 +171,7 @@ export function DatePickerPopover({
       document.removeEventListener("pointerdown", outside, true);
     };
   }, [anchor]);
+  useBackLayer(!!anchor, () => close.current(false));
   if (!anchor) return null;
   return createPortal(
     <div

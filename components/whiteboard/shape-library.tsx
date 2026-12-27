@@ -13,6 +13,7 @@ import { libraryDraft, librarySetNames, librarySetOrder, searchLibrary, type Lib
 import { LibraryPreview } from "./library-shape";
 import { timelineDraft } from "./timeline-item";
 import type { BoardApi } from "./board-context";
+import { useBackLayer } from "../use-back-layer";
 
 export const LIBRARY_DRAG_TYPE = "application/x-flowplan-shape";
 type T = (de: string, en: string) => string;
@@ -71,6 +72,8 @@ function storeScroll(top: number) {
 export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () => void }) {
   const t = useT();
   const [query, setQuery] = useState("");
+  // On phones it lies over the board; elsewhere it stands beside it.
+  useBackLayer(board.dock, onClose);
   const [set, setSetState] = useState<LibrarySetId | null>(storedSet);
   const setSet = (next: LibrarySetId | null) => {
     setSetState(next);

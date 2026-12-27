@@ -11,6 +11,7 @@ import { ColorPicker } from "../ink/color-picker";
 import { loadRecentColors, rememberColor } from "@/lib/ink/presets";
 import { isHexColor } from "@/lib/whiteboard-own-colors";
 import { fitBarMenu } from "./item-tools";
+import { useBackLayer } from "../use-back-layer";
 
 const FALLBACK = "#1f2937";
 const isOwn = (value: string | undefined, presets: readonly string[]) =>
@@ -56,6 +57,7 @@ export function BoardColorPicker({
       window.removeEventListener("keydown", key, true);
     };
   }, [open, inline]);
+  useBackLayer(open && !inline, () => setOpen(false));
   const commit = (color: string) => {
     onPick(color, true);
     if (!presets.some((p) => p.toLowerCase() === color.toLowerCase())) setRecent(rememberColor(color));

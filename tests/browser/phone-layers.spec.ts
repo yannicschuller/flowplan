@@ -1,0 +1,112 @@
+import { test, expect, type Page } from "@playwright/test";
+import { onPhone } from "./phone-record";
+
+// Small panels made by hand – a cell's sheet, a list, a tab's menu – close on
+// back like every dialog (components/use-back-layer.ts), in the browser and
+// in the apps, and the page under them stays. And the on-screen keyboard,
+// which only changes the window's height, closes no menu
+// (components/window-resize.ts). tests/back-layers.test.ts and
+// tests/window-resize.test.ts look for the next forgotten place.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const LOAD = 30_000;
+
+async function setup(page: Page) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const create = async (title: string, kind: string) => (await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind })).id as string;
+  const write = async (id: string, html: string) => {
+    const { htmlState } = await import("../../lib/document-server");
+    const { generation } = await (await page.request.get(`/api/pages/${id}`)).json();
+    await command({ action: "document.sync", pageId: id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+  };
+  return { command, create, write };
+}
+const title = (page: Page) => page.getByLabel("Seitentitel", { exact: true });
+
+for (const way of ["browser", "app"] as const)
+  test(`back closes a cell's sheet, the table stays (${way})`, async ({ page }) => {
+    test.skip(!onPhone(page), "Phones only.");
+    test.setTimeout(90_000);
+    if (way === "app")
+      await page.addInitScript(() => {
+        (window as unknown as { FlowplanApp: unknown }).FlowplanApp = { platform: "android", version: "1.0.0", refresh: () => {}, haptic: () => {}, backState: () => {} };
+      });
+    const back = () => (way === "browser" ? page.goBack() : page.evaluate(() => void (window as unknown as { FlowplanNavigation: { back: () => boolean } }).FlowplanNavigation.back()));
+    const { command, create } = await setup(page);
+    const id = await create("Ebenen Tabelle", "database");
+    const { database } = await (await page.request.get(`/api/pages/${id}`)).json();
+    await command({
+      action: "database.update",
+      pageId: id,
+      version: database.version,
+      fields: [
+        { id: "title", name: "Name", type: "text" },
+        { id: "due", name: "Fällig", type: "date" },
+      ],
+      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
+    });
+    await command({ action: "row.create", pageId: id, cells: { title: "Angebot schreiben", due: "2026-12-10" } });
+    await page.goto(`/#page=${id}`);
+    const row = page.locator(".data-table tbody tr", { hasText: "Angebot schreiben" });
+    await expect(row).toBeVisible({ timeout: LOAD });
+    await page.waitForTimeout(1_000);
+    const cell = row.locator("td:has(.date-cell)").first();
+    await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
+    const box = (await cell.boundingBox())!;
+    await cell.click({ position: { x: box.width - 12, y: box.height / 2 } });
+    const sheet = page.getByRole("dialog", { name: "Fällig", exact: true });
+    await expect(sheet).toHaveClass(/cell-popover-sheet/);
+    await back();
+    await expect(sheet).toHaveCount(0);
+    await expect(row).toBeVisible();
+    await expect(title(page)).toHaveValue("Ebenen Tabelle");
+  });
+
+test("back closes the menu of a tabs block, the page stays", async ({ page }) => {
+  test.skip(!onPhone(page), "Phones only.");
+  test.setTimeout(90_000);
+  const { create, write } = await setup(page);
+  const id = await create("Ebenen Tabs", "document");
+  await write(id, '<div data-tabs="true" data-block-id="ebenentabs"><section data-tab="true"><h4 class="editor-tab-title">Erster</h4><div data-tab-body="true"><p>Inhalt eins</p></div></section><section data-tab="true"><h4 class="editor-tab-title">Zweiter</h4><div data-tab-body="true"><p>Inhalt zwei</p></div></section></div><p>Ende</p>');
+  await page.goto(`/#page=${id}`);
+  await expect(page.getByText("Inhalt eins", { exact: true })).toBeVisible({ timeout: LOAD });
+  await page.waitForTimeout(1_000);
+  await page.getByRole("button", { name: "Tab-Aktionen" }).first().tap();
+  const menu = page.getByRole("menu", { name: "Tab-Aktionen" });
+  await expect(menu).toBeVisible();
+  await page.goBack();
+  await expect(menu).toHaveCount(0);
+  await expect(title(page)).toHaveValue("Ebenen Tabs");
+  await expect(page.getByText("Inhalt eins", { exact: true })).toBeVisible();
+});
+
+test("the keyboard's resize leaves a block's menu open, a turned tablet closes it", async ({ page }) => {
+  test.skip(!onPhone(page), "The project with a touch screen, as a tablet.");
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const { create, write } = await setup(page);
+  const id = await create("Ebenen Block", "document");
+  await write(id, "<p>Alpha</p><p>Ende</p>");
+  await page.goto(`/#page=${id}`);
+  const alpha = page.getByLabel("Dokumentinhalt", { exact: true }).getByText("Alpha", { exact: true });
+  await expect(alpha).toBeVisible({ timeout: LOAD });
+  await page.waitForTimeout(1_000);
+  await alpha.hover();
+  await page.getByRole("button", { name: "Blockaktionen: Absatz · Alpha", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Absatz · Alpha" });
+  await expect(menu).toBeVisible();
+  // An Android tablet's keyboard: 400 px less, the same width.
+  await page.setViewportSize({ width: 820, height: 780 });
+  await page.waitForTimeout(400);
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(menu).toHaveCount(0);
+});

@@ -28,6 +28,7 @@ import { MAX_OPTION_LENGTH, searchOptions } from "@/lib/option-search";
 import { isMultiPerson } from "@/lib/person-values";
 import type { Field } from "@/lib/types";
 import { Avatar } from "./ui";
+import { useBackLayer } from "./use-back-layer";
 
 // Adds the option to the property; true once it is there.
 export type CreateOption = (name: string) => Promise<boolean>;
@@ -258,6 +259,7 @@ function OptionSearch({
   useEffect(() => {
     onCloseRef.current = onClose;
   });
+  useBackLayer(true, () => onCloseRef.current(false));
   // On a touch screen the list opens without the keyboard, which would hide
   // most of it; a tap on the field brings it up to search (#625). There a
   // tap outside closes the list, not the field losing the focus: hiding the

@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy und in der App schließt „Zurück“ jetzt auch kleine Fenster: Auswahllisten, Kalender, das Bearbeiten einer Tabellenzelle, Menüs in Whiteboards und Notizbüchern. Bisher verließ es dabei die Seite.",
+  "en": "On phones and in the app, “Back” now also closes small panels: choice lists, calendars, the editor of a table cell, menus in whiteboards and notebooks. Until now it left the page under them.",
+  "fr": "Sur téléphone et dans l’app, « Retour » ferme désormais aussi les petits panneaux : listes de choix, calendriers, édition d’une cellule de tableau, menus des tableaux blancs et des carnets. Jusqu’ici, la page en dessous était quittée.",
+  "zh": "在手机和应用中，“返回”现在也会关闭小面板：选项列表、日历、表格单元格编辑器，以及白板和笔记本中的菜单。此前会直接离开下面的页面。"
+}

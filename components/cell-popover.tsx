@@ -24,6 +24,7 @@ import { listPlacement, type ListPlacement } from "./select";
 import { useFollowScroll } from "@/lib/scroll-follow";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { useMedia } from "./use-media";
+import { useBackLayer } from "./use-back-layer";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const shownFocusable = (root: ParentNode) =>
@@ -124,6 +125,12 @@ export function CellPopover({
   }, [placed]);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
   const row = () => anchor.current?.closest<HTMLElement>("tr") ?? null;
+  // Back keeps what was typed, as a press elsewhere does.
+  useBackLayer(true, () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && box.current?.contains(active)) active.blur();
+    close();
+  });
   // Back to the row (it takes ↑/↓ and Enter, components/database-view.tsx).
   const toRow = () => {
     const r = row();

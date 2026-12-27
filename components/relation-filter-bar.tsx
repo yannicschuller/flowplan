@@ -26,6 +26,7 @@ import { EMPTY_PERSONAL, MAX_PERSONAL_FILTERS, readyPersonal, replacePersonalRul
 import { SLA_STATE_TEXT, SLA_STATES } from "@/lib/sla-schema";
 import type { MatchingAnswer } from "@/lib/relation-matching-schema";
 import type { Filter, Row } from "@/lib/types";
+import { useBackLayer } from "./use-back-layer";
 
 type Titles = { id: string; title: string }[] | "loading" | "error";
 type Condition = Filter & { kind: "condition" };
@@ -102,6 +103,8 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
     e.stopPropagation();
     done(open === null ? null : chips.current[open]);
   }
+
+  useBackLayer(!!condition && open !== null, () => setOpen(null));
 
   // A condition in words; one without its value yet says so.
   function label(rule: Condition, index: number) {

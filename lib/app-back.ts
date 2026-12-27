@@ -27,9 +27,12 @@
 import { parsePageLocation, pageLocationHash } from "./page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
 import { isSettingsOverview } from "./settings-back";
+import { isOpen, topLayer, topmost, watchLayers } from "./back-layers";
 import { createBackPreview, type BackEdge, type BackPhase, type BackTarget } from "./back-preview";
 import { browserGo, browserPlaceAt, goForward, historySteps, tabSteps } from "./history-nav";
 import { noteViewDirection } from "./view-direction";
+
+export { addBackCloser, openLayerCount, watchLayers } from "./back-layers";
 
 const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "settings", "study", "calendars"];
 const MAX_STACK = 50;
@@ -106,46 +109,6 @@ export function parentLocation(fragment: string, stack: readonly string[], befor
 // ---------------------------------------------------------------------------
 // In the page.
 
-// Open layers that close with Escape: Radix dialogs and menus (components/
-// ui.tsx Modal, dropdown menus) and other modal dialogs. The topmost one is
-// the last in the document (portals go to the end of <body>).
-const LAYERS =
-  '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]';
-// A record that fills a phone's screen under an address of its own is the
-// place itself, not something on top of one: back leaves it through the
-// history, to wherever it was opened from.
-const ROUTED_RECORD = "record-routed";
-const openLayerElements = () => [...document.querySelectorAll<HTMLElement>(LAYERS)].filter((el) => el.isConnected && !el.classList.contains(ROUTED_RECORD) && !el.closest("[hidden], [inert]"));
-const topLayer = (): HTMLElement | null => openLayerElements().at(-1) ?? null;
-const isOpen = (el: HTMLElement) => el.isConnected && el.getAttribute("data-state") !== "closed";
-
-// Parts of the interface that close on back but are no dialog (the
-// navigation drawer on phones): registered while open, the last one first.
-// `under`: the layers open at that moment – one opened later (a menu in the
-// drawer) lies above it and closes first.
-const closers: { close: () => void; under: WeakSet<Element> }[] = [];
-const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((listener) => listener());
-
-export function addBackCloser(close: () => void) {
-  const closer = { close, under: new WeakSet<Element>(typeof document === "undefined" ? [] : openLayerElements()) };
-  closers.push(closer);
-  changed();
-  return () => {
-    const i = closers.lastIndexOf(closer);
-    if (i >= 0) closers.splice(i, 1);
-    changed();
-  };
-}
-// What lies on top: a layer, or a part that registered itself.
-function topmost(): { layer: HTMLElement } | { close: () => void } | null {
-  const closer = closers.at(-1);
-  const layer = topLayer();
-  if (closer && (!layer || closer.under.has(layer))) return { close: closer.close };
-  return layer ? { layer } : null;
-}
-export const openLayerCount = () => closers.length + openLayerElements().length;
-
 // Closes what lies on top; `stubborn` is called when it is a dialog that
 // Escape does not close. False: nothing is open.
 export function closeTopmost(stubborn?: () => void): boolean {
@@ -161,23 +124,6 @@ export function closeTopmost(stubborn?: () => void): boolean {
     if (isOpen(layer) && topLayer() === layer) stubborn?.();
   }, 150);
   return true;
-}
-
-// Tells when something opened or closed: the parts above, and dialogs and
-// menus, which come and go as children of <body> (portals) and change their
-// data-state. (Two observers: the whole tree only for those attributes, not
-// for every change of the editor.)
-export function watchLayers(listener: () => void): () => void {
-  listeners.add(listener);
-  const portals = new MutationObserver(listener),
-    states = new MutationObserver(listener);
-  portals.observe(document.body, { childList: true });
-  states.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-state", "aria-modal"] });
-  return () => {
-    listeners.delete(listener);
-    portals.disconnect();
-    states.disconnect();
-  };
 }
 
 // What back would close, for the preview of Android's predictive back

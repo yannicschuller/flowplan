@@ -1,0 +1,11 @@
+{
+  "section": "fixes",
+  "de": "Auf Tablets und Handys: Menüs schließen sich nicht mehr, wenn die Bildschirmtastatur erscheint, und der Posteingang zeigt sein Menü „⋯“ auch auf Geräten mit Touchscreen und Maus oder Stift.",
+  "en": "On tablets and phones, menus no longer close when the on-screen keyboard appears, and the inbox shows its “⋯” menu on devices with a touch screen and a mouse or pen, too.",
+  "fr": "Sur tablette et téléphone, les menus ne se ferment plus à l’apparition du clavier, et la boîte de réception affiche son menu « ⋯ » aussi sur les appareils tactiles avec souris ou stylet.",
+  "zh": "在平板和手机上，屏幕键盘出现时菜单不再自动关闭；在同时带触摸屏和鼠标或手写笔的设备上，收件箱也会显示“⋯”菜单。",
+  "issues": [
+    1354,
+    1567
+  ]
+}
