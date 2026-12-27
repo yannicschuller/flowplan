@@ -11,6 +11,7 @@
 // folder (#1658) too: a place with `folder`, stored as they are (photos do
 // not shrink: a folder keeps the original); with `version` as the new version
 // of that file (#1659).
+import { tr } from "./locale-tag";
 import { isCancelled, sendWithProgress, type Progress } from "./upload-progress";
 
 export type RecordPlace = { databaseId: string; fileField?: string; createFileField?: boolean };
@@ -113,7 +114,7 @@ export function filePageUploads(options: {
           if (next.place.folder) options.onStored?.(next.place.folder);
         } catch (error) {
           if (isCancelled(error) || items.find((i) => i.key === key)?.state === "cancelled") patch(key, { state: "cancelled" });
-          else patch(key, { state: "failed", error: (error as Error).message });
+          else patch(key, { state: "failed", error: error instanceof TypeError ? tr("Keine Verbindung.", "No connection.") : (error as Error).message });
         } finally {
           current = null;
         }

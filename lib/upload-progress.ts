@@ -2,9 +2,13 @@
 // fetch() cannot report how much of a request body has gone out yet. The
 // answer is read as fetch() callers read it – JSON, a refusal as the
 // server's message (lib/server-message.ts), no connection as fetch()'s
-// TypeError – and the request can be cancelled.
+// TypeError – and the request can be cancelled. With an Idempotency-Key it is
+// sent again a few times after a lost connection (lib/upload-retry.ts): the
+// file arrives once.
+import { IDEMPOTENCY_HEADER } from "./idempotency-key";
 import { serverMessage } from "./server-message";
 import { explainFailure } from "./unreadable-file";
+import { sendAgain, waitFor } from "./upload-retry";
 
 export type Progress = { loaded: number; total: number };
 // Cancelled by the person: not an error to report.
@@ -23,9 +27,15 @@ type Options = {
   onProgress?: (progress: Progress) => void;
   // Every answer's status (a 401 ends the session, components/ui.tsx).
   onStatus?: (status: number) => void;
-  // For tests: the request class.
+  // false: the caller sends it again itself (lib/tree-upload.ts).
+  retry?: boolean;
+  // For tests: the request class, the pauses.
   Request?: typeof XMLHttpRequest;
+  wait?: (ms: number) => Promise<void>;
 };
+// A proxy's answers while the server restarts.
+const NOT_READY = [502, 503, 504];
+const again = (status: number) => NOT_READY.includes(status);
 
 // Files above 64 MB for POST /api/upload go in parts (#862,
 // lib/chunked-upload-client.ts, loaded only then): same answer, same
@@ -62,36 +72,44 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
     return { done, cancel: () => controller.abort() };
   }
   const Request = options.Request ?? XMLHttpRequest;
-  const request = new Request();
+  const repeats = options.retry !== false && !!options.headers?.[IDEMPOTENCY_HEADER];
+  let request: XMLHttpRequest | null = null;
   let cancelled = false;
-  const done = new Promise<T>((resolve, reject) => {
-    request.open("POST", url);
-    for (const [name, value] of Object.entries(options.headers ?? {})) request.setRequestHeader(name, value);
-    const size = options.size ?? 0;
-    request.upload.onprogress = (e) => options.onProgress?.({ loaded: e.loaded, total: e.lengthComputable && e.total ? e.total : Math.max(size, e.loaded) });
-    request.onload = () => {
-      options.onStatus?.(request.status);
-      let data: { error?: string };
-      try {
-        data = JSON.parse(request.responseText);
-      } catch (error) {
-        return reject(error);
-      }
-      if (request.status >= 200 && request.status < 300) resolve(data as T);
-      else reject(new Error(serverMessage(data?.error)));
-    };
-    // A file that cannot be read (a folder handed over as a file, #799)
-    // fails the request like a lost connection: named as what it is.
-    request.onerror = () => void explainFailure(new TypeError("Failed to fetch"), body.get("file")).then(reject);
-    request.ontimeout = () => reject(new TypeError("Failed to fetch"));
-    request.onabort = () => reject(cancelled ? new UploadCancelled() : new TypeError("Failed to fetch"));
-    request.send(body);
-  });
+  let stop = () => {};
+  const stopped = new Promise<void>((done) => (stop = done));
+  const wait = (ms: number) => Promise.race([(options.wait ?? waitFor)(ms), stopped]);
+  const attempt = () =>
+    new Promise<Response>((resolve, reject) => {
+      const sent = new Request();
+      request = sent;
+      sent.open("POST", url);
+      for (const [name, value] of Object.entries(options.headers ?? {})) sent.setRequestHeader(name, value);
+      const size = options.size ?? 0;
+      sent.upload.onprogress = (e) => options.onProgress?.({ loaded: e.loaded, total: e.lengthComputable && e.total ? e.total : Math.max(size, e.loaded) });
+      sent.onload = () => {
+        options.onStatus?.(sent.status);
+        resolve(new Response(sent.responseText || null, { status: sent.status }));
+      };
+      // A file that cannot be read (a folder handed over as a file, #799)
+      // fails the request like a lost connection: named as what it is.
+      sent.onerror = () => void explainFailure(new TypeError("Failed to fetch"), body.get("file")).then(reject);
+      sent.ontimeout = () => reject(new TypeError("Failed to fetch"));
+      sent.onabort = () => reject(cancelled ? new UploadCancelled() : new TypeError("Failed to fetch"));
+      sent.send(body);
+    });
+  const done = (async () => {
+    try {
+      return await readAnswer<T>(repeats ? await sendAgain(attempt, { again, stopped: () => cancelled, wait }) : await attempt());
+    } catch (error) {
+      throw cancelled ? new UploadCancelled() : error;
+    }
+  })();
   return {
     done,
     cancel() {
       cancelled = true;
-      request.abort();
+      stop();
+      request?.abort();
     },
   };
 }
@@ -99,10 +117,13 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
 // fetch("/api/upload", { method: "POST", body: form }) for callers without
 // progress: a file above the threshold goes in parts, with the same answer.
 export async function postUpload(form: FormData, init: { headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<Response> {
-  if (!inParts("/api/upload", form))
-    return await fetch("/api/upload", { method: "POST", body: form, headers: init.headers, signal: init.signal }).catch(async (error) => {
-      throw init.signal?.aborted ? error : await explainFailure(error, form.get("file"));
-    });
+  if (!inParts("/api/upload", form)) {
+    const attempt = () =>
+      fetch("/api/upload", { method: "POST", body: form, headers: init.headers, signal: init.signal }).catch(async (error) => {
+        throw init.signal?.aborted ? error : await explainFailure(error, form.get("file"));
+      });
+    return init.headers?.[IDEMPOTENCY_HEADER] ? await sendAgain(attempt, { again, stopped: () => !!init.signal?.aborted }) : await attempt();
+  }
   const { uploadInParts, partsOfForm } = await import("./chunked-upload-client");
   const { file, fields } = partsOfForm(form);
   return await uploadInParts(file!, { purpose: "upload", fields, headers: init.headers, signal: init.signal });
