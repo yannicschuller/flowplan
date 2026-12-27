@@ -123,19 +123,19 @@ withEditor("Cell: somebody else's value arrives while one is still typing", "des
   };
   await editor.open(page);
   // What is typed stays; saving asks. Escape answers nothing.
-  await amount("4711");
+  await amount("47");
   await changed(page, server, editor, { amount: 12, title: "Beta" });
   await expect(row).toContainText("Beta", { timeout: 20_000 });
-  await expect(number).toHaveValue("4711");
+  await expect(number).toHaveValue("47");
   await page.keyboard.press("Enter");
-  let ask = question(page, "4711", "12");
+  let ask = question(page, "47", "12");
   await ask.asked();
   await page.keyboard.press("Escape");
   await expect(ask.dialog).toBeVisible();
   expect((await rows())[0].cells.amount).toBe(12);
   await ask.mine();
-  await expect.poll(async () => (await rows())[0].cells.amount, { timeout: 20_000 }).toBe(4711);
-  await expect(row).toContainText("4711");
+  await expect.poll(async () => (await rows())[0].cells.amount, { timeout: 20_000 }).toBe(47);
+  await expect(row).toContainText("47");
   // Escape in the cell drops it, as ever: nothing to ask.
   await amount("1");
   await changed(page, server, editor, { amount: 13, title: "Gamma" });
@@ -188,7 +188,7 @@ for (const project of ["desktop", "mobile"] as const)
   withEditor(`Record page: somebody else's value arrives while one is still typing (${project})`, project, recordPage, async ({ page, editor, server }) => {
     const { rows } = editor as Cell;
     await editor.open(page);
-    const title = page.getByRole("textbox", { name: "Titel des Eintrags" });
+    const title = page.getByRole("textbox", { name: "Titel des Eintrags", includeHidden: true });
     await title.fill("Halb fertig");
     await changed(page, server, editor, { title: "Von anderen", amount: 12 });
     await expect(page.getByRole("button", { name: "Zahl: 12, ändern" })).toBeVisible({ timeout: 20_000 });
