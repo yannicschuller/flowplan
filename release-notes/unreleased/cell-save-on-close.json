@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Was in einer Zelle oder im Titel eines Eintrags steht, bleibt erhalten, wenn der Tab direkt nach dem Tippen geschlossen oder neu geladen wird. Kommt die Antwort des Servers nicht an, meldet Flowplan die gespeicherte Änderung nicht mehr als verworfen.",
+  "en": "Databases: what you typed into a cell or a record's title is kept when the tab is closed or reloaded right after typing. When the server's answer gets lost, Flowplan no longer reports the saved change as discarded.",
+  "issues": []
+}

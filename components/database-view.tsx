@@ -2784,7 +2784,10 @@ function DatabaseViewBody({
       b.action === "row.update" && rowId && b.cells && typeof b.cells === "object" && b.base === undefined
         ? { ...b, base: patchBase(rowsNow.current.find((r) => r.id === rowId)?.cells, b.cells as Record<string, unknown>) }
         : b;
-    return rowChanges.run(withBase, shown, send);
+    // The page along with it, for a change kept when the window goes.
+    const body = { pageId: page.id, ...withBase };
+    const key = idempotencyKeyOf(b);
+    return rowChanges.run(key ? keyed(body, key) : body, shown, send);
   };
   const sendCommand = (sent: Record<string, unknown>) => {
     // The action's Idempotency-Key stays with it (lib/idempotency-key.ts).

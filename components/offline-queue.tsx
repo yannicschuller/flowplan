@@ -6,9 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   mergeChange,
   recreatedCells,
+  alreadyApplied,
   queueKey,
   queueableActions,
+  queuedChange,
   retryLater,
+  sendingKey,
+  takeOver,
   withoutConflict,
   type Conflict,
   type OfflinePageChange,
@@ -37,6 +41,7 @@ import { endedSession, friendlyError, Modal, sessionEnded } from "./ui";
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/lib/idempotency-key";
 import { primePlaceholder } from "./image-placeholder";
 import { boardStore, documentStore, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStore } from "./offline-uploads";
+import { rowChanges } from "@/lib/row-queue";
 import { forgetUnsent } from "./unsent-store";
 import type { Field, Row } from "@/lib/types";
 
@@ -44,6 +49,7 @@ class HttpFailure extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: unknown,
   ) {
     super(message);
   }
@@ -66,7 +72,7 @@ async function answer(response: Response, url: string) {
   // The server briefly unreachable: sent again later, not discarded.
   if (retryLater(response.status)) throw new NotYet();
   if (!response.ok)
-    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status);
+    throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status, result?.code);
   return result ?? {};
 }
 async function post(body: Record<string, unknown>, key?: string, url = "/api/command") {
@@ -137,6 +143,21 @@ const read = <T,>(key: string): T[] => {
   }
 };
 const offline = (e: unknown) => !(e instanceof HttpFailure);
+const applied = (e: unknown) => e instanceof HttpFailure && alreadyApplied(e.code);
+// Applied by an earlier attempt: done.
+const once = (sent: Promise<unknown>) =>
+  sent.catch((e) => {
+    if (!applied(e)) throw e;
+  });
+// A field that saves when it is left (a table cell, a record's title) saves
+// now: told what the browser tells it when the window loses the focus –
+// which it does not when the page goes, nor on every phone.
+function leaveField() {
+  const field = document.activeElement;
+  if (!field?.matches("input, textarea") && !field?.closest(".rich-text-field")) return;
+  field.dispatchEvent(new FocusEvent("blur"));
+  field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+}
 
 // Waiting changes of this person on this device – record changes (see
 // lib/offline-queue.ts) and pages, pictures and files made offline
@@ -193,7 +214,14 @@ export function useOfflineQueue({
     [key, publish],
   );
   useEffect(() => {
-    queueRef.current = read<QueuedChange>(key);
+    // With what earlier windows left on its way.
+    const windows = Object.keys(localStorage).filter((name) => name.startsWith(sendingKey(userId)));
+    queueRef.current = takeOver(read<QueuedChange>(key), windows.flatMap((name) => read<QueuedChange>(name)));
+    if (windows.length)
+      try {
+        localStorage.setItem(key, JSON.stringify(queueRef.current));
+        for (const name of windows) localStorage.removeItem(name);
+      } catch {}
     failedRef.current = read<FailedChange>(`${key}:failed`);
     setQueue(queueRef.current);
     setFailed(failedRef.current);
@@ -227,55 +255,41 @@ export function useOfflineQueue({
     },
     [key],
   );
+  // The window goes (or a phone's app into the background, where it may end
+  // without another word): what a cell's request carries would go with it.
+  useEffect(() => {
+    const mine = sendingKey(userId, crypto.randomUUID());
+    const write = () => {
+      const left = rowChanges.unsent().filter((u) => isQueueable(u.body)).map((u) => queuedChange(u.body, [], Date.now(), idempotencyKeyOf(u.body, true)!));
+      try {
+        if (left.length) localStorage.setItem(mine, JSON.stringify(left));
+        else localStorage.removeItem(mine);
+      } catch {}
+    };
+    const leave = () => {
+      leaveField();
+      write();
+      // Still here: answered (or in the queue), it need not be kept.
+      for (const { done } of rowChanges.unsent()) void done.then(write);
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") leave();
+    };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [userId]);
   // Takes a command instead of sending it; returns what the server would.
   const enqueue = useCallback(
     (b: Record<string, unknown>, rows: Row[]) => {
-      const pageId = String(b.pageId),
-        at = Date.now(),
-        id = crypto.randomUUID(),
-        // The key of the attempt that failed (api() put it on the body).
-        key = idempotencyKeyOf(b, true);
-      let change: QueuedChange;
-      if (b.action === "row.create") {
-        change = {
-          id,
-          kind: "create",
-          pageId,
-          rowId: typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
-          cells: (b.cells as Record<string, unknown>) || {},
-          at,
-        };
-      } else if (b.action === "capture.record")
-        change = {
-          id,
-          kind: "capture",
-          pageId,
-          rowId: typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
-          title: String(b.title || ""),
-          text: String(b.text || ""),
-          at,
-        };
-      else if (b.action === "row.delete")
-        change = { id, kind: "delete", pageId, rowId: String(b.rowId), at };
-      else {
-        const row = rows.find((r) => r.id === b.rowId);
-        const cells = (b.cells as Record<string, unknown>) || {};
-        change = {
-          id,
-          kind: "update",
-          pageId,
-          rowId: String(b.rowId),
-          version: Number(b.version),
-          cells,
-          base: Object.fromEntries(
-            Object.keys(cells).map((f) => [f, row?.cells[f] ?? null]),
-          ),
-          // The whole record, to bring it back if it is deleted elsewhere (#1412).
-          ...(row ? { snapshot: { ...row.cells } } : {}),
-          at,
-        };
-      }
-      store([...queueRef.current, { ...change, key }]);
+      // The key of the attempt that failed (api() put it on the body).
+      const change = queuedChange(b, rows, Date.now(), idempotencyKeyOf(b, true)!);
+      store([...queueRef.current, change]);
       return { id: change.rowId, offline: true };
     },
     [store],
@@ -489,7 +503,7 @@ export function useOfflineQueue({
           if (change.kind === "page") await sendPage(change);
           else if (change.kind === "upload") await sendUpload(change);
           else if (change.kind === "create") {
-            await post({
+            await once(post({
               action: "row.create",
               pageId: change.pageId,
               rowId: change.rowId,
@@ -500,7 +514,7 @@ export function useOfflineQueue({
               timeZone: browserZone(),
               // The document written offline goes on in the same store.
               documentGeneration: offlineRowGeneration(change.rowId),
-            }, key);
+            }, key));
             try {
               await sendRowDocument(change.pageId, change.rowId);
             } catch (e) {
@@ -519,20 +533,20 @@ export function useOfflineQueue({
             continue;
           }
           else if (change.kind === "capture")
-            await post({
+            await once(post({
               action: "capture.record",
               pageId: change.pageId,
               rowId: change.rowId,
               title: change.title,
               text: change.text,
-            }, key);
+            }, key));
           else if (change.kind === "delete") {
             try {
-              await post({
+              await once(post({
                 action: "row.delete",
                 pageId: change.pageId,
                 rowId: change.rowId,
-              }, key);
+              }, key));
             } catch (e) {
               if (!(e instanceof HttpFailure && e.status === 404)) throw e;
             }
@@ -546,7 +560,9 @@ export function useOfflineQueue({
                 cells: change.cells,
               }, key);
             } catch (e) {
-              if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
+              // Applied already: nothing is left to send, unless somebody
+              // changed it since.
+              if (!(e instanceof HttpFailure) || !(applied(e) || [404, 409].includes(e.status)))
                 throw e;
               const current = (await currentRows(change.pageId)).find(
                 (r) => r.id === change.rowId,
