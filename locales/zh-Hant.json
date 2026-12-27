@@ -12549,6 +12549,7 @@
   "Not a Numbers file.": "不是 Numbers 檔案。",
   "Not a Pages file.": "不是 Pages 檔案。",
   "Not a presentation or text document.": "不是簡報或文字文件。",
+  "Not a readable number or not a clear date (stays as text at the end of the new record):": "無法辨識的數字或不明確的日期（會以文字保留在新記錄的末尾）：",
   "Not a relation property of this database.": "不是此資料庫的關聯屬性。",
   "Not a reminder – sent for every task assigned to you on its due date.": "這不是提醒——每項分配給你的任務都會在到期日傳送此通知。",
   "Not a single address could be reached. Perhaps the server itself has no way to the internet.": "沒有任何位址可以連上。可能是伺服器本身無法連上網際網路。",

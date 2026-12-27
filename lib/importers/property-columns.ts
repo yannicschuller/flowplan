@@ -7,7 +7,7 @@
 // not fit is named in the import report.
 import type { Field, FieldType } from "../types";
 import type { FrontmatterValue } from "../frontmatter";
-import { readNumber } from "../table-database";
+import { columnReading, readColumnDate, readColumnNumber, type ColumnReading } from "../table-database";
 import { guessPropertyType, type PropertyHints } from "../frontmatter-types";
 import { cleanName, foldName, isComputedProperty, MAX_OPTION_LENGTH, MAX_OPTIONS, MAX_PROPERTY_NAME, MAX_TEXT_VALUE } from "../page-properties";
 import { NOT_PROPERTIES } from "../page-properties-server";
@@ -85,6 +85,23 @@ export function propertyColumns(
       "property",
       ct(`Eigenschaft „${name}“: ${count} Werte über ${MAX_OPTIONS} Optionen nicht übernommen`, `Property “${name}”: ${count} values beyond ${MAX_OPTIONS} options not carried over`),
     );
+  // How the notes together write a property's numbers and days. A property
+  // with a value that is none becomes text, so nothing is lost.
+  const readings = new Map<Column, ColumnReading>();
+  const numberOf = (v: unknown, reading: ColumnReading = {}) => (typeof v === "number" ? v : typeof v === "string" ? readColumnNumber(v, reading) : null);
+  const dateOf = (v: unknown, reading: ColumnReading = {}) => (validDateValue(v) ? v : typeof v === "string" ? readColumnDate(v, reading) : null);
+  for (const [folded, column] of columns) {
+    const { field } = column;
+    if (field.type !== "number" && field.type !== "date") continue;
+    const values = pages
+      .flatMap((page) => Object.entries(page.properties || {}).flatMap(([key, raw]) => (foldName(plainName(key)) === folded && usable(raw) ? [scalar(raw)] : [])))
+      .filter((v) => v !== null && v !== undefined && String(v).trim());
+    const reading = columnReading(values.filter((v) => typeof v === "string"));
+    readings.set(column, reading);
+    if (values.every((v) => (field.type === "number" ? numberOf(v, reading) : dateOf(v, reading)) !== null)) continue;
+    field.type = "text";
+    report?.add("property", ct(`Eigenschaft „${field.name}“ als Text übernommen`, `Property “${field.name}” kept as text`));
+  }
   // A note's cells; values that do not fit the column's type stay out.
   const cells = (page: { properties?: Record<string, FrontmatterValue> }) => {
     const out: Record<string, unknown> = {};
@@ -94,17 +111,12 @@ export function propertyColumns(
       const { field } = column;
       const option = (value: string) => field.options?.find((o) => foldName(o) === foldName(value));
       let value: unknown;
-      if (field.type === "number") {
-        const v = scalar(raw);
-        const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? (readNumber(v) ?? NaN) : NaN;
-        value = Number.isFinite(n) ? n : undefined;
-      } else if (field.type === "checkbox") {
+      if (field.type === "number") value = numberOf(scalar(raw), readings.get(column)) ?? undefined;
+      else if (field.type === "checkbox") {
         const v = scalar(raw);
         value = typeof v === "boolean" ? v : /^(true|yes|ja|x|1)$/i.test(String(v));
-      } else if (field.type === "date") {
-        const v = scalar(raw);
-        value = validDateValue(v) ? v : undefined;
-      } else if (field.type === "select") value = option(valuesOf(column, raw)[0] ?? "");
+      } else if (field.type === "date") value = dateOf(scalar(raw), readings.get(column)) ?? undefined;
+      else if (field.type === "select") value = option(valuesOf(column, raw)[0] ?? "");
       else if (field.type === "multiselect") {
         const list = [...new Set(valuesOf(column, raw).map(option).filter((v): v is string => !!v))];
         value = list.length ? list : undefined;

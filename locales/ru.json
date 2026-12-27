@@ -12549,6 +12549,7 @@
   "Not a Numbers file.": "Это не файл Numbers.",
   "Not a Pages file.": "Это не файл Pages.",
   "Not a presentation or text document.": "Это не презентация и не текстовый документ.",
+  "Not a readable number or not a clear date (stays as text at the end of the new record):": "Нечитаемое число или неоднозначная дата (остаётся текстом в конце новой записи):",
   "Not a relation property of this database.": "Это не свойство-связь этой базы данных.",
   "Not a reminder – sent for every task assigned to you on its due date.": "Это не напоминание — приходит для каждой назначенной вам задачи в день её срока.",
   "Not a single address could be reached. Perhaps the server itself has no way to the internet.": "Ни один адрес не был доступен. Возможно, у самого сервера нет выхода в интернет.",

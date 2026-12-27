@@ -80,6 +80,73 @@ export function parseDate(raw: string): string | null {
   return null;
 }
 
+// How a column of an imported file writes its numbers and days. One value
+// alone may read two ways: "1,234" is 1.234 in German and 1234 in English,
+// "03/04/2026" the third of April or the fourth of March. The other values of
+// the column tell: "2,5" makes the comma the decimal separator, "24/12/2026"
+// puts the day first. A column that says nothing, or both, decides nothing:
+// a lone separator stays the decimal one, such a day stays text. Every
+// import of a table reads its columns here.
+export type ColumnReading = { decimal?: "." | ","; dayFirst?: boolean };
+
+const SLASHED = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?:,?[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?: ?([ap])\.?m\.?)?)?$/i;
+type Decimal = "." | ",";
+const other = (separator: string): Decimal => (separator === "," ? "." : ",");
+
+// The decimal separator this number shows; undefined when it shows none.
+function decimalOf(raw: string): Decimal | undefined {
+  const value = raw.trim().replace(/[\u00a0\u202f]/g, "").replace(/^[+\-\u2212]/, "");
+  const separators = value.replace(/\d/g, "");
+  if (!/^[.,]+$/.test(separators) || parseNumber(value) === null) return undefined;
+  const last = separators.at(-1)!;
+  if (new Set(separators).size > 1) return last as Decimal;
+  if (separators.length > 1) return other(last);
+  const [whole, digits] = value.split(last);
+  // "1,234" could be either; "0,500", ",5", "12,5" and "1234,567" are decimal.
+  return digits.length === 3 && /^[1-9]\d{0,2}$/.test(whole) ? undefined : (last as Decimal);
+}
+// Whether the day comes first in this date; undefined when it could be both.
+function dayFirstOf(raw: string): boolean | undefined {
+  const [, a, b] = SLASHED.exec(raw.trim()) || [];
+  if (!a || (Number(a) > 12) === (Number(b) > 12)) return undefined;
+  return Number(a) > 12;
+}
+
+export function columnReading(values: Iterable<string>): ColumnReading {
+  const decimals = new Set<Decimal>();
+  const orders = new Set<boolean>();
+  for (const value of values) {
+    const decimal = decimalOf(value);
+    if (decimal) decimals.add(decimal);
+    const dayFirst = dayFirstOf(value);
+    if (dayFirst !== undefined) orders.add(dayFirst);
+  }
+  return {
+    ...(decimals.size === 1 ? { decimal: [...decimals][0] } : {}),
+    ...(orders.size === 1 ? { dayFirst: [...orders][0] } : {}),
+  };
+}
+
+export function readColumnNumber(raw: string, reading: ColumnReading): number | null {
+  const [, start, separator, thousands] = /^([+\-\u2212]?\d{1,3})([.,])(\d{3})$/.exec(raw.trim()) || [];
+  return readNumber(reading.decimal && separator && separator !== reading.decimal ? start + thousands : raw);
+}
+// A date as parseDate reads it, or with slashes (its time stays with it).
+export function readColumnDate(raw: string, reading: ColumnReading = {}): string | null {
+  const slashed = SLASHED.exec(raw.trim());
+  if (!slashed) return parseDate(raw);
+  const [, a, b, year, hour, minute, second, half] = slashed;
+  const dayFirst = reading.dayFirst ?? dayFirstOf(raw);
+  // The same day either way needs no column to tell.
+  if (dayFirst === undefined && Number(a) !== Number(b)) return null;
+  const [day, month] = dayFirst === false ? [b, a] : [a, b];
+  const date = parseDate(`${day}.${month}.${year}`);
+  if (!date || !hour) return date;
+  const h = half ? (Number(hour) % 12) + (half.toLowerCase() === "p" ? 12 : 0) : Number(hour);
+  if (h > 23 || Number(minute) > 59 || Number(second || 0) > 59 || (half && (Number(hour) < 1 || Number(hour) > 12))) return null;
+  return `${date}T${String(h).padStart(2, "0")}:${minute}${second ? `:${second}` : ""}`;
+}
+
 const CHECKED = new Set(["✓", "✔", "☑", "✅", "x"]);
 const UNCHECKED = new Set(["✗", "✘", "☐", "❌"]);
 export function parseCheckbox(raw: string): boolean | null {
@@ -99,11 +166,11 @@ export function cellUrl(cell: TableCell): string | null {
 
 // The type of a column from its values; empty cells do not count, a
 // column without values is text.
-export function detectColumnType(cells: TableCell[]): FieldType {
+export function detectColumnType(cells: TableCell[], reading = columnReading(cells.map((c) => c.text))): FieldType {
   const filled = cells.filter((c) => c.text.trim());
   if (!filled.length) return "text";
   if (filled.every((c) => parseNumber(c.text) !== null)) return "number";
-  if (filled.every((c) => parseDate(c.text) !== null)) return "date";
+  if (filled.every((c) => readColumnDate(c.text, reading) !== null)) return "date";
   if (filled.every((c) => parseCheckbox(c.text) !== null)) return "checkbox";
   if (filled.every((c) => cellUrl(c) !== null)) return "url";
   return "text";
@@ -124,7 +191,7 @@ export function headerNames(first: TableCell[], columns: number, label = (n: num
   return names;
 }
 
-export function cellValue(type: FieldType, cell: TableCell, formatted = false): unknown {
+export function cellValue(type: FieldType, cell: TableCell, formatted = false, reading: ColumnReading = {}): unknown {
   const text = cell.text.trim();
   if (formatted && type === "text") {
     if (!text) return null;
@@ -133,8 +200,8 @@ export function cellValue(type: FieldType, cell: TableCell, formatted = false): 
   }
   if (type === "checkbox") return text ? parseCheckbox(text) === true : false;
   if (!text) return null;
-  if (type === "number") return parseNumber(text);
-  if (type === "date") return parseDate(text);
+  if (type === "number") return readColumnNumber(text, reading);
+  if (type === "date") return readColumnDate(text, reading);
   if (type === "url") return cellUrl(cell)?.slice(0, TABLE_DATABASE_LIMITS.href) ?? null;
   return text.slice(0, TABLE_DATABASE_LIMITS.text);
 }
@@ -146,15 +213,16 @@ export function tableToDatabase(table: TableCell[][], label?: (n: number) => str
   const [first = [], ...body] = table;
   const names = headerNames(first, columns, label);
   const records = body.filter((row) => row.some((c) => c?.text.trim()));
+  const readings = names.map((_, i) => columnReading(records.map((row) => row[i]?.text || "")));
   const fields: Field[] = names.map((name, i) => ({
     id: i === 0 ? "title" : `f${i}`,
     name,
-    type: i === 0 ? "text" : detectColumnType(records.map((row) => row[i] || { text: "" })),
+    type: i === 0 ? "text" : detectColumnType(records.map((row) => row[i] || { text: "" }), readings[i]),
   }));
   const rows = records.map((row) =>
     Object.fromEntries(
       fields.flatMap((field, i) => {
-        const value = cellValue(field.type, row[i] || { text: "" }, i > 0);
+        const value = cellValue(field.type, row[i] || { text: "" }, i > 0, readings[i]);
         return value === null ? [] : [[field.id, value]];
       }),
     ),

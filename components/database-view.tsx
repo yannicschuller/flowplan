@@ -2389,7 +2389,7 @@ function DatabaseViewBody({
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
     const importFields = all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name));
-    const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext()), 2000, signal);
+    const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext(), result.rows), 2000, signal);
     if (!mapped) return;
     // Relations matched by another property (#1268): their cells go as the
     // file has them; the server finds the records (rows.import).
@@ -2509,7 +2509,7 @@ function DatabaseViewBody({
     const all = [...fields, ...mapped.newFields];
     const keyProperty = all.find((f) => f.id === fieldId);
     if (!keyProperty) throw new Error("key");
-    const cells = (await mapInSlices(mapped.rows, csvImporter([keyProperty], all, csvContext()), 5000)) || [];
+    const cells = (await mapInSlices(mapped.rows, csvImporter([keyProperty], all, csvContext(), mapped.rows), 5000)) || [];
     const keys = cells.map((c) => importKey(c[fieldId], keyProperty, all));
     const unique = fileKeys(keys).unique.map((i) => keys[i]);
     const answer = (await mutate({ pageId: page.id, action: "rows.import.match", fieldId, keys: unique }, { refresh: false })) as MatchAnswer;

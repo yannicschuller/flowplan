@@ -12549,6 +12549,7 @@
   "Not a Numbers file.": "Ce n’est pas un fichier Numbers.",
   "Not a Pages file.": "Ce n’est pas un fichier Pages.",
   "Not a presentation or text document.": "Ce n’est ni une présentation ni un document texte.",
+  "Not a readable number or not a clear date (stays as text at the end of the new record):": "Nombre illisible ou date ambiguë (reste en texte à la fin de la nouvelle entrée) :",
   "Not a relation property of this database.": "Ce n’est pas une propriété de relation de cette base de données.",
   "Not a reminder – sent for every task assigned to you on its due date.": "Pas un rappel – envoyé pour chaque tâche qui vous est assignée le jour de son échéance.",
   "Not a single address could be reached. Perhaps the server itself has no way to the internet.": "Aucune adresse n’était accessible. Le serveur lui-même n’a peut-être pas accès à Internet.",
