@@ -48878,6 +48878,7 @@ html.native-app body {
 .connect-app-scope input {
   width: auto;
   margin: 3px 0 0;
+  accent-color: var(--blue);
 }
 .connect-app-scope strong,
 .connect-app-scope small {
