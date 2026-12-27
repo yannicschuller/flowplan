@@ -14,6 +14,9 @@
 name: Interface check
 
 on:
+  push:
+    branches: [fix/interface-layout]
+    paths: [.github/workflows/interface-check.yml]
   workflow_dispatch:
     inputs:
       what:
@@ -47,8 +50,8 @@ jobs:
     steps:
       - id: plan
         env:
-          WHAT: ${{ inputs.what }}
-          ONLY: ${{ inputs.only }}
+          WHAT: ${{ inputs.what || 'states ways' }}
+          ONLY: ${{ inputs.only || 'full-table,full-record,full-board,full-db-gallery,full-inbox,ru-inbox,full-chat,full-settings,full-sidebar,full-home,full-journal,full-tasks,viewer-record,pl-home,way-guest,way-first-page,way-import,way-task' }}
         run: |
           if ! [[ "$ONLY" =~ ^[A-Za-z0-9,\ -]*$ ]]; then echo "::error::only: words, commas and dashes"; exit 1; fi
           jobs=""
