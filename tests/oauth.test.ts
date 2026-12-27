@@ -587,7 +587,7 @@ test("the settings list the apps apart from personal tokens; disconnecting is on
   await disconnect(ana);
   assert.equal((await mcp(c.access_token)).status, 401);
   assert.equal((await kinds("account.app_disconnected")).at(-1)!.actor_id, ana.id);
-  assert.ok((await kinds("account.app_connected")).some((e) => e.actor_id === ana.id && e.detail.includes("chat.example.com")));
+  assert.ok((await kinds("account.app_connected")).some((e) => e.actor_id === ana.id && e.detail === "write chat.example.com Chat"));
 
   const again = await connect(ana);
   const admin = { ...ben, isAdmin: true } as Identity;
