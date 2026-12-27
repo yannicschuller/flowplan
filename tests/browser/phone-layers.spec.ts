@@ -110,3 +110,38 @@ test("the keyboard's resize leaves a block's menu open, a turned tablet closes i
   await page.setViewportSize({ width: 1180, height: 820 });
   await expect(menu).toHaveCount(0);
 });
+
+test("a task's date picker stays on a phone's screen, whichever way it is held", async ({ page }) => {
+  test.skip(!onPhone(page), "Phones only.");
+  test.setTimeout(90_000);
+  const { create, write } = await setup(page);
+  const id = await create("Ebenen Termin", "document");
+  await write(id, `${"<p>Zeile</p>".repeat(4)}<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2026-12-10"><p>Mit Datum</p></li></ul>`);
+  for (const size of [
+    { width: 320, height: 640 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto(`/#page=${id}`);
+    await page.reload();
+    const due = page.getByLabel("Dokumentinhalt", { exact: true }).locator(".task-due").first();
+    await expect(due).toBeVisible({ timeout: LOAD });
+    await page.waitForTimeout(1_000);
+    await due.click();
+    const picker = page.locator(".task-due-popover");
+    await expect(picker.locator(".task-due-calendar button").first()).toBeVisible();
+    await page.waitForTimeout(300);
+    const box = (await picker.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    // Its last part can be reached.
+    const last = picker.locator("select, input").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    // (Back closes layers up to 767 px, lib/phone-back.ts.)
+    if (size.width < 768) await page.goBack();
+    else await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(due).toBeVisible();
+  }
+});

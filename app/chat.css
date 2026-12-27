@@ -83,7 +83,6 @@
 /* "Jemandem direkt schreiben": a row like the conversations (icon, text,
    the same hover surface), muted until hovered. */
 .chat-nav-row.chat-nav-add {
-  width: 100%;
   border: 0;
   background: none;
   font: inherit;

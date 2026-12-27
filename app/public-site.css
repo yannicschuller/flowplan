@@ -208,8 +208,8 @@ button.public-site-caret:hover {
   .public-site-nav[data-open] {
     z-index: calc(var(--z-modal) + 1);
     width: min(320px, 86vw);
-    padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
-    padding-left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+    padding-top: calc(var(--space-4) + var(--safe-top, 0px));
+    padding-left: calc(var(--space-3) + var(--safe-left, 0px));
     box-shadow: var(--shadow);
     animation: public-site-in var(--motion-base) var(--ease-standard);
   }

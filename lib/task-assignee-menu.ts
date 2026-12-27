@@ -6,6 +6,7 @@ import { withoutTaskAssignee } from "./task-assignee";
 import { followScroll, stopFollowing } from "./scroll-follow";
 import type { EditorView } from "@tiptap/pm/view";
 import { addBackCloser } from "./back-layers";
+import { popoverRoom } from "./popover-room";
 
 export function assigneeMenu(view: EditorView, pos: number, userId: string, name: string, anchor: HTMLElement) {
   document.querySelector(".task-due-popover")?.remove();
@@ -59,6 +60,7 @@ export function assigneeMenu(view: EditorView, pos: number, userId: string, name
     finish(true);
   });
   document.body.append(box);
+  box.style.top = `${Math.round(popoverRoom(box, rect).top)}px`;
   // Moves with the task while the page scrolls (#1189).
   followScroll(box, anchor);
   const unregister = addBackCloser(() => finish(false));

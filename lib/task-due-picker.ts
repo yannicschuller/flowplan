@@ -12,6 +12,7 @@ import { REPEAT_WEEKDAYS, firstTaskDue, formatTaskRepeat, nextTaskDue, parseTask
 import { followScroll, stopFollowing } from "./scroll-follow";
 import type { EditorView } from "@tiptap/pm/view";
 import { addBackCloser } from "./back-layers";
+import { popoverRoom } from "./popover-room";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
   const node = document.createElement(tag);
@@ -81,6 +82,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
     stopFollowing(box);
     box.remove();
     unregister();
+    grown?.disconnect();
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", escape, true);
   };
@@ -216,8 +218,19 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   render();
 
   document.body.append(box);
-  // Moves with the task while the page scrolls (#1189).
-  followScroll(box, anchor);
+  // Below the date, or where there is room; again as its month and the
+  // choices of a repeat come and go. It moves with the task while the page
+  // scrolls (#1189).
+  const place = () => {
+    if (!anchor.isConnected) return;
+    const at = popoverRoom(box, anchor.getBoundingClientRect());
+    box.style.top = `${Math.round(at.top)}px`;
+    box.style.maxHeight = `${Math.round(at.maxHeight)}px`;
+    followScroll(box, anchor);
+  };
+  place();
+  const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+  for (const part of box.children) grown?.observe(part);
   const unregister = addBackCloser(finish);
   document.addEventListener("pointerdown", outside, true);
   document.addEventListener("keydown", escape, true);

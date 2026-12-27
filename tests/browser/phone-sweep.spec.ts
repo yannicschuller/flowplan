@@ -16,7 +16,10 @@ const SIZES = [
 const LONG = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung";
 
 // What is meant to be so, each with its reason.
-const ALLOWED: { kind: string; what: RegExp; reason: string }[] = [];
+const ALLOWED: { kind: string; what: RegExp; reason: string }[] = [
+  { kind: "small field", what: /./, reason: "Safari does not zoom into fields here (lib/app-zoom.ts, tests/app-zoom.test.ts)" },
+  { kind: "cut off", what: /\.page-nav.*\.tree-toggle/, reason: "the arrow's area reaches out to the screen's edge on purpose (app/mobile-ux.css)" },
+];
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });

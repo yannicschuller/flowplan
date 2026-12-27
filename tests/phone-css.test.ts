@@ -1,4 +1,4 @@
-// Two mistakes of style sheets that only a phone shows, in every one of them.
+// Mistakes of style sheets that only a phone shows, in every one of them.
 // (What a `(hover: hover)` block hides: tests/hover-touch.test.ts.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -44,4 +44,13 @@ test("nothing is as tall as the screen without its toolbars", () => {
     found.filter((x) => !ALLOWED[x.replace(/:\d+ /, " ")]),
     [],
   );
+});
+
+test("safe areas come from --safe-*, not from env()", () => {
+  // The Android app keeps the page clear of the system bars itself and sets
+  // --safe-* to 0 there; env() still reports them, and the room doubled (#61).
+  const found = sheets.flatMap(({ file, css }) =>
+    [...css.matchAll(/^(.*)env\(safe-area-inset/gm)].filter((m) => !/^\s*--safe-(top|right|bottom|left):/.test(m[1])).map((m) => `${file}:${line(css, m.index)}`),
+  );
+  assert.deepEqual(found, []);
 });
