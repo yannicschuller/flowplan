@@ -91,13 +91,10 @@ test("a presentation: made in a folder, written by two people, presented", async
   await tab.getByRole("button", { name: "Präsentieren", exact: true }).click();
   const show = tab.locator(".os-present");
   await expect(show).toContainText("Unser Plan für alle");
-  await tab.evaluate(() => { const w = window as unknown as { __log: string[] }; w.__log = [`start fs=${!!document.fullscreenElement}`]; const say = (e: Event) => w.__log.push(`${Math.round(performance.now())} ${e.type} ${(e as KeyboardEvent).key ?? ""} fs=${!!document.fullscreenElement} prevented=${e.defaultPrevented} focus=${document.activeElement?.className} has=${document.hasFocus()}`); for (const n of ["keydown", "keyup", "fullscreenchange", "fullscreenerror", "webkitfullscreenchange", "blur", "focus"]) window.addEventListener(n, say, true); });
   await tab.keyboard.press("ArrowRight");
   await expect(show).toContainText("Zweite Folie");
   await expect(show).not.toContainText("Nur für mich");
   await tab.keyboard.press("Escape");
-  await tab.waitForTimeout(2000);
-  console.log(`DIAG ${JSON.stringify(await tab.evaluate(() => (window as unknown as { __log: string[] }).__log))} open=${await show.count()}`);
   await expect(show).toHaveCount(0);
 
   expect(errors).toEqual([]);
