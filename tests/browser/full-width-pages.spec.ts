@@ -78,8 +78,8 @@ test("all pages at full width for this person, without a jump; the page's switch
   // In the submenu "Darstellung" (a level of the sheet on phones).
   const appearance = page.getByRole("menuitem", { name: "Darstellung", exact: true });
   if (await appearance.count()) await appearance.click();
-  const item = page.getByRole("menuitem", { name: /Volle Breite/ });
-  await expect(item).toContainText("✓");
+  const item = page.getByRole("menuitemcheckbox", { name: /Volle Breite/ });
+  await expect(item).toBeChecked();
   await expect(item).toContainText("Deine Einstellung");
   await expect(item).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");

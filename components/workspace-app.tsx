@@ -204,6 +204,7 @@ import { FlowletEditorHost } from "@/components/flowlet-editor-host";
 import { showOnDisplay } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
+import { MenuSwitch } from "./menu-switch";
 import * as PageMenu from "./page-menu";
 import {
   Images,
@@ -7790,7 +7791,8 @@ export default function WorkspaceApp({
                                   onSelect={() => void offlineKeep.toggle({ kind: "space", id: space.id }, !offlineKeep.kept({ kind: "space", id: space.id }))}
                                 >
                                   <CloudCheck />
-                                  {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "space", id: space.id }) ? "✓" : ""}
+                                  {t("Offline behalten", "Keep offline")}
+                                  <MenuSwitch on={offlineKeep.kept({ kind: "space", id: space.id })} />
                                 </Dropdown.CheckboxItem>
                               )}
                             </>
@@ -8476,8 +8478,9 @@ export default function WorkspaceApp({
                           page is wide for this person: the page's own switch
                           shows as on and locked, and says why. It still
                           applies for everyone else. */}
-                      <PageMenu.Item
+                      <PageMenu.CheckboxItem
                         className="dropdown-item"
+                        checked={showsFullWidth(data.page.full_width, allPagesWide)}
                         disabled={allPagesWide}
                         title={
                           allPagesWide
@@ -8496,23 +8499,27 @@ export default function WorkspaceApp({
                         }
                       >
                         <ArrowsOutLineHorizontal />
-                        {t("Volle Breite", "Full width")}{" "}{showsFullWidth(data.page.full_width, allPagesWide) ? "✓" : ""}
+                        {t("Volle Breite", "Full width")}
                         {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
-                      </PageMenu.Item>
+                        <MenuSwitch on={showsFullWidth(data.page.full_width, allPagesWide)} />
+                      </PageMenu.CheckboxItem>
                       {/* "Kompakter Kopf" (#1078, lib/compact-header.ts):
                           stored with the database, for everyone. */}
                       {data.page.kind === "database" && mayEdit && !data.locked && !recordFull && (
-                        <PageMenu.Item
+                        <PageMenu.CheckboxItem
                           className="dropdown-item"
+                          checked={compactHeaderOn(data.page, data.database?.settings)}
                           onSelect={() => act(compactHeaderCommand(data.page.id, !compactHeaderOn(data.page, data.database?.settings)))}
                         >
                           <ArrowsInLineVertical />
-                          {t("Kompakter Kopf", "Compact header")}{" "}{compactHeaderOn(data.page, data.database?.settings) ? "✓" : ""}
-                        </PageMenu.Item>
+                          {t("Kompakter Kopf", "Compact header")}
+                          <MenuSwitch on={compactHeaderOn(data.page, data.database?.settings)} />
+                        </PageMenu.CheckboxItem>
                       )}
                       {data.page.kind === "document" && !data.encrypted && (
-                        <PageMenu.Item
+                        <PageMenu.CheckboxItem
                           className="dropdown-item"
+                          checked={!!data.page.caption_numbers}
                           onSelect={() =>
                             act({
                               action: "page.update",
@@ -8522,8 +8529,9 @@ export default function WorkspaceApp({
                           }
                         >
                           <ListNumbers />
-                          {t("Beschriftungen nummerieren", "Number captions")}{" "}{data.page.caption_numbers ? "✓" : ""}
-                        </PageMenu.Item>
+                          {t("Beschriftungen nummerieren", "Number captions")}
+                          <MenuSwitch on={!!data.page.caption_numbers} />
+                        </PageMenu.CheckboxItem>
                       )}
                       <PageMenu.Item
                         className="dropdown-item"
@@ -8554,7 +8562,8 @@ export default function WorkspaceApp({
                             }}
                           >
                             <Bell weight={data.following ? "fill" : "regular"} />
-                            {t("Folgen", "Follow")} {data.following ? "✓" : ""}
+                            {t("Folgen", "Follow")}
+                            <MenuSwitch on={data.following} />
                           </PageMenu.CheckboxItem>
                         )}
                           <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(data.page.id)}>
@@ -8671,18 +8680,21 @@ export default function WorkspaceApp({
                         }
                       >
                         <Lock />
-                        {t("Schreibgeschützt", "Read-only")}{" "}{data.page.locked ? "✓" : ""}
+                        {t("Schreibgeschützt", "Read-only")}
+                        <MenuSwitch on={!!data.page.locked} />
                       </PageMenu.CheckboxItem>
                       {/* Protected pages (#950): marked by who may edit;
                           unmarking needs the space unlocked. */}
                       {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
-                        <PageMenu.Item
+                        <PageMenu.CheckboxItem
                           className="dropdown-item"
+                          checked={!!data.page.protected_at}
                           onSelect={() => void act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at })}
                         >
                           <Key />
-                          {data.page.protected_at ? t("Passwortschutz aufheben", "Remove password protection") : t("Mit Passwort schützen", "Protect with password")}
-                        </PageMenu.Item>
+                          {t("Mit Passwort schützen", "Protect with password")}
+                          <MenuSwitch on={!!data.page.protected_at} />
+                        </PageMenu.CheckboxItem>
                       )}
                       {data.protection && (
                         <PageMenu.Item className="dropdown-item" onSelect={() => void lockProtectedNow()}>
@@ -8864,8 +8876,9 @@ export default function WorkspaceApp({
                         ) : offlineKeep.kept({ kind: "space", id: data.page.space_id }) ? (
                           <PageMenu.CheckboxItem className="dropdown-item" checked disabled>
                             <CloudCheck />
-                            {t("Offline behalten", "Keep offline")} ✓
+                            {t("Offline behalten", "Keep offline")}
                             <small className="dropdown-hint">{t("Der ganze Bereich wird offline behalten.", "The whole space is kept offline.")}</small>
+                            <MenuSwitch on />
                           </PageMenu.CheckboxItem>
                         ) : (
                           <PageMenu.CheckboxItem
@@ -8874,7 +8887,8 @@ export default function WorkspaceApp({
                             onSelect={() => void offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id }))}
                           >
                             <CloudCheck />
-                            {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "page", id: data.page.id }) ? "✓" : ""}
+                            {t("Offline behalten", "Keep offline")}
+                            <MenuSwitch on={offlineKeep.kept({ kind: "page", id: data.page.id })} />
                           </PageMenu.CheckboxItem>
                         ))}
                     </PageMenu.Section>
@@ -11075,15 +11089,17 @@ export default function WorkspaceApp({
                           <ImageIcon />
                           {t("Cover ändern", "Change cover")}
                         </PageMenu.Item>
-                        <PageMenu.Item
+                        <PageMenu.CheckboxItem
                           className="dropdown-item"
+                          checked={showsFullWidth(target.full_width, allPagesWide)}
                           disabled={allPagesWide}
                           onSelect={() => void act({ action: "page.update", pageId: target.id, patch: { full_width: !target.full_width } })}
                         >
                           <ArrowsOutLineHorizontal />
-                          {t("Volle Breite", "Full width")} {showsFullWidth(target.full_width, allPagesWide) ? "✓" : ""}
+                          {t("Volle Breite", "Full width")}
                           {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
-                        </PageMenu.Item>
+                          <MenuSwitch on={showsFullWidth(target.full_width, allPagesWide)} />
+                        </PageMenu.CheckboxItem>
                       </PageMenu.Sub>
                     )}
                     <PageMenu.More>
@@ -11176,17 +11192,20 @@ export default function WorkspaceApp({
                             }
                           >
                             <Lock />
-                            {t("Schreibgeschützt", "Read-only")}{" "}{target.locked ? "✓" : ""}
+                            {t("Schreibgeschützt", "Read-only")}
+                            <MenuSwitch on={!!target.locked} />
                           </Dropdown.CheckboxItem>
                           {/* Protected pages (#950); unmarking needs the space unlocked. */}
                           {PROTECTABLE_KINDS.includes(target.kind) && (
-                            <Dropdown.Item
+                            <Dropdown.CheckboxItem
                               className="dropdown-item"
+                              checked={!!target.protected_at}
                               onSelect={() => void act({ action: "protection.page", pageId: target.id, protected: !target.protected_at })}
                             >
                               <Key />
-                              {target.protected_at ? t("Passwortschutz aufheben", "Remove password protection") : t("Mit Passwort schützen", "Protect with password")}
-                            </Dropdown.Item>
+                              {t("Mit Passwort schützen", "Protect with password")}
+                              <MenuSwitch on={!!target.protected_at} />
+                            </Dropdown.CheckboxItem>
                           )}
                           {!sheetMenus && (
                             <Dropdown.Item

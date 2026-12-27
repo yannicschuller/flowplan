@@ -5004,7 +5004,7 @@ const editorScenes: Scene[] = [
     group: "Documents & editor",
     title: "Page actions menu (⋯)",
     path: docPath,
-    covers: ["components/page-menu.tsx"],
+    covers: ["components/page-menu.tsx", "components/menu-switch.tsx"],
     steps: async (page) => {
       await button(page, "Page actions").click();
       await menu(page).waitFor();
@@ -5078,7 +5078,7 @@ const editorScenes: Scene[] = [
     title: "Page actions menu: Appearance",
     path: docPath,
     devices: ["desktop"],
-    covers: ["components/page-menu.tsx"],
+    covers: ["components/page-menu.tsx", "components/menu-switch.tsx"],
     steps: async (page) => {
       await button(page, "Page actions").click();
       await menu(page).getByRole("menuitem", { name: "Appearance", exact: true }).click();
@@ -8903,7 +8903,7 @@ const dialogScenes: Scene[] = [
     title: "Sub-space menu",
     path: "#home",
     devices: ["desktop"],
-    covers: ["components/subspace-menu.tsx"],
+    covers: ["components/subspace-menu.tsx", "components/menu-switch.tsx"],
     steps: async (page, ctx) => {
       const name = `Handbook ${ctx.variant.id}`;
       await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name, parentId: ctx.ids.spaceId });

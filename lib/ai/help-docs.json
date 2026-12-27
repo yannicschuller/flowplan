@@ -6339,7 +6339,7 @@
    "heading": "Seite schützen",
    "anchor": "seite-schuetzen",
    "paragraphs": [
-    "Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste Mit Passwort schützen. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite einen Schlüssel, ihr Titel bleibt sichtbar. Passwortschutz aufheben geht nur, solange der Bereich entsperrt ist.",
+    "Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste Mit Passwort schützen. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite einen Schlüssel, ihr Titel bleibt sichtbar. Ausschalten lässt sich der Schutz an derselben Stelle (bis 0.17.0 Passwortschutz aufheben), aber nur, solange der Bereich entsperrt ist.",
     "Das Schützen widerruft alle Links zum Teilen und Veröffentlichungen der Seite und der Seiten darunter und schaltet öffentliche Formulare ihrer Datenbanken ab. Neue lassen sich nicht anlegen – auch nicht, wenn der Bereich gerade entsperrt ist."
    ]
   },
@@ -22467,7 +22467,7 @@
     "Beides steht im …-Menü einer Seite und in ihrem Rechtsklick-Menü in der Seitenleiste: {since=0.17.0}",
     "– Schreibgeschützt (Schloss) verhindert versehentliche Änderungen. Alle können die Seite weiter lesen. Bis 0.16 hieß das Seite sperren.",
     "– Mit Passwort schützen (Schlüssel) verbirgt den Inhalt, bis jemand das Schutzpasswort des Bereichs eingibt (Geschützte Seiten). Bis 0.16 hieß das Seite schützen.",
-    "Schreibgeschützt ist eine Absicherung, kein Recht: Ein Häkchen zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es Schreibschützen.",
+    "Schreibgeschützt ist eine Absicherung, kein Recht: Der Schalter im Menü (bis 0.17.0 ein Häkchen) zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es Schreibschützen.",
     "Solange eine Seite schreibgeschützt ist:",
     "– lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist schreibgeschützt“,",
     "– lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter Web unter Teilen sagt „Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, um sie zu veröffentlichen.“,",
@@ -28837,7 +28837,7 @@
    "heading": "Protect a page",
    "anchor": "protect-a-page",
    "paragraphs": [
-    "Anyone who may edit a page chooses Protect with password in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. Remove password protection works only while the space is unlocked.",
+    "Anyone who may edit a page chooses Protect with password in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. You switch the protection off in the same place (up to 0.17.0 Remove password protection), but only while the space is unlocked.",
     "Protecting a page revokes every share link and publication of the page and the pages below it and switches off public forms of its databases. New ones cannot be created – not even while the space is unlocked."
    ]
   },
@@ -44954,7 +44954,7 @@
     "Both are in a page's … menu and in its right-click menu in the sidebar: {since=0.17.0}",
     "– Read-only (padlock) prevents accidental changes. Everyone can still read the page. Up to 0.16 this was Lock page.",
     "– Protect with password (key) hides the content until someone enters the space's protection password (Protected pages). Up to 0.16 this was Protect page.",
-    "Read-only is a safeguard, not a permission: a tick shows whether it is on, and anyone who may edit the page can switch it off there. It covers only the page itself, not its sub-pages. For several selected pages it is called Make read-only.",
+    "Read-only is a safeguard, not a permission: the switch in the menu (a tick up to 0.17.0) shows whether it is on, and anyone who may edit the page can switch it off there. It covers only the page itself, not its sub-pages. For several selected pages it is called Make read-only.",
     "While a page is read-only:",
     "– its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover; the editor says \"The page is read-only\",",
     "– it cannot be moved, published or its publication changed; the Web tab under Share says \"The page is read-only. Switch that off in the page menu to publish it.\",",

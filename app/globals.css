@@ -6062,6 +6062,39 @@ tr:hover .row-open,
   background: var(--hover);
   color: var(--text);
 }
+/* The state of an entry that switches something on or off (#1833,
+   components/menu-switch.tsx): .switch in small, at the right end. */
+.menu-switch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  margin-left: auto;
+  border-radius: var(--radius-full);
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+.dropdown-hint + .menu-switch {
+  margin-left: 0;
+}
+.menu-switch > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.menu-switch[data-on] {
+  background: var(--blue);
+  box-shadow: none;
+}
+.menu-switch[data-on] > span {
+  background: var(--bg);
+  transform: translateX(12px);
+}
 /* The page's "⋯" menu (components/page-menu.tsx): labelled sections with a
    line above, appearance as a submenu (design review). */
 .page-menu-section:not(:first-child) {

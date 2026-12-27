@@ -129,7 +129,7 @@ Beides steht im `…`-Menü einer Seite und in ihrem Rechtsklick-Menü in der Se
 - **Schreibgeschützt** (Schloss) verhindert versehentliche Änderungen. Alle können die Seite weiter lesen. Bis 0.16 hieß das **Seite sperren**.
 - **Mit Passwort schützen** (Schlüssel) verbirgt den Inhalt, bis jemand das Schutzpasswort des Bereichs eingibt ([Geschützte Seiten](/encrypted-spaces#geschuetzte-seiten)). Bis 0.16 hieß das **Seite schützen**.
 
-**Schreibgeschützt** ist eine Absicherung, kein Recht: Ein Häkchen zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es **Schreibschützen**.
+**Schreibgeschützt** ist eine Absicherung, kein Recht: Der Schalter im Menü (bis 0.17.0 ein Häkchen) zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es **Schreibschützen**.
 
 Solange eine Seite schreibgeschützt ist:
 
