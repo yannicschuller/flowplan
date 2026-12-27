@@ -14478,7 +14478,7 @@
     "– Versionen: Überschreibst du eine Datei, wird das eine neue Version. Das gilt auch für Programme, die erst eine Zwischendatei schreiben und sie dann umbenennen.",
     "– Löschen: Dateien und Ordner kommen in den Papierkorb.",
     "– Grenzen: Größte Datei, Speicherplatz und die Prüfung von Dateien gelten wie beim Hochladen. Fotos verlieren ihren Aufnahmeort.",
-    "– Sperren: Öffnet ein Programm eine Datei zum Bearbeiten, kann sie über das Netzlaufwerk und im Office-Editor niemand sonst ändern. Umgekehrt ist eine Datei gesperrt, solange sie jemand im Office-Editor bearbeitet. Die Web-App selbst beachtet diese Sperren nicht. Eine vergessene Sperre endet nach höchstens einer Stunde."
+    "– Sperren: Öffnet ein Programm eine Datei zum Bearbeiten, kann sie über das Netzlaufwerk und im Office-Editor niemand sonst ändern. Umgekehrt ist eine Datei gesperrt, solange sie jemand im Office-Editor bearbeitet; in Flowplans eigenen Editoren von der ersten Änderung bis zum Schließen. Die Web-App selbst beachtet diese Sperren nicht. Eine vergessene Sperre endet nach höchstens einer Stunde."
    ]
   },
   {
@@ -15020,7 +15020,7 @@
    "paragraphs": [
     "Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird eine Version der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Datei, wie sie vorher war, bleibt unter Versionen …. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.",
     "Dateien, ihre Versionen und noch nicht in die Datei geschriebene Änderungen zählen zum Speicherplatz von Konto und Arbeitsbereich.",
-    "Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt, und bietet deine als Download an. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter Versionen …. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg."
+    "Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt. Was du bis dahin geschrieben hast, steht als eigene Version unter Versionen …, und du kannst es herunterladen. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter Versionen …. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg."
    ]
   },
   {
@@ -15030,7 +15030,7 @@
    "anchor": "flowplans-eigene-editoren-beta",
    "paragraphs": [
     "Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.",
-    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist."
+    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. Gespeichert heißt: Es steht in der Datei. Schließt du den Tab vorher, fragt der Browser nach. Schließt du ihn trotzdem, kommen die Änderungen in die Datei, sobald jemand sie wieder im Editor zum Bearbeiten öffnet."
    ]
   },
   {
@@ -36974,7 +36974,7 @@
     "– Versions: overwriting a file makes a new version. This also holds for programs that first write a temporary file and then rename it.",
     "– Deleting: files and folders go to the trash.",
     "– Limits: the largest file, the storage and the checks of files are the same as when uploading. Photos lose the place they were taken.",
-    "– Locks: when a program opens a file for editing, nobody else can change it over the network drive or in the office editor. The other way round, a file is locked while somebody edits it in the office editor. The web app itself doesn't follow these locks. A forgotten lock ends after an hour at most."
+    "– Locks: when a program opens a file for editing, nobody else can change it over the network drive or in the office editor. The other way round, a file is locked while somebody edits it in the office editor; in Flowplan's own editors from the first change until it is closed. The web app itself doesn't follow these locks. A forgotten lock ends after an hour at most."
    ]
   },
   {
@@ -37516,7 +37516,7 @@
    "paragraphs": [
     "The editor saves by itself. Everything that happens in one session becomes one version of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it. The file as it was before stays under Versions …. The version's number counts every save, so it can skip some.",
     "Files, their versions and changes not yet written to the file count towards the storage of the account and the workspace.",
-    "If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version and offers yours as a download. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under Versions …. If your instance keeps no earlier versions at all, it is gone in this case."
+    "If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version. What you have written so far becomes a version of its own under Versions …, and you can download it. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under Versions …. If your instance keeps no earlier versions at all, it is gone in this case."
    ]
   },
   {
@@ -37526,7 +37526,7 @@
    "anchor": "flowplan-s-own-editors-beta",
    "paragraphs": [
     "The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.",
-    "At the top you see whether everything is saved and who else is in the file."
+    "At the top you see whether everything is saved and who else is in the file. Saved means it is in the file. If you close the tab before that, the browser asks first. If you close it anyway, the changes get into the file as soon as someone opens it for editing in the editor again."
    ]
   },
   {

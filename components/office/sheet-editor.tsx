@@ -83,7 +83,8 @@ export default function SheetEditor(props: OfficeEditorProps) {
         };
         session = new Session(engine, book.bytes, book.info, language, channel.seq, me.id + channel.client, (data) => channel.push(data));
         const view = new SheetView(session, language, trouble);
-        const capture = (): Workbook => ({ ...session!.capture(), kept, unseen, losses });
+        const capture = (): Workbook => ({ ...session!.capture(), kept, unseen, losses }),
+          copy = () => writeFile({ ...session!.now(), kept, unseen, losses });
         stops.push(
           channel.on("update", ({ seq, mine, data }) => {
             try {
@@ -95,14 +96,16 @@ export default function SheetEditor(props: OfficeEditorProps) {
           channel.on("peers", (list) => setPeers(list.filter((peer) => peer.client !== channel.client))),
         );
         latest.current.register({
-          flush() {},
+          flush(all) {
+            if (all) view.settle();
+          },
+          copy,
           capture() {
             const now = capture();
             return { state: packState(now), file: () => writeFile(now) };
           },
-          formats: sheetFormats(view, () => writeFile(capture())),
+          formats: sheetFormats(view, copy),
         });
-        stops.push(() => latest.current.register(null));
         if (losses.length) latest.current.onLosses(losses.map((loss) => lossName(loss, latest.current.t)));
         setOpen({ view, unseen });
         latest.current.ready();
@@ -112,10 +115,14 @@ export default function SheetEditor(props: OfficeEditorProps) {
     })();
     return () => {
       current = false;
-      stops.reverse().forEach((stop) => stop());
-      // The grid may draw once more while it goes.
+      latest.current.register(null);
+      // The last changes come back first (office-screen.tsx, register), and
+      // the grid may draw once more while it goes.
       const gone = session;
-      setTimeout(() => gone?.free(), 1000);
+      void channel.settled().then(() => {
+        stops.forEach((stop) => stop());
+        setTimeout(() => gone?.free(), 1000);
+      });
     };
     // One file, one session: the rest is read when it is needed.
   }, [start, channel, language, me.id]);
@@ -169,6 +176,9 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     };
     let begun: string | null = null;
     view.writing = () => !!writing();
+    // Leaving the field is what the library takes over at; in a window that
+    // has lost the focus itself the browser does not say so.
+    view.settle = () => writing()?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     return {
       settle: () => writing()?.blur(),
       focus() {

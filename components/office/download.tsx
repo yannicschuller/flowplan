@@ -46,7 +46,7 @@ export function DownloadMenu({ file, editor, copy }: { file: OpenedOffice["file"
     setBusy(true);
     try {
       // What is still being typed belongs to it.
-      now.flush();
+      now.flush(true);
       const made = await now.formats[id](base);
       // Somebody who has gone on does not want a dialog any more.
       if (!here.current) return;

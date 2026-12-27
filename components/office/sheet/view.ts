@@ -181,6 +181,8 @@ export class SheetView {
   openList: () => boolean = () => false;
   // Set by the component: whether somebody writes in a cell just now.
   writing: () => boolean = () => false;
+  // Set by the component: takes over what is being written in a cell, now.
+  settle: () => void = () => {};
 
   // ---- Going somewhere ----
 

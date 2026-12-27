@@ -27,9 +27,10 @@ type Session = { file: Uint8Array; opened: Opened; store: DeckStore; pictures: M
 const COMMON_FONTS = ["Arial", "Calibri", "Cambria", "Courier New", "Georgia", "Helvetica", "Times New Roman", "Verdana"];
 
 export default function SlidesEditor(props: OfficeEditorProps) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>(null),
+    [failure, setFailure] = useState<unknown>(null);
   const t = useT();
-  const { start, channel, onLosses, onError } = props;
+  const { start, channel, onLosses } = props;
   useEffect(() => {
     let gone = false;
     void (async () => {
@@ -41,14 +42,15 @@ export default function SlidesEditor(props: OfficeEditorProps) {
       if (opened.losses.has("signature")) onLosses([t("die digitale Signatur (sie gilt nur für die unveränderte Datei)", "the digital signature (it is only valid for the unchanged file)")]);
       setSession({ file, opened, store: new DeckStore(from?.deck ?? opened.deck, (ops) => channel.push(packOps(ops))), pictures: from?.pictures ?? new Map() });
     })().catch((error) => {
-      console.error(error);
-      if (!gone) onError(t("Diese Präsentation lässt sich hier nicht öffnen.", "This presentation cannot be opened here."));
+      if (!gone) setFailure(error);
     });
     return () => {
       gone = true;
     };
     // The file is opened once; another one is another editor.
   }, []);
+  // The screen shows what to do instead.
+  if (failure) throw failure;
   return session && <Editor {...props} session={session} />;
 }
 
@@ -216,6 +218,11 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     ];
     register({
       flush: () => flush.current(),
+      copy: async () => {
+        const at = store.view,
+          added = new Map(pictures);
+        return (await import("./slides/export")).writePptx(opened, at, (key) => added.get(key));
+      },
       capture: () => {
         const at = store.shared,
           added = new Map(pictures);
@@ -228,8 +235,9 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     });
     ready();
     return () => {
-      for (const off of offs) off();
       register(null);
+      // The last changes come back first (office-screen.tsx, register).
+      void channel.settled().then(() => offs.forEach((off) => off()));
     };
     // One channel and one file for as long as the editor lives.
   }, []);

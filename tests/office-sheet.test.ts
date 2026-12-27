@@ -106,6 +106,22 @@ test("what is on its way moves with rows somebody else inserts or deletes", () =
   assert.equal(text(a), text(b));
 });
 
+test("a download has what is still on its way, the state for the server does not", () => {
+  const net = new Net(),
+    a = net.join("a");
+  a.change([type(1, 1, "sent")]);
+  net.all();
+  a.change([type(2, 1, "typed last")]);
+  const content = (bytes: Uint8Array) => {
+    const model = Model.fromBytes(bytes, "en");
+    return [1, 2].map((r) => model.getCellContent(0, r, 1));
+  };
+  assert.deepEqual(content(a.now().bytes), ["sent", "typed last"]);
+  assert.deepEqual(content(a.capture().bytes), ["sent", "21"]);
+  net.all();
+  assert.equal(at(a, 2, 1), "typed last");
+});
+
 test("each writes in their own language", () => {
   const net = new Net(),
     de = net.join("de", "de"),
