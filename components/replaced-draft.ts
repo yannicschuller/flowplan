@@ -11,7 +11,7 @@ export function tellOverwritten(typed: string) {
   showToast({
     tone: "error",
     text: tr("Jemand hat gleichzeitig denselben Text geändert. Deiner wurde ersetzt:", "Someone changed the same text at the same time. Yours was replaced:"),
-    detail: typed.length > 200 ? `${typed.slice(0, 200)}…` : typed,
+    detail: typed.length > 120 ? `${typed.slice(0, 120)}…` : typed,
     action: { label: tr("Kopieren", "Copy"), run: () => void copyToClipboard(typed) },
     duration: 30_000,
   });

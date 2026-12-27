@@ -4113,6 +4113,8 @@ function DatabaseViewBody({
         </span>
       );
     if (f.type === "text" || f.type === "aliases") return <span className="record-value-text">{cellText(v)}</span>;
+    // Its name is beside it already.
+    if (f.type === "checkbox") return display(r, f);
     return display(r, f, "button");
   }
   function recordPropertyValue(r: Row, f: Field) {
@@ -5554,7 +5556,7 @@ function DatabaseViewBody({
   const phoneQuickPreview = (fieldId: string, value: unknown) => {
     const f = fields.find((x) => x.id === fieldId);
     if (!f || isEmptyValue(value, f.type)) return null;
-    return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, "button");
+    return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, f.type === "checkbox" ? undefined : "button");
   };
   // What the bottom bar's "+" opens on a phone, in every view (#1606).
   function phoneQuickAdd() {
