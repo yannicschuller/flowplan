@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Tabellen: Prozent-Rollups haben auch in der Summe ein Prozentzeichen, und wer nur lesen darf, bekommt „Eigenschaft bearbeiten“ nicht mehr angeboten. „Als Umfrage gestalten“ macht aus dem Formular sofort eine Umfrage.",
-  "en": "Tables: percent rollups have a percent sign in their sum too, and people who may only read are no longer offered “Edit property”. “Turn into a survey” makes the form a survey right away.",
-  "fr": "Tableaux : les agrégations en pourcentage gardent leur signe % dans la somme, et les personnes en lecture seule ne voient plus « Modifier la propriété ». Transformer un formulaire en sondage prend effet immédiatement.",
-  "zh": "表格：百分比汇总在合计中也显示百分号，只读人员不再看到“编辑属性”。将表单转换为调查现在立即生效。"
-}

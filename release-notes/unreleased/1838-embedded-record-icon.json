@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "In eingebetteten Datenbanken lassen sich Symbol, Cover, Wiederholung, Erinnerung und Stern eines Eintrags ändern.",
-  "en": "In embedded databases, a record’s icon, cover, repetition, reminder and star can be changed.",
-  "issues": [
-    1838
-  ]
-}

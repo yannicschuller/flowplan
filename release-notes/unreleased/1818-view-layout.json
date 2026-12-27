@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Eine Datenbank-Ansicht lässt sich in ihren Einstellungen auf eine andere Darstellung umstellen, etwa von Galerie auf Tabelle. Filter, Sortierung, Gruppierung und Eigenschaften bleiben.",
-  "en": "A database view can change to another layout in its settings, for example from gallery to table. Filters, sorting, grouping and properties stay.",
-  "issues": [1818]
-}

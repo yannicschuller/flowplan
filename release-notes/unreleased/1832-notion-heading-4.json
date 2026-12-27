@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Der Import über die Notion-API übernimmt auch Überschriften der Ebene 4; der Text unbekannter Blöcke bleibt als Absatz erhalten.",
-  "en": "The import through the Notion API brings level 4 headings, too; the text of unknown blocks stays as a paragraph.",
-  "issues": [
-    1832
-  ]
-}

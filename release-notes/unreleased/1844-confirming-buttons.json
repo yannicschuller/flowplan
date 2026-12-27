@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Knöpfe bestätigen deinen Klick: Nach dem Kopieren, Senden, Testen oder Speichern werden sie kurz grün und zeigen ein Häkchen, aber nur, wenn es geklappt hat",
-  "en": "Buttons confirm your click: after copying, sending, testing or saving they turn green for a moment and show a check mark, but only when it worked",
-  "fr": "Les boutons confirment votre clic : après une copie, un envoi, un test ou un enregistrement, ils passent brièvement au vert avec une coche, mais seulement si cela a fonctionné",
-  "zh": "按钮会确认你的点击：复制、发送、测试或保存后会短暂变绿并显示对勾，但仅在操作成功时",
-  "issues": [1844]
-}

@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Listen zeigen so viele der sichtbaren Eigenschaften, wie in die Zeile passen, statt höchstens drei.",
-  "en": "Lists show as many of the visible properties as fit into the line, instead of three at most.",
-  "issues": [
-    1825
-  ]
-}

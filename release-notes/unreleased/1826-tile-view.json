@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Ein Klick auf eine Kennzahl im Dashboard öffnet die Ansicht, deren Einträge sie zählt, mit ihren Filtern.",
-  "en": "A click on a dashboard metric opens the view whose records it counts, with its filters.",
-  "issues": [
-    1826
-  ]
-}

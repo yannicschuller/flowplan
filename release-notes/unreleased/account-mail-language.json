@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Die E-Mail zu einem Konto, das ein Administrator erstellt, kommt in dessen Sprache statt in der des Browsers",
-  "en": "The e-mail for an account an administrator creates comes in the administrator's language instead of the browser's",
-  "fr": "L'e-mail pour un compte créé par un administrateur arrive dans la langue de celui-ci et non dans celle du navigateur",
-  "zh": "管理员创建账户时发出的邮件现在使用管理员的语言，而不是浏览器的语言",
-  "issues": []
-}

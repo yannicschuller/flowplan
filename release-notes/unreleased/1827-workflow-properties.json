@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Der Workflow-Editor zeigt neue, umbenannte und gelöschte Eigenschaften einer Datenbank sofort, ohne die App neu zu starten.",
-  "en": "The workflow editor shows a database's new, renamed and removed properties right away, without restarting the app.",
-  "issues": [
-    1827
-  ]
-}

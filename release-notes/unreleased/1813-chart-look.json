@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Diagramme sind ruhiger und besser lesbar: runde Achsenwerte, eine Farbe für Zeiträume, waagerechte Beschriftung, und auf Dashboards nutzen sie die ganze Kachel.",
-  "en": "Charts are calmer and easier to read: round axis values, one colour for periods of time, level labels, and on dashboards they use the whole tile.",
-  "issues": [1813]
-}

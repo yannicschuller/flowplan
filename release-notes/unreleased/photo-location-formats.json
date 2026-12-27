@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Hochgeladene Fotos in WebP, HEIC und AVIF verlieren ihren Aufnahmeort jetzt genauso wie JPEG und PNG",
-  "en": "Uploaded photos in WebP, HEIC and AVIF now lose the place they were taken at, as JPEG and PNG do",
-  "fr": "Les photos importées en WebP, HEIC et AVIF perdent désormais leur lieu de prise de vue, comme les JPEG et PNG",
-  "zh": "上传的 WebP、HEIC 和 AVIF 照片现在也会像 JPEG 和 PNG 一样移除拍摄地点",
-  "issues": []
-}

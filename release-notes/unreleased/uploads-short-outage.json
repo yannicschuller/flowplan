@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Hochladen: Ist die Verbindung kurz weg, auch ganz am Ende einer großen Datei, geht es von selbst weiter, und die Datei kommt genau einmal an",
-  "en": "Uploads: when the connection drops for a moment, even at the very end of a large file, they go on by themselves, and the file arrives exactly once",
-  "fr": "Import de fichiers : si la connexion est brièvement coupée, même à la toute fin d'un gros fichier, l'envoi reprend tout seul et le fichier arrive une seule fois",
-  "zh": "上传：即使在大文件快传完时连接短暂中断，也会自动继续，文件只会保存一份",
-  "issues": []
-}
