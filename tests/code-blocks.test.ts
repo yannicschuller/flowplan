@@ -324,13 +324,28 @@ test("code and display preferences survive page/record copies, templates, ZIP an
   assert.match((await sharedContent(read)).html, /data-code-wrap="true"/);
   assert.doesNotMatch((await sharedContent(read)).html, /<script/i);
 });
-test("the first code of a language is coloured to the end of its line, however long the grammar takes", async (t) => {
+const colouredAlone = (line: string, tokens: { from: number; to: number }[], word: string) => tokens.some((token) => line.slice(token.from, token.to).includes(word) && token.from > 0);
+test("the first code of a language is coloured to the end of its line, also when its grammar takes long to compile", async (t) => {
   await loadLanguage("ruby");
-  // Every look at the clock is a second later: past Shiki's limit per line.
-  let now = Date.now();
-  t.mock.method(Date, "now", () => (now += 1000));
+  // The first looks at the clock are 300 ms apart (compiling), the rest none.
+  let now = Date.now(),
+    slow = 5;
+  t.mock.method(Date, "now", () => (now += slow-- > 0 ? 300 : 0));
   const line = 'def hello(name) puts "hi" end';
   const tokens = highlightTokens("ruby", line)!;
   assert.equal(line.slice(tokens[0].from, tokens[0].to), "def");
-  assert.ok(tokens.some((token) => line.slice(token.from, token.to).includes('"hi"')), JSON.stringify(tokens));
+  assert.ok(colouredAlone(line, tokens, '"hi"'), JSON.stringify(tokens));
+});
+
+test("a line that stays slow still ends: the first code of a language has a limit too", async (t) => {
+  await loadLanguage("php");
+  // Every look at the clock is 300 ms later, for ever.
+  let now = Date.now(),
+    looks = 0;
+  t.mock.method(Date, "now", () => (looks++, (now += 300)));
+  const line = `<?php function hello($name) { return "hi"; } ${"$a = 1; ".repeat(500)}`;
+  const tokens = highlightTokens("php", line)!;
+  // Given up within the line, after a few looks – not read to its end.
+  assert.ok(looks < 30, `${looks} looks at the clock`);
+  assert.ok(!colouredAlone(line, tokens, '"hi"'), JSON.stringify(tokens));
 });

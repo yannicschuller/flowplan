@@ -25,16 +25,35 @@ const FONT_STYLES: [number, string][] = [
   [2, "tok-bold"],
   [4, "tok-underline"],
 ];
-// Languages a text was tokenized in. A grammar's expressions compile with the
-// first one, which takes Safari or a slow device longer than Shiki allows a
-// line (500 ms): it stopped there, and the rest of the line had the colour of
-// its first word. So the first text has no limit.
+// Shiki stops a line after this long (ms): the rest of it keeps the colour
+// of where it stopped.
+const LINE_LIMIT = 500;
+// A grammar's expressions compile where a text first needs them: the first
+// line of a language takes 50 to 1000 times as long as the next one, past the
+// limit in Safari and on slow devices (C++: about a second). That time must not
+// count against the text, and the text must stay limited (it can be
+// anybody's). So a harmless text compiles the start of the grammar, and the
+// first real one is read again when it was slow: what the pass before
+// compiled is ready then. Far beyond the limit it is the text that is slow.
+const PASSES = 3;
 const compiled = new Set<string>();
+function tokenLines(language: string, text: string) {
+  const read = (code: string, tokenizeTimeLimit: number) => highlighter.codeToTokensBase(code, { lang: language, theme: THEME, tokenizeTimeLimit });
+  if (compiled.has(language) || !text.trim()) return read(text, LINE_LIMIT);
+  compiled.add(language);
+  read("a", 0);
+  for (let pass = 1; ; pass++) {
+    const start = Date.now();
+    const lines = read(text, LINE_LIMIT);
+    const took = Date.now() - start;
+    if (took < LINE_LIMIT || took > 4 * LINE_LIMIT || pass === PASSES) return lines;
+  }
+}
+
 // Offsets into the text with the token's classes; text without a colour of
 // its own (the foreground) gets none.
 export function tokenize(language: string, text: string): CodeToken[] {
-  const lines = highlighter.codeToTokensBase(text, { lang: language, theme: THEME, ...(compiled.has(language) ? {} : { tokenizeTimeLimit: 0 }) });
-  if (text.trim()) compiled.add(language);
+  const lines = tokenLines(language, text);
   const tokens: CodeToken[] = [];
   for (const line of lines)
     for (const token of line) {
