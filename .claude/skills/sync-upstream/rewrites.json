@@ -41024,7 +41024,7 @@
       "to": [
         "tests/offline-queue.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures. Fork test: a waiting change is sent with its base (updateCommand). Fork test: a long base goes along only when the first request is refused (updateAttempts). Fork test: every request of a waiting edit goes under one key, or the two the previous version used."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures. Fork test: a waiting change is sent with its base (updateCommand). Fork test: a long base goes along only when the first request is refused (updateAttempts). Fork test: every request of a waiting edit goes under one key, or the two the previous version used. Fork test: an edit that waits after a failed attempt keeps the base it was submitted with (changeBase)."
     },
     {
       "from": "tests/onboarding.test.ts",
@@ -49764,7 +49764,7 @@
       "to": [
         "tests/browser/offline-database.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. A new table row's title is typed in place: Escape ends that edit (endInlineTitle). Fork tests: several offline edits of one record go out without loading the database, a saved change whose answer was lost is not called discarded, two tabs send one queue without a conflict. a long text goes out once without its old value, and with it after somebody changed another property. An edit answered with 503 is sent again with its key; an edit the previous version saved unheard does not overwrite a restored value."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. A new table row's title is typed in place: Escape ends that edit (endInlineTitle). Fork tests: several offline edits of one record go out without loading the database, a saved change whose answer was lost is not called discarded, two tabs send one queue without a conflict. a long text goes out once without its old value, and with it after somebody changed another property. An edit answered with 503 is sent again with its key, and an online one keeps the value it was made on (two tests, the page kept open and left); an edit the previous version saved unheard does not overwrite a restored value."
     },
     {
       "from": "tests/browser/public-guest-edits.spec.ts",
@@ -51181,7 +51181,7 @@
       "to": [
         "modules/offline/ui/offline-queue.tsx"
       ],
-      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Sync 2778fd2c: Strict lint: the offline copy's cells are Row[\"cells\"] read without an assertion, and the snapshot's conditional spread uses a boolean. Offline queue (2026-12-27): a waiting row.update goes as updateCommand (modules/offline/offline-queue.ts) with the change's base, so the queue's own earlier changes no longer end in 409 and a load of the whole database; answer() keeps the refusal's code on HttpFailure, and idempotency_key_reused on a row.update means it was saved before. A row.update goes through updateAttempts: a long base only after a 409, and an entry whose key does not end in the form of updateKey (queued before 2026-12-27, or tried online) under the two keys the earlier queue used."
+      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Sync 2778fd2c: Strict lint: the offline copy's cells are Row[\"cells\"] read without an assertion, and the snapshot's conditional spread uses a boolean. Offline queue (2026-12-27): a waiting row.update goes as updateCommand (modules/offline/offline-queue.ts) with the change's base, so the queue's own earlier changes no longer end in 409 and a load of the whole database; answer() keeps the refusal's code on HttpFailure, and idempotency_key_reused on a row.update means it was saved before. A row.update goes through updateAttempts: a long base only after a 409, and an entry whose key does not end in the form of updateKey (queued before 2026-12-27, or tried online) under the two keys the earlier queue used. The base of a queued row.update is the submitted one (changeBase), else the record as it was before the online attempt."
     },
     {
       "from": "modules/offline/ui/offline-queue.tsx",
@@ -59959,7 +59959,7 @@
       "to": [
         "modules/databases/tag-fields.ts"
       ],
-      "note": "Use row cell contracts and shared text and number guards. Preserve tag creation rights, guest restrictions, option order and copied values."
+      "note": "Use row cell contracts and shared text and number guards. Preserve tag creation rights, guest restrictions, option order and copied values. tagValues passes on every error that is no HttpError, also when it is not strict (2026-12-27)."
     },
     {
       "from": "modules/databases/linked-databases.ts",
@@ -82322,7 +82322,7 @@
       "to": [
         "modules/app-shell/ui/shell-data/use-page-data.ts"
       ],
-      "note": "The fork updates use-page-data to validate values before consuming them."
+      "note": "The fork updates use-page-data to validate values before consuming them. mutate queues a failed row.update with the rows as they were before it was sent (rowsBefore, 2026-12-27)."
     },
     {
       "from": "modules/app-shell/ui/shell-data/use-workspace-services.ts",

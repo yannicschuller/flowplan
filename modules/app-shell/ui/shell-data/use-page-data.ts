@@ -326,6 +326,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
       if (needsServer(b) && deviceOffline()) throw new OfflineNotice();
       // Taken before the first await: callers may leave the page right after.
       const before = { boot: bootRef.current, data: dataRef.current };
+      const rowsBefore = isQueueable(b) ? rows() : [];
       const openBefore = screenRef.current === "page" ? currentId.current : null;
       const overlay = commandOverlay<PageData>(b, {
         userId: before.boot.user.id,
@@ -341,7 +342,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
         } catch (e) {
           // A failed request without a response means the network is gone.
           if (isQueueable(b) && isTransient(e))
-            return offlineQueue.enqueue(b, rows());
+            return offlineQueue.enqueue(b, rowsBefore);
           throw e;
         }
         // modules/app-shell/undo.ts loads with the first change (not with the app).

@@ -9,6 +9,7 @@ import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useCallback, useRef, useState } from "react";
 import {
+  changeBase,
   mergeChange,
   recreatedCells,
   queueKeys,
@@ -171,6 +172,7 @@ type QueueCommand = {
   rowId?: unknown;
   version?: unknown;
   cells?: Row["cells"];
+  base?: Row["cells"];
   title?: unknown;
   text?: unknown;
 };
@@ -290,9 +292,7 @@ export function useOfflineQueue<SyncResult>({
           rowId: String(b.rowId),
           version: Number(b.version),
           cells,
-          base: Object.fromEntries(
-            Object.keys(cells).map((f) => [f, row?.cells[f] ?? null]),
-          ),
+          base: changeBase(cells, b.base, row),
           // The whole record, to bring it back if it is deleted elsewhere (#1412).
           ...(!!row && { snapshot: { ...row.cells } }),
           at,

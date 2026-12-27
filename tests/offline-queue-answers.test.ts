@@ -11,9 +11,9 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-conflict-an
 process.env.APP_URL = "https://flowplan.example.test";
 process.env.FLOWPLAN_PG_LOCK_TIMEOUT = "700";
 const { inRequestScope } = await import("./helpers/next-request");
-const { id, one, run, transaction } = await import("../modules/platform/db");
+const { id, lockFor, one, run, transaction } = await import("../modules/platform/db");
 const { rolledBackConflict } = await import("../modules/platform/db-driver");
-const { bootstrap, command } = await import("../modules/api/api");
+const { bootstrap, command, database } = await import("../modules/api/api");
 const { createSession, cookieName } = await import("../modules/auth/auth");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { IDEMPOTENCY_CODES, newIdempotencyKey } = await import("../modules/platform/idempotency-key");
@@ -127,4 +127,27 @@ test("an edit that waited too long for its record answers 503, is not saved, and
   assert.equal(again.status, 200);
   assert.equal(again.headers.get("Idempotent-Replayed"), "true");
   assert.deepEqual(await stored(rowId), { title: "Beta", version: 2 });
+});
+
+test("an edit with a new tag that waits too long for the workspace's tags answers 503 and is saved when it is sent again", { skip: !postgres }, async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { fields, views, version } = await database(pageId);
+  await command(owner, { action: "database.update", pageId, version, views, fields: [...fields, { id: "topics", name: "Topics", type: "multiselect", options: [], tagOptions: true }] });
+  const rowId = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "Tagged" } })).id;
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const other = transaction(async () => {
+    await lockFor(`tags:${wid}`);
+    held.resolve();
+    await release.promise;
+  });
+  await Promise.race([held.promise, other]);
+  const body = { action: "row.update", pageId, rowId, version: 1, base: { topics: null }, cells: { topics: ["Fresh"] } };
+  const key = newIdempotencyKey();
+  const refused = await post(body, key).finally(() => release.resolve());
+  await other;
+  assert.equal(refused.status, 503);
+  assert.deepEqual(await stored(rowId), { title: "Tagged", version: 1 });
+  assert.equal((await post(body, key)).status, 200);
+  assert.deepEqual((await current(rowId)).cells.topics, ["Fresh"]);
 });

@@ -85,7 +85,7 @@ export async function tagValues(
       try {
         await resolveTag(null, scopeOf(page), name);
       } catch (error) {
-        if (options.strict) throw error;
+        if (options.strict || !(error instanceof HttpError)) throw error;
         continue;
       }
       tags.set(folded, name);

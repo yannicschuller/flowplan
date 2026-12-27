@@ -351,3 +351,42 @@ test("an edit the previous version saved without hearing back does not overwrite
   expect(await stored()).toMatchObject({ note: "Alt", place: "Hamburg", version: 4 });
   await command({ action: "page.delete", pageId: db.id });
 });
+
+for (const leave of [false, true])
+  test(`an online edit the server could not save keeps the value it was made on${leave ? ", also when its page was left meanwhile" : ""}`, async ({ page }, testInfo) => {
+    const { command, db, row, stored } = await openRecord(page, testInfo);
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let busy = true;
+    await page.route("**/api/command", async (route) => {
+      if (!busy || route.request().postDataJSON()?.action !== "row.update") return await route.continue();
+      reached.resolve();
+      await release.promise;
+      await route.fulfill({ status: 503, json: { error: "Der Server ist gerade ausgelastet. Bitte versuche es gleich noch einmal." } });
+    });
+    await cell(page, 2).click();
+    const input = cell(page, 2).getByLabel("Notiz", { exact: true });
+    await input.fill("Meine");
+    await input.press("Enter");
+    await reached.promise;
+    await command({ action: "row.update", pageId: db.id, rowId: row.id, version: 1, cells: leave ? { note: "Fremd" } : { place: "Hamburg" } });
+    if (leave) {
+      await page.evaluate(() => (location.hash = "#home"));
+      await expect(page.locator("tr[data-row-id]")).toHaveCount(0);
+    }
+    const refused = page.waitForResponse((r) => r.url().endsWith("/api/command") && r.status() === 503);
+    release.resolve();
+    await refused;
+    await expect.poll(() => page.evaluate(() => Object.entries(localStorage).filter(([name]) => /^flowplan-offline-queue:[^:]+$/.test(name)).flatMap(([, value]) => JSON.parse(value)).map((change) => change.base))).toEqual([{ note: "Alt" }]);
+    busy = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    if (leave) {
+      await expect(conflictDialog(page)).toContainText("Fremd", { timeout: 15000 });
+      expect(await stored()).toMatchObject({ note: "Fremd", version: 2 });
+    } else {
+      await expect(waiting(page)).toHaveCount(0, { timeout: 15000 });
+      await expect(conflictDialog(page)).toHaveCount(0);
+      expect(await stored()).toMatchObject({ note: "Meine", place: "Hamburg", version: 3 });
+    }
+    await command({ action: "page.delete", pageId: db.id });
+  });

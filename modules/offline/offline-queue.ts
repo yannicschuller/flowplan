@@ -181,6 +181,8 @@ export function applyQueue(
   }
   return result;
 }
+export const changeBase = (cells: Row["cells"], submitted: Row["cells"] | undefined, row: Row | undefined): Row["cells"] =>
+  Object.fromEntries(Object.keys(cells).map((f) => [f, (submitted && Object.hasOwn(submitted, f) ? submitted[f] : row?.cells[f]) ?? null]));
 export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>) => ({
   action: "row.update" as const,
   pageId: change.pageId,

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Identity, Row } from "../modules/shared/types";
 import {
   applyQueue,
+  changeBase,
   mergeChange,
   recreatedCells,
   retryLater,
@@ -151,6 +152,19 @@ test("a long old value goes along only when the first request of a record is ref
   assert.deepEqual(updateAttempts(long, true), [{ key, command: updateCommand(long) }]);
   const { base: _, ...old } = JSON.parse(JSON.stringify(long));
   assert.equal(updateAttempts(old, false).length, 1);
+});
+
+test("an edit that waits after a failed attempt keeps the values it was made on", () => {
+  const cells = { note: "Mine", tags: ["a"] };
+  const submitted = { note: "Old", tags: null };
+  const leftThePage = undefined;
+  const optimistic = row("r", { note: "Mine", tags: ["a"], place: "Hamburg" }, 2);
+  const colleague = row("r", { note: "Theirs", tags: ["b"] }, 2);
+  for (const shown of [leftThePage, optimistic, colleague]) assert.deepEqual(changeBase(cells, submitted, shown), submitted);
+  const beforeSending = row("r", { note: "Old", place: "Berlin" });
+  assert.deepEqual(changeBase(cells, undefined, beforeSending), submitted);
+  assert.deepEqual(changeBase(cells, { note: "Older" }, beforeSending), { note: "Older", tags: null });
+  assert.deepEqual(changeBase(cells, undefined, undefined), { note: null, tags: null });
 });
 
 test("every request for a waiting edit goes under one key, or under the two the previous version used", () => {
