@@ -1,7 +1,3 @@
-// CalDAV reads only the records a request names (modules/calendar/caldav.ts):
-// opening, saving or deleting one event, or fetching a list of them, does not
-// read the whole database, and answers as if it had: rights, filters, dates
-// and versions count as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -66,7 +62,6 @@ const clients = await makeDatabase("Clients");
 const acme = await record(clients, { title: "ACME" });
 const events = await makeDatabase("Events", clients);
 const foreign = await record(clients, { title: "Elsewhere", start: "2026-10-06T08:00Z" });
-// The rest of the calendar: a request for one event does not read these.
 for (let i = 0; i < 40; i++) await record(events, { title: `Bystander ${i}`, start: "2026-10-05T08:00Z", status: "Open" });
 const event = (cells: Row["cells"] = {}) =>
   record(events, { title: "Planning", start: "2026-10-06T08:00Z", end: "2026-10-06T09:00Z", status: "Open", client: [acme], ...cells });
@@ -100,7 +95,6 @@ const exists = async (rid: string) => !!(await one("SELECT 1 FROM rows WHERE id=
 const versionOf = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
 
 test("a request that names events reads no other record", async (t) => {
-  // (Event text with a relation reads the related databases besides: calendar-event-context.ts.)
   const plain = await davOf("all"), withText = await davOf("status-text");
   const rid = await event(), other = await event();
   const parse = t.mock.method(JSON, "parse");
@@ -127,14 +121,12 @@ test("multiget: none, twice, unknown, undated, another database, more than 500",
   assert.deepEqual((await multiget([])).ids, []);
   assert.deepEqual((await multiget([rid, rid, rid])).ids, [rid]);
   assert.deepEqual((await multiget([undated, foreign, randomUUID()])).ids, []);
-  // Ids no record can have, and hrefs written differently.
   const odd = await dav("REPORT", "", `<c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:href>${path}%00.ics</d:href><d:href>${path}a%00b.ics</d:href><d:href>${path}'%22%5C%F0%9F%98%80.ics</d:href><d:href>${path}</d:href><d:href>https://flowplan.test${path}${rid.replace("-", "%2D")}.ics</d:href></c:calendar-multiget>`);
   assert.equal(odd.status, 207);
   assert.deepEqual([...(await odd.text()).matchAll(/([^/<>]+)\.ics<\/d:href>/g)].map((m) => m[1]), [rid]);
   const many = await Promise.all(Array.from({ length: 510 }, (_, i) => event({ title: `Many ${i}` })));
   const asked = await multiget([...many, ...Array.from({ length: 600 }, () => randomUUID())]);
   assert.deepEqual(asked.ids, [...many].sort());
-  // The same events, versions and texts as the whole calendar has.
   const { etags } = await listing();
   for (const one of many) assert.ok(asked.text.includes(`${one}.ics</d:href><d:propstat><d:prop><d:getetag>${etags.get(one)}</d:getetag>`));
   const whole = await report("calendar-query", []);
@@ -154,13 +146,11 @@ test("an event the view filters out or somebody else's private record stays out 
     assert.equal((await dav("PUT", `${rid}.ics`, ics("Taken over"))).status, 412);
     assert.deepEqual(await one("SELECT cells,version FROM rows WHERE id=?", rid), before);
   }
-  // A record of another database is no event of this calendar either.
   const { dav } = await davOf("all");
   assert.equal((await dav("GET", `${foreign}.ics`)).status, 404);
   assert.equal((await dav("DELETE", `${foreign}.ics`)).status, 404);
   assert.equal((await dav("PUT", `${foreign}.ics`, ics("Taken over"))).status, 412);
   assert.ok(await exists(foreign));
-  // Read-only for others: shown, but not changed.
   const fixed = await event();
   await act({ action: "row.access", pageId: events, rowId: fixed, access: "readonly", grants: [] });
   const theirs = await davOf("all", anna);
@@ -204,7 +194,6 @@ test("the collection's tag follows a change of access, its two names agree", asy
   assert.equal(before.tag, before.syncToken);
   assert.equal((await listing()).tag, before.tag);
   assert.ok((await (await dav("PROPFIND")).text()).includes(`<cs:getctag>${before.tag}<`));
-  // No version changes, but the event is gone for her.
   const version = await versionOf(rid);
   await act({ action: "row.access", pageId: events, rowId: rid, access: "private", grants: [] });
   await run("UPDATE rows SET version=? WHERE id=?", version, rid);
@@ -216,7 +205,6 @@ test("the collection's tag follows a change of access, its two names agree", asy
 test("a filter on today turns over at midnight in its own zone, for one event as for the listing", async (t) => {
   const { dav, listing } = await davOf("today");
   const rid = await event({ start: "2026-11-10", end: "" });
-  // 10 November in Tokyo lasts from 15:00 UTC on the 9th to 15:00 on the 10th.
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-11-09T14:59:59Z") });
   for (const [now, shown] of [["2026-11-09T14:59:59Z", false], ["2026-11-09T15:00:00Z", true], ["2026-11-10T14:59:59Z", true], ["2026-11-10T15:00:00Z", false]] as const) {
     t.mock.timers.setTime(Date.parse(now));

@@ -1,7 +1,3 @@
-// calendarRange (modules/database-model/database-calendar.ts) reads plain
-// dates without Temporal: a calendar app's poll places every record of the
-// database. Its answers stay exactly those of the reading through Temporal,
-// kept here as the reference.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calendarRange } from "../modules/database-model/database-calendar";
@@ -35,7 +31,6 @@ function throughTemporal(a: Value, b: Value, zone: string) {
 const same = (a: Value, b: Value, zone: string) =>
   assert.deepEqual(calendarRange({ cells: { start: a, end: b } }, fields, view, zone), throughTemporal(a, b, zone), JSON.stringify([a, b, zone]));
 
-// A repeatable sequence, so a failure can be run again.
 let seed = 20261227;
 const random = (n: number) => {
   seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
@@ -45,7 +40,6 @@ const two = (n: number) => String(n).padStart(2, "0");
 const iso = (ms: number) => new Date(ms).toISOString();
 
 test("plain dates are placed without Temporal", (t) => {
-  // Warm: the zone is checked and its offsets are read once.
   const values: [Value, Value][] = [["2026-10-06", ""], ["2026-10-06", "2026-10-08"], ["2026-10-06T08:00Z", "2026-10-06T09:00:00Z"], ["2026-10-06T08:00", undefined]];
   for (const [a, b] of values) same(a, b, "Europe/Berlin");
   const calls = [t.mock.method(Temporal.PlainDate, "from"), t.mock.method(Temporal.PlainDateTime, "from"), t.mock.method(Temporal.Instant, "from"), t.mock.method(Temporal.Instant, "fromEpochMilliseconds")];
@@ -99,7 +93,6 @@ test("local times around clock changes, skipped days and old offsets give the an
 test("30,000 random dates in many zones give the answer of Temporal", () => {
   const zones = ["Europe/Berlin", "UTC", "America/New_York", "America/Sao_Paulo", "Asia/Kolkata", "Asia/Kathmandu", "Asia/Tokyo", "Australia/Lord_Howe", "Pacific/Apia", "Pacific/Chatham", "Africa/Casablanca", "Europe/Dublin", "Antarctica/Troll"];
   const value = (near?: string) => {
-    // Mostly the years people plan in; some anywhere in the calendar.
     const year = near ? near.slice(0, 4) : String(random(10) ? 1990 + random(60) : random(9999)).padStart(4, "0");
     const month = near && random(20) ? near.slice(5, 7) : two(1 + random(random(50) ? 12 : 13));
     const day = near && random(4) ? near.slice(8, 10) : two(1 + random(31));

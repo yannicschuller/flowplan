@@ -76,10 +76,7 @@ async function authenticate(request: Request): Promise<Context | null> {
   return { access: access.id, user, page, view, fields, zone, canWrite: (role === "owner" || role === "editor") && !page.locked, decor: await eventDecor(user, page, fields, view, zone) };
 }
 
-// The view's events, or those of them with an id in `only`: a request that
-// names its events does not read the whole database.
 async function events(ctx: Context, only?: string[]) {
-  // (No id holds a NUL, and PostgreSQL refuses one in JSON.)
   const wanted = only && JSON.stringify([...new Set(only)].filter((rid) => !rid.includes("\0")));
   const stored = wanted
     ? await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=? AND id IN ${dialect.jsonValues()}`, ctx.page.id, wanted)

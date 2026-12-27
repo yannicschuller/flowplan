@@ -63,24 +63,15 @@ export type CalendarRange = {
   endMs: number;
   implicitEnd: boolean;
 };
-// Dates as nearly every record has them: "2026-10-06", "2026-10-06T08:00" and
-// "2026-10-06T08:00:00Z" of the years 1000 to 9999. calendarRange reads these
-// without Temporal, since a calendar app's poll places every record of the
-// database. Other offsets, fractions of a second, other years and days that
-// do not exist are read through Temporal.
 const PLAIN_DATE = /^([1-9]\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(Z)?)?$/;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-// `at`: the written date and time taken as UTC.
 function plainDate(value: Row["cells"][string]) {
   const m = isCellText(value) ? PLAIN_DATE.exec(value) : null;
   if (!m) return null;
   const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
-  // 30 February would roll over into March.
   return new Date(at).getUTCDate() === +m[3] ? { at, timed: !!m[4], utc: !!m[7] } : null;
 }
-// Per valid zone its offset from UTC at the start of a UTC day. Both levels
-// start over when full: a zone's name and a record's day are user input.
 const zoneOffsets = new Map<string, Map<number, number>>();
 function offsetsOf(zone: string) {
   let offsets = zoneOffsets.get(zone);
@@ -102,13 +93,10 @@ function plainInstant({ at, utc }: { at: number; utc: boolean }, zone: string) {
     }
     return offset;
   };
-  // The clocks change within a day of it: the time can be missing or occur
-  // twice, which Temporal decides.
   const day = Math.floor(at / DAY) * DAY, offset = offsetAt(day);
   return [day - DAY, day + DAY, day + 2 * DAY].every((d) => offsetAt(d) === offset) ? at - offset : undefined;
 }
 const instantText = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
-// The range of plain dates; undefined: read it through Temporal.
 function plainRange(a: Row["cells"][string], b: Row["cells"][string], zone: string): CalendarRange | null | undefined {
   const first = plainDate(a), last = b ? plainDate(b) : first;
   if (!first || !last) return undefined;
