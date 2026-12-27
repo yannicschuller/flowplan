@@ -5,7 +5,7 @@
 //   GET  …/live?generation=&client=&edit=&version= server-sent events
 //   POST …/push?generation=&client=&op=   one update (its bytes)
 //   POST …/presence?client=               { data }
-//   POST …/leave?generation=&client=      { updates } the window closes
+//   POST …/leave?generation=&client=&stays= { updates } the window closes (or asks first)
 //   POST …/state?generation=&seq=         the whole state up to seq
 //   POST …/save?generation=&seq=          the file made of it
 // Only with a session; the rights are asked with every request.
@@ -148,7 +148,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     }
     if (action === "leave") {
       const { updates } = z.object({ updates: z.array(z.object({ op: opOf, data: z.base64() })).max(1000) }).parse(await readJsonLimited(req, 64 * 1024));
-      await leaveOffice(user, id, z.uuid().parse(query.get("client")), query.get("generation") ? z.uuid().parse(query.get("generation")) : null, updates);
+      await leaveOffice(user, id, z.uuid().parse(query.get("client")), query.get("generation") ? z.uuid().parse(query.get("generation")) : null, updates, query.get("stays") === "1");
       return new Response(null, { status: 204, headers });
     }
     if (action === "presence") {

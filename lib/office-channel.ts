@@ -349,15 +349,24 @@ export class OfficeChannel {
   // The window closes, or the editor is left: the others see it at once and
   // the file is free for other programs. What is still waiting goes along,
   // as far as it fits; what arrives twice counts once (`op`).
-  leave = () => {
+  leave = () => this.lastWords();
+  // Asked before it closes: what waits is sent now, while the page still
+  // runs. Sent only when it goes, Chromium loses it now and then.
+  asking() {
+    if (this.pending && this.generation) this.lastWords(true);
+  }
+  private lastWords(stays = false) {
     const updates: { op: string; data: string }[] = [];
     let room = LAST_BYTES;
     for (const { op, data } of this.over ? [] : this.queue) {
       if ((room -= Math.ceil(data.length / 3) * 4 + op.length + 30) < 0) break;
       updates.push({ op, data: toBase64(data) });
     }
-    navigator.sendBeacon?.(address(this.fileId, "leave", { client: this.client, ...(this.generation ? { generation: this.generation } : {}) }), new Blob([JSON.stringify({ updates })], { type: "application/json" }));
-  };
+    const url = address(this.fileId, "leave", { client: this.client, ...(this.generation ? { generation: this.generation } : {}), ...(stays ? { stays: 1 } : {}) });
+    const say = (words: typeof updates) => navigator.sendBeacon?.(url, new Blob([JSON.stringify({ updates: words })], { type: "application/json" }));
+    // No room beside what is still on its way: at least the goodbye.
+    if (say(updates) === false && !stays) say([]);
+  }
   private end(why: Gone, reason?: string) {
     if (this.over) return;
     this.stop();
@@ -378,10 +387,14 @@ export class OfficeChannel {
   private finish() {
     if (this.over || !this.pending) return this.leave();
     // On its way in the background; closing the app now would lose it.
-    addEventListener("beforeunload", askToStay);
+    const asked = (event: BeforeUnloadEvent) => {
+      this.asking();
+      askToStay(event);
+    };
+    addEventListener("beforeunload", asked);
     addEventListener("pagehide", this.leave);
     void this.settled().then(() => {
-      removeEventListener("beforeunload", askToStay);
+      removeEventListener("beforeunload", asked);
       removeEventListener("pagehide", this.leave);
       this.leave();
     });

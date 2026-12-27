@@ -226,6 +226,9 @@ test("the file is locked from the first change until the last window closes", as
   await live.leaveOffice(owner, file, a.name, g, []);
   assert.ok(await currentLock(file), "somebody else still writes");
   assert.deepEqual(b.heard.at(-1), { type: "presence", client: a.name, user: { id: owner.id, name: owner.name }, data: null });
+  // Asked by the browser before it closes, it sends what waits and stays.
+  await live.leaveOffice(owner, file, b.name, g, [{ op: "last-1", data: Buffer.from("two").toString("base64") }], true);
+  assert.ok(await currentLock(file), "it may still stay");
   // What the last window had not sent comes with its goodbye, once.
   const last = { op: "last-1", data: Buffer.from("two").toString("base64") };
   await live.leaveOffice(owner, file, b.name, g, [last, { op: "last-2", data: Buffer.from("three").toString("base64") }]);

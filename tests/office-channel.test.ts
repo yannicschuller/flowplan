@@ -109,9 +109,12 @@ test("without a connection a closing window asks, and sends what fits along", as
   channel.close();
   await soon();
   assert.equal(closing(), false);
+  // Already with the question, while the page still runs.
+  assert.match(beacons[0].url, /&stays=1$/);
+  assert.deepEqual(await lastWords(), ["one", "two"]);
   page.dispatchEvent(new Event("pagehide"));
   // In order: nothing goes that would come before something missing.
-  assert.deepEqual(await lastWords(), ["one", "two"]);
+  assert.deepEqual(await lastWords(1), ["one", "two"]);
   assert.ok(beacons[0].body.size < 64 * 1024);
   assert.equal(channel.pending, 4);
 });
