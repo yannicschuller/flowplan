@@ -12,6 +12,12 @@ import { chromium, expect, test, type APIRequestContext, type Browser, type Brow
 
 export const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const AFTER = 60_000; // The queues send again after 10 to 30 s.
+// The text between the tags, for comparing.
+export const betweenTags = (markup: string) =>
+  markup
+    .split("<")
+    .map((part) => part.slice(part.indexOf(">") + 1))
+    .join("");
 
 // How somebody ends what they type: `done` leaves the field (Enter, a click
 // elsewhere), `open` is still in it.
