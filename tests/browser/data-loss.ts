@@ -36,6 +36,9 @@ export type Editor = {
   unsent: "kept" | "asks";
   // Two people change the same thing at the same time.
   together: (page: Page, other: Page) => Promise<unknown>;
+  // Held on this device (or on the server already), where that takes the
+  // editor a moment.
+  held?: (page: Page) => Promise<unknown>;
   // Another version takes its place while a change could not be sent; `back`
   // gives the line back.
   replaced: (page: Page, text: string, back: () => Promise<unknown>) => Promise<unknown>;
@@ -84,6 +87,16 @@ export async function saves(context: BrowserContext, editor: Editor, act: "lose"
     tried: (times = 1) => expect.poll(() => count, { timeout: 30_000, message: "a save on its way" }).toBeGreaterThanOrEqual(times),
     back: () => context.unroute("**/api/**", handler),
   };
+}
+// Everything the page says from now on, also what is gone again at once.
+export async function words(page: Page) {
+  await page.evaluate(() => {
+    const said: string[] = ((window as unknown as { said: string[] }).said = []);
+    new MutationObserver((changes) => {
+      for (const { addedNodes, target } of changes) for (const node of addedNodes.length ? addedNodes : [target]) said.push(node.textContent || "");
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { said: string[] }).said.join("\n"));
 }
 // The tab's ✕: the page may ask first.
 export async function closeTab(page: Page) {
@@ -151,6 +164,7 @@ const DISTURBANCES = {
       await editor.open(page);
       await editor.type(page, "Beendet", "done");
       await editor.shows(page, "Beendet");
+      await editor.held?.(page);
       await context.close();
       context = await start();
       await editor.open(await context.newPage());
@@ -191,6 +205,7 @@ const DISTURBANCES = {
   },
   "the answer to a save is lost": async ({ page, context, editor }: Test) => {
     await editor.open(page);
+    const said = await words(page);
     let lost = 0;
     const line = await saves(context, editor, async (route) => {
       // The server has it, this window never hears of it.
@@ -204,7 +219,7 @@ const DISTURBANCES = {
     await editor.arrived("Einmal", AFTER);
     await editor.saved(page);
     await editor.shows(page, "Einmal");
-    await expect(page.getByText(/verworfen|nicht gesendet werden/)).toHaveCount(0);
+    expect(await said()).not.toMatch(/verworfen|nicht gesendet werden/);
     await line.back();
   },
   "two people change the same thing at the same time": async ({ page, server, editor }: Test) => {

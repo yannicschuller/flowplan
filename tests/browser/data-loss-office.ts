@@ -35,7 +35,10 @@ export const officeEditor = (kind: keyof typeof FILES, parts: Parts) => async (s
   expect(made.ok(), await made.text()).toBe(true);
   const { id } = (await made.json()) as { id: string };
   const [extension, mimeType] = FILES[kind];
-  const blank = await (await server.request.get(`/api/files/${id}`)).body();
+  // Another file with the same content: the ZIP's comment makes it one (the
+  // same bytes would be no new version).
+  const blank = Buffer.concat([await (await server.request.get(`/api/files/${id}`)).body(), Buffer.from("x")]);
+  blank.writeUInt16LE(1, blank.length - 3);
   const state = (page: Page) => page.locator(".office-state");
   const open = async (page: Page) => {
     await goTo(page, `#office/${id}`);

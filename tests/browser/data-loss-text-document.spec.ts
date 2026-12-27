@@ -18,10 +18,10 @@ dataLossTests(
     shows: (page, text) => expect(pages(page)).toContainText(text, { timeout: 20_000 }),
     together: async (page, other) => {
       // The same line, letter by letter: every letter of both.
-      await Promise.all([write(page, "AAAAAAAA"), write(other, "BBBBBBBB")]);
+      await Promise.all([write(page, "qqqqqqqq"), write(other, "zzzzzzzz")]);
       await expect(async () => {
-        const [mine, theirs] = await Promise.all([page, other].map(async (tab) => (await pages(tab).locator(".superdoc-line").first().innerText()).replace(/[^AB]/g, "")));
-        expect([...mine].sort().join("")).toBe("AAAAAAAABBBBBBBB");
+        const [mine, theirs] = await Promise.all([page, other].map(async (tab) => (await pages(tab).locator(".superdoc-line").first().innerText()).replace(/[^qz]/g, "")));
+        expect([...mine].sort().join("")).toBe("qqqqqqqqzzzzzzzz");
         expect(theirs).toBe(mine);
       }).toPass({ timeout: 30_000 });
     },

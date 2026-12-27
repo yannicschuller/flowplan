@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
-import { closeTab, commandSaves, createPage, dataLossTests, goTo, questions, saves, toBackground, withEditor, type Editor, type Server } from "./data-loss";
+import { closeTab, commandSaves, createPage, dataLossTests, goTo, questions, saves, toBackground, withEditor, words, type Editor, type Server } from "./data-loss";
 
 // A cell of a table, and a record's page: its title and its text
 // (lib/row-queue.ts, components/offline-queue.tsx, components/row-document.tsx).
 // The shared table of disturbances: ./data-loss.ts.
-type Cells = { title: string; note?: string };
+type Cells = { title: string; note?: string; amount?: number };
 async function database(server: Server) {
   const { id } = await createPage(server, "database", "Verlust Datenbank");
   const read = async () => (await server.request.get(`/api/pages/${id}`)).json();
@@ -15,13 +15,14 @@ async function database(server: Server) {
     fields: [
       { id: "title", name: "Name", type: "text" },
       { id: "note", name: "Notiz", type: "text" },
+      { id: "amount", name: "Zahl", type: "number" },
     ],
     views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
   const { id: rowId } = await server.command({ action: "row.create", pageId: id, cells: { title: "Alpha", note: "Alt" } });
   await server.command({ action: "page.snapshot", pageId: id });
   const rows = async () => (await read()).rows as { id: string; version: number; cells: Cells }[];
-  const record = async () => (await (await server.request.get(`/api/pages/${id}/rows/${rowId}`)).json()) as { html: string };
+  const record = async () => (await (await server.request.get(`/api/pages/${id}/rows/${rowId}`)).json()) as { html: string; snapshots: { kind?: string }[] };
   const restore = async () => server.command({ action: "snapshot.restore", pageId: id, snapshotId: (await read()).snapshots.at(-1).id });
   return { id, rowId, rows, record, restore };
 }
@@ -85,17 +86,42 @@ dataLossTests("Cell", cell);
 
 withEditor("Cell: somebody else's value arrives while one is still typing", "desktop", cell, async ({ page, editor, server }) => {
   const { id, rowId, rows, input } = editor as Cell;
+  const theirs = async (cells: Partial<Cells>) => {
+    await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells });
+    await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
+  };
+  const told = page.locator(".toast", { hasText: "Deine Eingabe wurde nicht gespeichert" });
+  const row = page.locator(`.data-table tbody tr[data-row-id="${rowId}"]`);
   await editor.open(page);
+  // A plain field (a number) shows the new value – today's behaviour, who
+  // wins is an open question; what was typed is told.
+  await row.locator("td").nth(3).click();
+  const number = row.getByRole("textbox", { name: "Zahl", exact: true });
+  await expect(number).toBeFocused();
+  await page.keyboard.type("4711");
+  await theirs({ amount: 12 });
+  await expect(told).toContainText("4711", { timeout: 20_000 });
+  await expect(number).toHaveValue("12");
+  await page.keyboard.press("Escape");
+  // A formatted text keeps what is being typed, and saves it over the new
+  // value – today's behaviour, the same open question.
   await editor.type(page, "Noch nicht fertig", "open");
-  await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells: { note: "Fremd" } });
+  await theirs({ note: "Fremd", title: "Beta" });
+  await expect(row).toContainText("Beta", { timeout: 20_000 });
+  await expect(input(page)).toHaveText("Noch nicht fertig");
+  await page.keyboard.press("Enter");
+  await editor.arrived("Noch nicht fertig", 20_000);
+});
+
+withEditor("Record page: somebody else's title arrives while one is still typing", "desktop", recordPage, async ({ page, editor, server }) => {
+  await editor.open(page);
+  const { id, rowId, rows } = editor as Editor & { id: string; rowId: string; rows: () => Promise<{ version: number }[]> };
+  const title = page.getByRole("textbox", { name: "Titel des Eintrags" });
+  await title.fill("Halb fertig");
+  await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells: { title: "Von anderen" } });
   await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
-  // What was typed is still there, or the person is told that it is not.
-  const told = alert(page).first();
-  await expect(async () => {
-    if (await told.isVisible()) return;
-    expect(await input(page).inputValue()).toBe("Fremd");
-  }).toPass({ timeout: 20_000 });
-  await expect(told).toBeVisible();
+  await expect(page.locator(".toast", { hasText: "Deine Eingabe wurde nicht gespeichert" })).toContainText("Halb fertig", { timeout: 20_000 });
+  await expect(title).toHaveValue("Von anderen");
 });
 
 withEditor("Cell: two quick changes, the tab closed while the first is on its way", "desktop", cell, async ({ page, context, editor }) => {
@@ -120,6 +146,7 @@ withEditor("Cell: two quick changes, the tab closed while the first is on its wa
 withEditor("Cell: a new record whose answer is lost is there once, and nothing says it was thrown away", "desktop", cell, async ({ page, context, editor }) => {
   const { rows } = editor as Cell;
   await editor.open(page);
+  const said = await words(page);
   let lost = 0;
   const line = await saves(context, { ...editor, isSave: commandSaves("row.create") }, async (route) => {
     if (lost++) return await route.fallback();
@@ -131,7 +158,7 @@ withEditor("Cell: a new record whose answer is lost is there once, and nothing s
   await expect.poll(async () => (await rows()).length, { timeout: 40_000 }).toBe(2);
   await editor.saved(page);
   expect((await rows()).length).toBe(2);
-  await expect(page.getByText(/verworfen/)).toHaveCount(0);
+  expect(await said()).not.toContain("verworfen");
 });
 
 withEditor("Cell: the app goes to the background while one is still typing", "mobile", cell, async ({ page, context, editor }) => {
@@ -191,9 +218,14 @@ async function recordPage(server: Server): Promise<Editor> {
     replaced: async (page, typed, back) => {
       await restore();
       await back();
-      await editor.arrived(typed, 60_000);
+      // The title on the record as it is now; the text in it or, when it
+      // does not fit any more, as a version – and the person is told.
+      await expect(page.getByText(/Nicht gesendete Änderungen (übernommen|als Version gesichert)/)).toBeVisible({ timeout: 60_000 });
+      await expect.poll(async () => (await rows())[0].cells.title, { timeout: 60_000 }).toBe(typed);
+      const { html, snapshots } = await record();
+      if (!html.includes(typed)) expect(snapshots.map((s) => s.kind)).toContain("unsent");
     },
   };
-  return editor;
+  return Object.assign(editor, { id, rowId, rows });
 }
 dataLossTests("Record page", recordPage);

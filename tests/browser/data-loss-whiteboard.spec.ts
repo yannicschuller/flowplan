@@ -47,6 +47,8 @@ async function whiteboard(server: Server): Promise<Editor> {
     saved: (page) => expect(board(page).getByText("Gespeichert", { exact: true }).first()).toBeAttached({ timeout: 40_000 }),
     arrived: (text, timeout) => expect.poll(async () => (await texts()).join("|").split(text).length - 1, { timeout }).toBe(1),
     unsent: "kept",
+    // Kept a fifth of a second after the last key.
+    held: (page) => page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("flowplan:unsent:"))),
     together: async (page, other) => {
       // Two notes: both.
       await Promise.all([write(page, "Eins", "links"), write(other, "Zwei", "rechts")]);

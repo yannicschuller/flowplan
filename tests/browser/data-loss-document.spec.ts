@@ -34,7 +34,14 @@ async function document(server: Server): Promise<Editor & { id: string; html: ()
       // Letter by letter, both at the end: every letter is there.
       const letters = (value: string) => [...value.replace(/<[^>]+>|\s/g, "")].sort().join("");
       await expect.poll(async () => letters(await html()), { timeout: 30_000 }).toBe(letters("Anfang. Von der einen Von der anderen"));
-      await expect.poll(async () => (await text(page).innerText()) === (await text(other).innerText()), { timeout: 20_000 }).toBe(true);
+      // The same for both; the other's cursor carries a name, which is no text.
+      const seen = (tab: Page) =>
+        text(tab).evaluate((el) => {
+          const copy = el.cloneNode(true) as HTMLElement;
+          for (const cursor of copy.querySelectorAll(".collaborator-cursor")) cursor.remove();
+          return (copy.textContent || "").replace(/[\u2060\u200b\ufeff]/g, "");
+        });
+      await expect(async () => expect(await seen(page)).toBe(await seen(other))).toPass({ timeout: 20_000 });
     },
     replaced: async (page, typed, back) => {
       const { snapshots } = await read();

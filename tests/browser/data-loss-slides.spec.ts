@@ -8,7 +8,8 @@ const room = (page: Page) => page.locator(".os-room");
 const field = (page: Page) => page.getByRole("textbox", { name: "Text der Folie" });
 async function write(page: Page, text: string, element = 0) {
   const into = room(page).locator(".os-el[data-el]").nth(element);
-  await into.click();
+  // A selected element lies under its frame, which passes the click on.
+  await into.click({ force: true });
   // An empty title opens with the first click, a written one with the second.
   if (!(await field(page).isVisible())) await into.click({ force: true });
   await expect(field(page)).toBeFocused();
