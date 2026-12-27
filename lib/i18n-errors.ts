@@ -351,6 +351,8 @@ const exact: Record<string, string> = {
   "Diese Datei wird gerade in einem anderen Programm bearbeitet.": "This file is being edited in another program right now.",
   "Diese Änderung ist zu groß. Füge kleinere Bilder ein.": "This change is too large. Insert smaller pictures.",
   "Die Datei konnte nicht gespeichert werden.": "The file could not be saved.",
+  "Diese Art von Datei öffnet der Editor nicht. Du kannst sie herunterladen.": "The editor doesn't open this kind of file. You can download it.",
+  "Die letzten Änderungen aus dem Editor fehlen: Eine neue Fassung kam, bevor sie in der Datei gespeichert waren.": "The last changes from the editor are missing: a new version came before they were saved to the file.",
   // Folders over WebDAV (#1663, lib/webdav.ts WEBDAV_TEXTS, lib/webdav-passwords.ts).
   "Ordner über WebDAV sind in dieser Instanz ausgeschaltet.": "Folders over WebDAV are switched off on this instance.",
   "Diesen Bereich gibt es über WebDAV nicht.": "This space isn't available over WebDAV.",
