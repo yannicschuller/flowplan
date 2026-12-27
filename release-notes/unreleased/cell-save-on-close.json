@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Was du in eine Zelle oder den Titel eines Eintrags tippst, bleibt erhalten, wenn du den Tab direkt danach schließt oder neu lädst. Kommt die Antwort des Servers nicht an, gilt die gespeicherte Änderung nicht mehr als verworfen.",
+  "en": "Databases: what you type into a cell or a record's title is kept when you close or reload the tab right afterwards. When the server's answer gets lost, the saved change is no longer reported as discarded.",
+  "issues": []
+}

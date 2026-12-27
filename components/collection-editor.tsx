@@ -783,7 +783,7 @@ function DateEditor({ value, onChange, t }: { value: string; onChange: (v: strin
             min={1}
             max={9999}
             value={parts.n}
-            aria-label={t("Anzahl", "Number")}
+            aria-label={t("Anzahl", "Number||count")}
             onChange={(e) => set({ ...parts, n: Number(e.target.value) || 1 })}
           />
           <Select aria-label={t("Einheit", "Unit")} value={parts.unit} onChange={(e) => set({ ...parts, unit: e.target.value as "d" })}>
@@ -915,7 +915,7 @@ function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond;
         </Select>
       )}
       {op !== "set" && op !== "empty" && input(parts.value, (v) => set(op, v, parts.to), t("Wert", "Value"))}
-      {op === "between" && input(parts.to ?? "", (v) => set(op, parts.value, v), t("bis", "to"))}
+      {op === "between" && input(parts.to ?? "", (v) => set(op, parts.value, v), t("bis", "to||range"))}
     </span>
   );
 }

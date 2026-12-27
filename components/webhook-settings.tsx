@@ -428,7 +428,7 @@ function WebhookEditor({
           void submit();
         }}
       >
-        <SettingGroup id="target" title={t("Ziel", "Target")} description={t("Wohin Flowplan die Ereignisse schickt und in welchem Format.", "Where Flowplan sends the events and in which format.")}>
+        <SettingGroup id="target" title={t("Ziel", "Target||destination")} description={t("Wohin Flowplan die Ereignisse schickt und in welchem Format.", "Where Flowplan sends the events and in which format.")}>
           <SettingRow id="webhook-format" label={t("Format", "Format")}>
             <Select id="webhook-format" className={CONTROL.lg} value={draft.format} onChange={(e) => set("format", e.target.value as ChatFormat)}>
               {chatFormats.map((f) => (

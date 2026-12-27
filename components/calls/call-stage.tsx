@@ -324,8 +324,8 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
       {camera && videoAllowed(view.mode) ? <Video stream={camera} mirrored={own} /> : <Avatar name={person.name} userId={person.id} />}
       <span className="call-tile-name" title={name}>
         {person.speaker && !mic && (
-          <span className="call-badge muted" title={t("Stummgeschaltet", "Muted")}>
-            <MicrophoneSlash size={12} weight="bold" aria-label={t("Stummgeschaltet", "Muted")} />
+          <span className="call-badge muted" title={t("Stummgeschaltet", "Muted||microphone")}>
+            <MicrophoneSlash size={12} weight="bold" aria-label={t("Stummgeschaltet", "Muted||microphone")} />
           </span>
         )}
         <span className="call-tile-label">{name}</span>

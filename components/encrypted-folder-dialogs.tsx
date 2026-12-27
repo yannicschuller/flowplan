@@ -142,7 +142,7 @@ export function SecretVersionsDialog({ file, folderId, spaceId, canEdit, onUploa
                     <span className="file-version-text">
                       <span className="file-version-head">
                         <strong>{label}</strong>
-                        {!version.id && <span className="file-version-badge">{t("Aktuell", "Current")}</span>}
+                        {!version.id && <span className="file-version-badge">{t("Aktuell", "Current||version")}</span>}
                       </span>
                       <span className="file-version-meta">{[at(version.createdAt), version.createdBy?.name, readable ? sizeText(version.plainSize!) : t("Nicht lesbar", "Not readable")].filter(Boolean).join(" · ")}</span>
                     </span>

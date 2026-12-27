@@ -304,7 +304,7 @@ function ErrorGroup({
             rows={g.occurrences}
             rowKey={(o) => `${o.at}-${o.requestId}`}
             columns={[
-              { key: "at", header: t("Zeit", "Time"), primary: true, render: (o) => dateTime(o.at) },
+              { key: "at", header: t("Zeit", "Time||moment"), primary: true, render: (o) => dateTime(o.at) },
               { key: "id", header: t("Fehler-ID", "Error ID"), render: (o) => <code>{o.requestId || "–"}</code> },
               { key: "status", header: "Status", render: (o) => String(o.status) },
               { key: "node", header: t("Instanz", "Instance"), render: (o) => o.node || "–", hideOnPhone: true },

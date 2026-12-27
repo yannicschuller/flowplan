@@ -730,7 +730,7 @@ export function useNotebookAudio({
           <small className="notebook-audio-limit">
             {status.kind === "paused" ? t("Pausiert", "Paused") : t(`von ${formatClock(limit)}`, `of ${formatClock(limit)}`)}
           </small>
-          <span className="notebook-audio-meter" role="meter" aria-label={t("Pegel", "Level")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
+          <span className="notebook-audio-meter" role="meter" aria-label={t("Pegel", "Level||audio")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
             <span style={{ transform: `scaleX(${level})` }} />
           </span>
           <button type="button" className="icon-button" aria-label={status.kind === "paused" ? t("Aufnahme fortsetzen", "Resume recording") : t("Aufnahme pausieren", "Pause recording")} title={status.kind === "paused" ? t("Fortsetzen", "Resume") : t("Pausieren", "Pause")} onClick={togglePause}>

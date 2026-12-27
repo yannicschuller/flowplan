@@ -288,7 +288,7 @@ export function NewPageDialog({
         {officeKinds.length > 0 && (
           <>
             <p className="np-group" id="np-office">
-              {t("Office", "Office")}
+              {t("Office", "Office||documents")}
             </p>
             <div className="np-types np-office" role="radiogroup" aria-labelledby="np-office" aria-describedby="np-desc" onKeyDown={arrows}>
               {officeKinds.map((id, i) => {

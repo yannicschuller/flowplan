@@ -403,7 +403,7 @@ export default function StudyCardList({
                   </th>
                   <th scope="col">{t("Karte", "Card")}</th>
                   <th scope="col">{t("Zustand", "State")}</th>
-                  {sortHead("due", t("Fällig", "Due"))}
+                  {sortHead("due", t("Fällig", "Due||cards"))}
                   {sortHead("interval", t("Intervall", "Interval"))}
                   {sortHead("lapses", t("Vergessen", "Lapses"))}
                   {extra.has("stability") && sortHead("stability", columnNames.stability)}
@@ -442,7 +442,7 @@ export default function StudyCardList({
                       )}
                     </td>
                     <td data-label={t("Zustand", "State")}>{states[c.state]}</td>
-                    <td data-label={t("Fällig", "Due")}>{dueText(c.due)}</td>
+                    <td data-label={t("Fällig", "Due||cards")}>{dueText(c.due)}</td>
                     <td data-label={t("Intervall", "Interval")}>{c.interval === null ? "–" : days(c.interval)}</td>
                     <td data-label={t("Vergessen", "Lapses")}>{c.lapses}</td>
                     {extra.has("stability") && <td data-label={columnNames.stability}>{c.stability === null ? "–" : days(Math.round(c.stability))}</td>}

@@ -723,6 +723,10 @@ export default function Whiteboard({
     dirty = useRef(false),
     lastVector = useRef<Uint8Array | null>(null),
     inflight = useRef(false),
+    // Own changes are on their way: not on the server yet, no longer dirty.
+    travelling = useRef(false),
+    // Up to which own change the page's leaving sent them already.
+    leftWith = useRef(-1),
     // The board's live channel (the cursors' event stream) is open: changes
     // of the others arrive as a "changed" signal, the board asks the server
     // only then (and after own changes), not every second.
@@ -792,7 +796,8 @@ export default function Whiteboard({
         dirty.current = true;
         setStatus("Änderungen …");
         written.current++;
-        if (away.current || !navigator.onLine) keepTimer.current ??= setTimeout(keep, 500);
+        // Also with a connection: the browser may be ended before the next save.
+        keepTimer.current ??= setTimeout(keep, away.current || !navigator.onLine ? 500 : 200);
       }
     };
     doc.on("update", onUpdate);
@@ -845,6 +850,7 @@ export default function Whiteboard({
     syncClient.current ||= crypto.randomUUID();
     if (send) {
       dirty.current = false;
+      travelling.current = true;
       setStatus("Speichern …");
     }
     try {
@@ -888,6 +894,7 @@ export default function Whiteboard({
       }
     } finally {
       inflight.current = false;
+      if (send) travelling.current = false;
     }
   }, [doc, editable, generation, onError, onReload, pageId, guest, keep]);
   // Own changes go out within the tick, others' after their signal; without
@@ -901,8 +908,11 @@ export default function Whiteboard({
     const timer = setInterval(() => {
       if (dirty.current || signaled.current || !boardLive.current || Date.now() - lastExchange.current > 20_000) void sync();
     }, 900);
+    // Also what an earlier save still carries: the browser drops that
+    // request with the page.
     const leave = () => {
-      if (!editable || !dirty.current || isPendingPage(pageId)) return;
+      if (!editable || !(dirty.current || travelling.current) || isPendingPage(pageId) || leftWith.current === written.current) return;
+      leftWith.current = written.current;
       const body = JSON.stringify({
         action: guest ? "sync" : "whiteboard.sync",
         pageId,
@@ -928,10 +938,28 @@ export default function Whiteboard({
         })
         .catch(() => {});
     };
+    // Asked, as for a document (components/editor.tsx): while the page still
+    // runs, the changes get to this device and mostly to the server, too.
+    // Not for a board made offline: all of it is on this device.
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (!editable || !(dirty.current || travelling.current) || isPendingPage(pageId)) return;
+      leave();
+      event.preventDefault();
+    };
+    // A phone ends an app in the background without another word.
+    const hidden = () => {
+      if (document.visibilityState !== "hidden" || !editable || !(dirty.current || travelling.current)) return;
+      if (!guest) keep();
+      void sync();
+    };
+    window.addEventListener("beforeunload", leaving);
     window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("beforeunload", leaving);
       window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
       leave();
     };
   }, [sync, doc, editable, generation, pageId, guest, keep]);

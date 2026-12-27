@@ -248,7 +248,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     ["SUMIF", t("Summe mit Bedingung", "Sum with a condition")],
     ["COUNTIF", t("Zählen mit Bedingung", "Count with a condition")],
     ["XLOOKUP", t("In einer Tabelle nachschlagen", "Look up in a table")],
-    ["ROUND", t("Runden", "Round")],
+    ["ROUND", t("Runden", "Round||number")],
     ["TODAY", t("Heutiges Datum", "Today's date")],
   ];
   return (
@@ -306,7 +306,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           {(
             [
               ["All", t("Alle Linien", "All lines")],
-              ["Outer", t("Außen", "Outside")],
+              ["Outer", t("Außen", "Outside||border")],
               ["Inner", t("Innen", "Inside")],
               ["None", t("Keine", "None")],
               ["Top", t("Oben", "Top")],

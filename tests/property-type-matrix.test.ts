@@ -164,7 +164,7 @@ for (const place of Object.keys(PLACES) as Place[])
 test("a rollup in a cell says what the label says", () => {
   for (const s of samples.filter((x) => x.type === "rollup")) {
     const html = renderToStaticMarkup(createElement(RollupValue, { field: s.field, value: s.value, names: ctx(s.field) }));
-    assert.equal(plain(html.replace(/<[^>]+>/g, "")), s.text, s.at);
+    assert.equal(plain(html.split(/<[^>]+>/).join("")), s.text, s.at);
   }
   // Why there is no result, in words.
   assert.equal(cellLabel({ ...SAMPLES.rollup[0].field, id: "f", name: "F", type: "rollup" } as Field, "#ACCESS", { t: de }), "Kein Zugriff auf die verknüpfte Datenbank");

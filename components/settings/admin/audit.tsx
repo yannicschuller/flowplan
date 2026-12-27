@@ -145,7 +145,7 @@ export default function AuditSection() {
             },
             {
               key: "when",
-              header: t("Zeitpunkt", "Time"),
+              header: t("Zeitpunkt", "Time||moment"),
               render: (a) => <span className="admin-nowrap">{auditTime(a.created_at)}</span>,
             },
             {

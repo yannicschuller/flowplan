@@ -325,7 +325,7 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
       )}
       <button type="button" className={`chip${mode === "clip" ? " active" : ""}`} aria-pressed={mode === "clip"} onClick={() => setMode(mode === "clip" ? (ink?.canEdit ? "pen" : "read") : "clip")} title={t("Einen Bereich umfahren und in die Seite daneben übernehmen", "Draw around a region and take it into the page beside")}>
         <Lasso size={15} />
-        {t("Bereich", "Region")}
+        {t("Bereich", "Region||selection")}
       </button>
       {outline.length > 0 && (
         <button type="button" className={`chip${contents ? " active" : ""}`} aria-pressed={contents} onClick={() => setContents((on) => !on)} title={t("Inhaltsverzeichnis des PDFs", "The PDF's table of contents")}>

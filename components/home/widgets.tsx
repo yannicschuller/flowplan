@@ -1030,7 +1030,7 @@ function TaskRows({ items, empty }: { items: Task[]; empty: string }) {
               type="checkbox"
               checked={checked}
               disabled={!task.canEdit || checked}
-              aria-label={t(`${task.text} erledigt`, `${task.text} done`)}
+              aria-label={t(`${task.text} erledigt`, `${task.text} done||task`)}
               onChange={() => void check(task)}
             />
             <button type="button" className="home-task-text" onClick={() => (task.url ? open(task.url) : env.openPage(task.pageId, { pageId: task.pageId, ...(task.rowId ? { rowId: task.rowId } : {}) }))}>
@@ -1143,7 +1143,7 @@ function AgendaEntry({ item: i }: { item: AgendaItem }) {
   // sidebar's calendar.
   const at = i.timed ? entryTime({ start: Date.parse(i.start), end: Date.parse(i.end || i.start) }, String(i.day)) : null;
   const clock = at && clockTime(new Date(at.ms).toISOString());
-  const time = !i.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}`) : clock;
+  const time = !i.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}||time`) : clock;
   return (
     <li>
       <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) }))}>

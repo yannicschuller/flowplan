@@ -17,6 +17,8 @@
 // translators (generated, not a catalogue).
 // locales/generated/en-US.json holds the American spelling of the English
 // texts that need one (generated from lib/american-english.mjs).
+// locales/generated/short-texts.json holds the German texts of the short
+// patterns ("Sum of {0}"), which tell them apart (lib/i18n-catalogs.ts).
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,10 +53,20 @@ function text(node) {
 }
 const keys = new Map(); // key → first place it occurs
 const german = new Map(); // key → the German text next to it (first one found)
-function add(key, file, node, de = null) {
+const germans = new Map(); // key → every German text next to it
+function add(key, file, node, de = null, pattern = null) {
   if (!key || !/\p{L}/u.test(key.replace(/\{\d+\}/g, ""))) return;
   if (!keys.has(key)) keys.set(key, `${rel(file)}:${node.loc.start.line}`);
   if (de && !german.has(key)) german.set(key, de);
+  for (const text of [de, pattern]) if (text) germans.set(key, (germans.get(key) || new Set()).add(text));
+}
+// /^„(.+)“ ist gesperrt\.$/ → "„{0}“ ist gesperrt."; null where a part has no
+// fixed text (alternatives, optional groups).
+function regexText(source) {
+  let n = 0;
+  const plain = source.replace(/^\^|\$$/g, "").replace(/\((?!\?)[^()|]*\)(?![?*+{])/g, () => `\0${n++}\0`).replace(/\\([.()[\]{}*+?^$|/\\])/g, "\x01$1");
+  if (/(?<!\x01)[()[\]{}*+?^$|\\]/.test(plain) || /(?<!\x01)\./.test(plain)) return null;
+  return plain.replaceAll("\x01", "").replace(/\0(\d+)\0/g, "{$1}");
 }
 function walk(node, visit) {
   if (!node || typeof node.type !== "string") return;
@@ -113,7 +125,7 @@ for (const file of ["components", "lib", "app"].flatMap((d) => files(join(root, 
       add(node.value.value, file, node.value, node.key.type === "StringLiteral" ? node.key.value : null);
     // [/^German (.+)$/, "English $1"]
     if (node.type === "ArrayExpression" && node.elements.length === 2 && node.elements[0]?.type === "RegExpLiteral" && node.elements[1]?.type === "StringLiteral")
-      add(node.elements[1].value.replace(/\$(\d)/g, (_, n) => `{${Number(n) - 1}}`), file, node.elements[1]);
+      add(node.elements[1].value.replace(/\$(\d)/g, (_, n) => `{${Number(n) - 1}}`), file, node.elements[1], null, regexText(node.elements[0].pattern));
   });
 }
 
@@ -142,6 +154,19 @@ if (!check) {
   mkdirSync(join(localesDir, "generated"), { recursive: true });
   const american = sorted.map((k) => [k, americanEnglish(k.split("||")[0])]).filter(([k, us]) => us !== k.split("||")[0]);
   write(join(localesDir, "generated", "en-US.json"), Object.fromEntries(american));
+}
+// Patterns with fewer than six letters of fixed text (lib/i18n-catalogs.ts, `strict`).
+if (!check) {
+  const letters = (key) => (key.replace(/\{\d+\}/g, "").match(/\p{L}/gu) || []).length;
+  const short = sorted.filter((k) => k.includes("{0}") && letters(k) < 6 && germans.has(k));
+  write(join(localesDir, "generated", "short-texts.json"), Object.fromEntries(short.map((k) => [k, [...germans.get(k)].sort()])));
+}
+// Keys whose English stands for several German texts: synonyms, or two meanings
+// that need a context ("View||action"). tests/i18n-synonyms.test.ts asks for a
+// decision on every new one.
+if (!check) {
+  const several = sorted.filter((k) => (germans.get(k)?.size ?? 0) > 1);
+  write(join(localesDir, "generated", "german-texts.json"), Object.fromEntries(several.map((k) => [k, [...germans.get(k)].sort()])));
 }
 if (added && !existsSync(join(localesDir, `${added}.json`))) write(join(localesDir, `${added}.json`), {});
 

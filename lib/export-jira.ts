@@ -101,7 +101,7 @@ export const JIRA_CALLOUT_COLOURS: Record<CalloutType, { border: string; title: 
 };
 export const calloutLabel = (type: CalloutType) =>
   ({
-    note: ct("Hinweis", "Note"),
+    note: ct("Hinweis", "Note||callout"),
     tip: ct("Tipp", "Tip"),
     important: ct("Wichtig", "Important"),
     warning: ct("Warnung", "Warning"),

@@ -53,7 +53,7 @@ const VIEWS: Partial<Record<View["type"], (id: string) => object>> = {
 };
 // The text people see or hear; links and data attributes may hold ids.
 const visible = (html: string) =>
-  [...html.replace(/<(style|script)[\s\S]*?<\/\1>/g, "").matchAll(/>([^<]+)<|\s(?:title|aria-label|alt|placeholder)="([^"]*)"/g)].map((m) => m[1] || m[2]).join(" · ").replace(/&quot;/g, '"').replace(/[\u00a0\u202f]/g, " ");
+  [...html.split(/<style[\s\S]*?<\/style>/).join("").matchAll(/>([^<]+)<|\s(?:title|aria-label|alt|placeholder)="([^"]*)"/g)].map((m) => m[1] || m[2]).join(" · ").replace(/&quot;/g, '"').replace(/[\u00a0\u202f]/g, " ");
 
 for (const [type, options] of Object.entries(VIEWS) as [View["type"], (id: string) => object][])
   test(`every property type in a ${type}`, async () => {

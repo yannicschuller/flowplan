@@ -283,7 +283,7 @@ export function newQuestion(type: SurveyType, locale: Locale): { question: Surve
             { field: `new:${id}-1`, label: t("Aussage 1", "Statement 1") },
             { field: `new:${id}-2`, label: t("Aussage 2", "Statement 2") },
           ],
-          columns: [t("Stimme gar nicht zu", "Strongly disagree"), t("Eher nicht", "Disagree"), t("Neutral", "Neutral"), t("Eher ja", "Agree"), t("Stimme voll zu", "Strongly agree")],
+          columns: [t("Stimme gar nicht zu", "Strongly disagree"), t("Eher nicht", "Disagree"), t("Neutral", "Neutral"), t("Eher ja", "Agree||survey"), t("Stimme voll zu", "Strongly agree")],
         },
         title: t("Bewerte die Aussagen", "Rate the statements"),
       };

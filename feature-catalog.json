@@ -108,12 +108,12 @@
         "en": "Learning",
         "fr": "Apprentissage",
         "pl": "Nauka",
-        "pt": "Em aprendizagem",
-        "zh": "学习中",
-        "ru": "На этапе изучения",
+        "pt": "Aprendizagem",
+        "zh": "学习",
+        "ru": "Обучение",
         "es": "Aprendizaje",
         "hi": "सीखना",
-        "zh-Hant": "學習中"
+        "zh-Hant": "學習"
       },
       "description": {
         "de": "Wiederholen mit Lernkarten.",
@@ -1094,14 +1094,14 @@
         "one": {
           "de": "Kommentar",
           "en": "comment",
-          "fr": "commenter",
-          "pl": "komentowanie",
+          "fr": "commentaire",
+          "pl": "komentarz",
           "pt": "comentário",
-          "zh": "评论",
-          "ru": "комментировать",
-          "es": "comentar",
+          "zh": "条评论",
+          "ru": "комментарий",
+          "es": "comentario",
           "hi": "टिप्पणी",
-          "zh-Hant": "留言"
+          "zh-Hant": "則留言"
         },
         "other": {
           "de": "Kommentare",
@@ -1396,7 +1396,7 @@
         "en": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
         "fr": "Parler avec audio, vidéo et partage d’écran directement sur les pages et tableaux blancs – en pair à pair, sans serveur média.",
         "pl": "Rozmawiaj z dźwiękiem, wideo i udostępnianiem ekranu bezpośrednio na stronach i tablicach – peer to peer, bez serwera multimediów.",
-        "pt": "Converse com áudio, vídeo e compartilhamento de tela direto nas páginas e quadros brancos – ponto a ponto, sem servidor de mídia.",
+        "pt": "Fale com áudio, vídeo e partilha de ecrã diretamente nas páginas e nos quadros brancos – ponto a ponto, sem servidor multimédia.",
         "zh": "直接在页面和白板上进行音频、视频和屏幕共享通话 – 点对点，无需媒体服务器。",
         "ru": "Разговаривайте со звуком, видео и показом экрана прямо на страницах и досках – напрямую, без медиасервера.",
         "es": "Habla con audio, video y pantalla compartida directamente en páginas y pizarras, de igual a igual, sin servidor multimedia.",
@@ -1780,11 +1780,11 @@
           "fr": "lien public",
           "pl": "łącze publiczne",
           "pt": "ligação pública",
-          "zh": "公共链接",
-          "ru": "публичную ссылку",
+          "zh": "个公开链接",
+          "ru": "публичная ссылка",
           "es": "enlace público",
           "hi": "सार्वजनिक लिंक",
-          "zh-Hant": "公共連結"
+          "zh-Hant": "個公開連結"
         },
         "other": {
           "de": "öffentliche Links",
@@ -2081,12 +2081,12 @@
             "en": "Learning",
             "fr": "Apprentissage",
             "pl": "Nauka",
-            "pt": "Em aprendizagem",
-            "zh": "学习中",
-            "ru": "На этапе изучения",
+            "pt": "Aprendizagem",
+            "zh": "学习",
+            "ru": "Обучение",
             "es": "Aprendizaje",
             "hi": "सीखना",
-            "zh-Hant": "學習中"
+            "zh-Hant": "學習"
           }
         },
         {

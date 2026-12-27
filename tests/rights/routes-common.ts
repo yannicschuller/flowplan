@@ -169,6 +169,9 @@ export async function send(user: Identity | null, method: string, sent: Sent) {
   const { value, settled } = await inRequestScope(req, () => handler(req, { params: Promise.resolve({ path }) }));
   const text = await textOf(value);
   await settled;
+  // A meeting is processed after its answer, here inside the transaction the
+  // matrix takes back: wait for its end.
+  await Promise.all((globalThis as { flowplanMeetingJobs?: Map<string, Promise<void>> }).flowplanMeetingJobs?.values() ?? []);
   return { status: value.status, text };
 }
 

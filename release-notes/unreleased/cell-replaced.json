@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Ändert jemand anderes einen Wert, während du ihn gerade tippst, sagt Flowplan dir das und zeigt deinen Text. Bisher verschwand er ohne Hinweis.",
+  "en": "Databases: when somebody else changes a value while you are typing it, Flowplan tells you and shows your text. Until now it disappeared without a word.",
+  "issues": []
+}

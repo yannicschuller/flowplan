@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Flowplan in zwei Tabs geöffnet: Offline-Änderungen aus dem einen Tab gehen nicht mehr verloren, wenn der andere gleichzeitig welche speichert. Beide Tabs zeigen dieselben wartenden Änderungen, und jede wird genau einmal übernommen.",
+  "en": "Flowplan open in two tabs: offline changes made in one tab are no longer lost when the other one stores some at the same time. Both tabs show the same waiting changes, and each is applied exactly once.",
+  "issues": []
+}
