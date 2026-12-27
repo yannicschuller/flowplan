@@ -10,6 +10,20 @@ async function pickLanguage(scope: Locator, query: string) {
   await search.fill(query);
   await search.press("Enter");
 }
+// The code marked and deleted with the key, as a person does it. (fill("")
+// uses the browser's own delete, with which WebKit now and then takes the
+// whole block away.)
+async function emptyCode(scope: Locator) {
+  const code = scope.locator("pre code");
+  await code.click();
+  await code.evaluate((el) => {
+    const { editor } = el.closest(".ProseMirror") as HTMLElement & { editor: { state: { selection: { $from: { start(): number; end(): number } } }; commands: { setTextSelection(range: { from: number; to: number }): boolean } } };
+    const { $from } = editor.state.selection;
+    editor.commands.setTextSelection({ from: $from.start(), to: $from.end() });
+  });
+  await scope.page().keyboard.press("Backspace");
+  await expect(code).toHaveText("");
+}
 async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -183,7 +197,7 @@ test("record code appears highlighted in feeds and public pages and remains edit
   await pickLanguage(entry, "ruby");
   // The new language applies (and re-highlights) before the code is replaced.
   await expect(languageButton(entry)).toHaveAccessibleName("Code-Sprache: Ruby");
-  await entry.locator("pre code").fill("");
+  await emptyCode(entry);
   await expect(entry.locator("pre code")).toHaveText("");
   await entry.locator("pre code").click();
   await page.keyboard.insertText("def greet(name)");
@@ -224,7 +238,7 @@ test("record code appears highlighted in feeds and public pages and remains edit
       exact: true,
     });
     await pickLanguage(editor, "javascript");
-    await editor.locator("pre code").fill("");
+    await emptyCode(editor);
     await editor.locator("pre code").click();
     await guest.keyboard.insertText(
       'const value = "<img src=x onerror=alert(1)>";',
