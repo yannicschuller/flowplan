@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { Field, Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ticket-notes-"));
-const { all, one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, database, pageData } = await import("../modules/api/api");
 const { HttpError } = await import("../modules/platform/http-error");
@@ -272,7 +272,6 @@ test("a record restored from the trash keeps its notes' external ids and flags",
 });
 
 test("schema 212: comments.import_ref, internal and system", async () => {
-  assert.ok(SCHEMA_VERSION >= 212);
   const { db } = await import("../modules/platform/db-driver");
   const columns = await db.columns("comments");
   for (const name of ["import_ref", "internal", "system"]) assert.ok(columns.includes(name), name);

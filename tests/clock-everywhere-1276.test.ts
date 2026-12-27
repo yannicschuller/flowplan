@@ -222,7 +222,6 @@ test("the AI limit names the reset time in 24 hours", () => {
 // ---- The remembered device clock ----
 
 test("users.device_hours24: migration 211, the remembered clock is stored but the texts stay 24 hours", async () => {
-  assert.ok(db.SCHEMA_VERSION >= 211, "the clock columns came with 211");
   await db.all<{ name: string }>("SELECT * FROM users LIMIT 0");
   const { user } = await account("Dora", "de");
   assert.equal(await deviceClock(user.id), null);

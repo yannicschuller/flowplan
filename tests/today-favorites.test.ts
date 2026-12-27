@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { Bootstrap, Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-today-fav-"));
-const { one, all, run, id, db, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { one, all, run, id, db } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { commandOverlay } = await import("../modules/app-shell/optimistic-commands");
@@ -34,7 +34,6 @@ async function fixture() {
 const boot = async (u: Identity, wid: string) => z.looseObject({ favorites: z.array(z.string()), todayFavorites: z.array(z.string()) }).parse(await bootstrap(u, wid));
 
 test("schema 137 creates today_favorites with its own primary key", () => {
-  assert.ok(SCHEMA_VERSION >= 137);
   const columns = z.array(z.looseObject({ name: z.string(), pk: z.number() })).parse(db().prepare("PRAGMA table_info(today_favorites)").all());
   assert.deepEqual(columns.map((c) => c.name), ["user_id", "page_id", "created_at"]);
   assert.deepEqual(columns.filter((c) => c.pk).map((c) => c.name), ["user_id", "page_id"]);

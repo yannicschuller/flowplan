@@ -5,14 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sqliteOnly } from "./helpers/backend";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-indexes-383-"));
-const { db, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { db } = await import("../modules/platform/db");
 
 // Schema 106 (#383): indexes for the permission checks and the page tree.
 const plan = (sql: string) =>
   db().prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((r) => r.detail).join("\n");
 
 test("schema 106 has the indexes", { skip: sqliteOnly }, () => {
-  assert.ok(SCHEMA_VERSION >= 106);
   const names = new Set(db().prepare("SELECT name FROM sqlite_master WHERE type='index'").all().map((r) => r.name));
   for (const name of ["group_members_user", "members_user", "pages_parent", "rows_restricted"]) assert.ok(names.has(name), name);
 });

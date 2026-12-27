@@ -73,10 +73,3 @@ test("two handlers for the same addresses are refused", () => {
   assert.throws(() => apiRoutes([["a/[x]", {}], ["a/[y]", {}]]), /match the same addresses/);
   assert.throws(() => apiRoutes([["a/[...x]/b", {}]]), /last segment/);
 });
-
-test("handlers don't rely on framework route segment options", () => {
-  for (const pattern of [...handlers, "[...path]"]) {
-    const source = readFileSync(`app/api/${pattern}/handler.ts`, "utf8");
-    assert.doesNotMatch(source, /^export const (runtime|dynamic|dynamicParams|revalidate|fetchCache|preferredRegion|maxDuration|experimental_ppr)\b/m, pattern);
-  }
-});

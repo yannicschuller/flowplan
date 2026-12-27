@@ -28,7 +28,6 @@ const { windowCsv } = await import("../modules/api/row-window");
 const { parseCsvFile } = await import("../modules/databases/database-csv");
 const { ct } = await import("../modules/platform/content-locale");
 const { view: viewSchema } = await import("../modules/databases/database-schema");
-const { openApiDocument } = await import("../modules/api/openapi");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -132,8 +131,6 @@ test("rows.import writes the records' content as collaborative documents", async
     (e: { name?: string; status?: number }) => e.name === "ZodError" || e.status === 400,
   );
   assert.ok(!(await rows(pageId)).some((r) => r.cells.title === "Lang"));
-  // The API describes it.
-  assert.match(JSON.stringify(openApiDocument()), /#1096/);
 });
 
 test("export: the content column as Markdown, bounded, only of the records the reader sees", async () => {

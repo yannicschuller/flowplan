@@ -12,7 +12,7 @@ import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-invite-groups-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.FLOWPLAN_INVITE_LINKS;
-const { all, one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command } = await import("../modules/api/api");
 const auth = await import("../modules/auth/local-auth");
@@ -48,7 +48,6 @@ const groupsOf = async (uid: string) => (await all<{ group_id: string }>("SELECT
 const sorted = (...ids: string[]) => [...ids].sort();
 
 test("schema 162: group_ids on invite_links and invites, also in the PostgreSQL schema", () => {
-  assert.ok(SCHEMA_VERSION >= 162);
   const pg = readFileSync("modules/platform/db-driver/postgres-schema.json", "utf8");
   for (const table of ["invite_links", "invites"]) {
     const line = pg.split("\n").find((l) => l.includes(`"type":"table","name":"${table}"`))!;

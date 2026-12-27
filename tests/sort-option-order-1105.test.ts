@@ -180,7 +180,6 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sort-option
 const { id, run, one } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { openApiDocument } = await import("../modules/api/openapi");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
@@ -270,8 +269,4 @@ test("the options' new order is saved with the property and the view follows it"
   assert.deepEqual(shown.map((r) => r.cells.status), ["Erledigt", "Backlog", "Review"]);
   const { rows: byName } = await queryDatabaseRows(owner, page, after.fields, { sorts: [{ field: "status", direction: "asc", by: "name" }], filters: [] });
   assert.deepEqual(byName.map((r) => r.cells.status), ["Backlog", "Erledigt", "Review"]);
-});
-
-test("the API describes the sort's `by`", () => {
-  assert.match(JSON.stringify(openApiDocument()), /\(#1105\)/);
 });

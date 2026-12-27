@@ -1,6 +1,6 @@
 import { registerHooks } from "node:module";
 import assert from "node:assert/strict";
-import { after, test, type TestContext } from "node:test";
+import { after, afterEach, test, type TestContext } from "node:test";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { PENDING_SEQ, type ChatMessage } from "../modules/chat/chat-client";
@@ -28,6 +28,7 @@ for (const [key, value] of Object.entries(globals)) {
     else Reflect.deleteProperty(globalThis, key);
   });
 }
+afterEach(() => win.happyDOM.abort());
 after(() => win.close());
 const { createRoot } = await import("react-dom/client");
 const { useConversation, useThread } = await import("../modules/chat/ui/use-conversation");

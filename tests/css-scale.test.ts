@@ -19,17 +19,13 @@ const HINT = {
   hex: "a colour token (var(--text), var(--muted), var(--danger), …)",
 };
 
-test("no style sheet has more raw corners, font sizes or hex colours than its allow-list entry", () => {
+test("no style sheet has more raw corners, font sizes or hex colours than its allow-list entry", (t) => {
   const over: string[] = [];
   for (const [file, counts] of Object.entries(current))
     for (const c of CATEGORIES) {
       const allowed = list[file]?.[c] ?? 0;
       if (counts[c] > allowed) over.push(`${file}: ${counts[c]} raw ${c} (allowed ${allowed}) – use ${HINT[c]}`);
     }
-  assert.deepEqual(over, [], `New CSS uses the scale tokens (DESIGN.md "Skala"); ${ALLOWLIST_FILE} may only shrink`);
-});
-
-test("the allow-list is tight (a hint, not a failure)", (t) => {
   const tighter = tighten(list, current);
   const lower: string[] = [];
   for (const file of Object.keys(list)) {
@@ -41,6 +37,7 @@ test("the allow-list is tight (a hint, not a failure)", (t) => {
       if ((tighter[file]?.[c] ?? 0) < (list[file][c] ?? 0)) lower.push(`${file}: ${c} ${list[file][c]} → ${tighter[file]?.[c] ?? 0}`);
   }
   if (lower.length) t.diagnostic(`fewer raw values than allowed – tighten ${ALLOWLIST_FILE} with \`node --import tsx scripts/css-scale.ts\`:\n${lower.join("\n")}`);
+  assert.deepEqual(over, [], `New CSS uses the scale tokens (DESIGN.md "Skala"); ${ALLOWLIST_FILE} may only shrink`);
 });
 
 test("the scale tokens are defined in :root, K-Note type steps and aliases", () => {
