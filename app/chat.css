@@ -1069,7 +1069,7 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
     right: 8px;
   }
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .chat-message:not(:focus-within) .chat-message-tools:not(:has([data-state="open"])) {
     display: none;
   }

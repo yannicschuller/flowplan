@@ -6691,7 +6691,7 @@ a.cell-link-icon:hover {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   a.cell-link-icon {
     min-width: 32px;
     height: 32px;
@@ -12443,7 +12443,7 @@ tr.order-drop-after > td {
   outline: 0;
 }
 /* Fingers: a wider handle, always hinted at. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .list-title-resizer {
     width: 24px;
     border-color: var(--border);
