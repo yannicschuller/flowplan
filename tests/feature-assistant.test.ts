@@ -15,12 +15,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { translate } from "../lib/i18n";
 import { FEATURE_MODULES, type FeatureModule } from "../lib/feature-modules";
 import { ALWAYS_ON, FEATURE_BLOCKS, isBlockId } from "../lib/feature-blocks";
 import { QUESTIONS, RULES, SETTING_RULES, answerOf, askedQuestions, normaliseAnswers, proposeFeatures, reasonText, type Proposal } from "../lib/feature-assistant";
 import { CATALOG_LOCALES, featureCatalog, featureCatalogJson } from "../lib/feature-assistant/catalog";
 
-const en = (_de: string, english: string) => english;
+const en = translate("en"); // cuts a context ("Learning||topic")
 const de = (german: string) => german;
 const isOn = (p: Proposal, m: FeatureModule) => p.on.includes(m);
 const reasons = (p: Proposal, m: FeatureModule) => p.reasons[m].map((r) => reasonText(en, m, r));

@@ -138,7 +138,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                     <span className="file-version-text">
                       <span className="file-version-head">
                         <strong>{label}</strong>
-                        {!version.id && <span className="file-version-badge">{t("Aktuell", "Current")}</span>}
+                        {!version.id && <span className="file-version-badge">{t("Aktuell", "Current||version")}</span>}
                         {version.annotated && <span className="file-version-badge">{t("Mit Anmerkungen", "Annotated")}</span>}
                       </span>
                       <span className="file-version-meta">{[at(version.createdAt), version.sentBy !== undefined ? (version.sentBy ? t(`geschickt von ${version.sentBy}`, `sent by ${version.sentBy}`) : t("über einen Link geschickt", "sent through a link")) : version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
@@ -150,7 +150,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                           href={version.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={t("Ansehen", "View")}
+                          title={t("Ansehen", "View||action")}
                           aria-label={t(`${label} ansehen`, `View ${label}`)}
                           {...preview}
                           onClick={(e) => {

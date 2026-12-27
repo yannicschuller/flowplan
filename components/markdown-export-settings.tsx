@@ -288,7 +288,7 @@ export function MarkdownExportSettings({
         {git.configured && (
           <>
             <SettingRow
-              label={t("Ziel", "Target")}
+              label={t("Ziel", "Target||backup")}
               description={
                 git.importChanges
                   ? t(

@@ -84,7 +84,7 @@ export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; descri
   },
   calendar: {
     icon: CalendarBlank,
-    name: { de: "Termine", en: "Agenda" },
+    name: { de: "Termine", en: "Agenda||calendar" },
     description: { de: "Die nächsten Tage aus Kalenderansichten und verbundenen Kalendern.", en: "The next days from calendar views and connected calendars." },
     group: "plan",
   },

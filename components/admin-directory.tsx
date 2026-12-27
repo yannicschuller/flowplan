@@ -181,7 +181,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
               columns={[
                 {
                   key: "at",
-                  header: t("Zeitpunkt", "Time"),
+                  header: t("Zeitpunkt", "Time||moment"),
                   primary: true,
                   render: (r) => when(r.at),
                 },

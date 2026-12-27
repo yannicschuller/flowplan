@@ -28,6 +28,7 @@ import { z } from "zod";
 import { HttpError, appUrl } from "../auth";
 import { command } from "../api";
 import { ct } from "../content-locale";
+import { englishText } from "../i18n";
 import { FEATURE_BLOCKS, FEATURE_GROUPS, GROUP_TEXTS, dependentsOf, featureBlock, isFixedBlock, requirementsOf, withDependents, withRequirements, type BlockId } from "../feature-blocks";
 import { cardState, offReason, resolveLevels } from "../feature-levels";
 import { FEATURE_MODULES, type FeatureModule } from "../feature-modules";
@@ -152,7 +153,7 @@ export async function setMyFeatures(user: Identity, args: { hide?: BlockId[]; sh
     const n = counts[m] ?? 0;
     const content = featureBlock(m).content;
     if (!n || !content) return [];
-    const have = `${n} ${n === 1 ? content.one.en : content.other.en}`;
+    const have = `${n} ${englishText(n === 1 ? content.one.en : content.other.en)}`;
     return [
       m === "comments"
         ? `You have ${have}: they stay stored, but are not shown to you while comments are hidden.`

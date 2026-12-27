@@ -617,7 +617,7 @@ export default function DatabaseCalendar({
               {range.startMs >= day.start
                 ? calendarClock(range.start, zone, start?.timeFormat)
                 : range.endMs <= day.end
-                  ? t(`bis ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}`, `until ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}`)
+                  ? t(`bis ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}`, `until ${calendarClock(range.end, zone, (end ?? start)?.timeFormat)}||time`)
                   : "…"}{" "}
             </span>
           )}

@@ -416,13 +416,13 @@ function Actions({ d, ops, reload }: { d: MonitoringOverviewTab; ops: Ops; reloa
           {t("Jetzt sichern", "Back up now")}
         </ConfirmButton>
         {d.health.ai.configured && (
-          <ConfirmButton className="button" disabled={!!busy} icon={<Sparkle size={16} aria-hidden />} done={t("Geprüft", "Checked")} onClick={() => act("ai", () => api("/api/admin/monitoring", { action: "ai.ping" }))}>
+          <ConfirmButton className="button" disabled={!!busy} icon={<Sparkle size={16} aria-hidden />} done={t("Geprüft", "Checked||verified")} onClick={() => act("ai", () => api("/api/admin/monitoring", { action: "ai.ping" }))}>
             {t("KI-Anbieter prüfen", "Check AI provider")}
           </ConfirmButton>
         )}
         {(ops.data ? !!ops.data.alerts.url : d.alertsConfigured) && (
           <>
-            <ConfirmButton className="button" disabled={!!busy || ops.busy} icon={<WarningCircle size={16} aria-hidden />} done={t("Geprüft", "Checked")} onClick={() => ops.send({ action: "alerts.check" })}>
+            <ConfirmButton className="button" disabled={!!busy || ops.busy} icon={<WarningCircle size={16} aria-hidden />} done={t("Geprüft", "Checked||verified")} onClick={() => ops.send({ action: "alerts.check" })}>
               {t("Warnungen prüfen", "Check alerts")}
             </ConfirmButton>
             <ConfirmButton className="button" disabled={!!busy || ops.busy} icon={<PaperPlaneTilt size={16} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => ops.send({ action: "alerts.test" })}>

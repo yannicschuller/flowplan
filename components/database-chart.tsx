@@ -795,7 +795,7 @@ function ChartSettings({
             </Select>
           </SettingsRow>
           {flow && (
-            <SettingsRow label={t("Ziel", "Target")} htmlFor={`${id}-target`}>
+            <SettingsRow label={t("Ziel", "Target||destination")} htmlFor={`${id}-target`}>
               <Select
                 id={`${id}-target`}
                 value={draft.targetField || ""}
@@ -1004,7 +1004,7 @@ function ChartSettings({
                     aria-label={t("Werteachse von", "Value axis from")}
                     type="number"
                     step="any"
-                    placeholder={t("von", "from")}
+                    placeholder={t("von", "from||range")}
                     value={draft.valueMin ?? ""}
                     onChange={(e) =>
                       patch({
@@ -1020,7 +1020,7 @@ function ChartSettings({
                     aria-label={t("Werteachse bis", "Value axis to")}
                     type="number"
                     step="any"
-                    placeholder={t("bis", "to")}
+                    placeholder={t("bis", "to||range")}
                     value={draft.valueMax ?? ""}
                     onChange={(e) =>
                       patch({
@@ -1333,7 +1333,7 @@ export default function DatabaseChart({
                 <caption>{t("Wertetabelle ·", "Value table ·")}{" "}{title}</caption>
                 <thead>
                   <tr>
-                    <th>{flow ? t("Fluss", "Flow") : t("Gruppe", "Group")}</th>
+                    <th>{flow ? t("Fluss", "Flow||chart") : t("Gruppe", "Group")}</th>
                     {shownSeries.map((x) => (
                       <th key={x.key}>{x.label}</th>
                     ))}

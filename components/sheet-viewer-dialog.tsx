@@ -321,7 +321,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
         )}
       </div>
       {sheets.length > 1 && (
-        <div className="sheet-tabs" role="tablist" aria-label={t("Tabellenblätter", "Sheets")}>
+        <div className="sheet-tabs" role="tablist" aria-label={t("Tabellenblätter", "Sheets||table")}>
           {sheets.map((label, i) => (
             <button
               key={i}

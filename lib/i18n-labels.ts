@@ -125,7 +125,7 @@ const labels: Record<string, string> = {
   Kühl: "Cool",
   Pastell: "Pastel",
   "Einfarbig (Blau)": "Single colour (blue)",
-  Säulen: "Columns",
+  Säulen: "Columns||chart",
   Balken: "Bars",
   Linie: "Line",
   Donut: "Donut",

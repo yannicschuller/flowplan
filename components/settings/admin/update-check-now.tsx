@@ -42,7 +42,7 @@ export default function UpdateCheckNow({ checkedAt }: { checkedAt: number | null
   return (
     <span className="update-check-now">
       <small>{checkedAt ? t(`Zuletzt geprüft: ${ago(checkedAt, t)}`, `Last checked: ${ago(checkedAt, t)}`) : t("Noch nicht geprüft", "Not checked yet")}</small>
-      <ConfirmButton className="button compact" onClick={check} disabled={busy} icon={<ArrowsClockwise size={15} aria-hidden="true" />} done={t("Geprüft", "Checked")}>
+      <ConfirmButton className="button compact" onClick={check} disabled={busy} icon={<ArrowsClockwise size={15} aria-hidden="true" />} done={t("Geprüft", "Checked||verified")}>
         {t("Jetzt prüfen", "Check now")}
       </ConfirmButton>
       <small role="status">{note}</small>

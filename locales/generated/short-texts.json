@@ -99,8 +99,7 @@
     "{0} (du)"
   ],
   "{0} added": [
-    "{0} hinzugefügt",
-    "{0} neu"
+    "{0} hinzugefügt"
   ],
   "{0} after": [
     "{0} danach"
@@ -229,7 +228,6 @@
     "{0} neu"
   ],
   "{0} notes": [
-    "{0} Hinweise",
     "{0} Notizen",
     "{0} Zettel"
   ],
@@ -411,7 +409,6 @@
     "Unter #{0}"
   ],
   "by {0}": [
-    "nach {0}",
     "von {0}"
   ],
   "By {0}": [
@@ -604,8 +601,7 @@
     "Verlassen: {0}"
   ],
   "Level {0}": [
-    "Ebene {0}",
-    "Pegel {0}"
+    "Ebene {0}"
   ],
   "Level: {0}": [
     "Stufe: {0}"
