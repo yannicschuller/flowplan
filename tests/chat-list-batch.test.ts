@@ -368,6 +368,32 @@ test("somebody whose access ends while the list is read gets nothing of the conv
   assert.ok(deleted.includes(plain));
 });
 
+test("a linked page that gets a PIN and readers while the list is read does not show its title", async () => {
+  const pages = await Promise.all(["Erste", "Zweite"].map((title) => make({ action: "page.create", workspaceId: wid, spaceId: team, title })));
+  const [first, second] = pages.sort();
+  const closed = await space("Noch zu", { private: true });
+  await run("UPDATE pages SET space_id=? WHERE id=?", closed, second);
+  const channels = [await channel("erste-seite", team, { linked_page_id: first }), await channel("zweite-seite", team, { linked_page_id: second })];
+  let step = 0;
+  const stop = beforeStatements(async (statement) => {
+    if (step === 0 && statement.includes("lock_hash")) step = 1;
+    else if (step === 1) {
+      step = 2;
+      await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x')", second);
+      await run("UPDATE spaces SET visibility='team' WHERE id=?", closed);
+    }
+  });
+  try {
+    const list = await withReadMemo(() => listChannels(viewer, wid));
+    assert.equal(step, 2);
+    const linked = channels.map((channelId) => list.channels.find((c) => c.id === channelId)!.linkedPage);
+    assert.deepEqual(linked.map((page) => page?.id), [first, undefined]);
+  } finally {
+    stop();
+  }
+  for (const channelId of channels) await run("DELETE FROM chat_channels WHERE id=?", channelId);
+});
+
 const handle: typeof globalThis & { flowplanAsyncDb?: Db } = globalThis;
 async function beforeCount<T>(change: () => Promise<void>, read: () => Promise<T>, which = /\bcount\(/i): Promise<T> {
   const db = handle.flowplanAsyncDb!;
