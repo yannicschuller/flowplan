@@ -294,15 +294,6 @@
   .assistant-summary-row .text-button {
     margin-left: 0;
   }
-  .modal-actions.sticky {
-    position: sticky;
-    bottom: calc(-1 * var(--modal-pad-bottom));
-    z-index: 2;
-    margin: 16px calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad-bottom));
-    padding: 12px var(--modal-pad) calc(12px + var(--safe-bottom, 0px));
-    border-top: 1px solid var(--border);
-    background: var(--modal-bg);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .assistant-tile,

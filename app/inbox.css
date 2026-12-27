@@ -260,8 +260,11 @@
   white-space: nowrap;
 }
 .inbox-severity {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
   margin-right: 6px;
   padding: 0 6px;
   border-radius: var(--radius-xs);
@@ -383,6 +386,36 @@
   }
   .inbox-more {
     margin-top: 4px;
+  }
+  /* By touch the first line has the whole width: the time stands at the end
+     of the second one, and no arrow – a tap on the row opens it, the ⋯ menu
+     says so too. */
+  @media (hover: none), (any-pointer: coarse) {
+    .inbox .notification-row {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      gap: 1px 10px;
+    }
+    .inbox .notification-row > :is(.inbox-dot, .inbox-face) {
+      grid-row: 1 / 3;
+    }
+    .inbox-text {
+      display: contents;
+    }
+    .inbox-line {
+      grid-column: 3 / 5;
+      -webkit-line-clamp: 3;
+      overflow-wrap: anywhere;
+    }
+    .inbox-detail {
+      grid-area: 2 / 3;
+    }
+    .inbox .notification-row time {
+      grid-area: 2 / 4;
+    }
+    .inbox .notification-row > :is(.inbox-caret, .notification-open) {
+      display: none;
+    }
   }
   /* Beside the first line, not beside the button below it. */
   @media (hover: hover) and (not (any-pointer: coarse)) {

@@ -8148,7 +8148,7 @@ export default function WorkspaceApp({
                 named={phone && screen === "settings" ? settingsBack : undefined}
               />
             )}
-            <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
+            <a className="breadcrumb-workspace" href="#home" title={boot.workspace.name}>{boot.workspace.name}</a>
             <span className="breadcrumb-divider">/</span>
             {screen === "page" && data ? (
               <PageBreadcrumb

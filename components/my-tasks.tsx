@@ -2855,9 +2855,12 @@ export function MyTasks({
                     `Enter erstellt sie als Eintrag in „${targetName(target)}“ – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
                     `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
-                : t(`Enter erstellt sie auf deiner Seite „${pageName}“ – „morgen“ oder „Freitag“ setzen das Datum.`, `Enter adds it to your page “${pageName}” – “tomorrow” or “Friday” set the date.`)}{" "}
-            {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
-            {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
+                : t(`Enter erstellt sie auf deiner Seite „${pageName}“ – „morgen“ oder „Freitag“ setzen das Datum.`, `Enter adds it to your page “${pageName}” – “tomorrow” or “Friday” set the date.`)}
+            <span className="my-tasks-add-hint-more">
+              {" "}
+              {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
+              {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
+            </span>
           </small>
           {similar.length > 0 && (
             <div className="my-tasks-similar">

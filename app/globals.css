@@ -4374,6 +4374,9 @@ tr:hover .row-open,
    value is the title); relation and person names wrap. */
 .record-card {
   min-width: 0;
+  /* A button centres its content: in a row of the gallery the lower cards
+     start at the top as well. */
+  justify-content: flex-start;
 }
 .record-card > strong,
 .card-properties > span,
@@ -9615,15 +9618,18 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --chip-yellow-fg: #e8c98a;
   color-scheme: dark;
 }
-[data-theme="dark"] .recent-illustration {
+[data-theme="dark"] .recent-illustration,
+[data-theme="dark"] .quick-icon.blue {
   background: var(--paint-blue-25);
   color: var(--paint-blue-70-2);
 }
-[data-theme="dark"] .illustration-1 {
+[data-theme="dark"] .illustration-1,
+[data-theme="dark"] .quick-icon.green {
   background: var(--paint-grey-25-3);
   color: var(--paint-green-70);
 }
-[data-theme="dark"] .illustration-2 {
+[data-theme="dark"] .illustration-2,
+[data-theme="dark"] .quick-icon.orange {
   background: var(--paint-grey-25-4);
   color: var(--paint-orange-75);
 }
@@ -9641,9 +9647,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
    like the page tag of the same colour (#700). */
 [data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray, .tag-from-tags) {
   filter: brightness(0.85);
-}
-[data-theme="dark"] .quick-icon {
-  filter: brightness(0.8);
 }
 [data-theme="dark"] .workspace-letter {
   background: var(--accent-soft, #34303f);
@@ -10464,8 +10467,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  /* Not the head, foot and scrollbar of a long table: an animation on the
+     pane's scroll holds them in place (lib/sticky-head.ts). */
+  *:not(:where([data-sticky-scroll], [data-sticky-scroll] *)) {
     animation: none !important;
+  }
+  * {
     transition: none !important;
     scroll-behavior: auto !important;
   }
@@ -23238,7 +23245,7 @@ button.task-assignee {
 /* "Aufgabe hinzufügen …" (#208): one line, Enter adds to the own task page. */
 .my-tasks-add {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
   row-gap: 4px;
@@ -23251,7 +23258,7 @@ button.task-assignee {
 }
 /* Where the field writes (#457): a chip at its end. */
 .my-tasks-add:has(.my-tasks-target) {
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   padding-right: 6px;
 }
 .my-tasks-target .toolbar-chip {
@@ -23331,6 +23338,21 @@ button.task-assignee {
 }
 .my-tasks-add[data-typing] .my-tasks-add-hint {
   display: block;
+}
+/* A narrow screen: the text has the line to itself while one types, the
+   destination stands below it, and the help says only the first thing. */
+@media (max-width: 600px) {
+  .my-tasks-add[data-typing] > :is(input, .my-tasks-target, .my-tasks-add-chips, .my-tasks-add-hint) {
+    grid-column: 2 / -1;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .my-tasks-add[data-typing] > input {
+    width: 100%;
+  }
+  .my-tasks-add-hint-more {
+    display: none;
+  }
 }
 /* The repeat and reminder the text sets (#973, #978): below the field, in
    its column. */
@@ -42479,6 +42501,7 @@ html.split-resizing.split-resizing-stacked * {
   display: grid;
   gap: 3px;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-md);
 }
 .ws-item-text > strong {
@@ -49720,9 +49743,18 @@ sup.meeting-cite:hover,
 
 /* The path of the open page in the top bar (#231, components/page-breadcrumb.tsx):
    ancestors, database and record as links; "…" folds the middle. */
+/* The workspace gives way first, then the ancestors; the current page keeps
+   room for its name (it is the last one: a short name leaves no gap). */
 .breadcrumb a.breadcrumb-workspace {
   color: var(--muted);
   text-decoration: none;
+  flex-shrink: 2;
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.breadcrumb-divider {
   flex-shrink: 0;
 }
 .breadcrumb a.breadcrumb-workspace:hover {
@@ -49746,9 +49778,11 @@ sup.meeting-cite:hover,
   min-width: 0;
   flex-shrink: 1;
 }
-/* Ancestors give way first; the current segment keeps the most room. */
 .breadcrumb-path li:not(.breadcrumb-current) {
   max-width: 180px;
+}
+.breadcrumb-path li.breadcrumb-current {
+  min-width: min(10em, 60%);
 }
 .breadcrumb-path li.breadcrumb-more {
   flex-shrink: 0;

@@ -51,7 +51,8 @@
     outline: none;
     border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
     --modal-pad-top: 0px;
-    padding: 0 calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
+    --dialog-foot: calc(20px + var(--safe-bottom));
+    padding: 0 calc(20px + var(--safe-right)) var(--dialog-foot) calc(20px + var(--safe-left));
     overscroll-behavior-y: contain;
     /* Backwards only: a held translate would capture fixed children (#75). */
     animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
@@ -174,6 +175,7 @@
     bottom: auto;
     translate: 0 -100%;
     max-height: max(160px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
+    --dialog-foot: 20px;
     padding-bottom: 20px;
   }
   /* Room at the end for "Tastatur ausblenden" (components/hide-keyboard-
@@ -181,10 +183,35 @@
      bottom right ("Erfassen", "Speichern", …) and on the send button of a
      comment's reply. */
   html.hide-keyboard-fab-shown :is(.modal.modal-sheet, .menu-sheet) {
+    --dialog-foot: calc(76px + var(--safe-bottom));
     padding-bottom: calc(76px + var(--safe-bottom));
   }
   html.hide-keyboard-fab-shown.keyboard-docked :is(.modal.modal-sheet, .menu-sheet) {
+    --dialog-foot: 76px;
     padding-bottom: 76px;
+  }
+
+  /* A dialog's buttons stay at its foot while longer content scrolls below
+     them (a soft edge above says that there is more), so one always sees how
+     to go on. They reach into the dialog's bottom padding (--dialog-foot,
+     set with a sheet's own above). */
+  .modal > .modal-actions:last-child,
+  .modal > form > .modal-actions:last-child {
+    --foot: var(--dialog-foot, var(--modal-pad-bottom));
+    position: sticky;
+    bottom: calc(-1 * var(--foot));
+    z-index: 2;
+    margin-bottom: calc(-1 * var(--foot));
+    padding-bottom: var(--foot);
+    background: var(--modal-bg);
+  }
+  :is(.modal > .modal-actions:last-child, .modal > form > .modal-actions:last-child)::before {
+    content: "";
+    position: absolute;
+    inset: -20px 0 auto;
+    height: 20px;
+    background: linear-gradient(to top, var(--modal-bg), transparent);
+    pointer-events: none;
   }
 }
 /* A context menu's rows are buttons (components/context-menu-sheet.tsx):
