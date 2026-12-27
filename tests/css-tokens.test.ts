@@ -137,7 +137,7 @@ test("the runtime list is current: each property is set in its file and read in 
     assert.ok(existsSync(file), file);
     const source = readFileSync(file, "utf8");
     for (const name of names) {
-      assert.match(source, new RegExp(`${name.replace(/-/g, "\\-")}(?![\\w-])`), `${name} is not set in ${file}`);
+      assert.match(source, new RegExp(`${name}(?![\\w-])`), `${name} is not set in ${file}`);
       assert.ok(read.has(name), `${name} is no longer read in app/*.css – remove it from the list`);
     }
   }

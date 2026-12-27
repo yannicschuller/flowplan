@@ -90,7 +90,9 @@ test("workspace settings confirmations show as info toasts, not as errors", asyn
   await invitation.getByRole("button", { name: "Link kopieren" }).click();
   await expect(invitation.locator('[data-confirm="done"]')).toHaveText("Kopiert");
   await expect(page.locator(".toast-error")).toHaveCount(0);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`^${origin.replace(/[.]/g, "\\.")}/\\?invite=.+`));
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link.startsWith(`${origin}/?invite=`)).toBe(true);
+  expect(link.length).toBeGreaterThan(`${origin}/?invite=`.length);
 
   // A Trello import (the import assistant): its result, then the new database opens.
   const name = `Trello ${info.project.name} ${Date.now()}`;
