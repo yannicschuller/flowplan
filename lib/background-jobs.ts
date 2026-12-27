@@ -283,11 +283,17 @@ export async function jobOutcome(
   jobId: string,
   now = Date.now(),
 ): Promise<{ status: "running"; progress: number | null; step?: JobStep; cancellable?: true; cancelling?: true } | { status: "done"; value: unknown } | { status: "failed"; error: unknown } | null> {
-  const row = await one<{ id: string; status: "running" | "done" | "failed"; progress: number | null; error: string | null; boot: string; updated_at: number; outcome: string | null; expires_at: number | null }>(
-    "SELECT id,status,progress,error,boot,updated_at,outcome,expires_at FROM background_jobs WHERE id=? AND user_id=? AND launched=1",
-    jobId,
-    user.id,
-  );
+  const read = () =>
+    one<{ id: string; status: "running" | "done" | "failed"; progress: number | null; error: string | null; boot: string; updated_at: number; outcome: string | null; expires_at: number | null }>(
+      "SELECT id,status,progress,error,boot,updated_at,outcome,expires_at FROM background_jobs WHERE id=? AND user_id=? AND launched=1",
+      jobId,
+      user.id,
+    );
+  let row = await read();
+  // It may have ended while its row was on the way here (PostgreSQL): the
+  // row still says "running", the process no longer marks it. Its outcome
+  // is written by then, so a second look tells an end from an interruption.
+  if (row && isInterrupted(row, now)) row = await read();
   if (!row) return null;
   if (row.status === "running") {
     if (isInterrupted(row, now)) return null;

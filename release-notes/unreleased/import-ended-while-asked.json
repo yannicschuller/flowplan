@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Auf Servern mit PostgreSQL meldet ein Import nicht mehr „unterbrochen“, wenn er genau in dem Moment fertig wird, in dem die Seite nach seinem Stand fragt.",
+  "en": "On servers with PostgreSQL, an import no longer says it was interrupted when it finishes at the very moment the page asks for its progress.",
+  "fr": "Sur les serveurs avec PostgreSQL, un import n’est plus signalé comme interrompu lorsqu’il se termine au moment même où la page demande son avancement.",
+  "zh": "在使用 PostgreSQL 的服务器上，如果导入恰好在页面查询进度时完成，不再误报为“已中断”。"
+}
