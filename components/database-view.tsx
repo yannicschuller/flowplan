@@ -6056,8 +6056,8 @@ function DatabaseViewBody({
                 type="button"
                 className={`icon-button quiet-tool${personalActive ? " active" : ""}`}
                 aria-expanded={quietPanel === "filter"}
-                aria-label={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
-                title={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
+                aria-label={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter||noun")}
+                title={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter||noun")}
                 onClick={() => setQuietPanel((open) => (open === "filter" ? null : "filter"))}
               >
                 <Funnel size={17} weight={personalActive ? "fill" : "regular"} />

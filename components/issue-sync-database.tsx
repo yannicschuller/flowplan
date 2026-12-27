@@ -579,7 +579,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
                   </SettingRow>
                   {(!!state?.conflicts || !!state?.skipped) && (
                     <SettingRow
-                      label={t("Hinweise", "Notes")}
+                      label={t("Hinweise", "Notes||hints")}
                       description={[
                         state?.conflicts ? t(`${state.conflicts} Konflikte (die spätere Änderung gewann)`, `${state.conflicts} conflicts (the later change won)`) : "",
                         state?.skipped ? t(`${state.skipped} übersprungen (keine Leserechte)`, `${state.skipped} skipped (no read access)`) : "",

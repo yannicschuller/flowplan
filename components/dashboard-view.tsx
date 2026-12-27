@@ -860,7 +860,7 @@ function TileEditor({
                 <label>
                   {t("Diagrammart", "Chart type")}
                   <Select value={String(draft.kind)} onChange={(e) => set({ kind: e.target.value })}>
-                    <option value="bar">{t("Säulen", "Columns")}</option>
+                    <option value="bar">{t("Säulen", "Columns||chart")}</option>
                     <option value="horizontal">{t("Balken", "Bars")}</option>
                     <option value="line">{t("Linie", "Line")}</option>
                     <option value="donut">{t("Donut", "Donut")}</option>

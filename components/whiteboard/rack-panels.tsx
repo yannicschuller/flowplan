@@ -680,7 +680,7 @@ function RackForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; t
   return (
     <fieldset disabled={ro}>
       <TextField label={t("Name", "Name")} value={item.text} onChange={(text) => set({ text })} max={200} />
-      <TextField label={t("Standort", "Location")} value={rack.location} onChange={(location) => setRack({ location: location || undefined })} placeholder={t("z. B. RZ 1 · Reihe B", "e.g. DC 1 · Row B")} />
+      <TextField label={t("Standort", "Location||position")} value={rack.location} onChange={(location) => setRack({ location: location || undefined })} placeholder={t("z. B. RZ 1 · Reihe B", "e.g. DC 1 · Row B")} />
       <div className="wb-rack-row">
         <NumberField label={t("Höhe", "Height")} suffix={t("HE", "U")} min={1} max={RACK_MAX_U} value={rack.u} onChange={(u) => u && setRack({ u: Math.round(u) })} />
         <label className="wb-rack-field">
@@ -870,7 +870,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
       </div>
       {(device.kind === "pdu" || device.kind === "ups") && (
         <>
-          <NumberField label={t("Belastbar bis", "Capacity")} suffix="W" value={device.maxPowerW} onChange={(maxPowerW) => setDevice({ maxPowerW: maxPowerW || undefined })} />
+          <NumberField label={t("Belastbar bis", "Capacity||load")} suffix="W" value={device.maxPowerW} onChange={(maxPowerW) => setDevice({ maxPowerW: maxPowerW || undefined })} />
           {load && (
             <p className={`wb-rack-load${load.over ? " over" : ""}`}>
               {t("Last", "Load||power")}: {formatPower(load.loadW)}

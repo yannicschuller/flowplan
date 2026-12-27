@@ -399,7 +399,7 @@ export async function PublicChart({
           <thead>
             <tr>
               <th>{t("Quelle", "Source")}</th>
-              <th>{t("Ziel", "Target")}</th>
+              <th>{t("Ziel", "Target||destination")}</th>
               <th>{t("Wert", "Value")}</th>
             </tr>
           </thead>

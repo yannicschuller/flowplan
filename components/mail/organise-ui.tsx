@@ -108,7 +108,7 @@ export function SendLaterDialog({ onPick, onClose }: { onPick: (at: number) => P
     <TimeDialog
       title={t("Später senden", "Send later")}
       kind="send"
-      submitLabel={t("Planen", "Schedule")}
+      submitLabel={t("Planen", "Schedule||mail")}
       note={t(
         "Die Mail wartet in deinen Entwürfen und geht zur gewählten Zeit raus, wenn dann ein Gerät Flowplan offen und Mail entsperrt hat. Sonst fragt Flowplan beim nächsten Öffnen, ob sie jetzt noch raus soll – der Server kann ohne dich keine Mails senden.",
         "The mail waits in your drafts and goes out at the chosen time if a device has Flowplan open and Mail unlocked then. Otherwise Flowplan asks the next time you open it whether to send it now – the server can't send mail without you.",
@@ -244,7 +244,7 @@ export function ScheduledDialog({ org, onClose }: { org: Organiser; onClose: () 
                     </div>
                     <div className="mail-actions-row">
                       <Button size="sm" variant="ghost" icon={<X size={14} />} loading={busy === `follow:${f.id}`} onClick={() => run(`follow:${f.id}`, () => org.dismissFollowUp(f.id))}>
-                        {f.fired ? t("Erledigt", "Done") : t("Nicht erinnern", "Don't remind")}
+                        {f.fired ? t("Erledigt", "Done||state") : t("Nicht erinnern", "Don't remind")}
                       </Button>
                     </div>
                   </li>
@@ -514,7 +514,7 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
           </label>
           <label className="checkbox-label mail-check">
             <input type="checkbox" checked={rule.actions.flag} onChange={(e) => actions({ flag: e.target.checked })} />
-            {t("Markieren (Fahne)", "Flag")}
+            {t("Markieren (Fahne)", "Flag||action")}
           </label>
           <label>
             {t("Label (optional)", "Label (optional)")}

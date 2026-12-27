@@ -132,7 +132,7 @@ export function MediaTargetDialog({
           onChange={setValue}
           onConfirm={(chosen) => setValue(chosen)}
           workspaceId={workspaceId}
-          label={mode === "record" ? t("Datenbank suchen", "Search database") : t("Seite suchen", "Search page")}
+          label={mode === "record" ? t("Datenbank suchen", "Search database||find") : t("Seite suchen", "Search page")}
           disabled={busy}
         />
         {mode === "record" && options && <FileFieldPicker options={options} value={fileField} onChange={setFileField} />}

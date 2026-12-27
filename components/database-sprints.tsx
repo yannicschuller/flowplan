@@ -259,7 +259,7 @@ export function DatabaseSprints({
               <div>
                 <h3>
                   {s.name}
-                  {s.state === "active" && <span className="sprint-chip sprint-active">{t("läuft", "active")}</span>}
+                  {s.state === "active" && <span className="sprint-chip sprint-active">{t("läuft", "active||sprint")}</span>}
                 </h3>
                 <p className="muted">
                   {date(s.start)} – {date(s.end)} · {sum(finished)}/{sum(items)} {unit} {t("erledigt", "done")}
