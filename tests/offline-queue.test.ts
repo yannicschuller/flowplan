@@ -9,6 +9,7 @@ import {
   mergeChange,
   recreatedCells,
   retryLater,
+  updateAttempts,
   updateCommand,
   withoutConflict,
   type Conflict,
@@ -133,6 +134,19 @@ test("a waiting change is sent with the values it was made on", () => {
   assert.deepEqual(updateCommand(change), { ...sent, base: { status: null } });
   const { base: _, ...old } = JSON.parse(JSON.stringify(change));
   assert.equal(JSON.stringify(updateCommand(old)), JSON.stringify(sent));
+});
+
+test("a long old value goes along only when the first request of a record is refused", () => {
+  const short = update({ note: "b" }, { note: "a" });
+  assert.deepEqual(updateAttempts(short, false), [updateCommand(short)]);
+  const long = update({ note: "b" }, { note: "a".repeat(9000) });
+  const attempts = updateAttempts(long, false);
+  assert.equal(attempts.length, 2);
+  assert.ok(!JSON.stringify(attempts[0]).includes("base"));
+  assert.deepEqual(attempts[1], updateCommand(long));
+  assert.deepEqual(updateAttempts(long, true), [updateCommand(long)]);
+  const { base: _, ...old } = JSON.parse(JSON.stringify(long));
+  assert.equal(updateAttempts(old, false).length, 1);
 });
 
 test("records created offline keep their id and repeats are harmless", async () => {

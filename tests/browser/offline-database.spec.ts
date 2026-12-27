@@ -132,7 +132,7 @@ test("database records are edited offline and conflicts are resolved on reconnec
   await command({ action: "page.delete", pageId: p.id });
 });
 
-async function openRecord(page: Page, testInfo: TestInfo) {
+async function openRecord(page: Page, testInfo: TestInfo, note = "Alt") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
@@ -162,14 +162,14 @@ async function openRecord(page: Page, testInfo: TestInfo) {
     ],
     views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
-  const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha", note: "Alt", place: "Berlin", status: "Offen" } });
+  const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha", note, place: "Berlin", status: "Offen" } });
   await page.goto(`/#page=${db.id}`);
   await expect(page.locator(".title-cell")).toHaveText(["Alpha"], { timeout: 30_000 });
   const stored = async () => {
     const { cells, version } = (await read()).rows.find((r: { id: string }) => r.id === row.id);
     return { note: cells.note, place: cells.place, status: cells.status, version };
   };
-  return { command, db, stored };
+  return { command, db, row, stored };
 }
 const cell = (page: Page, column: number) => page.locator("tr[data-row-id]").first().locator("td").nth(column);
 async function typeCell(page: Page, column: number, name: string, value: string) {
@@ -215,6 +215,39 @@ test("a record edited several times offline is sent without loading its database
   await expect(waiting(page)).toHaveCount(0, { timeout: 15000 });
   expect(sent.slice(0, sent.lastIndexOf("row.update") + 1)).toEqual(Array(5).fill("row.update"));
   expect(await stored()).toEqual({ note: "Zwei", place: "Hamburg", status: "Review", version: 6 });
+  await expect(conflictDialog(page)).toHaveCount(0);
+  await command({ action: "page.delete", pageId: db.id });
+});
+
+test("a long text goes out once without its old value, and with it when somebody changed another property", async ({ page, context }, testInfo) => {
+  const { command, db, row, stored } = await openRecord(page, testInfo, "Alt ".repeat(1000).trim());
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    const body = request.method() === "POST" && url.pathname === "/api/command" ? request.postDataJSON() : null;
+    if (body?.action === "row.update") sent.push(body.base ? "with base" : "without base");
+    else if (url.pathname === `/api/pages/${db.id}` && !url.search) sent.push("database");
+  });
+  const upTo = () => sent.slice(0, sent.findLastIndex((entry) => entry !== "database") + 1);
+  await context.setOffline(true);
+  await typeCell(page, 2, "Notiz", "Neu ".repeat(1000).trim());
+  await expect(waiting(page)).toContainText("1 Offline-Änderung");
+  const reloaded = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${db.id}`);
+  await context.setOffline(false);
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15000 });
+  expect(upTo()).toEqual(["without base"]);
+  expect(await stored()).toMatchObject({ note: "Neu ".repeat(1000).trim(), version: 2 });
+
+  await reloaded;
+  await expect(cell(page, 2)).toHaveText("Neu ".repeat(1000).trim());
+  await context.setOffline(true);
+  await typeCell(page, 2, "Notiz", "Kurz");
+  await command({ action: "row.update", pageId: db.id, rowId: row.id, version: 2, cells: { place: "Hamburg" } });
+  sent.length = 0;
+  await context.setOffline(false);
+  await expect(waiting(page)).toHaveCount(0, { timeout: 15000 });
+  expect(upTo()).toEqual(["without base", "with base"]);
+  expect(await stored()).toMatchObject({ note: "Kurz", place: "Hamburg", version: 4 });
   await expect(conflictDialog(page)).toHaveCount(0);
   await command({ action: "page.delete", pageId: db.id });
 });

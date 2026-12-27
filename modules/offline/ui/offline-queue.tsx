@@ -14,7 +14,7 @@ import {
   queueKeys,
   queueableActions,
   retryLater,
-  updateCommand,
+  updateAttempts,
   withoutConflict,
   type Conflict,
   type OfflinePageChange,
@@ -81,7 +81,7 @@ async function answer(response: Response, url: string) {
 }
 type SyncRequest =
   | ReturnType<typeof createCommand>
-  | ReturnType<typeof updateCommand>
+  | ReturnType<typeof updateAttempts>[number]
   | NonNullable<ReturnType<typeof afterCreate>>
   | { action: "document.sync" | "whiteboard.sync" | "row.document.sync"; pageId: string; rowId?: string; generation: string; update: string }
   | { action: "row.create"; pageId: string; rowId?: string; cells: Row["cells"]; templateId: null; createdAt?: number; timeZone?: string; documentGeneration?: string }
@@ -476,6 +476,7 @@ export function useOfflineQueue<SyncResult>({
     running.current = true;
     setSyncing(true);
     const found: Conflict[] = [];
+    const updated = new Set<string>();
     // A record that was created stays in the queue, marked `sent`, until
     // the views have the server's rows (onSynced below): otherwise it
     // would leave the view – and its open record, with an editor that
@@ -545,7 +546,12 @@ export function useOfflineQueue<SyncResult>({
                 if (!(e instanceof HttpFailure && e.status === 404)) throw e;
               });
             } else {
-              await post(updateCommand(change), key).catch(async (e) => {
+              const [first, second] = updateAttempts(change, updated.has(change.rowId));
+              updated.add(change.rowId);
+              await post(first, key).catch((e) => {
+                if (second && e instanceof HttpFailure && e.status === 409) return post(second, key);
+                throw e;
+              }).catch(async (e) => {
                 if (e instanceof HttpFailure && e.code === IDEMPOTENCY_CODES.mismatch) return;
                 if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
                   throw e;

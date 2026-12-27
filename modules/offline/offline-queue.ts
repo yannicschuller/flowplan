@@ -188,6 +188,10 @@ export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>)
   cells: change.cells,
   base: change.base,
 });
+export function updateAttempts(change: Extract<QueuedChange, { kind: "update" }>, sentBefore: boolean) {
+  const command = updateCommand(change);
+  return sentBefore || JSON.stringify(change.base ?? {}).length <= 2000 ? [command] : [{ ...command, base: undefined }, command];
+}
 // Decides how a waiting change is sent against the record as it is now.
 export function mergeChange(
   change: Extract<QueuedChange, { kind: "update" }>,

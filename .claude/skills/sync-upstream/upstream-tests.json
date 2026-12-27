@@ -4443,7 +4443,7 @@
     },
     "tests/browser/offline-database.spec.ts": {
       "upstream": "8a85a0758d2a36746ca490b64300192cd1629b29",
-      "fork": "0586d11aaace8f6c2863d965c23dee5f27ea9459"
+      "fork": "0dd4dcff8fb4bdd757a6702578a6a9a837591204"
     },
     "tests/browser/offline-journal.spec.ts": {
       "upstream": "db79cd9594f87a8d47ee05166647bfe3b70af591",
@@ -8331,7 +8331,7 @@
     },
     "tests/offline-queue.test.ts": {
       "upstream": "103cdd1a9fb228edb7ed01309b4983b8aa0b8f7a",
-      "fork": "1c0dc318974685b8a1ff3bad513a069bb4408434"
+      "fork": "49db408b6a5c30a5d762c20406564830a1330bc3"
     },
     "tests/offline-stuck.test.ts": {
       "upstream": "56ac02efa5923f9870bb0bd80eebd1892dc16bd5",
