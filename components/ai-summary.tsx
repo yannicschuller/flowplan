@@ -8,6 +8,7 @@
 // (lib/ai/device.ts: its text from the open editor, open tasks by guided
 // generation), the server taking over where the person may use it – in
 // end-to-end encrypted spaces only on the device.
+import { CopyButton } from "./confirm-button";
 import { AiQuotaNote } from "./ai-quota";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowClockwise, CheckSquare, Copy, Info, Sparkle, Stop, X } from "@phosphor-icons/react";
@@ -191,18 +192,7 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
               </button>
             )}
             {answer.trim() && (
-              <button
-                type="button"
-                className="button compact"
-                onClick={() =>
-                  void navigator.clipboard
-                    ?.writeText(cleanAnswer(answer))
-                    .then(() => setStatus(t("Kopiert.", "Copied.")))
-                    .catch(() => setStatus(t("Kopieren nicht möglich.", "Copying failed.")))
-                }
-              >
-                <Copy size={14} /> {t("Kopieren", "Copy")}
-              </button>
+              <CopyButton className="button compact" icon={<Copy size={14} />} value={() => cleanAnswer(answer)} onRefused={setStatus} />
             )}
             <button type="button" className="button compact" onClick={() => void run()}>
               <ArrowClockwise size={14} /> {t("Erneut", "Retry")}

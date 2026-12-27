@@ -2,6 +2,7 @@
 // Journal building blocks: settings (template, trackers, calendar, PIN),
 // the review of a week or month, the bar above a day page (trackers, place,
 // appointments) and the lock screen.
+import { ConfirmButton, CopyButton, useConfirm } from "./confirm-button";
 import { MeetingNoteButton } from "./meeting-note-button";
 import { JournalDaysPanel } from "./journal-days-settings";
 import { useAiAvailability, useAiBlockedHint } from "./ai-context";
@@ -361,7 +362,8 @@ export function JournalSettingsDialog({
   const dayTitleCustom = options.dayTitleCustom || "";
   const dayPatternValid = validDayTitlePattern(dayPattern);
   const dayPatternPreview = dayTitle(todayIso(), PAGE_LOCALE, "custom", dayPattern);
-  const saveDayPattern = () => void save({ options: { dayTitleCustom: dayPattern.trim() } }, t("Muster gespeichert.", "Pattern saved."));
+  const patternSaved = useConfirm();
+  const saveDayPattern = () => void patternSaved.run(() => save({ options: { dayTitleCustom: dayPattern.trim() } }));
   const lock = async (next: string | null) => {
     if (next !== null && next !== pinAgain) return onError(t("Die PINs stimmen nicht überein.", "The PINs do not match."));
     setBusy(true);
@@ -713,14 +715,14 @@ export function JournalSettingsDialog({
               >
                 <div className="journal-inline-form">
                   <input type="url" placeholder="https://… .ics" value={ics} onChange={(e) => setIcs(e.target.value)} aria-label="iCal-Adresse" />
-                  <button
-                    type="button"
+                  <ConfirmButton
                     className="button"
                     disabled={busy || ics === (current.icsUrl || "")}
-                    onClick={() => void save({ icsUrl: ics.trim() }, ics.trim() ? t("Kalender verbunden.", "Calendar connected.") : t("Kalender entfernt.", "Calendar removed."))}
+                    done={t("Gespeichert", "Saved")}
+                    onClick={() => save({ icsUrl: ics.trim() })}
                   >
                     {t("Speichern", "Save")}
-                  </button>
+                  </ConfirmButton>
                 </div>
               </SettingsRow>
               <SettingsBlock>
@@ -855,9 +857,9 @@ export function JournalSettingsDialog({
                         if (e.key === "Enter" && !busy && dayPattern.trim() !== dayTitleCustom) saveDayPattern();
                       }}
                     />
-                    <button type="button" className="button" disabled={busy || dayPattern.trim() === dayTitleCustom} onClick={saveDayPattern}>
+                    <ConfirmButton className="button" state={patternSaved.state} done={t("Gespeichert", "Saved")} disabled={busy || dayPattern.trim() === dayTitleCustom} onClick={saveDayPattern}>
                       {t("Speichern", "Save")}
-                    </button>
+                    </ConfirmButton>
                   </div>
                   <small className="muted" aria-live="polite">
                     {dayPatternValid
@@ -1256,20 +1258,9 @@ export function JournalReview({
                   </button>
                 )
               ))}
-            <button
-              type="button"
-              className="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(reviewText(review, label));
-                  showNotice(t("Rückblick als Markdown kopiert.", "Review copied as Markdown."));
-                } catch {
-                  onError(t("Kopieren nicht möglich.", "Copying is not possible."));
-                }
-              }}
-            >
-              <Copy size={16} /> {t("Als Markdown kopieren", "Copy as Markdown")}
-            </button>
+            <CopyButton className="button" icon={<Copy size={16} />} value={() => reviewText(review, label)} onRefused={onError}>
+              {t("Als Markdown kopieren", "Copy as Markdown")}
+            </CopyButton>
           </div>
         </div>
       )}

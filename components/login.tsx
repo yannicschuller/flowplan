@@ -7,6 +7,7 @@
 // button for the way last used on this device, the other ways below it,
 // "Mit E-Mail und Passwort" opens the form in place – on phones at the
 // bottom, in reach of the thumb.
+import { ConfirmButton } from "./confirm-button";
 import { BrandLogo, useBrand } from "./brand-logo";
 import { formReturnPath, loginReturnPath } from "@/lib/page-location";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -728,21 +729,23 @@ export default function Login({
                 )}
               </p>
               <small className="muted">{t("Nichts angekommen? Schau auch im Spam-Ordner nach.", "Nothing arrived? Also check the spam folder.")}</small>
-              <button
-                type="button"
+              <ConfirmButton
                 className="button wide"
                 disabled={!!busy}
-                onClick={() =>
-                  void run("resend", async () => {
+                icon={<EnvelopeSimple size={18} />}
+                done={t("Unterwegs", "On its way")}
+                onClick={async () => {
+                  let sent = false;
+                  await run("resend", async () => {
                     await post("verify-resend", { email: pendingEmail });
                     setBusy("");
-                    setNotice(t("Der Link ist erneut unterwegs.", "The link is on its way again."));
-                  })
-                }
+                    sent = true;
+                  });
+                  return sent;
+                }}
               >
-                {busy === "resend" ? <SpinnerGap className="spin" /> : <EnvelopeSimple size={18} />}
                 {t("Link erneut senden", "Send the link again")}
-              </button>
+              </ConfirmButton>
             </div>
           )}
           {passwordForm && mode === "totp" && (

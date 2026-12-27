@@ -7,6 +7,7 @@
 // (FlowplanDesktop.notifications.test, flowplan-desktop 1.5.1 and newer;
 // older versions have no such method and get no button).
 import { useState } from "react";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import type { DesktopNotificationTestResult } from "@/lib/native-app";
 
@@ -51,23 +52,27 @@ export default function DesktopNotificationTest({ test, os }: { test: () => Prom
   return (
     <div className="push-test">
       <div className="push-actions">
-        <button
+        <ConfirmButton
           className="button"
           disabled={busy}
+          done={t("Gesendet", "Sent")}
           onClick={async () => {
             setBusy(true);
             setMessage("");
             try {
-              setMessage(desktopTestText(t, await test(), os));
+              const result = await test();
+              setMessage(desktopTestText(t, result, os));
+              return result.shown;
             } catch (error) {
               setMessage((error as Error).message);
+              return false;
             } finally {
               setBusy(false);
             }
           }}
         >
           {t("Testbenachrichtigung auf diesem Computer", "Test notification on this computer")}
-        </button>
+        </ConfirmButton>
       </div>
       {message && (
         <p className="setting-note" role="status">

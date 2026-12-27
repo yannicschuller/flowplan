@@ -8,6 +8,7 @@
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { ConfirmButton, CopyButton } from "../../confirm-button";
 import { MenuContent } from "../../menu-sheet";
 import {
   ArrowCounterClockwise,
@@ -48,7 +49,7 @@ import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
 import { Select } from "../../select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
-import { EmptyState, NumberField, SaveState, StatusBadge, useSaveState, type Tone } from "../../settings-ui";
+import { EmptyState, NumberField, SaveState, StatusBadge, confirmOf, useSaveButton, type Tone } from "../../settings-ui";
 import { AiUserSwitch } from "../../ai-settings";
 import { AiRulePanel } from "./ai-rule";
 import { PersonDirectoryGroups } from "./directory-groups";
@@ -550,16 +551,6 @@ function workspaceNameFor(name: string, t: (de: string, en: string) => string) {
   return t(`${genitive} Arbeitsbereich`, `${first}'s workspace`);
 }
 
-// Copies a link; where the clipboard is refused, the field stays to copy by hand.
-async function copyLink(url: string, t: (de: string, en: string) => string) {
-  try {
-    await navigator.clipboard.writeText(url);
-    showNotice(t("Link kopiert.", "Link copied."));
-  } catch {
-    showNotice(t("Kopieren ging nicht – markiere den Link und kopiere ihn selbst.", "Copying did not work – select the link and copy it yourself."));
-  }
-}
-
 // "Konto erstellen" (#433, lib/account-create.ts): name, address, role and
 // optionally a workspace; afterwards what happens next – the e-mail that
 // went out, or the link to hand over.
@@ -611,9 +602,7 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               {t("Fertig", "Done")}
             </button>
             {created.url && (
-              <button type="button" className="button primary" onClick={() => void copyLink(created.url!, t)}>
-                <Copy size={16} aria-hidden /> {t("Link kopieren", "Copy link")}
-              </button>
+              <CopyButton className="button primary" value={created.url!}>{t("Link kopieren", "Copy link")}</CopyButton>
             )}
           </div>
         </div>
@@ -1223,7 +1212,7 @@ function UserDrawer({
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [limits, setLimits] = useState(usage?.limits || {});
-  const [saveStatus, save] = useSaveState();
+  const [saveStatus, save] = useSaveButton();
   const clean = (l: object) =>
     JSON.stringify(
       Object.entries(l)
@@ -1515,22 +1504,22 @@ function UserDrawer({
             {accountLink ? (
               <span className="ux-email-change">
                 <input className="ux-reset-link" readOnly aria-label={t(`Link zum Festlegen des Passworts für ${u.name}`, `Link to set the password for ${u.name}`)} value={accountLink} onFocus={(e) => e.currentTarget.select()} />
-                <button type="button" className="button compact" onClick={() => void copyLink(accountLink, t)}>
-                  <Copy size={15} aria-hidden /> {t("Kopieren", "Copy")}
-                </button>
+                <CopyButton className="button compact" value={accountLink} />
               </span>
             ) : (
-              <button
-                type="button"
+              <ConfirmButton
                 className="button compact"
+                icon={<EnvelopeSimple size={15} aria-hidden />}
+                done={t("Unterwegs", "On its way")}
                 onClick={async () => {
                   const result = (await run({ action: "admin.accountLink", userId: u.id })) as { mailed?: boolean; url?: string } | undefined;
                   if (result?.url) setAccountLink(result.url);
                   else if (result?.mailed) setNote(t(`Neuer Link an ${u.email} verschickt.`, `New link sent to ${u.email}.`));
+                  return !!result?.mailed;
                 }}
               >
-                <EnvelopeSimple size={15} aria-hidden /> {t("Link erneut senden", "Resend link")}
-              </button>
+                {t("Link erneut senden", "Resend link")}
+              </ConfirmButton>
             )}
           </div>
         )}
@@ -1892,10 +1881,10 @@ function UserDrawer({
         </details>
         {(limitsChanged || saveStatus.state !== "idle") && (
           <div className="ux-save">
-            <SaveState status={saveStatus} />
-            <button className="button primary compact" disabled={!limitsChanged || saveStatus.state === "saving"}>
+            <SaveState status={saveStatus} errorOnly />
+            <ConfirmButton type="submit" className="button primary compact" state={confirmOf(saveStatus)} done={t("Gespeichert", "Saved")} disabled={!limitsChanged || saveStatus.state === "saving"}>
               {t("Grenzen speichern", "Save limits")}
-            </button>
+            </ConfirmButton>
           </div>
         )}
       </form>

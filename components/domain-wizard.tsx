@@ -28,6 +28,7 @@
 import { useRef, useState, type RefObject } from "react";
 import { ArrowSquareOut, Globe, LockSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import { REGISTRARS, dnsRecords, domainInput, domainProblem, domainStage, zoneOf, type DnsRecord, type Registrar } from "@/lib/domain-setup";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
@@ -140,7 +141,7 @@ export function DomainWizard({
       id: "check",
       label: t("Prüfen", "Check"),
       skippable: true,
-      content: <CheckStep domain={domain} busy={busy} error={error} onVerify={() => void verify()} />,
+      content: <CheckStep domain={domain} busy={busy} error={error} onVerify={async () => !!(await verify())?.domain?.verified} />,
     },
     { id: "https", label: "HTTPS", skippable: true, content: <HttpsStep domain={domain} /> },
     { id: "page", label: t("Seite", "Page"), content: <PageStep domain={domain} title={title} pages={pages} /> },
@@ -285,7 +286,7 @@ function DnsStep({ domain, appHost }: { domain: DomainState["domain"]; appHost: 
   );
 }
 
-function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["domain"]; busy: string; error: string; onVerify: () => void }) {
+function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["domain"]; busy: string; error: string; onVerify: () => Promise<boolean> }) {
   const t = useT();
   if (!domain) return <p className="wizard-hint">{t("Trag zuerst die Domain ein.", "Add the domain first.")}</p>;
   const stage = domainStage(domain);
@@ -294,9 +295,9 @@ function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["dom
     <div className="setup-step">
       <p className="wizard-hint">{t("Flowplan sucht den TXT-Eintrag. Erst wenn er gefunden ist, zeigt die Domain die Veröffentlichung.", "Flowplan looks for the TXT record. Only once it is found does the domain show the publication.")}</p>
       <div className="setup-inline">
-        <button type="button" className="button primary" disabled={!!busy || stage === "verified"} onClick={onVerify}>
-          <MagnifyingGlass size={16} aria-hidden /> {busy === "verify" ? t("Wird geprüft …", "Checking …") : stage === "failed" ? t("Erneut prüfen", "Check again") : t("Jetzt prüfen", "Check now")}
-        </button>
+        <ConfirmButton className="button primary" disabled={!!busy || stage === "verified"} icon={<MagnifyingGlass size={16} aria-hidden />} done={t("Bestätigt", "Verified")} onClick={onVerify}>
+          {stage === "failed" ? t("Erneut prüfen", "Check again") : t("Jetzt prüfen", "Check now")}
+        </ConfirmButton>
       </div>
       {error && <SetupNote tone="error" title={error} />}
       {stage === "verified" ? (

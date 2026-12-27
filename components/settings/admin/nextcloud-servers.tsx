@@ -6,7 +6,7 @@
 // NEXTCLOUD_ALLOW_PRIVATE=true) and names the first it refuses.
 import { useEffect, useId, useState } from "react";
 import { useT } from "../../i18n";
-import { SaveState, SettingRow, useSaveState } from "../../settings-ui";
+import { SettingRow, useSaveButton, SaveActions } from "../../settings-ui";
 import { useInstanceSettings } from "./parts";
 
 const listOf = (text: string) =>
@@ -19,7 +19,7 @@ export function NextcloudServers() {
   const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const stored = (settings?.nextcloudServers ?? []).join("\n");
   const [draft, setDraft] = useState(stored);
   useEffect(() => setDraft(stored), [stored]);
@@ -41,21 +41,7 @@ export function NextcloudServers() {
     >
       <div className="admin-text-setting multiline">
         <textarea id={id} rows={3} maxLength={6000} placeholder="https://cloud.example.org" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
-        {(dirty || status.state !== "idle") && (
-          <span className="admin-text-actions">
-            {dirty && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={() => void run(() => save({ nextcloudServers: listOf(draft) }))} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
-          </span>
-        )}
+        <SaveActions dirty={dirty} status={status} onDiscard={() => setDraft(stored)} onSave={() => void run(() => save({ nextcloudServers: listOf(draft) }))} />
       </div>
     </SettingRow>
   );

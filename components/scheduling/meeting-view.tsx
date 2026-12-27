@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { loadView } from "../view-fallback";
 import { Avatar, api, reportError } from "../ui";
@@ -352,7 +353,6 @@ function MeetingDetailView({
     const pageId = (opened?.pageId as string | null) ?? m.pageId;
     if (pageId) openPage(pageId);
   };
-  const copy = () => void navigator.clipboard?.writeText(m.guest!.url).then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
   // Its call runs on past the planned end (#1126): still "Läuft gerade".
   const status = m.status === "poll" ? "poll" : m.running || m.callRunning ? "running" : "scheduled";
   const admittedGuests = m.waiting.filter((g) => g.state !== "waiting");
@@ -518,9 +518,9 @@ function MeetingDetailView({
                 <small>{t("Wer den Link hat, kommt in den Warteraum; du lässt Gäste herein. Gäste hören, sehen und teilen nur den Anruf.", "Whoever has the link gets into the waiting room; you let guests in. Guests only hear, see and share in the call.")}</small>
                 <div className="mv-link">
                   <input className="input mv-link-field" readOnly value={m.guest.url} aria-label={t("Gastlink", "Guest link")} onFocus={(e) => e.currentTarget.select()} />
-                  <button type="button" className="button compact" onClick={copy}>
-                    <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
-                  </button>
+                  <CopyButton className="button compact" icon={<Copy size={14} aria-hidden />} value={m.guest.url}>
+                    {t("Kopieren", "Copy")}
+                  </CopyButton>
                   <button
                     type="button"
                     className="icon-button mv-link-more"

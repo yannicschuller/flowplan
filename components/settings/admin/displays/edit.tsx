@@ -10,11 +10,12 @@ import type { AdminDisplay, AdminDisplayItem, AdminDisplays } from "@/lib/displa
 import type { DisplayWindow } from "@/lib/displays/schedule";
 import { newIdempotencyKey } from "@/lib/idempotency-key";
 import { LANGUAGES, LOCALES } from "@/lib/i18n";
+import { ConfirmButton } from "../../../confirm-button";
 import { useT } from "../../../i18n";
 import { confirmDanger } from "../../../confirm-dialog";
 import { Select } from "../../../select";
 import { Segmented, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle } from "../../../settings-dialog";
-import { SaveState, StatusBadge, useSaveState } from "../../../settings-ui";
+import { SaveState, StatusBadge, useSaveState, confirmOf, useSaveButton } from "../../../settings-ui";
 import { showNotice } from "../../../ui";
 import { ItemForm, type ItemDraft } from "./item-form";
 import { itemName, kindNames, roomOpenTo, typeNames } from "./names";
@@ -35,7 +36,7 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
   const [tab, setTab] = useState<Tab>(display.items.length ? "general" : "content");
   const [general, setGeneral] = useState<General | null>(null);
   const [content, setContent] = useState<Content | null>(null);
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const shownGeneral = general ?? generalOf(display);
   const shownContent = content ?? contentOf(display);
   const dirty = !!general || !!content;
@@ -71,23 +72,23 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
       ]}
       footer={
         dirty || status.state !== "idle" ? (
-          <SettingsFooter text={status.state === "idle" ? t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} />}>
+          <SettingsFooter text={status.state === "idle" ? t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} errorOnly />}>
             {dirty && (
-              <>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    setGeneral(null);
-                    setContent(null);
-                  }}
-                >
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" disabled={status.state === "saving" || !shownGeneral.name.trim()} onClick={() => void save()}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setGeneral(null);
+                  setContent(null);
+                }}
+              >
+                {t("Verwerfen", "Discard")}
+              </button>
+            )}
+            {(dirty || status.state !== "error") && (
+              <ConfirmButton className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} disabled={status.state === "saving" || !shownGeneral.name.trim()} onClick={() => void (dirty && save())}>
+                {t("Speichern", "Save")}
+              </ConfirmButton>
             )}
           </SettingsFooter>
         ) : undefined

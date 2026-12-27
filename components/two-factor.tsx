@@ -16,6 +16,7 @@ import {
   browserSupportsWebAuthn,
   startRegistration,
 } from "@simplewebauthn/browser";
+import { CopyButton } from "./confirm-button";
 import { AuthScreen, type AuthFrame } from "./auth-screen";
 import { AppProfilesLink } from "./app-profiles-link";
 import { useT } from "./i18n";
@@ -224,24 +225,12 @@ export function TwoFactorSettings({
             ))}
           </ol>
           <div className="two-factor-actions">
-            <button
-              type="button"
+            <CopyButton
               className="button compact"
-              onClick={() =>
-                void navigator.clipboard.writeText(codesText).then(
-                  () => setNotice(t("Codes kopiert", "Codes copied")),
-                  () =>
-                    setNotice(
-                      t(
-                        "Bitte die Codes von Hand kopieren.",
-                        "Please copy the codes by hand.",
-                      ),
-                    ),
-                )
-              }
-            >
-              <Copy size={15} /> {t("Kopieren", "Copy")}
-            </button>
+              icon={<Copy size={15} />}
+              value={codesText}
+              onRefused={() => setNotice(t("Bitte die Codes von Hand kopieren.", "Please copy the codes by hand."))}
+            />
             <a
               className="button compact"
               download="flowplan-recovery-codes.txt"

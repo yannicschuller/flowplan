@@ -17,6 +17,7 @@ import {
   type WarningTrigger,
 } from "@/lib/ops-warnings";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { ConfirmButton, useConfirm } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
 import { StatusBadge, Switch } from "../../settings-ui";
@@ -97,22 +98,24 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
   const [off, setOff] = useState<WarningTrigger[]>(data.off);
   const [draft, setDraft] = useState<Partial<Record<WarningThreshold, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const [error, setError] = useState("");
+  const saving = useConfirm();
   const saved = data.off.join();
   // The page polls: only another saved value resets what is being changed.
   useEffect(() => setOff(saved ? (saved.split(",") as WarningTrigger[]) : []), [saved]);
   const dirty = Object.keys(draft).length > 0 || [...off].sort().join() !== [...data.off].sort().join();
   const save = async (body: { off: WarningTrigger[]; thresholds: Partial<Record<WarningThreshold, number>> }) => {
     setBusy(true);
-    setNote(null);
+    setError("");
     try {
       await api("/api/admin/monitoring", { action: "warnings.save", ...body });
       setDraft({});
       setOff(body.off);
-      setNote({ text: t("Gespeichert.", "Saved."), error: false });
       onChange();
+      return true;
     } catch (e) {
-      setNote({ text: (e as Error).message, error: true });
+      setError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -142,7 +145,7 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
               .map(([key, value]) => [key, Number(value.replace(",", ".")) / (isShareThreshold(key as WarningThreshold) ? 100 : 1)] as const)
               .filter(([, value]) => Number.isFinite(value)),
           );
-          void save({ off, thresholds });
+          void saving.run(() => save({ off, thresholds }));
         }}
       >
         {WARNING_TRIGGERS.map((trigger) => {
@@ -188,14 +191,14 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
           );
         })}
         <div className="mon-advice-actions">
-          <button type="submit" className="button primary compact" disabled={!dirty || busy}>
+          <ConfirmButton type="submit" className="button primary compact" state={saving.state} done={t("Gespeichert", "Saved")} disabled={!dirty || busy}>
             {t("Speichern", "Save")}
-          </button>
-          <button type="button" className="button compact" disabled={busy} onClick={() => void save({ off: [], thresholds: { ...WARNING_DEFAULTS } })}>
+          </ConfirmButton>
+          <ConfirmButton className="button compact" done={t("Gespeichert", "Saved")} disabled={busy} onClick={() => save({ off: [], thresholds: { ...WARNING_DEFAULTS } })}>
             {t("Standardwerte", "Defaults")}
-          </button>
-          <span className={note?.error ? "mon-warnings-hint" : "muted"} role="status">
-            {note?.text}
+          </ConfirmButton>
+          <span className="mon-warnings-hint" role="status">
+            {error}
           </span>
         </div>
         <p className="muted mon-small">

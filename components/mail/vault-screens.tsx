@@ -10,6 +10,7 @@ import { useState } from "react";
 import { DownloadSimple, Copy, Fingerprint, Key, LockSimple, ScanSmiley, Warning, EnvelopeSimple } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
 import { passphraseStrength } from "@/lib/mail-app/prefs";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { PasswordInput } from "../password-input";
 import { download, Modal } from "../ui";
@@ -64,21 +65,13 @@ export function StrengthMeter({ passphrase }: { passphrase: string }) {
 
 export function RecoveryKeyBox({ recoveryKey }: { recoveryKey: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
   return (
     <>
       <code className="mail-recovery" data-testid="mail-recovery-key">
         {recoveryKey}
       </code>
       <div className="mail-actions-row">
-        <Button
-          icon={<Copy size={16} />}
-          onClick={() => {
-            void navigator.clipboard?.writeText(recoveryKey).then(() => setCopied(true), () => setCopied(false));
-          }}
-        >
-          {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-        </Button>
+        <CopyButton className="ui-button ui-button-secondary ui-size-md" icon={<Copy size={16} />} value={recoveryKey} />
         <Button icon={<DownloadSimple size={16} />} onClick={() => download("flowplan-mail-recovery-key.txt", recoverySheet(recoveryKey, t))}>
           {t("Herunterladen", "Download")}
         </Button>

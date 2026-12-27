@@ -7,17 +7,8 @@
 // No inline styles (strict CSP): app/setup-wizards.css.
 import { useId, type ReactNode } from "react";
 import { CheckCircle, Circle, Copy, Info, Warning, XCircle, type Icon } from "@phosphor-icons/react";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
-import { showToast } from "./toast";
-
-async function copyText(text: string, done: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ text: done });
-  } catch {
-    /* the value stays selectable */
-  }
-}
 
 export type Tile<V extends string> = { value: V; label: string; description?: string; icon: Icon };
 // Radio tiles (the feature assistant's look, app/feature-assistant.css).
@@ -56,9 +47,7 @@ export function CopyValue({ label, value, copyLabel }: { label: string; value: s
     <div className="setup-copy">
       <span className="setup-copy-label">{label}</span>
       <code className="setup-copy-value">{value}</code>
-      <button type="button" className="icon-button" aria-label={copyLabel ?? t(`${label} kopieren`, `Copy ${label}`)} title={t("Kopieren", "Copy")} onClick={() => void copyText(value, t("Kopiert.", "Copied."))}>
-        <Copy size={16} />
-      </button>
+      <CopyButton className="icon-button" label={copyLabel ?? t(`${label} kopieren`, `Copy ${label}`)} icon={<Copy size={16} />} value={value} />
     </div>
   );
 }
@@ -71,9 +60,9 @@ export function CopyBlock({ label, shown, copied, copyLabel }: { label: string; 
     <div className="setup-block">
       <div className="setup-block-head">
         <span>{label}</span>
-        <button type="button" className="button compact" onClick={() => void copyText(copied ?? shown, t("Kopiert.", "Copied."))}>
-          <Copy size={14} aria-hidden /> {copyLabel}
-        </button>
+        <CopyButton className="button compact" icon={<Copy size={14} aria-hidden />} value={copied ?? shown}>
+          {copyLabel}
+        </CopyButton>
       </div>
       <pre className="setup-block-text" tabIndex={0} aria-label={label}>
         {shown}

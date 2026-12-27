@@ -5,12 +5,13 @@
 // mounted while the dialog is open: their counts feed the summary, and a
 // half-filled form survives switching tabs.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowSquareOut, CaretRight, Check, Copy, FolderSimple, Globe, Link as LinkIcon, TrayArrowDown, Users } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretRight, Copy, FolderSimple, Globe, Link as LinkIcon, TrayArrowDown, Users } from "@phosphor-icons/react";
 import type { Page, Role, Space } from "@/lib/types";
 import type { ShareLink } from "@/lib/share-links";
 import type { PublicAppearance, PublicAppearanceChange } from "@/lib/public-appearance";
 import { PERSONAL_FONTS, personalFontOf } from "@/lib/personal-font";
 import { SYSTEM_FONT, bundledFont } from "@/lib/theme-fonts";
+import { CopyButton } from "./confirm-button";
 import { Select } from "./select";
 import { pageLocationHash } from "@/lib/page-location";
 import { AiBlockToggle } from "./ai-settings";
@@ -102,8 +103,6 @@ export function ShareDialog({
   const id = useId();
   const [tab, setTab] = useState<Tab>("people"),
     [people, setPeople] = useState<number | null>(null),
-    [copied, setCopied] = useState<"page" | "public" | null>(null),
-    [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   // Who may share publicly (#819): asked once per opening.
@@ -115,7 +114,6 @@ export function ShareDialog({
     setTab("people");
     setPeople(null);
     setProtection(null);
-    setStatus("");
   }, [open, page?.id]);
   const pageId = page?.id;
   const links = role !== "viewer";
@@ -135,16 +133,6 @@ export function ShareDialog({
     e.preventDefault();
     setTab(list[next].key);
     tabs.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
-  };
-  const copy = async (what: "page" | "public", value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(what);
-      setStatus(t("Link kopiert", "Link copied"));
-      setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
-    } catch {
-      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-    }
   };
   const publish = (patch: { enabled: boolean; includeChildren?: boolean; autoChildren?: boolean; allowCopy?: boolean; externalLinkIcon?: boolean; sidebar?: boolean; appearance?: PublicAppearanceChange }) => {
     const includeChildren = patch.includeChildren ?? !!publication?.includeChildren;
@@ -355,10 +343,7 @@ export function ShareDialog({
               <>
                 <div className="sh-url">
                   <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="button compact" onClick={() => void copy("public", publicUrl)}>
-                    {copied === "public" ? <Check aria-hidden /> : <Copy aria-hidden />}
-                    {t("Kopieren", "Copy")}
-                  </button>
+                  <CopyButton className="button compact" value={publicUrl} onRefused={onError} />
                   <a className="icon-button" href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Veröffentlichte Seite öffnen", "Open the published page")}>
                     <ArrowSquareOut aria-hidden />
                   </a>
@@ -522,21 +507,18 @@ export function ShareDialog({
           </section>
 
           <div className="sh-footer">
-            <button
-              type="button"
+            <CopyButton
               className="button compact"
-              onClick={() => void copy("page", `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`)}
+              icon={<LinkIcon aria-hidden />}
+              value={() => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`}
+              onRefused={onError}
             >
-              {copied === "page" ? <Check aria-hidden /> : <LinkIcon aria-hidden />}
               {t("Link zur Seite kopieren", "Copy link to page")}
-            </button>
+            </CopyButton>
             <button type="button" className="button compact primary" onClick={onClose}>
               {t("Fertig", "Done")}
             </button>
           </div>
-          <p role="status" className="sr-only">
-            {status}
-          </p>
         </div>
       )}
     </Modal>

@@ -5,8 +5,9 @@
 // what new files are made as. OFFICE_SERVER_URL in the environment wins; the
 // address is then only shown.
 import { useEffect, useId, useState } from "react";
+import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
-import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
+import { SettingGroup, SettingRow, useSaveButton, SaveActions } from "../../settings-ui";
 import { serverMessage } from "@/lib/server-message";
 import { testOfficeServer } from "@/lib/office-client";
 import type { OfficeCheck } from "@/lib/office-server";
@@ -22,7 +23,7 @@ export function OfficeServerSettings() {
   const id = useId();
   const { data } = useAdminData();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const fixed = data?.officeServerFixed ?? null;
   const stored = fixed ?? settings?.officeServerUrl ?? "";
   const [draft, setDraft] = useState(stored);
@@ -34,8 +35,10 @@ export function OfficeServerSettings() {
     setCheck({ busy: true });
     try {
       setCheck({ found: await testOfficeServer(fixed === null ? draft.trim() : undefined) });
+      return true;
     } catch (e) {
       setCheck({ error: serverMessage(e instanceof Error ? e.message : String(e)) });
+      return false;
     }
   }
   const list = (extensions: string[]) => extensions.map((e) => `.${e}`).join(", ");
@@ -74,21 +77,11 @@ export function OfficeServerSettings() {
           <input id={id} type="url" inputMode="url" maxLength={500} placeholder="https://office.example.org" value={fixed === "" ? "off" : draft} disabled={fixed !== null} onChange={(e) => setDraft(e.target.value)} spellCheck={false} autoComplete="off" />
           <span className="admin-text-actions">
             {fixed !== "" && draft.trim() && (
-              <button type="button" className="button" onClick={() => void test()} disabled={check.busy}>
-                {check.busy ? t("Wird geprüft …", "Testing …") : t("Verbindung testen", "Test connection")}
-              </button>
+              <ConfirmButton className="button" onClick={test} disabled={check.busy} done={t("Verbunden", "Connected")}>
+                {t("Verbindung testen", "Test connection")}
+              </ConfirmButton>
             )}
-            {dirty && fixed === null && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={() => void run(() => save({ officeServerUrl: draft.trim() }))} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
+            {fixed === null && <SaveActions dirty={dirty} status={status} onDiscard={() => setDraft(stored)} onSave={() => void run(() => save({ officeServerUrl: draft.trim() }))} />}
           </span>
           {check.error && (
             <p className="office-server-check" role="alert">

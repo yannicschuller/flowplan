@@ -9,13 +9,13 @@
 import { useState } from "react";
 import { ArrowSquareOut, Copy } from "@phosphor-icons/react";
 import { githubIssue, publicReportText, type PublicErrorReport } from "@/lib/error-report";
+import { CopyButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { Modal } from "../../ui";
 
 export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorReport; onClose: () => void }) {
   const t = useT();
   const issue = githubIssue(report);
-  const [copied, setCopied] = useState(false);
   const fields: [string, string][] = [
     [t("Was ist passiert?", "What happened?"), issue.fields.what],
     [t("Schritte zum Nachstellen", "Steps to reproduce"), issue.fields.steps],
@@ -45,21 +45,9 @@ export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorRepor
           </section>
         ))}
         <div className="modal-actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() =>
-              void navigator.clipboard
-                .writeText(publicReportText(report))
-                .then(() => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                })
-                .catch(() => {})
-            }
-          >
-            <Copy size={15} aria-hidden /> {copied ? t("Kopiert", "Copied") : t("Bericht kopieren", "Copy report")}
-          </button>
+          <CopyButton className="button" icon={<Copy size={15} aria-hidden />} value={() => publicReportText(report)}>
+            {t("Bericht kopieren", "Copy report")}
+          </CopyButton>
           <a className="button primary" href={issue.url} target="_blank" rel="noopener noreferrer">
             <ArrowSquareOut size={15} aria-hidden /> {t("Auf GitHub öffnen", "Open on GitHub")}
           </a>

@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { ANDROID_APK_URL, APP_STORE_URL, DOWNLOAD_URL } from "@/lib/app-links";
 import { friendlyError } from "./ui";
@@ -203,8 +204,10 @@ export function OfflineSettings({
                 )
               : updatedText(result),
       );
+      return result.status === "done" && !result.failed?.length;
     } catch (error) {
       setMessage(isStorageRefusal(error) ? storageText() : friendlyError(error));
+      return false;
     } finally {
       setBusy(false);
       setProgress(null);
@@ -468,9 +471,9 @@ export function OfflineSettings({
               <StatusBadge tone={updated ? "ok" : "warn"}>
                 {t("An", "On")}
               </StatusBadge>
-              <button className="button" disabled={busy} aria-describedby={busy ? waitId : undefined} onClick={() => void update()}>
+              <ConfirmButton className="button" disabled={busy} done={t("Aktualisiert", "Updated||offline copy")} aria-describedby={busy ? waitId : undefined} onClick={() => update()}>
                 {t("Jetzt aktualisieren", "Update now")}
-              </button>
+              </ConfirmButton>
             </SettingRow>
             {syncing && (
               <div className="offline-sync-float" aria-hidden="true">

@@ -4,6 +4,7 @@
 // accepted), verifies, and picks logo, accent colour, favicon and footer
 // text. In the share dialog's "Web" tab: the domain as one row that unfolds,
 // the look folded away under "Aussehen".
+import { ConfirmButton, CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { useCallback, useEffect, useId, useState } from "react";
 import { CaretRight, Copy, MagicWand } from "@phosphor-icons/react";
@@ -68,14 +69,15 @@ export function PublicationDomain({
       const next = await api<DomainState>(url, body);
       setState(next);
       setTheme(next.theme);
+      return next;
     } catch (e) {
       onError((e as Error).message);
+      return null;
     } finally {
       setBusy(false);
     }
   };
   if (!state) return null;
-  const copy = (value: string) => void navigator.clipboard.writeText(value).catch(() => {});
   const field = (key: "logo" | "favicon" | "footer", label: string, placeholder: string) => (
     <label className="publication-theme-field">
       <span>{label}</span>
@@ -154,9 +156,7 @@ export function PublicationDomain({
                       <code>{domain.record.type}</code>
                       <code>{domain.record.name}</code>
                       <code>{domain.record.value}</code>
-                      <button className="icon-button" aria-label={t("Wert kopieren", "Copy value")} onClick={() => copy(domain.record.value)}>
-                        <Copy size={14} />
-                      </button>
+                      <CopyButton className="icon-button" label={t("Wert kopieren", "Copy value")} icon={<Copy size={14} />} value={domain.record.value} />
                     </div>
                     {domain.lastError && <p className="form-error">{domain.lastError}</p>}
                   </>
@@ -164,9 +164,9 @@ export function PublicationDomain({
                 {editable && (
                   <div className="domain-actions">
                     {!domain.verified && (
-                      <button className="button compact primary" disabled={busy} onClick={() => void run("/api/domains/verify", { pageId })}>
-                        {busy ? t("Wird geprüft …", "Checking …") : t("Jetzt prüfen", "Check now")}
-                      </button>
+                      <ConfirmButton className="button compact primary" disabled={busy} done={t("Bestätigt", "Verified")} onClick={async () => !!(await run("/api/domains/verify", { pageId }))?.domain?.verified}>
+                        {t("Jetzt prüfen", "Check now")}
+                      </ConfirmButton>
                     )}
                     <button className="button compact" disabled={busy} onClick={() => void run("/api/command", { action: "domain.remove", pageId })}>
                       {t("Domain entfernen", "Remove domain")}
@@ -239,9 +239,9 @@ export function PublicationDomain({
           </div>
           {editable && (
             <div className="sh-form-actions">
-              <button className="button compact" disabled={busy} onClick={() => void run("/api/command", { action: "publication.theme", pageId, theme })}>
+              <ConfirmButton className="button compact" done={t("Gespeichert", "Saved")} disabled={busy} onClick={async () => !!(await run("/api/command", { action: "publication.theme", pageId, theme }))}>
                 {t("Aussehen speichern", "Save appearance")}
-              </button>
+              </ConfirmButton>
             </div>
           )}
         </div>

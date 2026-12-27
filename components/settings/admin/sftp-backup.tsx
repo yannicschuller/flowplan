@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { ConfirmButton, useConfirm } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
@@ -77,6 +78,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
   const [busy, setBusy] = useState("");
   const [test, setTest] = useState<SftpTest | null>(null);
   const [note, setNote] = useState("");
+  const saving = useConfirm();
   // "Backup-Ziel einrichten …" (components/backup-target-wizard.tsx).
   const [wizard, setWizard] = useState(false);
   const load = useCallback(async () => {
@@ -167,14 +169,14 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         ...(passphrase ? { passphrase } : {}),
       },
     });
-    if (!next) return;
+    if (!next) return false;
     setForm(next.settings);
     setPassword("");
     setPrivateKey("");
     setPassphrase("");
-    setNote(t("Gespeichert.", "Saved."));
     // A new server: its host key is looked at right away.
     if (!next.settings.hostKey) await check();
+    return true;
   };
   const check = async () => {
     const next = await act("test", { action: "test" });
@@ -183,6 +185,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       if (next.test.state === "ok")
         setNote(t(`Verbindung in Ordnung · ${next.test.backups} Sicherungen im Ordner`, `Connection fine · ${next.test.backups} backups in the folder`));
     }
+    return next?.test?.state === "ok";
   };
   const trust = async (fingerprint: string) => {
     const next = await act("trust", { action: "trust", fingerprint });
@@ -214,14 +217,16 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
             <MagicWand size={16} aria-hidden /> {t("Backup-Ziel einrichten …", "Set up a backup target …")}
           </button>
         ) : saved ? (
-          <button
-            type="button"
+          // The transfer runs on in the background; the row below follows it.
+          <ConfirmButton
             className="button primary"
             disabled={!!busy || running || !state.settings.hostKey}
-            onClick={() => void act("run", { action: "run" })}
+            icon={<CloudArrowUp size={16} aria-hidden />}
+            done={t("Gestartet", "Started")}
+            onClick={async () => !!(await act("run", { action: "run" }))}
           >
-            <CloudArrowUp size={16} aria-hidden /> {busy === "run" || running ? t("Sichert …", "Backing up …") : t("Jetzt sichern", "Back up now")}
-          </button>
+            {running ? t("Sichert …", "Backing up …") : t("Jetzt sichern", "Back up now")}
+          </ConfirmButton>
         ) : undefined
       }
     >
@@ -266,9 +271,12 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       )}
       {saved && (
         <SettingRow label={t("Platz auf dem SFTP-Ziel", "Space on the SFTP target")} description={<SpaceText space={state.status.space} />}>
-          <button type="button" className="button compact" disabled={!!busy || running || !state.settings.hostKey} onClick={() => void act("space", { action: "space" })}>
-            {busy === "space" ? t("Liest …", "Reading …") : t("Aktualisieren", "Refresh")}
-          </button>
+          <ConfirmButton className="button compact" disabled={!!busy || running || !state.settings.hostKey} done={t("Aktualisiert", "Refreshed")} onClick={async () => {
+              const next = await act("space", { action: "space" });
+              return !!next && !next.status.space?.error;
+            }}>
+            {t("Aktualisieren", "Refresh")}
+          </ConfirmButton>
         </SettingRow>
       )}
       {test && test.state !== "ok" && (
@@ -318,7 +326,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         className="setting-row wide move-form sftp-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          void saving.run(save);
         }}
       >
         <div className="sftp-grid">
@@ -423,13 +431,13 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
           </small>
         )}
         <div className="move-inline">
-          <button type="submit" className="button primary" disabled={!!busy}>
-            {busy === "save" ? t("Speichert …", "Saving …") : t("Speichern", "Save")}
-          </button>
+          <ConfirmButton type="submit" className="button primary" disabled={!!busy} state={saving.state} done={t("Gespeichert", "Saved")}>
+            {t("Speichern", "Save")}
+          </ConfirmButton>
           {saved && (
-            <button type="button" className="button" disabled={!!busy} onClick={() => void check()}>
-              <PlugsConnected size={16} aria-hidden /> {busy === "test" ? t("Prüft …", "Checking …") : t("Verbindung testen", "Test connection")}
-            </button>
+            <ConfirmButton className="button" disabled={!!busy} icon={<PlugsConnected size={16} aria-hidden />} done={t("Verbunden", "Connected")} onClick={check}>
+              {t("Verbindung testen", "Test connection")}
+            </ConfirmButton>
           )}
           {saved && (
             <button

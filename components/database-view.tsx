@@ -1,4 +1,5 @@
 "use client";
+import { CopyButton } from "./confirm-button";
 import { SlaChip } from "./sla-chip";
 import { clockOptions } from "@/lib/clock";
 import { postUpload } from "@/lib/upload-progress";
@@ -1877,24 +1878,13 @@ function DatabaseViewBody({
         >
           <Star size={17} weight={starred ? "fill" : "regular"} />
         </button>
-        <button
-          type="button"
+        <CopyButton
           className="icon-button"
-          aria-label={t("Link kopieren", "Copy link")}
-          title={t("Link kopieren", "Copy link")}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`,
-              );
-              showToast({ text: t("Link kopiert", "Link copied") });
-            } catch {
-              onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-            }
-          }}
-        >
-          <LinkIcon size={17} />
-        </button>
+          label={t("Link kopieren", "Copy link")}
+          icon={<LinkIcon size={17} />}
+          value={() => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`}
+          onRefused={onError}
+        />
         {editable && row.role !== "viewer" && (
           // Share this record alone (#231); the database's Share stays with the database.
           <button

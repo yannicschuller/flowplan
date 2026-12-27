@@ -3,6 +3,7 @@
 // Administration → Überwachung.
 import { clockOptions } from "@/lib/clock";
 import { useId, useState } from "react";
+import { ConfirmButton, useConfirm } from "./confirm-button";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CONTROL, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
@@ -27,6 +28,7 @@ export function AlertsForm({
 }) {
   const t = useT();
   const own = useId();
+  const save = useConfirm();
   const [url, setUrl] = useState(alerts.url);
   const [events, setEvents] = useState<AlertEvent[]>(alerts.events);
   const labels: [AlertEvent, string][] = [
@@ -53,7 +55,7 @@ export function AlertsForm({
         className="mon-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void send({ action: "alerts.save", url, events });
+          void save.run(() => send({ action: "alerts.save", url, events }));
         }}
       >
         <SettingRow label={t("Webhook-Adresse", "Webhook address")} description={t("https:// – z. B. ein Kanal in Slack, Teams oder ntfy.", "https:// – e.g. a channel in Slack, Teams or ntfy.")} id={`${own}-url`}>
@@ -80,17 +82,17 @@ export function AlertsForm({
           </SettingRow>
         )}
         <div className="mon-form-actions">
-          <button className="button primary" disabled={busy}>
+          <ConfirmButton type="submit" className="button primary" disabled={busy} state={save.state} done={t("Gespeichert", "Saved")}>
             {t("Speichern", "Save")}
-          </button>
+          </ConfirmButton>
           {alerts.url && (
             <>
-              <button type="button" className="button" disabled={busy} onClick={() => void send({ action: "alerts.test" })}>
+              <ConfirmButton className="button" disabled={busy} done={t("Gesendet", "Sent")} onClick={() => send({ action: "alerts.test" })}>
                 {t("Test senden", "Send test")}
-              </button>
-              <button type="button" className="button" disabled={busy} onClick={() => void send({ action: "alerts.check" })}>
+              </ConfirmButton>
+              <ConfirmButton className="button" disabled={busy} done={t("Geprüft", "Checked")} onClick={() => send({ action: "alerts.check" })}>
                 {t("Jetzt prüfen", "Check now")}
-              </button>
+              </ConfirmButton>
               <button
                 type="button"
                 className="button"

@@ -11,6 +11,7 @@ import { Copy, ShareNetwork, UserCirclePlus } from "@phosphor-icons/react";
 import type { CallGuestLinkView } from "@/lib/scheduling/call-guest-link";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { api } from "../ui";
 import { showToast } from "../toast";
@@ -109,7 +110,6 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
   // Guests let in or in the call: a moderator sends them out here (who
   // waits shows in the banner at the top of the call).
   const inCall = link.guests.filter((g) => g.state === "incall" || g.state === "admitted");
-  const copy = () => void navigator.clipboard?.writeText(url ?? "").then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
   return (
     <fieldset className="call-tool call-guest-link">
       <legend>
@@ -126,9 +126,7 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
         <>
           <p className="call-guest-url">{url}</p>
           <div className="call-tool-row">
-            <button type="button" className="button compact" onClick={copy}>
-              <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
-            </button>
+            <CopyButton className="button compact" icon={<Copy size={14} aria-hidden />} value={url} />
             {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
               <button type="button" className="button compact" onClick={() => void navigator.share({ url }).catch(() => {})}>
                 <ShareNetwork size={14} aria-hidden /> {t("Teilen", "Share")}

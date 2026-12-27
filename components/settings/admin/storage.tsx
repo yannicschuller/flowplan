@@ -12,9 +12,10 @@ import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
-import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
+import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, confirmOf, useSaveButton } from "../../settings-ui";
 import { StorageCounts, StorageUsage, bytes, useStorageOverview } from "../../admin-storage";
 import { useAdminData, type AdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
@@ -140,7 +141,7 @@ export default function StorageSection() {
 // (with its settings) and a run right now.
 function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaited<ReturnType<typeof useStorageOverview>>; onChange: () => Promise<void> }) {
   const t = useT();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const [note, setNote] = useState("");
   const backup = data.backup;
   const s3 = storage.data?.objectStorage;
@@ -151,10 +152,11 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
       title={t("Einstellungen der Sicherung", "Backup settings")}
       description={t("S3-Spiegel, Litestream, Zeitplan und wie viele Sicherungen bleiben.", "S3 mirror, Litestream, schedule and how many backups are kept.")}
       actions={
-        <button
-          type="button"
+        <ConfirmButton
           className="button primary compact"
           disabled={status.state === "saving"}
+          state={confirmOf(status)}
+          done={t("Gesichert", "Backed up")}
           onClick={() =>
             void run(async () => {
               setNote("");
@@ -164,13 +166,13 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
             })
           }
         >
-          {status.state === "saving" ? t("Sichert …", "Backing up …") : t("Jetzt sichern", "Back up now")}
-        </button>
+          {t("Jetzt sichern", "Back up now")}
+        </ConfirmButton>
       }
     >
-      {(note || status.state !== "idle") && (
+      {(note || status.state === "error") && (
         <p className="setting-row admin-note" role="status">
-          {note} <SaveState status={status} />
+          {note} <SaveState status={status} errorOnly />
         </p>
       )}
       <SettingRow

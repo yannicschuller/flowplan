@@ -15,6 +15,7 @@ import { clockOptions, formatClockTime, formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { Avatar, Modal, PageIcon, api, reportError } from "../ui";
 import { confirmDanger } from "../confirm-dialog";
@@ -31,7 +32,6 @@ import { SLOW_MODE_CHOICES, snoozeEnd, type CallRule, type MentionRule, type Pos
 import type { ChannelSummary, NotifyLevel } from "@/lib/chat";
 import type { ChannelPerson } from "@/lib/chat-settings";
 import type { ChatWebhookView } from "@/lib/chat-webhooks";
-import { copyRefusedText, copyToClipboard } from "../clipboard-fallback";
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 
 const EmojiPicker = dynamic(() => import("../emoji-picker"), { ssr: false });
@@ -878,7 +878,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
   const [name, setName] = useState("");
   // The address just made: shown once, for this webhook.
   const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
-  const [copied, setCopied] = useState<"ok" | "refused" | null>(null);
+  const [refused, setRefused] = useState("");
   const load = useCallback(async () => {
     const answer = await api<{ available: boolean; webhooks: ChatWebhookView[] }>(`/api/chat/webhooks?channel=${channel.id}`);
     setWebhooks(answer.webhooks);
@@ -896,7 +896,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
     const answer = await command({ action: "chat.webhook.create", channelId: channel.id, name: name.trim() });
     if (answer?.webhook && answer.url) {
       setFresh({ id: answer.webhook.id, url: answer.url });
-      setCopied(null);
+      setRefused("");
       setName("");
     }
   };
@@ -909,7 +909,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
     const answer = await command({ action: "chat.webhook.regenerate", webhookId: w.id });
     if (answer?.url) {
       setFresh({ id: w.id, url: answer.url });
-      setCopied(null);
+      setRefused("");
     }
   };
   const revoke = async (w: ChatWebhookView) => {
@@ -920,7 +920,6 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
     if (!ok) return;
     if (await command({ action: "chat.webhook.revoke", webhookId: w.id })) setFresh((f) => (f?.id === w.id ? null : f));
   };
-  const copy = async (url: string) => setCopied((await copyToClipboard(url)) ? "ok" : "refused");
   const when = (ms: number) => formatDateTime(new Date(ms), LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   return (
     <Section
@@ -954,12 +953,9 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
             <small>{t("Kopiere sie jetzt: Sie wird nur dieses eine Mal angezeigt. Wer sie kennt, kann in diesen Kanal posten.", "Copy it now: it is shown only this once. Anyone who knows it can post to this channel.")}</small>
             <span className="cs-webhook-url">
               <input className="input" readOnly value={fresh.url} aria-label={t("Adresse des Webhooks", "The webhook's address")} onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="button" onClick={() => void copy(fresh.url)}>
-                <Copy size={15} aria-hidden="true" />
-                {copied === "ok" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-              </button>
+              <CopyButton key={fresh.url} className="button" icon={<Copy size={15} aria-hidden="true" />} value={fresh.url} onRefused={setRefused} />
             </span>
-            {copied === "refused" && <small role="alert">{copyRefusedText(t)}</small>}
+            {refused && <small role="alert">{refused}</small>}
           </div>
         </SettingsGroup>
       )}

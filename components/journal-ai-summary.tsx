@@ -12,6 +12,7 @@ import { aiLocale } from "@/lib/i18n";
 import { streamAiFrom } from "@/lib/ai/client";
 import { aiMarkdownToHtml } from "@/lib/ai/insert";
 import { cleanAnswer } from "@/lib/ai/prompts";
+import { CopyButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { AiProviderFooter } from "./ai-context";
 import { api } from "./ui";
@@ -197,18 +198,7 @@ export function JournalAiSummary({
                   </button>
                 )}
                 {answer.trim() && (
-                  <button
-                    type="button"
-                    className="button compact"
-                    onClick={() =>
-                      void navigator.clipboard
-                        ?.writeText(cleanAnswer(answer))
-                        .then(() => setStatus(t("Kopiert.", "Copied.")))
-                        .catch(() => setStatus(t("Kopieren nicht möglich.", "Copying failed.")))
-                    }
-                  >
-                    <Copy size={14} /> {t("Kopieren", "Copy")}
-                  </button>
+                  <CopyButton className="button compact" icon={<Copy size={14} />} value={() => cleanAnswer(answer)} onRefused={setStatus} />
                 )}
                 <button type="button" className="button compact" onClick={() => void run()}>
                   <ArrowsClockwise size={14} /> {t("Erneut", "Retry")}
