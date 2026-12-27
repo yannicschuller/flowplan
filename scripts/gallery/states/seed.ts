@@ -157,7 +157,7 @@ export async function seedStates(api: Api, origin: string, { dataDir }: { fresh:
       { id: "sum", name: "Bewilligte Fördersumme", type: "number", format: "eur" },
       { id: "count", name: "Anzahl", type: "number" },
       { id: "done", name: "Geprüft", type: "checkbox" },
-      { id: "progress", name: "Fortschritt", type: "progress" },
+      { id: "progress", name: "Fortschritt", type: "number", format: "percent" },
       { id: "link", name: "Link", type: "url" },
       { id: "mail", name: "E-Mail-Adresse der Ansprechperson", type: "email" },
       { id: "phone", name: "Telefon", type: "phone" },
