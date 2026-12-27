@@ -132,10 +132,17 @@ test("chat text not sent yet survives the end of the app, for this account and u
   const context = page.context();
   const field = (p: Page) => p.getByRole("combobox", { name: "Nachricht an #Allgemein" });
   // A new tab of the same browser: what the system ended starts anew.
-  const start = async () => {
+  const chat = async () => {
     const next = await context.newPage();
     await next.goto(`/#workspace=${workspaceId}`);
-    await next.goto(`/#chat/${channel}`);
+    await expect(next.locator(".mobile-tab-bar")).toBeVisible({ timeout: LOAD });
+    await expect(next).not.toHaveURL(/#workspace=/, { timeout: LOAD });
+    await next.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+    await next.evaluate((id) => void (location.hash = `chat/${id}`), channel);
+    return next;
+  };
+  const start = async () => {
+    const next = await chat();
     await expect(field(next)).toBeEnabled({ timeout: LOAD });
     await next.waitForTimeout(1_500);
     return next;
@@ -183,9 +190,7 @@ test("chat text not sent yet survives the end of the app, for this account and u
   // The space is encrypted: nothing is shown, and what was there goes.
   db.prepare("UPDATE spaces SET encrypted=1 WHERE id=?").run(spaceId);
   db.close();
-  app = await context.newPage();
-  await app.goto(`/#workspace=${workspaceId}`);
-  await app.goto(`/#chat/${channel}`);
+  app = await chat();
   await expect(app.locator(".chat-composer textarea")).toBeAttached({ timeout: LOAD });
   await expect.poll(() => stored(app), { timeout: 15_000 }).toBe(0);
   await expect(app.locator(".chat-composer textarea")).toHaveValue("");
