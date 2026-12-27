@@ -15,7 +15,7 @@ import { bookingNumbers, setNoShow } from "./afterwards";
 import { cancelBooked } from "./bookings";
 import { answerCalendar, questionOf } from "./calendar-events";
 import { calendarSettings, setCalendars } from "./calendars";
-import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
+import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, reservedPageSlug, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
 import { readWebsites } from "./embed";
 import { checkEntryTarget, entryTargets } from "./entries";
 import { freeTypeSlug } from "./lifecycle";
@@ -139,7 +139,7 @@ export async function setPage(user: Identity, input: unknown, now = Date.now()) 
 export async function savePage(user: Identity, page: PageRow, b: { slug?: string; title?: string; intro?: string; enabled?: boolean; websites?: string[] }, now: number) {
   const slug = b.slug ?? page.slug;
   if (slug !== page.slug) {
-    if (!validPageSlug(slug)) fail(400, TEXTS.slug);
+    if (!validPageSlug(slug)) fail(400, reservedPageSlug(slug) ? TEXTS.taken : TEXTS.slug);
     if (await one("SELECT 1 FROM appt_pages WHERE slug=? AND id<>?", slug, page.id)) fail(409, TEXTS.taken);
   }
   if (b.enabled && !page.enabled) {

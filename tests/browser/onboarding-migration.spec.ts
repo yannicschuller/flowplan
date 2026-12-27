@@ -164,6 +164,16 @@ test("moving from Notion: guide, import with the terms, starters, sample space a
   await expect(card).toContainText("Seiten dieses Arbeitsbereichs");
   await expect(card.getByRole("button", { name: "Offline nutzen" })).toBeVisible();
   if (shots) await second.screenshot({ path: join(shots, "offline-offer-card.png") });
+  // Switched on in the settings meanwhile (its marker and event): nothing left to ask.
+  await second.evaluate(async () => {
+    const { user } = await (await fetch("/api/bootstrap")).json();
+    await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify({ user: user.id })));
+    window.dispatchEvent(new Event("flowplan:offline-changed"));
+  });
+  await expect(card).toBeHidden();
+  await second.evaluate(async () => (await caches.open("flowplan-settings")).delete("/__flowplan-offline"));
+  await second.reload();
+  await expect(card).toBeVisible({ timeout: 15_000 });
   await card.getByRole("button", { name: "Später", exact: true }).click();
   await expect(card).toBeHidden();
   expect(await second.evaluate(() => localStorage.getItem("flowplan-offline-offer"))).toMatch(/^later:\d+$/);
