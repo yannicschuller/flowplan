@@ -383,6 +383,7 @@ import * as Y from "yjs";
 import { todayFavoriteIds, setTodayFavorite } from "./today-favorites";
 import { all, one, run, id, transaction, transactionKeepingRefusals, audit, db, nowText, sql, lockMembership } from "./db";
 import { convertFormattedValues } from "./formatted-text";
+import { convertTypes } from "./type-conversion-server";
 import { applyOptionConversions, prepareOptionConversions } from "./select-conversion-server";
 import { applyOptionRenames } from "./option-renames-server";
 import { optionRenamesSchema } from "./option-renames";
@@ -3871,6 +3872,8 @@ async function runCommand(
             pid(),
           );
         }
+        // Another type: values the new one can hold are written its way.
+        await convertTypes(user.id, pid(), d.fields, fields, async () => versionKept || databaseSnapshot(user, await write()));
         // Formatted text (#126): a property that becomes or stops being
         // formatted text keeps its values' text.
         await convertFormattedValues(pid(), d.fields, fields);

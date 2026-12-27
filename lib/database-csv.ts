@@ -15,7 +15,7 @@ import { isTimestampType, stripUnit } from "./field-format";
 import { fileIdOf, fileUrls } from "./file-cells";
 import { escapeInline, isFormattedText, toPlain } from "./inline-markdown";
 import { foldName } from "./page-properties";
-import { parseCheckbox, parseDate, parseNumber } from "./table-database";
+import { parseCheckbox, parseDate, readNumber } from "./table-database";
 import type { Field, Row, View } from "./types";
 
 export type CsvContext = {
@@ -180,10 +180,7 @@ export function parseCsvFile(text: string) {
 }
 const numberValue = (raw: string, field?: Field): number | string | null => {
   if (!raw.trim()) return null;
-  const text = stripUnit(raw, field);
-  // Also as JavaScript writes very small and large numbers ("1e-7").
-  const n = parseNumber(text) ?? (/^[+-]?(?:\d+\.?\d*|\.\d+)e[+-]?\d+$/i.test(text.trim()) ? Number(text.trim()) : null);
-  return n !== null && Number.isFinite(n) ? n : raw;
+  return readNumber(stripUnit(raw, field)) ?? raw;
 };
 
 // The CSV import: a function from one CSV row (parsed with csvImportText) to

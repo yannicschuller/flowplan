@@ -4,6 +4,7 @@
 // (inferPropertyTypes): Obsidian's own type registry `.obsidian/types.json`
 // first, else what the values of all notes have in common. Pure, so the
 // tests call it without a database.
+import { readNumber } from "./table-database";
 import { validDateValue } from "./date-values";
 import type { FrontmatterValue } from "./frontmatter";
 import { cleanName, foldName, MAX_OPTION_LENGTH, MAX_OPTIONS, type PagePropertyType } from "./page-properties";
@@ -111,7 +112,7 @@ export function obsidianTypes(source: string | undefined): Map<string, PagePrope
 function fits(type: PagePropertyType, values: FrontmatterValue[]) {
   switch (type) {
     case "number":
-      return values.every((v) => typeof v === "number" || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v.replace(",", ".")))));
+      return values.every((v) => typeof v === "number" || (typeof v === "string" && readNumber(v) !== null));
     case "checkbox":
       return values.every((v) => typeof v === "boolean" || (typeof v === "string" && /^(true|false)$/i.test(v.trim())));
     case "date":

@@ -50,6 +50,18 @@ export function parseNumber(raw: string): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
+// A number in a file or a text, also as JavaScript writes very large and
+// small ones ("1e-7") and with a plus; null when it is none. Every place that
+// reads a number property's value from text goes through this or, for what a
+// person types, lib/number-input.ts (tests/number-reading.test.ts).
+export function readNumber(raw: string): number | null {
+  const text = raw.trim();
+  const n = parseNumber(text.replace(/^\+(?=[\d.,])/, ""));
+  if (n !== null) return n;
+  const written = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? Number(text) : Number.NaN;
+  return Number.isFinite(written) ? written : null;
+}
+
 const validDay = (y: number, m: number, d: number) => {
   if (y < 1 || m < 1 || m > 12 || d < 1) return false;
   const date = new Date(Date.UTC(y, m - 1, d));
