@@ -22,7 +22,7 @@ const { rowRoleResolver, visibleRows } = await import("../modules/record-access/
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { handleMcpMessage } = await import("../modules/mcp/mcp");
 const W = await import("../modules/mobile/mobile-widgets");
-const { onPostgres } = await import("./helpers/backend");
+const { onPostgres, sqliteOnly } = await import("./helpers/backend");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -128,8 +128,10 @@ async function watched<T>(work: () => Promise<T>, after?: { sql: RegExp; change:
   const original = db.all.bind(db);
   let left = after;
   let read = 0;
+  let counts = 0;
   const spy = mock.method(db, "all", async (sql: string, ...params: Params) => {
     const found = await original(sql, ...params);
+    if (/count\(\*\)/.test(sql)) counts++;
     read += found.filter((r) => "cells" in r && r.cells !== null).length;
     if (left?.sql.test(sql)) {
       const { change } = left;
@@ -139,7 +141,7 @@ async function watched<T>(work: () => Promise<T>, after?: { sql: RegExp; change:
     return found;
   });
   try {
-    return { result: await work(), read };
+    return { result: await work(), read, counts };
   } finally {
     spy.mock.restore();
     if (after) assert.equal(left, undefined, "the change happened in between");
@@ -347,20 +349,69 @@ test("the total counts the records the person sees, also with a change in betwee
   }
 });
 
-test("an empty page and its total are of the same moment", async () => {
+test("a page and its total come from one statement, also when the page is empty", async () => {
   const board = await database("Empty", [title]);
   const root = await pageOf(board);
   for (const user of [ana, ben])
-    for (const sql of [/count\(\*\)/, /LEFT JOIN/])
-      for (const [before, offset] of [[0, 0], [1, 1], [1, 5], [3, 4]]) {
-        await run("DELETE FROM rows WHERE page_id=?", board);
-        for (let i = 0; i < before; i++) await record(board, { title: `Old ${i}` }, i);
-        const change = async () => { await record(board, { title: "New" }, before); };
-        const { total, rows: shown } = (await watched(() => queryDatabaseRows(user, root, [title], viewOf("plain"), { offset, limit: 10 }), { sql, change })).result;
-        const label = `${user.name} ${String(sql)} ${before} ${offset}`;
-        assert.ok(total === before || total === before + 1, label);
-        assert.equal(shown.length, Math.max(0, total - offset), label);
-      }
+    for (const [before, offset, limit] of [[0, 0, 10], [2, 0, 10], [2, 1, 10], [1, 1, 10], [1, 5, 10], [3, 4, 10], [2, 0, 0], [2, 1, 0], [0, 0, 0], [3, 1, undefined], [1, 5, undefined]] as const) {
+      await run("DELETE FROM rows WHERE page_id=?", board);
+      for (let i = 0; i < before; i++) await record(board, { title: `Old ${i}` }, i);
+      const change = async () => { await record(board, { title: "New" }, before); };
+      const { result, counts } = await watched(() => queryDatabaseRows(user, root, [title], viewOf("plain"), { offset, limit }), { sql: /count\(\*\)/, change });
+      const label = `${user.name} ${before} ${offset} ${limit}`;
+      assert.equal(result.total, before, label);
+      assert.equal(result.rows.length, Math.min(limit ?? before, Math.max(0, before - offset)), label);
+      assert.equal(counts, 1, label);
+    }
+});
+
+test("private records are looked up and counted by their own index, also when none was private at the last ANALYZE", { skip: sqliteOnly }, async () => {
+  const board = await database("Open", [title]);
+  for (let i = 0; i < 3; i++) await record(board, { title: `O ${i}` }, i);
+  const root = await pageOf(board);
+  const db = connection();
+  await db.exec("ANALYZE rows");
+  await run("DELETE FROM sqlite_stat1 WHERE idx='rows_restricted'");
+  await run("UPDATE sqlite_stat1 SET stat='60 10 1 1' WHERE idx='rows_page_position'");
+  await db.exec("ANALYZE sqlite_schema");
+  const asked: [string, Params][] = [];
+  const original = db.all.bind(db);
+  const spy = mock.method(db, "all", (sql: string, ...params: Params) => {
+    if (/access<>'inherit'/.test(sql)) asked.push([sql, params]);
+    return original(sql, ...params);
+  });
+  try {
+    for (const options of [{ limit: 2 }, { limit: 2, offset: 1 }, { countOnly: true }]) await queryDatabaseRows(ben, root, [title], viewOf("plain"), options);
+    spy.mock.restore();
+    assert.equal(asked.length, 6);
+    for (const [sql, params] of asked) {
+      const plan = (await all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params)).map((p) => p.detail).join(" | ");
+      assert.match(plan, /rows_restricted/, `${sql}: ${plan}`);
+    }
+  } finally {
+    spy.mock.restore();
+    await db.exec("ANALYZE rows");
+  }
+});
+
+test("an empty page shows nothing added after the person lost the database", async () => {
+  const board = await database("Left", [title]);
+  const root = await pageOf(board);
+  for (const [before, offset] of [[0, 0], [1, 1], [1, 5]]) {
+    await run("DELETE FROM rows WHERE page_id=?", board);
+    for (let i = 0; i < before; i++) await record(board, { title: `Old ${i}` }, i);
+    const change = async () => {
+      await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, ben.id);
+      for (let i = 0; i < 6; i++) await record(board, { title: `After ${i}` }, before + i);
+    };
+    try {
+      const { result } = await watched(() => queryDatabaseRows(ben, root, [title], viewOf("plain"), { offset, limit: 10 }), { sql: /count\(\*\)/, change });
+      assert.deepEqual(result, { total: before, rows: [] }, `${before} ${offset}`);
+      assert.deepEqual(await queryDatabaseRows(ben, root, [title], viewOf("plain"), { offset, limit: 10 }), { total: 0, rows: [] });
+    } finally {
+      await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
+    }
+  }
 });
 
 test("a record made private in between stays with who made it, and is hidden from the others", async () => {

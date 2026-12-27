@@ -455,7 +455,7 @@ export async function queryDatabaseRows(
   if (cellsOnly) for (const id of only) reads.add(id);
   const asShown = (r: StoredRow) => {
     const rowRole = resolve(r);
-    return rowRole ? [{ ...r, cells: stripCells<Row["cells"]>(JSON.parse(r.cells), hidden), role: rowRole }] : [];
+    return rowRole ? [Object.assign(r, { cells: stripCells<Row["cells"]>(JSON.parse(r.cells), hidden), role: rowRole })] : [];
   };
   // Whole records of the database (`filter`: more conditions on `id`), as
   // visibleRows() gives them.
@@ -527,17 +527,18 @@ export async function queryDatabaseRows(
   if (!cellsOnly && !filterCount(group) && !sorts.length && !view.rowOrder?.length) {
     // No filter, no order of its own: the page straight from SQL, without
     // the records hidden from this reader.
+    const restricted = `FROM rows${sql.name === "sqlite" ? " INDEXED BY rows_restricted" : ""} WHERE page_id=?`;
     const seen =
       role === "owner"
         ? null
         : JSON.stringify(
-            (await all<{ id: string; access: string; created_by: string | null }>("SELECT id,access,created_by FROM rows WHERE page_id=? AND access<>'inherit' AND (created_by IS NULL OR created_by<>?)", page.id, user.id))
+            (await all<{ id: string; access: string; created_by: string | null }>(`SELECT id,access,created_by ${restricted} AND access<>'inherit' AND (created_by IS NULL OR created_by<>?)`, page.id, user.id))
               .filter((r) => r.access !== "readonly" && resolve(r))
               .map((r) => r.id),
           );
     const shown = `${inner}${seen === null ? "" : ` AND (access IN ('inherit','readonly') OR created_by=? OR id IN ${sql.jsonValues()})`}`;
     const shownParams: Param[] = [page.id, ...innerParams, ...(seen === null ? [] : [user.id, seen])];
-    const count = `(SELECT count(*) FROM rows WHERE page_id=?${inner})${seen === null ? "" : `-(SELECT count(*) FROM rows WHERE page_id=?${inner} AND access<>'inherit' AND access<>'readonly' AND (created_by IS NULL OR created_by<>?) AND id NOT IN ${sql.jsonValues()})`}`;
+    const count = `(SELECT count(*) FROM rows WHERE page_id=?${inner})${seen === null ? "" : `-(SELECT count(*) ${restricted}${inner} AND access<>'inherit' AND access<>'readonly' AND (created_by IS NULL OR created_by<>?) AND id NOT IN ${sql.jsonValues()})`}`;
     const countParams: Param[] = [page.id, ...innerParams, ...(seen === null ? [] : shownParams)];
     if (options.countOnly) return { total: Number((await all<{ n: number }>(`SELECT ${count} AS n`, ...countParams))[0]?.n || 0), rows: [] };
     const limit = options.limit;
@@ -548,10 +549,13 @@ export async function queryDatabaseRows(
     const records = `FROM rows WHERE page_id=?${shown} ORDER BY position,id${limit !== undefined ? " LIMIT ?" : d.noLimit}${offset ? " OFFSET ?" : ""}`;
     const pageParams: Param[] = [...countParams, ...shownParams, ...(limit !== undefined ? [limit] : []), ...(offset ? [offset] : [])];
     type Counted = StoredRow & { shown_total: number };
-    let found = await all<Counted>(`SELECT rows.*,${count} AS shown_total ${records}`, ...pageParams);
-    if (!found.length)
-      found = await all<Counted>(`SELECT p.*,t.n AS shown_total FROM (SELECT ${count} AS n) t LEFT JOIN (SELECT * ${records}) p ON 1=1 ORDER BY p.position,p.id`, ...pageParams);
-    const total = Number(found[0].shown_total);
+    const found = await all<Counted>(
+      offset || limit === 0
+        ? `SELECT p.*,t.n AS shown_total FROM (SELECT ${count} AS n) t LEFT JOIN (SELECT * ${records}) p ON 1=1 ORDER BY p.position,p.id`
+        : `SELECT rows.*,${count} AS shown_total ${records}`,
+      ...pageParams,
+    );
+    const total = Number(found[0]?.shown_total ?? 0);
     const rows = found.flatMap(({ shown_total: _total, ...r }) => (r.id ? asShown(r) : []));
     return { total, rows: await compute(rows) };
   }
