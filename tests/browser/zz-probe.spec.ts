@@ -12,9 +12,23 @@ async function setup(page: Page, kind = "document", title = `Probe ${Date.now()}
   const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind });
   return { boot, command, p };
 }
-test("templates", async ({ page }, info) => {
+test("templates, the spec's title", async ({ page }, info) => {
   page.on("pageerror", (e) => log("error at", `${Date.now()} ${e.message}`));
-  const { p: board } = await setup(page, "whiteboard");
+  await page.addInitScript(() => {
+    const w = window as unknown as { ro: string[] };
+    w.ro = [];
+    const Native = window.ResizeObserver;
+    window.ResizeObserver = class extends Native {
+      constructor(run: ResizeObserverCallback) {
+        const by = (new Error().stack || "").split("\n").slice(1, 4).map((l) => l.replace(/https?:.*\//, "")).join("<");
+        super((entries, self) => {
+          w.ro.push(`${Date.now()} ${Math.round(performance.now() * 10) / 10} ${entries.map((e) => `${e.target.tagName}.${String((e.target as HTMLElement).className).slice(0, 40)} ${Math.round(e.contentRect.width * 100) / 100}x${Math.round(e.contentRect.height * 100) / 100}`).join(", ")} by ${by}`);
+          run(entries, self);
+        });
+      }
+    };
+  });
+  const { p: board } = await setup(page, "whiteboard", `Vorlagen ${info.project.name} ${Date.now()}`);
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
   // Templates wait in the "+" panel (phones: the sheet behind "Weitere Werkzeuge").
@@ -72,6 +86,7 @@ test("templates", async ({ page }, info) => {
   });
 
   await page.waitForTimeout(500);
+  for (const line of await page.evaluate(() => (window as unknown as { ro: string[] }).ro)) log("ro", line);
 });
 test("persist", async ({ page }) => {
   await setup(page);
@@ -103,7 +118,22 @@ test("add a block on a phone", async ({ page }, info) => {
   await page.evaluate(() => {
     const w = window as unknown as { ev: string[] };
     w.ev = [];
-    for (const t of ["pointerdown", "mousedown", "pointerup", "click", "focusin", "focusout"]) addEventListener(t, (e) => w.ev.push(`${t} ${(e.target as Element).tagName}.${String((e.target as Element).className).slice(0, 40)}`), true);
+    const option = [...document.querySelectorAll<HTMLElement>(".slash-menu [role=option]")].find((o) => o.textContent!.startsWith("Code"))!;
+    const at = () => {
+      const sheet = option.closest<HTMLElement>(".modal")!;
+      const box = sheet.getBoundingClientRect();
+      return `option ${Math.round(option.getBoundingClientRect().top)} sheet ${Math.round(box.top)}+${Math.round(box.height)} scroll ${sheet.scrollTop}/${sheet.scrollHeight} html "${document.documentElement.className}" pad ${getComputedStyle(sheet).paddingBottom}`;
+    };
+    addEventListener("scroll", (e) => w.ev.push(`scroll ${(e.target as Element).className ?? "document"} ${at()}`), true);
+    let last = "";
+    const watch = () => {
+      const now = at();
+      if (now !== last) w.ev.push(`frame ${now}`);
+      last = now;
+      requestAnimationFrame(watch);
+    };
+    watch();
+    for (const t of ["pointerdown", "mousedown", "pointerup", "click", "focusin", "focusout"]) addEventListener(t, (e) => w.ev.push(`${t} ${(e.target as Element).tagName}.${String((e.target as Element).className).slice(0, 40)} "${((e.target as Element).textContent || "").slice(0, 20)}" y ${(e as MouseEvent).clientY} ${at()}`), true);
   });
   await page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first().click();
   for (const ms of [50, 500, 2000]) {
