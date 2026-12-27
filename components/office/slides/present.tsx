@@ -101,15 +101,14 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
     el.focus();
     // With the presenter's window this one first goes to the other screen.
     if (!presenter) enterFullscreen(el);
-    let was = false;
     // Escape in full screen only ends that; the presentation ends with it,
     // unless the presenter's window is there: opening it takes the full
-    // screen away.
+    // screen away. Any change that leaves no full screen counts: with Escape
+    // while it still opens, Safari tells only of the end, and no key comes.
     const screen = () => {
       const is = !!fullscreenElement();
       setFull(is);
-      if (!is && was && !now.current.beside) now.current.close();
-      was = is;
+      if (!is && !now.current.beside) now.current.close();
     };
     const key = (event: KeyboardEvent) => {
       const { go, close, jump, last } = now.current;

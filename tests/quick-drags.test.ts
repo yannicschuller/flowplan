@@ -1,7 +1,7 @@
 // A drag let go right after its last move, before React has drawn that move
 // (Safari sends the moves of a quick drag between two frames): what is stored
 // is what the gesture did, not what was on the screen. The whiteboard's own
-// is in tests/browser/whiteboard.spec.ts.
+// is in tests/browser/whiteboard.spec.ts. (And a quick Escape: the end.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -59,6 +59,7 @@ const { SheetLinks } = await import("../components/notebook/sheet-links");
 const { FramesPanel } = await import("../components/whiteboard/frames-panel");
 const { ImageFrame } = await import("../components/ink/ink-picture");
 const { default: Canvas } = await import("../components/office/slides/canvas");
+const { default: Present } = await import("../components/office/slides/present");
 const { default: Rail } = await import("../components/office/slides/rail");
 
 async function mount(element: React.ReactElement) {
@@ -162,5 +163,17 @@ test("the slides of a presentation: a quickly dragged slide moves", async () => 
   );
   await quickDrag(view.host.querySelector(".os-slide-button"), [10, 50], [10, 240]);
   assert.deepEqual(moves, [["a", "b"]]);
+  await view.done();
+});
+
+// WebKit takes the key itself and tells only that there is no full screen.
+test("a presentation: Escape while full screen still opens ends it", async () => {
+  let closed = 0;
+  const slide: Slide = { id: "s1", layout: "l", notes: "", els: [] };
+  const view = await mount(
+    h(Present, { deck: { ...deck, title: "", slides: [slide], layouts: [] }, start: "s1", frame: { deck, pt: 2, mode: "view" }, fonts: [], presenter: null, second: true, onClose: () => void closed++ }),
+  );
+  await act(async () => void document.dispatchEvent(new Event("fullscreenchange")));
+  assert.equal(closed, 1);
   await view.done();
 });
