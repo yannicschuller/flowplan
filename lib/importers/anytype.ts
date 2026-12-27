@@ -329,8 +329,8 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   }
   // Nothing readable at all: a form of export this importer does not know.
   if (unreadable === snapshots.length) throw new HttpError(400, ANYTYPE_UNREADABLE);
-  if (unreadable) warnings.add(`${unreadable} Anytype-Objekte konnten nicht gelesen werden.`);
-  if (archived) warnings.add(`${archived} archivierte Anytype-Objekte werden nicht übernommen.`);
+  if (unreadable) warnings.add(unreadable === 1 ? "1 Anytype-Objekt konnte nicht gelesen werden." : `${unreadable} Anytype-Objekte konnten nicht gelesen werden.`);
+  if (archived) warnings.add(archived === 1 ? "1 archiviertes Anytype-Objekt wird nicht übernommen." : `${archived} archivierte Anytype-Objekte werden nicht übernommen.`);
   // Older exports keep the type as a key ("ot-task") in objectTypes only.
   const typeByKey = new Map([...types.values()].map((t) => [t.uniqueKey, t]));
   const typeOf = (o: ObjectInfo) => types.get(o.typeId) ?? typeByKey.get(o.typeId);
@@ -996,11 +996,11 @@ export function parseAnytype(entries: Map<string, ZipData>, fallbackTitle: strin
   }
   if (options.nestLinked !== false) for (const [key, parent] of moves) byKey.get(key)!.parent = parent;
 
-  if (missingFiles) warnings.add(`${missingFiles} Bilder oder Anhänge fehlen in der Datei.`);
+  if (missingFiles) warnings.add(missingFiles === 1 ? "1 Bild oder Anhang fehlt in der Datei." : `${missingFiles} Bilder oder Anhänge fehlen in der Datei.`);
   if (skippedFiles) warnings.add(tooManyFiles(skippedFiles, maxFiles));
-  if (iconImages) warnings.add(`${iconImages} Bilder als Symbole von Anytype-Objekten werden nicht übernommen (nur Emojis).`);
-  if (viewFilters) warnings.add(`${viewFilters} Ansichten haben in Anytype Filter; sie werden ohne Filter übernommen.`);
-  if (graphViews) warnings.add(`${graphViews} Graph-Ansichten werden Tabellen.`);
+  if (iconImages) warnings.add(iconImages === 1 ? "1 Bild als Symbol eines Anytype-Objekts wird nicht übernommen (nur Emojis)." : `${iconImages} Bilder als Symbole von Anytype-Objekten werden nicht übernommen (nur Emojis).`);
+  if (viewFilters) warnings.add(viewFilters === 1 ? "1 Ansicht hat in Anytype Filter; sie wird ohne Filter übernommen." : `${viewFilters} Ansichten haben in Anytype Filter; sie werden ohne Filter übernommen.`);
+  if (graphViews) warnings.add(graphViews === 1 ? "1 Graph-Ansicht wird eine Tabelle." : `${graphViews} Graph-Ansichten werden Tabellen.`);
   if (!pagesOf.length && !dbs.length) warnings.add("Keine Dokumente gefunden.");
   // The space page only when more than one page is at the top.
   const wrap = pages.filter((p) => p.parent === ROOT && !p.inRecord).length > 1;

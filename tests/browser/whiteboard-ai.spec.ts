@@ -226,7 +226,7 @@ test("AI on the whiteboard: themes, summary page, mind map, cancel, notes → re
     if (shots) await ada.page.screenshot({ path: `${shots}/summary-dialog-desktop-light.png` });
     await summary.getByRole("button", { name: "Seite erstellen" }).click();
     await expect(summary.getByText(/wurde neben dem Board erstellt/)).toBeVisible({ timeout: 20_000 });
-    await expect(summary.getByText("1 Themen · 1 Entscheidungen · 1 offene Fragen · 1 Aufgaben")).toBeVisible();
+    await expect(summary.getByText("1 Thema · 1 Entscheidung · 1 offene Frage · 1 Aufgabe")).toBeVisible();
     await summary.getByRole("button", { name: "Seite öffnen" }).click();
     const editor = ada.page.locator(".ProseMirror").first();
     await expect(editor).toContainText("Entscheidungen");

@@ -24,10 +24,11 @@ test("one of a thing is singular, in both source languages", () => {
   for (const what of Object.keys(COUNTED) as (keyof typeof COUNTED)[])
     for (const t of [de, en]) {
       assert.match(counted(t, what, 1), /^1 /);
-      assert.notEqual(counted(t, what, 1).slice(2), what === "chapters" && t === de ? "" : counted(t, what, 3).slice(2), what);
+      assert.notEqual(counted(t, what, 1).slice(2), (what === "chapters" || what === "errors") && t === de ? "" : counted(t, what, 3).slice(2), what);
     }
   assert.equal(counted(en, "databases", 1), "1 database");
   assert.equal(counted(en, "reportNotes", 1), "1 note in the import report");
+  assert.equal(counted(de, "openQuestions", 1), "1 offene Frage");
 });
 
 test("an import ends with the numbers its preview showed", async () => {

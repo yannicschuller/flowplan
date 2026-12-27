@@ -1103,7 +1103,7 @@ function FlowGraphic({ data, config }: { data: NonNullable<ReturnType<typeof cha
       />
       {data.graph.dropped > 0 && (
         <p className="muted" role="status">
-          {t(
+          {data.graph.dropped === 1 ? t("1 Fluss fehlt im Diagramm (Kreis, gleiche Quelle und Ziel oder negativer Betrag); die Wertetabelle enthält alle.", "1 flow is left out of the diagram (cycle, same source and target or negative amount); the value table contains all of them.") : t(
             `${data.graph.dropped} Flüsse fehlen im Diagramm (Kreise, gleiche Quelle und Ziel oder negative Beträge); die Wertetabelle enthält alle.`,
             `${data.graph.dropped} flows are left out of the diagram (cycles, same source and target or negative amounts); the value table contains all of them.`,
           )}

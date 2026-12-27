@@ -31,6 +31,22 @@ export const COUNTED = {
   comments: (t: T, n: number, s: string) => (n === 1 ? t("1 Kommentar", "1 comment") : t(`${s} Kommentare`, `${s} comments`)),
   cards: (t: T, n: number, s: string) => (n === 1 ? t("1 Karte", "1 card") : t(`${s} Karten`, `${s} cards`)),
   reportNotes: (t: T, n: number, s: string) => (n === 1 ? t("1 Hinweis im Importbericht", "1 note in the import report") : t(`${s} Hinweise im Importbericht`, `${s} notes in the import report`)),
+  accounts: (t: T, n: number, s: string) => (n === 1 ? t("1 Konto", "1 account") : t(`${s} Konten`, `${s} accounts`)),
+  workspaces: (t: T, n: number, s: string) => (n === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${s} Arbeitsbereiche`, `${s} workspaces`)),
+  groups: (t: T, n: number, s: string) => (n === 1 ? t("1 Gruppe", "1 group") : t(`${s} Gruppen`, `${s} groups`)),
+  contacts: (t: T, n: number, s: string) => (n === 1 ? t("1 Kontakt", "1 contact") : t(`${s} Kontakte`, `${s} contacts`)),
+  members: (t: T, n: number, s: string) => (n === 1 ? t("1 Mitglied", "1 member") : t(`${s} Mitglieder`, `${s} members`)),
+  days: (t: T, n: number, s: string) => (n === 1 ? t("1 Tag", "1 day") : t(`${s} Tage`, `${s} days`)),
+  requests: (t: T, n: number, s: string) => (n === 1 ? t("1 Anfrage", "1 request") : t(`${s} Anfragen`, `${s} requests`)),
+  errors: (t: T, n: number, s: string) => (n === 1 ? t("1 Fehler", "1 error") : t(`${s} Fehler`, `${s} errors`)),
+  events: (t: T, n: number, s: string) => (n === 1 ? t("1 Ereignis", "1 event||log") : t(`${s} Ereignisse`, `${s} events||log`)),
+  warnings: (t: T, n: number, s: string) => (n === 1 ? t("1 Warnung", "1 warning") : t(`${s} Warnungen`, `${s} warnings`)),
+  documents: (t: T, n: number, s: string) => (n === 1 ? t("1 Dokument", "1 document") : t(`${s} Dokumente`, `${s} documents`)),
+  connections: (t: T, n: number, s: string) => (n === 1 ? t("1 Verbindung", "1 connection") : t(`${s} Verbindungen`, `${s} connections`)),
+  themes: (t: T, n: number, s: string) => (n === 1 ? t("1 Thema", "1 theme") : t(`${s} Themen`, `${s} themes`)),
+  decisions: (t: T, n: number, s: string) => (n === 1 ? t("1 Entscheidung", "1 decision") : t(`${s} Entscheidungen`, `${s} decisions`)),
+  openQuestions: (t: T, n: number, s: string) => (n === 1 ? t("1 offene Frage", "1 open question") : t(`${s} offene Fragen`, `${s} open questions`)),
+  actionItems: (t: T, n: number, s: string) => (n === 1 ? t("1 Aufgabe", "1 action item") : t(`${s} Aufgaben`, `${s} action items`)),
 } as const;
 export type Counted = keyof typeof COUNTED;
 

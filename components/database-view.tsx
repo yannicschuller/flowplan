@@ -2489,7 +2489,7 @@ function DatabaseViewBody({
           ),
         });
       else if (outcome.total > IMPORT_BATCH_ROWS)
-        showToast({ text: t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
+        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
     }
     // Values that were not options yet were added as options: say where.
     const added = outcome.newOptions;
@@ -7401,7 +7401,7 @@ function DatabaseViewBody({
             await onRefresh();
             showToast({
               text: updated
-                ? t(`${created} Einträge importiert, ${updated} aktualisiert.`, `${created} records imported, ${updated} updated.`)
+                ? (created === 1 ? t(`1 Eintrag importiert, ${updated} aktualisiert.`, `1 record imported, ${updated} updated.`) : t(`${created} Einträge importiert, ${updated} aktualisiert.`, `${created} records imported, ${updated} updated.`))
                 : created === 1
                   ? t("1 Eintrag importiert.", "1 record imported.")
                   : t(`${created} Einträge importiert.`, `${created} records imported.`),

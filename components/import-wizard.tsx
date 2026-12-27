@@ -556,7 +556,7 @@ export function ImportWizard({
           return null;
         }
         return {
-          lines: [t(`Neue Datenbank mit ${count(answer.rows || 0)} Einträgen und ${answer.fields || 0} Eigenschaften.`, `New database with ${count(answer.rows || 0)} records and ${answer.fields || 0} properties.`)],
+          lines: [t(`Neue Datenbank: ${counted(t, "records", answer.rows || 0)}, ${counted(t, "properties", answer.fields || 0)}.`, `New database: ${counted(t, "records", answer.rows || 0)}, ${counted(t, "properties", answer.fields || 0)}.`)],
           warnings: answer.truncated ? [t("Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.", "At most the first 5,000 rows and 200 columns of the sheet were taken over.")] : [],
           open: answer.id,
         };
@@ -1151,7 +1151,7 @@ function ConnectStep({
           {connected !== null && (
             <span className="import-wizard-ok" role="status">
               <CheckCircle size={16} weight="fill" aria-hidden />
-              {source === "notion" ? t(`Verbunden: ${connected} Seiten und Datenbanken`, `Connected: ${connected} pages and databases`) : t(`Verbunden: ${connected} Regale und Bücher`, `Connected: ${connected} shelves and books`)}
+              {source === "notion" ? (connected === 1 ? t("Verbunden: 1 Seite oder Datenbank", "Connected: 1 page or database") : t(`Verbunden: ${connected} Seiten und Datenbanken`, `Connected: ${connected} pages and databases`)) : (connected === 1 ? t("Verbunden: 1 Regal oder Buch", "Connected: 1 shelf or book") : t(`Verbunden: ${connected} Regale und Bücher`, `Connected: ${connected} shelves and books`))}
             </span>
           )}
         </div>
@@ -1626,14 +1626,14 @@ function OptionsStep({ source, preview, options, setOptions, csvInBatches }: { s
           title={t("Dokumente mit genau einem Verweis darunter einordnen", "Place documents with a single backlink below the linking document")}
           text={
             options.nestLinked
-              ? t(
+              ? (preview!.linkedBelow === 1 ? t("1 Dokument, auf das genau ein anderes Dokument verweist, kommt unter dieses Dokument statt auf die oberste Ebene.", "1 document that exactly one other document links to goes below that document instead of the top level.") : t(
                   `${preview!.linkedBelow} Dokumente, auf die genau ein anderes Dokument verweist, kommen unter dieses Dokument statt auf die oberste Ebene.`,
                   `${preview!.linkedBelow} documents that exactly one other document links to go below that document instead of the top level.`,
-                )
-              : t(
+                ))
+              : (preview!.linkedBelow === 1 ? t("1 Dokument, auf das genau ein anderes Dokument verweist, bleibt auf der obersten Ebene.", "1 document that exactly one other document links to stays at the top level.") : t(
                   `${preview!.linkedBelow} Dokumente, auf die genau ein anderes Dokument verweist, bleiben auf der obersten Ebene.`,
                   `${preview!.linkedBelow} documents that exactly one other document links to stay at the top level.`,
-                )
+                ))
           }
           checked={options.nestLinked}
           onChange={(nestLinked) => set({ nestLinked })}
@@ -1644,8 +1644,8 @@ function OptionsStep({ source, preview, options, setOptions, csvInBatches }: { s
           title={t("Daily Notes ins Journal", "Daily notes into the journal")}
           text={
             options.dailyNotes
-              ? t(`${preview!.dailyNotes} Daily Notes kommen als Tage ins Journal.`, `${preview!.dailyNotes} daily notes go into the journal as days.`)
-              : t(`${preview!.dailyNotes} Daily Notes werden normale Seiten.`, `${preview!.dailyNotes} daily notes become regular pages.`)
+              ? (preview!.dailyNotes === 1 ? t("1 Daily Note kommt als Tag ins Journal.", "1 daily note goes into the journal as a day.") : t(`${preview!.dailyNotes} Daily Notes kommen als Tage ins Journal.`, `${preview!.dailyNotes} daily notes go into the journal as days.`))
+              : (preview!.dailyNotes === 1 ? t("1 Daily Note wird eine normale Seite.", "1 daily note becomes a regular page.") : t(`${preview!.dailyNotes} Daily Notes werden normale Seiten.`, `${preview!.dailyNotes} daily notes become regular pages.`))
           }
           checked={options.dailyNotes}
           onChange={(dailyNotes) => set({ dailyNotes })}
@@ -1656,11 +1656,11 @@ function OptionsStep({ source, preview, options, setOptions, csvInBatches }: { s
           title={t("Vorlagen-Ordner als Vorlagen", "Templates folder as templates")}
           text={
             options.templates
-              ? t(
+              ? (preview!.templateNotes === 1 ? t("1 Notiz aus dem Vorlagen-Ordner wird eine gespeicherte Vorlage; {{title}}, {{date}} und {{time}} werden zu {{Title}}, {{Today}} und {{Now}}.", "1 note of the templates folder becomes a saved template; {{title}}, {{date}} and {{time}} become {{Title}}, {{Today}} and {{Now}}.") : t(
                   `${preview!.templateNotes} Notizen aus dem Vorlagen-Ordner werden gespeicherte Vorlagen; {{title}}, {{date}} und {{time}} werden zu {{Title}}, {{Today}} und {{Now}}.`,
                   `${preview!.templateNotes} notes of the templates folder become saved templates; {{title}}, {{date}} and {{time}} become {{Title}}, {{Today}} and {{Now}}.`,
-                )
-              : t(`${preview!.templateNotes} Notizen aus dem Vorlagen-Ordner werden normale Seiten.`, `${preview!.templateNotes} notes of the templates folder become regular pages.`)
+                ))
+              : (preview!.templateNotes === 1 ? t("1 Notiz aus dem Vorlagen-Ordner wird eine normale Seite.", "1 note of the templates folder becomes a regular page.") : t(`${preview!.templateNotes} Notizen aus dem Vorlagen-Ordner werden normale Seiten.`, `${preview!.templateNotes} notes of the templates folder become regular pages.`))
           }
           checked={options.templates}
           onChange={(templates) => set({ templates })}
@@ -1669,7 +1669,7 @@ function OptionsStep({ source, preview, options, setOptions, csvInBatches }: { s
       {keys.includes("embeds") && (
         <OptionRow
           title={t("Eingebettete Blöcke als Inhalt einfügen", "Insert embedded blocks as content")}
-          text={`${t(
+          text={`${preview!.noteEmbeds === 1 ? t("1 eingebettete Notiz (![[…]]): Notizen und Abschnitte auf einer eigenen Zeile werden Live-Einbettungen, die immer den aktuellen Inhalt zeigen.", "1 embedded note (![[…]]): notes and sections on a line of their own become live embeds that always show the current content.") : t(
             `${preview!.noteEmbeds} eingebettete Notizen (![[…]]): Notizen und Abschnitte auf einer eigenen Zeile werden Live-Einbettungen, die immer den aktuellen Inhalt zeigen.`,
             `${preview!.noteEmbeds} embedded notes (![[…]]): notes and sections on a line of their own become live embeds that always show the current content.`,
           )} ${
@@ -1705,8 +1705,8 @@ function summaryLines(
 ) {
   const lines: [string, string][] = [[t("Quelle", "Source"), input.texts[input.source].label]];
   if (input.files.length) lines.push([t("Datei", "File"), input.files.length === 1 ? input.files[0].name : t(`${input.files.length} Dateien`, `${input.files.length} files`)]);
-  if (input.route === "notion") lines.push([t("Auswahl", "Selection"), t(`${input.items} Seiten und Datenbanken`, `${input.items} pages and databases`)]);
-  if (input.route === "bookstack") lines.push([t("Auswahl", "Selection"), t(`${input.books} Bücher`, `${input.books} books`)]);
+  if (input.route === "notion") lines.push([t("Auswahl", "Selection"), input.items === 1 ? t("1 Seite oder Datenbank", "1 page or database") : t(`${input.items} Seiten und Datenbanken`, `${input.items} pages and databases`)]);
+  if (input.route === "bookstack") lines.push([t("Auswahl", "Selection"), counted(t, "books", input.books)]);
   lines.push([t("Zielbereich", "Target space"), input.parent ? `${input.space} › ${input.parent}` : input.space]);
   if (input.route === "source" && !input.preview?.pdfAs && input.source !== "goodnotes")
     lines.push([t("Importieren als", "Import as"), input.options.mode === "database" ? t("Neue Datenbank", "New database") : t("Seiten", "Pages")]);
@@ -1829,7 +1829,7 @@ function Done({ outcome, onOpen, onAgain, onClose }: { outcome: Outcome; onOpen:
       )}
       {outcome.report?.counts?.skipped ? (
         <p className="wizard-hint">
-          {t(
+          {outcome.report.counts.skipped === 1 ? t("1 Inhalt hat Notion auch nach mehreren Versuchen nicht geliefert; er wurde übersprungen und steht mit dem Grund im Importbericht. Prüfe, ob er mit der Integration geteilt ist („…“ → Verbindungen), und importiere ihn noch einmal – oder nimm den Export von Notion als ZIP.", "Notion did not deliver 1 item even after several attempts; it was skipped and is listed with the reason in the import report. Check that it is shared with the integration (“…” → Connections) and import it again – or use Notion's export as a ZIP.") : t(
             `${outcome.report.counts.skipped} Inhalte hat Notion auch nach mehreren Versuchen nicht geliefert; sie wurden übersprungen und stehen mit dem Grund im Importbericht. Prüfe, ob sie mit der Integration geteilt sind („…“ → Verbindungen), und importiere sie noch einmal – oder nimm den Export von Notion als ZIP.`,
             `Notion did not deliver ${outcome.report.counts.skipped} items even after several attempts; they were skipped and are listed with the reason in the import report. Check that they are shared with the integration (“…” → Connections) and import them again – or use Notion's export as a ZIP.`,
           )}

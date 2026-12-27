@@ -76,7 +76,7 @@ test("an invite link with a group adds whoever joins to the group", async ({ bro
 
     // The owner sees the join in the list.
     await o.page.reload();
-    await expect(item.locator("[data-invite-link-uses]")).toContainText("1 Beitritte", { timeout: 30_000 });
+    await expect(item.locator("[data-invite-link-uses]")).toHaveText(/^1 Beitritt(?!e)/, { timeout: 30_000 });
     expect([...o.errors, ...j.errors]).toEqual([]);
   } finally {
     await o.context.close();

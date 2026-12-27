@@ -46,6 +46,7 @@ import { ActiveWarnings } from "./monitoring-warnings";
 import { Recommendations } from "./monitoring-advice";
 import { useDocs } from "./parts";
 import { Card, EventList, Grid, ShareBar, sum, TabFrame, TONE_ICON, TONE_WORD, useOps, workerName, type Ops } from "./monitoring-parts";
+import { counted } from "@/lib/counted";
 
 export default function OverviewTab() {
   const t = useT();
@@ -124,7 +125,7 @@ function Health({ d }: { d: MonitoringOverviewTab }) {
       tone: !h.uploads.ok ? "error" : diskShare !== null && diskShare >= 0.9 ? "warn" : "ok",
       detail: !h.uploads.ok
         ? t("nicht beschreibbar", "not writable")
-        : [bytes(h.uploads.bytes), diskShare !== null ? t(`Datenträger ${percent(diskShare)} belegt`, `disk ${percent(diskShare)} used`) : t(`${num(h.uploads.files)} Dateien`, `${num(h.uploads.files)} files`)].join(" · "),
+        : [bytes(h.uploads.bytes), diskShare !== null ? t(`Datenträger ${percent(diskShare)} belegt`, `disk ${percent(diskShare)} used`) : counted(t, "files", h.uploads.files)].join(" · "),
       href: settingsHash({ area: "admin", section: "storage" }),
       icon: FolderSimple,
     },
@@ -192,7 +193,7 @@ function Health({ d }: { d: MonitoringOverviewTab }) {
             title: t("Medienserver", "Media server"),
             tone: (h.mediaServer.reachable ? "ok" : "error") as Tone,
             detail: h.mediaServer.reachable
-              ? [h.mediaServer.host, h.mediaServer.version ? `v${h.mediaServer.version}` : null, t(`${num(h.mediaServer.rooms ?? 0)} Räume`, `${num(h.mediaServer.rooms ?? 0)} rooms`), h.mediaServer.recording ? t("Aufzeichnung an", "recording on") : null].filter(Boolean).join(" · ")
+              ? [h.mediaServer.host, h.mediaServer.version ? `v${h.mediaServer.version}` : null, h.mediaServer.rooms === 1 ? t("1 Raum", "1 room") : t(`${num(h.mediaServer.rooms ?? 0)} Räume`, `${num(h.mediaServer.rooms ?? 0)} rooms`), h.mediaServer.recording ? t("Aufzeichnung an", "recording on") : null].filter(Boolean).join(" · ")
               : `${h.mediaServer.host} · ${h.mediaServer.error || t("nicht erreichbar", "not reachable")}`,
             href: settingsHash({ area: "admin", section: "general" }),
             icon: VideoCamera,
@@ -321,7 +322,7 @@ function Kpis({ d }: { d: MonitoringOverviewTab }) {
               </Delta>
             )
           }
-          note={!d.health.ai.enabled ? t("KI ausgeschaltet", "AI switched off") : t(`${num(sum(d.ai.days.map((x) => x.requests)))} Anfragen`, `${num(sum(d.ai.days.map((x) => x.requests)))} requests`)}
+          note={!d.health.ai.enabled ? t("KI ausgeschaltet", "AI switched off") : counted(t, "requests", sum(d.ai.days.map((x) => x.requests)))}
         >
           <Sparkline values={tokens} label={t("KI-Tokens je Tag, 14 Tage", "AI tokens per day, 14 days")} height={26} />
         </KpiTile>
@@ -339,7 +340,7 @@ function Kpis({ d }: { d: MonitoringOverviewTab }) {
               </Delta>
             )
           }
-          note={on ? t(`Quote ${percent(e.requests ? e.errors / e.requests : 0)} · ${num(e.requests)} Anfragen`, `rate ${percent(e.requests ? e.errors / e.requests : 0)} · ${num(e.requests)} requests`) : t("Statistik aus", "statistics off")}
+          note={on ? `${t(`Quote ${percent(e.requests ? e.errors / e.requests : 0)}`, `rate ${percent(e.requests ? e.errors / e.requests : 0)}`)} · ${counted(t, "requests", e.requests)}` : t("Statistik aus", "statistics off")}
         >
           <Sparkline values={e.hourly} label={t("Fehler (5xx) je Stunde, 24 Std.", "Errors (5xx) per hour, 24 h")} tone={2} height={26} />
         </KpiTile>

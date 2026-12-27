@@ -102,7 +102,7 @@ test("quick path: a dropped CSV shows its columns and becomes a new database", a
   await expect(found.getByRole("cell", { name: "Globex" })).toBeVisible();
   if (info.project.name === "mobile") await noSidewaysScroll(page);
   await dialog.getByRole("button", { name: "Jetzt importieren" }).click();
-  await expect(dialog).toContainText("Neue Datenbank mit 2 Einträgen und 3 Eigenschaften.", { timeout: 30_000 });
+  await expect(dialog).toContainText("Neue Datenbank: 2 Einträge, 3 Eigenschaften.", { timeout: 30_000 });
   await dialog.getByRole("button", { name: "Öffnen" }).click();
   await expect(page.locator(".title-cell").filter({ hasText: "Globex" }).first()).toBeVisible({ timeout: 20_000 });
   const [database] = await pagesWith(page, tag);
@@ -143,7 +143,7 @@ for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
     await expect(currentStep(dialog)).toContainText("Was & wohin");
     const found = dialog.getByRole("region", { name: "Vorschau des Imports" });
     await expect(found).toContainText("Obsidian: Tresor", { timeout: 30_000 });
-    await expect(found).toContainText("1 Vorlagen");
+    await expect(found).toContainText("1 Vorlage");
     await shot(page, `3-what-${device}-${theme}`);
     await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
     // Step 4: the importer's options.
@@ -152,7 +152,7 @@ for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
     await expect(templates).toHaveAttribute("aria-checked", "true");
     await templates.click();
     await expect(templates).toHaveAttribute("aria-checked", "false");
-    await expect(dialog).toContainText("werden normale Seiten");
+    await expect(dialog).toContainText("wird eine normale Seite");
     await shot(page, `4-options-${device}-${theme}`);
     await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
     // Step 5: the summary, then the import.
