@@ -9,7 +9,7 @@ import { chatArchive } from "./chat";
 import { importPrintPresets, workspacePrintPresets } from "./print-settings";
 import { importWorkflow, workflowArchive, workflowArchiveSchema } from "./workflows/archive";
 import { reconcileTagFields } from "./tag-fields";
-import { copyDashboard, dashboardTiles } from "./dashboard";
+import { copyDashboard, dashboardTiles, shownTiles } from "./dashboard";
 import { importNotebook, notebookArchive, notebookArchiveSchema } from "./notebook";
 import { restoreRecordings } from "./notebook-audio";
 import { pageInkDocs, writeSurface, inkBlockIds } from "./page-ink-store";
@@ -799,7 +799,7 @@ async function snapshotFor(user: Identity, wid: string) {
               ...(p.kind === "whiteboard"
                 ? { whiteboard: (await whiteboardData(p)).state }
                 : {}),
-              ...(p.kind === "dashboard" ? { dashboard: await dashboardTiles(p.id) } : {}),
+              ...(p.kind === "dashboard" ? { dashboard: (await shownTiles(user, await dashboardTiles(p.id))).tiles } : {}),
               ...(p.kind === "notebook" ? { notebook: await notebookArchive(p.id) } : {}),
               ...(p.kind === "workflow" ? { workflow: await workflowArchive(p.id) } : {}),
               ...(p.kind === "document" || p.kind === "journal" ? (await inkBlocksArchive(p.id)) : {}),

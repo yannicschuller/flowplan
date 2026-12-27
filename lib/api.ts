@@ -4564,7 +4564,7 @@ async function runCommand(
         result = await notesToRecords(user, b);
         break;
       case "dashboard.save":
-        result = await saveDashboard(await write(), b.tiles);
+        result = await saveDashboard(user, await write(), b.tiles);
         break;
       // The state or the data sources of a Flowlet's tile and of a database
       // view "Flowlet" (#1318, lib/flowlet-surfaces.ts).

@@ -13,14 +13,15 @@ import type { Page } from "@/lib/types";
 
 export type LinkedPage = { id: string; title: string; icon: string; kind: string };
 
-export function LinksTile({ links, shown, pages, editing }: { links: TileLink[]; shown: LinkedPage[]; pages: Page[]; editing: boolean }) {
+export function LinksTile({ links, shown, hidden = 0, pages, editing }: { links: TileLink[]; shown: LinkedPage[]; hidden?: number; pages: Page[]; editing: boolean }) {
   const t = useT();
   const items = links.flatMap((link) => {
     const page = shown.find((p) => p.id === link.page);
     // The browser knows the titles of end-to-end encrypted spaces.
     return page ? [{ link, page, title: link.label || pages.find((p) => p.id === page.id)?.title || page.title }] : [];
   });
-  const missing = links.length - items.length;
+  // Those the server left out and those gone to the trash.
+  const missing = links.length - items.length + hidden;
   return (
     <>
       {items.length > 0 ? (
@@ -44,7 +45,7 @@ export function LinksTile({ links, shown, pages, editing }: { links: TileLink[];
   );
 }
 
-export function LinksFields({ links, pages, onChange }: { links: TileLink[]; pages: Page[]; onChange: (links: TileLink[]) => void }) {
+export function LinksFields({ links, hidden = 0, pages, onChange }: { links: TileLink[]; hidden?: number; pages: Page[]; onChange: (links: TileLink[]) => void }) {
   const t = useT();
   const choices = pages.filter((p) => !p.journal_date);
   const change = (at: number, patch: Partial<TileLink>) => onChange(links.map((link, i) => (i === at ? { ...link, ...patch } : link)));
@@ -80,11 +81,12 @@ export function LinksFields({ links, pages, onChange }: { links: TileLink[]; pag
           </div>
         );
       })}
-      {links.length < MAX_TILE_LINKS && (
+      {links.length + hidden < MAX_TILE_LINKS && (
         <button type="button" className="text-button" onClick={() => onChange([...links, { page: "", label: "" }])}>
           <Plus size={14} aria-hidden="true" /> {t("Seite hinzufügen", "Add page")}
         </button>
       )}
+      {hidden > 0 && <small className="dashboard-muted">{t(`${hidden} nicht verfügbar`, `${hidden} not available`)}</small>}
     </div>
   );
 }
