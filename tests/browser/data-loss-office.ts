@@ -1,7 +1,7 @@
 import { inflateRawSync } from "node:zlib";
 import { expect, type Page } from "@playwright/test";
 import { zipEntries } from "../../lib/office-doc-losses";
-import { createPage, goTo, origin, type Editor, type Server, type Typed } from "./data-loss";
+import { betweenTags, createPage, goTo, origin, type Editor, type Server, type Typed } from "./data-loss";
 
 // What the three office editors share (components/office/office-screen.tsx):
 // a file in a folder of its own, its saving state, a new version from
@@ -24,7 +24,7 @@ function words(file: Buffer) {
     .map((e) => {
       const from = e.at + 30 + file.readUInt16LE(e.at + 26) + file.readUInt16LE(e.at + 28),
         data = file.subarray(from, from + e.size);
-      return (e.packed ? inflateRawSync(data) : data).toString("utf8").replace(/<[^>]+>/g, "");
+      return betweenTags((e.packed ? inflateRawSync(data) : data).toString("utf8"));
     })
     .join("\n");
 }

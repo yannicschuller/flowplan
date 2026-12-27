@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { commandSaves, createPage, dataLossTests, goTo, toBackground, withEditor, type Editor, type Server } from "./data-loss";
+import { betweenTags, commandSaves, createPage, dataLossTests, goTo, toBackground, withEditor, type Editor, type Server } from "./data-loss";
 
 // A page's text (components/editor.tsx). The shared table of disturbances:
 // ./data-loss.ts.
@@ -32,7 +32,7 @@ async function document(server: Server): Promise<Editor & { id: string; html: ()
     together: async (page, other) => {
       await Promise.all([editor.type(page, "Von der einen", "done"), editor.type(other, "Von der anderen", "done")]);
       // Letter by letter, both at the end: every letter is there.
-      const letters = (value: string) => [...value.replace(/<[^>]+>|\s/g, "")].sort().join("");
+      const letters = (value: string) => [...betweenTags(value).replace(/\s/g, "")].sort().join("");
       await expect.poll(async () => letters(await html()), { timeout: 30_000 }).toBe(letters("Anfang. Von der einen Von der anderen"));
       // The same for both; the other's cursor carries a name, which is no text.
       const seen = (tab: Page) =>
