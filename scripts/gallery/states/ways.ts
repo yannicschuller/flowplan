@@ -127,7 +127,7 @@ export const WAY_SCENES: Scene[] = [
     await button(sheet, /New link/).first().click();
     await ctx.shot("13-new-link", "share: the new link's form");
     await sheet.getByLabel("Link name").fill("Family");
-    const [response] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/command") && /share\.create/.test(r.request().postData() ?? "")), sheet.locator("form button.primary, .button.primary").last().click()]);
+    const [response] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/command") && /share\.create/.test(r.request().postData() ?? "")), button(sheet, "Create link").click()]);
     const { token } = (await response.json()) as { token: string };
     await page.waitForTimeout(800);
     await ctx.shot("14-link-made", "share: the link is there");
@@ -165,10 +165,10 @@ export const WAY_SCENES: Scene[] = [
     await ctx.open(`#page=${database.id}`);
     await page.waitForTimeout(1500);
     await ctx.shot("08-database", "the imported database");
-    await button(page, /Add view|New view/).first().click();
+    await button(page, "Add view").first().click();
     await page.waitForTimeout(600);
     await ctx.shot("09-add-view", "adding a board");
-    await page.getByRole("dialog").or(page.getByRole("menu")).last().getByText("Board", { exact: true }).first().click();
+    await page.locator(".view-type-card").filter({ hasText: /^Board/ }).first().click();
     await page.waitForTimeout(1500);
     await ctx.shot("10-board", "the board");
   }, { signedOut: true }),
@@ -198,7 +198,8 @@ export const WAY_SCENES: Scene[] = [
     await field.fill(`${theirs} tomorrow`);
     await field.press("Enter");
     await row(page, theirs).waitFor(LONG_WAIT);
-    await button(row(page, theirs), /^Actions for/).click();
+    // No button for it in the row: the context menu (a long press on phones).
+    await row(page, theirs).locator(".my-task-text").click({ button: "right" });
     await page.waitForTimeout(400);
     await ctx.shot("04-menu", "the task's menu");
     await page.getByRole("menuitem", { name: "Assign …" }).click();
@@ -251,7 +252,7 @@ export const WAY_SCENES: Scene[] = [
     await page.waitForTimeout(800);
     await ctx.shot("02-invited", "invited: what now?");
     const { pending } = (await response.json()) as { pending: { email: string; inviteToken?: string }[] };
-    const copy = button(sheet, /Copy invitation link/).first();
+    const copy = button(sheet, /^Copy the invitation link for lena/).first();
     await copy.click();
     await page.waitForTimeout(400);
     await ctx.shot("03-copied", "the invitation link copied");
