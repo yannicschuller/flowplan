@@ -3,6 +3,7 @@ import { Window } from "happy-dom";
 import type { useOfflineQueue } from "../../modules/offline/ui/offline-queue";
 import type { applyQueue } from "../../modules/offline/offline-queue";
 import type { Field, Row } from "../../modules/shared/types";
+import type { WorkerCaches } from "./offline-worker";
 
 type Hook = typeof useOfflineQueue<void>;
 type Queue = ReturnType<Hook>;
@@ -26,8 +27,11 @@ const indexedDB = { open: () => answered(emptyDatabase), deleteDatabase: () => a
 export const setOnline = (value: boolean) => {
   online = value;
 };
-export function installBrowser(send: (request: Request) => Promise<Response>) {
+export function installBrowser(send: (request: Request) => Promise<Response>, caches?: WorkerCaches) {
+  Object.defineProperties(win, { isSecureContext: { value: true }, caches: { value: caches } });
+  Object.defineProperty(win.navigator, "serviceWorker", { value: {} });
   const browser = {
+    caches,
     window: win, document: win.document, navigator: win.navigator, location: win.location, localStorage: win.localStorage,
     indexedDB, IDBKeyRange: { lowerBound: () => null },
     Node: win.Node, Element: win.Element, HTMLElement: win.HTMLElement, Event: win.Event, CustomEvent: win.CustomEvent,
@@ -55,7 +59,7 @@ export async function openClient(client: Client, userId: string, pageId: string)
   let leaving = false;
   const data = () => (left ? [] : layers.reduce((rows, layer) => layer(rows), loaded));
   const load = async () => {
-    const page = await api<{ rows: Row[]; database: { fields: Field[] } }>(`/api/pages/${pageId}`);
+    const page = await api<{ rows: Row[]; database: { fields: Field[] } }>(`/api/pages/${pageId}?rows=slim`);
     loaded = page.rows;
     fields = page.database.fields;
   };

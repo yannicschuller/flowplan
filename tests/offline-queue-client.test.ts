@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { createdResult } from "./helpers/created-result";
 import { installBrowser, openClient, setOnline } from "./helpers/offline-client";
+import { installWorker } from "./helpers/offline-worker";
 import type { Field, FieldType, Identity, Row } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-queue-client-"));
@@ -30,11 +32,15 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, me.id, "editor");
 const spaceId = (await bootstrap(owner, wid)).spaces[0].id;
 const { token } = await createSession(me.id, [], undefined, {}, new Headers());
 
-type Fault = "proxy" | "failed" | "lost" | "old server" | "no JSON";
-let faults: Fault[] = [];
+type Fault = "proxy" | "failed" | "lost" | "old server" | "no JSON" | "forbidden" | "signed out";
+let faults: (Fault | undefined)[] = [];
 let readFault: Fault | undefined;
 let refused = false;
 let reads: ("one record" | "whole database")[] = [];
+let downloads: string[] = [];
+let downloadFaults: (Fault | undefined)[] = [];
+let clock = 0;
+let pending = 0;
 async function route(request: Request) {
   const headers = new Headers(request.headers);
   headers.set("cookie", `${cookieName}=${token}`);
@@ -47,24 +53,44 @@ async function route(request: Request) {
 async function answered(request: Request, fault: Fault | undefined) {
   if (fault === "proxy") return new Response("<html></html>", { status: 502 });
   if (fault === "failed") return Response.json({ error: "Fehler" }, { status: 500 });
+  if (fault === "signed out") return Response.json({ error: "Abgemeldet" }, { status: 401 });
+  if (fault === "forbidden") return Response.json({ error: "Kein Zugriff" }, { status: 403 });
   if (fault === "no JSON") return new Response("<html></html>");
   const answer = await route(request);
   if (fault === "lost") throw new TypeError("Failed to fetch");
   return answer;
 }
-after(installBrowser(async (request) => {
+async function network(request: Request) {
   if (request.method === "POST") {
     const answer = await answered(request, faults.shift());
     refused = [404, 409].includes(answer.status);
     return answer;
   }
-  if (!refused) return await route(request);
+  const { pathname, search } = new URL(request.url);
+  const whole = !search && /^\/api\/pages\/[^/]+$/.test(pathname);
+  if (whole) downloads.push(pathname.slice("/api/pages/".length));
+  if (!refused) {
+    const answer = await answered(request, whole ? downloadFaults.shift() : undefined);
+    if (whole) answer.headers.set("date", new Date(++clock * 1000).toUTCString());
+    return answer;
+  }
   const single = new URL(request.url).searchParams.has("row");
   reads.push(single ? "one record" : "whole database");
   refused = single && ["old server", "no JSON", "failed"].includes(readFault ?? "");
   if (single && readFault === "old server") return Response.json({ error: "Ansicht nicht gefunden." }, { status: 404 });
-  return await answered(request, readFault);
-}));
+  const answer = await answered(request, readFault === "old server" ? undefined : readFault);
+  if (whole) answer.headers.set("date", new Date(++clock * 1000).toUTCString());
+  else if (!readFault) refused = (await answer.clone().json()).rows.length === 0;
+  return answer;
+}
+const worker = installWorker(network);
+after(installBrowser(async (request) => {
+  pending++;
+  return await worker.fetch(request).finally(() => pending--);
+}, worker.caches));
+async function quiet() {
+  for (let calm = 0; calm < 20; calm = pending ? 0 : calm + 1) await setImmediate();
+}
 const { useOfflineQueue } = await import("../modules/offline/ui/offline-queue");
 
 const page = async (fields: Field[]) => {
@@ -126,8 +152,8 @@ const scenarios: [string, Step[], End][] = [
   ["a colleague's other property stays", [...behind, back], { cells: { p: "1", q: "2" }, reads: 1 }],
   ["a colleague's value of the same property is asked about", [offline, { mine: { p: "1" } }, { theirs: { p: "2" } }, back], { cells: { p: "2", q: "A" }, reads: 1, asked: [{ p: "2" }] }],
   ["a colleague's same value is not saved again", [offline, { mine: { p: "1" } }, { theirs: { p: "1" } }, back], { cells: { p: "1", q: "A" }, reads: 1 }],
-  ["a record a colleague deleted is asked about", [offline, { mine: { p: "1" } }, "their delete", back], { cells: null, reads: 1, asked: [null] }],
-  ["a record hidden from me is asked about like a deleted one, without its values", [offline, { mine: { p: "1" } }, { theirs: { q: "2" } }, "private", back], { cells: { p: "A", q: "2" }, screen: null, reads: 1, asked: [null] }],
+  ["a record a colleague deleted is asked about", [offline, { mine: { p: "1" } }, "their delete", back], { cells: null, reads: 1, whole: 1, asked: [null] }],
+  ["a record hidden from me is asked about like a deleted one, without its values", [offline, { mine: { p: "1" } }, { theirs: { q: "2" } }, "private", back], { cells: { p: "A", q: "2" }, screen: null, reads: 1, whole: 1, asked: [null] }],
   ["a value a colleague put into a property hidden from me is not shown", [offline, { mine: { s: "1" } }, { theirs: { s: "2" } }, "secret", back], { cells: { p: "A", q: "A" }, reads: 1, notices: 1 }],
   ["a record deleted offline is gone", [offline, { mine: { p: "1" } }, "delete", back], { cells: null }],
   ["a record made and changed offline", [offline, "new record", { mine: { p: "1" } }, { mine: { p: "2" } }, back], { cells: { p: "2", q: "A" }, reads: 1 }],
@@ -149,6 +175,7 @@ for (const [name, steps, end] of scenarios)
       const row = await one<{ cells: string; version: number }>("SELECT cells,version FROM rows WHERE id=?", rowId);
       return row && { cells: picked(JSON.parse(row.cells)), version: row.version };
     };
+    await worker.use(null);
     const open = () => openClient({ useOfflineQueue, applyQueue }, me.id, pageId);
     setOnline(true);
     refused = false;
@@ -192,3 +219,116 @@ for (const [name, steps, end] of scenarios)
     assert.equal(client.notices.length, end.notices ?? 0, client.notices.join(", "));
     assert.deepEqual(reads.toSorted(), [...Array(end.reads ?? 0).fill("one record"), ...Array(end.whole ?? 0).fill("whole database")]);
   });
+
+const oneField: Field[] = [{ id: "title", name: "T", type: "text" }, { id: "p", name: "P", type: "text" }];
+type Kept = { pageId: string; rowId: string; kept: () => Promise<Row["cells"][string][] | undefined> };
+async function copies(count: number) {
+  await worker.use(me.id);
+  setOnline(true);
+  [refused, faults, downloadFaults] = [false, [], []];
+  localStorage.clear();
+  const made: Kept[] = [];
+  for (let i = 0; i < count; i++) {
+    const pageId = await page(oneField);
+    const rowId = createdResult(await command(owner, { action: "row.create", pageId, cells: { title: "T", p: "A" } })).id;
+    await worker.fetch(new Request(`https://flowplan.test/api/pages/${pageId}`));
+    made.push({ pageId, rowId, kept: async () => (await worker.copy(pageId))?.map((row) => row.cells.p) });
+  }
+  setOnline(false);
+  const edit = async ({ pageId, rowId }: Kept, ...values: string[]) => {
+    const client = await openClient({ useOfflineQueue, applyQueue }, me.id, pageId);
+    for (const p of values) await client.act({ action: "row.update", pageId, rowId, cells: { p } });
+    client.close();
+  };
+  const client = async () => {
+    const opened = await openClient({ useOfflineQueue, applyQueue }, me.id, made[0].pageId);
+    downloads = [];
+    setOnline(true);
+    return opened;
+  };
+  return { made, edit, client };
+}
+const hide = async ({ pageId, rowId }: Kept) => await command(owner, { action: "row.access", pageId, rowId, access: "private", grants: [] });
+
+test("a record hidden from me leaves the offline copy although another database answers 502", async () => {
+  const { made, edit, client } = await copies(2);
+  await edit(made[0], "1");
+  await edit(made[1], "1");
+  await hide(made[0]);
+  const { flush, close } = await client();
+  faults = [undefined, "proxy"];
+  await flush();
+  assert.deepEqual(await made[0].kept(), []);
+  await quiet();
+  assert.deepEqual(downloads, [made[0].pageId]);
+  close();
+});
+test("the offline copy is fresh after a flush that stopped early", async () => {
+  const { made, edit, client } = await copies(2);
+  await edit(made[0], "1", "2");
+  await edit(made[1], "1");
+  const { flush, queue, close } = await client();
+  faults = [undefined, undefined, undefined, "proxy"];
+  await flush();
+  await quiet();
+  assert.equal(queue().queue.length, 1);
+  assert.deepEqual(await made[0].kept(), ["2"]);
+  close();
+});
+test("one refresh of a copy that fails does not stop the next one and is made up for within 30 seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const { made, edit, client } = await copies(2);
+  for (const each of made) await edit(each, "1", "2");
+  const { flush, queue, close } = await client();
+  downloadFaults = ["signed out"];
+  await flush();
+  await quiet();
+  assert.equal(queue().queue.length, 0);
+  assert.deepEqual([await made[0].kept(), await made[1].kept()], [["A"], ["2"]]);
+  t.mock.timers.tick(30_000);
+  await quiet();
+  assert.deepEqual([await made[0].kept(), await made[1].kept()], [["2"], ["2"]]);
+  t.mock.timers.tick(30_000);
+  await quiet();
+  assert.deepEqual(downloads, [made[0].pageId, made[1].pageId, made[0].pageId]);
+  close();
+});
+test("the old copy the service worker answers with while the connection is lost does not count as fresh", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const { made, edit, client } = await copies(1);
+  await edit(made[0], "1", "2");
+  const { flush, close } = await client();
+  downloadFaults = ["lost"];
+  await flush();
+  await quiet();
+  assert.deepEqual(await made[0].kept(), ["A"]);
+  t.mock.timers.tick(30_000);
+  await quiet();
+  assert.deepEqual(await made[0].kept(), ["2"]);
+  close();
+});
+test("a refused refresh of a copy is not tried again", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const { made, edit, client } = await copies(1);
+  await edit(made[0], "1", "2");
+  const { flush, close } = await client();
+  downloadFaults = ["forbidden"];
+  await flush();
+  await quiet();
+  t.mock.timers.tick(30_000);
+  await quiet();
+  assert.deepEqual(downloads, [made[0].pageId]);
+  close();
+});
+test("an old server's whole download is not repeated for the offline copy", async () => {
+  const { made, edit, client } = await copies(1);
+  await edit(made[0], "1", "2");
+  const { flush, close } = await client();
+  readFault = "old server";
+  await flush();
+  readFault = undefined;
+  await quiet();
+  assert.deepEqual(downloads, [made[0].pageId]);
+  assert.deepEqual(await made[0].kept(), ["1"]);
+  close();
+});

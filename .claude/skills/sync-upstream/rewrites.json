@@ -51223,7 +51223,7 @@
       "to": [
         "modules/offline/ui/offline-queue.tsx"
       ],
-      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Offline queue (2026-12-27): currentRows is the fork's currentRow: after a 404 or 409 the queue reads the one record (/api/pages/<id>/rows?row=<row>) instead of the whole database, and the whole database when that answer cannot be used. refreshCopies is the fork's: once the queue is empty it loads each such database once for the offline copy, which upstream's whole reads kept fresh."
+      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Offline queue (2026-12-27): currentRows is the fork's currentRow: after a 404 or 409 the queue reads the one record (/api/pages/<id>/rows?row=<row>) instead of the whole database, and the whole database when that answer cannot be used. A record missing in that answer also loads the whole database at once. refreshCopies is the fork's: after every flush, and every 30 seconds until it worked, it loads each database read this way once for the offline copy, which upstream's whole reads kept fresh (downloadDatabase tells the service worker's old copy by its Date and ETag)."
     },
     {
       "from": "modules/offline/ui/offline-queue.tsx",

@@ -135,9 +135,7 @@ test("database records are edited offline and conflicts are resolved on reconnec
 test("edits of one record sent after a reconnect read only that record and leave a fresh offline copy", async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One service-worker run covers the shared code path.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-  const account = { name: "Offline Satz", email: "offline-record@example.test", password: "ein-langes-passwort" };
-  if (!(await page.request.post("/api/auth/register", { headers: { origin }, data: account })).ok())
-    await page.request.post("/api/auth/password", { headers: { origin }, data: account });
+  await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async <Input extends { action: string }>(data: Input) => {
