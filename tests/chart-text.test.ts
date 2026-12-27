@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, shownLabels, widestText } from "../lib/chart-text";
+import { chartCsvRows } from "../lib/database-chart";
 
 test("longer numbers need more room", () => {
   assert.ok(chartTextWidth("300.000") > chartTextWidth("1000"));
@@ -43,4 +44,11 @@ test("a bar chart fits a phone and a small tile, with every amount whole or none
   assert.equal(barLayout(220, ["Eine lange Bezeichnung"], ["12.345.678,00 €"], false, ["-1.000,00 €"]).written, false);
   const wide = barLayout(900, months, amounts);
   assert.deepEqual([wide.width, wide.left, wide.written], [720, 165, true]);
+});
+
+test("the CSV of a chart has no digits of binary fractions", () => {
+  const point = { key: "a", label: "A", value: 764.8919999999999, rows: [] } as unknown as Parameters<typeof chartCsvRows>[0][number];
+  const values = new Map([["a", new Map([["s", { value: 0.1 + 0.2, rows: [] }]])]]) as unknown as Parameters<typeof chartCsvRows>[2];
+  const series = [{ key: "s", label: "S" }] as unknown as Parameters<typeof chartCsvRows>[1];
+  assert.deepEqual(chartCsvRows([point], series, values, { withSeries: true, measured: false }, (_de, en) => en), [{ Group: "A", S: 0.3, Total: 764.892, Records: 0 }]);
 });

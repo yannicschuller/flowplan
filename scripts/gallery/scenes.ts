@@ -9123,7 +9123,7 @@ const dialogScenes: Scene[] = [
   {
     id: "dashboard-chart-long",
     group: "Databases",
-    title: "Dashboard: charts over 34 months, as a line and as columns",
+    title: "Dashboard: charts over 34 months, as a line, columns and bars",
     covers: ["components/database-chart.tsx", "lib/chart-text.ts"],
     steps: async (page, ctx) => {
       const source = await ctx.fixture({ kind: "database", title: "Salary history" });
@@ -9145,7 +9145,7 @@ const dialogScenes: Scene[] = [
       }
       const id = await ctx.fixture({ kind: "dashboard", title: "Salary" });
       const chart = (tile: string, kind: string, title: string) => ({ id: tile, type: "chart", size: "medium", title, source, view: "", kind, xField: "month", aggregate: "sum", yField: "amount" });
-      await ctx.command({ action: "dashboard.save", pageId: id, tiles: [chart("line", "line", "As a line"), chart("bar", "bar", "As columns")] });
+      await ctx.command({ action: "dashboard.save", pageId: id, tiles: [chart("line", "line", "As a line"), chart("bar", "bar", "As columns"), chart("horizontal", "horizontal", "As bars")] });
       await ctx.open(`#page=${id}`);
       await page.locator(".database-chart svg text").nth(1).waitFor();
     },

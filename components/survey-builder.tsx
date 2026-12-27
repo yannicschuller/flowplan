@@ -159,9 +159,9 @@ export function SurveyBuilder({
   const [selected, setSelected] = useState<string | null>(initial.survey.items[0]?.id ?? null);
   const [tab, setTab] = useState<"questions" | "preview" | "settings" | "share" | "results">("questions");
   const [picker, setPicker] = useState(!initial.survey.items.length);
-  // Saved automatically shortly after the last change; nothing is saved
-  // before the first change (opening the builder alone changes nothing).
-  const [dirty, setDirtyState] = useState(false);
+  // Saved automatically shortly after the last change. Turning a form into a
+  // survey is one (the form's text says so); opening a survey changes nothing.
+  const [dirty, setDirtyState] = useState(editable && !config?.survey?.enabled);
   const [status, setStatus] = useState<"saved" | "saving" | "failed">("saved");
   const revision = useRef(0);
   const failedRevision = useRef(-1);

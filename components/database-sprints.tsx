@@ -295,7 +295,7 @@ export function DatabaseSprints({
           <div>
             <h3>{t("Backlog", "Backlog")}</h3>
             <p className="muted">
-              {backlog.length} {t("Einträge", "records")}
+              {backlog.length === 1 ? t("1 Eintrag", "1 record") : `${backlog.length} ${t("Einträge", "records")}`}
               {pointsField ? ` · ${sum(backlog)} ${pointsField.name}` : ""}
             </p>
           </div>

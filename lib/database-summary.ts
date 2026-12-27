@@ -203,7 +203,7 @@ export function columnSummary(
 }
 export function summaryText(
   result: ColumnSummary,
-  field?: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
+  field?: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit" | "aggregate">,
   // Translates the German labels (useT() of the client).
   tr: (text: string) => string = (text) => text,
 ) {
@@ -226,8 +226,8 @@ export function summaryText(
           (field.format || field.decimals !== undefined) &&
           valued
         ? formatFieldNumber(result.value, field)
-        : typeof result.value === "number" && field?.type === "formula" && formulaNumberFormat(field) && valued
-          ? calculatedNumberText(result.value, field, LOCALE_TAG, 4)
+        : typeof result.value === "number" && valued && ((field?.type === "formula" && formulaNumberFormat(field)) || (field?.type === "rollup" && percentAggregate(field.aggregate)))
+          ? calculatedNumberText(result.value, field, LOCALE_TAG, field?.type === "rollup" ? 2 : 4)
           : typeof result.value === "number"
           ? new Intl.NumberFormat(LOCALE_TAG, {
               maximumFractionDigits: 4,

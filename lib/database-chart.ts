@@ -55,6 +55,8 @@ function roundStep(span: number) {
 }
 // Without the noise of binary fractions (0.30000000000000004).
 const roundTo = (n: number) => Number(n.toPrecision(12));
+// A sum without the digits of binary fractions (764.8919999999999).
+const csvNumber = (n: number | null | undefined) => (typeof n === "number" && !Number.isInteger(n) ? Number(n.toPrecision(15)) : (n ?? null));
 function wholeStep(span: number) {
   const raw = span / 4;
   if (raw <= 1) return 1;
@@ -601,9 +603,9 @@ export function chartCsvRows(
 ): Record<string, unknown>[] {
   return points.map((p) => ({
     [t("Gruppe", "Group")]: p.label,
-    ...(withSeries ? Object.fromEntries(series.map((x) => [x.label, values.get(p.key)?.get(x.key)?.value ?? null])) : {}),
+    ...(withSeries ? Object.fromEntries(series.map((x) => [x.label, csvNumber(values.get(p.key)?.get(x.key)?.value)])) : {}),
     // With further values the main value is already a column.
-    ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
+    ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: csvNumber(p.value) }),
     [t("Einträge", "Records")]: p.rows.length,
   }));
 }

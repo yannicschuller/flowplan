@@ -160,6 +160,14 @@ test("numeric column calculations handle zeros, empty cells, invalid values and 
     /Σ 6 \(1 fehlerhaft\)/,
   );
 });
+test("a rollup that shows a share is summed up as one", () => {
+  const f = { ...field("rollup"), aggregate: "percent_checked" as const },
+    rows = rowsFor(0.25, 0.5);
+  assert.match(summaryText(columnSummary(f, rows, "sum")!, f), /^Σ 75\s?%$/);
+  assert.match(summaryText(columnSummary(f, rows, "average")!, f), /^Ø 37,5\s?%$/);
+  const plain = { ...field("rollup"), aggregate: "sum" as const };
+  assert.equal(summaryText(columnSummary(plain, rows, "sum")!, plain), "Σ 0,75");
+});
 test("count and percentage calculations distinguish row counts, empty cells and list values", () => {
   const f = field("multiselect"),
     rows = rowsFor(["A", "B"], ["A"], [], null);

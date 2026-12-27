@@ -6264,7 +6264,7 @@ function DatabaseViewBody({
           {/* A table says the counts once, in its footer (#1347). */}
           {view.type !== "table" && (
             <span>
-              {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
+              {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length === 1 ? t("1 Eintrag", "1 record") : `${shown.length} ${t("Einträge", "records")}`}
             </span>
           )}
           <button
@@ -6386,7 +6386,7 @@ function DatabaseViewBody({
                     // Its menu (#796); a finger held on it lifts the column
                     // instead (beginFieldDrag, the menu when let go there).
                     onContextMenu={(e) => {
-                      if (e.defaultPrevented || (!allowFieldChanges && !viewEditable)) return;
+                      if (e.defaultPrevented || (!optionsEditable && !viewEditable)) return;
                       e.preventDefault();
                       const box = e.currentTarget.getBoundingClientRect();
                       setHeaderMenu(e.clientX || e.clientY ? { x: e.clientX, y: e.clientY, id: f.id } : { x: box.left + 12, y: box.bottom, id: f.id });
@@ -6408,6 +6408,7 @@ function DatabaseViewBody({
                       onClick={() => allowFieldChanges && openFieldSettings(f)}
                       onKeyDown={(e) => {
                         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+                        if (!optionsEditable && !viewEditable) return;
                         e.preventDefault();
                         const box = e.currentTarget.getBoundingClientRect();
                         setHeaderMenu({ x: box.left, y: box.bottom, id: f.id });
@@ -6631,7 +6632,7 @@ function DatabaseViewBody({
                           <span className="record-count">
                             {/* Grouped: the groups too – said once, here (#1347). */}
                             {grouped && `${groups.length.toLocaleString(LOCALE_TAG)} ${t("Gruppen ·", "Groups ·")} `}
-                            {shownCount.toLocaleString(LOCALE_TAG)} {t("Einträge", "records")}
+                            {shownCount === 1 ? t("1 Eintrag", "1 record") : `${shownCount.toLocaleString(LOCALE_TAG)} ${t("Einträge", "records")}`}
                           </span>
                         )}
                         <button
@@ -10287,7 +10288,7 @@ function DatabaseViewBody({
                 x={headerMenu.x}
                 y={headerMenu.y}
                 name={f.name}
-                fieldChanges={allowFieldChanges}
+                fieldChanges={optionsEditable}
                 viewEditable={viewEditable}
                 canHide={canHideField(fields, f.id)}
                 onEdit={() => openFieldSettings(f)}
