@@ -87,3 +87,4 @@ jobs:
 | `docs-deploy.yml` (Docs deploy) | pushes to main that touch `docs/`, by hand | Asks flowplan-docs to build and deploy docs.flowplan.org from this commit |
 | `infra-retry.yml`, `spam-guard.yml` | completed runs; issues and comments | Callers of the shared workflows above |
 | `gallery.yml`, `site-media.yml`, `helm.yml` | nightly / weekly / chart changes | UI gallery site, docs and website screenshots, Helm chart checks |
+| `interface-check.yml` | only by hand (Actions → Interface check) | The gallery's sets on request: states and ways as pictures, axe-core over every scene against `scripts/gallery/axe-known.json`. Not a required check. |
