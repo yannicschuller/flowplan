@@ -40,6 +40,8 @@ Every shortcut in this table except <kbd>Esc</kbd> and <kbd>⌘</kbd> <kbd>Z</kb
 
 > [!DESKTOP]
 > In the desktop app, <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> switches to the next [profile](/desktop-app#several-instances-profiles) once more than one is saved.
+>
+> On a Mac, <kbd>⌘</kbd> <kbd>,</kbd> opens the app's settings (desktop app 1.6.2), also while writing; **Subscript** is in the text menu.
 
 ### Go to: key sequences {since=0.14.0}
 
@@ -61,7 +63,7 @@ Two letters one after the other – first <kbd>G</kbd>, then the second – take
 
 <kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> at the bottom of the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button: press the new combination after it – <kbd>Esc</kbd> cancels. The combination applies at once and for your account on all devices and browsers.
 
-The search field at the top of the overview filters as you type, by action name or by keys – <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first, a second <kbd>Esc</kbd> closes the overview.
+The search field at the top of the overview filters as you type, by action name or by keys – <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
 - The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.
 - The arrow resets an action to its default, **×** removes its shortcut altogether, **Reset all** restores every default. Your own shortcuts are marked **Custom**.

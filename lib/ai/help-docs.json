@@ -10087,7 +10087,7 @@
     "⌘ ⌥ B / V Seitenleiste / Dokumentliste ein- oder ausblenden {since=0.14.1}",
     "⌘ ⌥ Z Fokusmodus ein oder aus",
     "⌘ ⌥ K Kommentare ein- oder ausblenden",
-    "⌘ ⌥ A KI fragen öffnen oder schließen (ist die Leiste offen, springt der Fokus hinein; von dort schließt das Kürzel sie)",
+    "⌘ ⌥ A KI fragen öffnen oder schließen (bei offener Leiste springt zuerst der Fokus hinein)",
     "⌘ ⌥ S Geteilte Ansicht öffnen oder schließen",
     "⌘ ⌥ P Dokument präsentieren",
     "⌘ P Bei geöffneter Seite: Druckoptionen, dann drucken (Enter); sonst der Druck des Browsers",
@@ -10100,7 +10100,7 @@
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
-    "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist."
+    "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist. Auf dem Mac öffnet ⌘ , ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; Tiefgestellt steht im Textmenü."
    ]
   },
   {
@@ -10133,7 +10133,7 @@
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
     "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Dann die neue Kombination drücken, Esc bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben in der Übersicht filtert beim Tippen nach dem Namen einer Aktion oder nach Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥, „strg l“ findet also ⌘ L; Esc leert das Feld zuerst, ein zweites Esc schließt die Übersicht.",
+    "Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥, „strg l“ findet also ⌘ L; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
     "– Kombinationen ohne ⌘, Strg oder ⌥ (wie ?) wirken nur außerhalb von Textfeldern und dem Editor.",
@@ -13285,7 +13285,7 @@
     "– Fertig – der Import läuft in einem Schritt. Schlägt er fehl, bleibt nichts halb importiert zurück.",
     "Was daraus wird:",
     "– Jede HTML- oder Markdown-Datei wird zu einer Seite, jeder Ordner mit dem Namen einer Seite zu ihren Unterseiten. Die Kennungen, die Notion an Datei- und Ordnernamen hängt, fallen weg.",
-    "– Aus dem HTML-Export: Toggles werden zu aufklappbaren Blöcken, Toggle-Überschriften zu Überschriften, die sich einklappen lassen (oder, wo ihr Inhalt nicht bis zur nächsten Überschrift reicht, zu aufklappbaren Blöcken mit der Überschrift als Titel). Text- und Hintergrundfarben, Aufgaben, verschachtelte Listen, Tabellen, Formeln und Bildunterschriften bleiben erhalten.",
+    "– Aus dem HTML-Export: Toggles werden zu aufklappbaren Blöcken, Toggle-Überschriften zu aufklappbaren Überschriften derselben Ebene. Text- und Hintergrundfarben, Aufgaben, verschachtelte Listen, Tabellen, Formeln und Bildunterschriften bleiben erhalten.",
     "– Jede CSV-Datei wird zu einer Datenbank. Liegen beide Fassungen vor, nimmt Flowplan Name_all.csv (alle Einträge) statt der aktuellen Ansicht.",
     "– Eigenschaften bekommen ihre Art. Aus dem HTML-Export liest Flowplan sie an den Symbolen der Tabellen und den Zeilen der Eintragsseiten ab: Auswahl und Status, Mehrfachauswahl mit Notions Farben, Datum mit Uhrzeit und Zeiträumen, Zahl mit ihrem Format, Checkbox, URL, E-Mail, Telefon, Person (wenn jeder Name ein Mitglied des Arbeitsbereichs ist); Erstellt und Zuletzt bearbeitet werden zu den Zeitstempeln des Eintrags. Ohne HTML erkennt Flowplan Zahlen, Checkboxen, Daten (auch in Notions Formaten wie „September 24, 2026“ oder „24 septembre 2026“), Auswahlen, Mehrfachauswahlen, Links, E-Mails und Relationen an den Werten; der Rest bleibt Text. {since=0.9.7}",
     "– Relationen zeigen auf die importierten Einträge – über die Pfade der Eintragsseiten, Notion-Adressen oder Titel, auch zwischen Datenbanken desselben Exports. Formeln und Rollups enthält der Export nur als Werte: Sie kommen als Text und stehen im Importbericht. {since=0.9.7}",
@@ -17532,6 +17532,7 @@
    "anchor": "lesemodus",
    "paragraphs": [
     "Das Buch-Symbol oben in der Leiste (auf dem Telefon Lesemodus im Menü ⋯, oder ⌘ ⌥ E, Schnellsuche → > lesemodus) öffnet ein Dokument nur zum Lesen: Nichts lässt sich versehentlich ändern, Griffe und Blockmenü verschwinden – praktisch auf dem Handy und beim Vorlesen oder Präsentieren. Der Stift wechselt zurück zum Bearbeiten. Aufgaben lassen sich im Lesemodus nicht abhaken – das Kästchen zeigt beim Darüberfahren „Im Lesemodus nicht änderbar“. {since=0.9.6} Das Gerät merkt sich den Modus pro Seite; die Rechte ändern sich dadurch nicht, und andere sehen weiter ihren eigenen Modus. Datenbank-Einträge haben dasselbe Buch-Symbol oben im Eintrag (siehe Datenbanken).",
+    "Im Lesemodus fehlen außerdem Symbol und Cover zum Ändern und In den Papierkorb, bei Seiten wie bei geöffneten Einträgen. Schalte zurück auf Bearbeiten, wenn du sie brauchst. Status, Datum und andere Eigenschaften eines Eintrags bleiben änderbar. {since=0.17.0}",
     "Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist. In verknüpften Datenbanken bleiben die Ansichten, wie sie gespeichert sind: Filter, Sortierung, Gruppen, Spalten, Breiten und Ansichtseinstellungen lassen sich nicht ändern, Einträge nicht umsortieren. Die Einträge selbst bearbeitest du weiter, soweit deine Rechte es erlauben: umbenennen, Aufgaben und Kästchen abhaken, Felder ändern und Karten im Board in eine andere Spalte ziehen. {since=0.16.0} Ein von dort geöffneter Eintrag folgt seinem eigenen Modus. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus gesperrt."
    ]
   },
@@ -32577,7 +32578,7 @@
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
-    "> In the desktop app, ⌘ ⇧ P or Ctrl Shift P switches to the next profile once more than one is saved."
+    "> In the desktop app, ⌘ ⇧ P or Ctrl Shift P switches to the next profile once more than one is saved. On a Mac, ⌘ , opens the app's settings (desktop app 1.6.2), also while writing; Subscript is in the text menu."
    ]
   },
   {
@@ -32610,7 +32611,7 @@
    "anchor": "your-own-shortcuts",
    "paragraphs": [
     "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: press the new combination after it – Esc cancels. The combination applies at once and for your account on all devices and browsers.",
-    "The search field at the top of the overview filters as you type, by action name or by keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first, a second Esc closes the overview.",
+    "The search field at the top of the overview filters as you type, by action name or by keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
     "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
     "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
     "– Combinations without ⌘, Ctrl or ⌥ (like ?) only work outside text fields and the editor.",
@@ -35762,7 +35763,7 @@
     "– Done – the import runs in one step. If it fails, nothing is left half imported.",
     "What it turns into:",
     "– Every HTML or Markdown file becomes a page, every folder named like a page holds its sub-pages. The IDs Notion appends to file and folder names are dropped.",
-    "– From the HTML export: toggles become toggles, toggle headings become headings that fold (or, where their content does not reach the next heading, toggles with the heading as their title). Text and background colours, tasks, nested lists, tables, formulas and image captions are kept.",
+    "– From the HTML export: toggles become toggles, toggle headings become toggle headings of the same level. Text and background colours, tasks, nested lists, tables, formulas and image captions are kept.",
     "– Every CSV file becomes a database. When both versions are there, Flowplan takes Name_all.csv (all records) instead of the current view.",
     "– Properties get their type. From the HTML export, Flowplan reads it from the tables' icons and the rows of the record pages: select and status, multi-select with Notion's colours, date with time and ranges, number with its format, checkbox, URL, e-mail, phone, person (when every name is a member of the workspace); created and last edited time become the record's timestamps. Without HTML, Flowplan recognises numbers, checkboxes, dates (also in Notion's formats such as \"September 24, 2026\" or \"24 septembre 2026\"), selects, multi-selects, links, e-mails and relations from the values. {since=0.9.7}",
     "– Relations point to the imported records – through the record pages' paths, Notion addresses or titles, also between databases of the same export. The export holds formulas and rollups only as values: they come as text and are listed in the import report. {since=0.9.7}",
@@ -40009,6 +40010,7 @@
    "anchor": "reading-mode",
    "paragraphs": [
     "The book icon in the top bar (on a phone Reading mode in the ⋯ menu, or ⌘ ⌥ E, quick search → > reading) opens a document for reading only: nothing changes by accident, handles and the block menu disappear – handy on the phone and when reading aloud or presenting. The pencil switches back to editing. Tasks cannot be ticked off in reading mode – hovering the box shows \"Cannot be changed in reading mode\". {since=0.9.6} The device remembers the mode per page; permissions stay the same, and others keep their own mode. Database records have the same book icon at the top of the record (see Databases).",
+    "Reading mode also leaves out changing the icon and cover and Move to trash, for pages and for opened records. Switch back to Edit when you need them. Status, date and other properties of a record can still be changed. {since=0.17.0}",
     "Reading mode also covers everything embedded in the page. In linked databases the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.16.0} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode."
    ]
   },

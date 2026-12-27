@@ -353,10 +353,9 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(html, new RegExp(`<a [^>]*href="/#page=${b.id}"[^>]*>Seite B</a>`));
   assert.match(html, /href="https:\/\/example\.org\/x"/);
   assert.match(html, new RegExp(`href="https://www\\.notion\\.so/${bare(PAGE_OUT)}"`));
-  // A toggle heading followed by other blocks stays a toggle; one whose
-  // section is its content becomes a heading (which folds).
-  assert.match(html, /<details[^>]*><summary>Abschnitt<\/summary><div><p[^>]*>Im Abschnitt<\/p><\/div><\/details>/);
-  assert.match(html, /<h1[^>]*>Schluss<\/h1><p[^>]*>Letzte Worte<\/p>$/);
+  // Toggle headings keep their level and their content inside (#1834).
+  assert.match(html, /<details[^>]*data-heading="2"[^>]*><summary>Abschnitt<\/summary><div><p[^>]*>Im Abschnitt<\/p><\/div><\/details>/);
+  assert.match(html, /<details[^>]*data-heading="1"[^>]*><summary>Schluss<\/summary><div><p[^>]*>Letzte Worte<\/p><\/div><\/details>/);
   assert.match(html, /<ul><li[^>]*><p[^>]*>Eins<\/p><\/li><li[^>]*><p[^>]*>Zwei<\/p><ul><li[^>]*><p[^>]*>Zwei a<\/p><\/li><\/ul><\/li><\/ul>/);
   assert.match(html, /data-checked="true" data-type="taskItem"/);
   assert.match(html, /<details[^>]*><summary>Mehr<\/summary>/);

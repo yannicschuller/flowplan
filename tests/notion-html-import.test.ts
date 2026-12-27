@@ -44,24 +44,23 @@ test("Notion's per-item lists become one nested list, to-dos task lists", () => 
   );
 });
 
-test("toggles stay toggles; toggle headings become headings where their section matches", () => {
+test("toggles stay toggles, toggle headings keep their level (#1834)", () => {
   const html = convert(
     '<ul class="toggle"><li><details open=""><summary>Action Items</summary><p>Innen</p></details></li></ul>' +
-      // H2 followed by another H2: a heading (it folds in Flowplan).
+      // The level from the size of the summary …
       '<details open=""><summary style="font-weight:600;font-size:1.5em;line-height:1.3;margin:0">08.10.26 Termin</summary><p>Inhalt eins</p></details>' +
-      // H2 followed by a paragraph: a toggle with the heading's text.
+      // … or from the heading inside it.
       '<details open=""><summary style="font-weight:600;font-size:1.5em;line-height:1.3;margin:0"><h2>15.10.26 Termin</h2></summary><p>Inhalt zwei</p></details>' +
       "<p>Danach</p>" +
-      // Nested in a callout: always a toggle.
+      // Nested in a callout.
       '<figure class="callout"><div><span class="icon">📌</span></div><div><details open=""><summary style="font-size:1.25em">Klein</summary><p>x</p></details></div></figure>',
   );
   assert.match(html, /^<details><summary>Action Items<\/summary><div><p>Innen<\/p><\/div><\/details>/);
-  assert.match(html, /<h2>08\.10\.26 Termin<\/h2><p>Inhalt eins<\/p><details><summary>15\.10\.26 Termin<\/summary><div><p>Inhalt zwei<\/p><\/div><\/details><p>Danach<\/p>/);
-  assert.match(html, /<aside data-callout="note" data-callout-icon="📌"><details><summary>Klein<\/summary>/);
-  // A toggle heading as the last block, and one whose content holds a
-  // heading of its own level, keep their place.
-  assert.match(convert('<p>x</p><details><summary style="font-size:1.875em">Letzter</summary><p>y</p></details>'), /<h1>Letzter<\/h1><p>y<\/p>$/);
-  assert.match(convert('<details><summary style="font-size:1.25em">Drei</summary><h3>Auch drei</h3></details>'), /^<details><summary>Drei<\/summary>/);
+  assert.match(html, /<details data-heading="2"><summary>08\.10\.26 Termin<\/summary><div><p>Inhalt eins<\/p><\/div><\/details><details data-heading="2"><summary>15\.10\.26 Termin<\/summary><div><p>Inhalt zwei<\/p><\/div><\/details><p>Danach<\/p>/);
+  assert.match(html, /<aside data-callout="note" data-callout-icon="📌"><details data-heading="3"><summary>Klein<\/summary>/);
+  // As the last block, and with a heading of its own level inside.
+  assert.match(convert('<p>x</p><details><summary style="font-size:1.875em">Letzter</summary><p>y</p></details>'), /<details data-heading="1"><summary>Letzter<\/summary><div><p>y<\/p><\/div><\/details>$/);
+  assert.match(convert('<details><summary style="font-size:1.25em">Drei</summary><h3>Auch drei</h3></details>'), /^<details data-heading="3"><summary>Drei<\/summary><div><h3>Auch drei<\/h3>/);
 });
 
 test("callouts, colours, images, formulas and bookmarks; scripts and handlers go", () => {
@@ -135,7 +134,7 @@ test("a Notion HTML export ZIP becomes pages, subpages, files and a database wit
   assert.match(html, /<figcaption>Ablauf heute<\/figcaption>/);
   // Toggles, the toggle heading, callouts, colours, to-dos and lists.
   assert.match(html, /<details[^>]*><summary>Action Items \/ ToDos<\/summary>/);
-  assert.match(html, /<h2[^>]*>08\.10\.26 Prozessverständnis<\/h2>/);
+  assert.match(html, /<details[^>]*data-heading="2"[^>]*><summary>08\.10\.26 Prozessverständnis<\/summary>/);
   assert.match(html, /<summary>15\.10\.26 Lösungsideen<\/summary>/);
   assert.match(html, /data-callout-icon="💡" data-callout-color="gray"/);
   assert.match(html, /<span style="color:#e03131">roter Schrift<\/span>/);

@@ -8451,6 +8451,8 @@ export default function WorkspaceApp({
                       )}
                     </PageMenu.First>
                     <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />}>
+                      {/* Icon and cover not while reading (#1836). */}
+                      {!reading && (
                       <PageMenu.Item
                         className="dropdown-item"
                         onSelect={() => {
@@ -8460,7 +8462,8 @@ export default function WorkspaceApp({
                         <Flag />
                         {t("Icon ändern", "Change icon")}
                       </PageMenu.Item>
-                      {!data.encrypted && (
+                      )}
+                      {!data.encrypted && !reading && (
                         <PageMenu.Item
                           className="dropdown-item"
                           onSelect={() => setCoverPicker(true)}
@@ -8887,6 +8890,8 @@ export default function WorkspaceApp({
                     </PageMenu.Item>
                     </PageMenu.More>
                     <PageMenu.First>
+                      {/* Not while reading (#1837): back to editing first. */}
+                      {!reading && (<>
                       {sheetMenus && <PageMenu.Separator className="dropdown-separator" />}
                     <PageMenu.Item
                       className="dropdown-item danger"
@@ -8901,6 +8906,7 @@ export default function WorkspaceApp({
                       <Trash />
                       {t("In den Papierkorb", "Move to trash")}
                     </PageMenu.Item>
+                      </>)}
                     </PageMenu.First>
               </PageMenu.Root>
               </>)}
