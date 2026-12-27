@@ -46,6 +46,7 @@ export type OcclusionEditResult = { occlusion: string | null; alt: string };
 type Tool = "select" | "rect" | "ellipse" | "polygon";
 type Box = { x: number; y: number; w: number; h: number };
 type Drag = { pointer: number; kind: "move" | "resize"; corner: number; start: OcclusionPoint; before: OcclusionMask[]; moved: boolean };
+type Draft = { pointer: number; from: OcclusionPoint; to: OcclusionPoint };
 type Snapshot = { masks: OcclusionMask[]; mode: OcclusionMode };
 
 const clamp = (n: number, min = 0, max = 1) => Math.min(max, Math.max(min, n));
@@ -80,7 +81,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     [future, setFuture] = useState<Snapshot[]>([]),
     [selected, setSelected] = useState<string[]>([]),
     [tool, setTool] = useState<Tool>("rect"),
-    [draft, setDraft] = useState<{ pointer: number; from: OcclusionPoint; to: OcclusionPoint } | null>(null),
+    [draft, setDraftState] = useState<Draft | null>(null),
     [polygon, setPolygon] = useState<OcclusionPoint[] | null>(null),
     [hover, setHover] = useState<OcclusionPoint | null>(null),
     [size, setSize] = useState<{ w: number; h: number } | null>(null),
@@ -91,6 +92,12 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     [status, setStatus] = useState("");
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
+  // Let go right after a move, the last drawing does not have it yet.
+  const draftNow = useRef<Draft | null>(null);
+  const setDraft = (next: Draft | null) => {
+    draftNow.current = next;
+    setDraftState(next);
+  };
   const image = useRef<HTMLImageElement>(null);
   const labelling = useRef<string | null>(null);
   // When the last pointer went down in the dialog (see the label fields).
@@ -255,8 +262,9 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
       setHover(p);
       return;
     }
-    if (draft && draft.pointer === event.pointerId) {
-      setDraft({ ...draft, to: p });
+    const drawing = draftNow.current;
+    if (drawing && drawing.pointer === event.pointerId) {
+      setDraft({ ...drawing, to: p });
       return;
     }
     const d = drag.current;
@@ -282,9 +290,10 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     }
   }
   function onPointerUp(event: React.PointerEvent<SVGSVGElement>) {
-    if (draft && draft.pointer === event.pointerId) {
+    const drawing = draftNow.current;
+    if (drawing && drawing.pointer === event.pointerId) {
       setDraft(null);
-      const box = boxOf(draft.from, draft.to);
+      const box = boxOf(drawing.from, drawing.to);
       if (box.w >= MIN_SIZE * 2 && box.h >= MIN_SIZE * 2 && (tool === "rect" || tool === "ellipse")) add({ id: newId(), shape: tool, ...box });
       return;
     }
