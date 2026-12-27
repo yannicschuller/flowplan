@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "ChatGPT und andere KI-Apps verbinden sich jetzt per Anmeldung mit Flowplan, ohne API-Token. Du wählst „Nur lesen“ oder „Lesen und schreiben“ und trennst sie jederzeit unter „Verbundene Apps“.",
+  "en": "ChatGPT and other AI apps now connect to Flowplan by signing in, without an API token. You choose “Read only” or “Read and write” and disconnect them at any time under “Connected apps”.",
+  "fr": "ChatGPT et d’autres applications d’IA se connectent désormais à Flowplan par identification, sans jeton d’API. Vous choisissez « Lecture seule » ou « Lecture et écriture » et les déconnectez à tout moment sous « Applications connectées ».",
+  "zh": "ChatGPT 等 AI 应用现在可以通过登录连接到 Flowplan，无需 API 令牌。你可以选择“只读”或“读与写”，并随时在“已连接的应用”中断开它们。",
+  "issues": [1862]
+}

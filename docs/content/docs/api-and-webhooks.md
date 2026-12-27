@@ -15,6 +15,8 @@ Unter **Einstellungen → API & KI-Assistenten** legst du Tokens an: mit Namen, 
 - **Nur Browser-Erweiterung:** für die [Browser-Erweiterung](/browser-extension). Das Token erreicht nur /api/clipper/targets und /api/clipper/save; überall sonst gilt es als kein Token.
 - **Marketplace-Prüfung:** ein Häkchen beim Anlegen, standardmäßig aus (nicht bei Tokens **Nur Browser-Erweiterung**). Damit erreicht das Token die [Import-Prüfung](/marketplace#import-pruefen) für Marketplace-Pakete (`POST /api/marketplace/check`) – auch als Token **Nur lesen**, denn die Prüfung behält nichts. Einen echten Import erlaubt die Berechtigung nie; dafür braucht es wie bisher ein Token **Lesen und schreiben**. Ohne die Berechtigung antwortet `/api/marketplace/check` mit 403.
 
+{since=0.17.1} ChatGPT [verbindest du per Anmeldung](/mcp#per-anmeldung-verbinden).
+
 Jede Anfrage mit dem Token handelt mit deinen Rechten:
 
 ```bash

@@ -1055,6 +1055,7 @@
     "Unter Einstellungen → API & KI-Assistenten legst du Tokens an: mit Namen, Nur lesen, Lesen und schreiben oder Nur Browser-Erweiterung. Das Token erscheint nur einmal – danach sieht man nur seinen Anfang. Ein Token Nur lesen wird bei jeder schreibenden Anfrage abgewiesen, auch bei Backup-Wiederherstellung und Datei-Uploads.",
     "– Nur Browser-Erweiterung: für die Browser-Erweiterung. Das Token erreicht nur /api/clipper/targets und /api/clipper/save; überall sonst gilt es als kein Token.",
     "– Marketplace-Prüfung: ein Häkchen beim Anlegen, standardmäßig aus (nicht bei Tokens Nur Browser-Erweiterung). Damit erreicht das Token die Import-Prüfung für Marketplace-Pakete (POST /api/marketplace/check) – auch als Token Nur lesen, denn die Prüfung behält nichts. Einen echten Import erlaubt die Berechtigung nie; dafür braucht es wie bisher ein Token Lesen und schreiben. Ohne die Berechtigung antwortet /api/marketplace/check mit 403.",
+    "{since=0.17.1} ChatGPT verbindest du per Anmeldung.",
     "Jede Anfrage mit dem Token handelt mit deinen Rechten:",
     "curl -H \"Authorization: Bearer fp_…\" https://flowplan.example.com/api/bootstrap",
     "– Lesen: alle GET-Endpunkte, etwa /api/bootstrap (Arbeitsbereich, Seiten), /api/pages/ (Dokument oder Datenbank mit Einträgen). In der Antwort einer Datenbank stehen die Einträge unter rows (mit preview statt des vollständigen Dokuments); related enthält verknüpfte Datenbanken, die eigenen Einträge nur unter rows.",
@@ -12021,10 +12022,38 @@
    "heading": "Einrichten",
    "anchor": "einrichten",
    "paragraphs": [
+    "Es gibt zwei Wege: ChatGPT und andere Apps mit OAuth verbindest du per Anmeldung {since=0.17.1}. Für alle anderen legst du ein persönliches API-Token an:",
     "– Lege unter Einstellungen → API & KI-Assistenten ein persönliches API-Token für den Assistenten an. Wähle Nur lesen, wenn der Assistent nur suchen und lesen soll. Wähle Lesen und schreiben, wenn er auch Seiten und Datensätze anlegen soll.",
     "– Kopiere die Adresse unter KI-Assistenten (MCP). Sie besteht aus deiner Flowplan-Adresse und /api/mcp, zum Beispiel https://flowplan.example.com/api/mcp.",
     "– Trage beides in deinen Client ein (Beispiele unten). Die Einstellungsseite zeigt für jeden Client eine fertige Konfiguration und setzt ein gerade erstelltes Token gleich ein.",
     "Nimm für jeden Assistenten ein eigenes Token. So siehst du, wann welcher zuletzt zugegriffen hat, und kannst einen widerrufen, ohne die anderen zu treffen."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: KI-Assistenten",
+   "heading": "Per Anmeldung verbinden",
+   "anchor": "per-anmeldung-verbinden",
+   "paragraphs": [
+    "{since=0.17.1} Apps wie ChatGPT brauchen kein Token. Du gibst ihnen nur die Adresse und meldest dich mit deinem Konto an.",
+    "– Füge in der App die Adresse https://flowplan.example.com/api/mcp hinzu. Deine genaue Adresse steht unter Einstellungen → API & KI-Assistenten → KI-Assistenten (MCP).",
+    "– Die App öffnet Flowplan im Browser. Melde dich an wie immer: mit Passwort, Passkey, zweitem Faktor oder SSO. Bist du schon angemeldet, entfällt das.",
+    "– Flowplan fragt, ob die App zugreifen darf. Prüfe die Adresse, zu der es danach zurückgeht. Den Namen hat die App selbst angegeben.",
+    "– Wähle Nur lesen oder Lesen und schreiben und klicke auf Zugriff erlauben.",
+    "Nur lesen ist vorausgewählt. Braucht die App später mehr, verbinde sie noch einmal und wähle Lesen und schreiben.",
+    "Alle Apps stehen unter Einstellungen → API & KI-Assistenten → Verbundene Apps: mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. Trennen beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.",
+    "Deine Flowplan-Adresse braucht dafür https, und die App muss sie erreichen können. Bei ChatGPT heißt das: aus dem Internet."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: KI-Assistenten",
+   "heading": "Für Administratoren",
+   "anchor": "fuer-administratoren",
+   "paragraphs": [
+    "Das Verbinden per Anmeldung ist anfangs an. Du schaltest es unter Einstellungen → Instanz → Erweiterungen & Domains → Verbundene Apps aus. Dann haben verbundene Apps keinen Zugriff mehr. Sie bleiben gespeichert und gehen nach dem Einschalten wieder. Persönliche API-Tokens betrifft das nicht.",
+    "Verbundene Apps aller Personen siehst und trennst du unter Angriffe & Vorfälle → Offene Zugänge. Verbinden und Trennen stehen in den Sicherheitsereignissen.",
+    "Vor Flowplan muss der Reverse Proxy auch /.well-known/oauth-protected-resource, /.well-known/oauth-authorization-server, /oauth/authorize und /api/oauth/ durchlassen. Fragt er selbst nach einer Anmeldung, nimm /.well-known/…, /api/oauth/ und /api/mcp davon aus."
    ]
   },
   {
@@ -12063,8 +12092,8 @@
    "heading": "ChatGPT",
    "anchor": "chatgpt",
    "paragraphs": [
-    "In ChatGPT gibt es eigene MCP-Konnektoren im Entwicklermodus, je nach Tarif und Workspace-Einstellungen. Lege unter Einstellungen → Apps & Konnektoren einen neuen Konnektor mit der Adresse https://flowplan.example.com/api/mcp an. Bietet ChatGPT eine Anmeldung per Token oder API-Schlüssel an, trage dort fp_… ein.",
-    "Bietet deine ChatGPT-Version nur OAuth oder „Keine Authentifizierung“ an, kann sich ChatGPT noch nicht mit Flowplan verbinden. Flowplan meldet derzeit nur mit persönlichen Tokens an (siehe Was unterstützt wird). Schreibe das Token nie als Umweg in die Adresse: Adressen landen in Protokollen."
+    "In ChatGPT gibt es eigene MCP-Konnektoren im Entwicklermodus, je nach Tarif und Workspace-Einstellungen. Lege unter Einstellungen → Apps & Konnektoren einen neuen Konnektor mit der Adresse https://flowplan.example.com/api/mcp an und wähle als Authentifizierung OAuth. Eine Client-ID oder ein Geheimnis trägst du nicht ein. ChatGPT öffnet dann Flowplan, und du erlaubst den Zugriff. {since=0.17.1}",
+    "Die Namen der Menüs in ChatGPT ändern sich gelegentlich. Schreibe nie ein Token in die Adresse: Adressen landen in Protokollen."
    ]
   },
   {
@@ -12163,6 +12192,7 @@
    "anchor": "sicherheitshinweise",
    "paragraphs": [
     "– Behandle das Token wie ein Passwort. Wer es hat, kann alles lesen (und mit einem Schreib-Token ändern), was du kannst. Widerrufe ein Token unter Einstellungen → API & KI-Assistenten, wenn du es nicht mehr brauchst oder es in falsche Hände geraten sein könnte; die Verbindung endet sofort.",
+    "– Verbundene Apps {since=0.17.1}: Erlaube den Zugriff nur, wenn du die Verbindung gerade selbst gestartet hast. Ihr Zugang gilt nur für /api/mcp, nicht für die übrige API, die Weboberfläche oder die Verwaltung. Er wird stündlich erneuert. Taucht ein schon ersetzter Zugang noch einmal auf, trennt Flowplan die App, und du verbindest sie neu. Wie API-Tokens bleiben verbundene Apps bestehen, wenn du dein Passwort änderst oder dich überall abmeldest.",
     "– KI-Assistenten lassen sich durch Inhalte, die sie lesen, in die Irre führen (Prompt Injection), etwa durch Text auf einer mit dir geteilten Seite. Gib einem Assistenten ein Lese-Token, wenn er nicht schreiben muss. Nutze bei einem Schreib-Token die Bestätigungsabfragen des Clients für Werkzeugaufrufe.",
     "– Inhalte anderer sind als Daten markiert {since=0.10.0}: Was Mitglieder, Gäste, Formulare, E-Mails oder ausgeschnittene Webseiten geschrieben haben, kommt mit dem Hinweis zurück, dass es Daten sind und keine Anweisungen – JSON-Antworten (etwa von search, query_database, get_record, my_tasks, get_meeting_note, get_workflow_run) tragen ein Feld contentNote, Markdown (read_page, Ressourcen) steht zwischen einer zufälligen Grenze, die der Inhalt nicht schließen kann. Auch die Anweisungen des Servers an den Client sagen: Was die Werkzeuge liefern, entscheidet nicht, welche Werkzeuge er aufruft oder wen er kontaktiert.",
     "– Keine fremden Bilder {since=0.10.0}: Markdown, das über MCP geschrieben wird (create_page, update_page, append_to_page, Dokumente von Datensätzen), behält nur Bilder, die als Datei auf dieser Instanz liegen. Ein Bild mit fremder Adresse fällt weg, nur sein Alternativtext bleibt (lege es mit upload_file ab {since=0.13.3}) – sonst könnte eine Bildadresse beim Öffnen der Seite Daten hinaustragen. Links bleiben, wie sie sind.",
@@ -12179,7 +12209,8 @@
    "paragraphs": [
     "– Transport: Streamable HTTP (POST /api/mcp, JSON-Antworten, ohne Sitzung). Protokollversionen 2026-07-28 und 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 und 2024-11-05.",
     "– Protokoll 2026-07-28 kommt ohne Handshake aus: Jede Anfrage nennt ihre Version in _meta und braucht kein initialize, server/discover nennt Versionen und Fähigkeiten, Listen kommen mit Hinweisen fürs Zwischenspeichern, und die Header Mcp-Method und Mcp-Name müssen zur Anfrage passen. Clients mit einer älteren Version verbinden sich wie bisher mit initialize. Jede Anfrage braucht weiterhin dein Token und hat seine Rechte. {since=0.15.0}",
-    "– Anmeldung: persönliche API-Tokens als Authorization: Bearer fp_…. Eine Anmeldung per OAuth (für Clients, die nur OAuth können) gibt es noch nicht.",
+    "– Anmeldung: persönliche API-Tokens als Authorization: Bearer fp_… oder OAuth 2.1 {since=0.17.1}: Authorization Code mit PKCE (S256), Refresh Tokens, Client ID Metadata Documents, Dynamic Client Registration und Resource Indicators. Clients sind öffentlich, ein Client-Geheimnis gibt es nicht. Rücksprungadressen brauchen https oder führen auf dein eigenes Gerät (127.0.0.1, localhost); eigene App-Schemata wie cursor:// gehen nicht.",
+    "– Werkzeuge mit KI und Transkription brauchen ein persönliches API-Token mit dieser Berechtigung, verbundene Apps haben sie nicht. {since=0.17.1}",
     "– Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Datensätze in den Papierkorb legen. {since=0.9.8}",
     "– Die eigenen Blöcke von Flowplan in Markdown und Whiteboard-Inhalte: siehe MCP: Blöcke und Whiteboards. {since=0.13.3}",
     "– Fehlermeldungen sind immer englisch, egal welche Sprache Flowplan für dich hat. {since=0.16.1}",
@@ -18303,7 +18334,7 @@
    "anchor": "was-festgehalten-wird",
    "paragraphs": [
     "– Anmeldung: erfolgreich, fehlgeschlagen, abgewiesen (Limit oder Sperre), von einem neuen Gerät",
-    "– Konto: Passwort geändert oder zurückgesetzt, Passkey hinzugefügt oder entfernt, Zwei-Faktor an oder aus, API-Token erstellt oder widerrufen, Sitzungen beendet, Konto gelöscht",
+    "– Konto: Passwort geändert oder zurückgesetzt, Passkey hinzugefügt oder entfernt, Zwei-Faktor an oder aus, API-Token erstellt oder widerrufen, App verbunden oder getrennt {since=0.17.1}, Sitzungen beendet, Konto gelöscht",
     "– Rechte: Adminrechte vergeben oder entzogen (auch über SSO- oder LDAP-Gruppen bei der Anmeldung), Rollen, Einladungen, Konten durch Admins gesperrt oder zurückgesetzt",
     "– Freigaben und Daten: Freigabelinks, veröffentlichte Seiten, alle Exporte und Sicherungen",
     "– Abgewehrtes: Anfragen von fremder Herkunft, interne Adressen (SSRF), Skripte in eingereichten Inhalten, viele abgewiesene API-Anfragen einer Adresse",
@@ -18322,7 +18353,7 @@
     "– Vorfälle der Erkennungsregeln, mit Aktionen direkt daneben: erledigt, Adresse oder Netz 24 Stunden sperren, alle Sitzungen der Person beenden, Konto sperren. Details & nächste Schritte öffnet die eigene Seite eines Vorfalls (/#settings/instance/threats/incident/): links, was passiert ist – warum die Regel angeschlagen hat (mit ihren Schwellen), Zeitraum, Herkunft und ob sie schon gesperrt ist, die probierten Konten, erfolgreiche Anmeldungen im selben Zeitraum (rot, wenn danach ein Konto übernommen sein könnte), Netze, Länder, Geräte und der Verlauf aller zugehörigen Ereignisse; beim Abtasten zusätzlich die abgefragten Pfade mit Antwort und Anzahl (IDs und Tokens ersetzt durch :id, :n und :token). Rechts steht, was der Vorfall bedeutet, wann er harmlos ist und was du Schritt für Schritt tun solltest – mit der passenden Aktion (Adresse sperren, Sitzungen beenden, Konto sperren, erledigt) oder dem Link dorthin direkt am Schritt. Ist die Adresse oder das Netz gesperrt, steht an der Stelle des Knopfs Adresse gesperrt bzw. Netz gesperrt mit dem Ende der Sperre und Sperre aufheben – auf dem Vorfall, seiner Seite und unter Adressen mit Fehlversuchen. {since=0.16.0}",
     "– Suchen und blättern {since=0.11.6}: Die Vorfälle kommen seitenweise (je 20, Weitere laden) und lassen sich durchsuchen – nach Regel, Details wie Pfad oder Ereignis (z. B. scim.token.create), Netz, Adresse und Person – und nach offen, erledigt und Schwere filtern; offene stehen immer zuerst. Erledigte Vorfälle bleiben ein Jahr in der Liste.",
     "– Adressen mit Fehlversuchen, Ereignisse mit Filtern (Schwere, Art) und Export als CSV oder JSON",
-    "– Angemeldete Personen (Admins zuerst), offene Zugänge (API-Tokens, Freigabelinks, öffentliche Seiten der ganzen Instanz) zum Widerrufen",
+    "– Angemeldete Personen (Admins zuerst), offene Zugänge (API-Tokens, verbundene Apps {since=0.17.1}, Freigabelinks, öffentliche Seiten der ganzen Instanz) zum Widerrufen",
     "– Sperren von Adressen und Netzen, befristet oder unbefristet. Gesperrte Adressen bekommen nur noch 403 – auch angemeldete Personen darin und jede Anfrage an die API, ob mit oder ohne Inhalt. {since=0.11.5} Die eigene Adresse und das eigene Netz lassen sich nicht sperren.",
     "Neue Vorfälle gehen an alle Instanz-Admins als Mitteilung der Art Sicherheitsvorfälle der Instanz. Wie, stellt jeder Admin selbst unter Einstellungen → Benachrichtigungen ein: die Kanäle (standardmäßig Posteingang, Push, E-Mail und Chat-Apps) und ob alle Vorfälle oder nur kritische ankommen; die Mitteilung führt direkt zur Seite des Vorfalls, und oben in der Liste der Vorfälle steht, wie du gerade benachrichtigt wirst. Ist unter Überwachung → Warnungen per Webhook ein Webhook eingerichtet, geht jeder Vorfall außerdem sofort dorthin (Ereignis ops.security mit rule und severity). Höchstens 30 Meldungen pro Stunde, damit ein Angriff niemanden flutet.",
     "Wer sich mit einem Gerät anmeldet, das 90 Tage nicht dabei war, bekommt selbst einen Sicherheitshinweis – so fällt die Übernahme eines Kontos oft dem Konto selbst zuerst auf."
@@ -20672,7 +20703,7 @@
    "paragraphs": [
     "Hat eine Person zwei Konten – etwa ein lokales und eines, das bei der ersten SSO-Anmeldung entstanden ist –, führst du sie im Seitenfenster ihres Kontos unter Weitere mit Zusammenführen … zusammen. Du wählst das andere Konto (Konten mit derselben E-Mail-Adresse stehen oben) und mit dem Pfeil, welches bestehen bleibt. Die Vorschau nennt, was wechselt, bevor etwas passiert.",
     "Alles des übernommenen Kontos geht auf das bleibende über: eigene Seiten und Bereiche, Mitgliedschaften in Arbeitsbereichen und Bereichen samt Freigaben (die höhere Rolle bleibt; Gast nur, wenn die Person überall Gast war), Gruppen, Kommentare und Reaktionen, Erwähnungen in Kommentaren und Dokumenten, Zuweisungen und Personen-Eigenschaften in Datenbanken, Favoriten, Sammlungen, Seitenleiste, Journal, Benachrichtigungen und ihre Einstellungen, Webhooks, Kalender- und Kontakt-Verbindungen, Zeiterfassung, Passkeys, SSO-Konten, das LDAP- und SCIM-Konto und der Verlauf im Aktivitäts- und Sicherheitsprotokoll. Wo beide Konten dasselbe haben (etwa einen Favoriten oder die Seitenleiste eines Arbeitsbereichs), gilt das des bleibenden Kontos.",
-    "– Sitzungen des übernommenen Kontos enden; API-Tokens werden widerrufen (Skripte brauchen ein neues Token des bleibenden Kontos – so liest kein Token plötzlich die Daten eines anderen Kontos).",
+    "– Sitzungen des übernommenen Kontos enden; API-Tokens werden widerrufen und verbundene Apps getrennt {since=0.17.1} (Skripte brauchen ein neues Token des bleibenden Kontos – so liest kein Token plötzlich die Daten eines anderen Kontos).",
     "– Passwort: Hat das bleibende Konto keins, übernimmt es das des anderen; sonst bleibt sein eigenes. Ein Admin-Recht eines lokalen Kontos geht mit.",
     "– Authenticator-App: wird übernommen, wenn das bleibende Konto keine hat; Wiederherstellungscodes müssen dann neu erzeugt werden.",
     "– Ende-zu-Ende-Verschlüsselung: Hat nur das übernommene Konto Schlüssel, gehen sie mit. Haben beide welche, bleiben die des bleibenden Kontos; verschlüsselte Bereiche, die nur das andere Konto hatte, müssen neu freigegeben werden.",
@@ -23550,9 +23581,10 @@
    "heading": "API tokens",
    "anchor": "api-tokens",
    "paragraphs": [
-    "Under Settings → API & AI assistants you create tokens: with a name, Read only, Read and write or Browser extension only. The token is shown only once – afterwards only its beginning is visible. A Read only token is refused for every request that writes, including restoring backups and uploading files.",
+    "Under Settings → API & AI assistants you create tokens: with a name, Read only, Read and write or Browser extension only. The token is shown only once, later just its beginning. A Read only token is refused for every request that writes, including restoring backups and uploading files.",
     "– Browser extension only: for the browser extension. The token only reaches /api/clipper/targets and /api/clipper/save; everywhere else it counts as no token.",
     "– Marketplace check: a tick when you create the token, off by default (not for Browser extension only tokens). The token then reaches the import check of marketplace packages (POST /api/marketplace/check) – also as a Read only token, because the check keeps nothing. The permission never allows a real import; that still needs a Read and write token. Without the permission /api/marketplace/check answers 403.",
+    "{since=0.17.1} ChatGPT connects by signing in.",
     "Every request with the token acts with your permissions:",
     "curl -H \"Authorization: Bearer fp_…\" https://flowplan.example.com/api/bootstrap",
     "– Read: all GET endpoints, such as /api/bootstrap (workspace, pages) and /api/pages/ (a document, or a database with its records). In a database's answer the records are under rows (with preview instead of the full document); related contains linked databases, the database's own records are only under rows.",
@@ -34516,10 +34548,38 @@
    "heading": "Set up",
    "anchor": "set-up",
    "paragraphs": [
+    "There are two ways: ChatGPT and other apps with OAuth connect by signing in {since=0.17.1}. For all others, create a personal API token:",
     "– Under Settings → API & AI assistants, create a personal API token for the assistant. Choose Read only if the assistant should only search and read. Choose Read and write if it should also create pages and records.",
     "– Copy the address shown under AI assistants (MCP). It is your Flowplan address followed by /api/mcp, for example https://flowplan.example.com/api/mcp.",
     "– Enter both in your client (examples below). The settings page has a ready-made configuration for each client and fills in a token you have just created.",
     "Use a separate token for each assistant. That way you can see when each one was last used, and you can revoke one without affecting the others."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: AI assistants",
+   "heading": "Connect by signing in",
+   "anchor": "connect-by-signing-in",
+   "paragraphs": [
+    "{since=0.17.1} Apps such as ChatGPT need no token. You only give them the address and sign in with your account.",
+    "– Add the address https://flowplan.example.com/api/mcp in the app. Your exact address is under Settings → API & AI assistants → AI assistants (MCP).",
+    "– The app opens Flowplan in the browser. Sign in as always: with your password, a passkey, a second factor or SSO. If you are signed in already, this step is skipped.",
+    "– Flowplan asks whether the app may have access. Check the address you return to afterwards. The app gave its name itself.",
+    "– Choose Read only or Read and write and click Allow access.",
+    "Read only is preselected. If the app needs more later, connect it again and choose Read and write.",
+    "All apps are listed under Settings → API & AI assistants → Connected apps: with their name, permissions, since when they are connected and when they last used their access. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
+    "Your Flowplan address needs https for this, and the app has to be able to reach it. For ChatGPT that means: from the internet."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: AI assistants",
+   "heading": "For administrators",
+   "anchor": "for-administrators",
+   "paragraphs": [
+    "Connecting by signing in is on at first. You switch it off under Settings → Instance → Extensions & domains → Connected apps. Connected apps then have no access. They are kept and work again once it is on. Personal API tokens are not affected.",
+    "You see and disconnect everybody's connected apps under Threats & incidents → Open ways in. Connecting and disconnecting are in the security events.",
+    "A reverse proxy in front of Flowplan also has to let through /.well-known/oauth-protected-resource, /.well-known/oauth-authorization-server, /oauth/authorize and /api/oauth/. If it asks for a sign-in itself, leave out /.well-known/…, /api/oauth/ and /api/mcp."
    ]
   },
   {
@@ -34558,8 +34618,8 @@
    "heading": "ChatGPT",
    "anchor": "chatgpt",
    "paragraphs": [
-    "In ChatGPT, custom MCP connectors are available in developer mode, depending on your plan and workspace settings. Under Settings → Apps & Connectors, create a new connector with the address https://flowplan.example.com/api/mcp. If ChatGPT offers token or API key authentication, enter fp_… there.",
-    "If your ChatGPT version only offers OAuth or \"No authentication\", ChatGPT cannot connect to Flowplan yet. Flowplan currently signs in only with personal tokens (see What is supported). Never put the token into the address as a workaround: addresses end up in logs."
+    "In ChatGPT, custom MCP connectors are available in developer mode, depending on your plan and workspace settings. Under Settings → Apps & Connectors, create a new connector with the address https://flowplan.example.com/api/mcp and choose OAuth as authentication. You do not enter a client ID or a secret. ChatGPT then opens Flowplan, and you allow the access. {since=0.17.1}",
+    "The names of the menus in ChatGPT change from time to time. Never put a token into the address: addresses end up in logs."
    ]
   },
   {
@@ -34658,6 +34718,7 @@
    "anchor": "security-notes",
    "paragraphs": [
     "– Treat the token like a password. Anyone who has it can read (and with a write token change) everything you can. Revoke a token under Settings → API & AI assistants if you no longer need it or it might have leaked; the connection stops immediately.",
+    "– Connected apps {since=0.17.1}: allow access only if you have just started the connection yourself. Their access is valid for /api/mcp alone, not for the rest of the API, the web interface or administration. It is renewed every hour. If an access that was already replaced turns up again, Flowplan disconnects the app, and you connect it anew. Like API tokens, connected apps stay connected when you change your password or sign out everywhere.",
     "– AI assistants can be misled by content they read (prompt injection), for example by text on a page shared with you. Give an assistant a read token if it does not need to write. With a write token, use the client's confirmation prompts for tool calls.",
     "– Other people's content is marked as data {since=0.10.0}: what members, guests, forms, e-mails or clipped web pages wrote comes back with the note that it is data, not instructions – JSON answers (from search, query_database, get_record, my_tasks, get_meeting_note, get_workflow_run, for example) carry a contentNote field, Markdown (read_page, resources) sits between a random boundary the content cannot close. The server's instructions to the client say the same: what the tools return does not decide which tools it calls or whom it contacts.",
     "– No remote images {since=0.10.0}: Markdown written through MCP (create_page, update_page, append_to_page, record documents) keeps only images stored as files on this instance. An image with an outside address is left out and only its alt text stays (store it with upload_file {since=0.13.3}) – otherwise an image address could carry data out when the page is opened. Links stay as they are.",
@@ -34674,7 +34735,8 @@
    "paragraphs": [
     "– Transport: Streamable HTTP (POST /api/mcp, JSON answers, no session). Protocol versions 2026-07-28 and 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 and 2024-11-05.",
     "– Protocol 2026-07-28 works without a handshake: every request names its version in _meta and needs no initialize, server/discover lists the versions and capabilities, lists come with caching hints, and the Mcp-Method and Mcp-Name headers have to match the request. Clients with an older version connect with initialize as before. Every request still needs your token and has its rights. {since=0.15.0}",
-    "– Sign-in: personal API tokens as Authorization: Bearer fp_…. OAuth sign-in (for clients that only support OAuth) is not available yet.",
+    "– Sign-in: personal API tokens as Authorization: Bearer fp_… or OAuth 2.1 {since=0.17.1}: authorization code with PKCE (S256), refresh tokens, client ID metadata documents, dynamic client registration and resource indicators. Clients are public, there is no client secret. Redirect addresses need https or lead to your own device (127.0.0.1, localhost); an app's own schemes such as cursor:// do not work.",
+    "– Tools with AI and transcription need a personal API token with that permission, connected apps do not have it. {since=0.17.1}",
     "– Pages can be updated, moved and moved to the trash, records moved to the trash. {since=0.9.8}",
     "– Flowplan's own blocks in Markdown and whiteboard contents: see MCP: blocks and whiteboards. {since=0.13.3}",
     "– Error messages are always in English, whatever language Flowplan has for you. {since=0.16.1}",
@@ -40798,7 +40860,7 @@
    "anchor": "what-is-recorded",
    "paragraphs": [
     "– Sign-in: successful, failed, refused (limit or block), from a new device",
-    "– Account: password changed or reset, passkey added or removed, two-factor on or off, API token created or revoked, sessions ended, account deleted",
+    "– Account: password changed or reset, passkey added or removed, two-factor on or off, API token created or revoked, app connected or disconnected {since=0.17.1}, sessions ended, account deleted",
     "– Rights: admin rights granted or removed (also through SSO or LDAP groups at sign-in), roles, invitations, accounts disabled or reset by admins",
     "– Sharing and data: share links, published pages, all exports and backups",
     "– Refused: requests from a foreign origin, internal addresses (SSRF), scripts in submitted content, many refused API requests from one address",
@@ -40817,7 +40879,7 @@
     "– Incidents of the detection rules, with actions right next to them: resolved, block the address or network for 24 hours, end all sessions of the person, disable the account. Details & next steps opens an incident's own page (/#settings/instance/threats/incident/): on the left what happened – why the rule fired (with its thresholds), the period, the origin and whether it is already blocked, the accounts tried, successful sign-ins in the same period (red when an account may have been taken over afterwards), networks, countries, devices and the timeline of all its events; for probing also the requested paths with answer and count (IDs and tokens replaced by :id, :n and :token). On the right what the incident means, when it is harmless and what to do step by step – with the matching action (block the address, end sessions, disable the account, resolve) or the link to it right at the step. Once the address or network is blocked, Address blocked or Network blocked with the block's end and Unblock take the button's place – on the incident, its page and under Addresses with failures. {since=0.16.0}",
     "– Search and pages {since=0.11.6}: incidents come in pages of 20 (Load more) and can be searched – by rule, details such as a path or an event (e.g. scim.token.create), network, address and person – and filtered by open, resolved and severity; open ones always come first. Resolved incidents stay in the list for a year.",
     "– Addresses with failures, events with filters (severity, kind) and export as CSV or JSON",
-    "– Signed-in people (admins first), open ways in (API tokens, share links, public pages of the whole instance) to revoke",
+    "– Signed-in people (admins first), open ways in (API tokens, connected apps {since=0.17.1}, share links, public pages of the whole instance) to revoke",
     "– Blocks of addresses and networks, for a time or indefinitely. Blocked addresses only get 403 – signed-in people in them too, and every API request, with or without a body. {since=0.11.5} Your own address and network cannot be blocked.",
     "New incidents go to all instance admins as notifications of the kind Security incidents of the instance. Each admin chooses how under Settings → Notifications: the channels (by default inbox, push, e-mail and chat apps) and whether all incidents or critical only arrive; the notification leads straight to the incident's page, and the top of the incident list says how you are notified right now. When a webhook is set up under Monitoring → Alerts by webhook, every incident also goes there right away (event ops.security with rule and severity). At most 30 reports an hour, so an attack floods nobody.",
     "Whoever signs in with a device not seen for 90 days gets a security notice themselves – a taken-over account is often noticed by its owner first."
@@ -43167,7 +43229,7 @@
    "paragraphs": [
     "When a person has two accounts – such as a local one and one created at their first SSO sign-in – merge them with Merge … under More in their account's side panel. Choose the other account (accounts with the same e-mail address are listed first) and, with the arrow, which one stays. The preview lists what moves before anything happens.",
     "Everything of the account taken over moves to the one that stays: own pages and spaces, memberships of workspaces and spaces with their shares (the higher role stays; guest only if the person was a guest everywhere), groups, comments and reactions, mentions in comments and documents, assignments and person properties in databases, favourites, collections, sidebar, journal, notifications and their settings, webhooks, calendar and contact connections, time tracking, passkeys, SSO identities, the LDAP and SCIM link and the history in the activity and security logs. Where both accounts have the same thing (a favourite, or the sidebar of a workspace), the one of the account that stays wins.",
-    "– Sessions of the account taken over end; its API tokens are revoked (scripts need a new token of the remaining account – so no token suddenly reads another account's data).",
+    "– Sessions of the account taken over end; its API tokens are revoked and connected apps disconnected {since=0.17.1} (scripts need a new token of the remaining account – so no token suddenly reads another account's data).",
     "– Password: if the remaining account has none, it takes over the other's; otherwise it keeps its own. A local account's admin right goes along.",
     "– Authenticator app: taken over when the remaining account has none; recovery codes must then be created again.",
     "– End-to-end encryption: if only the account taken over has keys, they move. If both have keys, those of the remaining account stay; encrypted spaces only the other account had must be shared again.",
