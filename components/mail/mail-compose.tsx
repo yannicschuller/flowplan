@@ -373,6 +373,15 @@ export function MailCompose({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId]);
+  // At once when the app goes to the background: the system may end it there
+  // before the seconds are over.
+  const saveNow = useRef(saveDraft);
+  saveNow.current = saveDraft;
+  useEffect(() => {
+    const hidden = () => document.visibilityState === "hidden" && void saveNow.current();
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, []);
 
   // Back keeps the draft and closes, as Escape does.
   useBackLayer(true, () => {
