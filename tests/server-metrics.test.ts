@@ -45,8 +45,11 @@ test("cgroup limits: v2, v1, none", () => {
 });
 
 const burn = (ms: number) => {
-  const end = performance.now() + ms;
-  while (performance.now() < end);
+  const start = process.cpuUsage();
+  for (;;) {
+    const { user, system } = process.cpuUsage(start);
+    if (user + system >= ms * 1000) return;
+  }
 };
 test("CPU per area: spans charge what ran while they were open, overlaps are split, the rest is other", () => {
   server.takeCharged();
@@ -56,7 +59,6 @@ test("CPU per area: spans charge what ran while they were open, overlaps are spl
   done(); // ending twice does nothing
   burn(10);
   const a = server.takeCharged();
-  // (CPU time, not wall time: a busy test machine gives less.)
   assert.ok(a.search > 0, `search ${a.search}`);
   assert.ok(a.other > 0, `other ${a.other}`);
   assert.equal(a.api, 0);

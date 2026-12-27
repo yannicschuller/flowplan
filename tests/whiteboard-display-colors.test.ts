@@ -141,7 +141,7 @@ test("invalid input is returned unchanged", () => {
     assert.equal(darkLine(bad), bad);
     assert.equal(darkText(bad, "#000"), bad);
   }
-  assert.equal(darkText("#1f2937", "nope"), darkText("#1f2937", "nope"), "an unknown background does not throw");
+  assert.equal(darkText("#1f2937", "nope"), darkInk("#1f2937"), "unknown backgrounds keep the dark ink mapping");
 });
 
 test("drawn markup is mapped by role; kept colours and other attributes stay", () => {

@@ -132,10 +132,12 @@ export async function bundleTests(tests = allTests()) {
   const bundled = tests.filter((test) => !unbundled.includes(test));
   rmSync(outdir, { recursive: true, force: true });
   const started = Date.now();
+  const entryPoints = [...bundled, "tests/helpers/cleanup.mjs"];
+  if (bundled.includes("tests/processes.test.ts")) entryPoints.push("tests/helpers/process-worker.ts");
   const result = await build({
     absWorkingDir: root,
-    // The preload too: it and the tests share their modules' state.
-    entryPoints: [...bundled, "tests/helpers/cleanup.mjs"],
+    entryPoints,
+    define: { "process.env.FLOWPLAN_TEST_PROCESS_WORKER": JSON.stringify(bundledPath("tests/helpers/process-worker.ts")) },
     outdir,
     outbase: root,
     bundle: true,
@@ -145,6 +147,7 @@ export async function bundleTests(tests = allTests()) {
     target: "node26",
     jsx: "automatic",
     sourcemap: "linked",
+    sourcesContent: false,
     outExtension: { ".js": ".mjs" },
     chunkNames: "chunks/[name]-[hash]",
     external: EXTERNAL,

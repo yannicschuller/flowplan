@@ -22,7 +22,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ai-model-ch
 process.env.APP_URL = "https://flowplan.example.test";
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
 delete process.env.FLOWPLAN_AI;
-const { run, one, id, tableColumns, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { run, one, id, tableColumns } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
@@ -240,7 +240,6 @@ test("the administration: 'Bis … – frei wählbar' per group and role, with w
 });
 
 test("schema 138: ai_model_rules.choice; the data step marks plans' 'all' rules", async () => {
-  assert.ok(SCHEMA_VERSION >= 138);
   assert.ok((await tableColumns("ai_model_rules")).includes("choice"));
   await clear();
   const now = Date.now();
@@ -431,7 +430,6 @@ test("the administration: the default of a choice is kept on a model change and 
 });
 
 test("schema 139: ai_model_rules.default_model, older rules stay on the most capable", async () => {
-  assert.ok(SCHEMA_VERSION >= 139);
   assert.ok((await tableColumns("ai_model_rules")).includes("default_model"));
   await clear();
   // A rule as schema 138 wrote it: no default_model.

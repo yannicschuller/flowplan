@@ -20,7 +20,7 @@ import { tcpAddress } from "./helpers/tcp-address";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clips-"));
 delete process.env.CALLS_WHISPER_URL;
 delete process.env.WHISPER_URL;
-const { id, one, run, db, migrateVoiceRoomsAndClips, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { id, one, run, db, migrateVoiceRoomsAndClips } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const chat = { ...(await import("../modules/chat/chat")), ...(await import("../modules/chat/chat-access")), ...(await import("../modules/chat/chat-messages")) };
@@ -72,7 +72,6 @@ async function upload(as: Identity, target: Record<string, string>, name = "Clip
 // ---- Schema ----
 
 test("schema 187: chat_channels.voice and video_clips", () => {
-  assert.ok(SCHEMA_VERSION >= 187);
   const d = db();
   const columns = (table: string) => z.array(z.looseObject({ name: z.string() })).parse(d.prepare(`PRAGMA table_info(${table})`).all()).map((c) => c.name);
   assert.ok(columns("chat_channels").includes("voice"));

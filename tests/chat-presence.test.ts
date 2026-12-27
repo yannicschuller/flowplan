@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-presence-"));
-const { id, one, run, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { id, one, run } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const presence = await import("../modules/chat/chat-presence");
@@ -46,7 +46,6 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, gus.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
 
 test("schema 172: user_status and chat_messages.call_id", async () => {
-  assert.ok(SCHEMA_VERSION >= 172);
   assert.ok(await one("SELECT 1 FROM user_status WHERE 1=0 UNION SELECT 1"));
   assert.ok((await (await import("../modules/platform/db")).tableColumns("chat_messages")).includes("call_id"));
 });

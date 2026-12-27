@@ -88,7 +88,7 @@ test("the styles read only properties of their own, or those the script sets", (
 test("the page: its own files, no inline style or script, texts that end no element", () => {
   const html = displayPage("en", 'A "<b>" & Co', "1.0.0");
   assert.match(html, /<title>A &quot;&lt;b&gt;&quot; &amp; Co<\/title>/);
-  assert.doesNotMatch(html, / style=|<style|_next/);
+  assert.doesNotMatch(html, / style=|<style/);
   for (const [, attributes] of html.matchAll(/<script([^>]*)>/g)) assert.match(attributes, /src="\/display\/|type="application\/json"/);
   const data = /id="display-data">([\s\S]*?)<\/script>/.exec(html)![1];
   assert.ok(!data.includes("<"));

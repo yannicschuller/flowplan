@@ -61,9 +61,7 @@ jobs:
       # wait for their database or a child process, and the whole suite took
       # 8.6–9.2 min instead of 10.7 min locally, three times in a row without
       # a failure.
-      # Through tsx, not the bundle `pnpm test` builds (scripts/test.mjs):
-      # the bundle has only run on macOS so far.
-      - run: pnpm run test:tsx
+      - run: pnpm test
         env:
           TEST_FLAGS: --test-shard=${{ matrix.shard }}/3 --test-concurrency=6
 
@@ -248,7 +246,10 @@ jobs:
           pg_dump --version
           psql "$DATABASE_URL" -tAc "SHOW server_version_num"
           test "$(pg_dump --version | grep -oE '[0-9]+' | head -1)" -ge 16
-      - run: pnpm run test:db
+      - run: |
+          files=$(node scripts/db-tests.mjs)
+          test -n "$files"
+          pnpm test $files
         env:
           TEST_FLAGS: --test-shard=${{ matrix.shard }}/3
       - name: Leftover test schemas

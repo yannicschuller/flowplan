@@ -236,7 +236,7 @@
       "to": [
         "tests/css-scale.test.ts"
       ],
-      "note": "Assert the fork’s even type scale and named aliases while preserving the upstream radius, spacing, control and raw-value checks. Validate the CSS allowlist before checking style limits. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
+      "note": "Assert the fork’s even type scale and named aliases while preserving the upstream radius, spacing, control and raw-value checks. Validate the CSS allowlist before checking style limits. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays. Report tighter budgets as diagnostics of the allow-list check rather than an assertion-free test."
     },
     {
       "from": "tests/browser/ai-results.spec.ts",
@@ -1163,7 +1163,7 @@
       "to": [
         "tests/chat.test.ts"
       ],
-      "note": "Layout: the live signal's chat loaders are registered by modules/app-shell/watch-workspace.ts (rewrites.json, workspace-live.ts deliver), so the namespace spreads both files; redirect-imports.mjs re-points named imports only, not a namespace import's member. Fork-added tests or assertions (upstream's stay): 7895217cf refactor(chat): chat.ts uses the query builder. Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. The audit assertion selects action='chat.delete.other' for the message (it could not fail before); chatLinkReadable asserts; CHAT_LIMITS.direct replaces CHAT_DIRECT_MAX. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Identity values without casts. Remove the redundant cast through unknown for the ID and creation flag in chat results while retaining the target type. Require a string action in chat act input while preserving fields for workspace.modules, chat.channel.update, chat.channel.delete and other commands. Validate chat rejection status and message separately. Check ZodError only for a missing status and keep diagnostics generic. Validate chat message, reaction and conversation results while retaining extra fields for exact comparisons. Check the oversized chat.send rejection directly so a malformed success cannot pass as a 400 through the reply parser. Infer the result of each awaited operation while retaining rejection status and message checks."
+      "note": "Layout: the live signal's chat loaders are registered by modules/app-shell/watch-workspace.ts (rewrites.json, workspace-live.ts deliver), so the namespace spreads both files; redirect-imports.mjs re-points named imports only, not a namespace import's member. Fork-added tests or assertions (upstream's stay): 7895217cf refactor(chat): chat.ts uses the query builder. Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. The audit assertion selects action='chat.delete.other' for the message (it could not fail before); chatLinkReadable asserts; CHAT_LIMITS.direct replaces CHAT_DIRECT_MAX. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Identity values without casts. Remove the redundant cast through unknown for the ID and creation flag in chat results while retaining the target type. Require a string action in chat act input while preserving fields for workspace.modules, chat.channel.update, chat.channel.delete and other commands. Validate chat rejection status and message separately. Check ZodError only for a missing status and keep diagnostics generic. Validate chat message, reaction and conversation results while retaining extra fields for exact comparisons. Check the oversized chat.send rejection directly so a malformed success cannot pass as a 400 through the reply parser. Infer the result of each awaited operation while retaining rejection status and message checks. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/citations.test.ts",
@@ -2411,7 +2411,7 @@
       "to": [
         "tests/workspace-modules.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 6eb632d51 refactor(feature-modules): the module's SQL is the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations and contextual typing to check Identity values without casts. Require a string action in workspace-modules act input while preserving fields for page.create, page.duplicate, page.update and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Send malformed settings directly and validate MCP and count results. Infer each permission and message callback result while keeping HTTP and validation rejection handling intact. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 6eb632d51 refactor(feature-modules): the module's SQL is the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations and contextual typing to check Identity values without casts. Require a string action in workspace-modules act input while preserving fields for page.create, page.duplicate, page.update and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Send malformed settings directly and validate MCP and count results. Infer each permission and message callback result while keeping HTTP and validation rejection handling intact. Sync f8bbb720: all of upstream's new lines are in. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/workspace-theme.test.ts",
@@ -13192,7 +13192,7 @@
       "to": [
         "tests/form-protection.test.ts"
       ],
-      "note": "Untangle (forms): \"each challenge is taken once\" no longer reads form_challenges: the check that a refused answer leaves its challenge unused is the next answer with the same proof (200), and the stored expiry is checked as behaviour – after a sweep at the moment the challenge's validity ends, takeAnonymousAnswer still refuses it. Check complete fixtures against Identity without casting or changing their fields. Require a string action in form-protection act input while preserving fields for form.update, page.create, database.update. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type public form sharing, proof and multipart payloads and narrow the blocked-answer page without filtering invalid proof inputs."
+      "note": "Untangle (forms): \"each challenge is taken once\" no longer reads form_challenges: the check that a refused answer leaves its challenge unused is the next answer with the same proof (200), and the stored expiry is checked as behaviour – after a sweep at the moment the challenge's validity ends, takeAnonymousAnswer still refuses it. Check complete fixtures against Identity without casting or changing their fields. Require a string action in form-protection act input while preserving fields for form.update, page.create, database.update. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type public form sharing, proof and multipart payloads and narrow the blocked-answer page without filtering invalid proof inputs. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "modules/forms/ui/form-draft.tsx",
@@ -15567,7 +15567,7 @@
       "to": [
         "tests/chat-settings.test.ts"
       ],
-      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Check complete fixtures against Identity without casting or changing their fields. Require a string action in chat-settings act input while preserving fields for chat.channel.leave, chat.channel.admins, chat.react and other commands. Validate rejection status and message separately, preserving the nullish Zod 400 or default 500 fallback. Validate channel, admin, snooze and export results while preserving invalid input and permission checks."
+      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Check complete fixtures against Identity without casting or changing their fields. Require a string action in chat-settings act input while preserving fields for chat.channel.leave, chat.channel.admins, chat.react and other commands. Validate rejection status and message separately, preserving the nullish Zod 400 or default 500 fallback. Validate channel, admin, snooze and export results while preserving invalid input and permission checks. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/chat-slack-import.test.ts",
@@ -15599,7 +15599,7 @@
       "to": [
         "tests/chat-extras.test.ts"
       ],
-      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Added: a message sent later whose file can no longer be attached lapses whole; an encrypted space takes only a well-formed ciphertext. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Require a string action in chat-extras act input while preserving fields for space.create, chat.channel.create, chat.schedule and other commands. Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or redacted nonnumeric fallback. Validate schedule IDs, pins, sent messages and admin results while keeping rejection paths intact."
+      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Added: a message sent later whose file can no longer be attached lapses whole; an encrypted space takes only a well-formed ciphertext. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Require a string action in chat-extras act input while preserving fields for space.create, chat.channel.create, chat.schedule and other commands. Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or redacted nonnumeric fallback. Validate schedule IDs, pins, sent messages and admin results while keeping rejection paths intact. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "app/globals.css",
@@ -21289,7 +21289,7 @@
       "to": [
         "tests/page-mode.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/page-mode.ts, modules/ui/read-mode.ts, modules/ui/page-mode-client.ts, modules/document-model/read-mode.ts, modules/document-model/page-mode-client.ts, modules/shared/page-mode, modules/ui/read-mode, modules/ui/page-mode-client, modules/document-model/read-mode, modules/document-model/page-mode-client). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-mode act input while preserving fields for profile.pageMode, space.create, space.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful space.duplicate commands with createdResult before reading it. sessionStorage comes from a happy-dom Window installed for the test and restored after it instead of a stand-in object (no-test-doubles), memoryStorage's setters use block bodies instead of void, space.update's extra fields are typed, and the delivered space is checked with assert.ok instead of a cast."
+      "note": "Local main keeps its test imports after module splits (modules/shared/page-mode.ts, modules/ui/read-mode.ts, modules/ui/page-mode-client.ts, modules/document-model/read-mode.ts, modules/document-model/page-mode-client.ts, modules/shared/page-mode, modules/ui/read-mode, modules/ui/page-mode-client, modules/document-model/read-mode, modules/document-model/page-mode-client). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-mode act input while preserving fields for profile.pageMode, space.create, space.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful space.duplicate commands with createdResult before reading it. sessionStorage comes from a happy-dom Window installed for the test and restored after it instead of a stand-in object (no-test-doubles), memoryStorage's setters use block bodies instead of void, space.update's extra fields are typed, and the delivered space is checked with assert.ok instead of a cast. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/page-open.test.ts",
@@ -21321,7 +21321,7 @@
       "to": [
         "tests/page-properties-collapse.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/api/open, modules/shared/page-properties, modules/document-model/page-properties). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-properties-collapse act input while preserving fields for page.create, page.collapseProperties. pageData is narrowed with an `in` check instead of a cast, and the property definitions take PagePropertyType instead of `as never`."
+      "note": "Local main keeps its test imports after module splits (modules/api/open, modules/shared/page-properties, modules/document-model/page-properties). Only import paths and grouping differ. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in page-properties-collapse act input while preserving fields for page.create, page.collapseProperties. pageData is narrowed with an `in` check instead of a cast, and the property definitions take PagePropertyType instead of `as never`. The per-person test reads and writes page_view_prefs and checks the final row count, which also requires the table."
     },
     {
       "from": "tests/page-property-type-hint.test.ts",
@@ -21441,7 +21441,7 @@
       "to": [
         "tests/subspace-overview.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/documents/ui/subspace-overview.tsx, modules/workspaces/ui/subspace-overview.tsx). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Require a string action in subspace-overview act input while preserving fields for space.overview, page.create, page.properties and other commands."
+      "note": "Local main keeps its test imports after module splits (modules/documents/ui/subspace-overview.tsx, modules/workspaces/ui/subspace-overview.tsx). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Require a string action in subspace-overview act input while preserving fields for space.overview, page.create, page.properties and other commands. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/table-commands.test.ts",
@@ -35860,7 +35860,7 @@
       "to": [
         "tests/api-routes.test.ts"
       ],
-      "note": "Compare all handlers to the pre-migration route order and 177 matching fixtures, retaining explicit method, Allow and fallback checks without framework internals. Type each local method fixture as an optional response factory so HEAD fallback, allow headers and response text use the actual handlers. The handlers get a Request and { params } (RouteHandler has no any)."
+      "note": "Compare all handlers to the pre-migration route order and 177 matching fixtures, retaining explicit method, Allow and fallback checks without framework internals. Type each local method fixture as an optional response factory so HEAD fallback, allow headers and response text use the actual handlers. The handlers get a Request and { params } (RouteHandler has no any). Drop the scan for Next.js route options after the move to Start. Keep the routing contract tests."
     },
     {
       "from": "tests/app-passkey.test.ts",
@@ -36434,7 +36434,7 @@
       "to": [
         "tests/docker-user.test.ts"
       ],
-      "note": "Verify that the image ships the standalone Start output without requiring a writable application cache. Infer the stubs map from its literal."
+      "note": "Verify that the image ships the standalone Start output without requiring a writable application cache. Infer the stubs map from its literal. Stub flock alongside the other Linux utilities so the UID tests have the same stderr on macOS."
     },
     {
       "from": "instrumentation.ts",
@@ -40438,7 +40438,7 @@
       "to": [
         "tests/discovery-panels.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/document-conversion-limits.test.ts",
@@ -40494,7 +40494,7 @@
       "to": [
         "tests/feed-folds.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in feed-folds act input while preserving fields for database.collapseRelated, page.create, database.feedFolds. Use FeedViewFolds for input, narrow the raw per-user page preferences and retain JSON-compatible view values with FeedFolds after the v2 assertion."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in feed-folds act input while preserving fields for database.collapseRelated, page.create, database.feedFolds. Use FeedViewFolds for input, narrow the raw per-user page preferences and retain JSON-compatible view values with FeedFolds after the v2 assertion. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/field-access.test.ts",
@@ -40710,7 +40710,7 @@
       "to": [
         "tests/invite-groups.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on group.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Require a string action in invite-groups as(user) command input while preserving fields for inviteLink.revoke, space.create, member.invite and other commands. Validate successful invite links and their groups after creation, leaving invalid group inputs and rejection checks on the raw command."
+      "note": "Use createdResult to verify a string id on group.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Require a string action in invite-groups as(user) command input while preserving fields for inviteLink.revoke, space.create, member.invite and other commands. Validate successful invite links and their groups after creation, leaving invalid group inputs and rejection checks on the raw command. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/invite-links.test.ts",
@@ -41274,7 +41274,7 @@
       "to": [
         "tests/record-properties-collapse.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in record-properties-collapse act input while preserving fields for database.collapseRelated, page.create, database.collapseRecordProperties and other commands. Type field and collapse inputs including invalid choices and inspect the original page preferences."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Require a string action in record-properties-collapse act input while preserving fields for database.collapseRelated, page.create, database.collapseRecordProperties and other commands. Type field and collapse inputs including invalid choices and inspect the original page preferences. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/record-property-order.test.ts",
@@ -55692,7 +55692,7 @@
       "to": [
         "tests/scheduling.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 9bce02af1 refactor(scheduling): the module's SQL is the Drizzle query builder. Untangle (scheduling): the poll test sends a known and an unknown slot and checks that nothing of it is stored. The free/busy test also checks `except` (a meeting being moved is not busy), which the edit dialog now sends. Pin waiting-room arrival times and compare same-millisecond guest positions with the moderator list; since upstream 2a23996b (e61e9109) knocks in the same millisecond keep their knock order, so the tied guests are expected in that order, not by id. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Mail and Identity values without casts. Require a string action in scheduling act input while preserving fields for scheduling.update, scheduling.respond, scheduling.freebusy and other commands. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 9bce02af1 refactor(scheduling): the module's SQL is the Drizzle query builder. Untangle (scheduling): the poll test sends a known and an unknown slot and checks that nothing of it is stored. The free/busy test also checks `except` (a meeting being moved is not busy), which the edit dialog now sends. Pin waiting-room arrival times and compare same-millisecond guest positions with the moderator list; since upstream 2a23996b (e61e9109) knocks in the same millisecond keep their knock order, so the tied guests are expected in that order, not by id. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Mail and Identity values without casts. Require a string action in scheduling act input while preserving fields for scheduling.update, scheduling.respond, scheduling.freebusy and other commands. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Sync f8bbb720: all of upstream's new lines are in. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "modules/document-model/block-captions.ts",
@@ -68655,7 +68655,7 @@
       "to": [
         "tests/db-indexes-383.test.ts"
       ],
-      "note": "Read index names and EXPLAIN details directly from SQLite rows without converting the values or changing the query plans."
+      "note": "Read index names and EXPLAIN details directly from SQLite rows without converting the values or changing the query plans. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/db-pragmas.test.ts",
@@ -75571,7 +75571,7 @@
       "to": [
         "tests/motion-leaving.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis. Use happy-dom's matchMedia (no reduced-motion preference) instead of a matchMedia stand-in (no-test-doubles). shown() reads the rendered list items and their data-leaving attribute instead of a variable assigned during render (react/globals)."
+      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis. Use happy-dom's matchMedia (no reduced-motion preference) instead of a matchMedia stand-in (no-test-doubles). shown() reads the rendered list items and their data-leaving attribute instead of a variable assigned during render (react/globals). Advance both Date and timeout callbacks to each fade boundary to avoid scheduler-dependent sleeps."
     },
     {
       "from": "tests/browser/workspace-lifecycle.spec.ts",
@@ -75951,7 +75951,7 @@
       "to": [
         "tests/ai-model-choice.test.ts"
       ],
-      "note": "Use a guarded spread to include the optional aiDefault in the limits file."
+      "note": "Use a guarded spread to include the optional aiDefault in the limits file. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/calendar-sync-caldav-strato.test.ts",
@@ -85653,7 +85653,7 @@
       "to": [
         "tests/chat-presence.test.ts"
       ],
-      "note": "The fork updates chat-presence.test to check declared types at their source."
+      "note": "The fork updates chat-presence.test to check declared types at their source. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/client-address.test.ts",
@@ -85677,7 +85677,7 @@
       "to": [
         "tests/clips.test.ts"
       ],
-      "note": "The fork updates clips.test to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+      "note": "The fork updates clips.test to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/clock.test.ts",
@@ -86101,7 +86101,7 @@
       "to": [
         "tests/processes.test.ts"
       ],
-      "note": "The fork updates processes.test to validate values before consuming them."
+      "note": "The fork updates processes.test to validate values before consuming them. Use the bundled worker for bundled tests and check every shutdown notification. Allow the same startup budget for initial workers and respawns under load. Keep the overall 120 second deadline."
     },
     {
       "from": "tests/publication-copy.test.ts",
@@ -86141,7 +86141,7 @@
       "to": [
         "tests/record-content-1096.test.ts"
       ],
-      "note": "The fork updates record-content-1096.test to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates record-content-1096.test to validate values before consuming them and check declared types at their source. Checking for issue number 1096 anywhere in OpenAPI does not verify the API contract. Keep the behaviour tests."
     },
     {
       "from": "tests/requester-mail-1093.test.ts",
@@ -86157,7 +86157,7 @@
       "to": [
         "tests/row-activity-1091.test.ts"
       ],
-      "note": "The fork updates row-activity-1091.test to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates row-activity-1091.test to validate values before consuming them and check declared types at their source. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/scroll-follow.test.ts",
@@ -86173,7 +86173,7 @@
       "to": [
         "tests/server-metrics.test.ts"
       ],
-      "note": "The fork updates server-metrics.test to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates server-metrics.test to use inferred types and checked values at the assertion sites. Generate the CPU time the accounting test measures, excluding time waiting for the scheduler."
     },
     {
       "from": "tests/service-desk-workflow-1092.test.ts",
@@ -86213,7 +86213,7 @@
       "to": [
         "tests/sort-option-order-1105.test.ts"
       ],
-      "note": "The fork updates sort-option-order-1105.test to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates sort-option-order-1105.test to validate values before consuming them and check declared types at their source. Checking for issue number 1105 anywhere in OpenAPI does not verify the API contract. Keep the behaviour tests."
     },
     {
       "from": "tests/statement-cache.test.ts",
@@ -86277,7 +86277,7 @@
       "to": [
         "tests/today-favorites.test.ts"
       ],
-      "note": "The fork updates today-favorites.test to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates today-favorites.test to validate values before consuming them and check declared types at their source. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/view-timer.test.ts",
@@ -90051,7 +90051,7 @@
       "to": [
         "tests/helm-chart.test.ts"
       ],
-      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan). The release job pushes the chart to the fork's own registry, oci://ghcr.io/anhdd-kuro/charts (owner decision), not upstream's ghcr.io/yannicschuller/charts."
+      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan). The release job pushes the chart to the fork's own registry, oci://ghcr.io/anhdd-kuro/charts (owner decision), not upstream's ghcr.io/yannicschuller/charts. Drop the check for the removed Next.js cache volume."
     },
     {
       "from": "tests/issue-sync-fields.test.ts",
@@ -90134,7 +90134,7 @@
       "to": [
         "tests/chat-webhooks.test.ts"
       ],
-      "note": "The fork has no Next.js: requests are plain Request objects; textMentions is chat-client.ts mentionsOf. Strict lint: casts replaced by the shared helpers (createdResult, rejection) and a zod schema for the create and regenerate results; the assertions are unchanged."
+      "note": "The fork has no Next.js: requests are plain Request objects; textMentions is chat-client.ts mentionsOf. Strict lint: casts replaced by the shared helpers (createdResult, rejection) and a zod schema for the create and regenerate results; the assertions are unchanged. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "modules/chat/ui/chat.css",
@@ -90811,7 +90811,7 @@
       "to": [
         "tests/api-ticket-import.test.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/api-ticket-notes.test.ts",
@@ -90819,7 +90819,7 @@
       "to": [
         "tests/api-ticket-notes.test.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/browser/dashboard-ai.spec.ts",
@@ -90875,7 +90875,7 @@
       "to": [
         "tests/clock-everywhere-1276.test.ts"
       ],
-      "note": "The fork keeps a fixed 24-hour clock and its own date format (sync 80bc1288): every 12-hour expectation reads the fork's 24-hour output, the timeFormats picker, its column widths and the formatDateValueHere checks are dropped, meetingWhen comes from modules/shared/when-text.ts, the report-once check reads modules/app-shell/ui/preferences/use-shell-preferences.ts; the device clock storage, endpoints, OpenAPI and migration checks stay. Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
+      "note": "The fork keeps a fixed 24-hour clock and its own date format (sync 80bc1288): every 12-hour expectation reads the fork's 24-hour output, the timeFormats picker, its column widths and the formatDateValueHere checks are dropped, meetingWhen comes from modules/shared/when-text.ts, the report-once check reads modules/app-shell/ui/preferences/use-shell-preferences.ts; the device clock storage, endpoints, OpenAPI and migration checks stay. Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/form-rich-text.test.ts",
@@ -95519,7 +95519,7 @@
       "to": [
         "tests/zip-import-disk.test.ts"
       ],
-      "note": "The fork's own link checks allow attributes before href: imports store the HTML of the first save (#1106, sync 0b56ce93)."
+      "note": "The fork's own link checks allow attributes before href: imports store the HTML of the first save (#1106, sync 0b56ce93). Measure the synchronous lookup budget in CPU time to exclude scheduler stalls."
     },
     {
       "from": "modules/settings/ui/admin-context.tsx",
@@ -95703,7 +95703,7 @@
       "to": [
         "tests/settings-load-speed.test.ts"
       ],
-      "note": "Strict lint: no type assertions. Layout: account.tsx imports from @/modules/auth/ui; the fork's component maps end with satisfies."
+      "note": "Strict lint: no type assertions. Layout: account.tsx imports from @/modules/auth/ui; the fork's component maps end with satisfies. Check the relay precondition inside the summary timing test."
     },
     {
       "from": "tests/browser/home-month-row.spec.ts",
@@ -95923,7 +95923,7 @@
       "to": [
         "tests/text-size-pref.test.ts"
       ],
-      "note": "Sync 0b56ce93: --doc-text-size is 16px in K-Note's own look (upstream 15px)."
+      "note": "Sync 0b56ce93: --doc-text-size is 16px in K-Note's own look (upstream 15px). The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "modules/databases/record-entries.ts",
@@ -96384,7 +96384,7 @@
       "to": [
         "tests/display-web.test.ts"
       ],
-      "note": "Typed for the fork's strict lint; the ES2018 type check filters on modules/displays/web instead of lib/; display.css is checked here for properties nobody sets, because the token tests exempt it."
+      "note": "Typed for the fork's strict lint; the ES2018 type check filters on modules/displays/web instead of lib/; display.css is checked here for properties nobody sets, because the token tests exempt it. Check inline styles directly without checking for the old Next.js asset prefix."
     },
     {
       "from": "tests/displays-api.test.ts",
@@ -97947,7 +97947,7 @@
       "to": [
         "tests/calls-media.test.ts"
       ],
-      "note": "Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/whiteboard-label-gap-1053.test.ts",
@@ -106094,6 +106094,22 @@
         "modules/calls/recording.ts"
       ],
       "note": "Drizzle: the updates of call_recordings use the query builder; error texts through errorMessage."
+    },
+    {
+      "names": [],
+      "to": [
+        "tests/whiteboard-display-colors.test.ts"
+      ],
+      "note": "Check the fallback against the ink mapping instead of comparing two identical calls.",
+      "from": "tests/whiteboard-display-colors.test.ts"
+    },
+    {
+      "from": "tests/mime-parse.test.ts",
+      "names": [],
+      "to": [
+        "tests/mime-parse.test.ts"
+      ],
+      "note": "Measure the synchronous parser budget with CPU time so scheduler stalls do not exhaust it."
     }
   ]
 }

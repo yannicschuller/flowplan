@@ -13,7 +13,7 @@ import { z } from "zod";
 import type { Field, Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ticket-import-"));
-const { all, one, run, id, SCHEMA_VERSION } = await import("../modules/platform/db");
+const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap, database, pageData } = await import("../modules/api/api");
 const { HttpError } = await import("../modules/platform/http-error");
@@ -249,7 +249,6 @@ test("comment.create: imported history keeps time and author, notifies nobody, a
 });
 
 test("schema 208: comments.import_author", async () => {
-  assert.ok(SCHEMA_VERSION >= 208);
   // db.columns(): SQLite and PostgreSQL alike (no PRAGMA in tests).
   const { db } = await import("../modules/platform/db-driver");
   const columns = await db.columns("comments");

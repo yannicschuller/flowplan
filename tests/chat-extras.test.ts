@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-extras-"));
-const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../modules/platform/db");
+const { all, id, one, run, tableColumns } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const api = await import("../modules/api/api");
 const chat = { ...(await import("../modules/chat/chat")), ...(await import("../modules/chat/chat-access")), ...(await import("../modules/chat/chat-messages")) };
@@ -50,7 +50,6 @@ const send = async (as: Identity, channelId: string, text: string) =>
   sentMessage.parse(await act(as, { action: "chat.send", channelId, text })).message;
 
 test("schema 171: the chat's extras", async () => {
-  assert.ok(SCHEMA_VERSION >= 171);
   for (const table of ["chat_scheduled", "chat_reminders"]) assert.ok(await one(`SELECT 1 FROM ${table} WHERE 1=0 UNION SELECT 1`), table);
   assert.ok((await tableColumns("chat_channels")).includes("name_cipher"));
   assert.ok((await tableColumns("chat_messages")).includes("pinned_at"));
