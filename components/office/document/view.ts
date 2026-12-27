@@ -347,7 +347,9 @@ export function record(view: Pick<DocView, "core">, into: Recorded, counts: () =
   editor.on("transaction", hear as never);
   return () => editor.off("transaction", hear as never);
 }
-export function replay(view: Pick<DocView, "core">, transactions: Recorded) {
+// False: something did not fit any more and is missing, which is told.
+export function replay(view: Pick<DocView, "core">, transactions: Recorded): boolean {
+  let all = true;
   for (const steps of transactions) {
     const { state, schema, view: pm } = view.core();
     const tr = state.tr;
@@ -355,10 +357,12 @@ export function replay(view: Pick<DocView, "core">, transactions: Recorded) {
       try {
         tr.step(make.fromJSON(schema, json));
       } catch {
-        // Does not fit any more: the rest may.
+        // The rest may fit.
+        all = false;
       }
     if (tr.docChanged) pm.dispatch(tr);
   }
+  return all;
 }
 
 // What is selected in one view, in another of the same document. The library's

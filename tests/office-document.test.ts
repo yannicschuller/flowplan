@@ -238,8 +238,12 @@ test("changes taken along to another view: every letter, though the library adds
   record(as(from), steps, () => true);
   for (const letter of "Wort") from.view.dispatch(from.state.tr.insertText(letter, from.state.doc.firstChild!.childCount ? from.state.doc.content.size - 2 : 1));
   assert.equal(from.state.doc.textContent, "Wort");
-  replay(as(to), steps);
+  assert.equal(replay(as(to), steps), true);
   assert.equal(to.state.doc.textContent, "Wort");
+  // What has no place there any more is told, the rest is made.
+  const { make, json } = steps[0][0];
+  assert.equal(replay(as(to), [[{ make, json: { ...(json as object), from: 900, to: 900 } }], steps[1]]), false);
+  assert.notEqual(to.state.doc.textContent, "Wort");
 });
 
 test("the state has what the server has and nothing that still waits here", async () => {

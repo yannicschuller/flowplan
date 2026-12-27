@@ -49,6 +49,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       saving: Promise<unknown> = Promise.resolve();
     // Changes made while the shown document is not the one that counts.
     const between: Recorded = [];
+    const lost = () => showToast({ tone: "error", text: t("Deine letzten Eingaben in der Office-Datei konnten nicht gespeichert werden.", "Your last changes to the Office file could not be saved.") });
     // The view with everything of this person: the one shown, or after the
     // editor was left the one made out of sight (`takeAlong`).
     let whole: Shown | null = null;
@@ -80,7 +81,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       }
       if (again && between.length) {
         room?.touch();
-        replay(next, between.splice(0));
+        if (!replay(next, between.splice(0))) lost();
       }
       // The same document as the one before, up to here: the caret goes along
       // with what the others add.
@@ -163,13 +164,13 @@ export default function DocumentEditor(props: OfficeEditorProps) {
             },
           };
           room.touch();
-          replay(whole, between.splice(0));
+          if (!replay(whole, between.splice(0))) lost();
           room.join(doc);
           room.send();
         })
         .catch((error) => {
           console.error(error);
-          showToast({ tone: "error", text: t("Deine letzten Eingaben in der Office-Datei konnten nicht gespeichert werden.", "Your last changes to the Office file could not be saved.") });
+          lost();
         }));
     void next(async () => {
       if (!opened.room) {
