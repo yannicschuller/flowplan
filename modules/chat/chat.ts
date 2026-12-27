@@ -564,15 +564,16 @@ export async function channelMessages(user: Identity, input: { channelId: string
           await all<ChatMessageRow>(
             `SELECT m.* FROM chat_messages m WHERE m.channel_id=? AND m.seq<? AND (m.thread_id IS NULL OR m.also_channel=1) ORDER BY m.seq DESC LIMIT ?`,
             channel.id,
-            Math.min(input.before ?? Infinity, Number(channel.last_seq) + 1),
+            input.before ?? Number.MAX_SAFE_INTEGER,
             limit + 1,
           )
         ).reverse();
   const more = rows.length > limit;
   const page = input.after !== undefined ? rows.slice(0, limit) : rows.slice(rows.length > limit ? 1 : 0);
   const messages = await messageViews(user, channel, access, page);
+  const newest = Math.max(Number(channel.last_seq), Number(page.at(-1)?.seq ?? 0));
   return {
-    channel: await summary(user, channel, access),
+    channel: await summary(user, { ...channel, last_seq: newest }, access),
     messages,
     refs: await refsOf(user, channel.workspace_id, messages),
     pinned: await pinnedIds(channel.id),

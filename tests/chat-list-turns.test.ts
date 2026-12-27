@@ -233,3 +233,28 @@ test("work whose caller is gone never runs, and its timer is cleared", async (t)
   assert.equal(ran, 0);
   assert.equal(await turn("a", async () => "free"), "free");
 });
+
+test("work whose caller goes in the moment its turn comes never runs, and the place is free again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const turn = takeTurns(1, 10_000);
+  let release = () => {};
+  const first = turn("a", () => new Promise<void>((resolve) => (release = resolve)));
+  await nextRound();
+  let ran = 0;
+  const caller = new AbortController();
+  const waiting = turn(
+    "a",
+    async () => {
+      ran++;
+    },
+    caller.signal,
+  ).then(() => 200, rejectionStatus);
+  await nextRound();
+  t.mock.timers.tick(10_000);
+  caller.abort();
+  assert.equal(await waiting, 499);
+  assert.equal(ran, 0);
+  release();
+  await first;
+  assert.equal(await turn("b", async () => "free"), "free");
+});

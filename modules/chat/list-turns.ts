@@ -50,6 +50,7 @@ export function takeTurns(atOnce: number, longestWait: number) {
         line.waiting.add(go);
       });
     try {
+      if (caller?.aborted) throw new HttpError(499, "Abgebrochen.");
       return await work();
     } finally {
       running--;

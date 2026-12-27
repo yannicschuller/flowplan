@@ -411,14 +411,19 @@ test("what is unread is counted up to the message the conversation was read at",
   assert.equal(firstUnread(opened.messages, opened.channel.unread, viewer.id), null);
   const again = await beforeCount(post, () => channelMessages(viewer, { channelId: room }));
   assert.equal(firstUnread(again.messages, again.channel.unread, viewer.id), again.messages.find((m) => m.seq === 7)!.id);
-  const early = await beforeCount(post, () => channelMessages(viewer, { channelId: room }), /m\.seq</);
-  assert.equal(early.messages.at(-1)!.seq, 8);
-  assert.equal(firstUnread(early.messages, early.channel.unread, viewer.id), early.messages.find((m) => m.seq === 7)!.id);
-  const linked = await beforeCount(post, () => channelMessages(viewer, { channelId: room, before: 8 + 25 }), /m\.seq</);
-  assert.equal(linked.messages.at(-1)!.seq, 9);
-  assert.equal(firstUnread(linked.messages, linked.channel.unread, viewer.id), linked.messages.find((m) => m.seq === 7)!.id);
-  assert.deepEqual((await channelMessages(viewer, { channelId: room, after: 9 })).messages.map((m) => m.seq), [10]);
-  assert.equal((await listChannels(viewer, wid)).channels.find((c) => c.id === room)!.unread, 4);
+  for (const [name, input, between, newest] of [
+    ["opened", {}, /m\.seq</, 9],
+    ["opened at a linked message", { before: 9 + 25 }, /m\.seq</, 10],
+    ["catching up", { after: 6 }, /m\.seq>\?/, 11],
+  ] as const) {
+    const answer = await beforeCount(post, () => channelMessages(viewer, { channelId: room, ...input }), between);
+    assert.equal(answer.messages.at(-1)!.seq, newest, name);
+    assert.deepEqual([answer.channel.lastSeq, answer.channel.unread], [newest, newest - 6], name);
+    assert.equal(firstUnread(answer.messages, answer.channel.unread, viewer.id), answer.messages.find((m) => m.seq === 7)!.id, name);
+  }
+  const older = await channelMessages(viewer, { channelId: room, before: 5 });
+  assert.deepEqual([older.messages.at(-1)!.seq, older.channel.lastSeq, older.channel.unread], [4, 11, 5]);
+  assert.equal((await listChannels(viewer, wid)).channels.find((c) => c.id === room)!.unread, 5);
 });
 
 test("the widget shows nothing written after the person left the private channel", async () => {
