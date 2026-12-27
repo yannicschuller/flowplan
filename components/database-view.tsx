@@ -7,6 +7,7 @@ import { takeDropped, type Dropped } from "@/lib/dropped-files";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
+import { tellReplaced } from "./replaced-draft";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import { patchBase } from "@/lib/row-patch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -10516,6 +10517,7 @@ function RowTitle({
   }).current;
   useEffect(() => () => save(), [save]);
   useEffect(() => {
+    if (typed.current !== null && typed.current.trim() !== value) tellReplaced(typed.current);
     setDraft(value);
     typed.current = null;
   }, [value]);
