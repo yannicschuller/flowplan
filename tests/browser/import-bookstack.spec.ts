@@ -130,8 +130,8 @@ test("import from BookStack: token, shelves and books, preview, import", async (
     await choice.getByRole("button", { name: "Prüfen" }).click();
 
     const preview = wizard.getByRole("region", { name: "Vorschau des Imports" });
-    await expect(preview.getByText("1 Regale", { exact: true })).toBeVisible({ timeout: 30_000 });
-    for (const line of ["1 Regal", "1 Buch", "1 Kapitel", "2 Seiten", "1 Bild", "1 Anhang", "1 Tag"]) await expect(preview.getByText(line, { exact: true })).toBeVisible();
+    await expect(preview.getByText("1 Regal", { exact: true })).toBeVisible({ timeout: 30_000 });
+    for (const line of ["1 Buch", "1 Kapitel", "2 Seiten", "1 Bild", "1 Anhang", "1 Tag"]) await expect(preview.getByText(line, { exact: true })).toBeVisible();
     await preview.scrollIntoViewIfNeeded();
     await shoot("preview");
     await wizard.getByRole("button", { name: "Jetzt importieren" }).click();

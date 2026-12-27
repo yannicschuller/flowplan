@@ -225,12 +225,23 @@ test("a large table's footer stays at the bottom while scrolling, in the same fr
 
 // The rule that switches animations off with "reduce motion" leaves out what
 // holds the column names and the footer in place (app/globals.css).
-test("the column names and the footer stay with \"reduce motion\" too", async ({ page }) => {
+test("the column names and the footer stay with \"reduce motion\" too", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const id = await largeTable(page, 120);
   await page.goto(`/#page=${id}`);
   const table = page.locator("table.configurable-table");
   await expect(table.locator("tbody tr[data-row-id]").first()).toBeVisible({ timeout: 30_000 });
+  if (info.project.name !== "desktop") {
+    // A phone's footer comes after the last row; its column names stay, below
+    // the view's tools.
+    const top = async () => (await table.locator("thead th").first().boundingBox())!.y;
+    for (let step = 0; step < 3; step++) await scrollAndMeasure(page, 337);
+    await expect(table.locator("thead th").first()).toBeInViewport();
+    const held = await top();
+    await scrollAndMeasure(page, 337);
+    await expect.poll(async () => Math.abs((await top()) - held)).toBeLessThanOrEqual(1);
+    return;
+  }
   await expect(table.locator("tfoot")).toHaveAttribute("data-sticky-scroll", "");
   for (let step = 0; step < 4; step++) check(await scrollAndMeasure(page, 337), `step ${step}`);
   await expect(table.locator("thead th").first()).toBeInViewport();

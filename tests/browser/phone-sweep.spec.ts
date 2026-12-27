@@ -151,7 +151,7 @@ test("long names, many values and the foot of a dialog fit a phone", async ({ pa
     version: database.version,
     fields: [
       { id: "title", name: "Name", type: "text" },
-      { id: "tags", name: "Merkmale", type: "multi_select", options: tags },
+      { id: "tags", name: "Merkmale", type: "multiselect", options: tags },
       { id: "state", name: "Status", type: "select", options: [LONG] },
     ],
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
