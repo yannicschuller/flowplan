@@ -350,7 +350,7 @@ async function main() {
 
     const jobs: { scene: Scene; variant: Variant }[] = [];
     for (const scene of scenes)
-      for (const variant of variants) if (!scene.devices || scene.devices.includes(variant.device)) jobs.push({ scene, variant });
+      for (const variant of variants) if ((!scene.devices || scene.devices.includes(variant.device)) && (!scene.themes || scene.themes.includes(variant.theme))) jobs.push({ scene, variant });
     console.log(`${scenes.length} scenes × variants = ${jobs.length} screenshots, ${options.concurrency} at a time`);
 
     const shots: Shot[] = [];

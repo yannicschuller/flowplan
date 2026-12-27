@@ -1,3 +1,8 @@
 import type { SceneSet } from "../types";
-export const STATES: SceneSet = { scenes: [], seed: async () => { throw new Error("soon"); } };
-export const WAYS: SceneSet = { scenes: [], seed: async () => { throw new Error("soon"); } };
+import { STATE_SCENES } from "./scenes";
+import { seedStates } from "./seed";
+import { WAY_SCENES, seedWays } from "./ways";
+
+// The sets behind `npm run gallery -- --set …` (scripts/gallery/run.ts).
+export const STATES: SceneSet = { scenes: STATE_SCENES, seed: seedStates };
+export const WAYS: SceneSet = { scenes: WAY_SCENES, seed: seedWays };

@@ -93,6 +93,8 @@ export type Scene = {
   steps?: (page: Page, ctx: SceneContext) => Promise<void>;
   // Only on these devices (default: both).
   devices?: Device[];
+  // Only in these themes (default: both).
+  themes?: Theme[];
   viewport?: { width: number; height: number };
   // Signed out instead of the seeded account.
   signedOut?: boolean;
