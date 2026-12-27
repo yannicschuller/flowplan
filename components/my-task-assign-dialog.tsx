@@ -19,7 +19,7 @@ import { anchorPlace } from "@/lib/my-task-menu";
 export type AssignItem =
   | { kind: "task"; pageId: string; rowId: string | null; index: number }
   | { kind: "record"; pageId: string; rowId: string };
-type Assignable = { self: string; people: PickerPerson[]; current: string[]; multiple: boolean; max: number };
+type Assignable = { self: string; people: PickerPerson[]; unseeing: PickerPerson[]; current: string[]; multiple: boolean; max: number };
 
 export function MyTaskAssignDialog({
   title,
@@ -138,6 +138,11 @@ export function MyTaskAssignDialog({
             }
             full={data.multiple ? t(`Höchstens ${data.max} Personen.`, `At most ${data.max} people.`) : t("Eine Person – eine andere zu wählen ersetzt sie.", "One person – choosing another replaces them.")}
             workspaceId={workspaceId}
+            unavailable={{
+              people: data.unseeing,
+              reason: single ? t("sieht diese Seite nicht", "can't see this page") : t("sieht nicht alle Seiten", "can't see all the pages"),
+              hint: t("Wer die Seite nicht sieht, kann die Aufgabe nicht bekommen. Teile zuerst die Seite, dann geht es.", "People who can't see the page can't be given the task. Share the page first, then it works."),
+            }}
             autoFocus
           />
         )}

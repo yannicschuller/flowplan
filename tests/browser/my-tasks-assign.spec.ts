@@ -82,3 +82,42 @@ test("Zuweisen …: the task goes to someone else, undo brings it back", async (
   expect(await html()).not.toContain(uid);
   expect(errors).toEqual([]);
 });
+
+test("a colleague who may not see the page is named, with the reason, and cannot be chosen", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "once is enough");
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "needs the server's data directory");
+  const { command, boot } = await signIn(page);
+  const stamp = `${Date.now()}`;
+  const uid = randomUUID();
+  const name = `Carla Kollegin ${stamp}`;
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  db.exec("PRAGMA busy_timeout=5000;");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, name, `${uid}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
+  db.close();
+  const { id: spaceId } = await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Privat ${stamp}`, private: true });
+  const text = `Geschenk besorgen ${stamp}`;
+  const me = boot.user as { id: string; name: string };
+  await command({
+    action: "page.import",
+    workspaceId: boot.workspace.id,
+    spaceId,
+    title: `Privates ${stamp}`,
+    content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${await localToday(page)}"><p>${text} <span data-mention="${me.id}" class="mention">@${me.name}</span></p></li></ul>`,
+    format: "html",
+  });
+  await page.goto("/#tasks");
+  await chooseSource(page, "Dokumente");
+  await row(page, text).locator(".my-task-text").click({ button: "right" });
+  await page.locator(".my-task-menu").getByRole("menuitem", { name: "Zuweisen …" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Zuweisen/ });
+  await dialog.getByRole("combobox").fill("Carla Kollegin");
+  const option = dialog.getByRole("option", { name: new RegExp(name) });
+  await expect(option).toContainText("sieht diese Seite nicht");
+  await expect(option).toHaveAttribute("aria-disabled", "true");
+  await expect(dialog).toContainText("Teile zuerst die Seite, dann geht es.");
+  await expect(dialog).not.toContainText("Niemand gefunden.");
+  await dialog.getByRole("combobox").press("Enter");
+  await expect(dialog.locator(".people-picker-chip")).toHaveCount(1);
+  await expect(dialog.locator(".people-picker-chip")).not.toContainText(name);
+});
