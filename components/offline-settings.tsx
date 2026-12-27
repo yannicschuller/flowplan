@@ -3,6 +3,7 @@ import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { ANDROID_APK_URL, APP_STORE_URL, DOWNLOAD_URL } from "@/lib/app-links";
 import { friendlyError } from "./ui";
+import { forgetChatDrafts } from "@/lib/chat-drafts";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CircleNotch } from "@phosphor-icons/react";
 import { ago } from "./page-activity";
@@ -297,6 +298,7 @@ export function OfflineSettings({
     setBusy(true);
     try {
       await disableOffline();
+      forgetChatDrafts();
       setMarker(null);
       setMessage(
         t(

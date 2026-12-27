@@ -24,6 +24,7 @@ import {
   withFailed,
   type OfflineFailed,
 } from "@/lib/offline-plan";
+import { forgetChatDrafts } from "@/lib/chat-drafts";
 import type { OfflineChanges } from "@/lib/offline-changes";
 import {
   LEGACY_STATIC_CACHE,
@@ -248,7 +249,9 @@ export async function disableOffline() {
 // Drops another person's copies, e.g. after a session expired without logout.
 export async function checkOfflineOwner(userId: string) {
   const owner = await offlineOwner();
-  if (owner && owner !== userId) await disableOffline();
+  if (!owner || owner === userId) return;
+  forgetChatDrafts(owner);
+  await disableOffline();
 }
 
 export async function enableOffline(
@@ -587,6 +590,7 @@ async function refreshNow({
     if (!boot.text) return { ...result, status: "incomplete" };
     const bootData = JSON.parse(boot.text) as { user?: { id?: string }; workspace?: { id?: string } };
     if (bootData.user?.id !== marker.user) {
+      forgetChatDrafts(marker.user);
       await disableOffline();
       return { ...result, status: "disabled" };
     }

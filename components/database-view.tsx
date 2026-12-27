@@ -97,8 +97,9 @@ import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { isMacPlatform, shortcutLetter } from "@/lib/keymap";
 import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SearchScope, SortChipBody } from "./database-toolbar";
-import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, useLongPress, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
+import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
+import { useLongPress } from "./long-press";
 import { PHONE_CARD_MAX, filterChipText, filterChips, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useMedia } from "./use-media";
@@ -5967,6 +5968,7 @@ function DatabaseViewBody({
                 onPointerMove={pressTab.bind(v.id).onPointerMove}
                 onPointerUp={pressTab.bind(v.id).onPointerUp}
                 onPointerCancel={pressTab.bind(v.id).onPointerCancel}
+                onTouchEnd={pressTab.bind(v.id).onTouchEnd}
               >
                 <Icon size={17} />
                 {v.name}
