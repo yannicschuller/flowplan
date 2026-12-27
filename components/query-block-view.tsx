@@ -291,7 +291,7 @@ function Results({
         return group ? (
           <section key={group.key || "\u0000"} className="query-group">
             <h4 className="query-group-title">
-              {groupLabel(config, group.key, t)} <span className="query-group-count">{group.count}</span>
+              {isPropKey(config.group) && group.key ? group.label : groupLabel(config, group.key, t)} <span className="query-group-count">{group.count}</span>
             </h4>
             {body}
           </section>

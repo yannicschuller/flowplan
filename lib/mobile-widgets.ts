@@ -26,13 +26,16 @@ import { calendarRange } from "./database-calendar";
 import { calendarWindow } from "./calendar-window";
 import { doneRule, dueDates, isDone, recordDueField, shownDue, type DatabaseSettings } from "./database-settings-schema";
 import { scheduleFields } from "./database-timeline";
-import { validZone } from "./date-values";
+import { sqlTimestampToIso, validZone } from "./date-values";
 import { openTasksEverywhere, taskKey } from "./doc-tasks";
 import { dueDay, priorityField, priorityRank, sortTasks, type OrderedTask } from "./task-order";
 import { rewriteStoredDocument } from "./document-rewrite";
 import { unwritableFieldIds, visibleFields } from "./field-access";
 import { assignedTo } from "./cross-records";
-import { calculatedNumberText, formatFieldNumber, formulaNumberText } from "./field-format";
+import { calculatedNumberText, formatFieldNumber, formulaNumberText, isFormulaDate } from "./field-format";
+import { cellLabel } from "./cell-label";
+import { dateText } from "./displays/render/format";
+import { userClockHours } from "./user-clock";
 import { localizedMessage } from "./i18n-errors";
 import { isLocale, localeTag, pickLocale, type Locale } from "./i18n";
 import { hasEntryData, journalLocked, journalSettings, lockedPageIds, dayEntry } from "./journal-extras";
@@ -218,8 +221,11 @@ async function personName(id: string) {
   if (names.size > 2000) names.clear();
   return names.get(id) || "";
 }
-export async function valueText(field: Field, value: unknown): Promise<string> {
+// `where`: the person's zone and clock, the database's sprints.
+export async function valueText(field: Field, value: unknown, where: { zone?: string; hour12?: boolean; sprints?: { id: string; name: string }[] } = {}): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
+  const tag = localeTag(contentLocale());
+  const format = { lang: contentLocale(), zone: where.zone || "UTC", hour12: !!where.hour12 };
   switch (field.type) {
     case "person":
     case "created_by":
@@ -230,15 +236,29 @@ export async function valueText(field: Field, value: unknown): Promise<string> {
     case "number":
       return typeof value === "number" ? formatFieldNumber(value, field, field.decimals, localeTag(contentLocale())) : cellText(value);
     case "formula":
-      return formulaNumberText(field, value, localeTag(contentLocale())) ?? (typeof value === "object" && !Array.isArray(value) ? "" : cellText(value));
+      if (isFormulaDate(field) && dateText(value, undefined, format)) return dateText(value, undefined, format);
+      return formulaNumberText(field, value, tag) ?? (typeof value === "object" && !Array.isArray(value) ? "" : cellText(value));
     case "time":
       return typeof value === "number" ? `${Math.round((value / 3600) * 10) / 10} h` : "";
     case "relation":
     case "files":
     case "checklist":
       return Array.isArray(value) && value.length ? String(value.length) : "";
+    // In the property's format and the person's language, as in the app.
     case "date":
-      return typeof value === "string" ? value.slice(0, 16).replace("T", " ") : "";
+    case "last_contact":
+    case "next_step":
+      return dateText(value, field, format);
+    case "created_at":
+    case "updated_at":
+      return dateText(sqlTimestampToIso(value), field, format);
+    case "rollup":
+      return dateText(value, undefined, format) || cellLabel(field, value, { tag, t: ct });
+    case "progress":
+    case "sla":
+      return cellLabel(field, value, { tag, t: ct });
+    case "sprint":
+      return where.sprints?.find((s) => s.id === value)?.name ?? "";
     // Formatted text (#126; the title never comes here): plain, one line.
     case "text":
       return toPlain(cellText(value)).replace(/\s*\n\s*/g, " ");
@@ -810,6 +830,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
   if (access.page.kind === "database") {
     const loaded = await loadView(user, access.page, config.viewId);
     const props = config.properties.map((id) => loaded.shown.find((f) => f.id === id)).filter((f): f is Field => !!f && f !== loaded.fields[0]);
+    const where = { zone: ctx.zone, hour12: (await userClockHours(user.id, contentLocale())) === 12, sprints: (loaded.settings as DatabaseSettings | undefined)?.sprints };
     return {
       title: heading,
       view: loaded.view.name,
@@ -819,7 +840,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
       items: await mapAsync(loaded.rows.slice(0, config.max), async (row) => ({
         id: row.id,
         title: rowTitle(loaded, row),
-        values: await mapAsync(props, async (f) => clip(await valueText(f, row.cells[f.id]), 40)),
+        values: await mapAsync(props, async (f) => clip(await valueText(f, row.cells[f.id], where), 40)),
         url: url(access.page.id, row.id),
       })),
     };

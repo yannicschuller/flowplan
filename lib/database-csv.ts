@@ -8,6 +8,7 @@
 import { personCell } from "./person-values";
 import Papa from "papaparse";
 import { CSV_FORMULA, cellText, csvImportText, csvListSplitter } from "./cell-text";
+import { rollupNames } from "./cell-label";
 import { validDateValue } from "./date-values";
 import { sqlTimestampToIso } from "./date-values";
 import { isTimestampType, stripUnit } from "./field-format";
@@ -22,7 +23,7 @@ export type CsvContext = {
   // Records of linked databases by database id (relations), and their
   // properties (the first one is the title).
   related?: Record<string, readonly Pick<Row, "id" | "cells">[]>;
-  relatedSchemas?: Record<string, readonly Pick<Field, "id">[]>;
+  relatedSchemas?: Record<string, readonly (Pick<Field, "id"> & Partial<Field>)[]>;
   files?: readonly { url: string; name: string }[];
   sprints?: readonly { id: string; name: string }[];
   untitled: string;
@@ -139,6 +140,9 @@ export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row,
           .join(", ");
       case "sprint":
         return ids(value, sprintLabels);
+      // People, records and files a rollup lists by name, not by id.
+      case "rollup":
+        return rollupNames(field, value, { fields: allFields, members: ctx.members, related: ctx.related, schemas: ctx.relatedSchemas as Record<string, readonly Field[]> | undefined, files: ctx.files }) ?? cellText(value);
     }
     // Created and edited time as ISO 8601 instants, like dates with time.
     if (isTimestampType(field.type)) return cellText(sqlTimestampToIso(value));

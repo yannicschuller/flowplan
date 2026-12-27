@@ -77,6 +77,8 @@ type TileData =
       fields: Field[];
       rows: Row[];
       related: Record<string, Row[]>;
+      schemas: Record<string, Field[]>;
+      sprints: { id: string; name: string }[];
       journalId: string;
       days: { id: string; date: string; written: boolean; excerpt: string }[];
       tasks: { pageId: string; rowId: string | null; index: number; text: string; due: string | null; dueAt?: string | null; title: string; icon: string }[];
@@ -492,6 +494,8 @@ function TileBody({
             rows={data.rows}
             related={data.related || {}}
             members={members}
+            schemas={data.schemas}
+            sprints={data.sprints}
             editable={false}
             valuesFolded
             onSave={async () => undefined}

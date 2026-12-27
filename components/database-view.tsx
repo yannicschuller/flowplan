@@ -1640,6 +1640,7 @@ function DatabaseViewBody({
       fields,
       members,
       sprints: data.database.settings?.sprints,
+      schemas: data.relatedSchemas,
       related: Object.fromEntries(
         Object.entries(related).map(([pid, rows]) => {
           const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
@@ -1733,8 +1734,8 @@ function DatabaseViewBody({
   }
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
-  const valueText = (row: Row, f: Field) =>
-    cellLabel(f, row.cells[f.id], { fields, members, related, sprints: data.database.settings?.sprints, files: data.files, t });
+  const labelContext = { fields, members, related, schemas: { ...data.relatedSchemas, [page.id]: fields }, sprints: data.database.settings?.sprints, files: data.files, t };
+  const valueText = (row: Row, f: Field) => cellLabel(f, row.cells[f.id], labelContext);
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
   const reportRecord = useRef(onRecordView);
@@ -2182,7 +2183,7 @@ function DatabaseViewBody({
     const color = columnTint(groupField, g.value === null ? null : g.label, (name) => tagByName(tagOptions.tags, name).color);
     return color ? ` column-tinted opt-${color}` : "";
   }
-  const allGroups = databaseGroups(shown, groupField, related, members);
+  const allGroups = databaseGroups(shown, groupField, related, members, undefined, labelContext);
   const groups = configuredGroups(allGroups, view);
   const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
@@ -2201,7 +2202,7 @@ function DatabaseViewBody({
       : undefined;
   const lanes =
     view.type === "board" && subField
-      ? databaseGroups(shown, subField, related, members).filter(
+      ? databaseGroups(shown, subField, related, members, undefined, labelContext).filter(
           (lane) => lane.rows.length,
         )
       : null;
@@ -2218,7 +2219,7 @@ function DatabaseViewBody({
     subField
       ? groups.map((g) => [
           g.key,
-          databaseSubgroups(g, subField, related, members),
+          databaseSubgroups(g, subField, related, members, labelContext),
         ])
       : [],
   );
@@ -2343,6 +2344,9 @@ function DatabaseViewBody({
       related,
       files: data.files,
       sprints: data.database.settings?.sprints,
+      fields,
+      schemas: labelContext.schemas,
+      t,
       yes: t("Ja", "Yes"),
       no: t("Nein", "No"),
       untitled: t("Ohne Titel", "Untitled"),
@@ -3816,7 +3820,9 @@ function DatabaseViewBody({
         )
       );
     }
-    if (f.type === "rollup") return <RollupValue field={f} value={v} />;
+    if (f.type === "rollup") return <RollupValue field={f} value={v} names={labelContext} />;
+    // A checklist by its ticked items, as calendars say it: "1/3".
+    if (f.type === "checklist") return cellLabel(f, v, labelContext) || <span className="muted">—</span>;
     // Web, mail and phone links open (issue #67).
     // "Als Symbol" (#1079): web addresses of URL properties as an icon.
     if (isLinkField(f.type))
@@ -4006,28 +4012,7 @@ function DatabaseViewBody({
   // checkboxes, stars and checklists stay one-tap controls. Values that may
   // not be changed are only shown – with their links.
   function recordValueText(r: Row, f: Field): string {
-    const v = r.cells[f.id];
-    if (isEmptyValue(v, f.type)) return "";
-    const list = (Array.isArray(v) ? v : [v]).filter((x) => !isEmptyValue(x));
-    let text: string;
-    if (f.type === "person") text = list.map((id) => members.find((m) => m.id === id)?.name || "").filter(Boolean).join(", ");
-    else if (f.type === "relation")
-      text = list
-        .map((id) => {
-          const target = related[f.relationPage || ""]?.find((x) => x.id === id);
-          return target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
-        })
-        .join(", ");
-    else if (f.type === "date") text = typeof v === "string" ? formatFieldDate(v, f) : "";
-    else if (f.type === "number") text = typeof v === "number" ? formatFieldNumber(v, f) : cellText(v);
-    else if (f.type === "formula" && formulaDateText(f, v) !== null) text = formulaDateText(f, v) || "";
-    else if (f.type === "formula" && typeof v === "number") text = formulaNumberText(f, v) || "";
-    else if (f.type === "sprint") text = data.database.settings?.sprints?.find((s) => s.id === v)?.name || "";
-    else if (f.type === "files") {
-      const names = new Map((data.files || []).map((x) => [x.url, x.name]));
-      text = fileUrls(v).map((url) => fileLabel(url, names)).join(", ");
-    } else text = list.map((x) => cellText(x)).join(", ");
-    text = text.replace(/\s+/g, " ").trim();
+    const text = valueText(r, f);
     return text.length > 80 ? `${text.slice(0, 79)}…` : text;
   }
   function recordFileLinks(v: unknown) {
@@ -4813,7 +4798,7 @@ function DatabaseViewBody({
   ): ReactNode {
     const field = deeperFields[path.length - 2];
     if (!field) return virtual ? virtualRows(rows, (r, at) => render(r, key, at), key) : rows.map((r) => render(r, key));
-    return databaseGroups(rows, field, related, members)
+    return databaseGroups(rows, field, related, members, undefined, labelContext)
       .filter((g) => g.rows.length)
       .map((g) => {
         const keys = [...path.map((p) => p.key), g.key],
@@ -4905,7 +4890,7 @@ function DatabaseViewBody({
   ): ReactNode {
     const field = deeperFields[path.length - 2];
     if (!field) return rows.map((r) => card(r, key));
-    return databaseGroups(rows, field, related, members)
+    return databaseGroups(rows, field, related, members, undefined, labelContext)
       .filter((g) => g.rows.length)
       .map((g) => {
         const keys = [...path.map((p) => p.key), g.key],
@@ -4954,7 +4939,7 @@ function DatabaseViewBody({
         </>
       );
     }
-    return databaseGroups(rows, field, related, members)
+    return databaseGroups(rows, field, related, members, undefined, labelContext)
       .filter((g) => g.rows.length)
       .map((g) => {
         const below = [...path, g],
@@ -7234,6 +7219,8 @@ function DatabaseViewBody({
           rows={shown}
           related={related}
           members={members}
+          schemas={data.relatedSchemas}
+          sprints={data.database.settings?.sprints}
           editable={viewEditable}
           onOpenRow={setRowId}
           onSave={(chart, version) =>

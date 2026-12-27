@@ -20,7 +20,7 @@ import { mailErrorText, useMail, useMailContext } from "./use-mail";
 // ---- Contacts ----
 
 const CONTACTS_TTL_MS = 5 * 60_000;
-type ContactsData = { database?: { fields: { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string }[] }; rows?: { cells: Record<string, unknown> }[] };
+type ContactsData = { database?: { fields: { id: string; name: string; type: string; noTime?: boolean; decimals?: number; format?: string; unit?: string }[] }; rows?: { cells: Record<string, unknown> }[] };
 const contactsCache = new Map<string, { at: number; data: Promise<ContactsData> }>();
 
 function contactsData(databaseId: string): Promise<ContactsData> {
