@@ -198,9 +198,14 @@ export const STATE_SCENES: Scene[] = [
     id: "full-table-end",
     steps: async (page, ctx) => {
       await show(page, ctx, VIEWS[3], UNTIDY);
-      for (let i = 0; i < 6; i++) await page.evaluate(() => {
-        for (const el of [document.scrollingElement, ...document.querySelectorAll(".main, main, .page-scroll, .content, .table-wrap, .database-table")]) if (el) { el.scrollTop += 4000; el.scrollLeft += 900; }
-      }).then(() => page.waitForTimeout(250));
+      // By the wheel over the table, so whatever scrolls there scrolls.
+      const { width, height } = page.viewportSize()!;
+      await page.mouse.move(width / 2 + 100 * Number(width > 800), height * 0.7);
+      await page.mouse.wheel(900, 0);
+      for (let i = 0; i < 40; i++) {
+        await page.mouse.wheel(0, 4000);
+        await page.waitForTimeout(150);
+      }
     },
   }),
   ...wants("empty").map((v) => scene("empty", v, "nothing there yet", { session: "none", steps: (page, ctx) => show(page, ctx, v, NOTHING, { action: v.id !== "sidebar" || ctx.phone }) })),

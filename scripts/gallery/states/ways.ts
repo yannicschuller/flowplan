@@ -207,7 +207,8 @@ export const WAY_SCENES: Scene[] = [
     } else await row(page, theirs).locator(".my-task-text").click({ button: "right" });
     await page.waitForTimeout(400);
     await ctx.shot("04-menu", "the task's menu");
-    await more.click();
+    // By key: on a phone the bottom sheet still slides under a tap.
+    await more.press("Enter");
     const assign = dialog(page, /^Assign/);
     await assign.getByRole("combobox").waitFor(LONG_WAIT);
     await ctx.shot("05-assign", "assign");
