@@ -1,4 +1,5 @@
 "use client";
+import { useWorkspaceChanges } from "./use-workspace-changes";
 import { CopyButton } from "./confirm-button";
 import { SlaChip } from "./sla-chip";
 import { clockOptions } from "@/lib/clock";
@@ -1080,6 +1081,8 @@ function DatabaseViewBody({
   }
   const [fieldVersion, setFieldVersion] = useState(data.database.version),
     [fieldError, setFieldError] = useState("");
+  // The linked database changed while the property dialog is open.
+  const [targetChanges, setTargetChanges] = useState(0);
   const [relationTarget, setRelationTarget] = useState<{
     id: string;
     version?: number;
@@ -2683,6 +2686,7 @@ function DatabaseViewBody({
     data.relatedSchemas?.[fieldDraft.relationPage]?.find(
       (f) => f.id === inverseField,
     )?.name;
+  useWorkspaceChanges(() => setTargetChanges((n) => n + 1), [fieldDraft.relationPage], newField && fieldDraft.type === "relation" && !!fieldDraft.relationPage);
   useEffect(() => {
     if (
       !newField ||
@@ -2694,7 +2698,8 @@ function DatabaseViewBody({
     }
     let active = true;
     const targetId = fieldDraft.relationPage;
-    setRelationTarget({ id: targetId });
+    // Read again after a change elsewhere: what is known stays meanwhile.
+    setRelationTarget((known) => (known?.id === targetId ? known : { id: targetId }));
     api<{ database: Database; page: Page; role: string }>(
       `/api/pages/${targetId}`,
     )
@@ -2719,7 +2724,7 @@ function DatabaseViewBody({
     return () => {
       active = false;
     };
-  }, [newField, fieldDraft.type, fieldDraft.relationPage]);
+  }, [newField, fieldDraft.type, fieldDraft.relationPage, targetChanges]);
   // "Vorhandene Nummern übernehmen?" (#1087): a text or number property
   // that becomes the ticket number, with the preview of its values.
   const [takeover, setTakeover] = useState<TakeoverChoice>({ keep: true, keepOld: true });

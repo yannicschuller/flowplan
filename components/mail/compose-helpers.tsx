@@ -12,6 +12,7 @@ import type { Address } from "@/lib/mail-app/addresses";
 import { contactsFromRecords, matchSnippets, newSnippetId } from "@/lib/mail-app/compose";
 import { recordValues, type PlaceholderContext } from "@/lib/mail-app/placeholders";
 import { useT } from "../i18n";
+import { concernsPages } from "@/lib/live-reload";
 import { Select } from "../select";
 import { api } from "../ui";
 import { Button, IconButton } from "../ui-kit";
@@ -31,6 +32,13 @@ function contactsData(databaseId: string): Promise<ContactsData> {
   data.catch(() => contactsCache.delete(databaseId));
   return data;
 }
+
+// Records or properties changed meanwhile: read again at the next use.
+if (typeof window !== "undefined")
+  window.addEventListener("flowplan:workspace-changed", (event) => {
+    const pages = (event as CustomEvent<string[]>).detail;
+    for (const id of [...contactsCache.keys()]) if (concernsPages(pages, [id])) contactsCache.delete(id);
+  });
 
 // The addresses of a database's records, kept five minutes.
 export function loadContacts(databaseId: string): Promise<Address[]> {
