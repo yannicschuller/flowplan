@@ -17,6 +17,7 @@ import { contrast } from "../lib/workspace-theme";
 // Set from script (element.style.setProperty, CSSOM) or by a library.
 const RUNTIME: [string, string[], string][] = [
   ["components/office/sheet/toolbar.tsx", ["--sheet-swatch"], "a colour of the spreadsheet's cells and tabs, from the file"],
+  ["components/office/sheet/chart-layer.tsx", ["--sheet-x", "--sheet-y"], "how far a spreadsheet is scrolled, for the charts over its cells"],
   ["components/office/sheet/overlay.tsx", ["--peer"], "the colour of somebody else in an office file"],
   ["components/office/document/toolbar.tsx", ["--picked"], "the text or highlight colour at the caret, from the file"],
   ["components/rich-text-editor.tsx", ["--bar-shift"], "the format bar moved sideways to stay inside the window"],
@@ -85,7 +86,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/keep-caret.ts", ["--keyboard-cover", "--keyboard-visible-top"], "the on-screen keyboard"],
   ["components/mobile-tab-bar.tsx", ["--keyboard-inset", "--keyboard-visible-end", "--shell-height"], "the on-screen keyboard; the shell height from the visual viewport in Safari (#777)"],
   ["components/new-page-dialog.tsx", ["--np-height"], "the new-page sheet's height"],
-  ["components/sticky-table-head.ts", ["--sticky-head-y", "--sticky-head-start", "--sticky-head-end", "--sticky-head-lift"], "a table head kept in view, moved by the scroll itself (#1180)"],
+  ["components/sticky-table-head.ts", ["--bulk-top", "--sticky-head-y", "--sticky-head-start", "--sticky-head-end", "--sticky-head-lift"], "a table head kept in view, moved by the scroll itself (#1180)"],
   ["components/sticky-table-foot.ts", ["--sticky-foot-y", "--sticky-foot-room", "--sticky-bar-y", "--table-hscroll-width", "--sticky-foot-start", "--sticky-foot-end", "--sticky-foot-lift", "--sticky-bar-start", "--sticky-bar-end", "--sticky-bar-lift"], "a long table's footer and stand-in scrollbar kept in view (#1099), moved by the scroll itself (#1180)"],
   ["components/survey-results.tsx", ["--heat"], "a result's share"],
   ["components/settings/admin/sftp-backup.tsx", ["--sftp-progress"], "the SFTP backup's progress and the space on its target"],
@@ -103,6 +104,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/whiteboard/board-export.ts", ["--wb-cell-fill", "--wb-cell-fill-text"], "a table cell's fill on a board"],
   ["components/whiteboard/render.tsx", ["--wb-cell-head", "--wb-cell-head-text", "--wb-cell-line", "--wb-cell-text"], "a board table's colours"],
   ["components/whiteboard/title-card.tsx", ["--wb-board-top", "--wb-head-h"], "where a whiteboard page's title card sits and the room it takes (#994)"],
+  ["components/vocabulary-host.tsx", ["--vocabulary-left", "--vocabulary-max", "--vocabulary-top"], "where a vocabulary term's card goes and how tall it may be (#1799)"],
 ];
 // Set by Radix on its menu content (@radix-ui/react-dropdown-menu).
 const LIBRARY_PREFIXES = ["--radix-"];
@@ -135,7 +137,7 @@ test("the runtime list is current: each property is set in its file and read in 
     assert.ok(existsSync(file), file);
     const source = readFileSync(file, "utf8");
     for (const name of names) {
-      assert.match(source, new RegExp(`${name.replace(/-/g, "\\-")}(?![\\w-])`), `${name} is not set in ${file}`);
+      assert.match(source, new RegExp(`${name}(?![\\w-])`), `${name} is not set in ${file}`);
       assert.ok(read.has(name), `${name} is no longer read in app/*.css – remove it from the list`);
     }
   }

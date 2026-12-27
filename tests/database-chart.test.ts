@@ -316,7 +316,7 @@ test("chart configuration persists with version, role and lock guards; rejected 
   await act({ action: "page.update", pageId: page, patch: { locked: true } });
   await assert.rejects(
     async () => await act({ ...update, version: (await database(page)).version }),
-    /gesperrt/,
+    /schreibgeschützt/,
   );
 });
 test("chart configuration and results survive duplication, templates, JSON/ZIP and restored snapshots", async () => {
@@ -555,6 +555,36 @@ test("an axis that counts records has whole steps and ends on one", async () => 
   }
   // A range set by hand stays, with whole steps in it.
   assert.deepEqual(ticks([3], { ...count, valueMax: 7 }), [0, 2, 4, 6]);
-  // Sums and averages keep their quarters.
-  assert.deepEqual(ticks([7], { ...count, aggregate: "sum" }), [0, 1.75, 3.5, 5.25, 7]);
+  // Sums and averages: round steps, and the axis ends on one (#1813).
+  const sum = { ...count, aggregate: "sum" } as ChartConfig;
+  assert.deepEqual(ticks([7], sum), [0, 2, 4, 6, 8]);
+  assert.deepEqual(ticks([2299], sum), [0, 500, 1000, 1500, 2000, 2500]);
+  assert.deepEqual(ticks([0.3], sum), [0, 0.1, 0.2, 0.3]);
+  assert.deepEqual(ticks([-120, 260], sum), [-200, -100, 0, 100, 200, 300]);
+  assert.deepEqual(ticks([2299], { ...sum, valueMin: 1500, valueMax: 2400 }), [1600, 1800, 2000, 2200, 2400]);
+  for (const max of [1e-9, 0.07, 1, 33.3, 999, 1e6 + 1, 8.4e15, 1e308]) {
+    const domain = chartDomain([max], sum);
+    assert.ok(domain.ticks.every(Number.isFinite) && domain.ticks.length >= 2 && domain.ticks.length <= 7, String(max));
+    assert.ok(domain.ticks.at(-1)! >= max * (1 - 1e-9), String(max));
+  }
+});
+
+// #1813: dates and numbers as the property and the reader's language write them.
+test("a chart writes dates and numbers in the property's format", async () => {
+  const { chartDateLabel, chartNumberText } = await import("../lib/database-chart");
+  const day: Field = { id: "date", name: "Termin", type: "date" };
+  const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
+  assert.equal(chartDateLabel('"2024-01"', "2024-01", day, "month"), "Jan. 2024");
+  assert.equal(chartDateLabel('"2024-01"', "2024-01", day, "month", undefined, "en-US"), "Jan 2024");
+  assert.equal(chartDateLabel('"2024"', "2024", day, "year"), "2024");
+  assert.equal(chartDateLabel('"2024-01-08"', "Woche ab 2024-01-08", { ...day, format: "eu" }, "week"), "Woche ab 08.01.2024");
+  assert.equal(chartDateLabel('"2024-01-08"', "2024-01-08", { ...day, format: "iso" }, "day"), "2024-01-08");
+  assert.equal(chartDateLabel("empty", "Ohne Wert", day, "month"), "Ohne Wert");
+  assert.equal(chartDateLabel('"2024-01"', "2024-01", { id: "t", name: "T", type: "text" }, "month"), "2024-01");
+  const money: Field[] = [{ id: "a", name: "A", type: "number", format: "eur" }, { id: "n", name: "N", type: "number" }];
+  assert.equal(plain(chartNumberText(2254.4, "sum", "a", money)), "2.254,40 €");
+  assert.equal(plain(chartNumberText(3000, "sum", "a", money, true)), "3.000 €");
+  assert.equal(chartNumberText(2254.4, "sum", "n", money), "2.254,4");
+  assert.equal(chartNumberText(3, "count", "a", money), "3");
+  assert.equal(chartNumberText(null, "sum", "a", money), "–");
 });

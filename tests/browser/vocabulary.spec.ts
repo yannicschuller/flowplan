@@ -1,0 +1,154 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Vocabularies (#1799): switched on in the database's ⋯ menu, its terms are
+// marked in a document and on a whiteboard; hovering (desktop) or tapping
+// (phone) opens the card with the explanation; a selection becomes a new
+// term; the personal setting hides the marks. The document itself never
+// changes.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function setup(page: Page, name: string) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const create = async (title: string, kind: string) =>
+    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+  const db = await create(`Glossar ${name}`, "database");
+  const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Begriff", type: "text" },
+      { id: "definition", name: "Definition", type: "text" },
+      { id: "aliases", name: "Aliasse", type: "aliases" },
+    ],
+    views: database.views,
+  });
+  // A word of its own per run: other runs share the demo workspace.
+  const term = `Quarzflug${name.replace(/\W/g, "")}`;
+  const row = (await command({ action: "row.create", pageId: db, cells: { title: term, definition: "Ein **leises** Verfahren", aliases: [`${term}en`] } })).id as string;
+  const doc = await create(`Vokabular Text ${name}`, "document");
+  const { htmlState } = await import("../../lib/document-server");
+  const generation = (await (await page.request.get(`/api/pages/${doc}`)).json()).generation;
+  await command({
+    action: "document.sync",
+    pageId: doc,
+    generation,
+    update: Buffer.from(htmlState(`<p>Heute beginnt ${term} im Labor.</p><p>Später Nebelkern hier.</p>`)).toString("base64"),
+  });
+  return { db, doc, row, term, command, create };
+}
+
+test("terms are marked, explained, added from a selection and hidden again", async ({ page }, info) => {
+  const phone = info.project.name === "mobile";
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { db, doc, row, term, command, create } = await setup(page, `${info.project.name} ${Date.now()}`);
+
+  // Switched on in the database's ⋯ menu.
+  await page.goto(`/#page=${db}`);
+  await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await page.getByRole("menuitem", { name: /^Vokabular/ }).click();
+  const settings = page.getByRole("dialog", { name: /^Vokabular ·/ });
+  await settings.getByRole("switch", { name: "Diese Datenbank ist ein Vokabular" }).click();
+  await settings.getByRole("radio", { name: "Gestrichelte Linie" }).click();
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${db}`)).json()).database.settings?.vocabulary?.style).toBe("dashed");
+
+  // Marked in the document, which stays as it is.
+  await page.goto(`/#page=${doc}`);
+  await page.reload();
+  const editor = page.locator(".split-primary .ProseMirror").first();
+  const mark = editor.locator(`[data-vocabulary="${db}:${row}"]`);
+  await expect(mark).toHaveText(term, { timeout: 30_000 });
+  await expect(mark).toHaveClass(/vocabulary-dashed/);
+  // No style attribute (strict CSP).
+  expect(await mark.getAttribute("style")).toBeNull();
+
+  // The card: hover on a desktop, a tap on a phone.
+  const card = page.locator(".vocabulary-preview");
+  if (phone) await mark.tap();
+  else await mark.hover();
+  await expect(card).toBeVisible();
+  await expect(card.locator("strong").first()).toHaveText(term);
+  await expect(card.getByText(`${term}en`)).toBeVisible();
+  await expect(card.locator(".vocabulary-preview-text strong")).toHaveText("leises");
+  const box = (await card.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+
+  // A selection becomes a term.
+  const word = editor.locator("p", { hasText: "Nebelkern" });
+  await word.evaluate((p) => {
+    const text = p.firstChild as Text;
+    const at = text.data.indexOf("Nebelkern");
+    const range = document.createRange();
+    range.setStart(text, at);
+    range.setEnd(text, at + 9);
+    (p.closest(".ProseMirror") as HTMLElement).focus();
+    const selection = getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  if (phone) {
+    // The menu of a selection made by touch is the system's: a long press
+    // opens the app's (tests/browser/text-menu-mobile.spec.ts). Here the
+    // entry's own event, as the menu sends it.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:vocabulary-add", { detail: { text: "Nebelkern" } })));
+  } else {
+    // On the selected word, or the right click selects elsewhere.
+    const at = await page.evaluate(() => {
+      const r = getSelection()!.getRangeAt(0).getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.click(at.x, at.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "Zum Vokabular hinzufügen" }).click();
+  }
+  const dialog = page.getByRole("dialog", { name: "Zum Vokabular hinzufügen" });
+  await expect(dialog.getByLabel("Begriff")).toHaveValue("Nebelkern");
+  const choice = dialog.locator("select");
+  if (await choice.count()) await choice.selectOption(db);
+  await dialog.getByLabel("Erklärung (optional)").fill("Der Kern im Nebel");
+  await dialog.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(editor.locator("[data-vocabulary]", { hasText: "Nebelkern" })).toBeVisible({ timeout: 30_000 });
+  const rows = (await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, unknown> }[];
+  expect(rows.find((r) => r.cells.title === "Nebelkern")?.cells.definition).toBe("Der Kern im Nebel");
+
+  // The stored document knows nothing of the marks.
+  const stored = JSON.stringify(await (await page.request.get(`/api/pages/${doc}`)).json());
+  expect(stored).not.toContain("data-vocabulary");
+
+  // On a whiteboard, the same marks.
+  const board = await create(`Vokabular Board ${info.project.name}`, "whiteboard");
+  const Y = await import("yjs");
+  const data = await (await page.request.get(`/api/pages/${board}`)).json();
+  const y = new Y.Doc();
+  Y.applyUpdate(y, Buffer.from(data.whiteboard.state, "base64"));
+  const before = Y.encodeStateVector(y);
+  y.getMap("items").set("note", new Y.Map<unknown>(Object.entries({ type: "sticky", x: 0, y: 0, w: 220, h: 220, z: 1, text: `Wer macht ${term}?` })));
+  await command({ action: "whiteboard.sync", pageId: board, generation: data.whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(y, before)).toString("base64") });
+  await page.goto(`/#page=${board}`);
+  await expect(page.locator('[data-item="note"] [data-vocabulary]')).toHaveText(term, { timeout: 30_000 });
+
+  // Hidden for this person only.
+  await command({ action: "profile.vocabularyMarks", vocabularyMarks: false });
+  await page.goto(`/#page=${doc}`);
+  await page.reload();
+  await expect(editor).toContainText(term);
+  await page.waitForResponse((r) => r.url().includes("/api/vocabulary?"), { timeout: 5_000 }).catch(() => {});
+  await expect(editor.locator("[data-vocabulary]")).toHaveCount(0);
+  await command({ action: "profile.vocabularyMarks", vocabularyMarks: true });
+  // Other runs and specs in this workspace: no vocabulary left behind.
+  await command({ action: "database.settings", pageId: db, settings: { vocabulary: null } });
+  expect(errors).toEqual([]);
+});

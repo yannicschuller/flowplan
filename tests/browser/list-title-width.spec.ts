@@ -109,3 +109,47 @@ test("on a phone a saved title width keeps the stacked rows, without a handle", 
   // The properties below the title, as before.
   expect(row.propsTop).toBeGreaterThanOrEqual(row.titleBottom - 1);
 });
+
+// #1825: a list shows as many of its properties as fit into the line, none
+// of them half; phones show three.
+test("a list shows every property that fits", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  const { db } = await setup(page, `Listenbreite ${info.project.name} ${Date.now()}`);
+  const { database } = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  const names = Array.from({ length: 12 }, (_, i) => `p${i + 1}`);
+  const post = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  await post({ action: "database.update", pageId: db.id, version: database.version, fields: [{ id: "title", name: "Name", type: "text" }, ...names.map((id) => ({ id, name: id, type: "text" }))], views: database.views });
+  await post({ action: "row.create", pageId: db.id, cells: { title: "Sechs", ...Object.fromEntries(names.slice(0, 6).map((id) => [id, `W${id}`])) } });
+  await post({ action: "row.create", pageId: db.id, cells: { title: "Lang", ...Object.fromEntries(names.map((id) => [id, `Ein längerer Wert für ${id}`])) } });
+  await page.goto(`/#page=${db.id}`);
+  const shown = (title: string) =>
+    page.locator(".record-list-item", { hasText: title }).evaluate((row) => {
+      const line = row.querySelector(".record-list-properties")!;
+      const box = line.getBoundingClientRect();
+      const props = [...line.children].map((el) => el.getBoundingClientRect()).filter((p) => p.width > 0);
+      // Those inside the line, and any cut in half by its edges.
+      return {
+        inside: props.filter((p) => p.bottom <= box.bottom + 1 && p.right <= box.right + 1).length,
+        cut: props.filter((p) => p.top < box.bottom && (p.bottom > box.bottom + 1 || p.right > box.right + 1)).length,
+        height: row.getBoundingClientRect().height,
+      };
+    });
+  await expect(page.locator(".record-list-item", { hasText: "Sechs" })).toBeVisible({ timeout: 30_000 });
+  const six = await shown("Sechs");
+  const long = await shown("Lang");
+  expect(six.cut).toBe(0);
+  expect(long.cut).toBe(0);
+  if (info.project.name === "mobile") {
+    expect(six.inside).toBe(3);
+    expect(long.inside).toBe(3);
+  } else {
+    expect(six.inside).toBe(6);
+    expect(long.inside).toBeGreaterThan(1);
+    expect(long.inside).toBeLessThan(12);
+    expect(long.height).toBe(six.height);
+  }
+});

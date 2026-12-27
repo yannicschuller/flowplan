@@ -220,7 +220,7 @@ export async function progressData(ctx: Context) {
     const doneAt = (t as { doneAt?: number }).doneAt;
     if (t.checked && doneAt) add(zonedDay(doneAt, ctx.zone), key, true);
   }
-  for (const r of await myRecordTasks(ctx.user, inWindow, { done: true })) if (r.due) add(r.due, `row:${r.pageId}:${r.rowId}`, r.done);
+  for (const r of await myRecordTasks(ctx.user, inWindow, { done: true, zone: ctx.zone })) if (r.due) add(r.due, `row:${r.pageId}:${r.rowId}`, r.done);
   const count = (day: string) => {
     const tasks = [...(planned.get(day)?.values() ?? [])];
     return { planned: tasks.length, done: tasks.filter(Boolean).length };

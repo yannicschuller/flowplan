@@ -127,7 +127,10 @@ export function recreatedCells(
   const kept = new Set(
     fields.filter((f) => !FILLED_IN.has(f.type) && !locked.has(f.id) && (!plain || PLAIN.has(f.type))).map((f) => f.id),
   );
-  return Object.fromEntries(Object.entries(all).filter(([key]) => kept.has(key)));
+  // Text in a date property, from before one was refused there.
+  const undated = new Set(plain ? fields.filter((f) => f.type === "date").map((f) => f.id) : []);
+  const fits = (key: string, value: unknown) => !undated.has(key) || !value || /^\d{4}-\d{2}-\d{2}/.test(String(value));
+  return Object.fromEntries(Object.entries(all).filter(([key, value]) => kept.has(key) && fits(key, value)));
 }
 export const queueableActions = new Set([
   "row.update",

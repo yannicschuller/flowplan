@@ -276,6 +276,7 @@ export async function standingRights(userId: string | null | undefined, page: Pa
   const readable = readableFieldIds(publicViewer, fields);
   return { person: null, hidden: publicHiddenFieldIds(fields), locked: new Set(fields.filter((f) => !canWriteField(publicViewer, f, readable)).map((f) => f.id)) };
 }
+export const HIDDEN_FIELD_MESSAGE = "Eigenschaft kann nicht bearbeitet werden.";
 export function fieldWriteMessage(field: Pick<Field, "name">) {
   return `„${field.name}“ ist nur für bestimmte Personen bearbeitbar.`;
 }
@@ -294,7 +295,8 @@ export async function assertFieldsWritable(
   if (!touched.some((f) => readRestricted(f) || writeRestricted(f)) && !needsCheck(fields)) return;
   const readable = readableFieldIds(viewer, fields, await remoteResolver(user, fields));
   for (const f of touched)
-    if (!canWriteField(viewer, f, readable)) throw new HttpError(403, fieldWriteMessage(f));
+    // A hidden property's name is not said.
+    if (!canWriteField(viewer, f, readable)) throw new HttpError(403, readable.has(f.id) ? fieldWriteMessage(f) : HIDDEN_FIELD_MESSAGE);
 }
 // Public writers (share links with edit rights, forms).
 export function publicWritable(field: Field, fields: Field[]) {

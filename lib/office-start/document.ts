@@ -1,17 +1,20 @@
 // The text documents: a letter, minutes and a quote.
 import { type Parts, relations, types, xmlText } from "../office-blank";
-import type { Words } from "./index";
+import type { Words } from "./words";
 
 const W = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"`;
 const INK = "1F2933",
   ACCENT = "1D4E6B",
   QUIET = "5B6770",
   LINE = "CBD5DB";
+// Bold and sizes stand twice: Word takes the second one for Devanagari.
+const BOLD = "<w:b/><w:bCs/>";
+const letterSize = (size: number) => `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>`;
 // A4 with margins of 2.5 cm: the width of the text in twentieths of a point.
 const WIDTH = 9072;
 
 type Para = { style?: string; b?: boolean; quiet?: boolean; al?: "right"; after?: number; before?: number; keep?: boolean; list?: "dot" | "number" };
-const run = (text: string, { b, quiet }: Para) => `<w:r>${b || quiet ? `<w:rPr>${b ? "<w:b/>" : ""}${quiet ? `<w:color w:val="${QUIET}"/>` : ""}</w:rPr>` : ""}<w:t xml:space="preserve">${xmlText(text)}</w:t></w:r>`;
+const run = (text: string, { b, quiet }: Para) => `<w:r>${b || quiet ? `<w:rPr>${b ? BOLD : ""}${quiet ? `<w:color w:val="${QUIET}"/>` : ""}</w:rPr>` : ""}<w:t xml:space="preserve">${xmlText(text)}</w:t></w:r>`;
 // "Label: |text": what stands before the bar is bold.
 const p = (text = "", look: Para = {}) => {
   const { style, al, after, before, keep, list } = look;
@@ -41,9 +44,9 @@ function table({ widths, rows, head = true, right = [], label, bare, foot = 0 }:
 }
 
 const style = (id: string, name: string, paragraph: string, letters: string) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr>${paragraph}</w:pPr><w:rPr>${letters}</w:rPr></w:style>`;
-const heading = (level: number, size: number) => style(`Heading${level}`, `heading ${level}`, `<w:keepNext/><w:spacing w:before="${level === 1 ? 360 : 240}" w:after="100"/><w:outlineLvl w:val="${level - 1}"/>`, `<w:b/><w:color w:val="${ACCENT}"/><w:sz w:val="${size}"/>`);
+const heading = (level: number, size: number) => style(`Heading${level}`, `heading ${level}`, `<w:keepNext/><w:spacing w:before="${level === 1 ? 360 : 240}" w:after="100"/><w:outlineLvl w:val="${level - 1}"/>`, `${BOLD}<w:color w:val="${ACCENT}"/>${letterSize(size)}`);
 const list = (id: number, format: string, text: string) => `<w:abstractNum w:abstractNumId="${id}"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="397" w:hanging="397"/></w:pPr></w:lvl></w:abstractNum>`;
-const document = (word: Words, body: string[]): Parts => [
+const document = ({ form: { lang, asian, complex } }: Words, body: string[]): Parts => [
   ["[Content_Types].xml", types([["/word/document.xml", "wordprocessingml.document.main"], ["/word/styles.xml", "wordprocessingml.styles"], ["/word/numbering.xml", "wordprocessingml.numbering"]])],
   ["_rels/.rels", relations([["rId1", "officeDocument", "word/document.xml"]])],
   ["word/_rels/document.xml.rels", relations([["rId1", "styles", "styles.xml"], ["rId2", "numbering", "numbering.xml"]])],
@@ -51,7 +54,7 @@ const document = (word: Words, body: string[]): Parts => [
   ["word/numbering.xml", `<w:numbering ${W}>${list(0, "bullet", "•")}${list(1, "decimal", "%1.")}<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`],
   [
     "word/styles.xml",
-    `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:color w:val="${INK}"/><w:sz w:val="22"/><w:lang w:val="${word("de-DE", "en-US")}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="271" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${style("Title", "Title", '<w:spacing w:after="60" w:line="240" w:lineRule="auto"/>', `<w:b/><w:color w:val="${ACCENT}"/><w:sz w:val="48"/>`)}${heading(1, 28)}${heading(2, 24)}${heading(3, 22)}${style("ListParagraph", "List Paragraph", '<w:spacing w:after="60"/>', "")}</w:styles>`,
+    `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="${asian ?? "Calibri"}" w:cs="${complex ?? "Calibri"}"/><w:color w:val="${INK}"/>${letterSize(22)}<w:lang w:val="${lang}"${asian ? ` w:eastAsia="${lang}"` : ""}${complex ? ` w:bidi="${lang}"` : ""}/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="271" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${style("Title", "Title", '<w:spacing w:after="60" w:line="240" w:lineRule="auto"/>', `${BOLD}<w:color w:val="${ACCENT}"/>${letterSize(48)}`)}${heading(1, 28)}${heading(2, 24)}${heading(3, 22)}${style("ListParagraph", "List Paragraph", '<w:spacing w:after="60"/>', "")}</w:styles>`,
   ],
 ];
 
@@ -59,11 +62,11 @@ export const letter = (word: Words): Parts =>
   document(word, [
     p(word("[Dein Name]", "[Your name]"), { b: true, al: "right", after: 0 }),
     p(word("[Straße und Hausnummer]", "[Street address]"), { al: "right", after: 0 }),
-    p(word("[PLZ Ort]", "[City, ZIP code]"), { al: "right", after: 0 }),
+    p(word("[PLZ Ort]", "[Town, postcode]"), { al: "right", after: 0 }),
     p(word("[E-Mail oder Telefon]", "[Email or phone]"), { al: "right", after: 760 }),
     p(word("[Name der Empfängerin oder des Empfängers]", "[Recipient's name]"), { after: 0 }),
     p(word("[Straße und Hausnummer]", "[Street address]"), { after: 0 }),
-    p(word("[PLZ Ort]", "[City, ZIP code]"), { after: 760 }),
+    p(word("[PLZ Ort]", "[Town, postcode]"), { after: 760 }),
     p(word("[Ort, Datum]", "[Place, date]"), { al: "right", after: 480 }),
     p(word("[Betreff: worum es geht]", "[Subject: what this is about]"), { b: true, after: 280 }),
     p(word("Guten Tag [Name],", "Dear [Name],")),
@@ -91,7 +94,7 @@ export const minutes = (word: Words): Parts =>
       ],
     }),
     p(word("Themen", "Topics"), { style: "Heading1", before: 480 }),
-    ...[1, 2].flatMap((n) => [p(word(`[Thema ${n}]`, `[Topic ${n}]`), { style: "Heading2" }), p(word("[Was besprochen wurde, in zwei bis drei Sätzen.]", "[What was discussed, in two or three sentences.]")), p(word("Beschluss: |[Was entschieden wurde]", "Decision: |[What was decided]"))]),
+    ...[1, 2].flatMap((n) => [p(word("[Thema {0}]", "[Topic {0}]", n), { style: "Heading2" }), p(word("[Was besprochen wurde, in zwei bis drei Sätzen.]", "[What was discussed, in two or three sentences.]")), p(word("Beschluss: |[Was entschieden wurde]", "Decision: |[What was decided]"))]),
     p(word("Aufgaben", "Action items"), { style: "Heading1" }),
     table({ widths: [52, 24, 24], rows: [[word("Aufgabe", "Task"), word("Wer", "Who"), word("Bis wann", "Due")], ...[1, 2, 3].map(() => [word("[Aufgabe]", "[Task]"), word("[Name]", "[Name]"), word("[Datum]", "[Date]")])] }),
     p(word("Nächster Termin", "Next meeting"), { style: "Heading1" }),
@@ -124,12 +127,12 @@ export const quote = (word: Words): Parts =>
       foot: 1,
       rows: [
         [word("Leistung", "Service"), word("Menge", "Quantity"), word("Einzelpreis", "Unit price"), word("Preis", "Price")],
-        ...[1, 2, 3].map((n) => [word(`[Leistung ${n}]`, `[Service ${n}]`), "1", "[0,00]", "[0,00]"].map((text) => (word("de", "en") === "en" ? text.replace("0,00", "0.00") : text))),
-        [word("Summe", "Total"), "", "", word("[0,00]", "[0.00]")],
+        ...[1, 2, 3].map((n) => [word("[Leistung {0}]", "[Service {0}]", n), "1", word.form.zero, word.form.zero]),
+        [word("Summe", "Total"), "", "", word.form.zero],
       ],
     }),
     p(word("[Hinweis zu Steuern und Währung, falls nötig]", "[Note on taxes and currency, if needed]"), { before: 120 }),
-    p(word("Ablauf", "How it works"), { style: "Heading1" }),
+    p(word("Ablauf", "Next steps"), { style: "Heading1" }),
     ...[word("[Erster Schritt und Termin]", "[First step and date]"), word("[Zweiter Schritt und Termin]", "[Second step and date]"), word("[Übergabe]", "[Handover]")].map((text) => p(text, { list: "number" })),
     p(word("Nicht enthalten", "Not included"), { style: "Heading1" }),
     p(word("[Was extra abgesprochen wird]", "[What has to be agreed separately]"), { list: "dot" }),

@@ -9,6 +9,7 @@ import { openPptx } from "../components/office/slides/import";
 import init, { Model } from "@ironcalc/wasm";
 import { openFile } from "../components/office/sheet/file";
 import { startedOfficeFile } from "../lib/office-start";
+import { LOCALES } from "../lib/i18n";
 import { OFFICE_START_IDS, OFFICE_STARTS } from "../lib/office-edit";
 import { DeckStore, type Deck, type Layout, type Slide } from "../components/office/slides/model";
 import { played, readTransition, transitionOf } from "../components/office/slides/transition";
@@ -84,9 +85,9 @@ test("one transition for all slides is taken back in one step", async () => {
 const DAY = new Date("2027-02-10T00:00:00Z");
 test("the files to start from open without a formula whose value is wrong", async () => {
   await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
-  for (const german of [true, false])
+  for (const locale of LOCALES)
     for (const id of OFFICE_STARTS.sheet) {
-      const file = new Uint8Array(startedOfficeFile(id, german, DAY));
+      const file = new Uint8Array(startedOfficeFile(id, locale, DAY));
       const { bytes } = await openFile(file);
       const model = Model.fromBytes(bytes, "en");
       const xml = (await Zip.read(file).text("xl/worksheets/sheet1.xml"))!;
@@ -97,8 +98,8 @@ test("the files to start from open without a formula whose value is wrong", asyn
         const [r, c] = [Number(row), letter.charCodeAt(0) - 64];
         model.updateRangeStyle({ sheet: 0, row: r, column: c, width: 1, height: 1 }, "num_fmt", "general");
         const calculated = model.getFormattedCellValue(0, r, c);
-        if (text) assert.equal(calculated, value, `${id} ${letter}${row}`);
-        else assert.ok(Math.abs(Number(calculated) - Number(value)) < 1e-6, `${id} ${letter}${row}: ${calculated} is not ${value}`);
+        if (text) assert.equal(calculated, value, `${locale} ${id} ${letter}${row}`);
+        else assert.ok(Math.abs(Number(calculated) - Number(value)) < 1e-6, `${locale} ${id} ${letter}${row}: ${calculated} is not ${value}`);
       }
       assert.ok(formulas > 20, id);
       model.free();
@@ -107,11 +108,17 @@ test("the files to start from open without a formula whose value is wrong", asyn
 
 test("the slides to start from sit in the places of their layouts, in the person's language", async () => {
   for (const id of OFFICE_STARTS.slides) {
-    const [de, en] = await Promise.all([true, false].map(async (german) => (await openPptx(new Uint8Array(startedOfficeFile(id, german, DAY)))).deck));
-    assert.equal(de.slides.length, en.slides.length);
-    assert.notDeepEqual(JSON.stringify(de.slides), JSON.stringify(en.slides));
-    for (const slide of de.slides) assert.ok(slide.els.some((el) => el.kind === "shape" && el.ph && /title/i.test(el.ph.type ?? "")), `${id}: a slide without a title`);
+    const seen = new Set<string>();
+    let slides = 0;
+    for (const locale of LOCALES) {
+      const { deck } = await openPptx(new Uint8Array(startedOfficeFile(id, locale, DAY)));
+      assert.equal(deck.slides.length, (slides ||= deck.slides.length));
+      // Only American English says the same as British English.
+      if (locale !== "en-US") seen.add(JSON.stringify(deck.slides));
+      for (const slide of deck.slides) assert.ok(slide.els.some((el) => el.kind === "shape" && el.ph && /title/i.test(el.ph.type ?? "")), `${id}: a slide without a title`);
+    }
+    assert.equal(seen.size, LOCALES.length - 1);
   }
   // Every id makes a file, and the same one twice is the same.
-  for (const id of OFFICE_START_IDS) assert.ok(startedOfficeFile(id, true, DAY).equals(startedOfficeFile(id, true, DAY)));
+  for (const id of OFFICE_START_IDS) assert.ok(startedOfficeFile(id, "de", DAY).equals(startedOfficeFile(id, "de", DAY)));
 });

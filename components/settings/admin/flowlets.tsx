@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { PuzzlePiece } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
-import { EmptyState, SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
+import { EmptyState, SettingGroup, SettingRow, StatusBadge, useSaveButton, SaveActions } from "../../settings-ui";
 import { InstanceSwitch, useInstanceSettings } from "./parts";
 
 type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean; publisher: string | null };
@@ -18,6 +18,7 @@ export function FlowletAdminSettings() {
   const { settings, save } = useInstanceSettings();
   const stored = (settings?.flowletNetworkOrigins ?? []).join("\n");
   const [draft, setDraft] = useState(stored);
+  const [status, run] = useSaveButton();
   const [error, setError] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   useEffect(() => setDraft(stored), [stored]);
@@ -63,23 +64,7 @@ export function FlowletAdminSettings() {
       >
         <div className="admin-text-setting multiline">
           <textarea id={id} rows={3} value={draft} placeholder="https://api.example.org" onChange={(e) => setDraft(e.target.value)} />
-          {draft !== stored && (
-            <span className="admin-text-actions">
-              <button type="button" className="button" onClick={() => setDraft(stored)}>
-                {t("Verwerfen", "Discard")}
-              </button>
-              <button
-                type="button"
-                className="button primary"
-                onClick={() => {
-                  setError("");
-                  void save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }).catch((e: Error) => setError(e.message));
-                }}
-              >
-                {t("Speichern", "Save")}
-              </button>
-            </span>
-          )}
+          <SaveActions dirty={draft !== stored} status={status} onDiscard={() => setDraft(stored)} onSave={() => void run(() => save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }))} />
           {error && (
             <p role="alert" className="error">
               {error}

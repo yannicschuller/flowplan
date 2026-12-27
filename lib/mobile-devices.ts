@@ -41,6 +41,7 @@ import { openSecret, sealSecret } from "./secret-box";
 import { liveTokenAad, relayConfig, relayTokenAad, relayTokenSchema, strictOrigin, validDeviceKey } from "./push-relay";
 import { hiddenRowIds } from "./row-access";
 import type { Field, Identity, Page, User } from "./types";
+import { parseZone } from "./person-day";
 
 const MAX_DEVICES = 20;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -580,7 +581,7 @@ export async function mobileSummary(user: Identity, todayInput?: unknown, zone?:
           title: t.title,
           url: `/${pageLocationHash({ pageId: t.pageId, ...(t.rowId ? { rowId: t.rowId } : {}) })}`,
         })),
-      ...(await myRecordTasks(user, () => true)).map((t) => ({ ...t.order, text: t.text, title: t.page, url: t.url })),
+      ...(await myRecordTasks(user, () => true, { zone: parseZone(zone) ?? undefined })).map((t) => ({ ...t.order, text: t.text, title: t.page, url: t.url })),
     ],
     today,
   );

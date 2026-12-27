@@ -1,4 +1,5 @@
 "use client";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -176,7 +177,7 @@ export default function DatabaseForm({
     [form?.enabled, form?.token, suggestionsAllowed, config.suggestions],
   );
   const builderModal = (
-    <Modal sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal">
+    <Modal key="builder" sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal">
       {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} onForm={() => setBuilder(false)} />}
     </Modal>
   );
@@ -344,17 +345,9 @@ export default function DatabaseForm({
           )}
           {!!form?.enabled && (
             <div className="form-link-actions">
-              <button
-                className="button"
-                onClick={() =>
-                  navigator.clipboard.writeText(
-                    `${form.internal ? location.origin : clientPublicBase()}/forms/${form.token}`,
-                  )
-                }
-              >
-                <Copy />
+              <CopyButton className="button" value={`${form.internal ? location.origin : clientPublicBase()}/forms/${form.token}`}>
                 {t("Formularlink kopieren", "Copy form link")}
-              </button>
+              </CopyButton>
               <button className="button" onClick={() => setQr(true)}>
                 <QrCode />
                 {t("QR-Code", "QR code")}

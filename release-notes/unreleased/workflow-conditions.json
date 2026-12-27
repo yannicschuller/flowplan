@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Workflows: Bedingungen mit „ist eines von“, „ist keines von“ und „liegt zwischen“ finden das Richtige, Daten zählen in der Zeitzone des Workflows, und „Einträge finden“ sortiert leere Werte ans Ende",
+  "en": "Workflows: conditions with “is any of”, “is none of” and “is between” find the right records, dates count in the workflow's time zone, and “Find records” sorts empty values last",
+  "fr": "Workflows : les conditions « est l’un de », « n’est aucun de » et « est entre » trouvent les bonnes entrées, les dates comptent dans le fuseau horaire du workflow, et « Trouver des entrées » place les valeurs vides à la fin",
+  "zh": "工作流：“是其中之一”“不是……中的任何一个”和“在……之间”等条件能找到正确的条目，日期按工作流的时区计算，“查找条目”将空值排在最后"
+}

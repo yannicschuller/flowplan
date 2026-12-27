@@ -9,6 +9,7 @@ import { validZone } from "./date-values";
 import { assertFieldsWritable, hiddenFieldsFor } from "./field-access";
 import { validateCellPatch } from "./database-operations";
 import { mentionColorField } from "./mention-colors";
+import { vocabularyColorField } from "./vocabulary";
 import type { Field, Identity, Page } from "./types";
 
 const TOKENS = new Set(["@today", "@now", "@actor", "@creator", "@clear"]);
@@ -62,6 +63,11 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
   if (next.mentionColor && !mentionColorField(fields, next)) {
     if ("mentionColor" in patch) throw new HttpError(400, "Erwähnungen lassen sich nur nach einer Auswahl-Eigenschaft färben.");
     delete next.mentionColor;
+  }
+  // A vocabulary's terms coloured by (#1799): the same rule.
+  if (next.vocabulary?.colorField && !vocabularyColorField(fields, next.vocabulary)) {
+    if ("vocabulary" in patch) throw new HttpError(400, "Begriffe lassen sich nur nach einer Auswahl-Eigenschaft färben.");
+    delete next.vocabulary.colorField;
   }
   // SLA tracking (#1264, lib/sla.ts): the properties it names are selects
   // of this database, the time zone is known; `since` is the server's – the
@@ -187,6 +193,7 @@ function settingFields(key: keyof DatabaseSettings, s: DatabaseSettings): (strin
   if (key === "workflow") return [s.workflow?.field, ...Object.values(s.workflow?.required || {}).flat()];
   if (key === "pointsField") return [s.pointsField];
   if (key === "mentionColor") return [s.mentionColor];
+  if (key === "vocabulary") return [s.vocabulary?.colorField];
   if (key === "sla") return [s.sla?.status, s.sla?.field];
   return [];
 }

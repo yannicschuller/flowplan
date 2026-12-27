@@ -14,15 +14,15 @@ A database can have as many views as you like. Every view shows the same records
 
 New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** controls which properties are visible and in which order.
 
-A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. On touch screens, swiping scrolls the tabs; a long press opens the menu.
+A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} **Settings … → Display** turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
-**Default view:** the view that appears first when the database is opened – the board instead of the table, for example. Without it, the first view opens. A small star in the tab marks it; it can also be set in the view settings (handy on a phone).
+**Default view:** the view that appears first when the database is opened; without it, the first one. A small star in the tab marks it; it can also be set in the view settings.
 
 ## Reordering records by dragging
 
 In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also by the whole card with the mouse.
 
-- **Mouse:** dragging starts only after the pointer has moved a few pixels – a simple click still opens the record, or on the handle the **Move record** dialog. While dragging, a lifted copy follows the pointer and a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).
+- **Mouse:** a simple click still opens the record, or on the handle the **Move record** dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).
 - **Scrolling at the edges:** near the edge of the table, the board or the window the view scrolls along, sideways as well as up and down.
 - **Cancel:** <kbd>Esc</kbd> during the drag puts everything back; nothing is changed.
 - **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens **Move record**. On boards the card handle and the column handle drag right away.
@@ -51,7 +51,7 @@ The kanban view groups cards into columns, for example by status, select, person
 - **Add group** to the right of the columns creates your own status, such as "Waiting for customer", as a new option of the grouping select property and a column of its own.
 - Without a select property, **Add group** creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
 - **Columns and swimlanes:** the **Group** chip in the toolbar opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups** and **Sort groups** follow below.
-- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest. **Tint columns** under **Configure view** (on by default) tints each column in its option's colour.
+- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations, people, date, the rest. {since=0.17.0} Checkboxes unticked too. **Tint columns** under **Configure view** (on by default) tints the columns.
 - With multi-select and relations, a card can appear in several columns; moving it only replaces the respective assignment.
 - With a mouse, handle and open icon appear on hover or focus. On touch devices they stay: drag cards by their handle (swiping scrolls) and columns by the ⋮⋮ handle in their header; with the mouse, by their header. <kbd>Esc</kbd> cancels. {since=0.14.1}
 
@@ -133,7 +133,7 @@ The [timeline](/timeline) shows records with a date range as bars on a time axis
 
 ## Gallery
 
-Cards with a preview image and all ticked, filled-in properties (as on the board). The image comes from content, cover or a files property, filling the card or fitted in.
+Cards with a preview image and all ticked, filled-in properties. The image comes from content, cover or a files property, filling the card or fitted in.
 
 {since=0.14.0} New galleries start with **Cover, else first image**.
 
@@ -141,9 +141,9 @@ Cards with a preview image and all ticked, filled-in properties (as on the board
 
 ## List
 
-Compact rows with the title and up to three filled-in properties, good for long collections.
+Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}
 
-Drag the titles' right edge to set their width, so the properties follow right after them; double-click it for automatic. {since=0.13.3}
+Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}
 
 ## Feed
 
@@ -161,10 +161,12 @@ Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#check
 
 **Configure chart** (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; **Results as CSV** exports the values you may read.
 
+Charts fit the width; dates and numbers follow their property's format. {since=0.17.0}
+
 - **Series** split every group by another property, side by side or stacked.
 - **More values** put up to four additional calculations next to the main value, such as "sum of costs" next to "sum of revenue" per month. Every value becomes a series of its own with a legend; series and more values cannot be combined.
 
-**Sankey diagram (flows)** is one more chart type: every record flows from the value of its **source** to the value of its **target** – two properties such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** such as `€`. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. Flow diagrams also exist as a block in documents, see [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
+**Sankey diagram (flows)** lets every record flow from the value of its **source** to the value of its **target** – such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** (`€`). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in the table and the CSV. In documents: [flow diagrams](/en/math-and-code#formulas-diagrams-and-code).
 
 ## Form
 

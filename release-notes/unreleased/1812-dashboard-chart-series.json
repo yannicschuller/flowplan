@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Diagramm-Kacheln auf Dashboards vergleichen mehrere Werte oder Datenreihen in einem Diagramm, mit Legende.",
+  "en": "Chart tiles on dashboards compare several values or series in one chart, with a legend.",
+  "issues": [1812]
+}

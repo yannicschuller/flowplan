@@ -702,7 +702,7 @@ async function changeable(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   await requirePlaintext(page);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   return page;
 }
 const staleRevision = () =>
@@ -941,7 +941,7 @@ async function trashRecord(user: Identity, args: { databaseId: string; recordId:
   const { page, row } = await requireRow(user, args.databaseId, args.recordId, true);
   await requireUnlocked(user, page);
   await requirePlaintext(page);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await command(user, { action: "row.delete", pageId: page.id, rowId: row.id });
   return {
     ok: true,

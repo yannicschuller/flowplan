@@ -1,11 +1,12 @@
 // Logic nodes (docs/specs/workflows.md §6.3): If, Set values, Stop.
 import { matches } from "../../database-filters";
 import { isFormattedText } from "../../inline-markdown";
-import type { Field, Filter } from "../../types";
+import type { Field } from "../../types";
 import type { WorkflowCondition, WorkflowConditionGroup } from "../catalog";
+import { comparedValues, conditionCount, conditionFilter } from "../conditions";
 import { conditionField } from "../legacy";
-import { isEmpty, renderCompare, renderText, renderValue, type RenderScope } from "../placeholders";
-import { compareNumberText, toNumber } from "../values";
+import { isEmpty, renderText, renderValue, type RenderScope } from "../placeholders";
+import { toNumber } from "../values";
 import { databaseFields, personValue, refId } from "./data";
 import { dryRun, FAR, StepError, type NodeImpl, type NodeRun } from "./types";
 import { id, one, run } from "../../db";
@@ -38,22 +39,10 @@ const cellOf = (value: unknown): unknown => {
 // this node compares like a view filter on that property (computed values,
 // formatted text, time zones); any other left side is compared as a value
 // of its own type. And/or as matchesFilterGroup() does it.
-const conditionCount = (g: WorkflowConditionGroup): number => g.rules.reduce((n, r) => n + (r.kind === "group" ? conditionCount(r) : 1), 0);
 export async function evaluateConditions(group: WorkflowConditionGroup, scope: RenderScope, timeZone: string): Promise<boolean> {
   const fieldCache = new Map<string, Field[]>();
   const now = new Date();
   const test = async (c: WorkflowCondition): Promise<boolean> => {
-    const text = (v: string | undefined) => (v === undefined ? undefined : compareNumberText(c.op, renderCompare(v, scope)));
-    const filter = {
-      kind: "condition",
-      field: "x",
-      op: c.op,
-      value: text(c.value) ?? "",
-      ...(c.values ? { values: c.values.map((v) => renderCompare(v, scope)) } : {}),
-      ...(c.to !== undefined ? { to: text(c.to) } : {}),
-      ...(c.timeZone || ["in_relative", "not_in_relative"].includes(c.op) ? { timeZone: c.timeZone || timeZone } : {}),
-      ...(c.days !== undefined ? { days: c.days } : {}),
-    } as Filter & { kind: "condition" };
     const target = conditionField(c.left);
     const record = target ? (scope.values[target.node] as { record?: { fields?: Record<string, unknown>; database?: { id: string } } } | undefined)?.record : undefined;
     // Sample data of a dry run has no real database behind it: compared as a value.
@@ -63,7 +52,8 @@ export async function evaluateConditions(group: WorkflowConditionGroup, scope: R
       const field = dbFields.find((f) => f.id === target.field);
       // A deleted property: no match, as in a view.
       if (!field) return false;
-      return matches({ x: record.fields?.[target.field] }, filter, { ...field, id: "x" }, now, isFormattedText(field, dbFields));
+      const at = { ...field, id: "x" };
+      return matches({ x: record.fields?.[target.field] }, conditionFilter(c, scope, timeZone, at), at, now, isFormattedText(field, dbFields));
     }
     let value = cellOf(renderValue(c.left, scope));
     let type = inferredType(value);
@@ -71,7 +61,8 @@ export async function evaluateConditions(group: WorkflowConditionGroup, scope: R
       value = toNumber(value);
       type = "number";
     }
-    return matches({ x: value }, filter, { id: "x", name: "x", type }, now);
+    const at: Field = { id: "x", name: "x", type };
+    return matches({ x: value }, conditionFilter(c, scope, timeZone, at), at, now);
   };
   const evaluate = async (g: WorkflowConditionGroup): Promise<boolean> => {
     const results: boolean[] = [];
@@ -134,10 +125,10 @@ export const logicStop: NodeImpl = async (ctx) => ({
 
 // The first case whose condition holds; else "default" (§6.3).
 export const logicSwitch: NodeImpl = async (ctx) => {
-  const c = ctx.config as { value: string; cases: { id: string; label: string; op: WorkflowCondition["op"]; value: string }[] };
+  const c = ctx.config as { value: string; cases: ({ id: string; label: string } & Omit<WorkflowCondition, "kind" | "left">)[] };
   for (const kase of c.cases || []) {
-    const group: WorkflowConditionGroup = { kind: "group", join: "and", rules: [{ kind: "condition", left: c.value, op: kase.op, value: kase.value }] };
-    if (await evaluateConditions(group, ctx.scope, ctx.scope.timeZone)) return { port: `case:${kase.id}`, output: { case: kase.label || kase.value } };
+    const group: WorkflowConditionGroup = { kind: "group", join: "and", rules: [{ kind: "condition", left: c.value, op: kase.op, value: kase.value, values: kase.values, to: kase.to, days: kase.days }] };
+    if (await evaluateConditions(group, ctx.scope, ctx.scope.timeZone)) return { port: `case:${kase.id}`, output: { case: kase.label || kase.value || comparedValues(kase).join(", ") } };
   }
   return { port: "default", output: { case: null } };
 };

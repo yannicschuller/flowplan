@@ -62,6 +62,7 @@ import { defaultColumnWidth } from "@/lib/column-widths";
 import { isViewableImage } from "@/lib/file-image-group";
 import { FileThumbnails } from "./file-thumbnails";
 import { cardFields, cardRows } from "@/lib/card-fields";
+import { CardCheck } from "./card-check";
 import { SharedInteractions } from "./shared-interactions";
 import { SharedCanvas } from "./shared-canvas";
 import { isEncryptedPage } from "@/lib/e2ee-server";
@@ -80,6 +81,8 @@ import { PublicFolder } from "./public-folder";
 import { publicFolder, publicFolderState } from "@/lib/folder-share";
 import { publicPageClass } from "@/lib/public-page-class";
 import { recordCrumb, recordHref, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/lib/public-nav";
+import { LocalDay } from "./local-day";
+import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
 import { PublicSiteNav } from "./public-site-nav";
 import { showsSidebar, siteAncestors, siteNodes } from "@/lib/public-site";
@@ -345,15 +348,7 @@ async function renderPublishedPage({
   const tag = localeTag(readerLocale);
   // Times of date properties without their own format (#1276).
   const hours = await requestClockHours(readerLocale);
-  const date = (value: string | null | undefined) =>
-    value
-      ? new Date(value.replace(" ", "T") + "Z").toLocaleDateString(tag, {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : "";
+  const date = (value: string | null | undefined) => value && <LocalDay long at={Date.parse(value.replace(" ", "T") + "Z")} tag={tag} />;
   const href = (id: string) =>
     customHost ? `/${id === root.id ? "" : id}` : `/share/${token}${id === root.id ? "" : "/" + id}`;
   const rowHref = (rowId: string) => recordHref(href(page.id), rowId, viewState);
@@ -450,8 +445,7 @@ async function renderPublishedPage({
       {publication && (
         <div className="publication-meta">
           <span className="muted">
-            {publication.published_at &&
-              t(`Veröffentlicht am ${date(publication.published_at)} · `, `Published on ${date(publication.published_at)} · `)}
+            {publication.published_at && around(t(`Veröffentlicht am ${DAY} · `, `Published on ${DAY} · `), date(publication.published_at))}
             {t("Zuletzt geändert am", "Last changed on")}{" "}{date(page.updated_at)}
           </span>
           {/* On the address for public pages (#819) there is no session: the
@@ -703,7 +697,7 @@ async function renderPublishedPage({
                   {cardRows(cardFields(visible || [], r.cells, [d.fields[0]?.id])).map((row) => (
                     <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
-                        <span key={f.id}>{publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}</span>
+                        <span key={f.id}>{f.type === "checkbox" ? <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} /> : publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}</span>
                       ))}
                     </span>
                   ))}
@@ -721,10 +715,8 @@ async function renderPublishedPage({
               href={rowHref(r.id)}
             >
               <span>{cellText(r.cells[d.fields[0]?.id]) || t("Ohne Titel", "Untitled")}</span>
-              <span>
-                {(visible || [])
-                  .filter((f) => f.id !== d.fields[0]?.id)
-                  .slice(0, 3)
+              <span className="record-list-properties">
+                {cardFields(visible || [], r.cells, [d.fields[0]?.id], { unticked: false })
                   .map((f) => (
                     <span key={f.id}>
                       {publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}
@@ -891,7 +883,7 @@ async function PublicBoard({
                 {cardRows(cardFields(visible, r.cells, [fields[0]?.id, field?.id])).map((row) => (
                   <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                     {row.fields.map((f) => (
-                      <span key={f.id}>{publicValue(f, r.cells[f.id], fields, { links: false, hours })}</span>
+                      <span key={f.id}>{f.type === "checkbox" ? <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} /> : publicValue(f, r.cells[f.id], fields, { links: false, hours })}</span>
                     ))}
                   </span>
                 ))}

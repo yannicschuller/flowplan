@@ -282,11 +282,12 @@ export async function pluginsForPage(user: Identity, pageId: string) {
   const rows = (await all<PluginRow>("SELECT * FROM plugins WHERE workspace_id=? AND enabled=1 ORDER BY created_at", page.workspace_id)).filter(
     (row) => !isBundle(row) || (bundles && !row.blocked),
   );
-  // "Edit" at a Flowlet's block (lib/flowlet-drafts.ts).
-  const editable = await editableFlowlets(user, page.workspace_id);
-  return {
-    plugins: (await views(rows)).map((view) => (view.kind === "bundle" ? { ...view, canEdit: editable(rows.find((r) => r.id === view.id)?.created_by ?? null) } : view)),
-  };
+  return { plugins: await viewsWithEdit(user, page.workspace_id, rows) };
+}
+// The views with "Edit" at a Flowlet's block or widget (lib/flowlet-drafts.ts).
+async function viewsWithEdit(user: Identity, workspaceId: string, rows: PluginRow[]) {
+  const editable = await editableFlowlets(user, workspaceId);
+  return (await views(rows)).map((view) => (view.kind === "bundle" ? { ...view, canEdit: editable(rows.find((r) => r.id === view.id)?.created_by ?? null) } : view));
 }
 // The version a block is pinned to (`data-plugin-version`), as the page's
 // list has the active one; null when it is gone, not approved or no longer
@@ -308,7 +309,7 @@ export async function pluginsForHome(user: Identity, workspaceId: string) {
   await requireMember(user, uuid.parse(workspaceId));
   if ((await moduleOff("marketplace")) || !(await flowletsOn())) return { plugins: [] };
   return {
-    plugins: await views(await all<PluginRow>("SELECT * FROM plugins WHERE workspace_id=? AND enabled=1 AND kind='bundle' AND blocked=0 ORDER BY created_at", workspaceId)),
+    plugins: await viewsWithEdit(user, workspaceId, await all<PluginRow>("SELECT * FROM plugins WHERE workspace_id=? AND enabled=1 AND kind='bundle' AND blocked=0 ORDER BY created_at", workspaceId)),
   };
 }
 

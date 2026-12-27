@@ -37,7 +37,7 @@ export async function requireRow(
   // Records of a database below a journal stay behind its PIN.
   await requireUnlocked(user, page);
   if (write && page.locked)
-    throw new HttpError(409, "Diese Seite ist gesperrt.");
+    throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const row = await one<Row>(
     "SELECT * FROM rows WHERE id=? AND page_id=?",
     rowId,
@@ -346,7 +346,7 @@ export async function manageRowTemplate(
   enabled = false,
 ) {
   const p = await requirePage(user, pageId, true);
-  if (p.locked) throw new HttpError(409, "Seite ist gesperrt.");
+  if (p.locked) throw new HttpError(409, "Seite ist schreibgeschützt.");
   const t = await selectedRowTemplate(pageId, templateId);
   if (!t) throw new HttpError(404, "Vorlage fehlt.");
   if (operation === "delete") await run("DELETE FROM row_templates WHERE id=?", t.id);

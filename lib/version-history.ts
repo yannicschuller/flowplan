@@ -247,6 +247,8 @@ export async function startRetentionWorker() {
       await pruneSnapshots();
       // The records' activity (#1091): as long as the versions.
       await (await import("./row-activity")).pruneRowActivity(await retentionDays());
+      // What completions did, for taking them back (lib/completion-undo.ts).
+      await (await import("./completion-undo")).pruneCompletionNotes();
       // Requester addresses of solved records, the review list of inbound
       // addresses and their sender counts (#1093, lib/requester-mail.ts).
       const requesters = await import("./requester-mail");

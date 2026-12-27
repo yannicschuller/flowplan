@@ -162,6 +162,17 @@ test("editTaskLine replaces only what changed: marks and mentions stay", () => {
   assert.equal(cleanTaskText(" a\n b\t c "), "a b c");
 });
 
+test("editTaskLine counts an emoji as one character", () => {
+  const p = para(text("📦 Buy "), text("milk", bold), text(" 🥛 today"));
+  const line = "📦 Buy milk 🥛 today";
+  const edit = (next: string) => got(editTaskLine(p, line, next));
+  assert.deepEqual(edit("📦 Buy bread 🥛 today"), json(text("📦 Buy "), text("bread", bold), text(" 🥛 today")));
+  assert.deepEqual(edit("📦 Buy milk 🥛 tomorrow"), json(text("📦 Buy "), text("milk", bold), text(" 🥛 tomorrow")));
+  // Two emoji that share the first half of their code: never cut in two.
+  assert.deepEqual(edit("📧 Buy milk 🥛 today"), json(text("📧 Buy "), text("milk", bold), text(" 🥛 today")));
+  assert.deepEqual(edit("Buy milk 🥛 today"), json(text("Buy "), text("milk", bold), text(" 🥛 today")));
+});
+
 test("titleEditable: tasks with edit rights, records only with a writable title property", () => {
   assert.equal(titleEditable({ kind: "task", editable: true }), true);
   assert.equal(titleEditable({ kind: "task" }), true, "older servers: the server checks");

@@ -1,0 +1,9 @@
+{
+  "section": "fixes",
+  "de": "Karten in Board und Galerie zeigen genau die Eigenschaften, die in der Ansicht sichtbar sind: Ein ausgeblendetes Datum bleibt ausgeblendet, und Kästchen stehen mit ihrem Namen da, auch wenn sie nicht angehakt sind.",
+  "en": "Board and gallery cards show exactly the properties that are visible in the view: a hidden date stays hidden, and checkboxes show with their name, unticked ones too.",
+  "issues": [
+    1822,
+    1823
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Kennzahlen auf Dashboards, Zähler-Widgets und Berechnungen unter Tabellen zeigen Formeln im eingestellten Format, zum Beispiel in Euro. Kennzahlen und Widgets schreiben Zahlen außerdem in deiner Sprache.",
+  "en": "Dashboard metrics, counter widgets and the calculations below tables show formulas in their chosen format, for example in euros. Metrics and widgets also write numbers in your language.",
+  "issues": [1802]
+}

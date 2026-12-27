@@ -52,6 +52,16 @@ export function dueMinutes(value: unknown, zone: string, day?: string): number |
   if (typeof value !== "string") return null;
   const wall = WALL.exec(value);
   if (wall) return (dayNumber(wall[1]) - dayNumber(day ?? wall[1])) * 1440 + Number(wall[2]) * 60 + Number(wall[3]);
+  const local = localClock(value, zone);
+  return local && (dayNumber(local.day) - dayNumber(day ?? value.slice(0, 10))) * 1440 + local.minutes;
+}
+// The day a date value falls on for the person: an instant's in `zone`, any
+// other value's as written. What the due groups, filters and counts of
+// records go by (lib/cross-records.ts, lib/mobile-widgets.ts).
+export const dueDay = (value: string, zone: string): string => localClock(value, zone)?.day ?? value.slice(0, 10);
+
+// An instant's day and minutes after midnight in `zone`.
+function localClock(value: string, zone: string): { day: string; minutes: number } | null {
   if (!ZONED.test(value)) return null;
   const at = Date.parse(value);
   if (Number.isNaN(at)) return null;
@@ -62,8 +72,7 @@ export function dueMinutes(value: unknown, zone: string, day?: string): number |
     parts = clockIn("UTC").formatToParts(at);
   }
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
-  const local = `${part("year")}-${part("month")}-${part("day")}`;
-  return (dayNumber(local) - dayNumber(day ?? value.slice(0, 10))) * 1440 + Number(part("hour")) * 60 + Number(part("minute"));
+  return { day: `${part("year")}-${part("month")}-${part("day")}`, minutes: Number(part("hour")) * 60 + Number(part("minute")) };
 }
 
 // Within one day: without a time first, then by the time (#1028).

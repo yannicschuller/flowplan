@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Aufgaben: Rückgängig nach dem Abhaken bringt auch Unteraufgaben, Wiederholung und Erinnerungen zurück, ohne doppelte Aufgabe. Einträge mit Uhrzeit behalten sie beim Verschieben, erinnern zur richtigen Zeit und stehen unter dem richtigen Tag",
+  "en": "Tasks: undo after ticking off also brings back subtasks, the repeat rule and reminders, without a duplicate task. Records with a time keep it when moved, remind you at the right time and are listed under the right day",
+  "fr": "Tâches : annuler après avoir coché rétablit aussi les sous-tâches, la répétition et les rappels, sans tâche en double. Les entrées avec une heure la conservent quand on les déplace, vous rappellent au bon moment et figurent sous le bon jour",
+  "zh": "任务：勾选完成后撤销，也会恢复子任务、重复规则和提醒，不再出现重复任务。带时间的记录在移动时保留时间，按正确的时间提醒，并显示在正确的日期下"
+}

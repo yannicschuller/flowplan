@@ -283,6 +283,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
+        title: { de: "Vokabular markieren", en: "Mark vocabulary" },
+        keywords: { de: "vokabular glossar begriff definition erklärung markierung wörterbuch unterstrichen", en: "vocabulary glossary term definition explanation mark dictionary underline" },
+        anchor: "vocabulary-marks",
+        level: "normal",
+      },
+      {
         title: { de: "Google-Einbettungen immer laden", en: "Always load Google embeds" },
         keywords: { de: "google drive docs tabellen präsentationen maps karten einbettung laden karte datenschutz", en: "google drive docs sheets slides maps my maps embed load card privacy" },
         anchor: "google-embeds",

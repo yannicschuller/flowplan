@@ -40,6 +40,7 @@ import {
   type SftpProblem,
   type TargetProblem,
 } from "@/lib/backup-setup";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
@@ -187,6 +188,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   const runTest = async () => {
     const next = await call("test", { action: "test" });
     if (next?.test) setTest(next.test);
+    return next?.test?.state === "ok";
   };
   // Saves the connection (not active yet) and fetches the host key.
   const saveAndFetch = async () => {
@@ -290,7 +292,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
       id: "test",
       label: t("Test", "Test"),
       canContinue: tested,
-      content: <TestStep box={box} confirmed={confirmed} test={confirmed ? test : null} space={space} busy={busy} error={error} onTest={() => void runTest()} />,
+      content: <TestStep box={box} confirmed={confirmed} test={confirmed ? test : null} space={space} busy={busy} error={error} onTest={runTest} />,
     },
     { id: "schedule", label: t("Zeitplan", "Schedule"), skippable: true, content: <ScheduleStep draft={draft} change={change} /> },
     { id: "first", label: t("Erste Sicherung", "First backup"), skippable: true, content: <FirstRunStep draft={draft} change={change} /> },
@@ -613,7 +615,7 @@ function TestStep({
   space: SftpState["status"]["space"];
   busy: string;
   error: string;
-  onTest: () => void;
+  onTest: () => Promise<boolean>;
 }) {
   const t = useT();
   return (
@@ -625,9 +627,9 @@ function TestStep({
         )}
       </p>
       <div className="setup-inline">
-        <button type="button" className="button" disabled={!!busy || !confirmed} onClick={onTest}>
-          {busy === "test" ? t("Prüft …", "Checking …") : t("Verbindung testen", "Test connection")}
-        </button>
+        <ConfirmButton className="button" disabled={!!busy || !confirmed} done={t("Verbunden", "Connected")} onClick={onTest}>
+          {t("Verbindung testen", "Test connection")}
+        </ConfirmButton>
       </div>
       {!confirmed && <p className="wizard-hint">{t("Bestätige zuerst den Hostschlüssel (Schritt davor).", "Confirm the host key first (the step before).")}</p>}
       {error && (

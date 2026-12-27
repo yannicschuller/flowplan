@@ -56,6 +56,18 @@ export type AgendaEntry = {
   url?: string;
   meeting?: AgendaMeeting;
 };
+// The time a timed entry shows on `day`, as on the page "Alle Kalender"
+// (components/database-calendar.tsx): its start on the day it starts, its
+// end ("bis …") on the later day it ends – midnight ends the day before –,
+// neither on a day in between. A meeting whose call runs on past the day it
+// ended keeps its start.
+export function entryTime(entry: Pick<AgendaEntry, "start" | "end">, day: string): { at: "start" | "end"; ms: number } | null {
+  const start = entry.start!,
+    end = Math.max(start, entry.end ?? start);
+  const last = dayOf(Math.max(start, end - 1));
+  if (dayOf(start) >= day || last < day) return { at: "start", ms: start };
+  return last === day ? { at: "end", ms: end } : null;
+}
 export type AgendaDay = { day: string; entries: AgendaEntry[] };
 
 export function sourceTone(name: string): 1 | 2 | 3 | 4 | 5 {

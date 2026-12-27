@@ -1,0 +1,59 @@
+---
+keywords: vocabulary, glossary, terms, term, definition, explanation, synonyms, aliases, jargon, abbreviations, dictionary, mark, underline, tooltip, terminology
+---
+
+# Vocabulary
+
+A vocabulary collects your team's terms and explains them where they stand: Flowplan marks them in documents, records and whiteboards and shows the explanation on hover.
+
+## Create a vocabulary {since=0.17.0}
+
+Any database can be a vocabulary. In the database, open **⋯ → Vocabulary** and switch on **This database is a vocabulary** (editing rights needed). Every record is then a term:
+
+- **Title:** the term.
+- **[Aliases](/properties-and-formulas#aliases):** synonyms, abbreviations and inflected forms, such as “contracts” for “contract”. They are marked in the same way.
+- **The record's content:** the explanation, with formatting, links and pictures. If it is empty, the first text property with something in it is shown.
+
+The **Glossary** template from the [marketplace](/marketplace) is quicker: it brings a definition, an area and aliases and already is a vocabulary. A workspace can have several vocabularies.
+
+## Look of the marks {since=0.17.0}
+
+In the same dialog you choose for each vocabulary:
+
+- **Mark:** a dotted, dashed, solid or wavy line, or a coloured background. The default is a thin dotted line.
+- **Colour:** one of the option colours, or none.
+- **Colour of each term by:** a select property, such as **Area**. Each term then takes the colour of its option; terms without a value keep the vocabulary's colour.
+
+## See an explanation {since=0.17.0}
+
+Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it. **Open record** takes you to the term. On read-only pages, <kbd>Tab</kbd> also reaches the first place of each term: <kbd>Enter</kbd> goes into the card, <kbd>Esc</kbd> closes it.
+
+## Add a term from a text {since=0.17.0}
+
+Select a word or a short phrase in the document and choose **Add to vocabulary** in the text menu. You can write the explanation right there, or continue in the record with **Add and open**. With several vocabularies you pick one. If the term already exists, the entry reads **Open in vocabulary**. You only see it when you may add records to at least one vocabulary.
+
+The explanation goes into the first text property that everyone may read. If the vocabulary has none, you write it in the record.
+
+## What is marked {since=0.17.0}
+
+- **Whole words, everywhere:** every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.
+- **The longest term wins:** “Definition of Done” comes before “Definition”.
+- **Not marked** are links, code, formulas and mentions, the term's own record, and presentations.
+- **Whiteboards:** sticky notes, text elements and the text of shapes.
+
+The marks are display only. They are never part of the document or the whiteboard, so they are missing from the history, from exports, in print and on published pages and share links. [Encrypted spaces](/encrypted-spaces) have neither vocabularies nor marks.
+
+## Who sees the terms {since=0.17.0}
+
+Everyone who may read the database. Restricted records and properties count here too: anyone who may not read a term sees neither the mark nor the name. Guests only see vocabularies shared with them.
+
+If the marks distract you, switch them off for yourself: **Settings → Appearance & language → Mark vocabulary**. Nothing changes for others.
+
+## Limits {since=0.17.0}
+
+- 5,000 terms per workspace, over all vocabularies.
+- Terms and aliases of 2 to 100 characters.
+- 5,000 marks per document.
+- The card shows the first 20 blocks of the explanation; the record has the rest.
+
+New and changed terms appear in open documents after a moment, without reloading.

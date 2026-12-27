@@ -53,16 +53,27 @@
    is one of them). */
 .main-nav-tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: 2px;
   margin: var(--space-1) 0 var(--space-2);
 }
 .main-nav-tabs > button {
+  min-width: 0;
   height: var(--control-sm);
-  padding: 0 var(--space-3);
-  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  gap: 6px;
   color: var(--secondary);
   font-size: var(--sidebar-text-size);
   border-radius: var(--radius-sm);
+}
+/* In line with the rows below. */
+.main-nav-tabs > button:first-child {
+  padding-left: var(--space-3);
+}
+.main-nav-tabs .main-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .main-nav-tabs > button.selected {
   background: var(--hover) !important;

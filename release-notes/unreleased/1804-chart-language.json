@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Diagramme beschriften Werte, Gruppen und Tabellenköpfe in deiner Sprache. „Summe von …“, „Ohne Wert“ oder „Woche ab …“ standen dort bisher in jeder Sprache auf Deutsch.",
+  "en": "Charts label values, groups and table headers in your language. “Sum of …”, “No value” or “Week of …” used to appear in German in every language.",
+  "issues": [1804]
+}

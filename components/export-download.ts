@@ -8,7 +8,7 @@ import { downloadBlob } from "./ui";
 import { printDocument } from "./print-page";
 import { printOptionsQuery, type PrintOptions } from "@/lib/print-options";
 
-async function fetchExport(url: string, init: RequestInit = {}) {
+export async function fetchExport(url: string, init: RequestInit = {}) {
   await flushOpenDocuments();
   const response = await fetch(url, { credentials: "same-origin", ...init });
   if (!response.ok) {

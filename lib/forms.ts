@@ -6,7 +6,7 @@ import { personIds } from "./person-values";
 import { requireModule } from "./instance-modules";
 import { z } from "zod";
 import { hiddenRowIds, visibleRows } from "./row-access";
-import { fieldWriteMessage, publicWritable } from "./field-access";
+import { HIDDEN_FIELD_MESSAGE, fieldWriteMessage, publicWritable } from "./field-access";
 import { all, one, run, id, nowText } from "./db";
 import { HttpError } from "./auth";
 import { isGuest, pageRole, requireMember, requirePage } from "./permissions";
@@ -177,7 +177,7 @@ export async function saveFormSubmission(
   for (const key of Object.keys(values)) {
     const f = fields.find((f) => f.id === key);
     if (f && !publicWritable(f, fields))
-      throw new HttpError(403, fieldWriteMessage(f));
+      throw new HttpError(403, f.access?.read && f.access.read !== "all" ? HIDDEN_FIELD_MESSAGE : fieldWriteMessage(f));
   }
   // A property that got a read or write rule is no longer asked, so it is
   // no longer required either.

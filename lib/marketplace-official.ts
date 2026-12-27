@@ -124,12 +124,15 @@ async function envelope(m: Meta, version: string, previews: Map<string, Buffer>)
 // A catalog template as flowplan-template-1 (what "Als Vorlage speichern" would write),
 // a flashcard deck with the preview's payload/study-meta.json next to it.
 async function catalogPayload(key: string, t: CatalogTemplate): Promise<[string, Buffer][]> {
+  // Of the settings the card mapping and the vocabulary switch travel
+  // (lib/page-templates.ts savedDatabaseTemplateSchema).
   const study = t.settings?.study;
+  const kept = { ...(study ? { study } : {}), ...(t.settings?.vocabulary ? { vocabulary: t.settings.vocabulary } : {}) };
   const content =
     t.kind === "document"
       ? { html: t.html || "", icon: t.icon }
       : {
-          database: { fields: t.fields || [], views: t.views || [], ...(study ? { settings: { study } } : {}) },
+          database: { fields: t.fields || [], views: t.views || [], ...(Object.keys(kept).length ? { settings: kept } : {}) },
           rows: catalogRows(key, t, "de").map((row, i) => ({ id: stableUuid(`official:${key}:row:${i}`), cells: resolveCatalogDates(row.cells, OFFICIAL_REFERENCE_DAY), content: row.content || "", position: i })),
           relationPairs: [],
           icon: t.icon,
@@ -170,7 +173,7 @@ async function extraEntries(x: ExtraItem): Promise<{ payload: string; entries: [
       const t: CatalogTemplate =
         x.kind === "document"
           ? { kind: "document", name: x.title.de, category: x.category, description: x.summary.de, icon: x.icon, html: x.html }
-          : { kind: "database", name: x.title.de, category: x.category, description: x.summary.de, icon: x.icon, fields: x.fields, views: x.views, rows: x.rows };
+          : { kind: "database", name: x.title.de, category: x.category, description: x.summary.de, icon: x.icon, fields: x.fields, views: x.views, rows: x.rows, ...(x.settings ? { settings: x.settings } : {}) };
       return { payload: "payload/template.zip", entries: await catalogPayload(key, t) };
     }
     case "whiteboard": {

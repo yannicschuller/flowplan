@@ -57,6 +57,7 @@ import { personCell, personIds } from "./person-values";
 import { claimTicketPrefix } from "./ticket-refs";
 import { databaseSettings, storeSettings } from "./database-settings";
 import { fittingStudySettings } from "./study-schema";
+import { fittingVocabulary } from "./vocabulary";
 import { cleanRecordLayout, parseRecordLayout } from "./record-layout";
 import { withOptionColors } from "./option-colors";
 
@@ -75,7 +76,8 @@ export const savedDatabaseTemplateSchema = z.object({
     // Of the database settings only the card mapping of a flashcard deck
     // travels (docs/specs/flashcards.md §8.4) – checked against the
     // properties when applied; learning states never do.
-    settings: z.object({ study: z.unknown().optional() }).optional(),
+    // A vocabulary (#1799, lib/vocabulary.ts) stays one, too.
+    settings: z.object({ study: z.unknown().optional(), vocabulary: z.unknown().optional() }).optional(),
     // The record layout (how records open, properties, sub-pages #449):
     // read leniently when applied (lib/record-layout.ts), so an older or
     // newer template never fails over it.
@@ -393,7 +395,8 @@ export async function applyPageTemplate(
     // The card mapping of a flashcard deck, before the records (their
     // cards are indexed with it).
     const study = fittingStudySettings(source.database.settings?.study, nextFields);
-    if (study) await storeSettings(page.id, { ...(await databaseSettings(page.id)), study });
+    const vocabulary = fittingVocabulary(source.database.settings?.vocabulary, nextFields);
+    if (study || vocabulary) await storeSettings(page.id, { ...(await databaseSettings(page.id)), ...(study ? { study } : {}), ...(vocabulary ? { vocabulary } : {}) });
     // A prefix another database already uses: a free one (WEB2).
     await claimTicketPrefix(page.id);
     for (const row of rows) {

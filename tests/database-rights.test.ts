@@ -163,6 +163,16 @@ test("rules: saving refuses what the person may not read or change, special valu
   await act(emil, { action: "database.settings", pageId: pid, settings: { pointsField: null } });
 });
 
+test("a vocabulary is not coloured by a property hidden from whoever sets it (#1799)", async () => {
+  const level: Field = { id: "level", name: "Stufe", type: "select", options: ["A", "B"], access: { read: "owners" } };
+  const pid = await newDatabase([...plain, level]);
+  const vocabulary = { style: "dotted", colorField: "level" };
+  await refused(() => act(emil, { action: "database.settings", pageId: pid, settings: { vocabulary } }), 400, /unbekannte Eigenschaft/);
+  await act(olga, { action: "database.settings", pageId: pid, settings: { vocabulary } });
+  // The owner's choice stays when the editor changes something else.
+  await act(emil, { action: "database.settings", pageId: pid, settings: { compactHeader: true } });
+});
+
 test("rules: rights count when the rule runs", async () => {
   const own: Field[] = [...plain, { id: "hit", name: "Treffer", type: "text" }];
   const pid = await newDatabase(own);

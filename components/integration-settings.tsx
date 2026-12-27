@@ -3,10 +3,11 @@
 // and how AI assistants connect over MCP (lib/mcp.ts). The workspace's
 // webhooks have their own section (components/webhook-settings.tsx).
 import { clockOptions } from "@/lib/clock";
+import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Key, Trash } from "@phosphor-icons/react";
+import { Key, Trash } from "@phosphor-icons/react";
 import { api } from "./ui";
 import { Select } from "./select";
 import { CONTROL, EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, type Tone } from "./settings-ui";
@@ -84,9 +85,7 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
         <code className="api-code" aria-label={t("MCP-Adresse", "MCP address")}>
           {url}
         </code>
-        <button className="button" onClick={() => void navigator.clipboard.writeText(url).catch(() => {})}>
-          <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button" value={url} />
       </SettingRow>
       <div className="setting-row wide">
         <div className="setting-text">
@@ -114,9 +113,9 @@ function McpSettings({ origin, token }: { origin: string; token: string }) {
             {config}
           </pre>
           <div className="api-row-actions">
-            <button className="button" onClick={() => void navigator.clipboard.writeText(config).catch(() => {})}>
-              <Copy size={14} aria-hidden /> {t("Konfiguration kopieren", "Copy configuration")}
-            </button>
+            <CopyButton className="button" value={config}>
+              {t("Konfiguration kopieren", "Copy configuration")}
+            </CopyButton>
           </div>
         </div>
       </div>
@@ -141,9 +140,7 @@ export function FreshSecret({ label, value }: { label: string; value: string }) 
         {label} {t("– nur jetzt sichtbar:", "– visible only now:")}
       </strong>
       <code>{value}</code>
-      <button className="button" onClick={() => void navigator.clipboard.writeText(value).catch(() => {})}>
-        <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
-      </button>
+      <CopyButton className="button" value={value} />
     </div>
   );
 }

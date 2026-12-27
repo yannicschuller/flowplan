@@ -79,7 +79,7 @@ async function documentPlace(user: Identity, file: StoredFile, documentId: strin
   const page = await requirePage(user, documentId, true);
   await requireUnlocked(user, page);
   if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireModule(pageModule(page));
   await requireDatabaseRights(user, page);
   if (file.page_id !== page.id) await requirePlaintext(await requirePage(user, file.page_id));
@@ -206,7 +206,7 @@ export async function importSheetCells(user: Identity, pageId: string, upload: {
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   if (page.kind !== "database") throw new HttpError(400, "Nur in eine Datenbank.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requirePlaintext(page);
   const kind = sheetKindOf(upload.name);
   if (kind !== "xlsx" && kind !== "numbers")

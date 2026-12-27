@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck } from "@phosphor-icons/react";
 import { initialSyncView, mappingState, sameCalendar, syncDialogState, type CalendarSyncMapping } from "@/lib/calendar-sync-view";
 import type { Field, View } from "@/lib/types";
+import { ConfirmButton } from "./confirm-button";
 import { MappingStatus, providerName, syncedAt, type CalendarSyncStatus } from "./calendar-sync-status";
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
@@ -87,8 +88,10 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
     try {
       await fn();
       setMessage(done);
+      return true;
     } catch (e) {
       setMessage((e as Error).message);
+      return false;
     } finally {
       // Also after a failed run: its error is part of the status now.
       await load();
@@ -127,7 +130,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
       },
       t("Verbunden und synchronisiert.", "Connected and synced."),
     );
-  const syncNow = (m: CalendarSyncMapping) => run(() => api("/api/calendar-sync/run", { id: m.id }), t("Synchronisiert.", "Synced."));
+  const syncNow = (m: CalendarSyncMapping) => run(() => api("/api/calendar-sync/run", { id: m.id }), "");
   const stop = (m: CalendarSyncMapping) => run(() => api("/api/command", { action: "calendarSync.unmap", id: m.id }), t("Synchronisierung beendet.", "Sync ended."));
   const quoted = (name: string) => t(`„${name}“`, `“${name}”`);
   // Where a calendar is synced: a view here, a view that is gone, or a view of another database.
@@ -179,9 +182,9 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
               </button>
             )}
             {mappingState(m) !== "paused" && (
-              <button className="button" disabled={busy} onClick={() => void syncNow(m)}>
+              <ConfirmButton className="button" disabled={busy} done={t("Synchronisiert", "Synced")} onClick={() => syncNow(m)}>
                 {t("Jetzt synchronisieren", "Sync now")}
-              </button>
+              </ConfirmButton>
             )}
             <button className="button" disabled={busy} onClick={() => void stop(m)}>
               {t("Synchronisierung beenden", "Stop syncing")}

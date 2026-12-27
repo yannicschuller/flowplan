@@ -9,7 +9,7 @@ import { requirePage } from "./permissions";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { visibleFields } from "./field-access";
 import { queryDatabaseRows } from "./database-query";
-import { formatFieldNumber } from "./field-format";
+import { calculatedNumberText } from "./field-format";
 import { contentLocale } from "./content-locale";
 import { localeTag } from "./i18n";
 import type { Field, Identity, View } from "./types";
@@ -23,7 +23,8 @@ export const metricSchema = z.object({
 });
 export type MetricQuery = z.infer<typeof metricSchema>;
 
-export async function computeMetric(user: Identity, query: MetricQuery) {
+// `target`: also written as the value is ("4.000,00 €").
+export async function computeMetric(user: Identity, query: MetricQuery, target?: number | null) {
   const page = await requirePage(user, query.source);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   await requireUnlocked(user, page);
@@ -60,13 +61,10 @@ export async function computeMetric(user: Identity, query: MetricQuery) {
             ? Math.min(...numbers)
             : Math.max(...numbers);
   }
-  // Numbers in the property's own format (currency, percent …).
-  const formatted =
-    value === null
-      ? "–"
-      : query.aggregate !== "count" && field?.type === "number"
-        ? formatFieldNumber(value, field)
-        : value.toLocaleString(localeTag(contentLocale()), { maximumFractionDigits: 2 });
+  // Numbers in the property's own format (currency, percent …), written as
+  // the reader's language does.
+  const text = (n: number) => calculatedNumberText(n, query.aggregate === "count" ? undefined : field, localeTag(contentLocale()));
+  const formatted = value === null ? "–" : text(value);
   return {
     value,
     formatted,
@@ -74,6 +72,7 @@ export async function computeMetric(user: Identity, query: MetricQuery) {
     view: view?.name || "",
     field: field?.name || "",
     records: shown.total,
+    ...(typeof target === "number" ? { targetText: text(target) } : {}),
   };
 }
 

@@ -7,6 +7,7 @@ import type { Field, View } from "./types";
 import { cleanNotifyMessage } from "./notify-text";
 import { studySettingsSchema } from "./study-schema";
 import { slaSchema } from "./sla-schema";
+import { vocabularySchema } from "./vocabulary";
 
 const fid = z.string().min(1).max(500);
 const optionValue = z.string().max(100);
@@ -148,6 +149,9 @@ export const settingsSchema = z.object({
   // "Erwähnungen färben nach …" (#1066, lib/mention-colors.ts): a select
   // property whose option colour every mention of a record shows.
   mentionColor: fid.optional(),
+  // The database is a vocabulary (#1799, lib/vocabulary.ts): its records are
+  // terms, marked wherever they stand in the workspace. Off: absent.
+  vocabulary: vocabularySchema.optional(),
   // Flashcards (docs/specs/flashcards.md §3.1): how records become cards.
   // Changed through study.settings only (it checks the properties).
   study: studySettingsSchema.optional(),

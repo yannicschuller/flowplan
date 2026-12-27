@@ -12,7 +12,7 @@
 // once, records and other pages asked for in batches of up to 100 and
 // cached for a minute (GET /api/link-targets, only what the reader may
 // read), the way mention colours (#1066) come. Nothing is asked per render.
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { LinkSimple } from "@phosphor-icons/react";
 import { LibraryIcon } from "../library-icons";
 import { linkIconFor, useLinkTargetsVersion } from "../page-link-icons-store";
@@ -22,6 +22,10 @@ import { parseRichText, type Span } from "@/lib/whiteboard-richtext";
 import { mentionHref, parseElementLink, parseMention, safeHref } from "@/lib/whiteboard-links";
 import { itemTags, tagColor } from "@/lib/whiteboard-tags";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
+import { vocabularyClass, vocabularyKey } from "@/lib/vocabulary-mark";
+import type { VocabularyMatch } from "@/lib/vocabulary-match";
+import { markSpans } from "@/lib/vocabulary-spans";
+import { useVocabularyMatcher } from "../vocabulary-store";
 
 // The icon of a mentioned page or record, at the size of the text:
 // emoji, uploaded picture, library symbol or the kind's default – nothing
@@ -88,26 +92,62 @@ function SpanView({ span }: { span: Span }) {
     </a>
   );
 }
-const spans = (list: Span[], key: string) => list.map((span, i) => <SpanView key={`${key}-${i}`} span={span} />);
+// Vocabulary terms (#1799, lib/vocabulary.ts) are marked on the board as
+// shown only: never in its text, and not in its exports (board-export.ts).
+function VocabularyMark({ match, children }: { match: VocabularyMatch; children: ReactNode }) {
+  return (
+    <span className={vocabularyClass(match.list.style, match.term.color ?? match.list.color)} data-vocabulary={vocabularyKey(match.list.id, match.term.id)}>
+      {children}
+    </span>
+  );
+}
+function Spans({ list }: { list: Span[] }) {
+  const matcher = useVocabularyMatcher();
+  const marked = useMemo(() => markSpans(list, matcher), [list, matcher]);
+  return marked.map(({ span, match }, i) =>
+    match ? (
+      <VocabularyMark key={i} match={match}>
+        <SpanView span={span} />
+      </VocabularyMark>
+    ) : (
+      <SpanView key={i} span={span} />
+    ),
+  );
+}
+// Text without any formatting. With a term in it, in a box of its own: the
+// element's text box lays out its children one below the other.
+export function PlainText({ text }: { text: string }) {
+  const matcher = useVocabularyMatcher();
+  const marked = useMemo(() => !!matcher?.find(text, { max: 1 }).length, [text, matcher]);
+  const list = useMemo(() => [{ text }], [text]);
+  return marked ? (
+    <div>
+      <Spans list={list} />
+    </div>
+  ) : (
+    text
+  );
+}
 
 export function RichText({ text }: { text: string }) {
+  const blocks = useMemo(() => parseRichText(text), [text]);
   return (
     <div className="wb-rich">
-      {parseRichText(text).map((block, i) =>
+      {blocks.map((block, i) =>
         block.kind === "p" ? (
           <p key={i} className={block.heading ? "wb-heading" : undefined}>
-            {block.spans.length ? spans(block.spans, `p${i}`) : <br />}
+            {block.spans.length ? <Spans list={block.spans} /> : <br />}
           </p>
         ) : block.kind === "ul" ? (
           <ul key={i}>
             {block.items.map((item, j) => (
-              <li key={j}>{spans(item, `u${i}-${j}`)}</li>
+              <li key={j}><Spans list={item} /></li>
             ))}
           </ul>
         ) : (
           <ol key={i} start={block.start}>
             {block.items.map((item, j) => (
-              <li key={j}>{spans(item, `o${i}-${j}`)}</li>
+              <li key={j}><Spans list={item} /></li>
             ))}
           </ol>
         ),

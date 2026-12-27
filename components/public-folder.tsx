@@ -8,6 +8,7 @@ import { requestLocale, serverT } from "@/lib/i18n-server";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
 import { publicFolderQuery, type PublicFolderFile, type PublicFolderState } from "@/lib/folder-share";
 import { sizeText } from "@/lib/size-text";
+import { LocalDay } from "./local-day";
 import { FileThumb } from "./file-thumb";
 import { fileViewerProps } from "@/lib/file-viewer-props";
 
@@ -47,7 +48,6 @@ export async function PublicFolder({
   const t = await serverT();
   const lang = await requestLocale();
   const link = (changes: Partial<PublicFolderState>) => `${path}${publicFolderQuery(state, changes)}`;
-  const day = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toLocaleDateString(lang, { timeZone: "UTC" });
   const images = files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: f.url, alt: f.name }));
   const tiles = state.view === "tiles";
   const everything = (
@@ -102,7 +102,7 @@ export async function PublicFolder({
             </a>
             <span className="folder-meta">
               <span className="folder-size">{sizeText(file.size, lang)}</span>
-              <span className="folder-date">{day(file.createdAt)}</span>
+              <span className="folder-date"><LocalDay at={Date.parse(`${file.createdAt.replace(" ", "T")}Z`)} tag={lang} /></span>
             </span>
             <a className="icon-button folder-more" href={file.url} download={file.name} aria-label={t(`${file.name} herunterladen`, `Download ${file.name}`)} title={t("Herunterladen", "Download")}>
               <DownloadSimple size={17} />

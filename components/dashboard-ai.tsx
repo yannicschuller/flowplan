@@ -5,7 +5,7 @@
 // proposal (or the dashboard's tiles) back to be changed. Nothing is saved
 // before "Übernehmen"; afterwards every tile is edited as usual.
 import { useId, useState } from "react";
-import { ChartBar, CheckSquare, ClockCounterClockwise, Fire, Hash, PuzzlePiece, Sparkle, Table, TextAa } from "@phosphor-icons/react";
+import { ChartBar, CheckSquare, ClockCounterClockwise, Fire, Hash, LinkSimple, PuzzlePiece, Sparkle, Table, TextAa } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { aiLocale } from "@/lib/i18n";
 import { Modal, api } from "./ui";
@@ -23,7 +23,7 @@ export type DashboardProposal = {
   kept: number;
 };
 
-const ICONS: Record<TileType, typeof Hash> = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa, flowlet: PuzzlePiece };
+const ICONS: Record<TileType, typeof Hash> = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa, links: LinkSimple, flowlet: PuzzlePiece };
 
 export function DashboardAiDialog({
   pageId,
@@ -85,6 +85,7 @@ export function DashboardAiDialog({
     if (tile.type === "tasks" || tile.type === "text") return { source: "", detail: tile.type === "text" ? tile.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 80) : "" };
     if (tile.type === "recent") return { source: "", detail: t(`${tile.limit} Seiten`, `${tile.limit} pages`) };
     if (tile.type === "flowlet") return { source: "", detail: tile.label };
+    if (tile.type === "links") return { source: "", detail: "" };
     const db = sources.databases.find((d) => d.id === tile.source);
     const field = (fid: string) => db?.fields.find((f) => f.id === fid)?.name || "";
     const view = db?.views.find((v) => v.id === tile.view)?.name;

@@ -1,0 +1,122 @@
+"use client";
+// "Vokabular" in a database's "…" menu (#1799, lib/vocabulary.ts): the
+// switch that marks its records' titles and aliases in the workspace, and
+// how the marks look. Everything is saved right away.
+import { useState } from "react";
+import { aliasField } from "@/lib/aliases";
+import { mentionColorCandidates } from "@/lib/mention-colors";
+import { OPTION_COLORS } from "@/lib/option-colors";
+import type { Field } from "@/lib/types";
+import { VOCABULARY_STYLES, vocabularyClass, vocabularyColorField, type VocabularySettings, type VocabularyStyle } from "@/lib/vocabulary";
+import { colorLabel } from "./color-label";
+import { useT } from "./i18n";
+import { Select } from "./select";
+import { SwitchRow } from "./settings-ui";
+import { refreshVocabulary } from "./vocabulary-store";
+
+export function DatabaseVocabulary({
+  fields,
+  vocabulary,
+  editable,
+  save,
+}: {
+  fields: Field[];
+  vocabulary: VocabularySettings | undefined;
+  editable: boolean;
+  save: (patch: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const t = useT();
+  // What was chosen until the database comes back with it.
+  const [draft, setDraft] = useState<{ base: VocabularySettings | undefined; next: VocabularySettings | null } | null>(null);
+  const now = draft && draft.base === vocabulary ? (draft.next ?? undefined) : vocabulary;
+  const change = async (next: VocabularySettings | null) => {
+    setDraft({ base: vocabulary, next });
+    if (await save({ vocabulary: next })) void refreshVocabulary();
+    else setDraft(null);
+  };
+  const styles: Record<VocabularyStyle, string> = {
+    background: t("Hintergrund", "Background"),
+    solid: t("Durchgezogene Linie", "Solid line"),
+    dashed: t("Gestrichelte Linie", "Dashed line"),
+    dotted: t("Gepunktete Linie", "Dotted line"),
+    wavy: t("Wellenlinie", "Wavy line"),
+  };
+  const candidates = mentionColorCandidates(fields);
+  const colorField = vocabularyColorField(fields, now);
+  return (
+    <div className="vocabulary-settings">
+      <SwitchRow
+        label={t("Diese Datenbank ist ein Vokabular", "This database is a vocabulary")}
+        description={
+          aliasField(fields)
+            ? t(
+                "Titel und Aliasse der Einträge werden im ganzen Arbeitsbereich markiert. Beim Überfahren oder Antippen erscheint der Inhalt des Eintrags als Erklärung. Das sehen alle, die diese Datenbank lesen dürfen.",
+                "The titles and aliases of the records are marked across the workspace. Hovering or tapping them shows the record's content as the explanation. Everyone who may read this database sees them.",
+              )
+            : t(
+                "Die Titel der Einträge werden im ganzen Arbeitsbereich markiert. Beim Überfahren oder Antippen erscheint der Inhalt des Eintrags als Erklärung. Für Synonyme gibt es die Eigenschaft „Aliasse“. Das sehen alle, die diese Datenbank lesen dürfen.",
+                "The titles of the records are marked across the workspace. Hovering or tapping them shows the record's content as the explanation. For synonyms, add the “Aliases” property. Everyone who may read this database sees them.",
+              )
+        }
+        checked={!!now}
+        disabled={!editable}
+        onChange={(on) => void change(on ? { style: "dotted" } : null)}
+      />
+      {now && (
+        <>
+          <fieldset className="vocabulary-choice" disabled={!editable}>
+            <legend>{t("Markierung", "Mark")}</legend>
+            <div className="vocabulary-styles">
+              {VOCABULARY_STYLES.map((style) => (
+                <label key={style} data-active={now.style === style || undefined}>
+                  <input type="radio" name="vocabulary-style" checked={now.style === style} onChange={() => void change({ ...now, style })} />
+                  <span className={vocabularyClass(style, now.color)}>{styles[style]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="vocabulary-choice" disabled={!editable}>
+            <legend>{t("Farbe", "Colour")}</legend>
+            <div className="vocabulary-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
+              {[undefined, ...OPTION_COLORS].map((color) => {
+                const name = color ? colorLabel(color, t) : t("Ohne Farbe", "No colour");
+                return (
+                  <button
+                    key={color ?? "none"}
+                    type="button"
+                    role="radio"
+                    aria-checked={now.color === color}
+                    aria-label={name}
+                    title={name}
+                    className={`option-swatch vocabulary-color${color ? ` opt-${color}` : ""}`}
+                    onClick={() => now.color !== color && void change({ style: now.style, ...(now.colorField ? { colorField: now.colorField } : {}), ...(color ? { color } : {}) })}
+                  />
+                );
+              })}
+            </div>
+          </fieldset>
+          {candidates.length > 0 && (
+            <label className="vocabulary-field">
+              {t("Farbe je Begriff nach", "Colour of each term by")}
+              <Select
+                disabled={!editable}
+                value={colorField?.id ?? ""}
+                onChange={(e) => {
+                  const { colorField: _old, ...rest } = now;
+                  void change(e.target.value ? { ...rest, colorField: e.target.value } : rest);
+                }}
+              >
+                <option value="">{t("Alle in derselben Farbe", "All in the same colour")}</option>
+                {candidates.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

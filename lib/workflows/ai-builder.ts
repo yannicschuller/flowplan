@@ -225,7 +225,7 @@ const fence = (tag: string, text: string) => `<${tag}>\n${text.replaceAll(`</${t
 export async function aiDraftWorkflow(user: Identity, raw: unknown, signal?: AbortSignal) {
   const b = aiDraftInput.parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireAi(user, "workflows", { workspaceId: page.workspace_id });
   const meta = await builderMeta(user, page.workspace_id);
   const timeZone = (await draftOf(page)).settings.timeZone;

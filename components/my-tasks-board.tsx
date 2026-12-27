@@ -18,7 +18,8 @@ import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import type { TaskMenuRow } from "./my-task-menu";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName } from "@/lib/due-groups";
-import type { PostponeItem } from "@/lib/postpone-options";
+import { valueOnDay, type PostponeItem } from "@/lib/postpone-options";
+import { deviceZone } from "@/lib/person-day";
 import { TASK_DRAG_TYPE, BOARD_COLUMNS, DROP_TARGETS, canDrag, columnOf, dropDue, type BoardColumn } from "@/lib/board-due";
 
 export type BoardCard = {
@@ -65,6 +66,7 @@ const DRAG_TYPE = TASK_DRAG_TYPE;
 export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: boolean }) {
   const t = useT();
   const today = localToday();
+  const zone = deviceZone() ?? "UTC";
   const [over, setOver] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const move = useMoveMenu();
@@ -78,7 +80,11 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
   if (done.length) columns.push({ name: "Erledigt", cards: done });
   const moveTo = (card: BoardCard, column: string) => {
     const due = dropDue(column, card.due, today);
-    if (due !== undefined) card.onMove(due);
+    if (due === undefined) return;
+    // Each with its own time of day (#1031).
+    const value = (item: PostponeItem) => (due === null ? null : valueOnDay(due, item, zone));
+    if (card.onMoveEach) card.onMoveEach(value);
+    else card.onMove(value({ due: card.due, dueAt: card.dueAt ?? null, canTime: !!card.canTime }));
   };
   const drop = (column: string) => (e: React.DragEvent) => {
     e.preventDefault();

@@ -123,7 +123,8 @@ test("group rules: members of the group read and write", async () => {
   // Removed from the group, Dora loses both.
   await run("DELETE FROM group_members WHERE group_id=? AND user_id=?", hr, dora.id);
   assert.equal((await view(dora)).cells.salary, undefined);
-  await fails(async () => await update(dora, { salary: 2000 }), 403, /Gehalt/);
+  // Hidden from her: the refusal does not say its name either.
+  await fails(async () => await update(dora, { salary: 2000 }), 403, /^(?!.*Gehalt).*kann nicht bearbeitet werden/);
   await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", hr, dora.id);
   await update(ana, { salary: 987654 });
 });

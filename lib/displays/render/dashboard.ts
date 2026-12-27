@@ -16,12 +16,13 @@ import type { Page } from "../../types";
 import type { Tile, TileData } from "../types";
 
 const PERSONAL = new Set<StoredTile["type"]>(["tasks", "recent", "journal"]);
-export const showsOnDisplay = (tile: StoredTile) => !PERSONAL.has(tile.type) && tile.type !== "flowlet";
+export const showsOnDisplay = (tile: StoredTile) => !PERSONAL.has(tile.type) && tile.type !== "flowlet" && tile.type !== "links";
 
 export async function dashboard(reader: Reader, page: Page): Promise<{ tiles: Tile[] }> {
   const tiles: Tile[] = [];
   for (const tile of await dashboardTiles(page.id)) {
-    if (tile.type === "flowlet") continue;
+    // Nobody can follow a link on a display.
+    if (tile.type === "flowlet" || tile.type === "links") continue;
     let shown: { title: string; data: TileData } | null = null;
     try {
       shown = showsOnDisplay(tile) ? await tileOf(reader, page, tile) : null;

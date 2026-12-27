@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { ANDROID_APK_URL, APP_STORE_URL, DOWNLOAD_URL } from "@/lib/app-links";
 import { friendlyError } from "./ui";
@@ -203,8 +204,10 @@ export function OfflineSettings({
                 )
               : updatedText(result),
       );
+      return result.status === "done" && !result.failed?.length;
     } catch (error) {
       setMessage(isStorageRefusal(error) ? storageText() : friendlyError(error));
+      return false;
     } finally {
       setBusy(false);
       setProgress(null);
@@ -386,8 +389,8 @@ export function OfflineSettings({
         id="offline"
         title={t("Offline-Nutzung", "Offline use")}
         description={t(
-          "Speichert die ganze App (einmal je Version, etwa 15–20 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst. Solange die App geöffnet ist, hält sie die Kopie aktuell. Nur auf eigenen Geräten aktivieren: Die Kopien bleiben bis zum Abmelden oder Ausschalten erhalten.",
-          "Stores the whole app (once per version, about 15–20 MB) and this workspace's pages on this device so you can open them without a connection. While the app is open it keeps the copy current. Only enable on your own devices: the copies stay until you sign out or turn this off.",
+          "Speichert die ganze App (einmal je Version, etwa 60 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst. Solange die App geöffnet ist, hält sie die Kopie aktuell. Nur auf eigenen Geräten aktivieren: Die Kopien bleiben bis zum Abmelden oder Ausschalten erhalten.",
+          "Stores the whole app (once per version, about 60 MB) and this workspace's pages on this device so you can open them without a connection. While the app is open it keeps the copy current. Only enable on your own devices: the copies stay until you sign out or turn this off.",
         )}
       >
         {!supported ? (
@@ -468,9 +471,9 @@ export function OfflineSettings({
               <StatusBadge tone={updated ? "ok" : "warn"}>
                 {t("An", "On")}
               </StatusBadge>
-              <button className="button" disabled={busy} aria-describedby={busy ? waitId : undefined} onClick={() => void update()}>
+              <ConfirmButton className="button" disabled={busy} done={t("Aktualisiert", "Updated||offline copy")} aria-describedby={busy ? waitId : undefined} onClick={() => update()}>
                 {t("Jetzt aktualisieren", "Update now")}
-              </button>
+              </ConfirmButton>
             </SettingRow>
             {syncing && (
               <div className="offline-sync-float" aria-hidden="true">

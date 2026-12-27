@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Geteilte Seiten, Einträge und Ordner zeigen das Datum nach der Uhr der Leser; nachts stand dort bisher der Vortag",
+  "en": "Shared pages, records and folders show dates by the reader's clock; at night they showed the day before",
+  "fr": "Les pages, fiches et dossiers partagés affichent les dates selon l’heure du lecteur ; la nuit, c’était la veille",
+  "zh": "共享页面、条目和文件夹按读者所在时区显示日期；此前夜间会显示前一天",
+  "issues": [1664]
+}

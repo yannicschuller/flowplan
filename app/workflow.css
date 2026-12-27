@@ -795,8 +795,20 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
-.wf-condition > .wf-template {
+.wf-condition > .wf-template,
+.wf-condition > .wf-values {
   flex: 1 1 100%;
+}
+.wf-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.wf-values > .wf-list-item {
+  align-self: stretch;
+  align-items: flex-end;
 }
 .wf-block {
   display: flex;

@@ -131,7 +131,7 @@ test("rights: readers and strangers make nothing, locked folders take nothing", 
   await assert.rejects(create(["x"], null, stranger));
   const locked = await page("Zu", target);
   await run("UPDATE pages SET locked=1 WHERE id=?", locked);
-  await assert.rejects(create(["Neu"], locked), /gesperrt/);
+  await assert.rejects(create(["Neu"], locked), /schreibgeschützt/);
   assert.deepEqual((await check({ paths: ["zu", "zu/unten", "offen"] }, target)).folders, [{ path: "zu", id: locked, blocked: true }]);
   await assert.rejects(create(["Zu/Unten"], target), /„Zu“ kannst du nicht ändern/);
   assert.deepEqual(await below(target), ["Zu"]);

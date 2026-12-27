@@ -43,7 +43,7 @@ import { filterAsync, forEachLimited } from "../each-async";
 import { sourceName, writeImportReport, type ReportSummary } from "./report";
 import { propertyColumns } from "./property-columns";
 import { publishUpload } from "../storage";
-import { jobProgress } from "../background-jobs";
+import { jobProgress, jobWrites } from "../background-jobs";
 
 export type ImportMode = "pages" | "database";
 export type ImportPreview = {
@@ -312,6 +312,8 @@ export async function writeImport(
   await enforceQuota(workspaceId, preview.bytes);
   await enforceUserStorage(user, preview.bytes);
   assertDocumentsFit(tree);
+  // From here on the import changes the space: no cancelling any more.
+  await jobWrites();
   const used = referencedFiles(tree, mode);
   const pagesOf = pagesFor(tree, mode);
   const byKey = new Map(pagesOf.map((p) => [p.key, p]));

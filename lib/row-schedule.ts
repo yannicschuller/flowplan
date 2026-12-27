@@ -43,7 +43,7 @@ export async function scheduleRow(
   context?: { fields: Field[]; views: View[]; version: number },
 ) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>(
     "SELECT * FROM databases WHERE page_id=?",
     pageId,
@@ -148,7 +148,7 @@ export async function linkTimeline(
   input: Record<string, unknown>,
 ) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>(
     "SELECT * FROM databases WHERE page_id=?",
     pageId,
@@ -194,7 +194,7 @@ export async function linkTimeline(
 // The × at the end of an arrow (#395): `to` no longer waits for `from`.
 export async function unlinkTimeline(user: Identity, pageId: string, input: Record<string, unknown>) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>("SELECT * FROM databases WHERE page_id=?", pageId);
   if (!stored) throw new HttpError(400, "Datenbank fehlt.");
   if (input.version !== stored.version) throw new HttpError(409, "Die Ansicht wurde inzwischen geändert. Bitte neu laden.");
@@ -245,7 +245,7 @@ const restoreSchema = z
   .max(2000);
 export async function restoreTimeline(user: Identity, pageId: string, input: Record<string, unknown>) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>("SELECT * FROM databases WHERE page_id=?", pageId);
   if (!stored) throw new HttpError(400, "Datenbank fehlt.");
   const fields = JSON.parse(stored.fields) as Field[],
@@ -299,7 +299,7 @@ export async function cascadeTimeline(
   input: Record<string, unknown>,
 ) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>(
     "SELECT * FROM databases WHERE page_id=?",
     pageId,

@@ -6,6 +6,7 @@
 // belong to another build; the directory cannot.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { releaseChannel } from "./about";
 import type { OfflineAsset, OfflineAssets } from "./offline-assets";
 
 // Source maps are never requested by the app; .woff and .ttf are fallbacks
@@ -102,11 +103,16 @@ export function buildOfflineAssets(dir: string, version: string, publicDir?: str
 // The development server builds on demand and cannot run offline anyway
 // (it hydrates only with its live-reload connection): nothing to store.
 let cached: OfflineAssets | null = null;
+// The version as Settings → Offline & devices names it; a :beta image is
+// built from the release before it and says so, as under "About Flowplan".
+export function versionLabel(version = process.env.FLOWPLAN_VERSION || "", channel = process.env.FLOWPLAN_CHANNEL) {
+  return version && releaseChannel(channel) === "beta" ? `${version} Beta` : version;
+}
 export function offlineAssets(): OfflineAssets {
   if (process.env.NODE_ENV === "development")
-    return { build: "development", version: process.env.FLOWPLAN_VERSION || "", files: [], bytes: 0 };
+    return { build: "development", version: versionLabel(), files: [], bytes: 0 };
   if (cached) return cached;
-  const result = buildOfflineAssets(distDir(), process.env.FLOWPLAN_VERSION || "", join(/*turbopackIgnore: true*/ process.cwd(), "public"));
+  const result = buildOfflineAssets(distDir(), versionLabel(), join(/*turbopackIgnore: true*/ process.cwd(), "public"));
   if (process.env.NODE_ENV === "production" && result.files.length) cached = result;
   return result;
 }

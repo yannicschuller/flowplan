@@ -7,7 +7,7 @@ import { cellText } from "../../cell-text";
 import { clockText } from "../../clock-date";
 import { BLOCK_COLOR_NAMES } from "../../block-colors";
 import { highlightColorList, textColorList } from "../../text-colors";
-import { formatFieldNumber, formulaNumberFormat, isFormulaDate, isTimestampType } from "../../field-format";
+import { calculatedNumberText, isFormulaDate, isTimestampType } from "../../field-format";
 import { isTimed, localValue, sqlTimestampToIso, validDateValue } from "../../date-values";
 import { optionColor } from "../../option-colors";
 import { personIds } from "../../person-values";
@@ -91,13 +91,7 @@ export function dateText(value: unknown, field: Pick<Field, "format" | "timeForm
   return `${date}, ${clockText(Number(local.slice(11, 13)), local.slice(14, 16), clock)}`;
 }
 export function numberText(value: number, field: Field | undefined, f: Format, digits = 2): string {
-  const tag = localeTag(f.lang);
-  if (field && (field.type === "number" || (field.type === "formula" && formulaNumberFormat(field)))) {
-    // An average of whole numbers keeps two decimals, not ten.
-    const rounded = field.decimals === undefined && !Number.isInteger(value) ? Number(value.toFixed(field.format === "percent" ? digits + 2 : digits)) : value;
-    return formatFieldNumber(rounded, field, field.decimals, tag);
-  }
-  return new Intl.NumberFormat(tag, { maximumFractionDigits: digits }).format(value);
+  return calculatedNumberText(value, field, localeTag(f.lang), digits);
 }
 
 // ---- Cells ----

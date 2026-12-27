@@ -21,6 +21,7 @@ import { groupKey, groupingField } from "./database-groups";
 import type { Field, Identity, Page, Row, View } from "./types";
 import { latestSlot } from "./automation-schedule";
 import { spawnNextRecord } from "./repeat-records";
+import { beforeCompletion, forgetRecordCompletion, noteRecordCompletion } from "./completion-undo";
 import { emitWebhook } from "./webhooks";
 import { runInlineWorkflows, runRuleAutomations, runScheduledRule } from "./workflows/inline";
 import { recordWorkflowEvents } from "./workflows/hooks";
@@ -157,8 +158,12 @@ export async function rowChanged(user: Identity | null | "system", page: Page, r
   await runInlineWorkflows({ page, rowId, actor: user === "system" ? null : user, event: "updated", before, after, done });
   // A repeating record that became done gets its successor.
   const actor = user === "system" ? null : user;
+  const had = done ? await beforeCompletion(rowId) : null;
   const next = await spawnNextRecord(actor, page.id, rowId, props, settings, before, after);
   if (next) await rowCreatedRules(actor, page, next);
+  // What this completion did, for taking it back.
+  if (done) await noteRecordCompletion(rowId, { field: rule.field.id, before: before[rule.field.id], after: after[rule.field.id] }, had, next);
+  else if (rule && isDone(rule, before) && !isDone(rule, after)) await forgetRecordCompletion(rowId);
   // SLA tracking (#1264, lib/sla-server.ts): after the rules, so a status
   // they set counts too.
   await slaRowChanged(page, rowId, before);

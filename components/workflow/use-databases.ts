@@ -1,6 +1,6 @@
 "use client";
 // Properties, record templates and records of the databases a workflow
-// names, loaded once per database while the editor is open (GET
+// names, loaded when the editor opens and when they change (GET
 // /api/pages/{id}); the pickers of the side panel and the names of the
 // placeholders come from them.
 import { useEffect, useMemo, useState } from "react";
@@ -9,29 +9,36 @@ import type { Field } from "@/lib/types";
 import type { WorkflowGraph } from "@/lib/workflows/graph";
 
 export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; title: string }[]; views: { id: string; name: string }[] };
-const cache = new Map<string, Promise<DatabaseInfo | null>>();
+// What was read last shows at once; it is read again whenever an editor
+// opens and when the database changes meanwhile (#1827).
+const known = new Map<string, DatabaseInfo>();
+const reading = new Map<string, Promise<void>>();
 
-function load(pageId: string) {
-  let p = cache.get(pageId);
-  if (!p) {
-    p = api<{ database?: { fields: Field[]; views?: { id: string; name: string }[] }; rows?: { id: string; cells: Record<string, unknown> }[]; rowTemplates?: { id: string; name: string }[] }>(`/api/pages/${pageId}`)
-      .then((d) => {
-        if (!d.database) return null;
-        const title = d.database.fields[0]?.id || "title";
-        return {
-          fields: d.database.fields,
-          templates: (d.rowTemplates || []).map((x) => ({ id: x.id, name: x.name })),
-          rows: (d.rows || []).slice(0, 500).map((r) => ({ id: r.id, title: String(r.cells[title] ?? "") })),
-          views: (d.database.views || []).map((v) => ({ id: v.id, name: v.name })),
-        };
-      })
-      .catch(() => {
-        cache.delete(pageId);
-        return null;
+type Answer = { database?: { fields: Field[]; views?: { id: string; name: string }[] }; rows?: { id: string; cells: Record<string, unknown> }[]; rowTemplates?: { id: string; name: string }[] };
+// `again`: also when a read is under way, whose answer may be older than
+// the change. Only the newest read counts.
+function read(pageId: string, again = false) {
+  const running = reading.get(pageId);
+  if (running && !again) return running;
+  const own: Promise<void> = api<Answer>(`/api/pages/${pageId}`)
+    .then((d) => {
+      if (reading.get(pageId) !== own) return reading.get(pageId);
+      if (!d.database) return void known.delete(pageId);
+      const title = d.database.fields[0]?.id || "title";
+      known.set(pageId, {
+        fields: d.database.fields,
+        templates: (d.rowTemplates || []).map((x) => ({ id: x.id, name: x.name })),
+        rows: (d.rows || []).slice(0, 500).map((r) => ({ id: r.id, title: String(r.cells[title] ?? "") })),
+        views: (d.database.views || []).map((v) => ({ id: v.id, name: v.name })),
       });
-    cache.set(pageId, p);
-  }
-  return p;
+    })
+    // Without an answer what is known stays.
+    .catch(() => undefined)
+    .finally(() => {
+      if (reading.get(pageId) === own) reading.delete(pageId);
+    });
+  reading.set(pageId, own);
+  return own;
 }
 
 export function databasesOf(graph: WorkflowGraph) {
@@ -40,21 +47,32 @@ export function databasesOf(graph: WorkflowGraph) {
   return [...ids].sort();
 }
 
+const infoOf = (ids: string[]) => new Map(ids.flatMap((id) => (known.has(id) ? [[id, known.get(id)!] as const] : [])));
+
 export function useDatabases(ids: string[]) {
-  const [info, setInfo] = useState<Map<string, DatabaseInfo>>(new Map());
+  const [info, setInfo] = useState<Map<string, DatabaseInfo>>(() => infoOf(ids));
   const key = ids.join(",");
   useEffect(() => {
     let live = true;
-    void Promise.all(ids.map(async (id) => [id, await load(id)] as const)).then((pairs) => {
-      if (!live) return;
-      setInfo((before) => {
-        const next = new Map(before);
-        for (const [id, d] of pairs) if (d) next.set(id, d);
-        return next;
-      });
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = () => {
+      if (live) setInfo(infoOf(ids));
+    };
+    void Promise.all(ids.map((id) => read(id))).then(show);
+    // A property added or removed in another tab or by somebody else. No
+    // pages named: any may have changed (after a lost connection).
+    const changed = (event: Event) => {
+      const pages = (event as CustomEvent<string[]>).detail;
+      const stale = ids.filter((id) => !pages?.length || pages.includes(id));
+      if (!stale.length) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void Promise.all(ids.map((id) => read(id, true))).then(show), 500);
+    };
+    window.addEventListener("flowplan:workspace-changed", changed);
     return () => {
       live = false;
+      clearTimeout(timer);
+      window.removeEventListener("flowplan:workspace-changed", changed);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

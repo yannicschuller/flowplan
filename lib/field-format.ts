@@ -5,6 +5,7 @@ import { propertyClock } from "./clock-date";
 import { cellText } from "./cell-text";
 import { FORMULA_DATE_FORMAT, isFormulaDate, LINK_FORMAT } from "./cell-links";
 import { currencies, numberFormats } from "./currencies";
+import { percentAggregate } from "./rollups";
 import type { Field } from "./types";
 
 // Display formats of number and date properties. Stored values never change;
@@ -104,6 +105,24 @@ export function formatFieldNumber(
   const text = formatNumber(value, field.format, decimals, tag);
   return Number.isFinite(value) ? withUnit(text, field) : text;
 }
+// A calculated number (a sum, an average, a dashboard's number) in the terms
+// of the property it comes from: a number property or a formula with a number
+// format or unit (#1802), anything else as the language writes numbers. An
+// average of whole numbers keeps `digits` decimals, not ten.
+export function calculatedNumberText(
+  value: number,
+  field: Pick<Field, "type" | "format" | "decimals" | "unit" | "aggregate"> | undefined,
+  tag: string = LOCALE_TAG,
+  digits = 2,
+) {
+  if (field && (field.type === "number" || (field.type === "formula" && formulaNumberFormat(field)))) {
+    const rounded = field.decimals === undefined && !Number.isInteger(value) ? Number(value.toFixed(field.format === "percent" ? digits + 2 : digits)) : value;
+    return formatFieldNumber(rounded, field, field.decimals, tag);
+  }
+  // A share of checked or filled records, as its cells say it.
+  const share = field?.type === "rollup" && percentAggregate(field.aggregate);
+  return new Intl.NumberFormat(tag, { maximumFractionDigits: digits, ...(share ? { style: "percent" as const } : {}) }).format(value);
+}
 // "12 kg" typed or imported into a property with the unit "kg": the number
 // part (the unit matched case-insensitively, with or without a space).
 // Any other text stays as it is.
@@ -156,9 +175,13 @@ export function formulaDateText(
 // A formula's number result: in its format or with its unit, else as the
 // page's language writes numbers, without grouping (a year stays "2026") and
 // without the rounding noise of the computation (#1643). null: no number.
-export function formulaNumberText(field: Pick<Field, "type" | "format" | "decimals" | "unit">, value: unknown): string | null {
+export function formulaNumberText(
+  field: Pick<Field, "type" | "format" | "decimals" | "unit">,
+  value: unknown,
+  tag: string = LOCALE_TAG,
+): string | null {
   if (field.type !== "formula" || typeof value !== "number") return null;
-  return formulaNumberFormat(field) ? formatFieldNumber(value, field) : formatNumber(value, "plain", field.decimals);
+  return formulaNumberFormat(field) ? formatFieldNumber(value, field, field.decimals, tag) : formatNumber(value, "plain", field.decimals, tag);
 }
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(

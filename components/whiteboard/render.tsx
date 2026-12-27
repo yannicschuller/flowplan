@@ -15,7 +15,7 @@ import { LibraryShapeView } from "./library-shape";
 import { TimelineItemView } from "./timeline-item";
 import { hasRichText } from "@/lib/whiteboard-richtext";
 import { cleanCrop } from "@/lib/whiteboard-embeds";
-import { LinkBadge, RichText, TagChips } from "./rich-text";
+import { LinkBadge, PlainText, RichText, TagChips } from "./rich-text";
 import { FlowletShape } from "./flowlet-item";
 import { isBoardFlowlet } from "@/lib/flowlet-surfaces";
 import { EmbedShape } from "./embed-item";
@@ -115,7 +115,7 @@ function TextBox({
             ...style,
           }}
         >
-          {children ?? (hasRichText(item.text) ? <RichText text={item.text || ""} /> : item.text)}
+          {children ?? (hasRichText(item.text) ? <RichText text={item.text || ""} /> : item.text ? <PlainText text={item.text} /> : item.text)}
         </div>
       </foreignObject>
       {cut && (

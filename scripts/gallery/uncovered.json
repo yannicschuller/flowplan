@@ -75,7 +75,6 @@
     "components/whiteboard/text-style-tools.tsx",
     "components/whiteboard/timeline-item.tsx",
     "components/workflow/chips.tsx",
-    "components/workflow/config-form.tsx",
     "components/workspace-lifecycle.tsx"
   ]
 }

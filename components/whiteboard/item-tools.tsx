@@ -24,6 +24,7 @@ import {
   TextUnderline,
   Copy,
 } from "@phosphor-icons/react";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { safeHref } from "@/lib/whiteboard-links";
 import { startsWithHeading, type TextSize } from "@/lib/whiteboard-richtext";
@@ -50,7 +51,7 @@ type Props = {
   textStyle: ReturnType<typeof useTextStyle>;
   onTextLink: (href: string) => boolean;
   onTags: (id: string, tags: string[]) => void;
-  onCopyLink: (id: string) => void;
+  linkTo: (id: string) => string;
   onCrop: (id: string) => void;
   onExport: () => void;
   onSaveTemplate: () => void;
@@ -325,9 +326,7 @@ export function ItemTools(props: Props) {
         </span>
       )}
       {single && (
-        <button aria-label={t("Link zu diesem Element kopieren", "Copy link to this element")} title={t("Link zu diesem Element kopieren", "Copy link to this element")} onClick={() => props.onCopyLink(single.id)}>
-          <Copy size={16} />
-        </button>
+        <CopyButton key={single.id} label={t("Link zu diesem Element kopieren", "Copy link to this element")} icon={<Copy size={16} />} value={() => props.linkTo(single.id)} />
       )}
       {single?.type === "image" && (
         <button aria-label={t("Zuschneiden", "Crop")} title={t("Zuschneiden", "Crop")} className={single.crop ? "active" : ""} onClick={() => props.onCrop(single.id)}>

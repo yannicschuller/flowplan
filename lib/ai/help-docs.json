@@ -237,7 +237,7 @@
    "anchor": "uebersicht",
    "paragraphs": [
     "Eine eigene Administration gibt es nicht mehr: Die Instanz ist ein Teil der Einstellungen. Admins sehen in deren Seitenleiste unter den persönlichen Gruppen die Überschrift Instanz – nur für Admins und darunter die Abschnitte der Instanz. Die Befehlspalette (⌘/Strg K) bietet Einstellungen: Instanz.",
-    "Die Abschnitte sind gruppiert in Personen (Benutzer, Anmeldung & SSO, Arbeitsbereiche), Daten (Speicher & Sicherung, Grenzen & Aufbewahrung, Markdown- & Git-Export), Dienste (E-Mail, Push-Benachrichtigungen, Chat-Apps, KI, Erweiterungen & Domains), Sicherheit (Angriffe & Vorfälle, Meldungen, Verschlüsselung, Aktivitätsprotokoll – siehe Sicherheit) und Betrieb (Überwachung, Wartung & Hinweise, Instanz). Ein Punkt in der Seitenleiste markiert Abschnitte mit Warnungen. Jeder Abschnitt beginnt oben mit einer Zustandszeile – etwa „Geplante Sicherung aus“ mit dem Link zum Schalter oder „S3 aus“ mit dem Link zur Anleitung. Jede Einstellung hat genau einen Ort. Schalter und Auswahlfelder speichern sofort, daneben steht „Speichert …“ bzw. „Gespeichert“; einzelne Textfelder zeigen Speichern, sobald du sie geändert hast.",
+    "Die Abschnitte sind gruppiert in Personen (Benutzer, Anmeldung & SSO, Arbeitsbereiche), Daten (Speicher & Sicherung, Grenzen & Aufbewahrung, Markdown- & Git-Export), Dienste (E-Mail, Push-Benachrichtigungen, Chat-Apps, KI, Erweiterungen & Domains), Sicherheit (Angriffe & Vorfälle, Meldungen, Verschlüsselung, Aktivitätsprotokoll – siehe Sicherheit) und Betrieb (Überwachung, Wartung & Hinweise, Instanz). Ein Punkt in der Seitenleiste markiert Abschnitte mit Warnungen. Jeder Abschnitt beginnt oben mit einer Zustandszeile – etwa „Geplante Sicherung aus“ mit dem Link zum Schalter oder „S3 aus“ mit dem Link zur Anleitung. Jede Einstellung hat genau einen Ort. Schalter und Auswahlfelder speichern sofort, daneben steht „Speichert …“ bzw. „Gespeichert“; geänderte Textfelder zeigen Speichern, der Knopf wird danach kurz grün. {since=0.17.0}",
     "Jeder Abschnitt hat eine eigene Adresse, z. B. /#settings/instance/storage oder /#settings/instance/monitoring, auch mit einer Stelle darin wie /#settings/instance/threats/incident/ für einen Sicherheitsvorfall. /#settings/instance öffnet Instanz auf einen Blick. Alte Adressen mit #admin führen weiter an die neue Stelle, Lesezeichen und Links in E-Mails funktionieren also weiter."
    ]
   },
@@ -4602,12 +4602,13 @@
    "paragraphs": [
     "Kachel Zeigt",
     "Datenbankansicht Eine Ansicht einer Datenbank, wie sie die verknüpfte Datenbank im Dokument zeigt. Mit Einträge hier bearbeitbar lassen sich Einträge direkt im Dashboard ändern, sonst nur lesen.",
-    "Kennzahl Die Anzahl der Einträge einer Ansicht (mit ihren Filtern) oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Mit einem Ziel erscheint ein Fortschrittsbalken.",
-    "Diagramm Säulen, Balken, Linie oder Donut über eine Eigenschaft – gezeichnet wie die Diagrammansicht; ein Klick auf einen Eintrag öffnet ihn. Auswertung als CSV lädt die Werte je Gruppe herunter, berechnet aus den Einträgen, die du lesen darfst. Eingestellt wird die Kachel über Einstellen … im Kachel-Menü, nicht über „Diagramm konfigurieren“. {since=0.13.0}",
+    "Kennzahl Die Anzahl der Einträge einer Ansicht (mit ihren Filtern) oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft oder einer Formel mit Zahl-Ergebnis, im Format der Eigenschaft (etwa Euro). Mit einem Ziel erscheint ein Fortschrittsbalken. Ein Klick auf die Zahl öffnet die gewählte Ansicht mit ihren Filtern. {since=0.17.0}",
+    "Diagramm Säulen, Balken, Linie oder Donut über eine Eigenschaft – gezeichnet wie die Diagrammansicht; ein Klick auf einen Eintrag öffnet ihn. Das Download-Symbol Auswertung als CSV lädt die Werte je Gruppe herunter, berechnet aus den Einträgen, die du lesen darfst. Eingestellt wird die Kachel über Einstellen … im Kachel-Menü, nicht über „Diagramm konfigurieren“. {since=0.13.0}",
     "Journal-Serie Wie viele Tage in Folge du in einem Journal geschrieben hast, dazu der heutige Eintrag oder Heute schreiben.",
     "Meine fälligen Aufgaben Deine Aufgaben aus Meine Aufgaben, die heute fällig oder überfällig sind.",
     "Zuletzt geändert Die zuletzt geänderten Seiten und die Zahl ungelesener Benachrichtigungen im Posteingang.",
     "Text Freier Text in Markdown – für Überschriften, Hinweise oder Links.",
+    "Seitenlinks {since=0.17.0} Bis zu zwölf Seiten als kompakte Schaltflächen nebeneinander, mit Symbol und Titel. So wird ein Dashboard zum Startpunkt für Dokumente, Datenbanken und andere Dashboards.",
     "Flowlet {since=0.16.0} Ein Block eines installierten Flowlets, angeboten, wo eines für Dashboards gemacht ist."
    ]
   },
@@ -4621,10 +4622,25 @@
     "Kachel Was du wählst",
     "Datenbankansicht Die Datenbank und eine ihrer Ansichten (ohne Formulare; leer heißt die erste Ansicht) und ob Einträge hier bearbeitbar sind. Die Ansicht behält ihre eigenen Filter, Sortierung und Darstellung.",
     "Kennzahl Die Datenbank, die Ansicht, deren Filter zählen (oder Alle Einträge), den Wert – Anzahl Einträge, Summe, Mittelwert, Minimum oder Maximum – mit der Zahl-Eigenschaft, aus der er berechnet wird, und ein optionales Ziel.",
-    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende.",
+    "Diagramm Die Datenbank und die Ansicht, deren Einträge es zeichnet (oder alle Einträge), die Diagrammart (Säulen, Balken, Linie, Donut), Gruppieren nach (eine Eigenschaft oder automatisch) und den Wert je Gruppe – Anzahl Einträge oder Summe, Mittelwert, Minimum bzw. Maximum einer Zahl-Eigenschaft. Donuts bekommen eine Legende. Außer beim Donut vergleicht das Diagramm auch mehrere Reihen, mit Legende: Weitere Werte stellt bis zu vier Zahl-Eigenschaften mit eigener Berechnung daneben (etwa Einnahmen und Ausgaben als zwei Linien), Datenreihen teilt jede Gruppe nach einer Eigenschaft auf. Darunter öffnet Werte anzeigen die Tabelle mit den Zahlen. {since=0.17.0}",
     "Journal-Serie Das Journal. Ein Tag zählt, sobald darin etwas geschrieben oder erfasst ist.",
     "Zuletzt geändert Die Anzahl Seiten (1 bis 20, sechs von sich aus). Das Dashboard selbst und Seiten, die du nicht lesen darfst, fehlen.",
     "Text Den Text (Markdown).",
+    "Seitenlinks {since=0.17.0} Die Seiten und je Link einen eigenen Namen, sonst gilt der Titel der Seite. Umbenannte und verschobene Seiten bleiben verknüpft. Wer eine Seite nicht lesen darf, sieht den Link nicht."
+   ]
+  },
+  {
+   "slug": "dashboards",
+   "page": "Dashboards",
+   "heading": "Aussehen einer Kennzahl",
+   "anchor": "aussehen-einer-kennzahl",
+   "paragraphs": [
+    "Damit wichtige Zahlen auffallen, hat die Kennzahl in ihren Einstellungen den Bereich Aussehen. Ohne Angaben bleibt die Kachel schlicht.",
+    "– Symbol: ein Emoji oder ein Symbol aus der Auswahl vor dem Titel.",
+    "– Farbe: färbt den Wert und tönt die Kachel leicht, in Hell und Dunkel lesbar.",
+    "– Zeile mit der Quelle ausblenden: lässt Datenbank, Ansicht und Eigenschaft unter dem Wert weg.",
+    "– Farbe nach Wert: bis zu drei Regeln wie unter 0 in Rot oder ab 1000 in Grün. Die erste passende Regel gilt, sonst die Farbe der Kachel.",
+    "Das Zahlenformat kommt von der Eigenschaft. Auf Displays erscheinen die Kacheln ohne Symbol und Farbe, Seitenlinks fehlen dort und Diagramme zeigen nur ihren ersten Wert.",
     "Meine fälligen Aufgaben braucht keine Quelle: Die Kachel zeigt bis zu zwölf deiner eigenen Aufgaben, die heute fällig oder überfällig sind, mit einem Link zu Alle Aufgaben."
    ]
   },
@@ -5228,7 +5244,7 @@
    "heading": "Einträge kopieren und verschieben",
    "anchor": "eintraege-kopieren-und-verschieben",
    "paragraphs": [
-    "Ein Rechtsklick auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl hat auch Verschieben / kopieren nach ….",
+    "Ein Rechtsklick auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
     "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage: in Excel, Numbers oder Google Sheets eine Zelle je Wert, in einem Dokument eine Tabelle.",
     "Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:",
     "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.",
@@ -6263,7 +6279,7 @@
     "– Was geht: Dateien und ganze Ordner hochladen, umbenennen, verschieben, kopieren, Versionen, Papierkorb, als ZIP herunterladen. Bilder, PDFs, Videos, Audio und Textdateien öffnen sich in Flowplan, alles andere wird heruntergeladen.",
     "– Grenzen: 50 MB pro Datei, 500 MB pro ZIP. Ein Ordner zeigt die neuesten 5.000 Dateien.",
     "– In einen normalen Bereich verschieben oder kopieren: Dein Gerät entschlüsselt die Dateien, danach können der Server und alle mit Zugriff auf den Zielordner sie lesen.",
-    "– Aus einem normalen Bereich hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst Original sofort endgültig löschen. In älteren Sicherungen kann es länger bleiben.",
+    "– Aus einem normalen Bereich hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst Original sofort endgültig löschen. In älteren Sicherungen kann es länger bleiben, und sein Dateiname bleibt im Aktivitätsprotokoll der Instanz.",
     "– Zwischen Bereichen kommt nur die aktuelle Version mit.",
     "Wie viele Dateien es sind, ihre ungefähre Größe, wer sie wann hochgeladen hat und die Namen der Ordner (ohne Titel verschlüsseln) sieht der Server."
    ]
@@ -6323,7 +6339,7 @@
    "heading": "Seite schützen",
    "anchor": "seite-schuetzen",
    "paragraphs": [
-    "Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste Seite schützen. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite ein Schloss, ihr Titel bleibt sichtbar. Schutz aufheben geht nur, solange der Bereich entsperrt ist.",
+    "Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste Mit Passwort schützen. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite einen Schlüssel, ihr Titel bleibt sichtbar. Passwortschutz aufheben geht nur, solange der Bereich entsperrt ist.",
     "Das Schützen widerruft alle Links zum Teilen und Veröffentlichungen der Seite und der Seiten darunter und schaltet öffentliche Formulare ihrer Datenbanken ab. Neue lassen sich nicht anlegen – auch nicht, wenn der Bereich gerade entsperrt ist."
    ]
   },
@@ -6333,7 +6349,7 @@
    "heading": "Entsperren",
    "anchor": "entsperren",
    "paragraphs": [
-    "Eine geschützte Seite zeigt zuerst Diese Seite ist geschützt. Mit dem Schutzpasswort oder Mit Passkey entsperren öffnet sich der ganze Bereich für diese Sitzung – in diesem Browser oder dieser App, nicht auf deinen anderen Geräten. Er bleibt offen, bis 15 Minuten lang keine geschützte Seite mehr geöffnet wurde oder du im Seitenmenü Jetzt sperren wählst.",
+    "Eine geschützte Seite zeigt zuerst Diese Seite ist geschützt. Mit dem Schutzpasswort oder Mit Passkey entsperren öffnet sich der ganze Bereich für diese Sitzung – in diesem Browser oder dieser App, nicht auf deinen anderen Geräten. Er bleibt offen, bis 15 Minuten lang keine geschützte Seite mehr geöffnet wurde oder du im Seitenmenü Passwort wieder verlangen wählst.",
     "Der Passkey muss dich erkennen: Face ID, Touch ID, Windows Hello, Fingerabdruck oder die PIN des Geräts. Ein Sicherheitsschlüssel, der nur die Berührung prüft, genügt nicht. Einen Passkey legst du unter Einstellungen → Konto & Sicherheit → Passkeys an. In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet, entsperrst du stattdessen mit Face ID, Touch ID oder dem Fingerabdruck (siehe unten); in der Desktop-App gibt es den Passkey dort, wo ihr Fenster Passkeys kann (Windows Hello, Touch ID in neueren Versionen für den Mac), sonst ebenfalls nur das Passwort.",
     "{since=0.16.0} Face ID, Touch ID oder Fingerabdruck in der App: Beim Entsperren mit dem Schutzpasswort In dieser App künftig mit Face ID entsperren ankreuzen (auf Android heißt es Fingerabdruck oder Gesichtsentsperrung). Danach öffnet Mit Face ID entsperren den Bereich in dieser App. Die App bewahrt einen zufälligen Schlüssel hinter der Biometrie des Geräts auf, der Server kennt nur dessen Prüfsumme. Er gilt nur für die Anmeldung dieser App und für die Bereiche, die du dort einmal mit dem Passwort entsperrt hast. Ein neues Schutzpasswort, neue Fingerabdrücke oder Gesichter, das Abmelden der App oder Einstellungen → Konto & Sicherheit → Entsperren in der App → Entfernen beenden ihn.",
     "Nach fünf falschen Passwörtern folgt eine Pause von fünf Minuten, nach zwanzig an einem Tag ist bis zum nächsten Tag Schluss. Gibt jemand fünfmal ein falsches Passwort ein, werden der Eigentümer des Bereichs und die Person, die das Passwort festgelegt hat, benachrichtigt.",
@@ -8247,7 +8263,7 @@
    "anchor": "als-zip-herunterladen",
    "paragraphs": [
     "Ordner als ZIP herunterladen packt einen Ordner mit seinen Unterordnern ein, Als ZIP herunterladen die angehakten Dateien. Denselben Eintrag gibt es im Menü ⋯ der Seite.",
-    "– Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Gesperrte Unterordner fehlen.",
+    "– Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Unterordner, die geschützt sind oder unter einem Journal mit PIN liegen, fehlen, solange du sie nicht geöffnet hast. Schreibgeschützte sind dabei.",
     "– Andere Seiten unter dem Ordner, etwa Dokumente, sind nicht dabei. Dafür gibt es den Export.",
     "– In ein ZIP passen höchstens 20.000 Dateien und 50 GB, und pro Person laufen zwei gleichzeitig.",
     "– Wird eine Datei während des Downloads gelöscht, nennt sie Fehlende Dateien.txt im ZIP."
@@ -8785,7 +8801,7 @@
     "– Optional Personen: je Zeile login = e-mail eines Mitglieds. Darüber werden Zuständige (Assignees) zugeordnet.",
     "– Für sofortige Übernahme die angezeigte Webhook-Adresse mit dem Secret im Repository eintragen – bei GitHub mit Content type JSON und den Ereignissen Issues und Issue comments, bei GitLab als Secret token mit Issues events und Comments, bei Forgejo/Gitea unter Einstellungen → Webhooks → Webhook hinzufügen → Forgejo (bzw. Gitea) mit POST, Content type application/json, dem Secret und den eigenen Ereignissen Issues und Issue-Kommentare. Ohne Webhook gleicht Flowplan alle 10 Minuten ab.",
     "Die Synchronisierung handelt als die Person, die die Verbindung eingerichtet hat: Sie braucht Bearbeitungsrechte an der Datenbank, und Einträge, die sie nicht lesen darf, werden übersprungen. Ist sie nicht mehr Eigentümer des Arbeitsbereichs, pausiert die Verbindung, bis jemand das Token neu speichert.",
-    "Datenbank zuordnen: … → Issues synchronisieren in der Datenbank. Der Dialog ist wie die Einstellungen in Karten gegliedert: Verbindung (Verbindung und Repository), Zuordnung, Synchronisierung (Richtung beide, nur Issues → Datenbank oder nur Datenbank → Issues, Kommentare) und, sobald verbunden, Status. {since=0.15.0}",
+    "Datenbank zuordnen: … → Issues synchronisieren in der Datenbank. Der Dialog ist wie die Einstellungen in Karten gegliedert: Verbindung (Verbindung und Repositorys), Zuordnung, Synchronisierung (Richtung beide, nur Issues → Datenbank oder nur Datenbank → Issues, Kommentare) und, sobald verbunden, Status. {since=0.15.0}",
     "Unter Zuordnung ordnest du Eigenschaften zu:",
     "Issue Eigenschaft",
     "Titel Titel",
@@ -8795,6 +8811,7 @@
     "Assignee eine Person (über die Personen-Liste der Verbindung)",
     "Fälligkeit des Meilensteins ein Datum (gesetzt wird ein vorhandener Meilenstein mit diesem Datum)",
     "Nummer und Adresse Zahl/Text bzw. URL – nur lesen",
+    "Repository eine Auswahl mit den Repositorys, nötig ab zwei",
     "Fehlende Eigenschaften erstellen: Hat ein Teil des Issues noch keine passende Eigenschaft, legt Eigenschaft erstellen sie mit dem richtigen Typ an und ordnet sie gleich zu; Alle fehlenden erstellen macht das für alle auf einmal. Es entstehen Text für Titel und Beschreibung, eine Auswahl Offen/Geschlossen (dazu die Status-Labels des Repositorys wie in progress oder wontfix), eine Mehrfachauswahl mit den übrigen Labels des Repositorys, eine Person mit Mehrere Personen für die Zuständigen, ein Datum für den Meilenstein, eine Zahl für die Nummer und eine URL für die Adresse. Dafür brauchst du das Recht, die Eigenschaften der Datenbank zu ändern. {since=0.15.0}",
     "offen/geschlossen vorausgefüllt: Status, die unter Statusregeln und Erledigt als erledigt gelten oder Erledigt, Geschlossen oder Abgebrochen heißen (auch Done, Closed, Cancelled), schließen das Issue; alle anderen lassen es offen. Weitere Status mit demselben Zustand bekommen das passende Label des Repositorys, wenn es eines gibt (z. B. In Arbeit → in progress, In Review → review). Du kannst alles ändern; einmal gespeicherte Einträge bleiben, wie sie sind. {since=0.15.0}",
     "Dazu kommen zwei Schalter für Kommentare: Issue-Kommentare erscheinen als Kommentare am Eintrag (mit Name und Link), und Kommentare am Eintrag gehen als Issue-Kommentare hinaus. Auch bestehende Issues übernehmen holt beim ersten Lauf alle vorhandenen Issues; sonst nur, was sich nach dem Speichern ändert. Neue Einträge werden zu Issues, sobald die Zuordnung gespeichert ist – ältere Einträge bleiben, wie sie sind.",
@@ -8802,6 +8819,22 @@
     "Status: Der Dialog zeigt den letzten Abruf und die letzte Übertragung, Konflikte, übersprungene Einträge und Fehler; Jetzt synchronisieren startet einen Lauf sofort. Meldet der Anbieter ein Ratenlimit, wartet Flowplan die angegebene Zeit ab. Ein Repository lässt sich nur mit einer Datenbank verbinden. Trennen beendet den Abgleich; Einträge und Issues bleiben.",
     "Schon verbunden: Ist das Repository schon mit einer anderen Datenbank verbunden, nennt der Dialog sie und verlinkt sie samt ihrer Synchronisierung, wenn du sie öffnen darfst. Sonst heißt es nur, dass es schon mit einer anderen Datenbank verbunden ist – Name und Ort einer Datenbank ohne Zugriff verrät Flowplan nicht. {since=0.15.0}",
     "Pull Requests übernimmt der Abgleich nicht. Eigene Server (GitHub Enterprise, selbst betriebenes GitLab, eigenes Forgejo oder Gitea) gibt die Administration mit ISSUE_SYNC_ALLOWED_HOSTS frei."
+   ]
+  },
+  {
+   "slug": "git-and-issues",
+   "page": "Git und Issues",
+   "heading": "Mehrere Repositorys in einer Datenbank",
+   "anchor": "mehrere-repositorys-in-einer-datenbank",
+   "paragraphs": [
+    "Eine Datenbank kann die Issues mehrerer Repositorys zusammenführen. Im Dialog fügst du sie unter Verbindung → Repository hinzufügen einzeln hinzu, höchstens 20. Alle laufen über dieselbe Verbindung; ihr Token braucht Zugriff auf jedes davon.",
+    "– Eine Zuordnung für alle: Status, Labels und die übrigen Eigenschaften ordnest du einmal zu. Zur Auswahl stehen die Labels aller Repositorys.",
+    "– Eigenschaft „Repository“: Diese Auswahl sagt, wohin ein Eintrag gehört, und ist ab zwei Repositorys Pflicht. Eigenschaft erstellen legt sie mit den Repositorys als Optionen an; kommt später eines dazu, ergänzt Flowplan die Option. Bei Einträgen mit Issue füllt sie der Abgleich.",
+    "– Neue Einträge werden erst zu einem Issue, wenn du dort eines der Repositorys gewählt hast. Bis dahin bleiben sie nur in Flowplan.",
+    "– Kein Umzug: Ein Issue bleibt in seinem Repository. Änderst du die Eigenschaft bei einem verknüpften Eintrag, stellt sie der nächste Abgleich zurück.",
+    "– Hinzufügen und entfernen: Ein neues Repository holt nur seine eigenen Issues. Entfernst du eines, enden nur dessen Verknüpfungen; die Einträge bleiben, die anderen Repositorys laufen weiter.",
+    "– Fehler eines Repositorys (etwa ohne Zugriff) halten die anderen nicht auf. Unter Status siehst du, welches betroffen ist. Ein Ratenlimit gilt für die ganze Verbindung.",
+    "Den Webhook trägst du in jedem Repository ein, immer mit derselben Adresse und demselben Secret."
    ]
   },
   {
@@ -9270,8 +9303,8 @@
    "anchor": "importieren",
    "paragraphs": [
     "{since=0.14.1} Alle Importe beginnen mit Importieren (Einstellungen → Import & Export → Importieren …, „Importieren“ in der Schnellsuche oder in Erste Schritte): ein Assistent in fünf Schritten – Quelle (zieh eine Datei hinein, Flowplan erkennt sie, gleich weiter zur Vorschau), Datei oder Verbinden (Notion, BookStack: Token eintragen, Verbindung testen), Was & wohin (was gefunden wurde, mit Hinweisen, und der Zielbereich), Optionen des jeweiligen Imports und Import mit Fortschritt, Ergebnis und Öffnen. Anki-Pakete und Slack-Exporte gehen in ihren eigenen Ablauf weiter.",
-    "– Markdown, Text oder HTML: Markdown-, Text- oder HTML-Dateien. Überschriften, Listen, Aufgaben, Tabellen, Code und Formeln werden zu Blöcken; Mermaid-Code (auch aus HTML) wird zu einem Codeblock, der das Diagramm zeigt – der Code ist einen Klick entfernt (Vorschau). Das gilt für alle Importe und eingefügtes Markdown. Bildtitel und Table:-/Listing:-Zeilen werden zu Beschriftungen, in HTML `/ und `. Beim AFFiNE-Import werden die Beschriftungen von Bildern und Codeblöcken übernommen.",
-    "– Notion-, AppFlowy- oder Markdown-Export: Notion, AppFlowy oder Markdown-Export (ZIP) nimmt ein ZIP mit Markdown- und CSV-Dateien an. Markdown wird zu Seiten, CSV zu Datenbanken, Tage eines Flowplan-Journals (…/2026/10/2026-10-27.md unter dem Journal) wieder zu Tagen dieses Journals, Excalidraw- und draw.io-Dateien zu Whiteboards, Ordner zu Unterseiten; verlinkte Bilder und Dateien werden hochgeladen, Datensatzseiten aus Notion den Einträgen zugeordnet. Ein Markdown-Export aus Flowplan kommt mit Seitenbaum und Datenbanken zurück; Kommentare und frühere Versionen bleiben draußen. Bis 100 MB, standardmäßig 10.000 Seiten (FLOWPLAN_IMPORT_MAX_DOCS) und 100.000 Einträge je Tabelle; einzelne Dateien im ZIP dürfen so groß sein wie die größte Datei beim Hochladen (mindestens 10 MB), ZIPs darin – etwa die „Export-…-Part-1.zip“ großer Notion-Exporte – werden mit entpackt, solange alles zusammen in die Grenzen des Imports passt.",
+    "– Markdown, Text oder HTML: Markdown-, Text- oder HTML-Dateien. Überschriften, Listen, Aufgaben, Tabellen, Code und Formeln werden zu Blöcken; Mermaid-Code (auch aus HTML) wird zu einem Codeblock, der das Diagramm zeigt – der Code ist einen Klick entfernt (Vorschau). Das gilt für alle Importe und eingefügtes Markdown. Bildtitel und Table:-/Listing:-Zeilen werden zu Beschriftungen, in HTML `/ und `. Der AFFiNE-Import übernimmt Beschriftungen von Bildern und Codeblöcken.",
+    "– Notion-, AppFlowy- oder Markdown-Export: Notion, AppFlowy oder Markdown-Export (ZIP) nimmt ein ZIP mit Markdown- und CSV-Dateien an. Markdown wird zu Seiten, CSV zu Datenbanken, Tage eines Flowplan-Journals (…/2026/10/2026-10-27.md unter dem Journal) wieder zu Tagen dieses Journals, Excalidraw- und draw.io-Dateien zu Whiteboards, Ordner zu Unterseiten; verlinkte Bilder und Dateien werden hochgeladen, Datensatzseiten aus Notion den Einträgen zugeordnet. Ein Markdown-Export aus Flowplan bringt Seitenbaum und Datenbanken zurück, nicht Kommentare und frühere Versionen. Relationen werden zu Text, Zahlenformate (Euro) fehlen, Whiteboards und Dashboards werden Dokumente. Bis 100 MB, standardmäßig 10.000 Seiten (FLOWPLAN_IMPORT_MAX_DOCS) und 100.000 Einträge je Tabelle; einzelne Dateien im ZIP dürfen so groß sein wie die größte Datei beim Hochladen (mindestens 10 MB), ZIPs darin – etwa die „Export-…-Part-1.zip“ großer Notion-Exporte – werden mit entpackt, solange alles zusammen in die Grenzen des Imports passt.",
     "– Jira oder Trello: Jira oder Trello – siehe Projekte, Tickets und Sprints.",
     "– {since=0.10.0} Anki: ein Stapel (.apkg) oder die Sammlung (.colpkg) wird zu Lernkarten-Datenbanken – siehe Lernkarten importieren.",
     "– CSV: in einer Datenbank Importieren → CSV, Excel, Numbers oder Markdown wählen und eine CSV-Datei nehmen; die Zeilen werden zu Einträgen. Eine aus Flowplan exportierte CSV kommt unverändert zurück: Text, der wie eine Formel aussieht (=…, +…, @…), bekommt beim Export einen schützenden Apostroph, den der Import wieder entfernt; Tags mit Komma (etwa „Nacht, Wochenende“) bleiben ein Tag, wenn es ihn unter den Optionen der Spalte gibt. Personen, verknüpfte Einträge, Dateien und Sprints verknüpft der Import über ihren eindeutigen Namen (Personen auch über die E-Mail-Adresse); heißen zwei Einträge „Meeting“, bleibt die Zelle leer. Spalten, die in der Datei fehlen, lässt der Import aus, statt sie zu leeren.",
@@ -10071,7 +10104,7 @@
     "⌘ ⌥ B / V Seitenleiste / Dokumentliste ein- oder ausblenden {since=0.14.1}",
     "⌘ ⌥ Z Fokusmodus ein oder aus",
     "⌘ ⌥ K Kommentare ein- oder ausblenden",
-    "⌘ ⌥ A KI fragen öffnen oder schließen (ist die Leiste offen, springt der Fokus hinein; von dort schließt das Kürzel sie)",
+    "⌘ ⌥ A KI fragen öffnen oder schließen (bei offener Leiste springt zuerst der Fokus hinein)",
     "⌘ ⌥ S Geteilte Ansicht öffnen oder schließen",
     "⌘ ⌥ P Dokument präsentieren",
     "⌘ P Bei geöffneter Seite: Druckoptionen, dann drucken (Enter); sonst der Druck des Browsers",
@@ -10084,7 +10117,7 @@
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
-    "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist."
+    "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist. Auf dem Mac öffnet ⌘ , ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; Tiefgestellt steht im Textmenü."
    ]
   },
   {
@@ -10117,7 +10150,7 @@
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
     "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Dann die neue Kombination drücken, Esc bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben in der Übersicht filtert beim Tippen nach dem Namen einer Aktion oder nach Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥, „strg l“ findet also ⌘ L; Esc leert das Feld zuerst, ein zweites Esc schließt die Übersicht.",
+    "Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥, „strg l“ findet also ⌘ L; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
     "– Kombinationen ohne ⌘, Strg oder ⌥ (wie ?) wirken nur außerhalb von Textfeldern und dem Editor.",
@@ -10600,7 +10633,7 @@
    "paragraphs": [
     "Unter Einstellungen → Darstellung & Sprache → Uhrzeit legst du fest, wie Flowplan Uhrzeiten zeigt: 24 Stunden („21:05“) oder 12 Stunden („9:05 PM“) – unabhängig von der Sprache, auf allen Geräten. Ein Beispiel neben der Auswahl zeigt das Format gleich. Automatisch (die Voreinstellung) folgt in der App für iPhone, iPad und Android der 24-Stunden-Einstellung des Telefons, auch wenn du sie änderst, während die App im Hintergrund ist; im Browser und in der Desktop-App folgt es dem Regionalformat, das der Browser für die Sprache von Flowplan angibt – Englisch mit einem Browser auf en-GB oder en-DK zeigt 24 Stunden, mit en-US 12. {since=0.14.3} Nennt der Browser für diese Sprache keine Region, folgt es der Sprache – English (US) zeigt dann 12 Stunden, alle anderen Sprachen 24. Mit 12 Stunden steht keine führende Null davor („1:00 PM“, nicht „01:00 PM“). {since=0.14.3}",
     "Das gilt für Uhrzeiten überall in der Oberfläche, etwa „An diesem Tag erledigt“ im Journal, Meine Aufgaben, Chat, Besprechungen, Erinnerungen und Daten im Text. Datumseigenschaften in Datenbanken folgen ihr ebenfalls, außer die Eigenschaft legt selbst 24 oder 12 Stunden fest. {since=0.16.0} Auch E-Mails, Push-Hinweise, Chat-Apps, Einladungen zu Besprechungen und Live Activities zeigen Uhrzeiten in deinem Format. Bei Automatisch nehmen sie das Format, das dein Gerät zuletzt gemeldet hat – Flowplan merkt es sich, wenn du die Web-App, die Desktop-App oder die App öffnest; vorher gilt die Sprache. {since=0.16.0}",
-    "Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der Sprache, in der es entstanden ist. Vorlagen und Beispielinhalte gibt es auf Deutsch und Englisch; Konten in den übrigen Sprachen bekommen die englischen."
+    "Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der Sprache, in der es entstanden ist. Vorlagen und Beispielinhalte gibt es auf Deutsch und Englisch; Konten in den übrigen Sprachen bekommen die englischen. Womit neue Office-Dateien beginnen können (Brief, Rechnung, Pitch und so weiter), gibt es in allen Sprachen. {since=0.17.0}"
    ]
   },
   {
@@ -10856,7 +10889,8 @@
    "heading": "Erwähnungen in Farbe",
    "anchor": "erwaehnungen-in-farbe",
    "paragraphs": [
-    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
+    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht.",
+    "Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: Vokabular. {since=0.17.0}"
    ]
   },
   {
@@ -12369,7 +12403,7 @@
     "Hat sich eine Datei geändert, lade sie als neue Version hoch statt als zweite Datei. Ihre Adresse bleibt, und jede Seite, die sie zeigt, zeigt den neuen Inhalt. Neue Version hochladen … und Versionen … stehen im Menü der Datei: in Ordnern, in den Medien, an Datei- und Bildblöcken, in einer Dateien-Eigenschaft und im PDF-Viewer.",
     "Versionen … zeigt, wer wann welche Version hochgeladen hat und wie groß sie ist. Du kannst jede ansehen, herunterladen und wiederherstellen. Wiederherstellen legt eine neue Version an; auch die bisherige bleibt erhalten.",
     "– Dieselbe Art: Ein PDF ersetzt ein PDF, ein Bild ein Bild. Der Name bleibt, die Endung folgt dem neuen Inhalt.",
-    "– Anmerkungen in PDFs bleiben bei der Version, auf der sie entstanden sind. Die neue beginnt ohne; Flowplan sagt es dir vor dem Hochladen. Stellst du die alte Version wieder her, sind sie wieder da.",
+    "– Anmerkungen in PDFs bleiben bei der Version, auf der sie entstanden sind. Die neue beginnt ohne; Flowplan sagt es dir vor dem Hochladen. Stellst du die alte Version wieder her, sind sie wieder da. Kommt eine neue Version, während du noch schreibst, lassen sich deine Striche nicht mehr speichern: Flowplan sagt es dir, und Mit Anmerkungen herunterladen gibt dir das PDF, auf dem du geschrieben hast, mit ihnen.",
     "– Wer darf das? Alle, die die Seite der Datei bearbeiten dürfen. Wer nur liest, sieht immer die aktuelle Version, ebenso alle mit einem Freigabelink.",
     "– Wie lange? Normalerweise bleiben die letzten 20 früheren Versionen, jede 90 Tage lang. Sie zählen zum Speicher. Administratoren ändern beides – 0 Versionen heißt, dass eine neue Version den Inhalt endgültig ersetzt – und sehen unter Speicher & Sicherung, wie viel Platz sie belegen.",
     "Kopien beginnen ohne frühere Versionen, und Exporte enthalten nur die aktuelle. Keine Versionen haben Dateien in verschlüsselten Bereichen, im Chat und in Kommentaren, Aufnahmen und Clips sowie die Dateien von Notizbüchern."
@@ -13248,7 +13282,7 @@
     "– Du brauchst Schreibrechte im Zielbereich; Speicherkontingente des Arbeitsbereichs und deine persönliche Grenze werden vorher geprüft (die Vorschau warnt schon).",
     "– Grenzen pro Import: standardmäßig 10.000 Seiten (Dokumente, Ordner, Datenbanken, Whiteboards und Sammlungen zählen je als Seite; als Datenbank: 10.000 Einträge) und 20.000 Dateien, 5.000 Einträge je Tabelle, je Datei im ZIP so viel wie die größte Datei beim Hochladen, mindestens 10 MB (PDFs und ZIPs im ZIP, etwa Notions „Export-…-Part-1.zip“, bis 100 MB – alles zusammen im Rahmen des Imports). Seiten und Dateien legt der Betreiber mit FLOWPLAN_IMPORT_MAX_DOCS und FLOWPLAN_IMPORT_MAX_FILES fest (Konfiguration). Bringt eine Datei mehr Seiten, zeigt die Vorschau die Anzahl, nennt die Grenze und die Variable, und Importieren bleibt gesperrt; Dateien über der Grenze werden ausgelassen (die Vorschau sagt, wie viele). Andere ZIP-Exporte und einzelne Dateien dürfen höchstens 100 MB groß sein. Die AFFiNE-Arbeitsbereichsdatei (.affine), ZIPs von Obsidian und Confluence und ZIPs von Notion, AppFlowy und Markdown {since=0.12.3} dürfen so groß sein wie die größte Datei beim Hochladen (Einstellungen → Instanz → Grenzen & Aufbewahrung, je Person änderbar), mindestens aber 100 MB; FLOWPLAN_IMPORT_MAX_MB legt die Grenze für die ganze Instanz fest (Konfiguration). Deine Grenze steht bei den Dateiknöpfen; eine größere Datei wird vor dem Hochladen abgelehnt, mit der Grenze und was hilft: Export aufteilen, große Anhänge weglassen oder um eine höhere Grenze bitten. {since=0.13.1}",
     "– Große ZIPs von Obsidian, Confluence, Notion und Markdown liest Flowplan dort, wo sie nach dem Hochladen liegen – auch die Teil-ZIPs in einem großen Notion-Export: Notizen und Seiten sofort, Bilder, PDFs, Videos und andere Anhänge erst, wenn sie gespeichert werden – so bleibt der Arbeitsspeicher auch bei einem Tresor von mehreren GB klein. Entpackt darf der Inhalt höchstens 2 GB groß sein (oder doppelt so groß wie die ZIP-Datei, wenn das mehr ist), Notizen und andere Texte zusammen höchstens 512 MB; die Grenzen je Datei und der Schutz vor ZIP-Bomben gelten wie bei jedem ZIP. {since=0.12.3}",
-    "– Vorschau und Import laufen im Hintergrund. Nach dem Hochladen zeigt die Seite den Fortschritt und dann Vorschau bzw. Ergebnis. Ein Zeitlimit des Reverse-Proxys (etwa ein 504) bricht den Import nicht mehr ab; andere Einstellungen darfst du währenddessen öffnen, beim Zurückkommen siehst du den Fortschritt. {since=0.13.1} Pro Person läuft ein Import gleichzeitig. Bei großen Importen siehst du, an welcher Seite Flowplan gerade ist („Seite 812 von 2000 wird vorbereitet“). {since=0.12.1} Flowplan speichert die Seiten in kurzen Schritten, der Server beantwortet die Anfragen aller anderen also auch währenddessen; bricht ein Import mittendrin ab, werden die schon gespeicherten Seiten wieder entfernt. {since=0.12.3}",
+    "– Vorschau und Import laufen im Hintergrund. Nach dem Hochladen zeigt die Seite den Fortschritt und dann Vorschau bzw. Ergebnis. Ein Zeitlimit des Reverse-Proxys (etwa ein 504) bricht den Import nicht mehr ab; andere Einstellungen darfst du währenddessen öffnen, beim Zurückkommen siehst du den Fortschritt. {since=0.13.1} Pro Person läuft ein Import gleichzeitig. Startest du einen zweiten, siehst du den Stand des laufenden und kannst ihn abbrechen, solange er noch liest; angelegt ist dann nichts. {since=0.17.0} Bei großen Importen siehst du, an welcher Seite Flowplan gerade ist („Seite 812 von 2000 wird vorbereitet“). {since=0.12.1} Flowplan speichert die Seiten in kurzen Schritten, der Server beantwortet die Anfragen aller anderen also auch währenddessen; bricht ein Import mittendrin ab, werden die schon gespeicherten Seiten wieder entfernt. {since=0.12.3}",
     "– Reicht der Arbeitsspeicher für einen sehr großen Arbeitsbereich nicht, lehnt Flowplan den Import mit einer Meldung ab, die den Bedarf nennt, statt abzustürzen. Mehr Speicher bekommt Flowplan mit NODE_OPTIONS=--max-old-space-size= (z. B. 4096) im Container; alternativ den Arbeitsbereich in mehreren Teilen exportieren.",
     "– Die Datei wird nur einmal hochgeladen: Die Vorschau behält sie auf dem Server, Importieren verwendet sie weiter. Brichst du ab, wird sie gelöscht, sonst spätestens nach sechs Stunden.",
     "– Der Inhalt wird wie beim Einfügen bereinigt: Skripte, Formulare und eingebettete Fremdseiten fallen weg. Dateinamen werden bereinigt; Dateien, die der Browser ausführen könnte (HTML, SVG), werden nur zum Herunterladen gespeichert.",
@@ -13268,7 +13302,7 @@
     "– Fertig – der Import läuft in einem Schritt. Schlägt er fehl, bleibt nichts halb importiert zurück.",
     "Was daraus wird:",
     "– Jede HTML- oder Markdown-Datei wird zu einer Seite, jeder Ordner mit dem Namen einer Seite zu ihren Unterseiten. Die Kennungen, die Notion an Datei- und Ordnernamen hängt, fallen weg.",
-    "– Aus dem HTML-Export: Toggles werden zu aufklappbaren Blöcken, Toggle-Überschriften zu Überschriften, die sich einklappen lassen (oder, wo ihr Inhalt nicht bis zur nächsten Überschrift reicht, zu aufklappbaren Blöcken mit der Überschrift als Titel). Text- und Hintergrundfarben, Aufgaben, verschachtelte Listen, Tabellen, Formeln und Bildunterschriften bleiben erhalten.",
+    "– Aus dem HTML-Export: Toggles werden zu aufklappbaren Blöcken, Toggle-Überschriften zu aufklappbaren Überschriften derselben Ebene. Text- und Hintergrundfarben, Aufgaben, verschachtelte Listen, Tabellen, Formeln und Bildunterschriften bleiben erhalten.",
     "– Jede CSV-Datei wird zu einer Datenbank. Liegen beide Fassungen vor, nimmt Flowplan Name_all.csv (alle Einträge) statt der aktuellen Ansicht.",
     "– Eigenschaften bekommen ihre Art. Aus dem HTML-Export liest Flowplan sie an den Symbolen der Tabellen und den Zeilen der Eintragsseiten ab: Auswahl und Status, Mehrfachauswahl mit Notions Farben, Datum mit Uhrzeit und Zeiträumen, Zahl mit ihrem Format, Checkbox, URL, E-Mail, Telefon, Person (wenn jeder Name ein Mitglied des Arbeitsbereichs ist); Erstellt und Zuletzt bearbeitet werden zu den Zeitstempeln des Eintrags. Ohne HTML erkennt Flowplan Zahlen, Checkboxen, Daten (auch in Notions Formaten wie „September 24, 2026“ oder „24 septembre 2026“), Auswahlen, Mehrfachauswahlen, Links, E-Mails und Relationen an den Werten; der Rest bleibt Text. {since=0.9.7}",
     "– Relationen zeigen auf die importierten Einträge – über die Pfade der Eintragsseiten, Notion-Adressen oder Titel, auch zwischen Datenbanken desselben Exports. Formeln und Rollups enthält der Export nur als Werte: Sie kommen als Text und stehen im Importbericht. {since=0.9.7}",
@@ -13294,7 +13328,7 @@
     "– In Flowplan: Importieren öffnen, die Quelle Notion (API) wählen, das Token in das Feld Integrations-Token einfügen und Verbindung testen. {since=0.14.1}",
     "– Unter Was & wohin stehen die obersten geteilten Seiten und Datenbanken, alle angehakt. Abwählen, was nicht mit soll, den Zielbereich wählen, dann Jetzt importieren. Sieht die Integration nichts, sagt Flowplan, dass du die Seiten erst über Verbindungen teilen sollst.",
     "> Das Token liest alles, was mit der Integration geteilt ist. Füge es nur in Flowplan in das Feld Integrations-Token ein – nirgendwo sonst, auch nicht in Chats, Issues oder E-Mails. Flowplan verwendet es nur für diesen Import und speichert oder protokolliert es nicht. Brauchst du die Integration danach nicht mehr, lösche sie in Notion.",
-    "Der Import läuft im Hintergrund wie ein Datei-Import und holt alles unterhalb der gewählten Seiten: Absätze, Überschriften (auch aufklappbare), Listen, Aufgaben, aufklappbare Blöcke, Zitate, Callouts, Code, Formeln, Trennlinien, Tabellen, Bilder und Dateien, Unterseiten und Datenbanken in Seiten, synchronisierte Blöcke mit dem Inhalt des Originals, Spalten untereinander, Seiten-Links und Erwähnungen als Links auf die importierten Seiten, Textauszeichnungen und Farben, Emoji-Symbole und Cover. Lesezeichen und Einbettungen werden zu Links. Dateien, die Notion selbst speichert, lädt Flowplan während des Imports herunter (bis zur Grenze für die größte Datei); Dateien von anderswo bleiben Links. Datenbanken behalten Arten, Optionen und Farben ihrer Eigenschaften; Relationen zu mitimportierten Datenbanken, Rollups mit Berechnungen, die Flowplan kennt, und Formeln, die Flowplan lesen kann, werden zu ihrem Gegenstück, der Rest zu Text – das steht im Importbericht. Notion erlaubt höchstens drei Anfragen pro Sekunde; große Arbeitsbereiche brauchen deshalb eine Weile.",
+    "Der Import läuft im Hintergrund wie ein Datei-Import und holt alles unterhalb der gewählten Seiten: Absätze, Überschriften (auch aufklappbare), Listen, Aufgaben, aufklappbare Blöcke, Zitate, Callouts, Code, Formeln, Trennlinien, Tabellen, Bilder und Dateien, Unterseiten und Datenbanken in Seiten, synchronisierte Blöcke mit dem Inhalt des Originals, Spalten nebeneinander mit ihrer Breite (mehr als drei in mehreren Reihen, Spalten in Spalten untereinander), Seiten-Links und Erwähnungen als Links auf die importierten Seiten, Textauszeichnungen und Farben, Emoji-Symbole und Cover. Lesezeichen und Einbettungen werden zu Links. Dateien, die Notion selbst speichert, lädt Flowplan während des Imports herunter (bis zur Grenze für die größte Datei); Dateien von anderswo bleiben Links. Datenbanken behalten Arten, Optionen und Farben ihrer Eigenschaften; Relationen zu mitimportierten Datenbanken, Rollups mit Berechnungen, die Flowplan kennt, und Formeln, die Flowplan lesen kann, werden zu ihrem Gegenstück, der Rest zu Text – das steht im Importbericht. Notion erlaubt höchstens drei Anfragen pro Sekunde; große Arbeitsbereiche brauchen deshalb eine Weile.",
     "Antwortet Notion nicht oder mit einem Fehler, versucht Flowplan es mehrmals, bei großen Datenbanken in kleineren Paketen. Liefert Notion eine Seite, eine Datenbank oder einen Teil einer Seite trotzdem nicht, überspringt der Import nur diesen Teil und holt den Rest. Der Importbericht nennt unter Übersprungen jede solche Stelle mit Titel und Grund (etwa „HTTP 400 · validation_error“). Prüfe dann in Notion, ob die Seite mit der Integration geteilt ist (… → Verbindungen), und importiere sie noch einmal einzeln – oder nimm den ZIP-Export. Abgebrochen wird nur, wenn Notion das Token ablehnt, keine der gewählten Seiten liefert oder mehrmals hintereinander nicht antwortet. {since=0.12.0}"
    ]
   },
@@ -13395,7 +13429,7 @@
     "– Angemeldet bleiben und App-Sperre: Die App bleibt angemeldet, solange du sie oder ihre Widgets nutzt (Standard: 90 Tage ohne Nutzung, siehe Angemeldet bleiben). Auf Wunsch entsperrt sich Flowplan nur mit Face ID, Touch ID, Fingerabdruck oder dem Gerätecode – auf iPhone, iPad und Android, nach mehr als einer Minute im Hintergrund erneut.",
     "– Wischen vom linken Rand (iPhone, iPad, Android): geht ganz am Rand einen Schritt zurück; ein Wischen etwas weiter innen öffnet die Seitenleiste. {since=0.17.0} Unter Einstellungen → Darstellung & Sprache → Wischen vom linken Rand stellst du pro Gerät Seitenleiste öffnen ein (bis 0.16 der Standard): Dann kommt sie auch vom Rand über die aktuelle Seite, und zurück geht es mit den Pfeilen oben links. Wer Seitenleiste öffnen schon vor 0.17.0 gewählt hatte, wählt es einmal neu. Die Wahl braucht auf iPhone und iPad eine App-Version nach 1.0.12. In der Android-App {since=0.9.7} hält die App bei Seitenleiste öffnen einen Streifen am linken Rand (in der Mitte der Höhe) von der Zurück-Geste des Systems frei, damit das Wischen die Seite erreicht; mit Zurück bleibt der Rand die Zurück-Geste des Systems. Das braucht eine Android-App nach 1.0.13; älteren Android-Apps bietet Flowplan die Wahl nicht an.",
     "– Wischen vom rechten Rand: {since=0.12.3} Steht Wischen vom linken Rand auf Zurück, geht ein Wischen vom rechten Rand wieder vorwärts – wie der Pfeil → oben links, und nur, wenn es einen Schritt vorwärts gibt. Ein runder Pfeil kommt mit dem Finger herein; lässt du hinter der Schwelle los (die App tippt kurz), geht es vorwärts, sonst bleibt alles, wie es war. Über einer Tabelle, Tafel oder Zeitleiste, die sich noch nach rechts scrollen lässt, scrollt das Wischen sie; Dialoge, die Seitenleiste rechts, KI fragen, Kommentare, Whiteboards und markierter Text bleiben ebenfalls beim Alten. Auf iPhone und iPad geht das mit jeder App, die die Wahl anbietet; auf Android braucht es die App 1.1.11 oder neuer – sie hält dafür einen Streifen am rechten Rand (in der Mitte der Höhe) von der Zurück-Geste des Systems frei, der Rest des Rands bleibt die Zurück-Geste. Mit Seitenleiste öffnen bleibt der rechte Rand, wie er war.",
-    "– Zurück: Die Zurück-Geste oder -Taste (Android) – und auf iPhone und iPad das Wischen vom linken Rand, solange es auf Zurück steht – schließt zuerst, was gerade offen ist (Menü, Dialog, Seitenleiste), und geht dann eine Ebene nach oben: von einem Abschnitt der Einstellungen zur Liste, von einem Eintrag zur Datenbank, von einer Seite zur vorherigen Seite. {since=0.17.0} Im Browser auf dem Smartphone schließt der Zurück-Knopf ebenso zuerst, was obenauf liegt.",
+    "– Zurück: Die Zurück-Geste oder -Taste (Android) – und auf iPhone und iPad das Wischen vom linken Rand, solange es auf Zurück steht – schließt zuerst, was gerade offen ist (Menü, Dialog, Seitenleiste), und geht dann eine Ebene nach oben: von einem Abschnitt der Einstellungen zur Liste, von einem Eintrag zur Datenbank, von einer Seite zur vorherigen Seite. In den App-Einstellungen (iPhone, iPad) gehen nur ihre Knöpfe zurück, nicht das Wischen. {since=0.17.0} Im Browser auf dem Smartphone schließt der Zurück-Knopf ebenso zuerst, was obenauf liegt.",
     "– Wie eine App {since=0.16.0}: Auf dem Telefon öffnen Dialoge und Menüs als Blatt von unten (nach unten wischen schließt) über der Tastatur; eine Liste nach unten ziehen lädt sie neu; Seiten gleiten herein; Abhaken und Löschen tippen kurz in der Hand.",
     "– Exporte und Downloads gehen in das Teilen-Menü des Systems (z. B. „In Dateien sichern“).",
     "– Ohne Verbindung: Die App öffnet die Offline-Kopie des Profils, auch auf iPhone und iPad – siehe Offline in der App für iPhone und iPad. Die Kopie ist keine Sicherung: Geht der Server verloren, holt die App die Daten nicht zurück.",
@@ -14444,7 +14478,7 @@
     "– Versionen: Überschreibst du eine Datei, wird das eine neue Version. Das gilt auch für Programme, die erst eine Zwischendatei schreiben und sie dann umbenennen.",
     "– Löschen: Dateien und Ordner kommen in den Papierkorb.",
     "– Grenzen: Größte Datei, Speicherplatz und die Prüfung von Dateien gelten wie beim Hochladen. Fotos verlieren ihren Aufnahmeort.",
-    "– Sperren: Öffnet ein Programm eine Datei zum Bearbeiten, kann sie über das Netzlaufwerk und im Office-Editor niemand sonst ändern. Umgekehrt ist eine Datei gesperrt, solange sie jemand im Office-Editor bearbeitet. Die Web-App selbst beachtet diese Sperren nicht. Eine vergessene Sperre endet nach höchstens einer Stunde."
+    "– Sperren: Öffnet ein Programm eine Datei zum Bearbeiten, kann sie über das Netzlaufwerk und im Office-Editor niemand sonst ändern. Umgekehrt ist eine Datei gesperrt, solange sie jemand im Office-Editor bearbeitet; in Flowplans eigenen Editoren von der ersten Änderung bis zum Schließen. Die Web-App selbst beachtet diese Sperren nicht. Eine vergessene Sperre endet nach höchstens einer Stunde."
    ]
   },
   {
@@ -14945,7 +14979,7 @@
    "anchor": "",
    "paragraphs": [
     "Word-, Excel- und PowerPoint-Dateien bearbeitest du direkt in Flowplan, auch zu mehreren. Dafür hat Flowplan eigene Editoren für Textdokumente, Tabellen und Präsentationen. Es bleiben gewöhnliche .docx-, .xlsx- und .pptx-Dateien, die sich auch in anderen Programmen öffnen lassen.",
-    "Betreibt die Administration einen eigenen Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office), öffnet dieser die Dateien. Dann gehen auch OpenDocument und ältere Formate."
+    "Betreibt die Administration einen eigenen Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office), öffnet dieser die Dateien. Wie das geht, steht unter Office-Server einrichten."
    ]
   },
   {
@@ -14986,7 +15020,7 @@
    "paragraphs": [
     "Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird eine Version der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Datei, wie sie vorher war, bleibt unter Versionen …. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.",
     "Dateien, ihre Versionen und noch nicht in die Datei geschriebene Änderungen zählen zum Speicherplatz von Konto und Arbeitsbereich.",
-    "Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt, und bietet deine als Download an. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter Versionen …. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg."
+    "Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt. Was du bis dahin geschrieben hast, steht als eigene Version unter Versionen …, und du kannst es herunterladen. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter Versionen …. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg."
    ]
   },
   {
@@ -14996,7 +15030,7 @@
    "anchor": "flowplans-eigene-editoren-beta",
    "paragraphs": [
     "Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.",
-    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist."
+    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. Gespeichert heißt: Es steht in der Datei. Schließt du den Tab vorher, fragt der Browser nach. Schließt du ihn trotzdem, kommen die Änderungen in die Datei, sobald jemand sie wieder im Editor zum Bearbeiten öffnet."
    ]
   },
   {
@@ -15006,7 +15040,7 @@
    "anchor": "herunterladen",
    "paragraphs": [
     "Herunterladen oben rechts öffnet ein Menü. Word, Excel oder PowerPoint lädt die Datei selbst. Die anderen Formate entstehen im Browser aus dem, was gerade offen ist, auch wenn es noch nicht gespeichert ist.",
-    "– PDF öffnet den Druckdialog; dort wählst du „Als PDF speichern“. Der Text bleibt auswählbar. Tabellen passen sich der Seitenbreite an, sehr breite verteilen sich auf mehrere Seiten, und fixierte Zeilen stehen auf jeder Seite. Es fehlen ausgeblendete Blätter und Folien sowie Diagramme und Bilder in Tabellen.",
+    "– PDF öffnet den Druckdialog; dort wählst du „Als PDF speichern“. Der Text bleibt auswählbar. Tabellen passen sich der Seitenbreite an, sehr breite verteilen sich auf mehrere Seiten, und fixierte Zeilen stehen auf jeder Seite. Es fehlen ausgeblendete Blätter und Folien sowie Bilder in Tabellen.",
     "– Textdokument: Markdown, Webseite (HTML) und Nur Text übernehmen Überschriften, Listen, Tabellen und Fußnoten, Markdown und Webseite auch die Bilder. Verfolgte Änderungen gelten als angenommen. Kommentare, Kopf- und Fußzeilen fehlen.",
     "– Tabelle: CSV, nur dieses Blatt enthält das offene Blatt, auf Deutsch mit Semikolon und Dezimalkomma. OpenDocument enthält alle Blätter mit Formeln, Farben und Rahmen; fehlt etwas, sagt es ein Hinweis.",
     "– Präsentation: Bilder der Folien macht aus jeder Folie ein PNG, bei mehreren in einer ZIP-Datei."
@@ -15019,6 +15053,10 @@
    "anchor": "textdokumente",
    "paragraphs": [
     "Seiten wie auf Papier, mit Absatzformaten, Schriften, Listen, Tabellen, Bildern, Links, Kopf- und Fußzeilen. Im Dokument suchen ersetzt auch.",
+    "– Einfügen → Inhaltsverzeichnis sammelt die Überschriften der Ebenen 1 bis 3 und stellt sie vor den Absatz mit der Schreibmarke. Ein Klick springt zur Stelle. Nach Änderungen wählst du Einfügen → Inhaltsverzeichnis aktualisieren. In der Datei ist es ein echtes Verzeichnis von Word.",
+    "– Einfügen → Fußnote setzt eine Fußnote an die Schreibmarke. Ihr Text steht unten auf der Seite; klick ihn dort an, um ihn zu ändern.",
+    "– Seite einrichten stellt Papierformat, Hoch- oder Querformat, Ränder und Seitenzahlen ein, für das ganze Dokument oder nur den aktuellen Abschnitt.",
+    "– Gliederung zeigt alle Überschriften neben den Seiten, zum Springen.",
     "– Kommentare: Text auswählen und Auswahl kommentieren. Rechts stehen alle Kommentare mit Antworten.",
     "– Änderungen verfolgen markiert, was du schreibst und löschst. Andere nehmen es unter Kommentare und Änderungen an oder lehnen es ab, auch später in Word.",
     "– Rückgängig nimmt nur deine eigenen Änderungen zurück.",
@@ -15032,7 +15070,15 @@
    "anchor": "tabellen",
    "paragraphs": [
     "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht.",
-    "– Diagramme, Pivot-Tabellen, Kommentare, Auswahllisten, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.",
+    "Im Menü Daten stehen:",
+    "– Aufsteigend sortieren und Absteigend sortieren: Ganze Zeilen ordnen sich nach der Spalte der gewählten Zelle. Mit Erste Zeile ist Überschrift bleibt die Kopfzeile oben.",
+    "– Bedingte Formatierung …: Regeln färben Zellen, zum Beispiel ab einem Wert, bei Duplikaten, als Farbskala oder Datenbalken. Regeln aus Excel-Dateien stehen in derselben Liste.",
+    "– Auswahlliste …: Zellen bekommen eine Liste, aus eigenen Werten oder aus anderen Zellen. Der Pfeil an der Zelle oder Alt+↓ öffnet sie. Unter Andere Werte legst du fest, was mit anderen Eingaben geschieht. Eingefügtes wird wie in Excel nicht geprüft.",
+    "– Diagramm einfügen …: Aus den markierten Zellen entsteht ein Säulen-, Balken-, Linien-, Flächen-, Kreis-, Ring- oder Punktdiagramm. Art, Bereich, Titel, Legende und Farben änderst du daneben. Du verschiebst es durch Ziehen oder mit den Pfeiltasten, änderst die Größe an den Griffen und löschst es mit Entf.",
+    "– Flowplan-Datenbank einfügen …: Die Spalten und Datensätze einer Ansicht landen ab der gewählten Zelle in der Tabelle, höchstens 10.000. Spätere Änderungen in der Datenbank kommen nicht nach, und alle, die die Datei öffnen dürfen, sehen die Werte.",
+    "Suchen und ersetzen (Strg/Cmd+F) durchsucht dieses Blatt oder alle Blätter.",
+    "– Pivot-Tabellen, Kommentare, Bilder und Filter von Tabellen siehst du hier nicht. Sie bleiben in der Datei.",
+    "– Diagrammarten, die Flowplan nicht zeichnet (z. B. 3D- oder Verbunddiagramme), erscheinen als Platzhalter und bleiben in der Datei.",
     "– Bei sehr großen Tabellen (über 100.000 Zellen) dauert es einige Sekunden, das Löschen einer Zeile rückgängig zu machen."
    ]
   },
@@ -15045,7 +15091,7 @@
     "Folien mit Layouts, Texte, Formen, Bilder, Tabellen und Notizen für dich. Präsentieren zeigt die Folien auf dem ganzen Bildschirm.",
     "– Mit Referentenansicht präsentieren öffnet ein zweites Fenster mit der aktuellen und der nächsten Folie, deinen Notizen und der Zeit. Zieh das Fenster mit den Folien auf den Bildschirm für dein Publikum und drück dort F für Vollbild. Auf dem Handy zeigt Notizen beim Präsentieren deine Notizen unter der Folie.",
     "– Übergang legt fest, wie eine Folie erscheint: Überblenden, Schieben oder Wischen. Für alle Folien übernehmen setzt ihn überall. Er steht auch in der PowerPoint-Datei. Hast du auf deinem Gerät Bewegungen reduziert, entfällt er. Übergänge, die Flowplan nicht kennt, bleiben in der Datei und erscheinen hier als Überblenden.",
-    "– Diagramme siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.",
+    "– Diagramme auf Folien siehst du, änderst sie hier aber nicht. Dasselbe gilt für Text in Gruppen und in SmartArt.",
     "– Animationen laufen hier nicht ab. Sie bleiben in der Datei.",
     "– Ändern zwei Personen gleichzeitig dieselbe Tabelle, gilt die letzte Änderung."
    ]
@@ -15081,15 +15127,23 @@
     "– Geschützte Seiten und Journale mit PIN: Ihre Dateien öffnen sich nicht im Editor.",
     "– Freigabelinks und veröffentlichte Seiten: Besucher ohne Konto sehen nur die Vorschau.",
     "– Dateien aus dem Chat: Lege sie zuerst in einem Ordner ab.",
-    "– Umbenennen und „Speichern unter“ im Editor: Beides machst du in Flowplan.",
-    "Nur mit einem Office-Server: Er bestimmt, welche Dateien sich bearbeiten und welche sich nur ansehen lassen, und er braucht immer eine Verbindung. Meldest du dich in Flowplan ab, endet auch das Bearbeiten; schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen."
+    "– Umbenennen und „Speichern unter“ im Editor: Beides machst du in Flowplan."
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
-   "heading": "Einen Office-Server einrichten",
-   "anchor": "einen-office-server-einrichten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "Word-, Excel- und PowerPoint-Dateien bearbeitest du in Flowplan auch ohne eigenen Server. Mit einem Office-Server (Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office) öffnet dieser die Dateien, in einem neuen Tab. Dann gehen auch OpenDocument und ältere Formate, und du hast den vollen Umfang dieser Programme."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
+   "heading": "Was du brauchst",
+   "anchor": "was-du-brauchst",
    "paragraphs": [
     "Du brauchst",
     "– einen Server mit genug Arbeitsspeicher. OnlyOffice nennt mindestens 4 GB RAM, zwei Kerne und 2 GB Swap. Bei Collabora Online hängt es von der Zahl der offenen Dokumente ab.",
@@ -15099,8 +15153,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Collabora Online",
    "anchor": "collabora-online",
    "paragraphs": [
@@ -15131,8 +15185,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "OnlyOffice",
    "anchor": "onlyoffice",
    "paragraphs": [
@@ -15162,8 +15216,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Euro-Office",
    "anchor": "euro-office",
    "paragraphs": [
@@ -15194,8 +15248,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "In Flowplan eintragen",
    "anchor": "in-flowplan-eintragen",
    "paragraphs": [
@@ -15207,8 +15261,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Umgebungsvariablen",
    "anchor": "umgebungsvariablen",
    "paragraphs": [
@@ -15223,8 +15277,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Sicherheit",
    "anchor": "sicherheit",
    "paragraphs": [
@@ -15238,8 +15292,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Office-Dateien bearbeiten",
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
    "heading": "Wenn es nicht klappt",
    "anchor": "wenn-es-nicht-klappt",
    "paragraphs": [
@@ -15250,6 +15304,15 @@
     "Der Editor meldet, dass er nicht zugelassen ist Flowplan fehlt in aliasgroup1 oder IP_FILTER_RULES.",
     "Der Editor kann die Datei nicht laden Der Office-Server erreicht APP_URL nicht. Steht vor Flowplan eine eigene Anmeldung (Cloudflare Access, Pangolin oder ein anderer Proxy), nimm /api/wopi/ davon aus.",
     "In der Sicherheitszentrale steht „Office-Anfrage ohne gültige Signatur abgewiesen“ Die Uhren der beiden Server gehen auseinander, oder der Office-Server erreicht Flowplan unter einer anderen Adresse als APP_URL. Setz dann OFFICE_WOPI_URL."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Office-Server einrichten",
+   "heading": "Gut zu wissen",
+   "anchor": "gut-zu-wissen",
+   "paragraphs": [
+    "Der Office-Server bestimmt, welche Dateien sich bearbeiten und welche sich nur ansehen lassen, und er braucht immer eine Verbindung. Meldest du dich in Flowplan ab, endet auch das Bearbeiten; schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen."
    ]
   },
   {
@@ -15286,9 +15349,9 @@
     "Flowplan fragt nach. {since=0.9.7} Offline ist auf jedem neuen Gerät aus. In jedem Browser und auf jedem Gerät fragt einmal eine kleine Karte – nach der Einführung eines neuen Kontos erst eine Woche später {since=0.17.0} – Auf diesem Gerät auch offline arbeiten? mit Offline nutzen, Später und Nicht mehr fragen. Die Antwort merkt sich das Gerät; Später fragt nach einer Woche wieder. Keine Karte gibt es, wo Offline nicht geht (etwa über unverschlüsseltes http), in den Apps für Telefon und Tablet (sie fragen selbst), für Gäste, in der Demo und bei schon eingeschalteter Kopie.",
     "Die ganze App auf dem Gerät",
     "Zur Kopie gehört die ganze App – nicht nur die Teile, die du online schon geöffnet hast. Auch Editor, Kalender-, Zeitleisten- und Galerieansichten, Dashboards, Diagramme, Whiteboards, Notizbücher, Formeln, Mermaid-Diagramme und der PDF-Viewer laden dann ohne Verbindung.",
-    "– Speicherbedarf: etwa 18 MB auf dem Gerät (rund 5 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
+    "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
-    "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.7.0) · 18 MB“ – oder wie viele Dateien noch fehlen.",
+    "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
     "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
@@ -15316,9 +15379,9 @@
     "Flowplan fragt nach. {since=0.9.7} Offline ist auf jedem neuen Gerät aus. In jedem Browser und auf jedem Gerät fragt einmal eine kleine Karte – nach der Einführung eines neuen Kontos erst eine Woche später {since=0.17.0} – Auf diesem Gerät auch offline arbeiten? mit Offline nutzen, Später und Nicht mehr fragen. Die Antwort merkt sich das Gerät; Später fragt nach einer Woche wieder. Keine Karte gibt es, wo Offline nicht geht (etwa über unverschlüsseltes http), in den Apps für Telefon und Tablet (sie fragen selbst), für Gäste, in der Demo und bei schon eingeschalteter Kopie.",
     "Die ganze App auf dem Gerät",
     "Zur Kopie gehört die ganze App – nicht nur die Teile, die du online schon geöffnet hast. Auch Editor, Kalender-, Zeitleisten- und Galerieansichten, Dashboards, Diagramme, Whiteboards, Notizbücher, Formeln, Mermaid-Diagramme und der PDF-Viewer laden dann ohne Verbindung.",
-    "– Speicherbedarf: etwa 18 MB auf dem Gerät (rund 5 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
+    "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
-    "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.7.0) · 18 MB“ – oder wie viele Dateien noch fehlen.",
+    "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
     "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
@@ -15346,9 +15409,9 @@
     "Flowplan fragt nach. {since=0.9.7} Offline ist auf jedem neuen Gerät aus. In jedem Browser und auf jedem Gerät fragt einmal eine kleine Karte – nach der Einführung eines neuen Kontos erst eine Woche später {since=0.17.0} – Auf diesem Gerät auch offline arbeiten? mit Offline nutzen, Später und Nicht mehr fragen. Die Antwort merkt sich das Gerät; Später fragt nach einer Woche wieder. Keine Karte gibt es, wo Offline nicht geht (etwa über unverschlüsseltes http), in den Apps für Telefon und Tablet (sie fragen selbst), für Gäste, in der Demo und bei schon eingeschalteter Kopie.",
     "Die ganze App auf dem Gerät",
     "Zur Kopie gehört die ganze App – nicht nur die Teile, die du online schon geöffnet hast. Auch Editor, Kalender-, Zeitleisten- und Galerieansichten, Dashboards, Diagramme, Whiteboards, Notizbücher, Formeln, Mermaid-Diagramme und der PDF-Viewer laden dann ohne Verbindung.",
-    "– Speicherbedarf: etwa 18 MB auf dem Gerät (rund 5 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
+    "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
-    "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.7.0) · 18 MB“ – oder wie viele Dateien noch fehlen.",
+    "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
     "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
@@ -16105,7 +16168,7 @@
     "Icon ändern, Cover ändern Emoji, Symbole (Symbolbibliothek in zehn Farben), Bild oder Symbol entfernen {since=0.12.4}; Titelbild hochladen, wählen oder Zeichnen (Zeichnung bearbeiten öffnet es wieder {since=0.11.3}), Position, zuschneiden oder drehen {since=0.13.0}.",
     "Volle Breite Inhalt nutzt die ganze Fensterbreite – für alle. Mit Seiten in voller Breite anzeigen unter Einstellungen → Darstellung & Sprache → Editor siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6}",
     "Schrift wechseln Standard, Serif oder Mono für diese Seite.",
-    "Seite sperren Schützt vor versehentlichen Änderungen, bis jemand entsperrt (Details).",
+    "Schreibgeschützt Schützt vor versehentlichen Änderungen, bis es jemand ausschaltet (Details).",
     "Duplizieren Kopie samt Unterseiten, Datenbanken und Dateien; interne Links zeigen auf die Kopien.",
     "Verschieben Unter eine andere Seite, in einen anderen Bereich oder Arbeitsbereich.",
     "Als Vorlage speichern Siehe Vorlagen.",
@@ -16128,7 +16191,7 @@
    "heading": "Rechtsklick in der Seitenleiste",
    "anchor": "rechtsklick-in-der-seitenleiste",
    "paragraphs": [
-    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen direkt: In neuem Tab öffnen, In geteilter Ansicht öffnen, Link kopieren, Zu Favoriten, Teilen, Unterseite hinzufügen, Icon ändern, Duplizieren, Verschieben, Exportieren, Seite sperren und In den Papierkorb. Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl mehrerer Seiten, gelten die Aktionen für alle ausgewählten Seiten. {since=0.9.6}"
+    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen direkt: In neuem Tab öffnen, In geteilter Ansicht öffnen, Link kopieren, Zu Favoriten, Teilen, Unterseite hinzufügen, Icon ändern, Duplizieren, Verschieben, Exportieren, Schreibgeschützt und In den Papierkorb. Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl mehrerer Seiten, gelten die Aktionen für alle ausgewählten Seiten. {since=0.9.6}"
    ]
   },
   {
@@ -16148,7 +16211,7 @@
    "paragraphs": [
     "– In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner Unterseite. Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an – auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; Esc bricht ab. {since=0.12.1} Der Griff und das + für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am oberen oder unteren Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}",
     "– Auf den Namen eines Bereichs oder Unterbereichs gezogen, kommt eine Seite dort ans Ende, auch wenn er leer ist. {since=0.16.1}",
-    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ – oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite – findest du außerdem Seiten sperren und Seiten entsperren, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil gesperrt oder favorisiert, stehen beide Aktionen mit Anzahl da („2 Seiten sperren“). Seiten ohne Bearbeitungsrecht werden beim Sperren übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben ungesperrt. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
+    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ – oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite – findest du außerdem Schreibschützen und Schreibschutz aufheben, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
     "– Ziehst du eine Seite, die zu einer Auswahl gehört, kommen alle ausgewählten Seiten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie Einträge, nach einer Zusammenfassung der Änderungen. Verschieben in eine Datenbank fragt: Als Einträge (Voreinstellung) oder Als Unterseiten. {since=0.13.3}",
     "– Eine Aktion für die Auswahl gilt für bis zu 1000 Seiten auf einmal – ganz oder gar nicht. Ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. Links kopieren geht für beliebig viele. {since=0.12.3}",
     "– Verschieben durchsucht die Ziele und zeigt die fünf zuletzt benutzten (Tasten). {since=0.13.3}",
@@ -16251,7 +16314,7 @@
     "– Wiederherstellen holt eine Seite mit den Unterseiten zurück, die mit ihr zusammen gelöscht wurden. Unterseiten, die schon vorher im Papierkorb lagen, bleiben dort – mit ihrer eigenen Frist.",
     "– Endgültig löschen neben einer Seite löscht sie samt ihren Unterseiten im Papierkorb. Der Dialog nennt die Seite und wie viele Unterseiten mitgehen. Dazu brauchst du dasselbe Recht wie zum Löschen: Bearbeiten der Seite. Unterseiten, die du nicht bearbeiten darfst, bleiben einzeln im Papierkorb.",
     "– Papierkorb leeren löscht alles im Papierkorb, was du löschen darfst: Seiten, die du bearbeiten darfst, Bereiche, die du verwaltest, und gelöschte Einträge, die du bearbeiten darfst. Der Dialog zeigt vorher die Anzahl. Seiten aus privaten Bereichen anderer und Seiten, die du nur lesen kannst, bleiben unberührt.",
-    "– Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Das lässt sich nicht rückgängig machen; eine Sicherung bleibt der einzige Weg zurück.",
+    "– Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Zurück führt nur eine Sicherung. Dateinamen bleiben im Aktivitätsprotokoll.",
     "– Nach 30 Tagen im Papierkorb wird alles automatisch endgültig gelöscht – Seiten, Bereiche, Einträge, Dateien und Vorlagen. Die Zeile oben nennt die Frist, jede Seite zeigt, wie viele Tage ihr noch bleiben. Admins ändern die Frist unter Grenzen & Aufbewahrung (0 = nie automatisch).",
     "Direkt nach dem Löschen zeigt Flowplan unten einen Hinweis wie „„Notizen“ in den Papierkorb gelegt“ mit Rückgängig – etwa sechs Sekunden lang, solange der Mauszeiger oder der Fokus darauf liegt auch länger. Rückgängig oder ⌘ Z (außerhalb von Textfeldern) holt die Seite samt Unterseiten zurück und öffnet sie wieder. Dasselbe gilt fürs Verschieben von Seiten im Seitenbaum und für mehrere Seiten auf einmal."
    ]
@@ -17268,7 +17331,7 @@
    "paragraphs": [
     "Veröffentlichen braucht Bearbeitungsrechte auf der Seite, wie das Erstellen von Links – wer die Seite nur lesen darf, kann sie nicht öffentlich machen. Das geht auch, während die Seite im Lesemodus offen ist.",
     "Ist der Schalter Im Web veröffentlichen ausgegraut, steht darunter der Grund:",
-    "– Die Seite ist gesperrt: Entsperre sie im Seitenmenü (Seitenaktionen). Eine gesperrte Seite lässt sich gar nicht ändern – auch nicht, wer sie sehen darf.",
+    "– Die Seite ist schreibgeschützt: Schalte Schreibgeschützt im Seitenmenü aus (Seitenaktionen). Eine schreibgeschützte Seite lässt sich gar nicht ändern – auch nicht, wer sie sehen darf.",
     "– Die Funktion ist für die Instanz ausgeschaltet (Einstellungen → Instanz → Name & Version → Funktionen → Funktionen dieser Instanz {since=0.14.1}): Seiten einer abgeschalteten Funktion öffnen nur zum Lesen und lassen sich nicht veröffentlichen.",
     "– Dir fehlen Bearbeitungsrechte auf der Seite.",
     "Wer den Link hat, kann ihn weitergeben – eine veröffentlichte Seite ist öffentlich. Willst du steuern, wer sie sieht, nimm einen Link mit Passwort und Ablaufdatum oder lade Personen ein."
@@ -17486,6 +17549,7 @@
    "anchor": "lesemodus",
    "paragraphs": [
     "Das Buch-Symbol oben in der Leiste (auf dem Telefon Lesemodus im Menü ⋯, oder ⌘ ⌥ E, Schnellsuche → > lesemodus) öffnet ein Dokument nur zum Lesen: Nichts lässt sich versehentlich ändern, Griffe und Blockmenü verschwinden – praktisch auf dem Handy und beim Vorlesen oder Präsentieren. Der Stift wechselt zurück zum Bearbeiten. Aufgaben lassen sich im Lesemodus nicht abhaken – das Kästchen zeigt beim Darüberfahren „Im Lesemodus nicht änderbar“. {since=0.9.6} Das Gerät merkt sich den Modus pro Seite; die Rechte ändern sich dadurch nicht, und andere sehen weiter ihren eigenen Modus. Datenbank-Einträge haben dasselbe Buch-Symbol oben im Eintrag (siehe Datenbanken).",
+    "Im Lesemodus fehlen außerdem Symbol und Cover zum Ändern und In den Papierkorb, bei Seiten wie bei geöffneten Einträgen. Schalte zurück auf Bearbeiten, wenn du sie brauchst. Status, Datum und andere Eigenschaften eines Eintrags bleiben änderbar. {since=0.17.0}",
     "Der Lesemodus gilt auch für alles, was in der Seite eingebettet ist. In verknüpften Datenbanken bleiben die Ansichten, wie sie gespeichert sind: Filter, Sortierung, Gruppen, Spalten, Breiten und Ansichtseinstellungen lassen sich nicht ändern, Einträge nicht umsortieren. Die Einträge selbst bearbeitest du weiter, soweit deine Rechte es erlauben: umbenennen, Aufgaben und Kästchen abhaken, Felder ändern und Karten im Board in eine andere Spalte ziehen. {since=0.16.0} Ein von dort geöffneter Eintrag folgt seinem eigenen Modus. Änderungen anderer erscheinen weiter live. Synchronisierte Blöcke, Zeichnungen, Kennzahlen, Funktionsgraphen und Erweiterungsblöcke sind im Lesemodus gesperrt."
    ]
   },
@@ -20658,8 +20722,8 @@
     "{since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.",
     "{since=0.14.3} Auswahl und Mehrfachauswahl sortieren nach der Reihenfolge der Optionen wie die Board-Spalten. Ältere Sortierungen bleiben alphabetisch; im Sortiermenü umstellbar.",
     "Neue Ansicht: + neben den Ansichtsreitern, dann eine der 13 Darstellungen wählen. Ansicht und Eigenschaften steuert, welche Eigenschaften sichtbar sind und in welcher Reihenfolge.",
-    "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
-    "Standardansicht: Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint – etwa das Board statt der Tabelle. Ohne Einstellung ist es die erste Ansicht. Ein kleiner Stern im Reiter markiert sie; einstellbar auch in den Einstellungen der Ansicht (praktisch auf dem Handy)."
+    "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. {since=0.17.0} Einstellungen … → Darstellung macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
+    "Standardansicht: Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint; ohne Einstellung die erste. Ein kleiner Stern im Reiter markiert sie; auch in den Einstellungen der Ansicht wählbar."
    ]
   },
   {
@@ -20669,7 +20733,7 @@
    "anchor": "eintraege-per-ziehen-ordnen",
    "paragraphs": [
     "In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am Griff (⋮⋮) an eine andere Stelle ziehen; Karten im Board und in der Galerie auch mit der Maus an der ganzen Karte.",
-    "– Maus: Erst nach ein paar Pixeln Bewegung beginnt das Ziehen – ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog Eintrag verschieben. Während des Ziehens folgt eine angehobene Kopie dem Zeiger, und eine blaue Linie zeigt, wo der Eintrag landet. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe (und wechselt die Gruppe).",
+    "– Maus: Ein einfacher Klick öffnet weiterhin den Eintrag bzw. am Griff den Dialog Eintrag verschieben. Beim Ziehen zeigt eine blaue Linie, wo der Eintrag landet. Über einer Gruppenüberschrift landet er am Ende dieser Gruppe (und wechselt die Gruppe).",
     "– Am Rand scrollen: Nahe am Rand der Tabelle, des Boards oder des Fensters scrollt die Ansicht mit, waagrecht wie senkrecht.",
     "– Abbrechen: Esc während des Ziehens legt alles zurück, nichts wird geändert.",
     "– Touchscreens: Den Griff kurz halten (etwa 0,3 Sekunden), bis sich der Eintrag abhebt, dann ziehen. Ein schnelles Wischen über den Griff scrollt wie gewohnt; ein kurzes Tippen öffnet Eintrag verschieben. Im Board ziehen Griff und Spaltengriff sofort.",
@@ -20707,7 +20771,7 @@
     "– Gruppe hinzufügen rechts neben den Spalten legt einen eigenen Status an, etwa „Warten auf Kunde“, als neue Option der gruppierenden Auswahl-Eigenschaft und eigene Spalte.",
     "– Ohne Auswahl-Eigenschaft legt Gruppe hinzufügen eine Eigenschaft „Status“ mit deiner Gruppe als erster Option an und gruppiert das Board danach; die Einträge bleiben in „Ohne Gruppe“. Ein Hinweis über dem Board öffnet Gruppieren nach. {since=0.13.3}",
     "– Spalten und Swimlanes: Der Chip Gruppieren in der Werkzeugleiste öffnet Gruppieren nach: Automatisch – die Voreinstellung – nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige Eigenschaft. Ist eine Eigenschaft gewählt, teilt Swimlanes nach das Board nach einer zweiten in Zeilen (Keine Swimlanes entfernt sie); darunter folgen Leere Gruppen ausblenden und Gruppen sortieren.",
-    "– {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen (grau mit Symbol oder Punkt), Personen, Datum, Rest. Spalten einfärben unter Ansicht konfigurieren (voreingestellt an) tönt jede Spalte in der Farbe ihrer Option.",
+    "– {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen, Personen, Datum, Rest. {since=0.17.0} Kästchen auch leer. Spalten einfärben unter Ansicht konfigurieren (voreingestellt an) tönt die Spalten.",
     "– Bei Mehrfachauswahl und Relationen kann eine Karte in mehreren Spalten erscheinen; Verschieben ersetzt nur die jeweilige Zuordnung.",
     "– Griff und Öffnen-Symbol erscheinen mit der Maus beim Darüberfahren oder Fokus. Auf Touchgeräten bleiben sie stehen: Karten am Griff ziehen (Wischen scrollt), Spalten am Griff ⋮⋮ ihrer Überschrift, mit der Maus an der Überschrift. Esc bricht ab. {since=0.14.1}"
    ]
@@ -20831,8 +20895,8 @@
    "heading": "Liste",
    "anchor": "liste",
    "paragraphs": [
-    "Kompakte Zeilen mit Titel und bis zu drei ausgefüllten Eigenschaften, gut für lange Sammlungen.",
-    "Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter statt am rechten Rand. Die Breite gilt für die Ansicht; ein Doppelklick auf den Rand stellt wieder automatisch ein. Auf dem Handy bleiben Titel und Eigenschaften untereinander. {since=0.13.3}"
+    "Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0}",
+    "Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter; ein Doppelklick stellt wieder automatisch ein. {since=0.13.3}"
    ]
   },
   {
@@ -20862,9 +20926,10 @@
    "anchor": "diagramm",
    "paragraphs": [
     "Diagramm konfigurieren (nur mit Bearbeitungsrechten) wählt Säulen, Balken, Linie oder Donut, die Gruppierung und die Berechnung – Anzahl, Summe, Mittelwert, Minimum, Maximum. Datumswerte lassen sich nach Tag, Woche, Monat oder Jahr zusammenfassen. Ein Klick auf einen Datenpunkt zeigt die zugehörigen Einträge; Auswertung als CSV exportiert alle Werte – auch für Leser, mit den Einträgen, die sie lesen dürfen.",
+    "Diagramme passen in die Breite; Datum und Zahlen folgen dem Format ihrer Eigenschaft. {since=0.17.0}",
     "– Datenreihen teilen jede Gruppe nach einer weiteren Eigenschaft auf, nebeneinander oder gestapelt.",
     "– Weitere Werte stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert, etwa „Summe von Kosten“ neben „Summe von Umsatz“ je Monat. Jeder Wert wird eine eigene Reihe mit Legende; beides zusammen – Datenreihen und weitere Werte – geht nicht.",
-    "Sankey-Diagramm (Flüsse) ist eine weitere Diagrammart: Jeder Eintrag fließt vom Wert seiner Quelle zum Wert seines Ziels – zwei Eigenschaften, etwa Von und Nach – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit Einheit wie €. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument gibt es Flussdiagramme auch, siehe Flussdiagramme."
+    "Sankey-Diagramm (Flüsse) lässt jeden Eintrag vom Wert seiner Quelle zum Wert seines Ziels fließen – etwa Von und Nach – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit Einheit wie €. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss („Lohn → Budget“), ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV. Als Block im Dokument: Flussdiagramme."
    ]
   },
   {
@@ -20898,6 +20963,95 @@
     "– In einer Datensatzvorlage bleibt Dieser Eintrag ein Verweis auf den jeweiligen Eintrag: Jedes Projekt, das du aus der Vorlage anlegst, zeigt seine eigenen Aufgaben.",
     "– Beim Einfügen mit /db legt Nur Einträge zeigen, die mit diesem Eintrag verknüpft sind den Filter in einem Schritt an, mit der ersten Relation der gewählten Datenbank zu diesem Eintrag.",
     "– Du siehst nur Einträge, die du auch in der Quelle sehen darfst. Auf einer normalen Seite steht Dieser Eintrag für keinen Eintrag; ein Hinweis in der Einbettung sagt das."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "Ein Vokabular sammelt die Begriffe deines Teams und erklärt sie dort, wo sie stehen: Flowplan markiert sie in Dokumenten, Einträgen und Whiteboards und zeigt beim Überfahren die Erklärung."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Vokabular anlegen",
+   "anchor": "vokabular-anlegen",
+   "paragraphs": [
+    "Jede Datenbank kann ein Vokabular sein. Öffne in der Datenbank das Menü ⋯ → Vokabular und schalte Diese Datenbank ist ein Vokabular ein (Bearbeitungsrecht nötig). Jeder Eintrag ist dann ein Begriff:",
+    "– Titel: der Begriff.",
+    "– Aliasse: Synonyme, Abkürzungen und gebeugte Formen, etwa „Verträge“ zu „Vertrag“. Sie werden genauso markiert.",
+    "– Inhalt des Eintrags: die Erklärung, mit Formatierung, Links und Bildern. Ist er leer, erscheint die erste ausgefüllte Text-Eigenschaft.",
+    "Schneller geht es mit der Vorlage Glossar aus dem Marktplatz: Sie bringt Definition, Bereich und Aliasse mit und ist schon ein Vokabular. Ein Arbeitsbereich kann mehrere Vokabulare haben."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Aussehen der Markierung",
+   "anchor": "aussehen-der-markierung",
+   "paragraphs": [
+    "Im selben Dialog wählst du für jedes Vokabular:",
+    "– Markierung: gepunktete, gestrichelte, durchgezogene oder gewellte Linie oder ein farbiger Hintergrund. Voreingestellt ist eine dünne gepunktete Linie.",
+    "– Farbe: eine der Optionsfarben oder keine.",
+    "– Farbe je Begriff nach: eine Auswahl-Eigenschaft, etwa Bereich. Jeder Begriff nimmt dann die Farbe seiner Option; Begriffe ohne Wert behalten die Farbe des Vokabulars."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Erklärung ansehen",
+   "anchor": "erklaerung-ansehen",
+   "paragraphs": [
+    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken. Eintrag öffnen führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Begriff aus einem Text aufnehmen",
+   "anchor": "begriff-aus-einem-text-aufnehmen",
+   "paragraphs": [
+    "Markiere im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü Zum Vokabular hinzufügen. Du kannst die Erklärung gleich dazuschreiben oder mit Hinzufügen und öffnen im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag Im Vokabular öffnen. Du siehst ihn nur, wenn du in mindestens einem Vokabular Einträge anlegen darfst.",
+    "Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Hat das Vokabular keine, schreibst du sie im Eintrag."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Was markiert wird",
+   "anchor": "was-markiert-wird",
+   "paragraphs": [
+    "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
+    "– Der längste Begriff gewinnt: „Definition of Done“ geht vor „Definition“.",
+    "– Nicht markiert wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.",
+    "– Whiteboards: Haftnotizen, Textfelder und der Text von Formen.",
+    "Die Markierung ist nur Anzeige. Sie steht nie im Dokument oder im Whiteboard und fehlt deshalb im Verlauf, in Exporten, beim Drucken und auf veröffentlichten Seiten und Freigabelinks. In verschlüsselten Bereichen gibt es weder Vokabulare noch Markierungen."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Wer die Begriffe sieht",
+   "anchor": "wer-die-begriffe-sieht",
+   "paragraphs": [
+    "Alle, die die Datenbank lesen dürfen. Eingeschränkte Einträge und Eigenschaften gelten auch hier: Wer einen Begriff nicht lesen darf, sieht weder die Markierung noch den Namen. Gäste sehen nur Vokabulare, die mit ihnen geteilt sind.",
+    "Stören dich die Markierungen, schalte sie für dich ab: Einstellungen → Darstellung & Sprache → Vokabular markieren. Für andere ändert sich nichts."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
+   "heading": "Grenzen",
+   "anchor": "grenzen",
+   "paragraphs": [
+    "– 5.000 Begriffe je Arbeitsbereich, über alle Vokabulare.",
+    "– Begriffe und Aliasse von 2 bis 100 Zeichen.",
+    "– 5.000 Markierungen je Dokument.",
+    "– Die Karte zeigt die ersten 20 Blöcke der Erklärung; mehr steht im Eintrag.",
+    "Neue und geänderte Begriffe erscheinen in offenen Dokumenten nach einem Moment, ohne neu zu laden."
    ]
   },
   {
@@ -21877,6 +22031,7 @@
     "join, first, last, count {{Finden.records \\ verbinden: \", \"}} Listen zu Text",
     "upper, lower, trim, replace, number, plain, json Text umformen",
     "Eingebaute Werte: $heute, $jetzt, $lauf, $workflow, $ausführende, in „Für jedes“ $element und $index. Platzhalterwerte werden immer als Text eingefügt, nie als HTML.",
+    "Bedingungen (Wenn, Unterscheiden, Einträge finden) vergleichen auch mit mehreren Werten („ist eines von“), einer Spanne („liegt zwischen“) oder einem Zeitraum. Ein Datum zählt für den Tag in der Zeitzone des Workflows. {since=0.17.0}",
     "Ins Leere: Zeigt ein Platzhalter auf einen Knoten, den es nicht gibt, oder auf einen Wert, den der Knoten nicht liefert, warnt die Prüfung auf der Fläche und beim Aktivieren – auch über API und MCP. Aktivieren lässt sich der Workflow trotzdem; der Platzhalter bleibt dann leer. In API und MCP steht am Anfang die Kennung des Knotens ({{n_start01.page.id}}), nicht sein Name. Werte, die erst der Lauf kennt, etwa der Inhalt eines Webhooks, werden nicht gemeldet. {since=0.16.1}"
    ]
   },
@@ -22309,13 +22464,16 @@
    "heading": "Seiten sperren und schützen",
    "anchor": "seiten-sperren-und-schuetzen",
    "paragraphs": [
-    "Seite sperren im …-Menü einer Seite – oder in ihrem Rechtsklick-Menü in der Seitenleiste, als Seiten sperren für mehrere ausgewählte Seiten – schützt eine Seite vor versehentlichen Änderungen. Das ist eine Absicherung, kein Recht: Wer die Seite bearbeiten darf, hebt sie mit Seite entsperren wieder auf. Gesperrt ist nur die Seite selbst, nicht ihre Unterseiten.",
-    "Solange eine Seite gesperrt ist:",
-    "– lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist gesperrt – nicht änderbar“,",
-    "– lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter Web unter Teilen sagt „Die Seite ist gesperrt – entsperre sie im Seitenmenü, um sie zu veröffentlichen.“,",
+    "Beides steht im …-Menü einer Seite und in ihrem Rechtsklick-Menü in der Seitenleiste: {since=0.17.0}",
+    "– Schreibgeschützt (Schloss) verhindert versehentliche Änderungen. Alle können die Seite weiter lesen. Bis 0.16 hieß das Seite sperren.",
+    "– Mit Passwort schützen (Schlüssel) verbirgt den Inhalt, bis jemand das Schutzpasswort des Bereichs eingibt (Geschützte Seiten). Bis 0.16 hieß das Seite schützen.",
+    "Schreibgeschützt ist eine Absicherung, kein Recht: Ein Häkchen zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es Schreibschützen.",
+    "Solange eine Seite schreibgeschützt ist:",
+    "– lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist schreibgeschützt“,",
+    "– lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter Web unter Teilen sagt „Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, um sie zu veröffentlichen.“,",
     "– endet das Bearbeiten über Links; Lesen über Links und eine bestehende Veröffentlichung funktionieren weiter,",
     "– lassen sich PDFs darauf nicht anmerken und keine Besprechungen aufnehmen, und MCP-Server, Workflows, Schnellerfassung und Web-Clipper schreiben nicht hinein.",
-    "Ein Passwort für einzelne Seiten im Arbeitsbereich gibt es nicht: Wer eine Seite dort lesen darf, öffnet sie. Um Inhalte weiter zu schützen:",
+    "Um Inhalte weiter zu schützen:",
     "– Rechte: Lege sie in einen privaten Bereich oder teile die Seite nur mit ausgewählten Personen (siehe oben).",
     "– Journal-PIN: Ein Journal lässt sich mit einer PIN sperren.",
     "– Verschlüsselte Bereiche: nur mit dem Bereichsschlüssel lesbar – ohne ihn lesen nicht einmal Eigentümer oder Administratoren mit (Verschlüsselte Bereiche).",
@@ -22579,7 +22737,7 @@
    "anchor": "overview",
    "paragraphs": [
     "There is no separate administration any more: the instance is part of Settings. In its sidebar, admins see the heading Instance – admins only below the personal groups, with the instance's sections under it. The command palette (⌘/Ctrl K) offers Settings: Instance.",
-    "The sections are grouped into People (Users, Sign-in & SSO, Workspaces), Data (Storage & backup, Limits & retention, Markdown & Git export), Services (E-mail, Push notifications, Chat apps, AI, Extensions & domains), Security (Threats & incidents, Reports, Encryption, Activity log – see Security) and Operations (Monitoring, Maintenance & notices, Instance). A dot in the sidebar marks sections with warnings. Every section starts with a status line – e.g. “Scheduled backup off” with a link to the switch, or “S3 off” with a link to the guide. Every setting has exactly one home. Switches and choices save at once, with “Saving …” or “Saved” next to them; single text fields show Save once you have changed them.",
+    "The sections are grouped into People (Users, Sign-in & SSO, Workspaces), Data (Storage & backup, Limits & retention, Markdown & Git export), Services (E-mail, Push notifications, Chat apps, AI, Extensions & domains), Security (Threats & incidents, Reports, Encryption, Activity log – see Security) and Operations (Monitoring, Maintenance & notices, Instance). A dot in the sidebar marks sections with warnings. Every section starts with a status line – e.g. “Scheduled backup off” with a link to the switch, or “S3 off” with a link to the guide. Every setting has exactly one home. Switches and choices save at once (“Saving …”, “Saved”); changed text fields show Save, which turns green once saved. {since=0.17.0}",
     "Every section has its own address, e.g. /#settings/instance/storage or /#settings/instance/monitoring, also with a place inside it such as /#settings/instance/threats/incident/ for a security incident. /#settings/instance opens Instance at a glance. Old #admin addresses still lead to the new place."
    ]
   },
@@ -26942,12 +27100,13 @@
    "paragraphs": [
     "Tile Shows",
     "Database view A view of a database, as the linked database in a document shows it. With Records editable here records can be changed right on the dashboard, otherwise they are read-only.",
-    "Metric The number of records of a view (with its filters) or the sum, average, minimum or maximum of a number property. With a target a progress bar appears.",
-    "Chart Columns, bars, line or donut over a property – drawn like the chart view; a click on a record opens it. Results as CSV downloads the value per group, calculated from the records you may read. The tile is set up with Configure … in the tile menu, not with “Configure chart”. {since=0.13.0}",
+    "Metric The number of records of a view (with its filters) or the sum, average, minimum or maximum of a number property or a formula with a number result, in the format of the property (such as euros). With a target a progress bar appears. A click on the number opens the chosen view with its filters. {since=0.17.0}",
+    "Chart Columns, bars, line or donut over a property – drawn like the chart view; a click on a record opens it. The download icon Results as CSV downloads the value per group, calculated from the records you may read. The tile is set up with Configure … in the tile menu, not with “Configure chart”. {since=0.13.0}",
     "Journal streak How many days in a row you have written in a journal, plus today's entry or Write today.",
     "My due tasks Your tasks from My tasks that are due today or overdue.",
     "Recently changed The most recently changed pages and the number of unread notifications in the inbox.",
     "Text Free text in Markdown – for headings, notes or links.",
+    "Page links {since=0.17.0} Up to twelve pages as compact buttons next to each other, with icon and title. This makes a dashboard the starting point for documents, databases and other dashboards.",
     "Flowlet {since=0.16.0} A block of an installed Flowlet, offered where one is made for dashboards."
    ]
   },
@@ -26961,10 +27120,25 @@
     "Tile What you choose",
     "Database view The Database and one of its Views (forms are left out; empty means the first view), and whether Records editable here. The view keeps its own filters, sorting and layout.",
     "Metric The database, the view whose filters count (or All records), the Value – number of records, sum, average, minimum or maximum – with the Number property it is calculated from, and an optional Target.",
-    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend.",
+    "Chart The database and the view whose records it draws (or all records), the Chart type (columns, bars, line, donut), Group by (a property, or automatic) and the value per group – number of records or the sum, average, minimum or maximum of a number property. Donuts get a legend. Except as a donut, the chart also compares several series, with a legend: More values puts up to four number properties with their own calculation next to it (such as income and expenses as two lines), Series splits every group by a property. Below it, Show values opens the table with the numbers. {since=0.17.0}",
     "Journal streak The Journal. A day counts once something is written or tracked in it.",
     "Recently changed The Number of pages (1 to 20, six by default). The dashboard itself and pages you may not read are left out.",
     "Text The Text (Markdown).",
+    "Page links {since=0.17.0} The pages and, per link, an own name, otherwise the title of the page counts. Renamed and moved pages stay linked. People who may not read a page do not see its link."
+   ]
+  },
+  {
+   "slug": "dashboards",
+   "page": "Dashboards",
+   "heading": "Appearance of a metric",
+   "anchor": "appearance-of-a-metric",
+   "paragraphs": [
+    "To make important numbers stand out, a metric has the section Appearance in its settings. Left alone, the tile stays plain.",
+    "– Icon: an emoji or an icon from the selection in front of the title.",
+    "– Colour: colours the value and gives the tile a light tint, readable in light and dark.",
+    "– Hide the line with the source: leaves out the database, view and property below the value.",
+    "– Colour by value: up to three rules such as below 0 in red or at least 1000 in green. The first rule that applies counts, otherwise the tile's colour.",
+    "The number format comes from the property. On displays the tiles appear without icon and colour, page links are left out and charts show only their first value.",
     "My due tasks needs no source: it shows up to twelve of your own tasks due today or overdue, with a link to All tasks."
    ]
   },
@@ -27568,7 +27742,7 @@
    "heading": "Copy and move records",
    "anchor": "copy-and-move-records",
    "paragraphs": [
-    "A right-click on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all.",
+    "A right-click on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
     "Copying records: select records and choose Copy in the selection bar (or ⌘/Ctrl C with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.",
     "In the dialog you choose the target database in the same workspace:",
     "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; a reference to any other file stays a reference and keeps that file's permissions.",
@@ -28603,7 +28777,7 @@
     "– What works: upload files and whole folders, rename, move, copy, versions, trash, download as a ZIP. Images, PDFs, videos, audio and text files open in Flowplan, everything else is downloaded.",
     "– Limits: 50 MB per file, 500 MB per ZIP. A folder shows the newest 5,000 files.",
     "– Moving or copying to a normal space: your device decrypts the files; the server and everyone with access to the target folder can read them afterwards.",
-    "– From a normal space into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose Delete the original for good right away. In older backups it can stay longer.",
+    "– From a normal space into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose Delete the original for good right away. In older backups it can stay longer, and its file name stays in the instance's activity log.",
     "– Between spaces only the current version comes along.",
     "The server sees how many files there are, their approximate size, who uploaded them when, and the names of the folders (without Encrypt titles)."
    ]
@@ -28663,7 +28837,7 @@
    "heading": "Protect a page",
    "anchor": "protect-a-page",
    "paragraphs": [
-    "Anyone who may edit a page chooses Protect page in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a lock, its title stays visible. Remove protection works only while the space is unlocked.",
+    "Anyone who may edit a page chooses Protect with password in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. Remove password protection works only while the space is unlocked.",
     "Protecting a page revokes every share link and publication of the page and the pages below it and switches off public forms of its databases. New ones cannot be created – not even while the space is unlocked."
    ]
   },
@@ -28673,7 +28847,7 @@
    "heading": "Unlock",
    "anchor": "unlock",
    "paragraphs": [
-    "A protected page first shows This page is protected. With the protection password or Unlock with passkey the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose Lock now in the page menu.",
+    "A protected page first shows This page is protected. With the protection password or Unlock with passkey the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose Ask for the password again in the page menu.",
     "The passkey has to recognise you: Face ID, Touch ID, Windows Hello, a fingerprint or the device PIN. A security key that only checks for a touch does not do. You add a passkey under Settings → Account & security → Passkeys. In the app for iPhone, iPad and Android, whose window offers no passkeys, you unlock with Face ID, Touch ID or the fingerprint instead (see below); the desktop app offers the passkey where its window can use passkeys (Windows Hello, Touch ID in newer versions for the Mac), otherwise only the password as well.",
     "{since=0.16.0} Face ID, Touch ID or fingerprint in the app: when unlocking with the protection password, tick Unlock with Face ID in this app from now on (on Android it says fingerprint or face unlock). From then on Unlock with Face ID opens the space in this app. The app keeps a random key behind the device's biometrics, the server knows only its checksum. It holds only for this app's sign-in and for the spaces you unlocked there once with the password. A new protection password, new fingerprints or faces, signing the app out or Settings → Account & security → Unlocking in the app → Remove end it.",
     "After five wrong passwords there is a five-minute pause, after twenty in a day it stops until the next day. When someone enters a wrong password five times, the space's owner and the person who set the password are notified.",
@@ -30587,7 +30761,7 @@
    "anchor": "download-as-zip",
    "paragraphs": [
     "Download folder as ZIP packs a folder with its subfolders, Download as ZIP the files you ticked. The same entry is in the page's ⋯ menu.",
-    "– The ZIP holds only what you may read, in the current version. Locked subfolders are missing.",
+    "– The ZIP holds only what you may read, in the current version. Subfolders that are protected or below a journal with a PIN are missing as long as you have not opened them. Read-only ones are included.",
     "– Other pages below the folder, such as documents, aren't in it. The export is there for them.",
     "– At most 20,000 files and 50 GB fit into one ZIP, and two can run at a time per person.",
     "– If a file is deleted during the download, Missing files.txt in the ZIP names it."
@@ -31125,7 +31299,7 @@
     "– Optional People: one login = e-mail of a member per line. Assignees are matched through it.",
     "– For immediate updates, add the shown webhook address with the secret in the repository – on GitHub with content type JSON and the events Issues and Issue comments, on GitLab as Secret token with Issues events and Comments, on Forgejo/Gitea under Settings → Webhooks → Add webhook → Forgejo (or Gitea) with POST, content type application/json, the secret and the custom events Issues and Issue comments. Without a webhook, Flowplan syncs every 10 minutes.",
     "The sync acts as the person who set up the connection: they need edit rights on the database, and records they may not read are skipped. If they are no longer an owner of the workspace, the connection pauses until someone saves the token again.",
-    "Mapping a database: … → Sync issues in the database. Like the settings, the dialog is split into cards: Connection (connection and repository), Mapping, Sync (direction both ways, only issues → database or only database → issues, comments) and, once connected, Status. {since=0.15.0}",
+    "Mapping a database: … → Sync issues in the database. Like the settings, the dialog is split into cards: Connection (connection and repositories), Mapping, Sync (direction both ways, only issues → database or only database → issues, comments) and, once connected, Status. {since=0.15.0}",
     "Under Mapping you map properties:",
     "Issue Property",
     "Title Title",
@@ -31135,6 +31309,7 @@
     "Assignee a person (through the connection's people list)",
     "Milestone due date a date (an existing milestone with that date is set)",
     "Number and address number/text or URL – read-only",
+    "Repository a select with the repositories, needed from two",
     "Creating missing properties: when a part of the issue has no fitting property yet, Create property creates one with the right type and maps it right away; Create all missing does this for all of them at once. You get text for title and description, a select Open/Closed (plus the repository's status labels such as in progress or wontfix), a multi-select with the repository's other labels, a person with Multiple people for the assignees, a date for the milestone, a number for the number and a URL for the address. This needs the right to change the database's properties. {since=0.15.0}",
     "Open/closed prefilled: statuses that count as done under Status rules and done, or are called Done, Closed or Cancelled (also Erledigt, Geschlossen, Abgebrochen), close the issue; all others keep it open. Further statuses with the same state get the repository's matching label when it has one (e.g. In progress → in progress, In review → review). You can change everything; entries once saved stay as they are. {since=0.15.0}",
     "Two switches handle comments: issue comments appear as record comments (with name and link), and record comments go out as issue comments. Also take over existing issues fetches all existing issues on the first run; otherwise only what changes after saving. New records become issues once the mapping is saved – older records stay as they are.",
@@ -31142,6 +31317,22 @@
     "Status: the dialog shows the last pull and push, conflicts, skipped records and errors; Sync now starts a run right away. When the provider reports a rate limit, Flowplan waits for the time it gives. A repository can only be connected to one database. Disconnect ends the sync; records and issues stay.",
     "Already connected: when the repository is already connected to another database, the dialog names it and links to it and its sync, if you may open it. Otherwise it only says that it is already connected to another database – Flowplan never reveals the name or place of a database you have no access to. {since=0.15.0}",
     "Pull requests are not synced. Administrators allow own servers (GitHub Enterprise, self-hosted GitLab, your own Forgejo or Gitea) with ISSUE_SYNC_ALLOWED_HOSTS."
+   ]
+  },
+  {
+   "slug": "git-and-issues",
+   "page": "Git and issues",
+   "heading": "Several repositories in one database",
+   "anchor": "several-repositories-in-one-database",
+   "paragraphs": [
+    "One database can bring together the issues of several repositories. In the dialog, add them one at a time under Connection → Add repository, at most 20. They all use the same connection; its token needs access to each of them.",
+    "– One mapping for all: you map the status, labels and other properties once. The labels of all repositories are offered.",
+    "– The “Repository” property: this select says where a record belongs and is required from two repositories. Create property makes it with the repositories as options; when you add one later, Flowplan adds its option. The sync fills it in for records with an issue.",
+    "– New records become an issue only once you have chosen one of the repositories there. Until then they stay in Flowplan only.",
+    "– No moving: an issue stays in its repository. If you change the property of a linked record, the next sync puts it back.",
+    "– Adding and removing: a new repository only fetches its own issues. If you remove one, only its links end; the records stay and the other repositories carry on.",
+    "– Errors of one repository (such as no access) do not hold up the others. Status shows which one is affected. A rate limit applies to the whole connection.",
+    "Add the webhook in each repository, always with the same address and secret."
    ]
   },
   {
@@ -31610,8 +31801,8 @@
    "anchor": "import",
    "paragraphs": [
     "{since=0.14.1} Every import starts with Import (Settings → Import & export → Import …, “Import” in the quick search or in Getting started): an assistant in five steps – Source (drop a file and Flowplan recognises it, straight to the preview), File or Connect (Notion, BookStack: token, Test connection), What & where (what was found, with notes, and the Target space), the import's Options and Import with progress, result and Open. Anki packages and Slack exports continue in their own flow.",
-    "– Markdown, text or HTML: Markdown, text or HTML files. Headings, lists, tasks, tables, code and formulas become blocks; Mermaid code (also from HTML) becomes a code block that shows the diagram – the code is one click away (preview). This applies to every import and to pasted Markdown. Image titles and Table:/Listing: lines become captions, in HTML `/ and `. The AFFiNE import takes over the captions of images and code blocks.",
-    "– Notion, AppFlowy or Markdown export (ZIP) accepts a ZIP with Markdown and CSV files. Markdown becomes pages, CSV databases, days of a Flowplan journal (…/2026/10/2026-10-27.md below the journal) days of that journal again, Excalidraw and draw.io files whiteboards, folders sub-pages; linked images and files are uploaded, and Notion record pages are matched to their records. A Markdown export from Flowplan comes back with its page tree and databases; comments and earlier versions are left out. Up to 100 MB, by default 10,000 pages (FLOWPLAN_IMPORT_MAX_DOCS) and 100,000 records per table; single files in the ZIP as large as the largest upload (at least 10 MB); ZIPs inside it (such as Notion's “Export-…-Part-1.zip”) are unpacked too.",
+    "– Markdown, text or HTML: Markdown, text or HTML files. Headings, lists, tasks, tables, code and formulas become blocks; Mermaid code (also from HTML) becomes a code block that shows the diagram – the code is one click away (preview). This applies to all imports and pasted Markdown. Image titles and Table:/Listing: lines become captions, in HTML `/ and `. The AFFiNE import keeps captions of images and code blocks.",
+    "– Notion, AppFlowy or Markdown export (ZIP) accepts a ZIP with Markdown and CSV files. Markdown becomes pages, CSV databases, days of a Flowplan journal (…/2026/10/2026-10-27.md below the journal) days of that journal again, Excalidraw and draw.io files whiteboards, folders sub-pages; linked images and files are uploaded, and Notion record pages are matched to their records. A Markdown export from Flowplan brings back page tree and databases, not comments and earlier versions. Relations become text, number formats (euro) are lost, whiteboards and dashboards become documents. Up to 100 MB, by default 10,000 pages (FLOWPLAN_IMPORT_MAX_DOCS) and 100,000 records per table; single files in the ZIP as large as the largest upload (at least 10 MB); ZIPs inside it (such as Notion's “Export-…-Part-1.zip”) are unpacked too.",
     "– Jira or Trello: Jira or Trello – see Projects, tickets and sprints.",
     "– {since=0.10.0} Anki: a deck (.apkg) or the collection (.colpkg) becomes flashcard databases – see Import and export flashcards.",
     "– CSV: in a database, choose Import → CSV, Excel, Numbers or Markdown and pick a CSV file; the rows become records. A CSV exported from Flowplan comes back as it was: text that looks like a formula (=…, +…, @…) gets an apostrophe on export, which the import removes; a tag with a comma (“Night, Weekend”) stays one tag if it is among the column's options. People, related records, files and sprints are linked again by their unique name (people also by e-mail address); with two records called “Meeting”, the cell stays empty. Columns missing from the file are left alone.",
@@ -32421,7 +32612,7 @@
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
-    "> In the desktop app, ⌘ ⇧ P or Ctrl Shift P switches to the next profile once more than one is saved."
+    "> In the desktop app, ⌘ ⇧ P or Ctrl Shift P switches to the next profile once more than one is saved. On a Mac, ⌘ , opens the app's settings (desktop app 1.6.2), also while writing; Subscript is in the text menu."
    ]
   },
   {
@@ -32454,7 +32645,7 @@
    "anchor": "your-own-shortcuts",
    "paragraphs": [
     "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: press the new combination after it – Esc cancels. The combination applies at once and for your account on all devices and browsers.",
-    "The search field at the top of the overview filters as you type, by action name or by keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first, a second Esc closes the overview.",
+    "The search field at the top of the overview filters as you type, by action name or by keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
     "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
     "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
     "– Combinations without ⌘, Ctrl or ⌥ (like ?) only work outside text fields and the editor.",
@@ -32937,7 +33128,7 @@
    "paragraphs": [
     "Under Settings → Appearance & language → Time format you choose how Flowplan shows times of day: 24 hours (“21:05”) or 12 hours (“9:05 PM”) – whatever the language, on all devices. An example next to the choice shows the format right away. Automatic (the default) follows your phone's 24-hour setting in the iPhone, iPad and Android app, also when you change it while the app is in the background; in the browser and the desktop app it follows the regional format your browser names for Flowplan's language – English with a browser set to en-GB or en-DK shows 24 hours, with en-US 12. {since=0.14.3} If the browser names no region for that language, it follows the language – English (US) then shows 12 hours, every other language 24. With 12 hours there is no leading zero (“1:00 PM”, not “01:00 PM”). {since=0.14.3}",
     "This applies to times all over the interface, such as “Completed this day” in the journal, My tasks, chat, meetings, reminders and dates in the text. Date properties in databases follow it too, unless the property sets 24 or 12 hours itself. {since=0.16.0} E-mails, push notifications, chat apps, meeting invitations and Live Activities show times in your format as well. On Automatic they use the format your device reported last – Flowplan remembers it when you open the web app, the desktop app or the app; until then the language applies. {since=0.16.0}",
-    "What you create yourself – pages, databases, properties – stays in the language it was made in. Templates and example content exist in German and English; accounts in the other languages get the English ones."
+    "What you create yourself – pages, databases, properties – stays in the language it was made in. Templates and example content exist in German and English; accounts in the other languages get the English ones. What new office files can start with (a letter, an invoice, a pitch and so on) comes in every language. {since=0.17.0}"
    ]
   },
   {
@@ -33193,7 +33384,8 @@
    "heading": "Coloured mentions",
    "anchor": "coloured-mentions",
    "paragraphs": [
-    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain."
+    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain.",
+    "Terms that explain themselves without a link: Vocabulary. {since=0.17.0}"
    ]
   },
   {
@@ -34706,7 +34898,7 @@
     "When a file has changed, upload it as a new version instead of a second file. Its address stays, and every page that shows it shows the new content. Upload new version … and Versions … are in the file's menu: in folders, in Media, on file and image blocks, in a Files property and in the PDF viewer.",
     "Versions … shows who uploaded which version when, and how large it is. You can view, download and restore each one. Restoring makes a new version; the one so far is kept too.",
     "– The same kind: a PDF replaces a PDF, a picture a picture. The name stays, the extension follows the new content.",
-    "– Annotations on PDFs stay with the version they were made on. The new one starts without them; Flowplan tells you before the upload. When you restore the old version, they are back.",
+    "– Annotations on PDFs stay with the version they were made on. The new one starts without them; Flowplan tells you before the upload. When you restore the old version, they are back. If a new version arrives while you are still writing, your strokes can no longer be saved: Flowplan tells you, and Download with annotations gives you the PDF you wrote on together with them.",
     "– Who may do it? Everyone who may edit the file's page. People who can only read always see the current version, and so does everyone with a share link.",
     "– How long? Normally the last 20 earlier versions are kept, each for 90 days. They count towards the storage. Administrators change both – with 0 versions, a new version replaces the content for good – and see under Storage & backup how much space they take.",
     "Copies start without earlier versions, and exports contain only the current one. There are no versions for files in encrypted spaces, in the chat and in comments, for recordings and clips, and for the files of notebooks."
@@ -35585,7 +35777,7 @@
     "– You need write access to the target space; the workspace's storage quota and your personal limit are checked first (the preview already warns).",
     "– Limits per import: by default 10,000 pages (documents, folders, databases, whiteboards and collections each count as a page; as a database: 10,000 records) and 20,000 files, 5,000 records per table, per file in the ZIP as much as the largest upload, at least 10 MB (PDFs and ZIPs inside the ZIP, such as Notion's “Export-…-Part-1.zip”, up to 100 MB – within the import's limits). The operator sets pages and files with FLOWPLAN_IMPORT_MAX_DOCS and FLOWPLAN_IMPORT_MAX_FILES (Configuration). When a file brings more pages, the preview shows how many, names the limit and the variable, and Import stays disabled; files above the limit are left out (the preview counts them). Other ZIP exports and single files may be up to 100 MB. The AFFiNE workspace file (.affine), Obsidian and Confluence ZIPs and Notion, AppFlowy and Markdown ZIPs {since=0.12.3} may be as large as the largest upload (Settings → Instance → Limits & retention, per person), but at least 100 MB; FLOWPLAN_IMPORT_MAX_MB sets the limit for the whole instance (Configuration). Your limit shows by the file buttons; a larger file is refused before uploading, saying what helps (splitting the export, leaving out large attachments, a higher limit). {since=0.13.1}",
     "– Large Obsidian, Confluence, Notion and Markdown ZIPs are read where they lie after the upload – also the part ZIPs inside a large Notion export: notes and pages at once, pictures, PDFs, videos and other attachments only when they are saved – so memory stays low even for a vault of several GB. Unpacked, the content may be at most 2 GB (or twice the ZIP file, if that is more), notes and other text at most 512 MB together; the per-file limits and the zip-bomb protection apply as for every ZIP. {since=0.12.3}",
-    "– Preview and import run in the background. After the upload the page shows the progress, then the preview or the result. A reverse proxy timeout (such as a 504) no longer cancels the import. Other settings may be opened meanwhile. {since=0.13.1} Each person can run one import at a time. On large imports you see which page Flowplan is at (“Preparing page 812 of 2000”). {since=0.12.1} Flowplan saves in short steps, so the server stays responsive for everybody; if an import fails halfway, its saved pages are removed again. {since=0.12.3}",
+    "– Preview and import run in the background. The page shows the progress. A proxy timeout (such as a 504) does not cancel the import. Other settings may be opened meanwhile. {since=0.13.1} Each person can run one import at a time. A second one shows how far the first is; while it only reads, you can cancel it. {since=0.17.0} On large imports you see which page Flowplan is at (“Preparing page 812 of 2000”). {since=0.12.1} Flowplan saves in short steps, so the server stays responsive; if an import fails halfway, its saved pages are removed. {since=0.12.3}",
     "– Without enough memory for a very large workspace, Flowplan refuses the import and names what it needs. Give Flowplan more memory with NODE_OPTIONS=--max-old-space-size= (e.g. 4096) in the container, or export the workspace in several parts.",
     "– The file is uploaded only once: the preview keeps it on the server for Import. Cancelling deletes it, otherwise it goes after six hours.",
     "– The content is cleaned like when pasting: scripts, forms and embedded foreign pages are dropped. File names are cleaned; files a browser could run (HTML, SVG) are only stored for download.",
@@ -35605,7 +35797,7 @@
     "– Done – the import runs in one step. If it fails, nothing is left half imported.",
     "What it turns into:",
     "– Every HTML or Markdown file becomes a page, every folder named like a page holds its sub-pages. The IDs Notion appends to file and folder names are dropped.",
-    "– From the HTML export: toggles become toggles, toggle headings become headings that fold (or, where their content does not reach the next heading, toggles with the heading as their title). Text and background colours, tasks, nested lists, tables, formulas and image captions are kept.",
+    "– From the HTML export: toggles become toggles, toggle headings become toggle headings of the same level. Text and background colours, tasks, nested lists, tables, formulas and image captions are kept.",
     "– Every CSV file becomes a database. When both versions are there, Flowplan takes Name_all.csv (all records) instead of the current view.",
     "– Properties get their type. From the HTML export, Flowplan reads it from the tables' icons and the rows of the record pages: select and status, multi-select with Notion's colours, date with time and ranges, number with its format, checkbox, URL, e-mail, phone, person (when every name is a member of the workspace); created and last edited time become the record's timestamps. Without HTML, Flowplan recognises numbers, checkboxes, dates (also in Notion's formats such as \"September 24, 2026\" or \"24 septembre 2026\"), selects, multi-selects, links, e-mails and relations from the values. {since=0.9.7}",
     "– Relations point to the imported records – through the record pages' paths, Notion addresses or titles, also between databases of the same export. The export holds formulas and rollups only as values: they come as text and are listed in the import report. {since=0.9.7}",
@@ -35631,8 +35823,8 @@
     "– In Flowplan: open Import, choose Notion (API) as the source, paste the token into the Integration token field and choose Test connection. {since=0.14.1}",
     "– What & where lists the top-level shared pages and databases, all ticked. Untick what should stay behind, choose the target space, then Import now. If the integration sees nothing, Flowplan tells you to share the pages via Connections first.",
     "> The token reads everything shared with the integration. Paste it only into the Integration token field in Flowplan – nowhere else, not into chats, issues or e-mails either. Flowplan uses it for this import only and neither stores nor logs it. If you no longer need the integration afterwards, delete it in Notion.",
-    "The import runs in the background like a file import and fetches everything below the chosen pages: paragraphs, headings (toggle headings too), lists, to-dos, toggles, quotes, callouts, code, equations, dividers, tables, images and files, sub-pages and databases inside pages, synced blocks with the original's content, columns one after the other, page links and mentions as links to the imported pages, text styles and colours, emoji icons and covers. Bookmarks and embeds become links. Files Notion hosts itself are downloaded during the import (up to the limit for the largest file); files from elsewhere stay links. Databases keep their properties' types, options and colours; relations to databases imported along, rollups with calculations Flowplan knows, and formulas Flowplan can read become their counterparts, the rest text – listed in the import report. Notion allows at most three requests a second, so large workspaces take a while.",
-    "If Notion does not answer or answers with an error, Flowplan tries again several times, for large databases in smaller batches. If Notion still does not deliver a page, a database or part of a page, the import skips only that part and fetches the rest. The import report lists each such item under Skipped with its title and the reason (such as \"HTTP 400 · validation_error\"). Then check in Notion that the page is shared with the integration (… → Connections) and import it again on its own – or use the ZIP export. The import only stops if Notion refuses the token, delivers none of the chosen pages, or does not answer several times in a row. {since=0.12.0}"
+    "The import runs in the background like a file import and fetches everything below the chosen pages: paragraphs, headings (toggle headings too), lists, to-dos, toggles, quotes, callouts, code, equations, dividers, tables, images and files, sub-pages and databases inside pages, synced blocks with the original's content, columns side by side with their widths (at most three in a row), page links and mentions as links to the imported pages, text styles and colours, emoji icons and covers. Bookmarks and embeds become links. Files Notion hosts itself are downloaded during the import (up to the limit for the largest file); files from elsewhere stay links. Databases keep their properties' types, options and colours; relations to databases imported along, rollups with calculations Flowplan knows, and formulas Flowplan can read become their counterparts, the rest text – listed in the import report. Notion allows at most three requests a second, so large workspaces take a while.",
+    "If Notion does not answer or answers with an error, Flowplan tries again several times, for large databases in smaller batches. If Notion still does not deliver a page, a database or part of a page, the import skips only that part and fetches the rest. The import report lists each such item under Skipped with its title and the reason (such as \"HTTP 400 · validation_error\"). Then check that the page is shared with the integration (… → Connections) and import it again, or use the ZIP export. The import only stops if Notion refuses the token, delivers none of the chosen pages, or does not answer several times in a row. {since=0.12.0}"
    ]
   },
   {
@@ -35731,8 +35923,8 @@
     "– Calendars in Apple Calendar with one configuration profile instead of typing CalDAV credentials.",
     "– Staying signed in and app lock: the app stays signed in while you use it or its widgets (default: 90 days without use, see Stay signed in). If you like, Flowplan only unlocks with Face ID, Touch ID, a fingerprint or the device code – on iPhone, iPad and Android, again after more than a minute in the background.",
     "– Swipe from the left edge (iPhone, iPad, Android): goes one step back at the very edge; a swipe a little further in opens the sidebar. {since=0.17.0} In Settings → Appearance & language → Swipe from the left edge you can choose Open sidebar per device; the arrows at the top left then go back. If you had chosen Open sidebar before 0.17.0, choose it once more. On iPhone and iPad this needs an app after 1.0.12. In the Android app {since=0.9.7}, with Open sidebar the app keeps a strip of the left edge (in the middle of its height) from the system's back gesture so the swipe reaches the page; with Back the edge stays the system's back gesture. This needs an Android app after 1.0.13; older Android apps are not offered the choice.",
-    "– Swipe from the right edge: {since=0.12.3} while Swipe from the left edge is on Back, a swipe from the right edge goes forward again – like the → arrow at the top left, and only when there is a step forward. A round arrow comes in with your finger; let go past the threshold (the app taps once) and you go forward, otherwise nothing changes. Over a table, board or timeline that can still scroll to the right, the swipe scrolls it; dialogs, the panel on the right, Ask AI, comments, whiteboards and selected text are left alone too. On iPhone and iPad this works with every app that offers the choice; on Android it needs app 1.1.11 or newer, which keeps a strip of the right edge (in the middle of its height) from the system's back gesture. With Open sidebar the right edge stays as it was.",
-    "– Back: the back gesture or button (Android) – and on iPhone and iPad the swipe from the left edge while it is on Back – first closes what is open (menu, dialog, sidebar) and then goes up a level: from a settings section to the list, from a record to its database, from a page to the previous page. {since=0.17.0} In the browser on a phone the back button likewise closes what is on top first.",
+    "– Swipe from the right edge: {since=0.12.3} while Swipe from the left edge is on Back, a swipe from the right edge goes forward again – like the → arrow at the top left, and only when there is a step forward. A round arrow comes in with your finger; let go past the threshold (the app taps once) and you go forward, otherwise nothing changes. A table, board or timeline that can still scroll right scrolls instead; dialogs, the panel on the right, Ask AI, comments, whiteboards and selected text are left alone too. On iPhone and iPad this works with every app that offers the choice; on Android it needs app 1.1.11 or newer, which keeps a strip of the right edge (in the middle of its height) from the system's back gesture. With Open sidebar the right edge stays as it was.",
+    "– Back: the back gesture or button (Android) – and on iPhone and iPad the swipe from the left edge while it is on Back – first closes what is open (menu, dialog, sidebar) and then goes up a level: from a settings section to the list, from a record to its database, from a page to the previous page. In the App settings (iPhone, iPad) only their buttons do. {since=0.17.0} In a phone's browser the back button also closes what is on top first.",
     "– Like an app {since=0.16.0}: on phones, dialogs and menus open as a sheet from the bottom (swipe down closes) above the keyboard; pulling a list down reloads it; pages slide in; ticking and deleting tap in the hand.",
     "– Exports and downloads go to the system's share menu (e.g. \"Save to Files\").",
     "– Without a connection: the app opens the profile's offline copy, on iPhone and iPad too – see Offline in the app for iPhone and iPad. The copy is not a backup: if the server is lost, the app cannot bring the data back.",
@@ -36782,7 +36974,7 @@
     "– Versions: overwriting a file makes a new version. This also holds for programs that first write a temporary file and then rename it.",
     "– Deleting: files and folders go to the trash.",
     "– Limits: the largest file, the storage and the checks of files are the same as when uploading. Photos lose the place they were taken.",
-    "– Locks: when a program opens a file for editing, nobody else can change it over the network drive or in the office editor. The other way round, a file is locked while somebody edits it in the office editor. The web app itself doesn't follow these locks. A forgotten lock ends after an hour at most."
+    "– Locks: when a program opens a file for editing, nobody else can change it over the network drive or in the office editor. The other way round, a file is locked while somebody edits it in the office editor; in Flowplan's own editors from the first change until it is closed. The web app itself doesn't follow these locks. A forgotten lock ends after an hour at most."
    ]
   },
   {
@@ -37283,7 +37475,7 @@
    "anchor": "",
    "paragraphs": [
     "You edit Word, Excel and PowerPoint files right in Flowplan, several people at once too. Flowplan has editors of its own for text documents, spreadsheets and presentations. The files stay ordinary .docx, .xlsx and .pptx files that other programs open as well.",
-    "If the administrators run an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that opens the files instead. Then OpenDocument and older formats work too."
+    "If the administrators run an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that opens the files instead. Setting up an office server explains how."
    ]
   },
   {
@@ -37324,7 +37516,7 @@
    "paragraphs": [
     "The editor saves by itself. Everything that happens in one session becomes one version of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it. The file as it was before stays under Versions …. The version's number counts every save, so it can skip some.",
     "Files, their versions and changes not yet written to the file count towards the storage of the account and the workspace.",
-    "If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version and offers yours as a download. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under Versions …. If your instance keeps no earlier versions at all, it is gone in this case."
+    "If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version. What you have written so far becomes a version of its own under Versions …, and you can download it. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under Versions …. If your instance keeps no earlier versions at all, it is gone in this case."
    ]
   },
   {
@@ -37334,7 +37526,7 @@
    "anchor": "flowplan-s-own-editors-beta",
    "paragraphs": [
     "The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.",
-    "At the top you see whether everything is saved and who else is in the file."
+    "At the top you see whether everything is saved and who else is in the file. Saved means it is in the file. If you close the tab before that, the browser asks first. If you close it anyway, the changes get into the file as soon as someone opens it for editing in the editor again."
    ]
   },
   {
@@ -37344,9 +37536,9 @@
    "anchor": "downloading",
    "paragraphs": [
     "Download at the top right opens a menu. Word, Excel or PowerPoint downloads the file itself. The other formats are made in the browser from what is open right now, even if it isn't saved yet.",
-    "– PDF opens the print dialog, where you choose \"Save as PDF\". The text stays selectable. Spreadsheets are fitted to the page width, very wide ones are spread over several pages, and frozen rows repeat on every page. Hidden sheets and slides are left out, and so are charts and pictures in spreadsheets.",
+    "– PDF opens the print dialog, where you choose \"Save as PDF\". The text stays selectable. Spreadsheets are fitted to the page width, very wide ones are spread over several pages, and frozen rows repeat on every page. Hidden sheets and slides are left out, and so are pictures in spreadsheets.",
     "– Text document: Markdown, Web page (HTML) and Plain text keep headings, lists, tables and footnotes, Markdown and the web page the pictures too. Tracked changes count as accepted. Comments, headers and footers are left out.",
-    "– Spreadsheet: CSV, this sheet only holds the open sheet, in English with commas and decimal points. OpenDocument holds all sheets with formulas, colors and borders; if something is missing, a notice says so.",
+    "– Spreadsheet: CSV, this sheet only holds the open sheet, in English with commas and decimal points. OpenDocument holds all sheets with formulas, colours and borders; if something is missing, a notice says so.",
     "– Presentation: Pictures of the slides makes a PNG of every slide, in a ZIP file if there are several."
    ]
   },
@@ -37357,6 +37549,10 @@
    "anchor": "text-documents",
    "paragraphs": [
     "Pages as on paper, with paragraph styles, fonts, lists, tables, pictures, links, headers and footers. Find in the document replaces, too.",
+    "– Insert → Table of contents collects the headings of levels 1 to 3 and puts them before the paragraph with the caret. A click jumps to the place. After changes, choose Insert → Update table of contents. In the file it is a real Word table of contents.",
+    "– Insert → Footnote puts a footnote at the caret. Its text is at the foot of the page; click it there to change it.",
+    "– Page setup sets paper size, portrait or landscape, margins and page numbers, for the whole document or only the current section.",
+    "– Outline shows all headings beside the pages, to jump with.",
     "– Comments: select text and choose Comment on the selection. All comments and their replies are on the right.",
     "– Track changes marks what you write and delete. Others accept or reject it under Comments and changes, or later in Word.",
     "– Undo takes back only your own changes.",
@@ -37370,7 +37566,15 @@
    "anchor": "spreadsheets",
    "paragraphs": [
     "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language.",
-    "– Charts, pivot tables, comments, dropdown lists, pictures and table filters aren't shown here. They stay in the file.",
+    "The Data menu holds:",
+    "– Sort ascending and Sort descending: whole rows are ordered by the column of the chosen cell. With First row is a heading, that row stays on top.",
+    "– Conditional formatting …: rules colour cells, for example from a value on, for duplicates, as a colour scale or data bars. Rules from Excel files are in the same list.",
+    "– Dropdown list …: gives cells a list, from your own values or from other cells. The arrow at the cell or Alt+↓ opens it. Other values decides what happens to anything else that is typed. As in Excel, pasted values aren't checked.",
+    "– Insert chart …: the selected cells become a column, bar, line, area, pie, doughnut or scatter chart. You change its kind, range, title, legend and colours beside it. Drag it or use the arrow keys to move it, use the handles to resize it and press Delete to remove it.",
+    "– Insert Flowplan database …: the columns and records of a view go into the sheet from the chosen cell on, 10,000 at most. Later changes in the database don't follow, and everyone who may open the file sees the values.",
+    "Find and replace (Ctrl/Cmd+F) searches this sheet or all sheets.",
+    "– Pivot tables, comments, pictures and table filters aren't shown here. They stay in the file.",
+    "– Kinds of charts Flowplan does not draw (such as 3D or combo charts) appear as a placeholder and stay in the file.",
     "– In very large spreadsheets (more than 100,000 cells), undoing a deleted row takes a few seconds."
    ]
   },
@@ -37383,7 +37587,7 @@
     "Slides with layouts, text, shapes, pictures, tables and speaker notes. Present shows the slides on the full screen.",
     "– Present with presenter view opens a second window with the current and the next slide, your notes and the time. Drag the window with the slides to your audience's screen and press F there for full screen. On a phone, Notes shows your notes below the slide while presenting.",
     "– Transition sets how a slide appears: Fade, Push in or Wipe. Apply to all slides sets it everywhere. It is in the PowerPoint file too. If your device is set to reduce motion, it is skipped. Transitions Flowplan doesn't know stay in the file and appear here as a fade.",
-    "– You see charts but can't change them here. The same goes for text in groups and in SmartArt.",
+    "– You see charts on slides but can't change them here. The same goes for text in groups and in SmartArt.",
     "– Animations don't play here. They stay in the file.",
     "– If two people change the same table at the same time, the last change counts."
    ]
@@ -37419,15 +37623,23 @@
     "– Protected pages and journals with a PIN: their files don't open in the editor.",
     "– Share links and published pages: visitors without an account only see the preview.",
     "– Files from the chat: put them in a folder first.",
-    "– Renaming and \"Save as\" in the editor: do both in Flowplan.",
-    "Only with an office server: it decides which files can be edited and which only be viewed, and it always needs a connection. When you sign out of Flowplan, editing ends as well, so close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload."
+    "– Renaming and \"Save as\" in the editor: do both in Flowplan."
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
-   "heading": "Setting up an office server",
-   "anchor": "setting-up-an-office-server",
+   "slug": "office-server",
+   "page": "Setting up an office server",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "You edit Word, Excel and PowerPoint files in Flowplan without a server of your own too. With an office server (Collabora Online, OnlyOffice or its fork Euro-Office), that server opens the files, in a new tab. Then OpenDocument and older formats work as well, and you have everything these programs can do."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Setting up an office server",
+   "heading": "What you need",
+   "anchor": "what-you-need",
    "paragraphs": [
     "You need",
     "– a server with enough memory. OnlyOffice asks for at least 4 GB of RAM, two cores and 2 GB of swap. With Collabora Online it depends on the number of open documents.",
@@ -37437,8 +37649,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Collabora Online",
    "anchor": "collabora-online",
    "paragraphs": [
@@ -37469,8 +37681,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "OnlyOffice",
    "anchor": "onlyoffice",
    "paragraphs": [
@@ -37500,8 +37712,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Euro-Office",
    "anchor": "euro-office",
    "paragraphs": [
@@ -37532,8 +37744,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Entering it in Flowplan",
    "anchor": "entering-it-in-flowplan",
    "paragraphs": [
@@ -37545,8 +37757,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Environment variables",
    "anchor": "environment-variables",
    "paragraphs": [
@@ -37561,8 +37773,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "Security",
    "anchor": "security",
    "paragraphs": [
@@ -37576,8 +37788,8 @@
    ]
   },
   {
-   "slug": "office-editing",
-   "page": "Editing office files",
+   "slug": "office-server",
+   "page": "Setting up an office server",
    "heading": "When it doesn't work",
    "anchor": "when-it-doesn-t-work",
    "paragraphs": [
@@ -37588,6 +37800,15 @@
     "The editor says it isn't allowed Flowplan is missing in aliasgroup1 or IP_FILTER_RULES.",
     "The editor can't load the file The office server doesn't reach APP_URL. If there is a sign-in of its own in front of Flowplan (Cloudflare Access, Pangolin or another proxy), exclude /api/wopi/ from it.",
     "The security center says \"Office request without a valid signature refused\" The clocks of the two servers differ, or the office server reaches Flowplan at another address than APP_URL. Then set OFFICE_WOPI_URL."
+   ]
+  },
+  {
+   "slug": "office-server",
+   "page": "Setting up an office server",
+   "heading": "Good to know",
+   "anchor": "good-to-know",
+   "paragraphs": [
+    "The office server decides which files can be edited and which only be viewed, and it always needs a connection. When you sign out of Flowplan, editing ends as well, so close the editor first. After ten hours a session ends by itself; a quarter of an hour before, a note asks you to reload."
    ]
   },
   {
@@ -37624,9 +37845,9 @@
     "Flowplan asks. {since=0.9.7} Offline is off on every new device. Every browser and device asks once with a small card – after a new account's introduction only a week later {since=0.17.0} –: Work offline on this device too? with Use offline, Later and Don't ask again. The device remembers the answer; Later asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.",
     "The whole app on the device",
     "The copy holds the whole app – not only the parts you already opened online. The editor, calendar, timeline and gallery views, dashboards, charts, whiteboards, notebooks, math, Mermaid diagrams and the PDF viewer then load without a connection as well.",
-    "– Storage: about 18 MB on the device (around 5 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
+    "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
-    "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.7.0) · 18 MB” – or how many files are still missing.",
+    "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
     "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
@@ -37654,9 +37875,9 @@
     "Flowplan asks. {since=0.9.7} Offline is off on every new device. Every browser and device asks once with a small card – after a new account's introduction only a week later {since=0.17.0} –: Work offline on this device too? with Use offline, Later and Don't ask again. The device remembers the answer; Later asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.",
     "The whole app on the device",
     "The copy holds the whole app – not only the parts you already opened online. The editor, calendar, timeline and gallery views, dashboards, charts, whiteboards, notebooks, math, Mermaid diagrams and the PDF viewer then load without a connection as well.",
-    "– Storage: about 18 MB on the device (around 5 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
+    "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
-    "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.7.0) · 18 MB” – or how many files are still missing.",
+    "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
     "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
@@ -37684,9 +37905,9 @@
     "Flowplan asks. {since=0.9.7} Offline is off on every new device. Every browser and device asks once with a small card – after a new account's introduction only a week later {since=0.17.0} –: Work offline on this device too? with Use offline, Later and Don't ask again. The device remembers the answer; Later asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.",
     "The whole app on the device",
     "The copy holds the whole app – not only the parts you already opened online. The editor, calendar, timeline and gallery views, dashboards, charts, whiteboards, notebooks, math, Mermaid diagrams and the PDF viewer then load without a connection as well.",
-    "– Storage: about 18 MB on the device (around 5 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
+    "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
-    "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.7.0) · 18 MB” – or how many files are still missing.",
+    "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
     "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
@@ -38443,7 +38664,7 @@
     "Change icon, change cover Emoji, Icons (in ten colours), Image or Remove icon {since=0.12.4}; upload, choose or Draw a cover (Edit drawing reopens it {since=0.11.3}), position, crop or rotate it {since=0.13.0}.",
     "Full width The content uses the whole window width – for everyone. With Show pages at full width under Settings → Appearance & language → Editor you see every page this way; it then says \"Your setting\". {since=0.9.6}",
     "Change font Default, serif or mono for this page.",
-    "Lock page No accidental changes until someone unlocks it (details).",
+    "Read-only No accidental changes until someone switches it off (details).",
     "Duplicate A copy with sub-pages, databases and files; internal links point to the copies.",
     "Move Below another page, into another space or workspace.",
     "Save as template See Templates.",
@@ -38466,7 +38687,7 @@
    "heading": "Right-click in the sidebar",
    "anchor": "right-click-in-the-sidebar",
    "paragraphs": [
-    "Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly: Open in new tab, Open in split view, Copy link, Add to favourites, Share, Add sub-page, Change icon, Duplicate, Move, Export, Lock page and Move to trash. Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}"
+    "Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly: Open in new tab, Open in split view, Copy link, Add to favourites, Share, Add sub-page, Change icon, Duplicate, Move, Export, Read-only and Move to trash. Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}"
    ]
   },
   {
@@ -38486,7 +38707,7 @@
    "paragraphs": [
     "– Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its sub-page. On touch screens a handle picks something up after a short hold (about 0.3 seconds) – also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, Esc cancels. {since=0.12.1} On phones and tablets the handle and the + appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}",
     "– Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}",
-    "– Select pages (the tick icon on a space) or ⇧-click marks pages (Ctrl/⌘-click then adds more). The selection bar offers Move, Duplicate and Trash; ⋯ or a right-click (long press) on a selected page also Lock pages and Unlock pages, Add to favourites or Remove from favourites, and Copy links. If only some are locked or starred, both actions show (\"Lock 2 pages\"). Locking skips pages you may not edit; sub-pages stay unlocked. {since=0.9.6} Without a selection, ⇧-click marks everything from the open page on, within a space. {since=0.16.1}",
+    "– Select pages (the tick icon on a space) or ⇧-click marks pages (Ctrl/⌘-click then adds more). The selection bar offers Move, Duplicate and Trash; ⋯ or a right-click (long press) on a selected page also Make read-only and Allow editing, Add to favourites or Remove from favourites, and Copy links. If only some are read-only or starred, both actions show with their number. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, ⇧-click marks everything from the open page on, within a space. {since=0.16.1}",
     "– Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as records, after a summary of the changes. Into a database, Move asks: As records (the default) or As sub-pages. {since=0.13.3}",
     "– Actions on a selection take up to 1000 pages at a time, all or nothing; above that they are disabled. Copy links works for any number. {since=0.12.3}",
     "– Move searches destinations and shows the five used last (keys). {since=0.13.3}",
@@ -38588,7 +38809,7 @@
     "– Restore brings a page back with the sub-pages that were deleted together with it. Sub-pages that were already in the trash before stay there – with their own retention period.",
     "– Delete permanently next to a page deletes it together with its sub-pages in the trash. The dialog names the page and how many sub-pages go with it. You need the same right as for deleting it: editing the page. Sub-pages you may not edit stay in the trash on their own.",
     "– Empty trash deletes everything in the trash you may delete: pages you may edit, spaces you manage and deleted records you may edit. The dialog shows the counts first. Pages from other people's private spaces and pages you can only read are left untouched.",
-    "– Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links from other pages then point to a deleted page. This cannot be undone; a backup is the only way back.",
+    "– Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links then point to a deleted page. Only a backup restores it. File names stay in the activity log.",
     "– After 30 days in the trash everything is deleted permanently by itself – pages, spaces, records, files and templates. The line at the top names the period, and every page shows how many days it has left. Admins change the period under Limits & retention (0 = never automatically).",
     "Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with Undo – for about six seconds, longer while the pointer or the focus rests on it. Undo or ⌘ Z (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once."
    ]
@@ -39605,7 +39826,7 @@
    "paragraphs": [
     "Publishing needs edit rights on the page, just like creating links – someone who may only read the page can't make it public. It also works while the page is open in reading mode.",
     "When the Publish on the web switch is greyed out, the reason is shown below it:",
-    "– The page is locked: unlock it in the page menu (Page actions). A locked page is protected against every change, including changes to who can see it.",
+    "– The page is read-only: switch Read-only off in the page menu (Page actions). A read-only page is protected against every change, including changes to who can see it.",
     "– The feature is switched off for the instance (Settings → Instance → Name & version → Features → Features of this instance {since=0.14.1}): pages of a switched-off feature open read-only and can't be published.",
     "– You don't have edit rights on the page.",
     "Anyone who has the link can pass it on – a published page is public. To control who sees it, use a link with a password and expiry date or invite people."
@@ -39823,6 +40044,7 @@
    "anchor": "reading-mode",
    "paragraphs": [
     "The book icon in the top bar (on a phone Reading mode in the ⋯ menu, or ⌘ ⌥ E, quick search → > reading) opens a document for reading only: nothing changes by accident, handles and the block menu disappear – handy on the phone and when reading aloud or presenting. The pencil switches back to editing. Tasks cannot be ticked off in reading mode – hovering the box shows \"Cannot be changed in reading mode\". {since=0.9.6} The device remembers the mode per page; permissions stay the same, and others keep their own mode. Database records have the same book icon at the top of the record (see Databases).",
+    "Reading mode also leaves out changing the icon and cover and Move to trash, for pages and for opened records. Switch back to Edit when you need them. Status, date and other properties of a record can still be changed. {since=0.17.0}",
     "Reading mode also covers everything embedded in the page. In linked databases the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.16.0} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode."
    ]
   },
@@ -42995,8 +43217,8 @@
     "{since=0.12.0} Records without a value sort last, even descending.",
     "{since=0.14.3} Select and multi-select sort by the order of options, like the board columns. Older sorts stay alphabetical; switch them in the sort menu.",
     "New view: + next to the view tabs, then choose one of the 13 layouts. View and properties controls which properties are visible and in which order.",
-    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records are kept; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
-    "Default view: the view that appears first when the database is opened – the board instead of the table, for example. Without it, the first view opens. A small star in the tab marks it; it can also be set in the view settings (handy on a phone)."
+    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records are kept; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
+    "Default view: the view that appears first when the database is opened; without it, the first one. A small star in the tab marks it; it can also be set in the view settings."
    ]
   },
   {
@@ -43006,7 +43228,7 @@
    "anchor": "reordering-records-by-dragging",
    "paragraphs": [
     "In tables, lists, feeds, boards and galleries, records can be dragged by their handle (⋮⋮); cards also by the whole card with the mouse.",
-    "– Mouse: dragging starts only after the pointer has moved a few pixels – a simple click still opens the record, or on the handle the Move record dialog. While dragging, a lifted copy follows the pointer and a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).",
+    "– Mouse: a simple click still opens the record, or on the handle the Move record dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).",
     "– Scrolling at the edges: near the edge of the table, the board or the window the view scrolls along, sideways as well as up and down.",
     "– Cancel: Esc during the drag puts everything back; nothing is changed.",
     "– Touch screens: hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens Move record. On boards the card handle and the column handle drag right away.",
@@ -43044,7 +43266,7 @@
     "– Add group to the right of the columns creates your own status, such as \"Waiting for customer\", as a new option of the grouping select property and a column of its own.",
     "– Without a select property, Add group creates a \"Status\" property with your group as its option and groups the board by it; records stay in \"No group\". {since=0.13.3}",
     "– Columns and swimlanes: the Group chip in the toolbar opens Group by: Automatic – the default – takes the first select property, or pick any property. Once a property is picked, Swimlanes by splits the board into rows by a second one (No swimlanes removes them); Hide empty groups and Sort groups follow below.",
-    "– {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest. Tint columns under Configure view (on by default) tints each column in its option's colour.",
+    "– {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations, people, date, the rest. {since=0.17.0} Checkboxes unticked too. Tint columns under Configure view (on by default) tints the columns.",
     "– With multi-select and relations, a card can appear in several columns; moving it only replaces the respective assignment.",
     "– With a mouse, handle and open icon appear on hover or focus. On touch devices they stay: drag cards by their handle (swiping scrolls) and columns by the ⋮⋮ handle in their header; with the mouse, by their header. Esc cancels. {since=0.14.1}"
    ]
@@ -43157,7 +43379,7 @@
    "heading": "Gallery",
    "anchor": "gallery",
    "paragraphs": [
-    "Cards with a preview image and all ticked, filled-in properties (as on the board). The image comes from content, cover or a files property, filling the card or fitted in.",
+    "Cards with a preview image and all ticked, filled-in properties. The image comes from content, cover or a files property, filling the card or fitted in.",
     "{since=0.14.0} New galleries start with Cover, else first image.",
     "Group {since=0.16.0} puts cards into collapsible groups, as in tables."
    ]
@@ -43168,8 +43390,8 @@
    "heading": "List",
    "anchor": "list",
    "paragraphs": [
-    "Compact rows with the title and up to three filled-in properties, good for long collections.",
-    "Drag the titles' right edge to set their width, so the properties follow right after them; double-click it for automatic. {since=0.13.3}"
+    "Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0}",
+    "Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}"
    ]
   },
   {
@@ -43199,9 +43421,10 @@
    "anchor": "chart",
    "paragraphs": [
     "Configure chart (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; Results as CSV exports the values you may read.",
+    "Charts fit the width; dates and numbers follow their property's format. {since=0.17.0}",
     "– Series split every group by another property, side by side or stacked.",
     "– More values put up to four additional calculations next to the main value, such as \"sum of costs\" next to \"sum of revenue\" per month. Every value becomes a series of its own with a legend; series and more values cannot be combined.",
-    "Sankey diagram (flows) is one more chart type: every record flows from the value of its source to the value of its target – two properties such as From and To – with one per record (count) or the sum of a number property as the amount; optionally with a unit such as €. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV. Flow diagrams also exist as a block in documents, see flow diagrams."
+    "Sankey diagram (flows) lets every record flow from the value of its source to the value of its target – such as From and To – with one per record (count) or the sum of a number property as the amount; optionally with a unit (€). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in the table and the CSV. In documents: flow diagrams."
    ]
   },
   {
@@ -43235,6 +43458,95 @@
     "– In a record template, This record stays a reference to each record: every project you create from the template shows its own tasks.",
     "– When you insert the view with /db, Only show records related to this record sets up the filter in one step, using the first relation of the chosen database to this record.",
     "– You only see records you may see in the source. On a normal page, This record stands for no record; a note in the embed says so."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "",
+   "anchor": "",
+   "paragraphs": [
+    "A vocabulary collects your team's terms and explains them where they stand: Flowplan marks them in documents, records and whiteboards and shows the explanation on hover."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Create a vocabulary",
+   "anchor": "create-a-vocabulary",
+   "paragraphs": [
+    "Any database can be a vocabulary. In the database, open ⋯ → Vocabulary and switch on This database is a vocabulary (editing rights needed). Every record is then a term:",
+    "– Title: the term.",
+    "– Aliases: synonyms, abbreviations and inflected forms, such as “contracts” for “contract”. They are marked in the same way.",
+    "– The record's content: the explanation, with formatting, links and pictures. If it is empty, the first text property with something in it is shown.",
+    "The Glossary template from the marketplace is quicker: it brings a definition, an area and aliases and already is a vocabulary. A workspace can have several vocabularies."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Look of the marks",
+   "anchor": "look-of-the-marks",
+   "paragraphs": [
+    "In the same dialog you choose for each vocabulary:",
+    "– Mark: a dotted, dashed, solid or wavy line, or a coloured background. The default is a thin dotted line.",
+    "– Colour: one of the option colours, or none.",
+    "– Colour of each term by: a select property, such as Area. Each term then takes the colour of its option; terms without a value keep the vocabulary's colour."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "See an explanation",
+   "anchor": "see-an-explanation",
+   "paragraphs": [
+    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it. Open record takes you to the term. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Add a term from a text",
+   "anchor": "add-a-term-from-a-text",
+   "paragraphs": [
+    "Select a word or a short phrase in the document and choose Add to vocabulary in the text menu. You can write the explanation right there, or continue in the record with Add and open. With several vocabularies you pick one. If the term already exists, the entry reads Open in vocabulary. You only see it when you may add records to at least one vocabulary.",
+    "The explanation goes into the first text property that everyone may read. If the vocabulary has none, you write it in the record."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "What is marked",
+   "anchor": "what-is-marked",
+   "paragraphs": [
+    "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
+    "– The longest term wins: “Definition of Done” comes before “Definition”.",
+    "– Not marked are links, code, formulas and mentions, the term's own record, and presentations.",
+    "– Whiteboards: sticky notes, text elements and the text of shapes.",
+    "The marks are display only. They are never part of the document or the whiteboard, so they are missing from the history, from exports, in print and on published pages and share links. Encrypted spaces have neither vocabularies nor marks."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Who sees the terms",
+   "anchor": "who-sees-the-terms",
+   "paragraphs": [
+    "Everyone who may read the database. Restricted records and properties count here too: anyone who may not read a term sees neither the mark nor the name. Guests only see vocabularies shared with them.",
+    "If the marks distract you, switch them off for yourself: Settings → Appearance & language → Mark vocabulary. Nothing changes for others."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
+   "heading": "Limits",
+   "anchor": "limits",
+   "paragraphs": [
+    "– 5,000 terms per workspace, over all vocabularies.",
+    "– Terms and aliases of 2 to 100 characters.",
+    "– 5,000 marks per document.",
+    "– The card shows the first 20 blocks of the explanation; the record has the rest.",
+    "New and changed terms appear in open documents after a moment, without reloading."
    ]
   },
   {
@@ -44205,6 +44517,7 @@
     "join, first, last, count {{Find.records \\ join: \", \"}} lists to text",
     "upper, lower, trim, replace, number, plain, json reshape text",
     "Built-in values: $today, $now, $run, $workflow, $runner, and inside “For each” $item and $index. Placeholder values are always inserted as text, never as HTML.",
+    "Conditions (If, Switch, Find records) also compare with several values (“is any of”), a range (“is between”) or a period. A date counts for the day in the workflow's time zone. {since=0.17.0}",
     "Pointing to nothing: When a placeholder names a node that does not exist, or a value the node does not give, the check warns on the canvas and when activating – also through the API and MCP. You can activate the workflow anyway; the placeholder then stays empty. In the API and MCP it starts with the node's id ({{n_start01.page.id}}), not its name. Values only a run knows, such as the content of a webhook, are not reported. {since=0.16.1}"
    ]
   },
@@ -44638,13 +44951,16 @@
    "heading": "Locking and protecting pages",
    "anchor": "locking-and-protecting-pages",
    "paragraphs": [
-    "Lock page in a page's … menu – or in its right-click menu in the sidebar, as Lock pages for several selected pages – protects a page against accidental changes. It is a safeguard, not a permission: anyone who may edit the page can lift it with Unlock page. Only the page itself is locked, not its sub-pages.",
-    "While a page is locked:",
-    "– its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover; the editor says \"The page is locked – cannot be changed\",",
-    "– it cannot be moved, published or its publication changed; the Web tab under Share says \"The page is locked – unlock it in the page menu to publish it.\",",
+    "Both are in a page's … menu and in its right-click menu in the sidebar: {since=0.17.0}",
+    "– Read-only (padlock) prevents accidental changes. Everyone can still read the page. Up to 0.16 this was Lock page.",
+    "– Protect with password (key) hides the content until someone enters the space's protection password (Protected pages). Up to 0.16 this was Protect page.",
+    "Read-only is a safeguard, not a permission: a tick shows whether it is on, and anyone who may edit the page can switch it off there. It covers only the page itself, not its sub-pages. For several selected pages it is called Make read-only.",
+    "While a page is read-only:",
+    "– its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover; the editor says \"The page is read-only\",",
+    "– it cannot be moved, published or its publication changed; the Web tab under Share says \"The page is read-only. Switch that off in the page menu to publish it.\",",
     "– editing through links stops; reading through links and an existing publication keep working,",
     "– PDFs on it cannot be annotated and meetings not recorded, and the MCP server, workflows, quick capture and the web clipper do not write into it.",
-    "There is no password for single pages inside a workspace: whoever may read a page there opens it. To protect content further:",
+    "To protect content further:",
     "– Permissions: keep it in a private space or share the page only with chosen people (see above).",
     "– Journal PIN: a journal can be locked with a PIN.",
     "– Encrypted spaces: readable only with the space key – not even owners or administrators read them without it (Encrypted spaces).",

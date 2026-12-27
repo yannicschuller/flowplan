@@ -151,8 +151,8 @@ export const extraDatabases: ExtraDatabase[] = [
       en: "A team's terms and abbreviations with definition, area, synonyms and source – as a list and by area.",
     },
     description: {
-      de: "Eine gemeinsame Sprache für Team, Kunden und Neue.\n\n- Eigenschaften: **Begriff**, **Kurzdefinition**, **Bereich**, **Synonyme** (über die Alias-Eigenschaft auch per @ auffindbar), **Quelle**\n- Ansichten: **A–Z**, **Nach Bereich**\n- Die Seite eines Eintrags bietet Platz für Beispiele und Abgrenzungen\n\nTipp: Begriffe in anderen Seiten mit @ verlinken – so landet man von überall direkt bei der Definition.",
-      en: "A shared language for the team, customers and newcomers.\n\n- properties: **term**, **short definition**, **area**, **synonyms** (findable with @ as aliases), **source**\n- views: **A–Z**, **by area**\n- each record's page has room for examples and distinctions\n\nTip: link terms in other pages with @ – then the definition is one click away from everywhere.",
+      de: "Eine gemeinsame Sprache für Team, Kunden und Neue.\n\n- Eigenschaften: **Begriff**, **Kurzdefinition**, **Bereich**, **Synonyme** (über die Alias-Eigenschaft auch per @ auffindbar), **Quelle**\n- Ansichten: **A–Z**, **Nach Bereich**\n- Die Seite eines Eintrags bietet Platz für Beispiele und Abgrenzungen\n\nDas Glossar ist ein Vokabular: Seine Begriffe werden überall im Arbeitsbereich markiert und zeigen beim Überfahren ihre Erklärung (ab Flowplan 0.17.0, abschaltbar im Menü ⋯ der Datenbank).",
+      en: "A shared language for the team, customers and newcomers.\n\n- properties: **term**, **short definition**, **area**, **synonyms** (findable with @ as aliases), **source**\n- views: **A–Z**, **by area**\n- each record's page has room for examples and distinctions\n\nThe glossary is a vocabulary: its terms are marked everywhere in the workspace and show their explanation on hover (from Flowplan 0.17.0, switched off in the ⋯ menu of the database).",
     },
     fields: [
       { id: "title", name: "Begriff", type: "text" },
@@ -162,6 +162,7 @@ export const extraDatabases: ExtraDatabase[] = [
       { id: "source", name: "Quelle", type: "url" },
     ],
     views: [view("az", "A–Z", "table", { sorts: [{ field: "title", direction: "asc" }] } as Partial<View>), view("area", "Nach Bereich", "board", { groupBy: "area" }), view("list", "Liste", "list")],
+    settings: { vocabulary: { style: "dotted", color: "blue" } },
     rows: [
       { cells: { title: "Definition of Done", definition: "Gemeinsame Liste, wann eine Aufgabe wirklich fertig ist.", area: "Technik", aliases: ["DoD"] }, content: "<h2>Beispiel</h2><ul><li><p>Code geprüft</p></li><li><p>Tests grün</p></li><li><p>Dokumentation aktualisiert</p></li></ul>" },
       { cells: { title: "Service Level Agreement", definition: "Vereinbarte Qualität einer Leistung, z. B. Reaktionszeiten.", area: "Vertrieb", aliases: ["SLA"] } },

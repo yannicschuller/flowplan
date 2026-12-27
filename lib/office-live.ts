@@ -12,13 +12,19 @@
 // file made of it, which replaceFileContent() stores – all saves of a room
 // are one version. A room whose changes are all saved goes when nobody is in
 // it any more (officeLiveRound); one with unsaved changes stays, and whoever
-// opens the file next gets them and saves them.
+// opens the file next gets them and saves them. When another version took the
+// file's place before that, a browser still makes a file of them, and it is
+// kept among the earlier versions (`rescue`, saveOfficeFile).
 //
 // Rights are asked anew with every request (officeAccess, as for WOPI), a
-// room holds the file's WOPI lock (lib/office-locks.ts), so neither an
-// office server nor a WebDAV client works on it at the same time. Somebody
-// may still upload a new version meanwhile: then the room is over ("gone")
-// and the editors say so.
+// room holds the file's WOPI lock (lib/office-locks.ts) from the first change
+// until the last window is closed, so neither an office server nor a WebDAV
+// client works on it at the same time. Somebody may still upload a new
+// version meanwhile: then the room is over ("gone") and the editors say so.
+//
+// An open stream hears nothing more once its person may not read the file any
+// longer: every message first looks whether rights have changed since the
+// stream was last checked (accessStamp).
 //
 // Everything kept counts: updates for who made them, the state for who sent
 // it, both for the workspace (lib/user-limits.ts, lib/instance-ops.ts).
@@ -28,12 +34,13 @@ import { allow } from "./action-limits";
 import { HttpError } from "./auth";
 import { onBus, publish } from "./cluster/bus";
 import { extensionOf } from "./file-kinds";
-import { fileRow, replaceFileContent } from "./file-versions";
+import { hasPeers } from "./cluster/processes";
+import { fileRow, keepAsVersion, replaceFileContent } from "./file-versions";
 import { enforceQuota } from "./instance-ops";
 import { instanceSettings } from "./instance-settings";
 import { pageShielded } from "./journal-extras";
 import { officeKindOf, OWN_OFFICE_MAX_BYTES, ownOfficeEdits, type OfficeKind, type OfficeMode } from "./office-edit";
-import { lockFile, unlockFile } from "./office-locks";
+import { currentLock, heldOverWebdav, lockFile, newSession, unlockFile } from "./office-locks";
 import { OFFICE_TEXTS, officeServer } from "./office-server";
 import { OFFICE_REFUSALS, officeAccess, type OfficeAccess } from "./office-sessions";
 import { enforceUserStorage } from "./user-limits";
@@ -46,10 +53,16 @@ export const OFFICE_LIVE_TEXTS = {
   busy: "Diese Datei wird gerade in einem anderen Programm bearbeitet.",
   update: "Diese Änderung ist zu groß. Füge kleinere Bilder ein.",
   broken: "Die Datei konnte nicht gespeichert werden.",
+  format: "Diese Art von Datei öffnet der Editor nicht. Du kannst sie herunterladen.",
+  lost: "Die letzten Änderungen aus dem Editor fehlen: Eine neue Fassung kam, bevor sie in der Datei gespeichert waren.",
 } as const;
 // Nobody heard of for this long: the room is empty (the streams report every
 // 15 seconds).
 export const EMPTY_MS = 60_000;
+// How long a room's lock outlives the last sign of an editor, and how long it
+// waits for one whose connection just broke.
+const LOCK_MS = 90_000,
+  AWAY_MS = 20_000;
 // Updates that are part of the state stay a while for those a little behind.
 const BEHIND_MS = 2 * 60_000;
 export const MAX_UPDATE_BYTES = 32 * 1024 * 1024;
@@ -74,6 +87,7 @@ async function drop(room: Room) {
   await run("DELETE FROM office_rooms WHERE file_id=? AND generation=?", room.file_id, room.generation);
   await unlockFile(room.file_id, lockId(room.generation));
 }
+const unsaved = (room: Room) => room.saved_seq < room.last_seq;
 const gone = () => new HttpError(409, OFFICE_LIVE_TEXTS.gone);
 
 async function access(user: Identity, fileId: string): Promise<OfficeAccess & { kind: OfficeKind }> {
@@ -84,7 +98,7 @@ async function access(user: Identity, fileId: string): Promise<OfficeAccess & { 
   if (await pageShielded(found.page.id)) throw new HttpError(409, OFFICE_REFUSALS.shielded);
   const extension = extensionOf(found.file.name),
     kind = officeKindOf(extension);
-  if (!kind || !ownOfficeEdits(extension)) throw new HttpError(415, OFFICE_REFUSALS.format);
+  if (!kind || !ownOfficeEdits(extension)) throw new HttpError(415, OFFICE_LIVE_TEXTS.format);
   return { ...found, kind };
 }
 async function mayEdit(user: Identity, fileId: string) {
@@ -100,53 +114,79 @@ const currentRoom = async (fileId: string, generation: string) => {
 
 export type OfficeRoom = { generation: string; lastSeq: number; savedSeq: number; stateSeq: number | null };
 export type OpenedOffice = {
-  file: { id: string; name: string; extension: string; kind: OfficeKind; version: number; size: number };
+  // `url`: the content the room began with, when that is not the current one.
+  file: { id: string; name: string; extension: string; kind: OfficeKind; version: number; size: number; url?: string };
   page: { id: string; title: string; workspaceId: string };
   mode: OfficeMode;
   // Why it is only shown although the person may change the file.
   busy?: string;
+  // The room is over, and changes of it are in no file yet: this window makes
+  // one of them (saveOfficeFile keeps it) and opens the file again.
+  rescue?: true;
+  // Something the person has to know.
+  note?: string;
   // null: nobody edits it, the file as it is stored.
   room: OfficeRoom | null;
 };
 const roomView = (room: Room): OfficeRoom => ({ generation: room.generation, lastSeq: room.last_seq, savedSeq: room.saved_seq, stateSeq: room.state_seq });
-export async function openOfficeLive(user: Identity, fileId: string, view = false, now = Date.now()): Promise<OpenedOffice> {
+// `fresh`: the changes of an earlier room that could not be kept are given up.
+export async function openOfficeLive(user: Identity, fileId: string, view = false, now = Date.now(), fresh = false): Promise<OpenedOffice> {
   if (!allow(`office:${user.id}`, 300, 3_600_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
   const { file, page, canEdit, kind } = await access(user, fileId);
   if (file.size > OWN_OFFICE_MAX_BYTES) throw new HttpError(413, OFFICE_LIVE_TEXTS.large);
   const edit = canEdit && !view;
-  const opened = await transaction(async () => {
+  type Opening = { room: Room | undefined; busy?: true; rescue?: { url?: string }; lost?: true };
+  const opened = await transaction(async (): Promise<Opening> => {
     await lockFor(`office:${fileId}`);
     const current = (await fileRow(fileId))!;
-    let room = await roomOf(fileId);
+    let room = await roomOf(fileId),
+      lost: true | undefined;
     if (room && !fits(room, { ...current, version: Number(current.version) })) {
-      await drop(room);
+      const old = room;
       room = undefined;
+      if (unsaved(old)) {
+        // Who only looks sees the file as it is; the changes wait.
+        if (!edit) return { room };
+        const base = await one<{ id: string }>("SELECT id FROM file_versions WHERE file_id=? AND version=?", fileId, old.version);
+        // Without a state the changes only make sense on what they began with.
+        if (!fresh && (base || old.state_seq !== null)) return { room: old, rescue: base ? { url: `/api/files/${fileId}?fileVersion=${base.id}` } : {} };
+        lost = true;
+      }
+      await drop(old);
     }
     // Nobody is in it and all is saved: a new session, a new version.
-    if (room && room.active_at < now - EMPTY_MS && room.saved_seq >= room.last_seq) {
+    if (room && room.active_at < now - EMPTY_MS && !unsaved(room)) {
       await drop(room);
       room = undefined;
     }
-    if (!edit) return { room, busy: false };
+    if (!edit) return { room };
     const generation = room?.generation ?? id();
-    if (!(await lockFile(fileId, lockId(generation), now)).ok) return { room, busy: true };
+    // Only opened, nothing is locked yet; what somebody has begun to change is.
+    const free = room?.last_seq ? (await lockFile(fileId, lockId(generation), now, LOCK_MS)).ok : await lockFree(fileId, generation, now);
+    if (!free) return { room, busy: true, lost };
     if (!room) {
-      const lock = await one<{ session: string }>("SELECT session FROM office_locks WHERE file_id=?", fileId);
-      await run("INSERT INTO office_rooms(file_id,generation,session,version,active_at) VALUES(?,?,?,?,?)", fileId, generation, lock!.session, Number(current.version), now);
+      await run("INSERT INTO office_rooms(file_id,generation,session,version,active_at) VALUES(?,?,?,?,?)", fileId, generation, await newSession(fileId), Number(current.version), now);
       room = await roomOf(fileId);
     } else await run("UPDATE office_rooms SET active_at=? WHERE file_id=?", now, fileId);
-    return { room, busy: false };
+    return { room, lost };
   });
   const latest = (await fileRow(fileId))!;
   // Those who only look at the file get to know that it is edited now.
-  if (edit && opened.room) signal(fileId, { type: "room", generation: opened.room.generation });
+  if (edit && opened.room && !opened.rescue) await signal(fileId, { type: "room", generation: opened.room.generation });
   return {
-    file: { id: fileId, name: latest.name || "", extension: extensionOf(latest.name || ""), kind, version: Number(latest.version), size: Number(latest.size || 0) },
+    file: { id: fileId, name: latest.name || "", extension: extensionOf(latest.name || ""), kind, version: Number(latest.version), size: Number(latest.size || 0), ...opened.rescue },
     page: { id: page.id, title: page.title, workspaceId: page.workspace_id },
     mode: edit && !opened.busy ? "edit" : "view",
     ...(opened.busy ? { busy: OFFICE_LIVE_TEXTS.busy } : {}),
+    ...(opened.rescue ? { rescue: true } : {}),
+    ...(opened.lost ? { note: OFFICE_LIVE_TEXTS.lost } : {}),
     room: opened.room ? roomView(opened.room) : null,
   };
+}
+// Nobody else holds the file: neither another lock here nor a network drive.
+async function lockFree(fileId: string, generation: string | null, now: number) {
+  const held = await currentLock(fileId, now);
+  return held ? !!generation && held.lock_id === lockId(generation) : !(await heldOverWebdav(fileId, now));
 }
 
 // The room's state (null: none yet, the stored file is where it starts).
@@ -190,6 +230,8 @@ export async function pushOfficeUpdate(user: Identity, fileId: string, update: N
     if (known) return { seq: Number(known.seq), known: true };
     const file = (await fileRow(fileId))!;
     if (!fits(room, { ...file, version: Number(file.version) })) return { seq: 0, known: false };
+    // From the first change on the file is this room's.
+    if ((await currentLock(fileId, now))?.lock_id !== lockId(room.generation) && !(await lockFile(fileId, lockId(room.generation), now, LOCK_MS)).ok) throw new HttpError(409, OFFICE_LIVE_TEXTS.busy);
     const size = update.data.length;
     const mine = Number((await one<{ n: number | null }>("SELECT SUM(size) n FROM office_updates WHERE file_id=? AND user_id=?", fileId, user.id))?.n || 0);
     if (!mine || size > ASK_BYTES / 4 || Math.floor(mine / ASK_BYTES) !== Math.floor((mine + size) / ASK_BYTES)) {
@@ -202,13 +244,11 @@ export async function pushOfficeUpdate(user: Identity, fileId: string, update: N
     return { seq, known: false };
   });
   if (!done.seq) {
-    const room = await roomOf(fileId);
-    if (room?.generation === update.generation) await drop(room);
-    signal(fileId, { type: "gone", generation: update.generation });
+    await signal(fileId, { type: "gone", generation: update.generation });
     throw gone();
   }
   if (!done.known)
-    signal(fileId, {
+    await signal(fileId, {
       type: "update",
       generation: update.generation,
       seq: done.seq,
@@ -246,25 +286,32 @@ export async function storeOfficeState(user: Identity, fileId: string, generatio
 const isZip = (head: Buffer) => head.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 3, 4]));
 // The file made of the state up to `seq` (received to `incoming`). The state
 // has to be there first: whoever opens the file later starts from it, never
-// from the new file with old updates on top.
-export async function saveOfficeFile(user: Identity, fileId: string, generation: string, seq: number, incoming: { path: string; size: number; head: Buffer }): Promise<{ version: number; savedSeq: number }> {
+// from the new file with old updates on top. When another version is the
+// file by now, this one, with everything the room had, joins the earlier
+// versions (`kept`), and the room is over for good.
+export async function saveOfficeFile(user: Identity, fileId: string, generation: string, seq: number, incoming: { path: string; size: number; head: Buffer }): Promise<{ version: number; savedSeq: number; kept?: boolean }> {
   try {
     if (!isZip(incoming.head)) throw new HttpError(400, OFFICE_LIVE_TEXTS.broken);
     const { page } = await mayEdit(user, fileId);
     const room = await currentRoom(fileId, generation);
-    if (seq <= room.saved_seq) return { version: room.version, savedSeq: room.saved_seq };
-    if (seq > room.last_seq || room.state_seq === null || room.state_seq < seq) throw new HttpError(400, "Ungültige Eingabe.");
     const file = (await fileRow(fileId))!;
     if (!fits(room, { ...file, version: Number(file.version) })) {
-      await drop(room);
-      signal(fileId, { type: "gone", generation });
-      throw gone();
+      if (seq !== room.last_seq) throw gone();
+      const by = await one<{ user_id: string | null }>("SELECT user_id FROM office_updates WHERE file_id=? AND generation=? ORDER BY seq DESC LIMIT 1", fileId, generation);
+      const kept = await keepAsVersion(user, fileId, incoming, by?.user_id ?? null, async () => {
+        await lockFor(`office:${fileId}`);
+        // Only the first of several windows.
+        await drop(await currentRoom(fileId, generation));
+      });
+      return { version: Number(file.version), savedSeq: seq, kept };
     }
+    if (seq <= room.saved_seq) return { version: room.version, savedSeq: room.saved_seq };
+    if (seq > room.last_seq || room.state_seq === null || room.state_seq < seq) throw new HttpError(400, "Ungültige Eingabe.");
     const saved = await replaceFileContent(user, fileId, { path: incoming.path, name: file.name!, mime: file.mime!, size: incoming.size }, { session: room.session, expected: Number(file.version) });
     await run("UPDATE office_rooms SET version=?,saved_seq=CASE WHEN saved_seq>? THEN saved_seq ELSE ? END WHERE file_id=? AND generation=?", saved.version, seq, seq, fileId, generation);
     // Typing here keeps a protected page open, as in Flowplan itself.
     await (await import("./protected-pages")).renewWhileEditing(user, page);
-    signal(fileId, { type: "saved", generation, seq, version: saved.version });
+    await signal(fileId, { type: "saved", generation, seq, version: saved.version });
     return { version: saved.version, savedSeq: seq };
   } finally {
     rmSync(incoming.path, { force: true });
@@ -277,58 +324,145 @@ type Signal =
   | { type: "update"; generation: string; seq: number; client: string; user: string; data?: string }
   | { type: "presence"; client: string; user: { id: string; name: string }; data: unknown }
   | { type: "saved"; generation: string; seq: number; version: number }
-  | { type: "room" | "gone"; generation: string };
-type Listener = { client: string; send: (event: string) => void };
+  | { type: "room"; generation: string }
+  // `generation` null: for those who look at a file nobody edits; `version`
+  // is the new one.
+  | { type: "gone"; generation: string | null; version?: number };
+type Listener = { client: string; send: (event: string) => void } & StreamOptions & { stamp?: string; asked?: { stamp: string; may: Promise<boolean> } };
+type StreamOptions = {
+  // May the person still read the file? Asked again when rights changed; a
+  // stream whose answer is no closes itself.
+  check?: () => Promise<boolean>;
+  // This window writes; `left`: it said that it closes.
+  editing?: boolean;
+  left?: () => void;
+};
 type Hub = { listeners: Map<string, Set<Listener>>; bus?: boolean };
 const hub = ((globalThis as { flowplanOfficeLive?: Hub }).flowplanOfficeLive ??= { listeners: new Map() } as Hub);
-function deliver(fileId: string, message: Signal) {
+// Everything that says who may read the file: its place, and the versions the
+// database moves with every change of permissions, memberships and accounts
+// (lib/cache-versions.ts), whichever instance made it.
+const accessStamp = async (fileId: string) =>
+  JSON.stringify(
+    await one(
+      "SELECT f.page_id,f.deleted_at gone,p.space_id,p.deleted_at,p.archived_at,(SELECT version FROM cache_versions WHERE name='roles') roles,(SELECT version FROM cache_versions WHERE name='people') people FROM files f LEFT JOIN pages p ON p.id=f.page_id WHERE f.id=?",
+      fileId,
+    ),
+  );
+function may(listener: Listener, stamp: string): Promise<boolean> | true {
+  if (!listener.check || listener.stamp === stamp) return true;
+  if (listener.asked?.stamp !== stamp)
+    listener.asked = {
+      stamp,
+      may: listener.check().then(
+        (ok) => {
+          if (ok) listener.stamp = stamp;
+          return ok;
+        },
+        () => false,
+      ),
+    };
+  return listener.asked.may;
+}
+async function deliver(fileId: string, message: Signal) {
   const except = "client" in message ? message.client : null;
-  for (const listener of [...(hub.listeners.get(fileId) ?? [])])
-    if (listener.client !== except)
+  const listeners = [...(hub.listeners.get(fileId) ?? [])].filter((listener) => listener.client !== except);
+  if (!listeners.length) return;
+  const stamp = await accessStamp(fileId),
+    event = `data: ${JSON.stringify(message)}\n\n`;
+  await Promise.all(
+    listeners.map(async (listener) => {
+      const answer = may(listener, stamp);
+      if (answer !== true && !(await answer)) return;
       try {
-        listener.send(`data: ${JSON.stringify(message)}\n\n`);
+        listener.send(event);
       } catch {
         /* a stream that is just closing */
       }
+    }),
+  );
 }
-function signal(fileId: string, message: Signal) {
-  deliver(fileId, message);
+async function signal(fileId: string, message: Signal) {
   publish("office", { fileId, message });
+  await deliver(fileId, message);
 }
-export function watchOffice(fileId: string, client: string, send: Listener["send"]) {
+export function watchOffice(fileId: string, client: string, send: Listener["send"], options: StreamOptions = {}) {
   if (!hub.bus) {
     hub.bus = true;
     onBus("office", (payload) => {
       const { fileId: id, message } = payload as { fileId: string; message: Signal };
-      deliver(id, message);
+      void deliver(id, message).catch((error) => console.error("Office signal failed", error));
     });
   }
-  const listener = { client, send };
+  const listener: Listener = { client, send, ...options };
   const set = hub.listeners.get(fileId) ?? new Set();
   hub.listeners.set(fileId, set.add(listener));
   return () => {
-    set.delete(listener);
+    if (!set.delete(listener)) return;
     if (!set.size && hub.listeners.get(fileId) === set) hub.listeners.delete(fileId);
+    // It may only have lost its connection: a moment to come back.
+    if (listener.editing) setTimeout(() => void freeLock(fileId).catch(() => {}), AWAY_MS).unref?.();
   };
+}
+// Another version took the file's place, wherever it came from: a room that
+// worked on the one before is over, and the file is free for others.
+export async function officeFileReplaced(fileId: string) {
+  const file = await fileRow(fileId),
+    room = await roomOf(fileId);
+  if (!file || (room && fits(room, { ...file, version: Number(file.version) }))) return;
+  if (room) {
+    await unlockFile(fileId, lockId(room.generation));
+    await signal(fileId, { type: "gone", generation: room.generation });
+  }
+  await signal(fileId, { type: "gone", generation: null, version: Number(file.version) });
+}
+// Nobody writes in the file here any more: it is free, whether or not all
+// changes are in it yet. Windows on another instance keep the lock with
+// their next sign.
+async function freeLock(fileId: string, now = Date.now()) {
+  if ([...(hub.listeners.get(fileId) ?? [])].some((listener) => listener.editing)) return;
+  const room = await roomOf(fileId);
+  if (!room) return;
+  if (hasPeers()) await run("UPDATE office_locks SET expires_at=? WHERE file_id=? AND lock_id=? AND expires_at>?", now + AWAY_MS, fileId, lockId(room.generation), now + AWAY_MS);
+  else await unlockFile(fileId, lockId(room.generation), now);
+}
+// A window closes: what it had not sent yet comes along, in its order, and
+// the file is free once no other window writes in it.
+export async function leaveOffice(user: Identity, fileId: string, client: string, generation: string | null, updates: { op: string; data: string }[]) {
+  await access(user, fileId);
+  for (const listener of hub.listeners.get(fileId) ?? [])
+    if (listener.client === client) {
+      listener.editing = false;
+      listener.left?.();
+    }
+  try {
+    if (generation) for (const { op, data } of updates) await pushOfficeUpdate(user, fileId, { generation, client, op, data: Buffer.from(data, "base64") });
+  } finally {
+    await signal(fileId, { type: "presence", client, user: { id: user.id, name: user.name }, data: null });
+    await freeLock(fileId);
+  }
 }
 // Where somebody is in the file (a cell, a cursor, a slide): told to the
 // others, never stored. `data` null: gone.
 export async function tellOfficePresence(user: Identity, fileId: string, client: string, data: unknown) {
   await access(user, fileId);
-  signal(fileId, { type: "presence", client, user: { id: user.id, name: user.name }, data });
+  await signal(fileId, { type: "presence", client, user: { id: user.id, name: user.name }, data });
 }
-// Asked by every stream now and then: may the person still read the file, and
-// is the room the one they are in? An editor's stream keeps the room.
-export async function officeStillOpen(user: Identity, fileId: string, generation: string | null, editing: boolean, now = Date.now()): Promise<{ lastSeq: number } | null> {
-  const { canEdit } = await access(user, fileId);
-  if (!generation) return { lastSeq: 0 };
-  const room = await roomOf(fileId);
-  if (!room || room.generation !== generation) return null;
-  if (editing && canEdit) {
+// Asked by every stream when it opens, now and then, and when rights change:
+// may the person still read the file, and is the room the one they are in
+// (null: no)? Tells what the head of the editor shows. An editor's stream
+// keeps the room, and its lock once something was changed.
+export type OfficeNow = { lastSeq: number; name: string; page: { id: string; title: string }; canEdit: boolean; free: boolean };
+export async function officeStillOpen(user: Identity, fileId: string, generation: string | null, editing: boolean, now = Date.now(), version?: number): Promise<OfficeNow | null> {
+  const { file, page, canEdit } = await access(user, fileId);
+  const room = await roomOf(fileId),
+    fitting = !!room && fits(room, file);
+  if (generation ? !fitting || room.generation !== generation : version !== undefined && !fitting && file.version !== version) return null;
+  if (room && generation && editing && canEdit) {
     await run("UPDATE office_rooms SET active_at=? WHERE file_id=? AND generation=?", now, fileId, generation);
-    await lockFile(fileId, lockId(generation), now);
+    if (room.last_seq) await lockFile(fileId, lockId(generation), now, LOCK_MS);
   }
-  return { lastSeq: room.last_seq };
+  return { lastSeq: generation ? room!.last_seq : 0, name: file.name || "", page: { id: page.id, title: page.title }, canEdit, free: await lockFree(fileId, room?.generation ?? null, now) };
 }
 
 // With the reminders' round: rooms nobody is in any more, all saved.

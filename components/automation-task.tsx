@@ -76,7 +76,7 @@ function useTaskSchema(id: string, t: T) {
             : r.role === "viewer" || !r.role
               ? t("In dieser Datenbank darfst du keine Einträge erstellen – die Regel handelt mit deinen Rechten.", "You may not create records in this database – the rule acts with your rights.")
               : r.page.locked
-                ? t("Diese Datenbank ist gesperrt.", "This database is locked.")
+                ? t("Diese Datenbank ist schreibgeschützt.", "This database is read-only.")
                 : undefined;
         setSchema({ id, value: { fields: r.database?.fields || [], settings: r.database?.settings, problem } });
       })

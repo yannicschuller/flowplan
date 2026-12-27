@@ -320,7 +320,7 @@ export default function DatabaseFeed({
           className="button feed-more"
           onClick={() => setLimit((n) => n + 20)}
         >
-          {t("Weitere", "More")}{" "}{Math.min(20, rows.length - limit)} {t("Einträge anzeigen", "Show records")}
+          {rows.length - limit === 1 ? t("1 weiteren Eintrag anzeigen", "Show 1 more record") : t(`Weitere ${Math.min(20, rows.length - limit)} Einträge anzeigen`, `Show ${Math.min(20, rows.length - limit)} more records`)}
         </button>
       )}
     </section>

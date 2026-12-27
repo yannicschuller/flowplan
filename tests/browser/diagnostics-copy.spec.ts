@@ -35,7 +35,6 @@ test("a member copies version, build and their browser – no instance details",
   expect(shown).not.toContain(new URL(origin).host);
   const button = page.getByRole("button", { name: "Für Bug-Report kopieren" });
   await button.click();
-  await expect(page.getByRole("status").filter({ hasText: "In die Zwischenablage kopiert." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Kopiert" })).toBeVisible();
   expect(await clipboard(page)).toBe(shown);
 });

@@ -38,6 +38,8 @@ import { withInkPictures } from "@/lib/ink-export";
 import { InlineText } from "./inline-text";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { SharedInteractions } from "./shared-interactions";
+import { LocalDay } from "./local-day";
+import { around, DAY } from "@/lib/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
 import { truncateTitle } from "@/lib/public-nav";
 import { publicBranding } from "@/lib/publication-meta";
@@ -160,15 +162,7 @@ export async function renderPublicRecord(scope: RecordScope) {
   const look = await shareAppearance(token);
   // The workspace's own logo, else the host's or the instance's (#1127).
   const branding = await publicBranding(page.workspace_id);
-  const date = (value: number | string | null | undefined) =>
-    value
-      ? new Date(typeof value === "number" ? value : value.replace(" ", "T") + "Z").toLocaleDateString(tag, {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-          timeZone: "UTC",
-        })
-      : "";
+  const date = (value: number | string | null | undefined) => value && <LocalDay long at={typeof value === "number" ? value : Date.parse(value.replace(" ", "T") + "Z")} tag={tag} />;
   return (
     <main className={["public-page", "public-record", page.full_width && "public-wide", ...publicAppearanceClasses(look)].filter(Boolean).join(" ")}>
       <WorkspaceThemeStyle look={await workspaceLook(page.workspace_id)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
@@ -191,7 +185,7 @@ export async function renderPublicRecord(scope: RecordScope) {
       {scope.publication && (
         <div className="publication-meta">
           <span className="muted">
-            {t(`Veröffentlicht am ${date(scope.share.created_at)} · `, `Published on ${date(scope.share.created_at)} · `)}
+            {around(t(`Veröffentlicht am ${DAY} · `, `Published on ${DAY} · `), date(scope.share.created_at))}
             {t("Zuletzt geändert am", "Last changed on")} {date(row.updated_at)}
           </span>
         </div>

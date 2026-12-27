@@ -62,7 +62,16 @@ export function reminderWallTime(due: string | null | undefined, offset: number)
 }
 
 // The same moment as a Date in this browser's zone (the bell, the preview).
+// A date stored as an instant ("…Z") is that moment; whole days before it
+// keep the time of day when the clocks change in between.
 export function reminderLocalDate(due: string | null | undefined, offset: number): Date | null {
+  if (due && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(due)) {
+    const at = new Date(due);
+    if (Number.isNaN(at.getTime())) return null;
+    if (offset % 1440 === 0) at.setDate(at.getDate() - offset / 1440);
+    else at.setTime(at.getTime() - offset * 60_000);
+    return at;
+  }
   const wall = reminderWallTime(due, offset);
   if (!wall) return null;
   const [d, t] = wall.split("T");

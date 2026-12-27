@@ -23,7 +23,7 @@ test("the header menu offers only what the other controls allow", () => {
   assert.equal(headerMenuOptions({ fieldChanges: true, viewEditable: true, canHide: false }).hide, false);
   // A linked or embedded database: the view yes, the properties in the source.
   assert.deepEqual(headerMenuOptions({ fieldChanges: false, viewEditable: true, canHide: true }), { edit: false, sort: true, filter: true, hide: true, fit: true, freeze: true });
-  // Read only: the property's settings to look at, nothing of the view.
+  // The properties without the view (a locked view).
   assert.deepEqual(headerMenuOptions({ fieldChanges: true, viewEditable: false, canHide: true }), { edit: true, sort: false, filter: false, hide: false, fit: false, freeze: false });
   assert.deepEqual(headerMenuOptions({ fieldChanges: false, viewEditable: false, canHide: true }), { edit: false, sort: false, filter: false, hide: false, fit: false, freeze: false });
 });

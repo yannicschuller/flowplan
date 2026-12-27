@@ -8,6 +8,7 @@ import type { CommentsSlice, SelectionCapture, TrackChangesSlice } from "superdo
 import { useLocale, useT } from "../../i18n";
 import { Avatar } from "../../ui";
 import { Button, IconButton } from "../../ui-kit";
+import { replaced } from "./replaced";
 import { isComment, type DocView } from "./view";
 
 export type NewComment = { capture: SelectionCapture; text: string };
@@ -25,7 +26,10 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
     const { ui } = view;
     const stops = [
       ui.comments.observe((slice) => setComments(slice.items)),
-      ui.trackChanges.observe((slice) => setChanges(slice.items)),
+      ui.trackChanges.observe(({ items }) => {
+        const doc = view.core().state.doc;
+        setChanges(items.map((item) => (item.change.type === "replacement" && !item.change.deletedText ? { ...item, change: { ...item.change, ...replaced(doc, item.change.id) } } : item)));
+      }),
       ui.selection.observe((slice) => setActive([...slice.activeCommentIds, ...slice.activeChangeIds])),
     ];
     return () => stops.forEach((stop) => stop());

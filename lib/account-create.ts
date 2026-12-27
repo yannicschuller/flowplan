@@ -34,7 +34,9 @@ import { securityEvent } from "./security-events";
 import { addressTaken } from "./email-change";
 import { confirmAddress, hashPassword, localGroups, localLoginEnabled, passwordSchema } from "./local-auth";
 import { assertMayCreateWorkspace } from "./user-limits";
+import { withContentLocale } from "./content-locale";
 import { translate, type Locale } from "./i18n";
+import { knownLocale } from "./user-locale";
 import type { Identity, User } from "./types";
 
 export const WELCOME_DAYS = 7;
@@ -70,24 +72,30 @@ async function issue(userId: string, kind: Kind, now = Date.now()) {
   return token;
 }
 
-async function sendWelcome(user: Pick<User, "id" | "name" | "email">, inviter: string, locale: Locale) {
+// In the language of the person who creates the account, like an invitation
+// to somebody new (lib/mail.ts): the one Flowplan knows them by, the
+// request's only when they never opened it.
+async function sendWelcome(user: Pick<User, "id" | "name" | "email">, inviter: Pick<Identity, "id" | "name">, request: Locale) {
+  const locale = await knownLocale(inviter.id, request);
   const t = translate(locale);
   const url = linkOf(await issue(user.id, "welcome"));
-  await queueLinkMail({
-    to: user.email,
-    subject: t("Dein Flowplan-Konto wurde erstellt", "Your Flowplan account was created"),
-    title: t("Willkommen bei Flowplan", "Welcome to Flowplan"),
-    lines: [
-      t(`Hallo ${user.name}, ${inviter} hat dir ein Konto bei Flowplan erstellt.`, `Hello ${user.name}, ${inviter} created a Flowplan account for you.`),
-      t(
-        `Mit diesem Link legst du dein Passwort fest und meldest dich an. Er gilt ${WELCOME_DAYS} Tage und nur einmal.`,
-        `This link lets you set your password and sign in. It is valid for ${WELCOME_DAYS} days and only once.`,
-      ),
-      t("Hast du kein Konto erwartet, kannst du diese E-Mail ignorieren.", "If you did not expect an account, you can ignore this e-mail."),
-    ],
-    label: t("Passwort festlegen", "Set password"),
-    url,
-  });
+  await withContentLocale(locale, () =>
+    queueLinkMail({
+      to: user.email,
+      subject: t("Dein Flowplan-Konto wurde erstellt", "Your Flowplan account was created"),
+      title: t("Willkommen bei Flowplan", "Welcome to Flowplan"),
+      lines: [
+        t(`Hallo ${user.name}, ${inviter.name} hat dir ein Konto bei Flowplan erstellt.`, `Hello ${user.name}, ${inviter.name} created a Flowplan account for you.`),
+        t(
+          `Mit diesem Link legst du dein Passwort fest und meldest dich an. Er gilt ${WELCOME_DAYS} Tage und nur einmal.`,
+          `This link lets you set your password and sign in. It is valid for ${WELCOME_DAYS} days and only once.`,
+        ),
+        t("Hast du kein Konto erwartet, kannst du diese E-Mail ignorieren.", "If you did not expect an account, you can ignore this e-mail."),
+      ],
+      label: t("Passwort festlegen", "Set password"),
+      url,
+    }),
+  );
 }
 
 // An account that has never signed in and has no password: created by an
@@ -148,7 +156,7 @@ export async function adminCreateAccount(admin: Identity, input: unknown, locale
   if (role === "admin") securityEvent("admin.granted", { actorId: admin.id, detail: `new local account ${uid}` });
   const mailed = !!mailConfig();
   if (mailed) {
-    await sendWelcome({ id: uid, name, email }, admin.name, locale);
+    await sendWelcome({ id: uid, name, email }, admin, locale);
     return { userId: uid, email, mailed, workspaceId, expires: now + WELCOME_MS };
   }
   return { userId: uid, email, mailed, url: linkOf(await issue(uid, "welcome-link", now)), workspaceId, expires: now + WELCOME_MS };
@@ -186,7 +194,7 @@ export async function adminResendWelcome(admin: Identity, userId: string, locale
   if (!user || !(await waiting(userId)))
     throw new HttpError(409, t("Dieses Konto hat schon ein Passwort oder war schon angemeldet – nimm den Link zum Zurücksetzen.", "This account already has a password or has signed in – use the reset link."));
   const mailed = !!mailConfig();
-  if (mailed) await sendWelcome(user, admin.name, locale);
+  if (mailed) await sendWelcome(user, admin, locale);
   securityEvent("admin.user", { actorId: admin.id, detail: `account link ${userId}` });
   return { mailed, url: mailed ? undefined : linkOf(await issue(userId, "welcome-link", now)), expires: now + WELCOME_MS };
 }

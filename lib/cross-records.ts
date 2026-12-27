@@ -23,6 +23,7 @@ import { formatTaskRepeat } from "./task-repeat";
 import { recordRepeatAsTask } from "./my-task-repeat";
 import { assignField } from "./my-task-assign";
 import { isMultiPerson } from "./person-values";
+import { dueDay } from "./task-order";
 
 // A database's status options for My tasks' menu (#882).
 export type RecordStatuses = {
@@ -47,6 +48,9 @@ export const crossFilterSchema = z.object({
   // The reader's day for the date ranges; the server's (UTC) without it,
   // which is a different day for the hours around midnight elsewhere.
   today: z.string().regex(ISO_DAY).optional(),
+  // The reader's time zone: the day a date with a time falls on (UTC
+  // without it).
+  zone: z.string().max(100).optional(),
 });
 export type CrossFilter = z.infer<typeof crossFilterSchema>;
 
@@ -254,7 +258,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       const other = dueOf && rangeOther(views, dueOf, fields, due?.start);
       const otherValue = other && shown(other) && !unwritable.has(other.id) ? r.cells[other.id] : null;
       const dueValue = dueOf && typeof r.cells[dueOf.id] === "string" && r.cells[dueOf.id] ? String(r.cells[dueOf.id]) : null;
-      const date = dueValue ? dueValue.slice(0, 10) : null;
+      const date = dueValue ? dueDay(dueValue, filter.zone ?? "UTC") : null;
       if (!inDueRange(date, done, filter.due, today)) continue;
       const title = titleField ? cellText(r.cells[titleField.id]) : "";
       const key = idField ? ticketId(idField, r.number) : "";
@@ -364,7 +368,7 @@ export async function saveRecordView(user: Identity, input: unknown) {
   await requireMember(user, b.workspaceId);
   // A view keeps what the person chose; the day it was saved on and the
   // "tasks only" of My tasks are the caller's, each time it is shown.
-  const { today: _today, tasks: _tasks, ...filter } = b.filter;
+  const { today: _today, zone: _zone, tasks: _tasks, ...filter } = b.filter;
   if (((await one<{ n: number }>("SELECT count(*) n FROM record_views WHERE user_id=? AND workspace_id=?", user.id, b.workspaceId))?.n || 0) >= 30)
     throw new HttpError(400, "Höchstens 30 gespeicherte Ansichten.");
   const vid = id();

@@ -1355,6 +1355,11 @@ function migrate(d: DatabaseSync) {
   // the schema number stays.
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "external_link_icon"))
     d.exec("ALTER TABLE users ADD COLUMN external_link_icon INTEGER");
+  // "Vokabular markieren" per person (#1799, lib/vocabulary.ts):
+  // users.vocabulary_marks, NULL = the default (on), 0 = off, 1 = on. An
+  // older version ignores the column, so the schema number stays.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "vocabulary_marks"))
+    d.exec("ALTER TABLE users ADD COLUMN vocabulary_marks INTEGER");
   // "`>` erzeugt" per person (#230, lib/quote-shortcut-pref.ts):
   // users.quote_shortcut, NULL = the default ('toggle'), or 'quote'. An
   // older version ignores the column, so the schema number stays.

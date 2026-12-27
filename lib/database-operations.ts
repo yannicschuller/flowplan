@@ -198,6 +198,12 @@ export function assertNoNewTimes(fields: Field[], cells: Record<string, unknown>
     if (f.id in cells && newTimeRefused(f, cells[f.id], before[f.id]))
       throw new HttpError(400, `${f.name}: ${NO_TIME_MESSAGE}`);
 }
+// The dates of a new record: a text such as "2026-12-27", empty or none.
+export function assertDates(fields: Field[], cells: Record<string, unknown>) {
+  for (const f of fields)
+    if (f.type === "date" && cells[f.id] !== undefined && cells[f.id] !== null && cells[f.id] !== "" && !validDateValue(cells[f.id]))
+      throw new HttpError(400, `${f.name}: Ungültiges Datum.`);
+}
 // `before`: the record's cells as stored, when it exists – links to
 // records hidden from this person that it already has may stay.
 export async function validateCellPatch(
@@ -437,7 +443,7 @@ export async function bulkRows(
   input: Record<string, unknown>,
 ) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Datenbank ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Datenbank ist schreibgeschützt.");
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   // Up to ROWS_BULK_MAX records in one go (#675), with a message that says so.
   if (Array.isArray(input.rows) && input.rows.length > ROWS_BULK_MAX)

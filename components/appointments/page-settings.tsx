@@ -7,11 +7,10 @@ import { CalendarPlus, Plus } from "@phosphor-icons/react";
 import type { OwnType } from "@/lib/appointments/manage";
 import { APPOINTMENT_LIMITS } from "@/lib/appointments/shared";
 import type { TeamType } from "@/lib/appointments/team";
-import { copyToClipboard } from "../clipboard-fallback";
+import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { browserZone } from "../scheduling/meeting-format";
 import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, SwitchRow, useSaveState } from "../settings-ui";
-import { showToast } from "../toast";
 import { api } from "../ui";
 import { durationLabel, placeLabel } from "./labels";
 
@@ -53,13 +52,7 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
       )}
       {data.page.enabled && (
         <SettingRow label={t("Adresse", "Address")} description={<a href={url} target="_blank" rel="noreferrer">{url}</a>}>
-          <button
-            type="button"
-            className="button"
-            onClick={() => void copyToClipboard(url).then((ok) => ok && showToast({ text: t("Adresse kopiert.", "Address copied.") }))}
-          >
-            {t("Kopieren", "Copy")}
-          </button>
+          <CopyButton className="button" value={url} />
         </SettingRow>
       )}
       <form

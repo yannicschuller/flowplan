@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Klarer im Seitenmenü: „Seite sperren“ heißt jetzt „Schreibgeschützt“ mit Häkchen, und „Seite schützen“ heißt „Mit Passwort schützen“ mit einem Schlüssel statt eines Schlosses",
+  "en": "Clearer in the page menu: “Lock page” is now “Read-only” with a tick, and “Protect page” is now “Protect with password” with a key instead of a padlock",
+  "fr": "Plus clair dans le menu de la page : « Verrouiller la page » devient « Lecture seule » avec une coche, et « Protéger la page » devient « Protéger par mot de passe » avec une clé au lieu d’un cadenas",
+  "zh": "页面菜单更清晰：“锁定页面”现为带勾选标记的“只读”，“保护页面”现为“用密码保护”，并以钥匙图标代替锁图标",
+  "issues": [1833]
+}

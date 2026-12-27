@@ -128,7 +128,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
         {!data && !error && <ListSkeleton rows={3} />}
         {data && (
           <>
-            {!data.canChange && <p className="muted">{t("Die Seite ist gesperrt. Ansehen und herunterladen geht, ändern nicht.", "The page is locked. You can view and download, but not change anything.")}</p>}
+            {!data.canChange && <p className="muted">{t("Die Seite ist schreibgeschützt. Ansehen und herunterladen geht, ändern nicht.", "The page is read-only. You can view and download, but not change anything.")}</p>}
             <ol className="file-version-list" aria-label={t("Versionen, neueste zuerst", "Versions, newest first")}>
               {data.versions.map((version) => {
                 const label = t(`Version ${version.version}`, `Version ${version.version}`);
