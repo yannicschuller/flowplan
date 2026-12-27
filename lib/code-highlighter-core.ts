@@ -25,10 +25,16 @@ const FONT_STYLES: [number, string][] = [
   [2, "tok-bold"],
   [4, "tok-underline"],
 ];
+// Languages a text was tokenized in. A grammar's expressions compile with the
+// first one, which takes Safari or a slow device longer than Shiki allows a
+// line (500 ms): it stopped there, and the rest of the line had the colour of
+// its first word. So the first text has no limit.
+const compiled = new Set<string>();
 // Offsets into the text with the token's classes; text without a colour of
 // its own (the foreground) gets none.
 export function tokenize(language: string, text: string): CodeToken[] {
-  const lines = highlighter.codeToTokensBase(text, { lang: language, theme: THEME });
+  const lines = highlighter.codeToTokensBase(text, { lang: language, theme: THEME, ...(compiled.has(language) ? {} : { tokenizeTimeLimit: 0 }) });
+  if (text.trim()) compiled.add(language);
   const tokens: CodeToken[] = [];
   for (const line of lines)
     for (const token of line) {

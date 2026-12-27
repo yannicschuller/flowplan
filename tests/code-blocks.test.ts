@@ -324,3 +324,13 @@ test("code and display preferences survive page/record copies, templates, ZIP an
   assert.match((await sharedContent(read)).html, /data-code-wrap="true"/);
   assert.doesNotMatch((await sharedContent(read)).html, /<script/i);
 });
+test("the first code of a language is coloured to the end of its line, however long the grammar takes", async (t) => {
+  await loadLanguage("ruby");
+  // Every look at the clock is a second later: past Shiki's limit per line.
+  let now = Date.now();
+  t.mock.method(Date, "now", () => (now += 1000));
+  const line = 'def hello(name) puts "hi" end';
+  const tokens = highlightTokens("ruby", line)!;
+  assert.equal(line.slice(tokens[0].from, tokens[0].to), "def");
+  assert.ok(tokens.some((token) => line.slice(token.from, token.to).includes('"hi"')), JSON.stringify(tokens));
+});
