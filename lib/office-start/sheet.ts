@@ -12,7 +12,7 @@ const INK = "1F2933",
   FIELD = "F6F8F7",
   LINE = "D5DEDA",
   QUIET = "5B6770";
-type Look = { b?: boolean; size?: number; ink?: string; bg?: string; nf?: string; al?: "left" | "center" | "right"; wrap?: boolean; line?: "thin" | "medium"; over?: boolean };
+type Look = { b?: boolean; size?: number; ink?: string; bg?: string; nf?: string; al?: "left" | "center" | "right"; wrap?: boolean; line?: "thin" | "medium"; over?: boolean; gap?: boolean };
 type Value = string | number | { f: string; v: string | number };
 
 class Sheet {
@@ -40,13 +40,14 @@ class Sheet {
     const i = list.indexOf(xml);
     return i >= 0 ? i : list.push(xml) - 1;
   }
-  private look({ b, size, ink, bg, nf, al, wrap, line, over }: Look): number {
+  private look({ b, size, ink, bg, nf, al, wrap, line, over, gap }: Look): number {
     const font = this.no(this.fonts, `<font>${b ? "<b/>" : ""}<sz val="${size ?? 11}"/><color rgb="FF${ink ?? INK}"/>${this.letters}</font>`),
       fill = bg ? this.no(this.fills, `<fill><patternFill patternType="solid"><fgColor rgb="FF${bg}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
     const side = line ? ` style="${line}"><color rgb="FF${line === "medium" ? ACCENT : LINE}"/>` : "";
     const border = line ? this.no(this.borders, `<border><left/><right/>${over ? `<top${side}</top><bottom/>` : `<top/><bottom${side}</bottom>`}<diagonal/></border>`) : 0;
     const format = nf ? 164 + this.no(this.formats, nf) : 0;
-    const align = al || wrap ? `<alignment${al ? ` horizontal="${al}"` : ""} vertical="center"${wrap ? ' wrapText="1"' : ""}/>` : '<alignment vertical="center"/>';
+    // `gap`: away from the numbers at the right edge of the column before.
+    const align = al || wrap || gap ? `<alignment${al || gap ? ` horizontal="${al ?? "left"}"` : ""} vertical="center"${gap ? ' indent="1"' : ""}${wrap ? ' wrapText="1"' : ""}/>` : '<alignment vertical="center"/>';
     return this.no(this.looks, `<xf numFmtId="${format}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"${format ? ' applyNumberFormat="1"' : ""} applyFont="1"${fill ? ' applyFill="1"' : ""}${border ? ' applyBorder="1"' : ""} applyAlignment="1">${align}</xf>`);
   }
   // From a cell to the right; null only gets the look.
@@ -162,7 +163,7 @@ export function timesheet(word: Words, today: Date): Parts {
     s.put(`D${4 + i}`, [label, null], { ...look, b: true });
     s.put(`F${4 + i}`, [{ f, v: 0 }], { ...look, b: true, nf: "0.00" });
   });
-  s.put(`A${TOP}`, [word("Datum", "Date"), word("Tag", "Day"), word("Beginn", "Start"), word("Ende", "End"), word("Pause (Min.)", "Break (min)"), word("Stunden", "Hours"), word("Notiz", "Note")], (i) => ({ ...HEAD, al: i > 1 && i < 6 ? "right" : undefined }));
+  s.put(`A${TOP}`, [word("Datum", "Date"), word("Tag", "Day"), word("Beginn", "Start"), word("Ende", "End"), word("Pause (Min.)", "Break (min)"), word("Stunden", "Hours"), word("Notiz", "Note")], (i) => ({ ...HEAD, al: i > 1 && i < 6 ? "right" : undefined, gap: i === 6 }));
   s.frozen = TOP;
   for (let i = 0; i < 31; i++) {
     const r = TOP + 1 + i,
@@ -172,7 +173,7 @@ export function timesheet(word: Words, today: Date): Parts {
     s.put(`C${r}`, [null, null], { ...field, nf: "h:mm" });
     s.put(`E${r}`, [null], { ...field, nf: "0" });
     s.put(`F${r}`, [{ f: `IF(OR(C${r}="",D${r}=""),"",MOD(D${r}-C${r},1)*24-E${r}/60)`, v: "" }], { ...ROW, nf: "0.00" });
-    s.put(`G${r}`, [null], field);
+    s.put(`G${r}`, [null], { ...field, gap: true });
   }
   return s.parts();
 }
@@ -199,7 +200,7 @@ export function invoice(word: Words, today: Date): Parts {
     s.put(`E${7 + i}`, [label], { ...ROW, b: true });
     s.put(`F${7 + i}`, [value], { ...ROW, nf: format, al: "right" });
   });
-  s.put(`A${TOP}`, [word("Nr.", "No."), word("Leistung", "Description"), word("Menge", "Quantity"), word("Einheit", "Unit"), word("Einzelpreis", "Unit price"), word("Betrag", "Amount")], (i) => ({ ...HEAD, al: i === 0 || i === 1 || i === 3 ? "left" : "right" }));
+  s.put(`A${TOP}`, [word("Nr.", "No."), word("Leistung", "Description"), word("Menge", "Quantity"), word("Einheit", "Unit"), word("Einzelpreis", "Unit price"), word("Betrag", "Amount")], (i) => ({ ...HEAD, al: i === 0 || i === 1 || i === 3 ? "left" : "right", gap: i === 3 }));
   let subtotal = 0;
   for (let i = 0; i < ROWS; i++) {
     const r = TOP + 1 + i,
@@ -207,15 +208,15 @@ export function invoice(word: Words, today: Date): Parts {
       amount = item ? +(item[1] * item[3]).toFixed(2) : "";
     if (typeof amount === "number") subtotal = +(subtotal + amount).toFixed(2);
     s.put(`A${r}`, [{ f: `IF(B${r}="","",ROW()-${TOP})`, v: item ? i + 1 : "" }], { ...ROW, al: "left" });
-    s.put(`B${r}`, [item?.[0] ?? null, item?.[1] ?? null, item?.[2] ?? null, item?.[3] ?? null], (c) => ({ ...ROW, bg: FIELD, nf: c === 3 ? nf : undefined, al: c === 1 || c === 3 ? "right" : "left" }));
+    s.put(`B${r}`, [item?.[0] ?? null, item?.[1] ?? null, item?.[2] ?? null, item?.[3] ?? null], (c) => ({ ...ROW, bg: FIELD, nf: c === 3 ? nf : undefined, al: c === 1 || c === 3 ? "right" : "left", gap: c === 2 }));
     s.put(`F${r}`, [{ f: `IF(OR(C${r}="",E${r}=""),"",ROUND(C${r}*E${r},2))`, v: amount }], { ...ROW, nf, al: "right" });
   }
-  s.put(`D${SUB}`, [word("Zwischensumme", "Subtotal"), null], ROW);
+  s.put(`D${SUB}`, [word("Zwischensumme", "Subtotal"), null], { ...ROW, gap: true });
   s.put(`F${SUB}`, [{ f: `SUM(F${TOP + 1}:F${TOP + ROWS})`, v: subtotal }], { ...ROW, nf });
-  s.put(`D${SUB + 1}`, [word("Steuersatz", "Tax rate")], ROW);
+  s.put(`D${SUB + 1}`, [word("Steuersatz", "Tax rate")], { ...ROW, gap: true });
   s.put(`E${SUB + 1}`, [0], { ...ROW, bg: FIELD, nf: "0.0%", al: "right" });
   s.put(`F${SUB + 1}`, [{ f: `ROUND(F${SUB}*E${SUB + 1},2)`, v: 0 }], { ...ROW, nf });
-  s.put(`D${SUB + 2}`, [word("Gesamtbetrag", "Total"), null], TOTAL);
+  s.put(`D${SUB + 2}`, [word("Gesamtbetrag", "Total"), null], { ...TOTAL, gap: true });
   s.put(`F${SUB + 2}`, [{ f: `F${SUB}+F${SUB + 1}`, v: subtotal }], { ...TOTAL, nf });
   s.put(`A${SUB + 4}`, [word("[Bankverbindung und Verwendungszweck]", "[Bank details and payment reference]")]);
   s.put(`A${SUB + 5}`, [word("[Weitere Angaben, die auf deine Rechnung gehören, zum Beispiel die Steuernummer]", "[Further details your invoice needs, for example your tax number]")]);
