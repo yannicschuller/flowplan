@@ -413,6 +413,15 @@
     .inbox .notification-row time {
       grid-area: 2 / 4;
     }
+    /* Nothing below it: one line, as short as before. */
+    .inbox .notification-row:not(:has(.inbox-detail)) {
+      .inbox-line {
+        grid-column: 3;
+      }
+      time {
+        grid-area: 1 / 4;
+      }
+    }
     .inbox .notification-row > :is(.inbox-caret, .notification-open) {
       display: none;
     }

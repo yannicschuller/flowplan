@@ -926,11 +926,11 @@
 .record-dialog-phone .record-value-empty {
   color: var(--muted);
 }
-/* People at the right edge, a long name wrapped next to its picture. */
+/* People at the right edge, a long name wraps next to its picture. */
 .record-dialog-phone .person-cells {
   justify-content: flex-end;
 }
-.record-dialog-phone .person-cell-name {
+.record-dialog-phone :is(.person-cell-name, .tag) {
   text-align: start;
 }
 /* Long values (relations, files, formatted text) below their name. */
