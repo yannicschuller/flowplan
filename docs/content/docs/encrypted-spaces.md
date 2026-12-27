@@ -64,7 +64,7 @@ Ein [Ordner](/folders) im verschlüsselten Bereich sieht aus wie jeder andere. D
 - **Was geht:** Dateien und ganze Ordner hochladen, umbenennen, verschieben, kopieren, [Versionen](/folders), Papierkorb, als ZIP herunterladen. Bilder, PDFs, Videos, Audio und Textdateien öffnen sich in Flowplan, alles andere wird heruntergeladen.
 - **Grenzen:** 50 MB pro Datei, 500 MB pro ZIP. Ein Ordner zeigt die neuesten 5.000 Dateien.
 - **In einen normalen Bereich** verschieben oder kopieren: Dein Gerät entschlüsselt die Dateien, danach können der Server und alle mit Zugriff auf den Zielordner sie lesen.
-- **Aus einem normalen Bereich** hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst **Original sofort endgültig löschen**. In älteren Sicherungen kann es länger bleiben.
+- **Aus einem normalen Bereich** hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst **Original sofort endgültig löschen**. In älteren Sicherungen kann es länger bleiben, und sein Dateiname bleibt im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll) der Instanz.
 - Zwischen Bereichen kommt nur die aktuelle Version mit.
 
 Wie viele Dateien es sind, ihre ungefähre Größe, wer sie wann hochgeladen hat und die Namen der Ordner (ohne **Titel verschlüsseln**) sieht der Server.

@@ -4,13 +4,25 @@
 .main-scroll:has(> .office-screen) {
   overflow: hidden;
 }
+/* The room it keeps at its end for the home indicator is the screen's own
+   here: as something below, the whole screen could be moved up by it. */
+.main-scroll:has(> .office-screen)::after {
+  display: none;
+}
 .office-screen {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  padding-bottom: var(--safe-bottom, 0px);
   background: var(--bg);
   color: var(--text);
+}
+/* The tab bar already keeps it (globals.css, phones). */
+@media (max-width: 767.98px) {
+  .app-shell:not(.keyboard-open, .focus-mode) .office-screen {
+    padding-bottom: 0;
+  }
 }
 .office-bar {
   display: flex;

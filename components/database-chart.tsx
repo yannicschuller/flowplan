@@ -22,6 +22,9 @@ import {
   chartPaletteNames,
   chartPalettes,
   chartPoints,
+  MAX_DRAWN,
+  drawnPoints,
+  readableChart,
   chartSeries,
   chartCsvRows,
   canStack,
@@ -32,7 +35,7 @@ import {
   type SeriesValue,
 } from "@/lib/database-chart";
 import { cellText } from "@/lib/cell-text";
-import { chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
+import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
 import { flowSvg } from "@/lib/flow-diagram";
 import type { Field, Row, User, View } from "@/lib/types";
 import { Modal, download } from "./ui";
@@ -47,8 +50,7 @@ const short = (s: string, max = 22) =>
   s.length > max ? s.slice(0, max - 2) + "…" : s;
 // The graphics' widths (#346, #1813): 85 px a group and at least a fixed
 // width where there is room, otherwise the box's width.
-const COLUMN_MIN = 650,
-  BAR_WIDTH = 720;
+const COLUMN_MIN = 650;
 const columnWidth = (room: number | undefined, groups: number, step: number, least: number, left: number) =>
   fittedWidth(room, Math.max(COLUMN_MIN, groups * step + 110), groups, least, left + EDGE);
 // Free space right of the plot.
@@ -88,16 +90,6 @@ const labelShown = (i: number, every: number, text: string, room: number) =>
   i % every === 0 && (every === 1 || room / 0.87 >= Math.min(60, chartTextWidth(short(text))));
 // The dots of a line: smaller where they are close together.
 const dotSize = (slot: number, most: number) => Math.max(1, Math.min(most, slot * 0.18));
-// `values`: the numbers written behind the bars, `title`: an axis title
-// left of the labels, `below`: the numbers left of the bars below zero.
-function barLayout(room: number | undefined, values: string[] = [], title = false, below: string[] = []) {
-  const width = room && room < BAR_WIDTH ? Math.max(300, room) : BAR_WIDTH,
-    left = (width < 560 ? 100 : 165) + (title ? 14 : 0),
-    right = Math.min(width * 0.35, Math.max(75, widestText(values) + 12));
-  // Beside the labels, so that a number never covers one.
-  const beside = below.length ? Math.min(width * 0.25, widestText(below) + 12) : 0;
-  return { width, left: left + beside, extent: width - left - beside - right, label: left - 12 - (title ? 22 : 0), names: left - 10 };
-}
 // Left of a value axis: its numbers and, before them, the axis title.
 const axisRoom = (ticks: string[], title?: string) => Math.max(36, widestText(ticks.map((tick) => short(tick))) + 12 + (title ? 24 : 0));
 // Labels below the columns run up to their column (30°): as long as there is
@@ -172,14 +164,14 @@ export function ChartGraphic({
 }) {
   const t = useT();
   const colors = paletteOf(config);
-  const available = points.slice(0, 100),
+  const available = drawnPoints(points, config, timeline),
     values = available.map((p) => p.value ?? 0);
   const { magnitude, ticks, scale } = chartDomain(values, config);
   const wholeSteps = ticks.every(Number.isInteger),
     axis = (tick: number) => axisFormat(tick, wholeSteps);
   const label = (p: ChartPoint) =>
     describe?.(p) ??
-    t(`${p.label}: ${format(p.value)} · ${p.rows.length} Einträge`, `${p.label}: ${format(p.value)} · ${p.rows.length} records`);
+    `${p.label}: ${format(p.value)} · ${p.rows.length === 1 ? t("1 Eintrag", "1 record") : t(`${p.rows.length} Einträge`, `${p.rows.length} records`)}`;
   const interaction = (p: ChartPoint) => ({
     role: "button",
     tabIndex: 0,
@@ -276,7 +268,7 @@ export function ChartGraphic({
   }
   if (config.kind === "horizontal") {
     const written = (below: boolean) => (config.showValues ? available.filter((p) => (p.value ?? 0) < 0 === below).map((p) => format(p.value)) : []);
-    const { width, left, extent, label: labelMax, names } = barLayout(room, written(false), !!config.groupAxisLabel, written(true)),
+    const { width, left, extent, label: labelMax, names, written: showValues } = barLayout(room, available.map((p) => short(p.label)), written(false), !!config.groupAxisLabel, written(true)),
       height = Math.max(150, available.length * 42 + 50);
     const x = (v: number) => left + scale(v) * extent,
       zero = x(0);
@@ -322,9 +314,9 @@ export function ChartGraphic({
               width={Math.max(1, Math.abs(x(p.value ?? 0) - zero))}
               height="27"
               rx="3"
-              fill={colors[i % colors.length]}
+              fill={colors[timeline ? 0 : i % colors.length]}
             />
-            {config.showValues && (
+            {config.showValues && showValues && (
               <text
                 x={x(p.value ?? 0) + ((p.value ?? 0) < 0 ? -5 : 5)}
                 y={i * 42 + 34}
@@ -476,7 +468,7 @@ function SeriesGraphic({
 }) {
   const t = useT();
   const colors = paletteOf(config);
-  const available = points.slice(0, 100);
+  const available = drawnPoints(points, config, timeline);
   const stacked =
     config.kind !== "line" &&
     config.seriesMode === "stacked" &&
@@ -498,8 +490,10 @@ function SeriesGraphic({
   const { ticks, scale } = chartDomain(extents, config);
   const wholeSteps = ticks.every(Number.isInteger),
     axis = (tick: number) => axisFormat(tick, wholeSteps);
-  const label = (p: ChartPoint, s: ChartSeries) =>
-    t(`${p.label} · ${s.label}: ${formatOf(s.key)(cell(p, s).value)} · ${cell(p, s).rows.length} Einträge`, `${p.label} · ${s.label}: ${formatOf(s.key)(cell(p, s).value)} · ${cell(p, s).rows.length} records`);
+  const label = (p: ChartPoint, s: ChartSeries) => {
+    const n = cell(p, s).rows.length;
+    return `${p.label} · ${s.label}: ${formatOf(s.key)(cell(p, s).value)} · ${n === 1 ? t("1 Eintrag", "1 record") : t(`${n} Einträge`, `${n} records`)}`;
+  };
   const interaction = (p: ChartPoint, s: ChartSeries) => ({
     role: "button",
     tabIndex: 0,
@@ -535,7 +529,7 @@ function SeriesGraphic({
   };
   if (config.kind === "horizontal") {
     const band = stacked ? 42 : Math.max(42, series.length * 14 + 14);
-    const { width, left, extent, label: labelMax } = barLayout(room, [], !!config.groupAxisLabel),
+    const { width, left, extent, label: labelMax } = barLayout(room, available.map((p) => short(p.label)), [], !!config.groupAxisLabel),
       height = Math.max(150, available.length * band + 50);
     const x = (v: number) => left + scale(v) * extent,
       zero = x(0);
@@ -747,7 +741,7 @@ function ChartSettings({
     setDirty(true);
     setError("");
   };
-  const invalid = chartConfigError(draft, fields);
+  const invalid = chartConfigError(readableChart(draft, fields), fields);
   const flow = draft.kind === "flow";
   const id = useId();
   return (
@@ -1158,7 +1152,10 @@ export default function DatabaseChart({
     observer.observe(box);
     return () => observer.disconnect();
   }, [box]);
-  const config = view.chart || defaultChart(fields),
+  // Further values of properties this person cannot see are left out, as on
+  // a dashboard; the settings keep them.
+  const stored = view.chart || defaultChart(fields);
+  const config = useMemo(() => readableChart(stored, fields), [stored, fields]),
     invalid = chartConfigError(config, fields),
     colors = paletteOf(config);
   const flow = config.kind === "flow";
@@ -1275,9 +1272,11 @@ export default function DatabaseChart({
         <p role="alert">{t(invalid)}</p>
       ) : (
         <>
-          {!flow && points.length > 100 && (
+          {!flow && points.length > MAX_DRAWN && (
             <p role="status">
-              {t("Im Diagramm werden die ersten 100 von", "The chart shows the first 100 of")}{" "}{points.length} {t("Gruppen dargestellt. Die Wertetabelle und der CSV-Export enthalten alle Gruppen.", "groups. The value table and the CSV export contain all groups.")}
+              {timeline && config.order.startsWith("label")
+                ? t("Im Diagramm werden die neuesten 100 von", "The chart shows the newest 100 of")
+                : t("Im Diagramm werden die ersten 100 von", "The chart shows the first 100 of")}{" "}{points.length} {t("Gruppen dargestellt. Die Wertetabelle und der CSV-Export enthalten alle Gruppen.", "groups. The value table and the CSV export contain all groups.")}
             </p>
           )}
           <div

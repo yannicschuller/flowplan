@@ -48,6 +48,8 @@ const send: TreeSender = (form, { size, key, again, onProgress }) => {
   const request = sendWithProgress<SentFile>("/api/upload", form, {
     headers: idempotencyHeaders(key),
     size,
+    // Paused and sent again by lib/tree-upload.ts, visibly.
+    retry: false,
     onProgress,
     onStatus: (now) => {
       status = now;

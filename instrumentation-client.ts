@@ -5,3 +5,10 @@
 import { hideLayerState } from "./lib/layer-entry";
 
 window.addEventListener("popstate", hideLayerState);
+
+// Zod tries out `new Function` to compile its checks. The page's policy has
+// no 'unsafe-eval' (proxy.ts), so it never works, but Firefox reports the
+// attempt on every page: off, through the object all copies of Zod share
+// (its config(); set here without loading Zod with every page).
+const shared = globalThis as { __zod_globalConfig?: { jitless?: boolean } };
+(shared.__zod_globalConfig ??= {}).jitless = true;

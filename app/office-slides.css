@@ -216,11 +216,10 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
+/* The names in the file may be long. */
 .os-layout > span:last-child {
   max-width: 128px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .os-layout[data-highlighted] {
   background: var(--hover);

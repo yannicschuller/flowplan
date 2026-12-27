@@ -9123,7 +9123,7 @@ const dialogScenes: Scene[] = [
   {
     id: "dashboard-chart-long",
     group: "Databases",
-    title: "Dashboard: charts over 34 months, as a line and as columns",
+    title: "Dashboard: charts over 34 months, as a line, columns and bars",
     covers: ["components/database-chart.tsx", "lib/chart-text.ts"],
     steps: async (page, ctx) => {
       const source = await ctx.fixture({ kind: "database", title: "Salary history" });
@@ -9145,7 +9145,7 @@ const dialogScenes: Scene[] = [
       }
       const id = await ctx.fixture({ kind: "dashboard", title: "Salary" });
       const chart = (tile: string, kind: string, title: string) => ({ id: tile, type: "chart", size: "medium", title, source, view: "", kind, xField: "month", aggregate: "sum", yField: "amount" });
-      await ctx.command({ action: "dashboard.save", pageId: id, tiles: [chart("line", "line", "As a line"), chart("bar", "bar", "As columns")] });
+      await ctx.command({ action: "dashboard.save", pageId: id, tiles: [chart("line", "line", "As a line"), chart("bar", "bar", "As columns"), chart("horizontal", "horizontal", "As bars")] });
       await ctx.open(`#page=${id}`);
       await page.locator(".database-chart svg text").nth(1).waitFor();
     },
@@ -10254,7 +10254,7 @@ const publicScenes: Scene[] = [
     group: "Public",
     title: "Published pages with side bar",
     signedOut: true,
-    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/document-outline.tsx"],
+    covers: ["components/public-site-nav.tsx", "components/public-page.tsx", "components/local-day.tsx", "components/document-outline.tsx"],
     steps: async (page, ctx) => {
       await publishedSite(ctx);
       if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
@@ -12080,6 +12080,31 @@ const secretScenes: Scene[] = [
       await page.getByLabel("Search folder").fill(target);
       await page.getByRole("option").filter({ hasText: target }).first().click();
       await page.getByText("stored readable").waitFor();
+    },
+  },
+  {
+    // The copy arrived, but the original could not be removed.
+    id: "encrypted-folder-left",
+    group: "Pages",
+    title: "Moving out of an encrypted folder: the original was left",
+    covers: ["components/encrypted-transfers.tsx"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      const target = `Shared papers (${ctx.variant.id})`;
+      await ctx.fixture({ kind: "folder", title: target });
+      await openSecretFolder(page, ctx, "list");
+      await page.route("**/api/command", async (route) => {
+        if (!route.request().postData()?.includes("file.delete")) return await route.fallback();
+        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Seite ist schreibgeschützt" }) });
+      });
+      await button(page, "Actions for Tax return 2025.pdf").click();
+      await page.getByRole("menuitem", { name: "Move …" }).click();
+      await waitDialog(page, "Move to a folder");
+      await page.getByLabel("Search folder").fill(target);
+      await page.getByRole("option").filter({ hasText: target }).first().click();
+      await page.getByText("stored readable").waitFor();
+      await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
+      await page.getByText("the original is still there").waitFor({ timeout: 20_000 });
     },
   },
 ];

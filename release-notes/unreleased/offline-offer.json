@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Die Frage nach der Offline-Nutzung verschwindet, sobald du sie in den Einstellungen einschaltest, und nennt die echte Größe der App (etwa 60 MB)",
+  "en": "The question about offline use goes away once you switch it on in the settings, and names the app's real size (about 60 MB)",
+  "fr": "La question sur l'utilisation hors ligne disparaît dès que vous l'activez dans les réglages et indique la taille réelle de l'application (environ 60 Mo)",
+  "zh": "在设置中开启离线使用后，相关询问会自动消失，并显示应用的实际大小（约 60 MB）",
+  "issues": []
+}

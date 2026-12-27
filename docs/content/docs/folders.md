@@ -26,7 +26,7 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 
 **Ordner als ZIP herunterladen** packt einen Ordner mit seinen Unterordnern ein, **Als ZIP herunterladen** die angehakten Dateien. Denselben Eintrag gibt es im Menü **⋯** der Seite.
 
-- Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Gesperrte Unterordner fehlen.
+- Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Unterordner, die [geschützt](/encrypted-spaces#geschuetzte-seiten) sind oder unter einem Journal mit PIN liegen, fehlen, solange du sie nicht geöffnet hast. Schreibgeschützte sind dabei.
 - Andere Seiten unter dem Ordner, etwa Dokumente, sind nicht dabei. Dafür gibt es den [Export](/export).
 - In ein ZIP passen höchstens 20.000 Dateien und 50 GB, und pro Person laufen zwei gleichzeitig.
 - Wird eine Datei während des Downloads gelöscht, nennt sie `Fehlende Dateien.txt` im ZIP.

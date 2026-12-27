@@ -380,6 +380,13 @@ test("a file's own charts stay as they are, except for what is changed", async (
   assert.deepEqual(chartParts(await partsOf(await writeFile({ ...work, info: old as Workbook["info"] }))), ["xl/charts/chart1.xml", "xl/charts/chart2.xml"]);
 });
 
+test("a line chart of LibreOffice is a line chart: its high-low lines are not drawn", () => {
+  const lines = (look: string) => FOREIGN(BARS.replaceAll("barChart", "lineChart").replace('<c:gapWidth val="219"/>', `<c:hiLowLines>${look}</c:hiLowLines><c:marker val="0"/>`));
+  assert.equal(readChart(lines('<c:spPr><a:ln w="0"><a:noFill/></a:ln></c:spPr>'), THEME).kind, "line");
+  // Those of Excel are to be seen.
+  assert.equal(readChart(lines(""), THEME).what, "stock");
+});
+
 test("kinds that are not drawn are named", () => {
   const what = (xml: string) => readChart(xml, THEME).what;
   assert.equal(what(CUBES), "3d");

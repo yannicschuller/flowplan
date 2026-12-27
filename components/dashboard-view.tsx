@@ -72,6 +72,7 @@ type TileData =
       field: string;
       records: number;
       target: number | null;
+      targetText: string;
       progress: number | null;
       fields: Field[];
       rows: Row[];
@@ -82,6 +83,8 @@ type TileData =
       pages: { id: string; title: string; icon: string; kind: string; updated_at: string }[];
       unread: number;
       html: string;
+      // Links to pages this person may not read (editors only).
+      hidden: number;
     }>);
 
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -335,6 +338,7 @@ export default function DashboardView({
         <TileEditor
           pageId={pageId}
           initial={configuring}
+          hiddenLinks={hiddenLinks(dashboard.data[configuring.id])}
           isNew={!tiles.some((x) => x.id === configuring.id)}
           sources={dashboard.sources || { databases: [], journals: [] }}
           pages={pages}
@@ -351,6 +355,37 @@ export default function DashboardView({
     </div>
   );
 }
+
+// A number too wide for its tile is written smaller, never cut off. Follows
+// the tile's width and the font once it is there.
+function fitValue(value: HTMLElement | null) {
+  const box = value?.parentElement;
+  if (!value || !box) return;
+  const fit = () => {
+    value.style.fontSize = "";
+    const need = value.scrollWidth,
+      have = value.clientWidth;
+    if (have > 0 && need > have) value.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(value).fontSize) * (have / need) * 10) / 10}px`;
+  };
+  fit();
+  if (typeof ResizeObserver === "undefined") return;
+  // Watching the width only: the fitted size changes the height.
+  let width = box.clientWidth;
+  const observer = new ResizeObserver(() => {
+    if (box.clientWidth === width) return;
+    width = box.clientWidth;
+    fit();
+  });
+  observer.observe(box);
+  let gone = false;
+  void document.fonts?.ready.then(() => !gone && fit());
+  return () => {
+    gone = true;
+    observer.disconnect();
+  };
+}
+
+const hiddenLinks = (data: TileData | undefined) => (data?.available && data.hidden) || 0;
 
 // The colour of a metric tile (#1809): its own or the one its value asks for.
 function lookClass(tile: Tile, data: TileData | undefined) {
@@ -425,7 +460,7 @@ function TileBody({
       return (
         <div className="dashboard-number">
           {/* The records that were counted: the tile's view with its filters (#1826). */}
-          <a className="dashboard-value" href={`/${pageLocationHash({ pageId: tile.source, viewId: data.view ? tile.view : undefined })}`}>
+          <a key={data.formatted} className="dashboard-value" ref={fitValue} href={`/${pageLocationHash({ pageId: tile.source, viewId: data.view ? tile.view : undefined })}`}>
             {data.formatted}
           </a>
           {tile.target !== null && (
@@ -440,7 +475,7 @@ function TileBody({
                 <span style={{ width: `${(data.progress || 0) * 100}%` }} />
               </div>
               <small>
-                {t("Ziel", "Target")}: {tile.target.toLocaleString(LOCALE_TAG)} · {Math.round((data.progress || 0) * 100)} %
+                {t("Ziel", "Target")}: {data.targetText ?? tile.target.toLocaleString(LOCALE_TAG)} · {Math.round((data.progress || 0) * 100)} %
               </small>
             </>
           )}
@@ -518,7 +553,7 @@ function TileBody({
         </>
       );
     case "links":
-      return <LinksTile links={tile.links} shown={data.pages || []} pages={pages} editing={editable} />;
+      return <LinksTile links={tile.links} shown={data.pages || []} hidden={data.hidden} pages={pages} editing={editable} />;
     case "view":
       return <ViewTile tile={tile} data={data} userId={userId} members={members} pages={pages} onError={onError} />;
   }
@@ -628,6 +663,7 @@ function ViewTile({
 function TileEditor({
   pageId,
   initial,
+  hiddenLinks,
   isNew,
   sources,
   pages,
@@ -639,6 +675,7 @@ function TileEditor({
   pageId: string;
   pages: Page[];
   initial: Tile;
+  hiddenLinks: number;
   isNew: boolean;
   sources: DashboardSources;
   typeNames: Record<TileType, string>;
@@ -679,7 +716,7 @@ function TileEditor({
     (type !== "flowlet" || !!draft.pluginId) &&
     (needsDatabase ? !!database : true) &&
     (type !== "journal" || sources.journals.some((j) => j.id === draft.source)) &&
-    (type !== "links" || (draft.links as TileLink[]).some((l) => l.page)) &&
+    (type !== "links" || hiddenLinks > 0 || (draft.links as TileLink[]).some((l) => l.page)) &&
     (type !== "number" || draft.aggregate === "count" || !!draft.field);
   // More than one series (#1812): further values or a property, not both.
   const measures = (draft.measures as ChartMeasure[] | undefined) ?? [];
@@ -927,7 +964,7 @@ function TileEditor({
             <FlowletSelect blocks={flowlets || []} value={{ pluginId: String(draft.pluginId), blockType: String(draft.blockType), label: String(draft.label) }} onChange={(chosen) => set(newPlacement(chosen))} />
           </label>
         )}
-        {type === "links" && <LinksFields links={draft.links as TileLink[]} pages={pages.filter((p) => p.id !== pageId)} onChange={(links) => set({ links })} />}
+        {type === "links" && <LinksFields links={draft.links as TileLink[]} hidden={hiddenLinks} pages={pages.filter((p) => p.id !== pageId)} onChange={(links) => set({ links })} />}
         {type === "text" && (
           <label>
             {t("Text (Markdown)", "Text (Markdown)")}

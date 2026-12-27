@@ -64,7 +64,7 @@ A [folder](/folders) in an encrypted space looks like any other. Your device enc
 - **What works:** upload files and whole folders, rename, move, copy, [versions](/folders), trash, download as a ZIP. Images, PDFs, videos, audio and text files open in Flowplan, everything else is downloaded.
 - **Limits:** 50 MB per file, 500 MB per ZIP. A folder shows the newest 5,000 files.
 - **Moving or copying to a normal space:** your device decrypts the files; the server and everyone with access to the target folder can read them afterwards.
-- **From a normal space** into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose **Delete the original for good right away**. In older backups it can stay longer.
+- **From a normal space** into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose **Delete the original for good right away**. In older backups it can stay longer, and its file name stays in the instance's [activity log](/administration#activity-log).
 - Between spaces only the current version comes along.
 
 The server sees how many files there are, their approximate size, who uploaded them when, and the names of the folders (without **Encrypt titles**).

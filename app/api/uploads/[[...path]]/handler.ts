@@ -6,7 +6,8 @@
 //   GET    /api/uploads/{id}            → { id, name, size, received, partSize, purpose }
 //   POST   /api/uploads/{id}/complete   { size } → purpose "upload": the answer of
 //                                       POST /api/upload; "import": { upload, name, size },
-//                                       the id for /api/import/source and /api/import/zip
+//                                       the id for /api/import/source and /api/import/zip;
+//                                       asked again (within a day), the same answer
 //   DELETE /api/uploads/{id}            { ok }
 // purpose "upload": `fields` are the form fields of POST /api/upload (pageId,
 // purpose, spaceId, parentId, rowId, fileId); "import": workspaceId, spaceId
@@ -21,6 +22,7 @@ import { HttpError, checkOrigin, requireUser } from "@/lib/auth";
 import { cancelUpload, putPart, startUpload, takeUpload, uploadStatus, UPLOAD_PURPOSES } from "@/lib/chunked-upload";
 import { withRequestLocale } from "@/lib/content-locale";
 import { withIdempotency } from "@/lib/idempotency";
+import { IDEMPOTENCY_HEADER, isIdempotencyKey } from "@/lib/idempotency-key";
 import { incomingDir, sweepIncoming } from "@/lib/multipart-stream";
 import { readJsonLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
@@ -174,7 +176,15 @@ async function handleDELETE(req: Request, { params }: Context) {
 }
 
 export const GET = withRequestLocale(handleGET);
-// A completion whose answer was lost is answered again (Idempotency-Key).
-export const POST = withRequestLocale(withIdempotency(handlePOST, { check: checkOrigin }));
+// A completion whose answer was lost is answered again: the upload's own id
+// is its key, so whoever asks and however often, there is one file.
+const keyed = withIdempotency(handlePOST, { check: checkOrigin });
+export const POST = withRequestLocale(async (req: Request, context: Context) => {
+  const path = (await context.params).path;
+  if (path?.length !== 2 || path[1] !== "complete" || !isIdempotencyKey(path[0])) return await keyed(req, context);
+  const headers = new Headers(req.headers);
+  headers.set(IDEMPOTENCY_HEADER, path[0]);
+  return await keyed(new Request(req, { headers }), context);
+});
 export const PUT = withRequestLocale(handlePUT);
 export const DELETE = withRequestLocale(handleDELETE);

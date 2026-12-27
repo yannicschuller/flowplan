@@ -6,6 +6,7 @@
 // one shown, a second view opens behind it and takes its place once ready.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { OfficeEditorProps } from "./types";
+import { officeContent } from "@/lib/office-channel";
 import { DocSync } from "@/lib/office-doc-sync";
 import { docxLosses } from "@/lib/office-doc-losses";
 import { cursorColor } from "@/lib/cursor-protocol";
@@ -13,7 +14,7 @@ import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { useT } from "../i18n";
 import { useMedia } from "../use-media";
 import { OfficeAwareness } from "./document/awareness";
-import { exportDocx, inText, openView, record, replay, type DocView, type Recorded } from "./document/view";
+import { exportDocx, inText, openView, record, replay, sameSelection, type DocView, type Recorded } from "./document/view";
 import { documentFormats } from "./document/formats";
 import { DocumentShell } from "./document/shell";
 import "superdoc/style.css";
@@ -22,11 +23,7 @@ import "@/app/office-document.css";
 type Shown = DocView & { awareness: OfficeAwareness | null; stopRecording?: () => void };
 
 // The file as the server has it.
-const stored = async ({ id, version }: { id: string; version: number }) => {
-  const answer = await fetch(`/api/files/${id}?v=${version}`, { credentials: "same-origin", cache: "no-store" });
-  if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-  return await answer.blob();
-};
+const stored = async (file: Parameters<typeof officeContent>[0]) => await (await officeContent(file)).blob();
 
 export default function DocumentEditor(props: OfficeEditorProps) {
   const t = useT();
@@ -83,10 +80,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       }
       // The same document as the one before, up to here: the caret goes along
       // with what the others add.
-      if (again) {
-        const { from, to } = before!.core().state.selection;
-        next.core().commands.setTextSelection({ from, to });
-      }
+      if (again) sameSelection(before!.core(), next.core());
       if (room && doc) {
         room.join(doc);
         room.send();
@@ -109,6 +103,11 @@ export default function DocumentEditor(props: OfficeEditorProps) {
             next.keepNote();
             room?.send();
           },
+          copy: () => {
+            const made = exportDocx(next);
+            saving = made.catch(() => {});
+            return made;
+          },
           capture: () => {
             const made = exportDocx(next);
             saving = made.catch(() => {});
@@ -120,6 +119,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       else
         register({
           flush() {},
+          copy: () => (opened.room ? exportDocx(next) : stored(opened.file)),
           capture: () => ({ state: new Uint8Array(), file: () => stored(opened.file) }),
           formats: documentFormats(next),
         });
@@ -164,13 +164,19 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       over = true;
       if (!readOnly) shown?.keepNote();
       sync.current?.send();
-      register(null);
-      sync.current?.stop();
-      sync.current = null;
-      const last = shown;
+      const last = shown,
+        room = sync.current;
       shown = null;
-      // A file that is just being made of it needs it a moment longer.
-      void saving.finally(() => drop(last));
+      sync.current = null;
+      register(null);
+      // The last changes come back first (office-screen.tsx, register), and a
+      // file that is just being made of it needs it a moment longer.
+      void channel.settled().then(() =>
+        setTimeout(() => {
+          room?.stop();
+          void saving.finally(() => drop(last));
+        }),
+      );
       setView(null);
     };
   }, []);

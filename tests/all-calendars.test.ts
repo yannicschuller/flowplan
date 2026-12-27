@@ -98,6 +98,16 @@ test("a date is a text: an object is refused, not kept as [object Object]", asyn
   await assert.rejects(async () => await command(anna, { action: "row.create", pageId: team, cells: { title: "Span", when: { start: "2031-05-07", end: "2031-05-08" } } }), (e: { status?: number }) => e.status === 400);
 });
 
+test("a new record's date is one: other text and numbers are refused as in a change", async () => {
+  const create = async (when: unknown, more = {}) => await command(anna, { action: "row.create", pageId: team, cells: { title: "Kein Datum", when }, ...more }) as { id: string };
+  for (const when of ["kaputt", 5, "2031-02-30", true]) await assert.rejects(create(when), (e: { status?: number; message: string }) => e.status === 400 && /: Ungültiges Datum\.$/.test(e.message), String(when));
+  const ids = [];
+  for (const when of ["", null, "2031-06-07", "2031-06-07T09:30:00Z"]) ids.push((await create(when)).id);
+  // Made offline: the device's queue is not held up.
+  ids.push((await create("kaputt", { createdAt: Date.now() - 60_000 })).id);
+  for (const rowId of ids) await command(anna, { action: "row.delete", pageId: team, rowId });
+});
+
 test("the range: the days of the calendar's grid, at most six weeks", async () => {
   const grid = calendarDays("2031-03-12", "month", "Europe/Berlin", "monday");
   assert.deepEqual([grid[0].date, grid[grid.length - 1].date], [MARCH.from, MARCH.to]);

@@ -113,6 +113,23 @@ async function data(page: Page, item: RegExp) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+test("text from an input method goes into a cell that is only selected", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "a finger opens the cell first");
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await goTo(page, "B2");
+  await page.keyboard.insertText("Übung");
+  await page.keyboard.press("Enter");
+  // Keys go on as before, from the cell below.
+  await page.keyboard.type("abc");
+  await page.keyboard.press("Enter");
+  await reads(page, "B2", "Übung");
+  await reads(page, "B3", "abc");
+  await saved(page);
+  await end();
+});
+
 test("conditional formatting: a rule is made, changed, undone and there after a reload", async ({ page }, info) => {
   test.setTimeout(90_000);
   const { file, end } = await workbook(page, info.project.name);
@@ -355,4 +372,40 @@ test("a workbook downloads as CSV, OpenDocument and pages for a PDF", async ({ p
   await expect(sheet).toHaveCount(1, { timeout: 30_000 });
   await expect(sheet.locator("td")).toHaveText(["Holz; Nägel", "1234,5", "", "2469"]);
   await command({ action: "page.delete", pageId: id });
+});
+
+test("a cell still being written survives a reload, and a new version from outside takes nothing away", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const { file, end } = await workbook(page, info.project.name);
+  const blank = await (await page.request.get(`/api/files/${file.id}`)).body();
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await write(page, "A1", "eins");
+  await saved(page);
+  // No Enter: the reload asks (accepted here), and the text is kept.
+  await goTo(page, "A2");
+  await page.keyboard.type("angefangen");
+  await page.reload();
+  await ready(page);
+  await reads(page, "A2", "angefangen");
+  await saved(page);
+  // Somebody uploads another version while the next cell is being written.
+  await goTo(page, "A3");
+  await page.keyboard.type("noch dabei");
+  const upload = await page.request.post("/api/upload", {
+    headers: { origin },
+    multipart: { purpose: "version", fileId: file.id, file: { name: "Kosten.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: blank } },
+  });
+  expect(upload.ok(), await upload.text()).toBe(true);
+  const note = page.locator(".office-note[role=alert]");
+  await expect(note).toContainText("Deine steht jetzt unter ihren Versionen", { timeout: 15_000 });
+  const { versions } = await (await page.request.get(`/api/files/${file.id}/versions`)).json();
+  expect(versions[0].size).toBe(blank.length);
+  expect(versions[1].size).not.toBe(blank.length);
+  await note.getByRole("button", { name: "Neu öffnen" }).click();
+  await ready(page);
+  await expect(page.locator(".office-mode")).toHaveCount(0);
+  await write(page, "A1", "weiter");
+  await saved(page);
+  await end();
 });

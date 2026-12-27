@@ -275,6 +275,11 @@ export class Session {
     show(this.live, old.info.ids[view.sheet], [view.row, view.column], view.range, [view.top_row, view.left_column]);
     old.free();
   }
+  // The workbook as this person sees it, for a file of their own: with what
+  // is still on its way. Never the room's state.
+  now(): { bytes: Uint8Array; info: SessionInfo } {
+    return { bytes: this.live.model.toBytes(), info: structuredClone({ ...this.live.info, order: this.order }) };
+  }
   // As it looks now, the own changes on their way included.
   copy() {
     return this.live.clone();

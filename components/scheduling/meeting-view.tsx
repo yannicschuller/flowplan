@@ -341,7 +341,8 @@ function MeetingDetailView({
   // Times are read where one is; the meeting's own zone is named when it is
   // another one.
   const zone = browserZone();
-  const guestsShown = m.guestLinks;
+  // A guest link belongs to the call.
+  const guestsShown = m.guestLinks && (!place || !!m.callRunning || !!m.guest);
   const series = !!m.rule;
   const guest = (guestId: string, allow: boolean) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow });
   const admitAll = async () => {

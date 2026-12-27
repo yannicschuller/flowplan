@@ -34,6 +34,7 @@ export function ChartMeasures({ measures, fields, onChange }: { measures: ChartM
                 ))}
               </Select>
               <Select aria-label={t(`Weiterer Wert ${i + 1}: Eigenschaft`, `Extra value ${i + 1}: property`)} value={m.field} onChange={(e) => change(i, { field: e.target.value })}>
+                {!numbers.some((f) => f.id === m.field) && <option value={m.field}>{t("Nicht verfügbar", "Not available")}</option>}
                 {numbers.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}

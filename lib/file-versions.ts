@@ -31,11 +31,13 @@ import { all, audit, id, lockFor, nowText, one, run, sql, transaction } from "./
 import { HttpError } from "./auth";
 import { isEncryptedPage } from "./e2ee-server";
 import { readableFile, type StoredFile } from "./file-access";
-import { sameFileKind, versionName } from "./file-kinds";
+import { extensionOf, sameFileKind, versionName } from "./file-kinds";
 import { addFormerName } from "./file-live-names";
 import { sha256File } from "./file-hashes";
+import { afterTransaction } from "./db-driver/context";
 import { fileChange, markFileShown } from "./file-rename-server";
 import { uploadPlaceholder } from "./image-placeholders";
+import { ownOfficeEdits } from "./office-edit";
 import { quotaCheckpoint } from "./instance-ops";
 import { instanceSettings } from "./instance-settings";
 import { localContent, publishUpload, unpublishUpload, uploadPath, uploadsDir } from "./storage";
@@ -265,9 +267,65 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
     throw error;
   }
   if (result.unchanged) await discard();
-  else pagesChanged(changed);
+  else {
+    pagesChanged(changed);
+    // Whoever has it open in Flowplan's own editor hears of it at once.
+    if (ownOfficeEdits(extensionOf(result.name))) afterTransaction(async () => await (await import("./office-live")).officeFileReplaced(fileId));
+  }
   rmSync(next.path, { force: true });
   return result;
+}
+// A content that never was the current one: what somebody wrote in the office
+// editor (`by`) while another version took the file's place
+// (lib/office-live.ts). It joins the earlier versions, right behind the
+// current content, which gets the next number for it. `begin` runs first in
+// the same transaction. false: this instance keeps no versions.
+export async function keepAsVersion(user: Identity, fileId: string, content: { path: string; size: number }, by: string | null, begin: () => Promise<unknown>): Promise<boolean> {
+  await requireVersionChange(user, fileId);
+  if (!(await versionLimits()).max) return false;
+  const sha256 = await sha256File(content.path);
+  const key = id();
+  mkdirSync(uploadsDir(), { recursive: true });
+  linkSync(content.path, uploadPath(key));
+  try {
+    await publishUpload(key);
+    await transaction(async () => {
+      await begin();
+      await lockFor(`file:${fileId}`);
+      const { page } = await requireVersionChange(user, fileId);
+      const file = await one<FileRow>(`SELECT * FROM files WHERE id=?${sql.forUpdate()}`, fileId);
+      if (!file) throw new HttpError(404, "Datei fehlt.");
+      const quota = await quotaCheckpoint(page.workspace_id);
+      const storage = await userStorageCheckpoint(user);
+      await run("UPDATE files SET version=version+1 WHERE id=?", fileId);
+      await run(
+        "INSERT INTO file_versions(id,file_id,version,content_key,name,mime,size,sha256,thumbhash,created_by,created_at,replaced_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        id(),
+        fileId,
+        file.version,
+        key,
+        file.name,
+        file.mime,
+        content.size,
+        sha256,
+        "",
+        by ?? user.id,
+        nowText(),
+        Date.now(),
+      );
+      const { max } = await versionLimits();
+      await run("DELETE FROM file_versions WHERE file_id=? AND id NOT IN (SELECT id FROM file_versions WHERE file_id=? ORDER BY version DESC LIMIT ?)", fileId, fileId, max);
+      await quota();
+      await storage();
+      await audit(user.id, "file.version", fileId, file.name);
+      afterTransaction(() => pagesChanged([page.id]));
+    }, user);
+  } catch (error) {
+    rmSync(uploadPath(key), { force: true });
+    await unpublishUpload(key).catch(() => {});
+    throw error;
+  }
+  return true;
 }
 const answer = (file: FileRow): Replaced => ({
   id: file.id,

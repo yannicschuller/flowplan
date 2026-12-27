@@ -80,7 +80,7 @@ import { withShareRequest } from "@/lib/share-access";
 import { requireRow, rowDocumentData } from "@/lib/row-documents";
 import { documentKey, publishCursor, watchDocument } from "@/lib/document-live";
 import { documentCatchUp, vectorParam } from "@/lib/document-catch-up";
-import { watchWorkspace } from "@/lib/workspace-live";
+import { watchChanges, watchWorkspace } from "@/lib/workspace-live";
 import { calendarFeed, hasCalendarFeed } from "@/lib/calendar-feed";
 import { listApiTokens } from "@/lib/api-tokens";
 import { createWebhook, listWebhooks, testWebhook, updateWebhook, webhookEvents } from "@/lib/webhooks";
@@ -1700,9 +1700,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           );
           // The instance stops: the browser reconnects to another one.
           const forget = onShutdown(() => stop());
-          // Every keepalive checks session and read access again: whoever
-          // loses access stops receiving changes within 15 seconds.
-          const ping = setInterval(async () => {
+          // Every keepalive checks session and read access again, and so does
+          // every change of permissions, memberships or accounts: whoever
+          // loses access stops receiving changes at once.
+          const look = async () => {
             try {
               if (!(await allowed())) {
                 send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
@@ -1712,9 +1713,14 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
             } catch {
               stop();
             }
-          }, 15_000);
+          };
+          const ping = setInterval(() => void look(), 15_000);
+          const unfollow = watchChanges(({ trees }) => {
+            if (trees.has("*")) void look();
+          });
           stop = () => {
             clearInterval(ping);
+            unfollow();
             guard?.forget();
             unwatch();
             forget();

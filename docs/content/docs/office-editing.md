@@ -40,13 +40,13 @@ Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird **eine*
 
 Dateien, ihre Versionen und noch nicht in die Datei geschriebene Änderungen zählen zum [Speicherplatz](/media-library) von Konto und Arbeitsbereich.
 
-Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt, und bietet deine als Download an. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter **Versionen …**. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg.
+Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Flowplans Editor meldet, dass es eine neue Version gibt. Was du bis dahin geschrieben hast, steht als eigene Version unter **Versionen …**, und du kannst es herunterladen. Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter **Versionen …**. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg.
 
 ## Flowplans eigene Editoren (Beta) {since=0.17.0}
 
 Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.
 
-Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist.
+Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. **Gespeichert** heißt: Es steht in der Datei. Schließt du den Tab vorher, fragt der Browser nach. Schließt du ihn trotzdem, kommen die Änderungen in die Datei, sobald jemand sie wieder im Editor zum Bearbeiten öffnet.
 
 ### Herunterladen
 

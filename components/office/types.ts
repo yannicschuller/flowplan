@@ -15,13 +15,19 @@ export type OfficeFormats = Partial<Record<OfficeFormat, (name: string) => Promi
 
 // What the screen asks of an editor.
 export type OfficeEditorHandle = {
-  // Gives the changes it still holds back to channel.push(), now.
-  flush: () => void;
-  // Everything as it is at this moment. Taken synchronously (`state` and
+  // Gives the changes it still holds back to channel.push(), now. `all`: the
+  // person goes away or wants a file; also what is still being written in a
+  // cell, which that ends.
+  flush: (all?: boolean) => void;
+  // The docx, xlsx or pptx of what this person sees at the call, own changes
+  // that are still on their way included: for a file of their own.
+  copy: () => Promise<Blob>;
+  // Everything as the server has it at this moment. Taken synchronously (`state` and
   // `file` may take their time, but from what was there at the call): the
   // screen only calls it when nothing is on its way, so it is the state up to
   // channel.seq. `state` is what an editor opened later starts from, `file`
-  // the docx, xlsx or pptx.
+  // the docx, xlsx or pptx. Once more after the editor has gone
+  // (register(null)), when its last changes have come back.
   capture: () => { state: Promise<Uint8Array> | Uint8Array; file: () => Promise<Blob> };
   // As it is at the call, after flush(). What makes them is loaded then.
   formats?: OfficeFormats;

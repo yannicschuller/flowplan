@@ -5,6 +5,7 @@ import { propertyClock } from "./clock-date";
 import { cellText } from "./cell-text";
 import { FORMULA_DATE_FORMAT, isFormulaDate, LINK_FORMAT } from "./cell-links";
 import { currencies, numberFormats } from "./currencies";
+import { percentAggregate } from "./rollups";
 import type { Field } from "./types";
 
 // Display formats of number and date properties. Stored values never change;
@@ -110,7 +111,7 @@ export function formatFieldNumber(
 // average of whole numbers keeps `digits` decimals, not ten.
 export function calculatedNumberText(
   value: number,
-  field: Pick<Field, "type" | "format" | "decimals" | "unit"> | undefined,
+  field: Pick<Field, "type" | "format" | "decimals" | "unit" | "aggregate"> | undefined,
   tag: string = LOCALE_TAG,
   digits = 2,
 ) {
@@ -118,7 +119,9 @@ export function calculatedNumberText(
     const rounded = field.decimals === undefined && !Number.isInteger(value) ? Number(value.toFixed(field.format === "percent" ? digits + 2 : digits)) : value;
     return formatFieldNumber(rounded, field, field.decimals, tag);
   }
-  return new Intl.NumberFormat(tag, { maximumFractionDigits: digits }).format(value);
+  // A share of checked or filled records, as its cells say it.
+  const share = field?.type === "rollup" && percentAggregate(field.aggregate);
+  return new Intl.NumberFormat(tag, { maximumFractionDigits: digits, ...(share ? { style: "percent" as const } : {}) }).format(value);
 }
 // "12 kg" typed or imported into a property with the unit "kg": the number
 // part (the unit matched case-insensitively, with or without a space).

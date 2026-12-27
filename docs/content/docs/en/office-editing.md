@@ -40,13 +40,13 @@ The editor saves by itself. Everything that happens in one session becomes **one
 
 Files, their versions and changes not yet written to the file count towards the [storage](/media-library) of the account and the workspace.
 
-If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version and offers yours as a download. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under **Versions …**. If your instance keeps no earlier versions at all, it is gone in this case.
+If someone uploads a new version meanwhile, it isn't lost: Flowplan's editor says that there is a new version. What you have written so far becomes a version of its own under **Versions …**, and you can download it. Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under **Versions …**. If your instance keeps no earlier versions at all, it is gone in this case.
 
 ## Flowplan's own editors (beta) {since=0.17.0}
 
 The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.
 
-At the top you see whether everything is saved and who else is in the file.
+At the top you see whether everything is saved and who else is in the file. **Saved** means it is in the file. If you close the tab before that, the browser asks first. If you close it anyway, the changes get into the file as soon as someone opens it for editing in the editor again.
 
 ### Downloading
 

@@ -1,8 +1,8 @@
 // The presentations: a pitch and a status report. Titles and texts stand in
 // the places of their layouts, colours come from the theme, so new slides
 // look like the ones that are there.
-import { type DeckDesign, type Parts, type Place, pptx, xmlText } from "../office-blank";
-import type { Words } from "./index";
+import { type DeckDesign, FACE, type Parts, type Place, pptx, xmlText } from "../office-blank";
+import type { Words } from "./words";
 
 // A slide is 12192000 wide and 6858000 high; an inch has 914400.
 const LEFT = 838200,
@@ -19,7 +19,7 @@ const block = (id: number, at: Box, fill: string, form = "rect") =>
 type Line = [text: string, size: number, ink: string, bold?: boolean];
 const card = (lang: string, id: number, at: Box, fill: string, lines: Line[]) =>
   `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Card ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${place(at)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom>${scheme(fill)}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="228600" tIns="228600" rIns="228600" bIns="228600" anchor="t"/><a:lstStyle/>${lines
-    .map(([text, size, ink, bold]) => `<a:p><a:pPr algn="l"><a:spcAft><a:spcPts val="600"/></a:spcAft></a:pPr><a:r><a:rPr lang="${lang}" sz="${size}"${bold ? ' b="1"' : ""}>${scheme(ink)}<a:latin typeface="+mn-lt"/></a:rPr><a:t>${xmlText(text)}</a:t></a:r></a:p>`)
+    .map(([text, size, ink, bold]) => `<a:p><a:pPr algn="l"><a:spcAft><a:spcPts val="600"/></a:spcAft></a:pPr><a:r><a:rPr lang="${lang}" sz="${size}"${bold ? ' b="1"' : ""}>${scheme(ink)}${FACE}</a:rPr><a:t>${xmlText(text)}</a:t></a:r></a:p>`)
     .join("")}</p:txBody></p:sp>`;
 const cards = (lang: string, list: { fill: string; lines: Line[] }[], top: number, height: number) => {
   const gap = 304800,
@@ -32,7 +32,7 @@ const table = (lang: string, shares: number[], rows: string[][]) => {
     all = shares.reduce((a, b) => a + b, 0),
     cols = shares.map((s) => Math.round((s / all) * INNER_WIDE));
   return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="10" name="Table"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${place([INNER, 1828800, INNER_WIDE, height * rows.length], "p:xfrm")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"><a:tableStyleId>{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}</a:tableStyleId></a:tblPr><a:tblGrid>${cols.map((w) => `<a:gridCol w="${w}"/>`).join("")}</a:tblGrid>${rows
-    .map((row, r) => `<a:tr h="${height}">${row.map((text) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="${lang}" sz="1800"${r ? "" : ' b="1"'}>${scheme(r ? "tx1" : "bg1")}<a:latin typeface="+mn-lt"/></a:rPr><a:t>${xmlText(text)}</a:t></a:r></a:p></a:txBody><a:tcPr marL="137160" marR="137160" anchor="ctr">${["L", "R", "T", "B"].map((side) => `<a:ln${side} w="0"><a:noFill/></a:ln${side}>`).join("")}${scheme(r ? (r % 2 ? "bg1" : "bg2") : "accent1")}</a:tcPr></a:tc>`).join("")}</a:tr>`)
+    .map((row, r) => `<a:tr h="${height}">${row.map((text) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="${lang}" sz="1800"${r ? "" : ' b="1"'}>${scheme(r ? "tx1" : "bg1")}${FACE}</a:rPr><a:t>${xmlText(text)}</a:t></a:r></a:p></a:txBody><a:tcPr marL="137160" marR="137160" anchor="ctr">${["L", "R", "T", "B"].map((side) => `<a:ln${side} w="0"><a:noFill/></a:ln${side}>`).join("")}${scheme(r ? (r % 2 ? "bg1" : "bg2") : "accent1")}</a:tcPr></a:tc>`).join("")}</a:tr>`)
     .join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
 };
 
@@ -42,7 +42,8 @@ const mark = block(20, [INNER, 502920, 640080, 54864], "accent2");
 function design(word: Words, colours: Record<string, string>, first: { place: Place[]; back: string; ground: string }, slides: DeckDesign["slides"]): Parts {
   const half = (WIDE - 457200) / 2;
   return pptx({
-    lang: word("de-DE", "en-US"),
+    lang: word.form.lang,
+    faces: word.form,
     colours,
     title,
     body: { type: "body", idx: 1, at: CONTENT },
@@ -66,7 +67,7 @@ function design(word: Words, colours: Record<string, string>, first: { place: Pl
 }
 
 export function pitch(word: Words): Parts {
-  const lang = word("de-DE", "en-US");
+  const { lang } = word.form;
   const step = (n: string, name: string, text: string) => ({ fill: "bg2", lines: [[n, 3200, "accent1", true], [name, 2000, "tx2", true], [text, 1600, "tx1"]] as Line[] });
   const figure = (number: string, text: string, fill: string, ink: string) => ({ fill, lines: [[number, 4400, ink, true], [text, 1800, ink]] as Line[] });
   return design(
@@ -82,8 +83,8 @@ export function pitch(word: Words): Parts {
       { layout: "obj", texts: [[word("Das Problem", "The problem")], [word("[Wer hat das Problem?]", "[Who has the problem?]"), word("[Was kostet es heute an Zeit, Geld oder Nerven?]", "[What does it cost today in time, money or patience?]"), word("[Warum reicht das nicht, was es schon gibt?]", "[Why is what already exists not enough?]")]] },
       { layout: "twoObj", texts: [[word("Unsere Lösung", "Our solution")], [word("[Was du anbietest]", "[What you offer]"), word("[Der wichtigste Nutzen]", "[The main benefit]")], [word("[Was es anders macht]", "[What makes it different]"), word("[Ein Beispiel aus der Praxis]", "[An example from practice]")]] },
       { layout: "titleOnly", texts: [[word("So funktioniert es", "How it works")]], more: cards(lang, [step("1", word("[Erster Schritt]", "[First step]"), word("[Was die Leute tun]", "[What people do]")), step("2", word("[Zweiter Schritt]", "[Second step]"), word("[Was dann passiert]", "[What happens then]")), step("3", word("[Ergebnis]", "[Result]"), word("[Was sie davon haben]", "[What they get out of it]"))], CONTENT[1], 2834640) },
-      { layout: "titleOnly", texts: [[word("Der Markt in Zahlen", "The market in numbers")]], more: cards(lang, [figure(word("[Zahl]", "[Number]"), word("[Menschen oder Firmen mit dem Problem]", "[People or companies with the problem]"), "accent1", "bg1"), figure(word("[Zahl]", "[Number]"), word("[Umsatz im Jahr]", "[Revenue per year]"), "tx2", "bg1"), figure(word("[Zahl]", "[Number]"), word("[Wachstum]", "[Growth]"), "bg2", "tx2")], CONTENT[1], 2468880) },
-      { layout: "titleOnly", texts: [[word("Der Plan", "The plan")]], more: table(lang, [2, 5, 4], [[word("Wann", "When"), word("Was", "What"), word("Woran wir es messen", "How we measure it")], ...[1, 2, 3, 4].map((n) => [word(`[Quartal ${n}]`, `[Quarter ${n}]`), word("[Ziel]", "[Goal]"), word("[Kennzahl]", "[Metric]")])]) },
+      { layout: "titleOnly", texts: [[word("Der Markt in Zahlen", "The market in numbers")]], more: cards(lang, [figure(word("[Zahl]", "[Figure]"), word("[Menschen oder Firmen mit dem Problem]", "[People or companies with the problem]"), "accent1", "bg1"), figure(word("[Zahl]", "[Figure]"), word("[Umsatz im Jahr]", "[Revenue per year]"), "tx2", "bg1"), figure(word("[Zahl]", "[Figure]"), word("[Wachstum]", "[Growth]"), "bg2", "tx2")], CONTENT[1], 2468880) },
+      { layout: "titleOnly", texts: [[word("Der Plan", "The plan")]], more: table(lang, [2, 5, 4], [[word("Wann", "When"), word("Was", "What"), word("Woran wir es messen", "How we measure it")], ...[1, 2, 3, 4].map((n) => [word("[Quartal {0}]", "[Quarter {0}]", n), word("[Ziel]", "[Goal]"), word("[Kennzahl]", "[Metric]")])]) },
       { layout: "obj", texts: [[word("Das Team", "The team")], [word("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]"), word("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]"), word("[Name]: [Rolle und Erfahrung]", "[Name]: [role and experience]")]] },
       { layout: "secHead", texts: [[word("Was wir von dir brauchen", "What we need from you")], [word("[Der nächste Schritt]", "[The next step]"), word("[Name, E-Mail, Telefon]", "[Name, email, phone]")]] },
     ],
@@ -91,7 +92,7 @@ export function pitch(word: Words): Parts {
 }
 
 export function status(word: Words): Parts {
-  const lang = word("de-DE", "en-US");
+  const { lang } = word.form;
   const light = (name: string, state: string, fill: string) => ({ fill, lines: [[name, 1800, "bg1"], [state, 2800, "bg1", true], [word("[Ein Satz dazu]", "[One sentence about it]"), 1600, "bg1"]] as Line[] });
   return design(
     word,
@@ -105,8 +106,8 @@ export function status(word: Words): Parts {
       { layout: "title", texts: [[word("Statusbericht", "Status report")], [word("[Projekt]", "[Project]"), word("[Zeitraum]", "[Period]")]] },
       { layout: "titleOnly", texts: [[word("Auf einen Blick", "At a glance")]], more: cards(lang, [light(word("Zeitplan", "Schedule"), word("Im Plan", "On track"), "accent1"), light(word("Budget", "Budget"), word("Beobachten", "Watch"), "accent5"), light(word("Umfang", "Scope"), word("Klärung nötig", "Needs a decision"), "accent3")], CONTENT[1], 2468880) },
       { layout: "twoTxTwoObj", texts: [[word("Seit dem letzten Bericht", "Since the last report")], [word("Geschafft", "Done")], [word("[Ergebnis]", "[Result]"), word("[Ergebnis]", "[Result]")], [word("Als Nächstes", "Next")], [word("[Aufgabe]", "[Task]"), word("[Aufgabe]", "[Task]")]] },
-      { layout: "titleOnly", texts: [[word("Meilensteine", "Milestones")]], more: table(lang, [5, 2, 2, 3], [[word("Meilenstein", "Milestone"), word("Geplant", "Planned"), word("Erwartet", "Expected"), word("Stand", "Status")], ...[1, 2, 3, 4].map((n) => [word(`[Meilenstein ${n}]`, `[Milestone ${n}]`), word("[Datum]", "[Date]"), word("[Datum]", "[Date]"), word("[offen]", "[open]")])]) },
-      { layout: "titleOnly", texts: [[word("Risiken", "Risks")]], more: table(lang, [4, 4, 3], [[word("Risiko", "Risk"), word("Was wir tun", "What we do about it"), word("Wer", "Who")], ...[1, 2, 3].map((n) => [word(`[Risiko ${n}]`, `[Risk ${n}]`), word("[Maßnahme]", "[Measure]"), word("[Name]", "[Name]")])]) },
+      { layout: "titleOnly", texts: [[word("Meilensteine", "Milestones")]], more: table(lang, [5, 2, 2, 3], [[word("Meilenstein", "Milestone"), word("Geplant", "Planned"), word("Erwartet", "Expected"), word("Stand", "Status")], ...[1, 2, 3, 4].map((n) => [word("[Meilenstein {0}]", "[Milestone {0}]", n), word("[Datum]", "[Date]"), word("[Datum]", "[Date]"), word("[offen]", "[open]")])]) },
+      { layout: "titleOnly", texts: [[word("Risiken", "Risks")]], more: table(lang, [4, 4, 3], [[word("Risiko", "Risk"), word("Was wir tun", "What we do about it"), word("Wer", "Who")], ...[1, 2, 3].map((n) => [word("[Risiko {0}]", "[Risk {0}]", n), word("[Maßnahme]", "[Measure]"), word("[Name]", "[Name]")])]) },
       { layout: "obj", texts: [[word("Was wir entscheiden müssen", "What we have to decide")], [word("[Entscheidung], bis [Datum]", "[Decision], by [date]"), word("[Entscheidung], bis [Datum]", "[Decision], by [date]")]] },
     ],
   );

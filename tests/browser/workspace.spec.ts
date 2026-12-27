@@ -2436,7 +2436,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
     ),
   ).toBe(false);
   await feed
-    .getByRole("button", { name: "Weitere 1 Einträge anzeigen", exact: true })
+    .getByRole("button", { name: "1 weiteren Eintrag anzeigen", exact: true })
     .click();
   await expect(feed.getByRole("article")).toHaveCount(21);
   await searchView(page, "Suchnadel");
@@ -2906,7 +2906,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
   await searchView(page, "Alpha");
   await expect(page.locator(".record-list-item")).toHaveCount(1);
   await expect(page.locator(".group-view-toolbar")).toContainText(
-    "2 Gruppen · 1 Einträge",
+    "2 Gruppen · 1 Eintrag",
   );
   await searchView(page, "");
   await page

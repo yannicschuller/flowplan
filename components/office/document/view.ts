@@ -12,6 +12,7 @@ import { lazyCommands } from "./commands";
 import type { TocApi } from "./contents";
 import type { NotesApi } from "./notes";
 import type { PageApi } from "./page";
+import type { Marked } from "./replaced";
 import { followUndo, textFirst } from "./shared";
 import type { XmlNode } from "@/lib/office-doc-footer";
 
@@ -23,7 +24,7 @@ type CommentRow = { commentId?: string; importedId?: string; parentCommentId?: s
 type Step = { toJSON: () => unknown; constructor: { fromJSON: (schema: unknown, json: unknown) => unknown } };
 type Transaction = { docChanged: boolean; steps: Step[]; step: (step: unknown) => Transaction; setSelection: (selection: unknown) => Transaction; setMeta: (key: string, value: unknown) => Transaction };
 type PageStyles = { pageSize?: Record<string, number>; pageMargins?: Record<string, number> };
-type DocNode = { textContent: string; check: () => void };
+type DocNode = Marked & { textContent: string; check: () => void };
 export type DocCore = {
   commands: {
     setSearchSession: (query: string, options: { caseSensitive?: boolean; ignoreDiacritics?: boolean; searchModel?: "visible" }) => SearchState;
@@ -41,7 +42,7 @@ export type DocCore = {
     setTextSelection: (at: { from: number; to: number }) => boolean;
   } & Record<string, (...args: never[]) => unknown>;
   converter?: { getSchema: (editor: unknown) => DocJson | null; exportToDocx: (json: DocJson, ...rest: unknown[]) => unknown; linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> }; convertedXml?: Record<string, XmlNode>; pageStyles?: PageStyles; bodySectPr?: unknown };
-  state: { tr: Transaction; doc: DocNode; plugins: { key: string; spec: { filterTransaction?: (...args: unknown[]) => boolean } }[]; selection: { from: number; to: number; empty: boolean } };
+  state: { tr: Transaction; doc: DocNode; plugins: { key: string; spec: { filterTransaction?: (...args: unknown[]) => boolean } }[]; selection: { from: number; to: number; empty: boolean; toJSON: () => unknown } };
   schema: Parameters<typeof repairDocument>[1] & { nodeFromJSON: (json: DocJson) => DocNode };
   view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void; state: DocCore["state"] };
   doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } } & PageApi & TocApi & NotesApi;
@@ -353,6 +354,18 @@ export function replay(view: DocView, steps: Recorded) {
       // Does not fit any more: the rest may.
     }
   if (tr.docChanged) pm.dispatch(tr);
+}
+
+// What is selected in one view, in another of the same document. The library's
+// own command for it also takes the focus: from an open menu, which closes
+// then, although only somebody else wrote.
+export function sameSelection(from: Pick<DocCore, "state">, { state, view }: Pick<DocCore, "state" | "view">) {
+  const { fromJSON } = Object.getPrototypeOf(state.selection.constructor) as { fromJSON?: (doc: unknown, json: unknown) => unknown };
+  try {
+    if (fromJSON) view.dispatch(state.tr.setSelection(fromJSON(state.doc, from.state.selection.toJSON())).setMeta("addToHistory", false));
+  } catch {
+    // No such place here: the caret stays at the top.
+  }
 }
 
 // Whether something happens in the text: the library shows the pages in the

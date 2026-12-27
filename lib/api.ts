@@ -336,6 +336,7 @@ import {
   validateImportedCells,
   addImportedOptions,
   importNewFields,
+  assertDates,
   assertNoNewTimes,
   assertEditableTitle,
 } from "./database-operations";
@@ -3980,6 +3981,10 @@ async function runCommand(
         await assertFieldsWritable(user, await write(), (await database(pid())).fields, Object.keys(given));
         // A date property without time takes no time (#327).
         assertNoNewTimes((await database(pid())).fields, given);
+        // Anything else that is no date is refused as in row.update – not in
+        // a record made offline (its `createdAt` is a number), which would
+        // hold up the device's queue, and not from the server's own steps.
+        if (!withinTransaction && typeof b.createdAt !== "number") assertDates((await database(pid())).fields, given);
         // Tag-backed properties: tag names, new ones only where allowed (#79).
         Object.assign(given, await tagCells(user, await write(), (await database(pid())).fields, given, true));
         // The record's notes (#1285, lib/record-import.ts): its comment
@@ -4564,7 +4569,7 @@ async function runCommand(
         result = await notesToRecords(user, b);
         break;
       case "dashboard.save":
-        result = await saveDashboard(await write(), b.tiles);
+        result = await saveDashboard(user, await write(), b.tiles);
         break;
       // The state or the data sources of a Flowlet's tile and of a database
       // view "Flowlet" (#1318, lib/flowlet-surfaces.ts).

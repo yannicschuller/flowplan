@@ -57,6 +57,8 @@ export type Place = { type?: string; idx?: number; at?: [x: number, y: number, c
 export type DeckSlide = { layout: string; texts: string[][]; more?: string };
 export type DeckDesign = {
   lang: string;
+  // Fonts for Chinese and for Devanagari (complex scripts).
+  faces: { asian?: string; complex?: string };
   colours: Record<string, string>;
   title: Place & { size: number };
   body: Place;
@@ -64,6 +66,8 @@ export type DeckDesign = {
   layouts: { type: string; name: string; places: Place[]; ground?: string; back?: string }[];
   slides: DeckSlide[];
 };
+// The theme's fonts for a text, whatever its script.
+export const FACE = '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/>';
 export const pptx = (design?: DeckDesign): Parts => {
   const ns = `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${RELATION}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"`;
   const group = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`;
@@ -88,10 +92,10 @@ export const pptx = (design?: DeckDesign): Parts => {
   const ground = (colour: string | undefined) => (colour ? `<p:bg><p:bgPr><a:solidFill><a:schemeClr val="${colour}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : "");
   const master = box(2, design?.title ?? { type: "title", at: [838200, 365125, 10515600, 1325563], anchor: "ctr" }) + box(3, design?.body ?? { type: "body", idx: 1, at: [838200, 1825625, 10515600, 4351338] });
   // Five levels with bullets, smaller step by step.
-  const outline = `<p:bodyStyle>${(design?.sizes ?? [2800, 2400, 2000, 1800, 1800]).map((size, n) => `<a:lvl${n + 1}pPr marL="${228600 + 457200 * n}" indent="-228600"><a:lnSpc><a:spcPct val="90000"/></a:lnSpc><a:spcBef><a:spcPts val="${n ? 500 : 1000}"/></a:spcBef><a:buFont typeface="Arial"/><a:buChar char="•"/><a:defRPr sz="${size}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl${n + 1}pPr>`).join("")}</p:bodyStyle>`;
-  const levels = (tag: string, size: number, more = "") => `<p:${tag}><a:lvl1pPr><a:defRPr sz="${size}"${more}><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:${tag}>`;
+  const outline = `<p:bodyStyle>${(design?.sizes ?? [2800, 2400, 2000, 1800, 1800]).map((size, n) => `<a:lvl${n + 1}pPr marL="${228600 + 457200 * n}" indent="-228600"><a:lnSpc><a:spcPct val="90000"/></a:lnSpc><a:spcBef><a:spcPts val="${n ? 500 : 1000}"/></a:spcBef><a:buFont typeface="Arial"/><a:buChar char="•"/><a:defRPr sz="${size}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill>${FACE}</a:defRPr></a:lvl${n + 1}pPr>`).join("")}</p:bodyStyle>`;
+  const levels = (tag: string, size: number, more = "") => `<p:${tag}><a:lvl1pPr><a:defRPr sz="${size}"${more}><a:solidFill><a:schemeClr val="tx1"/></a:solidFill>${FACE}</a:defRPr></a:lvl1pPr></p:${tag}>`;
   const colours: [string, string][] = [["dk1", "000000"], ["lt1", "FFFFFF"], ["dk2", "44546A"], ["lt2", "E7E6E6"], ["accent1", "4472C4"], ["accent2", "ED7D31"], ["accent3", "A5A5A5"], ["accent4", "FFC000"], ["accent5", "5B9BD5"], ["accent6", "70AD47"], ["hlink", "0563C1"], ["folHlink", "954F72"]].map(([name, value]) => [name, design?.colours[name] ?? value]);
-  const face = `<a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/>`,
+  const face = `<a:latin typeface="Calibri"/><a:ea typeface="${design?.faces.asian ?? ""}"/><a:cs typeface="${design?.faces.complex ?? ""}"/>`,
     fill = `<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>`,
     line = `<a:ln w="6350">${fill}</a:ln>`,
     effect = `<a:effectStyle><a:effectLst/></a:effectStyle>`;

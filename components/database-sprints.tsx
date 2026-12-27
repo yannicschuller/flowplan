@@ -295,7 +295,7 @@ export function DatabaseSprints({
           <div>
             <h3>{t("Backlog", "Backlog")}</h3>
             <p className="muted">
-              {backlog.length} {t("Einträge", "records")}
+              {backlog.length === 1 ? t("1 Eintrag", "1 record") : `${backlog.length} ${t("Einträge", "records")}`}
               {pointsField ? ` · ${sum(backlog)} ${pointsField.name}` : ""}
             </p>
           </div>
@@ -375,7 +375,9 @@ function CompleteSprint({ sprint, open, targets, busy, onComplete }: { sprint: S
   return (
     <div className="complete-sprint">
       <p>
-        {open
+        {open === 1
+          ? t(`1 Eintrag in „${sprint.name}“ ist noch nicht erledigt. Wohin damit?`, `1 record in “${sprint.name}” is not done yet. Where should it go?`)
+          : open
           ? t(`${open} Einträge in „${sprint.name}“ sind noch nicht erledigt. Wohin damit?`, `${open} records in “${sprint.name}” are not done yet. Where should they go?`)
           : t(`Alles in „${sprint.name}“ ist erledigt.`, `Everything in “${sprint.name}” is done.`)}
       </p>

@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Balkendiagramme über die Zeit haben eine Farbe, zeigen die neuesten Zeiträume und bleiben auf dem Handy lesbar. Lange Beträge passen in kleine Kennzahl-Kacheln.",
+  "en": "Bar charts over time have one colour, show the newest periods and stay readable on the phone. Long amounts fit small metric tiles.",
+  "fr": "Les graphiques à barres dans le temps ont une seule couleur, montrent les périodes les plus récentes et restent lisibles sur le téléphone. Les longs montants tiennent dans les petites tuiles d’indicateur.",
+  "zh": "按时间显示的条形图只用一种颜色，显示最新的时间段，在手机上也清晰可读。较长的金额能完整显示在小型指标磁贴中。"
+}

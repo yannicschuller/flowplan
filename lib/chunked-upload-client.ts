@@ -4,11 +4,13 @@
 // 100 MB) no longer stops it. A part that fails is sent again a few times,
 // with growing pauses, from where the server says it is (GET); the upload's
 // id is kept on this device while it runs, so choosing the same file again
-// after a reload continues it. The answer is the completion's Response –
+// after a reload continues it. The completion is repeated like the parts: the
+// server answers a repeated one with what the first one made. The answer is the completion's Response –
 // for an upload the same as POST /api/upload's – so callers read it as
 // they read fetch()'s. Loaded only when a file is that large.
 import type { Progress } from "./upload-progress";
 import { ensureReadable } from "./unreadable-file";
+import { RETRIES, retryPause, sendAgain, waitFor } from "./upload-retry";
 
 // Which files go in parts: needsParts (lib/upload-progress.ts, 64 MB). The
 // browser specs make small files go in small parts through this global
@@ -32,7 +34,7 @@ export type PartsOptions = {
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 };
 
-const RETRIES = 4;
+const RETRY_STATUS = [408, 429];
 const KEPT = "flowplan-upload:";
 const json = { "Content-Type": "application/json" };
 
@@ -59,7 +61,7 @@ const safely = <T>(work: () => T) => {
 export async function uploadInParts(file: Blob & { name?: string; lastModified?: number }, options: PartsOptions): Promise<Response> {
   await ensureReadable(file);
   const send = options.fetch ?? globalThis.fetch.bind(globalThis);
-  const wait = options.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const wait = options.wait ?? waitFor;
   const storage = options.storage === undefined ? deviceStorage() : options.storage;
   const signal = options.signal;
   const name = file.name || "datei";
@@ -72,6 +74,14 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
   };
   const progress = (loaded: number) => options.onProgress?.({ loaded, total });
 
+  const complete = (id: string) =>
+    sendAgain(() => answer(`/api/uploads/${encodeURIComponent(id)}/complete`, { method: "POST", headers: { ...json, ...options.headers }, body: JSON.stringify({ size: total }) }), {
+      again: (status) => status >= 500 || RETRY_STATUS.includes(status),
+      // Storing a large file takes its time.
+      busyTries: 40,
+      stopped: () => !!signal?.aborted,
+      wait,
+    });
   // The same file, started earlier on this device: continue it.
   let id: string | null = null;
   let partSize = 0;
@@ -84,7 +94,16 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
       id = earlier;
       partSize = data.partSize;
       received = data.received;
-    } else safely(() => storage?.removeItem(key));
+    } else {
+      // Gone because it had arrived, only the answer was lost: here it is.
+      const done = status?.status === 404 ? await complete(earlier).catch(() => null) : null;
+      if (done?.ok) {
+        safely(() => storage?.removeItem(key));
+        progress(total);
+        return done;
+      }
+      if (status) safely(() => storage?.removeItem(key));
+    }
   }
   if (!id) {
     const started = await answer("/api/uploads", {
@@ -137,7 +156,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
         if (response) return response;
         throw new TypeError("Failed to fetch");
       }
-      await wait(1000 * 2 ** (failures - 1));
+      await wait(retryPause(failures));
       // Where the server is now (the part may have arrived after all).
       const status = await answer(at).catch(() => null);
       if (status?.ok) received = ((await status.json()) as { received: number }).received;
@@ -147,7 +166,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
       }
     }
     signal?.throwIfAborted();
-    const done = await answer(`${at}/complete`, { method: "POST", headers: { ...json, ...options.headers }, body: JSON.stringify({ size: total }) });
+    const done = await complete(id);
     if (done.status < 500) forget();
     return done;
   } finally {

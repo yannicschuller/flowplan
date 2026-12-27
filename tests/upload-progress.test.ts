@@ -99,3 +99,46 @@ test("cancel aborts the request and is told apart from errors", async () => {
   await assert.rejects(upload.done, (e) => e instanceof UploadCancelled && isCancelled(e));
   assert.equal(aborted, 1);
 });
+
+test("with a key it is sent again after a lost connection, with the same key; never without one", async () => {
+  type Fake = { sent: Sent; onerror: () => void; answer: (s: number, t: string) => void };
+  const { Request, made } = fakeRequest();
+  const fakes = made as unknown as Fake[];
+  const turn = () => new Promise((r) => setTimeout(r, 5));
+  const waits: number[] = [];
+  const wait = async (ms: number) => void waits.push(ms);
+  const headers = { "Idempotency-Key": "key-12345678" };
+  const upload = sendWithProgress<{ url: string }>("/api/upload", new FormData(), { headers, Request, wait });
+  fakes[0].onerror();
+  await turn();
+  fakes[1].answer(503, "<html>");
+  await turn();
+  // The first one had arrived and is still being stored.
+  fakes[2].answer(409, JSON.stringify({ error: "…", code: "idempotency_in_progress" }));
+  await turn();
+  fakes[3].answer(200, JSON.stringify({ url: "/api/files/abc" }));
+  assert.deepEqual(await upload.done, { url: "/api/files/abc" });
+  assert.deepEqual(waits, [1000, 2000, 2000]);
+  assert.equal(new Set(fakes.map((f) => f.sent.headers["Idempotency-Key"])).size, 1);
+
+  // Away for good: the error after four more tries.
+  const lost = sendWithProgress("/api/upload", new FormData(), { headers, Request, wait });
+  lost.done.catch(() => {});
+  for (let i = 4; i < 9; i++, await turn()) fakes[i].onerror();
+  await assert.rejects(lost.done, TypeError);
+  assert.equal(made.length, 9);
+  // Left to the caller, or without a key: once.
+  for (const options of [{ headers, retry: false }, {}]) {
+    const once = sendWithProgress("/api/upload", new FormData(), { ...options, Request, wait });
+    fakes.at(-1)!.onerror();
+    await assert.rejects(once.done, TypeError);
+  }
+  assert.equal(made.length, 11);
+  // Cancelled in a pause: at once.
+  const cancelled = sendWithProgress("/api/upload", new FormData(), { headers, Request, wait: () => new Promise(() => {}) });
+  fakes.at(-1)!.onerror();
+  await turn();
+  cancelled.cancel();
+  await assert.rejects(cancelled.done, isCancelled);
+  assert.equal(made.length, 12);
+});

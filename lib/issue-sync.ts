@@ -856,6 +856,11 @@ async function dropRepository(pageId: string, repo: string) {
   await run("DELETE FROM issue_comment_links WHERE page_id=? AND repo=?", pageId, repo);
 }
 
+// Changing a mapping and storing what a run found out both read the list of
+// repositories and write it back: they take turns, or a repository removed
+// at the end of a run would come back.
+const lockMapping = (pageId: string) => lockFor(`issue-sync-map:${pageId}`);
+
 async function saveMapping(user: Identity, raw: unknown) {
   const input = z
     .object({ pageId: z.string().uuid(), connectionId: z.string().uuid(), repo: z.string().max(300).optional(), repos: z.array(z.string().max(300)).max(100).optional(), config: z.unknown() })
@@ -865,6 +870,7 @@ async function saveMapping(user: Identity, raw: unknown) {
   await requireUnlocked(user, page);
   await requireConnectionManager(user, page.workspace_id);
   const connection = await connectionRow(page.workspace_id, input.connectionId);
+  await lockMapping(page.id);
   const existing = await one<MapRow>("SELECT * FROM issue_sync_maps WHERE page_id=?", page.id);
   const current = existing && existing.connection_id === connection.id ? reposOf(existing) : [];
   const repos = wantedRepos(connection, input, current.map((r) => r.repo));
@@ -1370,6 +1376,7 @@ async function peopleMaps(connection: ConnectionRow) {
 // What a run found out goes into the map as it is now: repositories added
 // or removed while it ran stay added or removed.
 async function saveRun(map: MapRow, patch: MapState, results: RepoState[]) {
+  await lockMapping(map.page_id);
   const row = await one<MapRow>("SELECT * FROM issue_sync_maps WHERE page_id=?", map.page_id);
   if (!row || row.connection_id !== map.connection_id || row.created_at !== map.created_at) return;
   const repos = reposOf(row).map((r) => {

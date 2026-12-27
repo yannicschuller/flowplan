@@ -34,6 +34,7 @@ import { gatherHandles } from "./sheet/handles";
 import { notePen } from "./sheet/pen";
 import { sheetFormats } from "./sheet/formats";
 import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
+import { catchTyping, waiting } from "./sheet/typing";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
 const DatabasePanel = lazy(() => import("./sheet/database-panel").then((m) => ({ default: m.DatabasePanel })));
@@ -83,7 +84,8 @@ export default function SheetEditor(props: OfficeEditorProps) {
         };
         session = new Session(engine, book.bytes, book.info, language, channel.seq, me.id + channel.client, (data) => channel.push(data));
         const view = new SheetView(session, language, trouble);
-        const capture = (): Workbook => ({ ...session!.capture(), kept, unseen, losses });
+        const capture = (): Workbook => ({ ...session!.capture(), kept, unseen, losses }),
+          copy = () => writeFile({ ...session!.now(), kept, unseen, losses });
         stops.push(
           channel.on("update", ({ seq, mine, data }) => {
             try {
@@ -95,14 +97,16 @@ export default function SheetEditor(props: OfficeEditorProps) {
           channel.on("peers", (list) => setPeers(list.filter((peer) => peer.client !== channel.client))),
         );
         latest.current.register({
-          flush() {},
+          flush(all) {
+            if (all) view.settle();
+          },
+          copy,
           capture() {
             const now = capture();
             return { state: packState(now), file: () => writeFile(now) };
           },
-          formats: sheetFormats(view, () => writeFile(capture())),
+          formats: sheetFormats(view, copy),
         });
-        stops.push(() => latest.current.register(null));
         if (losses.length) latest.current.onLosses(losses.map((loss) => lossName(loss, latest.current.t)));
         setOpen({ view, unseen });
         latest.current.ready();
@@ -112,10 +116,14 @@ export default function SheetEditor(props: OfficeEditorProps) {
     })();
     return () => {
       current = false;
-      stops.reverse().forEach((stop) => stop());
-      // The grid may draw once more while it goes.
+      latest.current.register(null);
+      // The last changes come back first (office-screen.tsx, register), and
+      // the grid may draw once more while it goes.
       const gone = session;
-      setTimeout(() => gone?.free(), 1000);
+      void channel.settled().then(() => {
+        stops.forEach((stop) => stop());
+        setTimeout(() => gone?.free(), 1000);
+      });
     };
     // One file, one session: the rest is read when it is needed.
   }, [start, channel, language, me.id]);
@@ -165,10 +173,13 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     const root = () => host?.querySelector<HTMLElement>(".ic-workbook-container") ?? null;
     const writing = () => {
       const el = document.activeElement;
-      return el instanceof HTMLTextAreaElement && host?.contains(el) ? el : null;
+      return el instanceof HTMLTextAreaElement && host?.contains(el) && !waiting(el) ? el : null;
     };
     let begun: string | null = null;
     view.writing = () => !!writing();
+    // Leaving the field is what the library takes over at; in a window that
+    // has lost the focus itself the browser does not say so.
+    view.settle = () => writing()?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     return {
       settle: () => writing()?.blur(),
       focus() {
@@ -193,6 +204,8 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       },
     };
   }, [host, view]);
+
+  useEffect(() => (host && !readOnly ? catchTyping(host) : undefined), [host, readOnly]);
 
   // The grid draws itself again after a key it knows, and this one does
   // nothing else (view.ts). Rendering it anew would throw away what is being
@@ -266,7 +279,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
 
   // ---- Copying and pasting ----
 
-  const inCell = (target: EventTarget) => target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement;
+  const inCell = (target: EventTarget) => (target instanceof HTMLTextAreaElement && !waiting(target)) || target instanceof HTMLInputElement;
   const copy = (event: ClipboardEvent, cut: boolean) => {
     if (inCell(event.target)) return;
     event.preventDefault();

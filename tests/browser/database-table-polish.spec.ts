@@ -36,7 +36,7 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
   await expect(table.locator(".record-count")).toHaveCount(0);
 
   await command({ action: "row.create", pageId: db.id, cells: {} });
-  await expect(table.locator(".record-count")).toHaveText("1 Einträge");
+  await expect(table.locator(".record-count")).toHaveText("1 Eintrag");
 
   // "Neue Zeile": the hover is the label's width, the click target the
   // compact footer line's height (#1174: 30 px instead of 32).
