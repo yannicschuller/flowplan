@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Whiteboard: Rahmen, Formen und Linien, die du mit einer schnellen Bewegung aufziehst, behalten ihre Größe – bisher bekamen sie vor allem in Safari oft die Größe eines einfachen Klicks.",
+  "en": "Whiteboard: frames, shapes and lines drawn with one quick move keep their size – before, they often got the size of a plain click, above all in Safari.",
+  "fr": "Tableau blanc : les cadres, formes et lignes tracés d’un geste rapide gardent leur taille – jusqu’ici, ils prenaient souvent la taille d’un simple clic, surtout dans Safari.",
+  "zh": "白板：快速拖动绘制的框架、形状和线条会保持其大小——此前它们常常变成单击时的默认大小，在 Safari 中尤其如此。",
+  "issues": []
+}
