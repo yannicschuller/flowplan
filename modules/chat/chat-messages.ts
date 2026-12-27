@@ -28,8 +28,8 @@
 import type { ChatMessageView } from "@/modules/chat/message-view";
 export type { ChatMessageView } from "@/modules/chat/message-view";
 import { z } from "zod";
-import { and, asc, count, eq, inArray, isNotNull, isNull, like, max, ne, or, sql as q } from "drizzle-orm";
-import { id, one, run, sql, audit } from "@/modules/platform/db";
+import { and, asc, eq, inArray, isNotNull, like, max, or, sql as q } from "drizzle-orm";
+import { all, id, one, run, sql, audit } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { chatAttachmentsTable } from "@/modules/platform/db-schema/chat-attachments";
 import { chatChannelsTable } from "@/modules/platform/db-schema/chat-channels";
@@ -422,7 +422,7 @@ export async function setNotifyLevel(user: Identity, input: Parameters<typeof se
 // The level that holds now (a snooze mutes), and whether the person left
 // the public channel.
 async function levelOf(userId: string, channel: ChatChannel, now = Date.now()): Promise<{ level: NotifyLevel; left: boolean }> {
-  const row = await readState(channel.id, userId);
+  const row = (await readStates(userId, [channel.id])).get(channel.id);
   return { level: snoozedUntil(row, now) !== null ? "muted" : (row?.notify ?? defaultLevel(channel)), left: leftPublic(row, channel) };
 }
 // Muted for a while until then (a snooze; null: not now).
@@ -432,38 +432,37 @@ export const snoozedUntil = (row: { muted_until: number | null } | undefined, no
 export const leftPublic = (row: { left_at: number | null } | undefined, channel: Pick<ChatChannel, "kind" | "private">) =>
   row?.left_at != null && channel.kind === "channel" && !channel.private;
 // A person's read state and notification level in a conversation.
-export const readState = async (channelId: string, userId: string): Promise<{ notify: NotifyLevel | null; muted_until: number | null; left_at: number | null } | undefined> => {
-  const r = chatReadsTable;
-  const [row] = await orm
-    .select({ notify: q<NotifyLevel | null>`${r.notify}`, muted_until: r.muted_until, left_at: r.left_at })
-    .from(r)
-    .where(and(eq(r.channel_id, channelId), eq(r.user_id, userId)))
-    .limit(1);
-  return row;
-};
+export type ReadState = { notify: NotifyLevel | null; muted_until: number | null; left_at: number | null };
+export async function readStates(userId: string, channelIds: string[]): Promise<Map<string, ReadState>> {
+  const rows = await all<ReadState & { channel_id: string }>(
+    `SELECT channel_id,notify,muted_until,left_at FROM chat_reads WHERE user_id=? AND channel_id IN ${sql.jsonValues()}`,
+    userId,
+    JSON.stringify(channelIds),
+  );
+  return new Map(rows.map(({ channel_id, ...state }) => [channel_id, state]));
+}
 // Messages one did not write after what one read: in the channel itself
 // (replies only when also sent to the channel), not deleted.
-export async function unreadOf(userId: string, channel: ChatChannel) {
-  const r = chatReadsTable;
-  const read = Number(
-    (await orm.select({ read_seq: r.read_seq }).from(r).where(and(eq(r.channel_id, channel.id), eq(r.user_id, userId))).limit(1))[0]?.read_seq || 0,
+type ReadUpTo = Pick<ChatChannel, "id" | "last_seq">;
+export async function unreadCounts(userId: string, channels: ReadUpTo[]): Promise<Map<string, { messages: number; mentions: number }>> {
+  const counts = new Map(channels.map(({ id }) => [id, { messages: 0, mentions: 0 }]));
+  const rows = await all<{ id: string; counted: string }>(
+    `WITH asked(item) AS ${sql.jsonValues()}, c AS (SELECT ${sql.jsonText("item", "$.id")} id,CAST(${sql.jsonText("item", "$.seq")} AS BIGINT) last_seq FROM asked)
+     SELECT c.id,(SELECT COUNT(*) || ':' || COUNT(CASE WHEN m.mentions LIKE ? OR m.mentions LIKE '%"channel"%' THEN 1 END) FROM chat_messages m
+       WHERE m.channel_id=c.id AND m.seq>COALESCE(r.read_seq,0) AND m.seq<=c.last_seq AND (m.thread_id IS NULL OR m.also_channel=1) AND m.deleted_at IS NULL AND (m.author_id IS NULL OR m.author_id<>?)) counted
+     FROM c LEFT JOIN chat_reads r ON r.channel_id=c.id AND r.user_id=? WHERE c.last_seq>COALESCE(r.read_seq,0)`,
+    JSON.stringify(channels.map(({ id, last_seq }) => ({ id, seq: Number(last_seq) }))),
+    `%"${userId}"%`,
+    userId,
+    userId,
   );
-  if (read >= channel.last_seq) return { messages: 0, mentions: 0 };
-  const m = chatMessagesTable;
-  const [row] = await orm
-    .select({ n: count(), m: q<number | null>`SUM(CASE WHEN ${m.mentions} LIKE ${`%"${userId}"%`} OR ${m.mentions} LIKE '%"channel"%' THEN 1 ELSE 0 END)` })
-    .from(m)
-    .where(
-      and(
-        eq(m.channel_id, channel.id),
-        q`${m.seq} > ${read}`,
-        or(isNull(m.thread_id), eq(m.also_channel, 1)),
-        isNull(m.deleted_at),
-        or(isNull(m.author_id), ne(m.author_id, userId)),
-      ),
-    );
-  return { messages: Number(row?.n || 0), mentions: Number(row?.m || 0) };
+  for (const row of rows) {
+    const [messages, mentions] = row.counted.split(":").map(Number);
+    counts.set(row.id, { messages, mentions });
+  }
+  return counts;
 }
+export const unreadOf = async (userId: string, channel: ReadUpTo) => (await unreadCounts(userId, [channel])).get(channel.id)!;
 
 // ---- Notifications ----
 

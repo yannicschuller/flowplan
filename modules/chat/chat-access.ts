@@ -31,7 +31,6 @@ import { chatMembersTable } from "@/modules/platform/db-schema/chat-members";
 import { chatMessagesTable } from "@/modules/platform/db-schema/chat-messages";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { usersTable } from "@/modules/platform/db-schema/users";
-import { chatAdminsTable } from "./db-schema/chat-admins";
 import { HttpError } from "@/modules/platform/http-error";
 import { isGuest, memberRole, spaceRole } from "@/modules/workspaces/permissions";
 import { canManageSpace } from "@/modules/workspaces/space-manage";
@@ -212,23 +211,25 @@ const NONE: ChatAccess = { read: false, post: false, top: false, reply: false, a
 export const isMember = async (channelId: string, userId: string) =>
   (await orm.select({ x: q`1` }).from(chatMembersTable).where(and(eq(chatMembersTable.channel_id, channelId), eq(chatMembersTable.user_id, userId))).limit(1)).length > 0;
 
-export async function chatAccess(user: Pick<Identity, "id" | "apiScope">, channel: ChatChannel): Promise<ChatAccess> {
-  if (!(await chatRole(user, channel.workspace_id))) return NONE;
+type ChatReader = Pick<Identity, "id" | "apiScope">;
+type SpaceStanding = { role: Role; manages: boolean; encrypted: boolean };
+type AccessFacts = { workspaceId: string; person: boolean; spaces: ReadonlyMap<string, SpaceStanding>; member: ReadonlySet<string>; promoted: ReadonlySet<string> };
+
+function accessFrom(user: ChatReader, channel: ChatChannel, facts: AccessFacts): ChatAccess {
+  if (!facts.person || channel.workspace_id !== facts.workspaceId) return NONE;
   const writes = user.apiScope !== "read";
   if (channel.kind === "direct") {
-    if (!(await isMember(channel.id, user.id))) return NONE;
+    if (!facts.member.has(channel.id)) return NONE;
     const post = writes && !channel.archived_at;
     return { ...NONE, read: true, post, top: post, reply: post, also: post, channelMention: post, call: post };
   }
-  const space = channel.space_id ? await spaceRow(channel.space_id) : undefined;
-  if (!space || space.deleted_at || space.workspace_id !== channel.workspace_id) return NONE;
-  const role = await spaceRole(user, space);
-  if (!role) return NONE;
-  if (channel.private && !(await isMember(channel.id, user.id))) return NONE;
-  const encrypted = !!(await encryptedSpace(space.id));
-  const admin = writes && (await canManageSpace(user, space));
+  const space = channel.space_id ? facts.spaces.get(channel.space_id) : undefined;
+  if (!space) return NONE;
+  if (channel.private && !facts.member.has(channel.id)) return NONE;
+  const { role, encrypted } = space;
+  const admin = writes && space.manages;
   const editor = writes && rank[role] >= rank[MANAGE_MIN];
-  const channelAdmin = writes && (admin || (!!channel.created_by && channel.created_by === user.id) || (await isPromoted(channel.id, user.id)));
+  const channelAdmin = writes && (admin || (!!channel.created_by && channel.created_by === user.id) || facts.promoted.has(channel.id));
   const standing: Standing = { base: writes && !channel.archived_at && rank[role] >= rank[POST_MIN], editor, admin: channelAdmin };
   const rules = channelRules(channel);
   return {
@@ -246,9 +247,36 @@ export async function chatAccess(user: Pick<Identity, "id" | "apiScope">, channe
     encrypted,
   };
 }
-const isPromoted = async (channelId: string, userId: string) =>
-  (await orm.select({ x: q`1` }).from(chatAdminsTable).where(and(eq(chatAdminsTable.channel_id, channelId), eq(chatAdminsTable.user_id, userId))).limit(1)).length > 0;
-export async function mayReadChannel(user: Pick<Identity, "id" | "apiScope">, channel: ChatChannel) {
+async function accessFacts(user: ChatReader, workspaceId: string, channels: ChatChannel[]): Promise<AccessFacts> {
+  const spaces = new Map<string, SpaceStanding>();
+  const member = new Set<string>();
+  const promoted = new Set<string>();
+  const facts = { workspaceId, person: !!(await chatRole(user, workspaceId)), spaces, member, promoted };
+  if (!facts.person || !channels.length) return facts;
+  const spaceIds = [...new Set(channels.flatMap((c) => c.space_id ?? []))];
+  for (const space of spaceIds.length ? await all<Space>(`SELECT * FROM spaces WHERE id IN ${sql.jsonValues()}`, JSON.stringify(spaceIds)) : []) {
+    const role = space.deleted_at || space.workspace_id !== workspaceId ? null : await spaceRole(user, space);
+    if (role) spaces.set(space.id, { role, manages: await canManageSpace(user, space), encrypted: !!(await encryptedSpace(space.id)) });
+  }
+  const ids = JSON.stringify(channels.map((c) => c.id));
+  const rows = await all<{ channel_id: string; admin: number }>(
+    `SELECT channel_id,0 admin FROM chat_members WHERE user_id=? AND channel_id IN ${sql.jsonValues()} UNION ALL SELECT channel_id,1 admin FROM chat_admins WHERE user_id=? AND channel_id IN ${sql.jsonValues()}`,
+    user.id,
+    ids,
+    user.id,
+    ids,
+  );
+  for (const row of rows) (row.admin ? promoted : member).add(row.channel_id);
+  return facts;
+}
+export async function chatAccess(user: ChatReader, channel: ChatChannel): Promise<ChatAccess> {
+  return accessFrom(user, channel, await accessFacts(user, channel.workspace_id, [channel]));
+}
+export async function readableAccess(user: ChatReader, workspaceId: string, channels: ChatChannel[]): Promise<{ channel: ChatChannel; access: ChatAccess }[]> {
+  const facts = await accessFacts(user, workspaceId, channels);
+  return channels.map((channel) => ({ channel, access: accessFrom(user, channel, facts) })).filter(({ access }) => access.read);
+}
+export async function mayReadChannel(user: ChatReader, channel: ChatChannel) {
   return (await chatAccess(user, channel)).read;
 }
 // A conversation the person may read (404 otherwise: nobody learns that a

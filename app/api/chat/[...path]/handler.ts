@@ -27,7 +27,8 @@ import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { withReadMemo } from "@/modules/platform/read-memo";
-import { channelInfo, channelMessages, listChannels, searchChat, threadMessages } from "@/modules/chat/chat";
+import { channelInfo, channelMessages, searchChat, threadMessages } from "@/modules/chat/chat";
+import { listChannelsInTurn } from "@/modules/chat/list-turns";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const uuid = z.uuid();
@@ -76,7 +77,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const answer = await withReadMemo(async () => {
       switch (path.join("/")) {
         case "channels":
-          return await listChannels(user, uuid.parse(q("workspace")));
+          return await listChannelsInTurn(user, uuid.parse(q("workspace")), req.signal);
         case "channel":
           return await channelInfo(user, uuid.parse(q("id")));
         case "messages":
