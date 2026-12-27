@@ -153,3 +153,28 @@ test("a refused change after the editor was left is said once and not kept waiti
   await channel.settled();
   assert.equal(refused.length, 1);
 });
+
+test("a proxy's answer while the server restarts is no refusal: what waits is sent once it is back (#284)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const turn = () => new Promise((done) => setImmediate(done));
+  for (const [status, text] of [[404, "404 page not found\n"], [502, "<html>Bad Gateway</html>"], [403, "Forbidden"]] as const) {
+    log = [];
+    let turned = 0;
+    answer = (action) => (action === "push" ? (turned++, new Response(text, { status })) : undefined);
+    const channel = new OfficeChannel(FILE, ROOM, true);
+    const refused: string[] = [];
+    channel.on("refused", (message) => refused.push(message));
+    channel.push(bytes("one"));
+    // Also for an editor that was left meanwhile.
+    channel.close();
+    for (let i = 0; i < 20; i++) await turn();
+    assert.deepEqual([turned > 0, channel.pending, refused], [true, 1, []], String(status));
+    answer = null;
+    for (let i = 0; i < 20 && channel.pending; i++) {
+      t.mock.timers.tick(30_000);
+      await turn();
+      await turn();
+    }
+    assert.deepEqual([log.map((u) => atob(u.data)), channel.pending], [["one"], 0]);
+  }
+});

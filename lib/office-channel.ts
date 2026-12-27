@@ -59,7 +59,12 @@ const address = (fileId: string, action: string, query: Record<string, string | 
 };
 async function answered(response: Response): Promise<Response> {
   if (response.ok) return response;
-  const body = (await response.json().catch(() => ({}))) as { error?: string; gone?: boolean };
+  const answer = (await response.json().catch(() => null)) as { error?: string; gone?: boolean } | null;
+  // Not Flowplan's answer: a proxy speaks while the server restarts, even
+  // its "404 page not found" says nothing about the file (#284). Only what
+  // is too large for the proxy will be so again.
+  if (!answer && response.status !== 413) throw new OfficeError(`HTTP ${response.status}`, 0);
+  const body = answer ?? {};
   if (PAGE_LOCALE !== "de") await loadServerMessages().catch(() => {});
   throw new OfficeError(serverMessage(body.error) || `HTTP ${response.status}`, response.status, !!body.gone);
 }
