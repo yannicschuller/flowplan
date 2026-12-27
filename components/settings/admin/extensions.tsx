@@ -202,7 +202,7 @@ export default function ExtensionsSection() {
           label={t("Apps per Anmeldung verbinden", "Connect apps by signing in")}
           description={t("Ausgeschaltet haben verbundene Apps keinen Zugriff. Sie bleiben gespeichert und gehen nach dem Einschalten wieder. Persönliche API-Tokens betrifft das nicht.", "When off, connected apps have no access. They are kept and work again once it is on. Personal API tokens are not affected.")}
         />
-        <SettingRow label={t("Einrichten", "Set up")} description={t("Flowplan braucht dafür eine Adresse mit https, die für die App erreichbar ist.", "Flowplan needs an address with https for this that the app can reach.")}>
+        <SettingRow label={t("Einrichten", "Set up||action")} description={t("Flowplan braucht dafür eine Adresse mit https, die für die App erreichbar ist.", "Flowplan needs an address with https for this that the app can reach.")}>
           <FixLink href={docs("mcp", "per-anmeldung-verbinden", "connect-by-signing-in")}>{t("Anleitung", "Guide")}</FixLink>
         </SettingRow>
       </SettingGroup>
