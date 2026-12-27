@@ -13,6 +13,7 @@ import { assertFieldsWritable } from "@/modules/record-access/field-access";
 import { Temporal } from "@js-temporal/polyfill";
 import { eq, sql } from "drizzle-orm";
 import { all, id, one, transaction, nowText } from "@/modules/platform/db";
+import { sql as dialect } from "@/modules/platform/db-driver/dialect";
 import { orm } from "@/modules/platform/orm";
 import { caldavAccessesTable } from "@/modules/platform/db-schema/caldav-accesses";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -75,10 +76,12 @@ async function authenticate(request: Request): Promise<Context | null> {
   return { access: access.id, user, page, view, fields, zone, canWrite: (role === "owner" || role === "editor") && !page.locked, decor: await eventDecor(user, page, fields, view, zone) };
 }
 
-async function events(ctx: Context) {
-  const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", ctx.page.id)).map(
-    (r): Row => ({ ...r, cells: JSON.parse(r.cells) }),
-  );
+async function events(ctx: Context, only?: string[]) {
+  const wanted = only && JSON.stringify([...new Set(only)].filter((rid) => !rid.includes("\0")));
+  const stored = wanted
+    ? await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=? AND id IN ${dialect.jsonValues()}`, ctx.page.id, wanted)
+    : await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", ctx.page.id);
+  const rows = stored.map((r): Row => ({ ...r, cells: JSON.parse(r.cells) }));
   return queryRows(await visibleRows(ctx.user, ctx.page, rows), ctx.fields, ctx.view, "", {}, {}, new Date(), { me: ctx.user.id }).filter((r) => calendarRange(r, ctx.fields, ctx.view, ctx.zone));
 }
 // With the view's event text the generated part counts too: a changed
@@ -229,11 +232,12 @@ function calendarProps(ctx: Context, rows: Row[]) {
   const privileges = ctx.canWrite
     ? "<d:privilege><d:read/></d:privilege><d:privilege><d:write/></d:privilege><d:privilege><d:write-content/></d:privilege><d:privilege><d:bind/></d:privilege><d:privilege><d:unbind/></d:privilege>"
     : "<d:privilege><d:read/></d:privilege>";
+  const tag = ctag(ctx, rows);
   return (
     `<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>` +
     `<d:displayname>${esc(`${ctx.page.title || "K-Note"} – ${ctx.view.name}`)}</d:displayname>` +
     `<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>` +
-    `<cs:getctag>${ctag(ctx, rows)}</cs:getctag><d:sync-token>${ctag(ctx, rows)}</d:sync-token>` +
+    `<cs:getctag>${tag}</cs:getctag><d:sync-token>${tag}</d:sync-token>` +
     `<d:current-user-privilege-set>${privileges}</d:current-user-privilege-set>` +
     `<d:owner><d:href>${BASE}/principal/</d:href></d:owner>`
   );
@@ -292,14 +296,11 @@ export async function handleCalDav(request: Request): Promise<Response> {
         return xml(out);
       }
       if (request.method === "REPORT") {
-        const rows = await events(ctx);
-        const wanted = /calendar-multiget/.test(body) ? new Set(hrefsOf(body).map((h) => h.split("/").pop()!.replace(/\.ics$/, ""))) : null;
+        const wanted = /calendar-multiget/.test(body) ? hrefsOf(body).map((h) => h.split("/").pop()!.replace(/\.ics$/, "")) : undefined;
+        const rows = await events(ctx, wanted);
         const withData = /calendar-data/.test(body) || !!wanted;
         return xml(
-          rows
-            .filter((r) => !wanted || wanted.has(r.id))
-            .map((r) => response(`${collection}${r.id}.ics`, `<d:getetag>${esc(etag(ctx, r))}</d:getetag>${withData ? `<c:calendar-data>${esc(eventIcs(ctx, r))}</c:calendar-data>` : ""}`))
-            .join(""),
+          rows.map((r) => response(`${collection}${r.id}.ics`, `<d:getetag>${esc(etag(ctx, r))}</d:getetag>${withData ? `<c:calendar-data>${esc(eventIcs(ctx, r))}</c:calendar-data>` : ""}`)).join(""),
         );
       }
       if (request.method === "GET" || request.method === "HEAD")
@@ -307,7 +308,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
       return new Response(null, { status: 405 });
     }
     // A single event.
-    const row = (await events(ctx)).find((r) => r.id === rowId);
+    const [row] = await events(ctx, [rowId]);
     if (request.method === "GET" || request.method === "HEAD" || request.method === "PROPFIND") {
       if (!row) return new Response("Nicht gefunden", { status: 404 });
       if (request.method === "PROPFIND") return xml(response(`${collection}${row.id}.ics`, `<d:getetag>${esc(etag(ctx, row))}</d:getetag><d:getcontenttype>text/calendar; charset=utf-8; component=vevent</d:getcontenttype>`));
@@ -387,7 +388,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
       });
       const [stored] = await orm.select({ id: rowsTable.id, version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, saved)).limit(1);
       // With event text the version as the calendar will list it.
-      const shown = ctx.decor ? (await events(ctx)).find((r) => r.id === saved) : undefined;
+      const [shown] = ctx.decor ? await events(ctx, [saved]) : [];
       const headers = new Headers({ ETag: shown ? etag(ctx, shown) : plainEtag(stored) });
       if (saved !== rowId) headers.set("Location", `${collection}${saved}.ics`);
       return new Response(null, { status: row ? 204 : 201, headers });
