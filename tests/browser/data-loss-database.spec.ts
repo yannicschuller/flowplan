@@ -202,7 +202,10 @@ for (const project of ["desktop", "mobile"] as const)
     // A property in its panel.
     await page.getByRole("button", { name: "Notiz: Alt, ändern" }).click();
     const note = page.getByRole("dialog", { name: "Notiz ändern" }).getByRole("textbox", { name: "Notiz" });
-    await note.fill("Getippt");
+    await expect(note).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("Getippt");
+    await expect(note).toHaveText("Getippt");
     await changed(page, server, editor, { note: "Fremd", title: "Neu" });
     await expect(title).toHaveValue("Neu", { timeout: 20_000 });
     await expect(note).toHaveText("Getippt");
