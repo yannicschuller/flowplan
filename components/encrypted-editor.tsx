@@ -9,6 +9,7 @@
 // comments. In the Flowplan apps on Apple devices the writing assistant and
 // the summary run on the device (lib/ai/device.ts) – the decrypted text
 // never leaves it.
+import { holdNode } from "@/lib/held-position";
 import { postUpload } from "@/lib/upload-progress";
 import { ensureReadable } from "@/lib/unreadable-file";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -184,7 +185,7 @@ export default function EncryptedEditor({
         FlowCode,
         TaskList,
         // The states of a task and Ctrl/Cmd+L (#201), as in other documents.
-        FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor) => setStatusMenu({ pos, anchor }) }),
+        FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor, state) => setStatusMenu({ task: holdNode(state, pos), anchor }) }),
         Highlight,
         SharedTable.configure({ resizable: false }),
         TableRow,

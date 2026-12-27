@@ -8,6 +8,7 @@
 // (components/shared-editor.tsx).
 import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { turnIntoText } from "@/lib/block-turn";
+import { heldRange, holdRange, type HeldRange } from "@/lib/held-position";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -139,7 +140,7 @@ function FormatMenu<V extends string>({
   const hints = useKeyboardHints();
   // The menu takes the focus; the choice applies to the text that was
   // selected when it opened (on phones the selection may be gone by then).
-  const selection = useRef<{ from: number; to: number } | null>(null);
+  const selection = useRef<HeldRange | null>(null);
   const currentEntry = entries.find((entry) => entry.value === current);
   const name = currentEntry ? `${label}: ${currentEntry.label}` : label;
   // A text on the button ("H2") must be part of its accessible name
@@ -167,8 +168,7 @@ function FormatMenu<V extends string>({
     <ToolbarDropdown
       onOpen={() => {
         if (editor) {
-          const { from, to } = editor.state.selection;
-          selection.current = { from, to };
+          selection.current = holdRange(editor.state);
         }
       }}
       trigger={
@@ -197,7 +197,7 @@ function FormatMenu<V extends string>({
                   disabled={entry.disabled}
                   className="dropdown-item toolbar-format-item"
                   aria-keyshortcuts={entry.shortcut ? entry.shortcut.replace(/Mod/g, hints.mac ? "Meta" : "Control") : undefined}
-                  onSelect={() => onChoose(entry.value, selection.current)}
+                  onSelect={() => onChoose(entry.value, editor && selection.current ? heldRange(editor.state, selection.current) : null)}
                 >
                   {entry.icon}
                   <span>{entry.label}</span>
@@ -410,15 +410,15 @@ export function ToolbarMoreMenu({ sections, onOpen }: { sections: ToolbarMoreSec
 
 export type ToolbarGroupEntry = { key: string; label: string; icon: ReactNode; run: () => void; active?: boolean; disabled?: boolean };
 export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { editor: Editor | null; label: string; entries: ToolbarGroupEntry[]; preview?: boolean }) {
-  const selection = useRef<{ from: number; to: number } | null>(null);
+  const selection = useRef<HeldRange | null>(null);
   const shown = entries.find((entry) => entry.active) ?? entries[0];
   const name = shown?.active ? `${label}: ${shown.label}` : label;
   const choose = (entry: ToolbarGroupEntry) => {
     if (preview) return;
     // Back to the text that was selected when the menu opened.
     if (editor && !editor.isDestroyed && selection.current) {
-      const size = editor.state.doc.content.size;
-      editor.commands.setTextSelection({ from: Math.min(selection.current.from, size), to: Math.min(selection.current.to, size) });
+      const saved = heldRange(editor.state, selection.current);
+      if (saved) editor.commands.setTextSelection(saved);
     }
     entry.run();
   };
@@ -426,8 +426,7 @@ export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { 
     <ToolbarDropdown
       onOpen={() => {
         if (editor) {
-          const { from, to } = editor.state.selection;
-          selection.current = { from, to };
+          selection.current = holdRange(editor.state);
         }
       }}
       trigger={
