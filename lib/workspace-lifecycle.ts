@@ -396,7 +396,8 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
   const name = z.string().trim().min(1).max(500).parse(input.name);
   const visibility = z.enum(["team", "private"]).parse(input.visibility);
   const pages = await all<Page>(
-    "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL ORDER BY position,id",
+    // A template's open edits (lib/template-drafts.ts) are no page to copy.
+    "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL AND template_draft IS NULL ORDER BY position,id",
     space.id,
     space.workspace_id,
   );
@@ -450,7 +451,7 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
     if (!parent || sub.deleted_at || !(await spaceRole(user, sub))) continue;
     const copy = await copySpace(sub, parent, sub.name, sub.visibility);
     copies.set(sub.id, copy);
-    const subPages = await all<Page>("SELECT * FROM pages WHERE space_id=? AND deleted_at IS NULL ORDER BY position,id", sub.id);
+    const subPages = await all<Page>("SELECT * FROM pages WHERE space_id=? AND deleted_at IS NULL AND template_draft IS NULL ORDER BY position,id", sub.id);
     const done = await duplicatePages(user, subPages, sub.workspace_id, copy);
     await copyOverview(sub, copy, done.pageIds);
     count += done.pages;
