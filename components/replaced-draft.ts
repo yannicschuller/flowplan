@@ -1,16 +1,18 @@
 "use client";
 import { tr } from "@/lib/locale-tag";
+import { copyToClipboard } from "./clipboard-fallback";
 import { showToast } from "./toast";
 
-// Another value arrived in a field somebody is just typing in and took the
-// place of what they typed: never without a word, and with their text.
-export function tellReplaced(typed: string) {
+// Two people wrote the same text at once (a sticky note, a cell of a
+// spreadsheet, a text on a slide) and the other one's stayed: told to the
+// person whose text went, with it to copy.
+export function tellOverwritten(typed: string) {
   if (!typed.trim()) return;
-  const text = typed.length > 200 ? `${typed.slice(0, 200)}…` : typed;
   showToast({
     tone: "error",
-    text: tr("Deine Eingabe wurde nicht gespeichert: Der Wert wurde inzwischen geändert.", "What you typed was not saved: the value was changed meanwhile."),
-    detail: text,
-    duration: 12000,
+    text: tr("Jemand hat gleichzeitig denselben Text geändert. Deiner wurde ersetzt:", "Someone changed the same text at the same time. Yours was replaced:"),
+    detail: typed.length > 200 ? `${typed.slice(0, 200)}…` : typed,
+    action: { label: tr("Kopieren", "Copy"), run: () => void copyToClipboard(typed) },
+    duration: 30_000,
   });
 }

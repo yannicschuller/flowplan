@@ -102,6 +102,18 @@ export async function words(page: Page) {
 // leave time for the save itself, which takes the note away again.
 export const keptOrSaved = (page: Page, saved: Locator) =>
   expect.poll(async () => (await saved.count()) > 0 || (await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("flowplan:unsent:")))), { timeout: 20_000 }).toBe(true);
+// Two people wrote the same text at once and `stayed` is there now: the other
+// one is told, with their own text to copy, and nobody else.
+export async function toldOverwritten(stayed: string, people: [Page, string][]) {
+  const told = (page: Page) => page.locator(".toast", { hasText: "Jemand hat gleichzeitig denselben Text geändert" });
+  for (const [page, text] of people) {
+    if (stayed.includes(text)) continue;
+    await expect(told(page)).toContainText(text, { timeout: 20_000 });
+    await expect(told(page).getByRole("button", { name: "Kopieren" })).toBeVisible();
+  }
+  for (const [page, text] of people) if (stayed.includes(text)) await expect(told(page)).toHaveCount(0);
+}
+
 // The tab's ✕: the page may ask first.
 export async function closeTab(page: Page) {
   const closed = page.waitForEvent("close");

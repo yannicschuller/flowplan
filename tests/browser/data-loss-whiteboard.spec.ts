@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
-import { commandSaves, createPage, dataLossTests, goTo, keptOrSaved, type Editor, type Server } from "./data-loss";
+import { commandSaves, createPage, dataLossTests, saves, goTo, keptOrSaved, toldOverwritten, type Editor, type Server } from "./data-loss";
 
 // A whiteboard (components/whiteboard/whiteboard.tsx): the text of a sticky
 // note. The shared table of disturbances: ./data-loss.ts.
@@ -55,15 +55,19 @@ async function whiteboard(server: Server): Promise<Editor> {
       await expect.poll(async () => (await texts()).sort(), { timeout: 30_000 }).toEqual(["Eins links", "Zwei rechts"]);
       await Promise.all([page.keyboard.press("Escape"), other.keyboard.press("Escape")]);
       await expect(note(other, 0)).toContainText("links");
-      // The same note at the same moment – today's behaviour, an open
-      // question: one text stays, the same for everybody, and nobody is
-      // told. The text of an element is one value, not letters.
+      // The same note at the same moment: one text stays, the same for
+      // everybody, and the one whose text went is told. The text of an
+      // element is one value, not letters.
+      // Neither hears of the other before both have written.
+      const lines = await Promise.all([page, other].map((tab) => saves(tab.context(), editor, "lose")));
       await Promise.all([write(page, "Eins", "A"), write(other, "Eins", "B")]);
       await Promise.all([page.keyboard.press("Escape"), other.keyboard.press("Escape")]);
+      await Promise.all(lines.map((line) => line.back()));
       await Promise.all([editor.saved(page), editor.saved(other)]);
       await expect.poll(async () => (await texts()).filter((t) => t.startsWith("Eins links ")).map((t) => t.slice(11)).join("|"), { timeout: 20_000 }).toMatch(/^(A|B)$/);
       const winner = (await texts()).find((t) => t.startsWith("Eins links "))!;
       for (const tab of [page, other]) await expect(at(tab, winner)).toHaveCount(1, { timeout: 20_000 });
+      await toldOverwritten(winner, [[page, "Eins links A"], [other, "Eins links B"]]);
     },
     replaced: async (page, text, back) => {
       await server.command({ action: "snapshot.restore", pageId: id, snapshotId: (await read()).snapshots.at(-1)!.id });

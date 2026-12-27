@@ -55,7 +55,7 @@ export class SheetView {
   private places = new Set<() => void>();
   private told = false;
   // Rows and columns others inserted or deleted while a cell is written in.
-  private since: { ids: string[]; ops: Structural[] } | null = null;
+  private since: { ids: string[]; ops: Structural[]; seq: number } | null = null;
   get shifted() {
     return !!this.since?.ops.some((op) => isShift(op) && op.s === this.sheet);
   }
@@ -136,10 +136,10 @@ export class SheetView {
   // ---- Changing ----
 
   // One step to undo, for everybody.
-  run(ops: Op[]) {
+  run(ops: Op[], began?: number) {
     if (this.readOnly || !ops.length) return;
     try {
-      this.session.change(ops);
+      this.session.change(ops, began);
     } catch (error) {
       this.failed(error);
     }
@@ -163,18 +163,22 @@ export class SheetView {
     this.tell();
   }
   receive(seq: number, mine: boolean, data: Uint8Array) {
-    const ids = this.book.info.ids.slice();
-    const { ops, author } = this.session.receive(seq, mine, data);
+    const ids = this.book.info.ids.slice(),
+      before = this.session.seq;
+    const { ops, author, lost } = this.session.receive(seq, mine, data);
     const moves = ops.filter(structural);
     if (moves.some((op) => isShift(op) && op.s === this.cut?.s)) this.cut = null;
     if (!mine) {
-      if (this.writing()) (this.since ??= { ids, ops: [] }).ops.push(...moves);
+      if (this.writing()) (this.since ??= { ids, ops: [], seq: before }).ops.push(...moves);
       else this.since = null;
     }
     this.redraw();
     this.tell();
+    if (lost.length) this.overwritten(lost.join("\n"));
     return author;
   }
+  // Set by the component: this person's text, which somebody else wrote over.
+  overwritten: (text: string) => void = () => {};
   // Set by the component: something was typed that is not in the cell's list,
   // and what opens that list.
   offered: (list: List) => void = () => {};
@@ -464,7 +468,7 @@ export class SheetView {
       ops.push({ k: "in", s, r, c, t: this.number(share), l: this.language });
       if (!/h:mm/i.test(this.look(r, c, s).num_fmt)) ops.push({ k: "style", s, a: [r, c, r, c], p: "num_fmt", v: time[3] ? "hh:mm:ss" : "hh:mm" });
     } else ops.push({ k: "in", s, r, c, t: text, l: this.language });
-    this.run(ops);
+    this.run(ops, since?.seq);
   }
   // As the person's language writes it.
   number = (value: number) => {
