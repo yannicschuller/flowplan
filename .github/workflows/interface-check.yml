@@ -1,0 +1,186 @@
+# The interface in states the nightly gallery does not show, and axe-core
+# over every scene of it – by hand (Actions → Interface check → Run
+# workflow), never on a pull request and not a required check:
+#
+#   states  the main views empty, full of untidy content, loading, failing,
+#           read-only, locked, and with German, Russian and Polish texts
+#   ways    five complete ways step by step, desktop and phone
+#   axe     axe-core over all gallery scenes; fails when it finds something
+#           that is not in scripts/gallery/axe-known.json, or when something
+#           in there is gone (the list may only shrink)
+#
+# The scenes are in scripts/gallery/states, the pictures come as artifacts
+# (interface-states-1 …, open index.html). See CONTRIBUTING.md ("UI gallery").
+name: Interface check
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to run
+        type: choice
+        options: [states, ways, axe, all]
+        default: all
+      only:
+        description: Only scenes whose id, title or group contains one of these (comma-separated)
+        type: string
+        default: ""
+  push:
+    branches: [test/interface-states]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interface-check-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      axe: ${{ steps.plan.outputs.axe }}
+      only: ${{ steps.plan.outputs.only }}
+    steps:
+      - id: plan
+        env:
+          WHAT: ${{ inputs.what }}
+          ONLY: ${{ inputs.only }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          # Temporary (push): [run:states] [only:home,tasks] in the message.
+          if [ -z "$WHAT" ]; then
+            WHAT=$(sed -n 's/.*\[run:\([a-z,]*\)\].*/\1/p' <<< "$MESSAGE" | head -1)
+            ONLY=$(sed -n 's/.*\[only:\([a-z0-9,-]*\)\].*/\1/p' <<< "$MESSAGE" | head -1)
+          fi
+          if ! [[ "$ONLY" =~ ^[A-Za-z0-9,\ -]*$ ]]; then echo "::error::only: words, commas and dashes"; exit 1; fi
+          jobs=""
+          add() { for i in $(seq "$2"); do jobs="$jobs{\"set\":\"$1\",\"shard\":\"$i/$2\",\"name\":\"$1-$i\"},"; done; }
+          few() { if [ -n "$ONLY" ]; then echo 1; else echo "$1"; fi; }
+          case "$WHAT" in *states*|all) add states "$(few 5)" ;; esac
+          case "$WHAT" in *ways*|all) add ways 1 ;; esac
+          case "$WHAT" in *axe*|all) add axe "$(few 8)"; echo "axe=true" >> "$GITHUB_OUTPUT" ;; esac
+          echo "matrix=[${jobs%,}]" >> "$GITHUB_OUTPUT"
+          echo "only=$ONLY" >> "$GITHUB_OUTPUT"
+
+  # The browser specs' build (its fake mail server serves the mail scenes),
+  # kept for further runs of the same code.
+  build:
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: key
+        env:
+          CODE: ${{ hashFiles('app/**', 'components/**', 'lib/**', 'locales/**', 'public/**', 'official-flowlets/**', 'docs/content/*.json', 'release-notes/**', '*.ts', 'package-lock.json', 'scripts/build-e2e.mjs') }}
+        run: echo "key=interface-check-build-$CODE" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: e2e-build.tar.zst
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/setup-node@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 26
+          cache: npm
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci
+      - uses: ./.github/actions/build-memory
+        if: steps.cache.outputs.cache-hit != 'true'
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npm run build:e2e && tar --zstd -cf e2e-build.tar.zst .next-e2e/standalone
+        env:
+          FLOWPLAN_BUILD_CACHE: "off"
+          FLOWPLAN_SKIP_TYPECHECK: "1"
+
+  scenes:
+    name: ${{ matrix.job.name }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/chromium
+      - uses: actions/cache/restore@v6
+        with:
+          path: e2e-build.tar.zst
+          key: ${{ needs.build.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Scenes
+        env:
+          SET: ${{ matrix.job.set }}
+          SHARD: ${{ matrix.job.shard }}
+          NAME: ${{ matrix.job.name }}
+          ONLY: ${{ needs.plan.outputs.only }}
+        run: |
+          tar --zstd -xf e2e-build.tar.zst
+          rm e2e-build.tar.zst
+          # The server's static files where startProductionServer links them from.
+          cp -r .next-e2e/standalone/.next-e2e/static .next-e2e/static
+          mkdir -p "$RUNNER_TEMP/out"
+          args=(--dist .next-e2e --shard "$SHARD" --concurrency 3 --out "$RUNNER_TEMP/out/site")
+          if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          if [ "$SET" = axe ]; then args+=(--axe "$RUNNER_TEMP/out/$NAME.json" --no-shots); else args+=(--set "$SET" --webp); fi
+          npm run gallery -- "${args[@]}"
+          if [ "$SET" = axe ]; then rm -rf "$RUNNER_TEMP/out/site"; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: interface-${{ matrix.job.name }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  axe:
+    needs: [plan, scenes]
+    if: ${{ !cancelled() && needs.plan.outputs.axe == 'true' && needs.scenes.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: interface-axe-*
+          path: ${{ runner.temp }}/axe
+          merge-multiple: true
+      - name: Against the known list
+        env:
+          SCENES: ${{ needs.scenes.result }}
+        run: |
+          partial=""
+          [ "$SCENES" = success ] || partial="--partial"
+          code=0
+          node --import tsx scripts/gallery/axe-check.ts --json $partial "$RUNNER_TEMP"/axe/*.json > summary.md || code=$?
+          head -c 900000 summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat summary.md
+          exit $code
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: interface-axe-causes
+          path: axe-causes.json
+          retention-days: 14
+          if-no-files-found: ignore

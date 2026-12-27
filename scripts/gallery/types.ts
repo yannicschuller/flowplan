@@ -22,6 +22,9 @@ export const GROUPS = [
   "Mobile-only",
   // The shared building blocks of components/ui-kit (#1354) on their page.
   "Design system",
+  // Only on request (--set states, --set ways; scripts/gallery/states).
+  "States",
+  "Ways",
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -68,6 +71,12 @@ export type SceneContext = {
   // waits until it has settled.
   open: (path: string) => Promise<void>;
   settle: () => Promise<void>;
+  // One more picture of the scene, "<scene>-<name>" (the steps of a way);
+  // `page`: another than the scene's own (a second person's).
+  shot: (name: string, title: string, page?: Page) => Promise<void>;
+  // A page of its own signed in as a session of the seed, or signed out –
+  // the second person of a way.
+  person: (session?: string) => Promise<Page>;
 };
 
 export type Scene = {
@@ -99,7 +108,26 @@ export type Scene = {
   // screenshots run): the mail client's local fake server
   // (scripts/gallery/mail-seed.ts). Left out of runs of another build.
   e2eBuild?: boolean;
+  // Signed in as this session of the seed instead (Seeded.sessions), e.g.
+  // "viewer".
+  session?: string;
+  // The interface's language, e.g. "de-DE" (default: English).
+  language?: string;
+  // More time than a scene usually gets (ms): a way of many steps.
+  timeout?: number;
   // Instance settings switched on only while these scenes run (after all
   // others, scripts/gallery/run.ts), e.g. { mailClient: true }.
   instanceSettings?: Record<string, unknown>;
+};
+
+// A set of scenes with a seed of its own, only on request (`--set`): the
+// states and ways of scripts/gallery/states.
+export type Seeded = {
+  ids: Ids;
+  // Further people's sessions: the value of the cookie flowplan_session.
+  sessions?: Record<string, string>;
+};
+export type SceneSet = {
+  scenes: Scene[];
+  seed: (api: APIRequestContext, origin: string, options: { fresh: boolean; dataDir?: string }) => Promise<Seeded>;
 };

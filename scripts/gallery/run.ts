@@ -7,6 +7,8 @@
 //   npm run gallery -- --scene home,inbox   exactly these scenes (ids)
 //   npm run gallery -- --phone --dark       one variant
 //   npm run gallery -- --url http://127.0.0.1:3000   a running (dev) server instead
+//   npm run gallery -- --set states         the interface's states with an untidy workspace (scripts/gallery/states)
+//   npm run gallery -- --axe axe.json --no-shots   axe-core over the scenes (scripts/gallery/axe-check.ts)
 //   npm run gallery -- --webp --compare https://gallery.flowplan.org --cname gallery.flowplan.org
 //                                           the nightly site (.github/workflows/gallery.yml)
 //
@@ -26,7 +28,8 @@ import { galleryMailEnv, startGalleryMail } from "./mail-seed";
 import { writeReport, type Shot } from "./report";
 import { compareWithPrevious, processShots, writeSiteFiles } from "./site";
 import type { Manifest } from "./compare";
-import { GROUPS, type Device, type Ids, type Scene, type SceneContext, type Theme, type Variant } from "./types";
+import { runAxe, type AxeFinding } from "./axe";
+import { GROUPS, type Device, type Ids, type Scene, type SceneContext, type SceneSet, type Theme, type Variant } from "./types";
 
 const root = process.cwd();
 
@@ -47,10 +50,24 @@ type Options = {
   webp: boolean;
   compare?: string;
   cname?: string;
+  // Another set of scenes with a seed of its own (SETS).
+  set?: string;
+  // Every n-th scene, on several machines: "2/6".
+  shard?: { index: number; count: number };
+  // axe-core over every scene: the findings into this file.
+  axe?: string;
+  noShots: boolean;
+};
+
+// Sets only run on request: they are not part of the nightly site, the
+// visual baselines or a pull request's screenshots.
+const SETS: Record<string, () => Promise<SceneSet>> = {
+  states: async () => (await import("./states")).STATES,
+  ways: async () => (await import("./states")).WAYS,
 };
 
 function parseArgs(argv: string[]): Options {
-  const o: Options = { only: [], scenes: [], dist: ".next", devices: [], themes: [], concurrency: 4, out: "gallery-out", build: false, open: false, list: false, serve: false, webp: false };
+  const o: Options = { only: [], scenes: [], dist: ".next", devices: [], themes: [], concurrency: 4, out: "gallery-out", build: false, open: false, list: false, serve: false, webp: false, noShots: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -74,6 +91,15 @@ function parseArgs(argv: string[]): Options {
     else if (a === "--webp") o.webp = true;
     else if (a === "--compare") o.compare = value();
     else if (a === "--cname") o.cname = value();
+    else if (a === "--set") {
+      o.set = value();
+      if (!SETS[o.set]) throw new Error(`--set: ${Object.keys(SETS).join(" or ")}`);
+    } else if (a === "--shard") {
+      const m = /^(\d+)\/(\d+)$/.exec(value());
+      if (!m || !+m[1] || +m[1] > +m[2]) throw new Error("--shard needs i/n, e.g. 2/6");
+      o.shard = { index: +m[1], count: +m[2] };
+    } else if (a === "--axe") o.axe = value();
+    else if (a === "--no-shots") o.noShots = true;
     else if (a === "--help" || a === "-h") {
       console.log(HELP);
       process.exit(0);
@@ -105,7 +131,13 @@ const HELP = `npm run gallery -- [options]
   --webp              full screenshots as WebP instead of PNG (the published site; thumbnails are always WebP)
   --compare <src>     compare with a previous run: its site (https://gallery.flowplan.org) or output directory;
                       the "Changed" view lists what differs
-  --cname <domain>    write CNAME and a robots.txt that keeps search engines out (GitHub Pages)`;
+  --cname <domain>    write CNAME and a robots.txt that keeps search engines out (GitHub Pages)
+  --set <name>        another set of scenes with its own example content: "states" (the interface's states with an
+                      untidy workspace) or "ways" (five ways step by step); see scripts/gallery/states
+  --shard <i/n>       only every n-th scene, starting at the i-th (several machines)
+  --axe <file>        run axe-core over every scene and write what it finds; check it with
+                      node --import tsx scripts/gallery/axe-check.ts <file>
+  --no-shots          no pictures (with --axe)`;
 
 export const VARIANTS: Variant[] = [
   { id: "desktop-light", device: "desktop", theme: "light" },
@@ -118,7 +150,7 @@ const DESKTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }
 // iPhone 15-sized.
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 
-type Session = { origin: string; ids: Ids; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> };
+type Session = { origin: string; ids: Ids; sessions?: Record<string, string>; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> };
 
 // A scene's steps; the whole job – its own browser context, the steps, the
 // screenshot (15 s) – gets a little more. Past JOB_TIMEOUT the job is given
@@ -207,11 +239,16 @@ process.on("unhandledRejection", (error) => console.warn(`Gallery: a scene left 
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const unknown = options.scenes.filter((id) => !SCENES.some((s) => s.id === id));
+  const set = options.set ? await SETS[options.set]() : null;
+  const all = set?.scenes ?? SCENES;
+  const unknown = options.scenes.filter((id) => !all.some((s) => s.id === id));
   if (unknown.length) throw new Error(`--scene: no scene ${unknown.join(", ")} (see --list)`);
   // The mail scenes need the e2e build's fake mail server (mail-seed.ts).
   const e2e = options.dist === ".next-e2e" && !options.url && !options.session;
-  const scenes = SCENES.filter((s) => matches(s, options.only) && (!options.scenes.length || options.scenes.includes(s.id)) && (!s.e2eBuild || e2e));
+  const { shard } = options;
+  const scenes = all
+    .filter((s) => matches(s, options.only) && (!options.scenes.length || options.scenes.includes(s.id)) && (!s.e2eBuild || e2e))
+    .filter((_, i) => !shard || i % shard.count === shard.index - 1);
   const variants = VARIANTS.filter((v) => options.devices.includes(v.device) && options.themes.includes(v.theme));
   if (options.list) {
     for (const s of scenes) console.log(`${s.group.padEnd(20)} ${s.id.padEnd(36)} ${s.title}`);
@@ -259,12 +296,13 @@ async function main() {
       ...(session ? { storageState: session.storageState } : {}),
     });
     if (!session) console.log(`Seeding the gallery account on ${origin} …`);
-    const ids: Ids = session ? session.ids : await seedGallery(api, origin!, { fresh: !options.url, dataDir: server?.data });
+    const seedOptions = { fresh: !options.url, dataDir: server?.data };
+    const { ids, sessions = {} } = session ?? (set ? await set.seed(api, origin!, seedOptions) : { ids: await seedGallery(api, origin!, seedOptions) });
     const storageState = await api.storageState();
     if (options.serve) {
       mkdirSync(out, { recursive: true });
       const file = join(out, "session.json");
-      writeFileSync(file, JSON.stringify({ origin, ids, storageState } satisfies Session));
+      writeFileSync(file, JSON.stringify({ origin, ids, sessions, storageState } satisfies Session));
       console.log(`Serving ${origin}. Run scenes against it with --session ${file}; Ctrl-C ends the server.`);
       await new Promise<void>((done) => {
         process.once("SIGTERM", done);
@@ -316,23 +354,34 @@ async function main() {
     console.log(`${scenes.length} scenes × variants = ${jobs.length} screenshots, ${options.concurrency} at a time`);
 
     const shots: Shot[] = [];
+    const axe: AxeFinding[] = [];
+    // The browser state of a person: the seeded account, a session of the
+    // seed by name, or nobody.
+    const stateOf = (name?: string): typeof storageState => {
+      if (!name) return { cookies: [], origins: [] };
+      if (!sessions[name]) throw new Error(`The seed has no session "${name}"`);
+      return { cookies: [{ name: "flowplan_session", value: sessions[name], domain: new URL(origin!).hostname, path: "/", expires: -1, httpOnly: true, secure: false, sameSite: "Lax" }], origins: [] };
+    };
     let done = 0;
     // One screenshot: a context of its own, the scene's steps (at most
     // SCENE_TIMEOUT), the screenshot of whatever is on screen then.
     // `result` is filled as it goes, so a job cut off by JOB_TIMEOUT still
     // reports what it got to.
-    type Result = { error?: string; pageErrors: string[]; path: string; context?: BrowserContext; givenUp?: boolean };
+    type Result = { error?: string; pageErrors: string[]; path: string; context?: BrowserContext; people: BrowserContext[]; givenUp?: boolean };
     const shoot = async ({ scene, variant }: (typeof jobs)[number], file: string, result: Result) => {
       const phone = variant.device === "phone";
-      const context = await (await liveBrowser()).newContext({
+      const contextOptions = {
         ...(phone ? PHONE : DESKTOP),
         ...(scene.viewport ? { viewport: scene.viewport } : {}),
         colorScheme: variant.theme,
-        reducedMotion: "reduce",
-        locale: LANGUAGE.locale,
+        reducedMotion: "reduce" as const,
+        locale: scene.language ?? LANGUAGE.locale,
         timezoneId: "Europe/Berlin",
-        extraHTTPHeaders: { "Accept-Language": LANGUAGE.acceptLanguage },
-        storageState: scene.signedOut ? { cookies: [], origins: [] } : storageState,
+        extraHTTPHeaders: { "Accept-Language": scene.language ?? LANGUAGE.acceptLanguage },
+      };
+      const context = await (await liveBrowser()).newContext({
+        ...contextOptions,
+        storageState: scene.signedOut ? stateOf() : scene.session ? stateOf(scene.session) : storageState,
       });
       result.context = context;
       // Started only after the job was given up: nobody closes it otherwise.
@@ -355,8 +404,23 @@ async function main() {
           if (path.startsWith("#")) await page.locator(".sidebar").first().waitFor({ state: "attached" });
           await settlePage(page);
         },
+        shot: async (name, title, other = page) => {
+          await settlePage(other, 1000);
+          await other.waitForTimeout(200);
+          const id = `${scene.id}-${name}`;
+          const png = `${id}--${variant.id}.png`;
+          await other.screenshot({ path: join(shotsDir, png), animations: "disabled", caret: "hide", timeout: 15_000 });
+          shots.push({ scene: id, group: scene.group, title: `${scene.title} – ${title}`, path: result.path, variant: variant.id, file: `shots/${png}`, pageErrors: [], ms: 0 });
+        },
+        person: async (name) => {
+          const other = await (await liveBrowser()).newContext({ ...contextOptions, storageState: stateOf(name) });
+          result.people.push(other);
+          other.setDefaultTimeout(10_000);
+          return await other.newPage();
+        },
       };
       if (typeof scene.path === "function") result.path = scene.path(ctx);
+      const timeout = scene.timeout ?? SCENE_TIMEOUT;
       try {
         await withDeadline(
           (async () => {
@@ -367,12 +431,20 @@ async function main() {
             await settlePage(page, scene.steps ? 1000 : 0);
             await page.waitForTimeout(200);
           })(),
-          SCENE_TIMEOUT,
-          `Scene timed out after ${SCENE_TIMEOUT / 1000}s`,
+          timeout,
+          `Scene timed out after ${timeout / 1000}s`,
         );
       } catch (e) {
         result.error = shortError(e);
       }
+      if (options.axe && !result.error) {
+        try {
+          axe.push(...(await withDeadline(runAxe(page), 30_000, "axe did not finish")).map((f) => ({ ...f, scene: scene.id, variant: variant.id })));
+        } catch (e) {
+          result.error = `axe: ${shortError(e)}`;
+        }
+      }
+      if (options.noShots) return;
       try {
         await page.screenshot({ path: join(shotsDir, file), animations: "disabled", caret: "hide", fullPage: !!scene.fullPage, timeout: 15_000 });
       } catch (e) {
@@ -383,13 +455,14 @@ async function main() {
       const { scene, variant } = job;
       const t0 = Date.now();
       const file = `${scene.id}--${variant.id}.png`;
-      const result: Result = { pageErrors: [], path: typeof scene.path === "string" ? scene.path : "" };
+      const result: Result = { pageErrors: [], people: [], path: typeof scene.path === "string" ? scene.path : "" };
       // Every step of a job is bounded – starting the context, the steps, the
       // screenshot, closing – so one that never returns (a stuck browser, a
       // request without an answer) shows as a red card and the run goes on
       // instead of waiting until the CI job is killed.
+      const jobTimeout = JOB_TIMEOUT + (scene.timeout ?? SCENE_TIMEOUT) - SCENE_TIMEOUT + (options.axe ? 30_000 : 0);
       try {
-        await withDeadline(shoot(job, file, result), JOB_TIMEOUT, `Scene did not finish within ${JOB_TIMEOUT / 1000}s`);
+        await withDeadline(shoot(job, file, result), jobTimeout, `Scene did not finish within ${jobTimeout / 1000}s`);
       } catch (e) {
         result.givenUp = true;
         result.error ??= shortError(e);
@@ -403,6 +476,7 @@ async function main() {
         await result.context.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
         await withDeadline(result.context.close(), 10_000, "close").catch(() => {});
       }
+      for (const other of result.people) await withDeadline(other.close(), 10_000, "close").catch(() => {});
       const shot: Shot = {
         scene: scene.id,
         group: scene.group,
@@ -445,9 +519,15 @@ async function main() {
       }
     }
     await api.dispose();
+    if (options.axe) {
+      writeFileSync(options.axe, JSON.stringify({ scenes: scenes.map((s) => s.id), complete: !options.only.length && !options.scenes.length && variants.length === VARIANTS.length, failed: shots.filter((s) => s.error).map((s) => `${s.scene} (${s.variant}): ${s.error}`), findings: axe }));
+      console.log(`axe: ${axe.length} findings in ${options.axe}`);
+    }
 
     const order = new Map(jobs.map((j, i) => [`${j.scene.id}--${j.variant.id}`, i]));
-    shots.sort((a, b) => order.get(`${a.scene}--${a.variant}`)! - order.get(`${b.scene}--${b.variant}`)!);
+    // The extra pictures of a way have no job of their own: after the others, by name.
+    const place = (s: Shot) => order.get(`${s.scene}--${s.variant}`) ?? jobs.length;
+    shots.sort((a, b) => place(a) - place(b) || a.scene.localeCompare(b.scene));
     console.log(options.webp ? "Thumbnails and WebP images …" : "Thumbnails …");
     const entries = await processShots(out, shots, { webp: options.webp });
     const changes = await compareWithPrevious(out, entries, options.compare);
@@ -465,7 +545,7 @@ async function main() {
       seconds,
       server: options.url ? "running server" : session ? "session" : "production build",
       variants: variants.map((v) => v.id),
-      groups: GROUPS,
+      groups: set ? GROUPS : GROUPS.filter((g) => g !== "States" && g !== "Ways"),
       shots: entries,
       changes,
     };
