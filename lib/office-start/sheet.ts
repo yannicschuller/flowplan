@@ -3,7 +3,7 @@
 // calculate shows the right numbers, too (tests/office-deck.test.ts checks
 // them against the engine).
 import { type Parts, relations, types, xmlText } from "../office-blank";
-import type { Words } from "./index";
+import type { Words } from "./words";
 
 const NS = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"`;
 const INK = "1F2933",
@@ -17,7 +17,8 @@ type Value = string | number | { f: string; v: string | number };
 
 class Sheet {
   private cells = new Map<number, Map<number, [Value | null, number]>>();
-  private fonts = [`<font><sz val="11"/><color rgb="FF${INK}"/><name val="Calibri"/><family val="2"/></font>`];
+  private letters: string;
+  private fonts: string[];
   private fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
   private borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"];
   private formats: string[] = [];
@@ -30,13 +31,17 @@ class Sheet {
   constructor(
     private name: string,
     private widths: number[],
-  ) {}
+    face: string,
+  ) {
+    this.letters = `<name val="${face}"/><family val="2"/>`;
+    this.fonts = [`<font><sz val="11"/><color rgb="FF${INK}"/>${this.letters}</font>`];
+  }
   private no(list: string[], xml: string) {
     const i = list.indexOf(xml);
     return i >= 0 ? i : list.push(xml) - 1;
   }
   private look({ b, size, ink, bg, nf, al, wrap, line, over }: Look): number {
-    const font = this.no(this.fonts, `<font>${b ? "<b/>" : ""}<sz val="${size ?? 11}"/><color rgb="FF${ink ?? INK}"/><name val="Calibri"/><family val="2"/></font>`),
+    const font = this.no(this.fonts, `<font>${b ? "<b/>" : ""}<sz val="${size ?? 11}"/><color rgb="FF${ink ?? INK}"/>${this.letters}</font>`),
       fill = bg ? this.no(this.fills, `<fill><patternFill patternType="solid"><fgColor rgb="FF${bg}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
     const side = line ? ` style="${line}"><color rgb="FF${line === "medium" ? ACCENT : LINE}"/>` : "";
     const border = line ? this.no(this.borders, `<border><left/><right/>${over ? `<top${side}</top><bottom/>` : `<top/><bottom${side}</bottom>`}<diagonal/></border>`) : 0;
@@ -89,14 +94,13 @@ const TITLE: Look = { b: true, size: 20, ink: ACCENT },
   HEAD: Look = { b: true, ink: "FFFFFF", bg: ACCENT },
   ROW: Look = { line: "thin" },
   TOTAL: Look = { b: true, bg: PALE, line: "medium", over: true };
-const money = (word: Words) => word('#,##0.00\\ "€"', "#,##0.00");
 const sum = (list: number[]) => +list.reduce((a, b) => a + b, 0).toFixed(2);
 // Days as Excel counts them.
 const serial = (year: number, month: number, day: number) => Date.UTC(year, month, day) / 86400000 + 25569;
 
 export function budget(word: Words, today: Date): Parts {
-  const s = new Sheet(word("Budget", "Budget"), [32, 15, 15, 15, 12]),
-    nf = money(word);
+  const s = new Sheet(word("Budget", "Budget"), [32, 15, 15, 15, 12], word.form.face),
+    nf = word.form.money;
   const income: [string, number, number][] = [[word("Verkäufe", "Sales"), 12000, 11400], [word("Dienstleistungen", "Services"), 4500, 5200], [word("Sonstige Einnahmen", "Other income"), 500, 350]];
   const costs: [string, number, number][] = [[word("Personal", "Staff"), 7200, 7200], [word("Miete", "Rent"), 1500, 1500], [word("Software", "Software"), 420, 465], [word("Marketing", "Marketing"), 900, 780], [word("Reisen", "Travel"), 350, 410], [word("Büro und Material", "Office and supplies"), 250, 190], [word("Versicherungen", "Insurance"), 180, 180], [word("Sonstige Ausgaben", "Other expenses"), 200, 120]];
   const FIRST = 11,
@@ -132,11 +136,13 @@ export function budget(word: Words, today: Date): Parts {
 }
 
 export function timesheet(word: Words, today: Date): Parts {
-  const s = new Sheet(word("Zeiten", "Hours"), [17, 14, 11, 11, 13, 11, 34]);
+  const s = new Sheet(word("Zeiten", "Hours"), [17, 14, 11, 11, 15, 11, 34], word.form.face);
   const year = today.getUTCFullYear(),
     month = today.getUTCMonth(),
     first = serial(year, month, 1),
     days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  // Written out by name: the format "dddd" speaks the language of the program.
+  const { weekdays } = word.form;
   const TOP = 9,
     END = TOP + 31;
   const field: Look = { ...ROW, bg: FIELD };
@@ -146,7 +152,7 @@ export function timesheet(word: Words, today: Date): Parts {
   s.put("A4", [word("Name", "Name")], { ...ROW, b: true });
   s.put("B4", [word("[Name]", "[Name]"), null], field);
   s.put("A5", [word("Monat ab", "Month starting")], { ...ROW, b: true });
-  s.put("B5", [first, null], (i) => ({ ...field, nf: i ? undefined : word("dd.mm.yyyy", "yyyy-mm-dd"), al: "left" }));
+  s.put("B5", [first, null], (i) => ({ ...field, nf: i ? undefined : word.form.date, al: "left" }));
   s.put("A6", [word("Stunden pro Tag", "Hours per day")], { ...ROW, b: true });
   s.put("B6", [8, null], (i) => ({ ...field, nf: i ? undefined : "0.00", al: "left" }));
   const F = `F${TOP + 1}:F${END}`;
@@ -161,8 +167,8 @@ export function timesheet(word: Words, today: Date): Parts {
   for (let i = 0; i < 31; i++) {
     const r = TOP + 1 + i,
       day = i < days ? first + i : "";
-    s.put(`A${r}`, [{ f: i ? `IF(A${r - 1}="","",IF(MONTH(A${r - 1}+1)=MONTH($B$5),A${r - 1}+1,""))` : "$B$5", v: day }], { ...ROW, nf: word("dd.mm.yyyy", "yyyy-mm-dd"), al: "left" });
-    s.put(`B${r}`, [{ f: `A${r}`, v: day }], { ...ROW, nf: "dddd", al: "left" });
+    s.put(`A${r}`, [{ f: i ? `IF(A${r - 1}="","",IF(MONTH(A${r - 1}+1)=MONTH($B$5),A${r - 1}+1,""))` : "$B$5", v: day }], { ...ROW, nf: word.form.date, al: "left" });
+    s.put(`B${r}`, [{ f: `IF(A${r}="","",CHOOSE(WEEKDAY(A${r}),${weekdays.map((name) => `"${name}"`).join(",")}))`, v: day === "" ? "" : weekdays[new Date(Date.UTC(year, month, i + 1)).getUTCDay()] }], { ...ROW, al: "left" });
     s.put(`C${r}`, [null, null], { ...field, nf: "h:mm" });
     s.put(`E${r}`, [null], { ...field, nf: "0" });
     s.put(`F${r}`, [{ f: `IF(OR(C${r}="",D${r}=""),"",MOD(D${r}-C${r},1)*24-E${r}/60)`, v: "" }], { ...ROW, nf: "0.00" });
@@ -172,8 +178,8 @@ export function timesheet(word: Words, today: Date): Parts {
 }
 
 export function invoice(word: Words, today: Date): Parts {
-  const s = new Sheet(word("Rechnung", "Invoice"), [6, 42, 10, 12, 20, 16]),
-    nf = money(word);
+  const s = new Sheet(word("Rechnung", "Invoice"), [6, 40, 12, 16, 19, 16], word.form.face),
+    nf = word.form.money;
   const items: [string, number, string, number][] = [[word("Beispiel: Beratung", "Example: consulting"), 4, word("Std.", "hrs"), 85], [word("Beispiel: Material", "Example: materials"), 1, word("Stück", "pcs"), 49.9]];
   const TOP = 14,
     ROWS = 10,
@@ -187,8 +193,8 @@ export function invoice(word: Words, today: Date): Parts {
   s.put("A7", [word("Für", "Bill to")], { b: true });
   s.put("A8", [word("[Name]", "[Name]")]);
   s.put("A9", [word("[Straße und Hausnummer]", "[Street address]")]);
-  s.put("A10", [word("[PLZ Ort]", "[City, ZIP code]")]);
-  const facts: [string, Value, string?][] = [[word("Rechnungsnummer", "Invoice number"), word("[Nummer]", "[Number]")], [word("Rechnungsdatum", "Invoice date"), serial(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()), word("dd.mm.yyyy", "yyyy-mm-dd")], [word("Leistungszeitraum", "Service period"), word("[Zeitraum]", "[Period]")], [word("Zahlbar bis", "Due date"), word("[Datum]", "[Date]")]];
+  s.put("A10", [word("[PLZ Ort]", "[Town, postcode]")]);
+  const facts: [string, Value, string?][] = [[word("Rechnungsnummer", "Invoice number"), word("[Nummer]", "[Number]")], [word("Rechnungsdatum", "Invoice date"), serial(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()), word.form.date], [word("Leistungszeitraum", "Service period"), word("[Zeitraum]", "[Period]")], [word("Zahlbar bis", "Due date"), word("[Datum]", "[Date]")]];
   facts.forEach(([label, value, format], i) => {
     s.put(`E${7 + i}`, [label], { ...ROW, b: true });
     s.put(`F${7 + i}`, [value], { ...ROW, nf: format, al: "right" });

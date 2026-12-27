@@ -36,7 +36,7 @@ export async function newOfficeFile(user: Identity, raw: unknown) {
   const extension = newOfficeExtension(offer.newFormat, kind) as BlankExtension;
   // Another office server may want OpenDocument: those are only made empty.
   if (start && !["docx", "xlsx", "pptx"].includes(extension)) throw new HttpError(400, "Ungültige Eingabe.");
-  const content = start ? (await import("./office-start")).startedOfficeFile(start, contentLocale() === "de", today ? new Date(`${today}T00:00:00Z`) : undefined) : blankOfficeFile(extension);
+  const content = start ? (await import("./office-start")).startedOfficeFile(start, contentLocale(), today ? new Date(`${today}T00:00:00Z`) : undefined) : blankOfficeFile(extension);
   const file = { id: id(), name: sanitizeFileName(`${name.replace(new RegExp(`\\.${extension}$`, "i"), "")}.${extension}`), mime: OFFICE_MIMES[extension], size: content.length };
   mkdirSync(incomingDir(uploadsDir()), { recursive: true });
   const path = resolve(incomingDir(uploadsDir()), `office-${randomBytes(12).toString("hex")}`);
