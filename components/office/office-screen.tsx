@@ -408,7 +408,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
         <span className="office-beta" title={t("Dieser Editor ist neu. Die Fassung von vorher bleibt in den Versionen der Datei.", "This editor is new. The version from before stays among the file's versions.")}>
           {t("Beta", "Beta")}
         </span>
-        {opened && !editing && <span className="office-mode">{t("Nur ansehen", "View only")}</span>}
+        {opened && !editing && <span className="office-mode">{t("Nur lesen", "Read only")}</span>}
         {state && (
           <span className="office-state" role="status" data-state={status.offline ? "offline" : saving} title={state[0]}>
             {state[1]}
