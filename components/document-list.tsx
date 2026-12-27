@@ -24,6 +24,7 @@ import {
   type DocPlace,
 } from "@/lib/document-list";
 import type { Page } from "@/lib/types";
+import { counted } from "@/lib/counted";
 
 // The settings of the list on this device: sort and "with sub-pages".
 const PREFS_KEY = "flowplan.doclist";
@@ -166,7 +167,7 @@ export const DocumentList = memo(function DocumentList({
   // Tab into the list lands on the open page's row, else the first.
   const stop = shown.some((e) => e.page.id === currentId) ? currentId : shown[0]?.page.id;
   const sortValue = `${prefs.by}-${prefs.dir}`;
-  const count = shown.length === entries.length ? t(`${entries.length} Seiten`, `${entries.length} pages`) : t(`${shown.length} von ${entries.length}`, `${shown.length} of ${entries.length}`);
+  const count = shown.length === entries.length ? counted(t, "pages", entries.length) : t(`${shown.length} von ${entries.length}`, `${shown.length} of ${entries.length}`);
   return (
     <aside className={`doclist${screen ? " doclist-screen" : ""}`} aria-label={t("Dokumentliste", "Document list")} data-doclist-place={placeId}>
       <header className="doclist-head">

@@ -116,7 +116,7 @@ export default function ChatNav({
     const unreadText =
       badge.count > 0
         ? c.mentions > 0 && c.kind === "channel"
-          ? t(`${c.mentions} Erwähnungen`, `${c.mentions} mentions`)
+          ? c.mentions === 1 ? t("1 Erwähnung", "1 mention") : t(`${c.mentions} Erwähnungen`, `${c.mentions} mentions`)
           : t(`${badge.count} ungelesen`, `${badge.count} unread`)
         : badge.dot
           ? t("Neue Nachrichten", "New messages")

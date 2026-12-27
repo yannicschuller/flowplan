@@ -543,7 +543,7 @@ function TileBody({
           <a className="dashboard-inbox" href="/#inbox">
             <Bell size={16} aria-hidden="true" />
             {data.unread
-              ? t(`${data.unread} ungelesene Benachrichtigungen`, `${data.unread} unread notifications`)
+              ? data.unread === 1 ? t("1 ungelesene Benachrichtigung", "1 unread notification") : t(`${data.unread} ungelesene Benachrichtigungen`, `${data.unread} unread notifications`)
               : t("Posteingang gelesen", "Inbox read")}
           </a>
           <ul className="dashboard-list">

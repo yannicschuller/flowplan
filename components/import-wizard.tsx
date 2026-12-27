@@ -84,6 +84,7 @@ import {
   type ZipSummary,
 } from "@/lib/import-wizard";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { counted, importedLine } from "@/lib/counted";
 import { useT } from "./i18n";
 import { ImportBusy, ImportCancelled, importErrorText, importLimitLine, importTooLargeText, importZipFile, refusal, sendImport, waitForJob, warningText, type ImportLimit, type JobStep, type RunningJob } from "./import-client";
 import { ImportRunning, ProgressLine, type Progress } from "./import-running";
@@ -335,7 +336,7 @@ export function ImportWizard({
     const kind = importSource(id).route;
     if (kind === "source") return void check(list, id, defaultImportOptions());
     if (kind === "zip") {
-      if (id === "whiteboard") setZip({ pages: 0, databases: 0, whiteboards: list.length, files: 0, folders: 0, bytes: list.reduce((n, f) => n + f.size, 0), notion: false });
+      if (id === "whiteboard") setZip({ pages: 0, databases: 0, whiteboards: list.length, files: 0, bytes: list.reduce((n, f) => n + f.size, 0), notion: false });
       else setZip(zipSummary(entries ?? (await readZipEntries(list[0])) ?? []));
       return;
     }
@@ -468,16 +469,8 @@ export function ImportWizard({
   /* ---------- The import ---------- */
 
   const finishJob = (result: JobResult, kind: string): Outcome => {
-    const extra = (result.whiteboards || 0) + (result.databases || 0) + (result.notebooks || 0) + (result.wrapper ? 1 : 0);
-    const lines =
-      options.mode === "database" && kind === "source"
-        ? [t(`${result.rows || 0} Einträge und ${result.files || 0} Dateien importiert.`, `${result.rows || 0} records and ${result.files || 0} files imported.`)]
-        : [
-            t(
-              `${(result.pages || 0) + (result.folders || 0) + extra} Seiten, ${result.rows || 0} Datenbankeinträge und ${result.files || 0} Dateien importiert.`,
-              `${(result.pages || 0) + (result.folders || 0) + extra} pages, ${result.rows || 0} database records and ${result.files || 0} files imported.`,
-            ),
-          ];
+    // The same kinds as the preview counted (SourcePreview), each on its own.
+    const lines = [importedLine(t, options.mode === "database" && kind === "source" ? { rows: result.rows, files: result.files } : result)];
     return { lines, warnings: result.warnings || [], open: result.rootIds?.[0], report: result.report };
   };
   const jobProgress = (share: number | null, jobStep?: JobStep) => setProgress({ phase: "work", share, step: jobStep });
@@ -499,7 +492,7 @@ export function ImportWizard({
         const file = id === "whiteboard" ? await bundle(files, id) : files[0];
         const result = await importZipFile({ workspaceId: workspace.id, spaceId: space, file }, setProgress);
         return {
-          lines: [t(`${result.pages} Seiten, ${result.rows} Einträge und ${result.files} Dateien importiert.`, `${result.pages} pages, ${result.rows} records and ${result.files} files imported.`)],
+          lines: [importedLine(t, result)],
           warnings: [],
           open: result.rootIds[0],
           report: result.report,
@@ -1221,19 +1214,19 @@ function SourcePreview({ preview, mode, options, name }: { preview: Preview; mod
       </strong>
       <ul className="import-wizard-counts">
         {mode === "pages" && preview.wrapper && <li>{t(`Alles unter einer Seite „${preview.wrapper}“`, `Everything below a page “${preview.wrapper}”`)}</li>}
-        {!(preview.notebooks && !preview.pages) && <li>{mode === "database" ? shownPages === 1 ? t("1 Eintrag", "1 record") : t(`${shownPages} Einträge`, `${shownPages} records`) : t(`${shownPages} Seiten`, `${shownPages} pages`)}</li>}
-        {preview.folders > 0 && mode === "pages" && <li>{t(`${preview.folders} Ordner als Seiten`, `${preview.folders} folders as pages`)}</li>}
-        <li>{t(`${preview.files} Dateien (${mb(preview.bytes)} MB)`, `${preview.files} files (${mb(preview.bytes)} MB)`)}</li>
-        {preview.tags > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
-        {mode === "pages" && !!preview.whiteboards && <li>{t(`${preview.whiteboards} Whiteboards`, `${preview.whiteboards} whiteboards`)}</li>}
-        {mode === "pages" && !!preview.databases && <li>{t(`${preview.databases} Datenbanken`, `${preview.databases} databases`)}</li>}
-        {!!preview.notebooks && <li>{t(`${preview.notebooks} Notizbücher mit ${preview.sheets || 0} Blättern`, `${preview.notebooks} notebooks with ${preview.sheets || 0} sheets`)}</li>}
-        {!!preview.collections && <li>{t(`${preview.collections} Sammlungen als Seiten`, `${preview.collections} collections as pages`)}</li>}
-        {!!preview.journalDays && !dailyOff && <li>{t(`${preview.journalDays} Tage ins Journal`, `${preview.journalDays} days into the journal`)}</li>}
-        {mode === "pages" && !!preview.properties && <li>{t(`${preview.properties} Eigenschaften`, `${preview.properties} properties`)}</li>}
-        {mode === "pages" && !!preview.icons && <li>{t(`${preview.icons} Seitensymbole`, `${preview.icons} page icons`)}</li>}
-        {mode === "pages" && !!preview.rowDocuments && <li>{t(`${preview.rowDocuments} Dokumente als Inhalt von Datenbankeinträgen`, `${preview.rowDocuments} documents as content of database records`)}</li>}
-        {!!shownTemplates && <li>{t(`${shownTemplates} Vorlagen`, `${shownTemplates} templates`)}</li>}
+        {!(preview.notebooks && !preview.pages) && <li>{mode === "database" ? shownPages === 1 ? t("1 Eintrag", "1 record") : t(`${shownPages} Einträge`, `${shownPages} records`) : counted(t, "pages", shownPages)}</li>}
+        {preview.folders > 0 && mode === "pages" && <li>{counted(t, "folders", preview.folders)}</li>}
+        <li>{counted(t, "files", preview.files)} ({mb(preview.bytes)} MB)</li>
+        {preview.tags > 0 && <li>{counted(t, "tags", preview.tags)}</li>}
+        {mode === "pages" && !!preview.whiteboards && <li>{counted(t, "whiteboards", preview.whiteboards)}</li>}
+        {mode === "pages" && !!preview.databases && <li>{counted(t, "databases", preview.databases)}</li>}
+        {!!preview.notebooks && <li>{counted(t, "notebooks", preview.notebooks)}{!!preview.sheets && ` · ${counted(t, "sheets", preview.sheets)}`}</li>}
+        {!!preview.collections && <li>{counted(t, "collections", preview.collections)}</li>}
+        {!!preview.journalDays && !dailyOff && <li>{preview.journalDays === 1 ? t("1 Tag ins Journal", "1 day into the journal") : t(`${preview.journalDays} Tage ins Journal`, `${preview.journalDays} days into the journal`)}</li>}
+        {mode === "pages" && !!preview.properties && <li>{counted(t, "properties", preview.properties)}</li>}
+        {mode === "pages" && !!preview.icons && <li>{counted(t, "icons", preview.icons)}</li>}
+        {mode === "pages" && !!preview.rowDocuments && <li>{preview.rowDocuments === 1 ? t("1 Dokument als Inhalt eines Datenbankeintrags", "1 document as content of a database record") : t(`${preview.rowDocuments} Dokumente als Inhalt von Datenbankeinträgen`, `${preview.rowDocuments} documents as content of database records`)}</li>}
+        {!!shownTemplates && <li>{counted(t, "templates", shownTemplates)}</li>}
       </ul>
       <Warnings list={preview.warnings} />
       {preview.tooMany && (
@@ -1249,7 +1242,7 @@ function Warnings({ list }: { list: string[] }) {
   return (
     <div className="import-wizard-warnings">
       <strong>
-        <WarningCircle size={15} aria-hidden /> {t(`${list.length} Hinweise`, `${list.length} notes||hints`)}
+        <WarningCircle size={15} aria-hidden /> {list.length === 1 ? t("1 Hinweis", "1 note||hint") : t(`${list.length} Hinweise`, `${list.length} notes||hints`)}
       </strong>
       <ul>
         {list.map((w) => (
@@ -1266,12 +1259,11 @@ function ZipPreview({ summary, files }: { summary: ZipSummary; files: File[] }) 
     <>
       <strong className="ws-break">{files.map((f) => f.name).join(", ")}</strong>
       <ul className="import-wizard-counts">
-        {summary.pages > 0 && <li>{t(`${summary.pages} Seiten`, `${summary.pages} pages`)}</li>}
-        {summary.folders > 0 && <li>{t(`${summary.folders} Ordner als Seiten`, `${summary.folders} folders as pages`)}</li>}
-        {summary.databases > 0 && <li>{t(`${summary.databases} Datenbanken`, `${summary.databases} databases`)}</li>}
+        {summary.pages > 0 && <li>{counted(t, "pages", summary.pages)}</li>}
+        {summary.databases > 0 && <li>{counted(t, "databases", summary.databases)}</li>}
         {!!summary.records && <li>{summary.records === 1 ? t("1 Eintrag", "1 record") : t(`${summary.records} Einträge`, `${summary.records} records`)}</li>}
-        {summary.whiteboards > 0 && <li>{t(`${summary.whiteboards} Whiteboards`, `${summary.whiteboards} whiteboards`)}</li>}
-        <li>{t(`${summary.files} Dateien (${mb(summary.bytes)} MB)`, `${summary.files} files (${mb(summary.bytes)} MB)`)}</li>
+        {summary.whiteboards > 0 && <li>{counted(t, "whiteboards", summary.whiteboards)}</li>}
+        <li>{counted(t, "files", summary.files)} ({mb(summary.bytes)} MB)</li>
       </ul>
       {summary.notion && <p className="wizard-hint">{t("Ein Export aus Notion: Datensatzseiten werden den Einträgen ihrer Datenbank zugeordnet.", "An export from Notion: record pages are matched to the records of their database.")}</p>}
       {!summary.pages && !summary.databases && !summary.whiteboards && (
@@ -1318,7 +1310,7 @@ function SheetPreview({ file, csv }: { file?: File; csv: CsvLook | null }) {
   return (
     <>
       <strong className="ws-break">
-        {file.name}: {t(`${count(csv.rows)} Einträge, ${csv.columns.length} Spalten`, `${count(csv.rows)} records, ${csv.columns.length} columns`)}
+        {file.name}: {`${counted(t, "records", csv.rows)}, ${counted(t, "columns", csv.columns.length)}`}
       </strong>
       <div className="import-wizard-table">
         <table>
@@ -1357,8 +1349,8 @@ function TrackerPreview({ summary }: { summary: TrackerSummary }) {
       </strong>
       <ul className="import-wizard-counts">
         <li>{summary.records === 1 ? t("1 Eintrag", "1 record") : t(`${count(summary.records)} Einträge`, `${count(summary.records)} records`)}</li>
-        {summary.lists !== undefined && <li>{t(`${summary.lists} Listen als Status`, `${summary.lists} lists as status`)}</li>}
-        <li>{t(`${count(summary.comments)} Kommentare`, `${count(summary.comments)} comments`)}</li>
+        {summary.lists !== undefined && <li>{summary.lists === 1 ? t("1 Liste als Status", "1 list as status") : t(`${summary.lists} Listen als Status`, `${summary.lists} lists as status`)}</li>}
+        <li>{counted(t, "comments", summary.comments)}</li>
       </ul>
     </>
   );
@@ -1490,16 +1482,16 @@ function BookStackChoice({
       {preview ? (
         <>
           <ul className="import-wizard-counts">
-            <li>{t(`${preview.shelves} Regale`, `${preview.shelves} shelves`)}</li>
-            <li>{t(`${preview.books} Bücher`, `${preview.books} books`)}</li>
-            <li>{t(`${preview.chapters} Kapitel`, `${preview.chapters} chapters`)}</li>
-            <li>{t(`${preview.pages} Seiten`, `${preview.pages} pages`)}</li>
-            <li>{t(`${preview.images} Bilder`, `${preview.images} images`)}</li>
+            <li>{counted(t, "shelves", preview.shelves)}</li>
+            <li>{counted(t, "books", preview.books)}</li>
+            <li>{counted(t, "chapters", preview.chapters)}</li>
+            <li>{counted(t, "pages", preview.pages)}</li>
+            <li>{counted(t, "images", preview.images)}</li>
             <li>
-              {t(`${preview.attachments} Anhänge`, `${preview.attachments} attachments`)}
-              {preview.links > 0 && t(` und ${preview.links} Links`, ` and ${preview.links} links`)}
+              {counted(t, "attachments", preview.attachments)}
+              {preview.links > 0 && (preview.links === 1 ? t(" und 1 Link", " and 1 link") : t(` und ${preview.links} Links`, ` and ${preview.links} links`))}
             </li>
-            {preview.tags > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
+            {preview.tags > 0 && <li>{counted(t, "tags", preview.tags)}</li>}
           </ul>
           <Warnings list={preview.warnings} />
         </>
@@ -1831,7 +1823,7 @@ function Done({ outcome, onOpen, onAgain, onClose }: { outcome: Outcome; onOpen:
       {outcome.report && (
         <p>
           <a href={`#page=${outcome.report.pageId}`} onClick={onClose}>
-            {t(`${outcome.report.total} Hinweise im Importbericht`, `${outcome.report.total} notes in the import report`)}
+            {counted(t, "reportNotes", outcome.report.total)}
           </a>
         </p>
       )}

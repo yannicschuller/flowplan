@@ -293,7 +293,7 @@ export function PageGraph({
                     node.pageTitle
                       ? `${node.title} · ${node.pageTitle}`
                       : node.kind === "journal-month"
-                        ? t(`${node.title} · ${node.days} Journaltage`, `${node.title} · ${node.days} journal days`)
+                        ? node.days === 1 ? t(`${node.title} · 1 Journaltag`, `${node.title} · 1 journal day`) : t(`${node.title} · ${node.days} Journaltage`, `${node.title} · ${node.days} journal days`)
                         : node.title
                   }
                   onPointerEnter={() => setHover(node.id)}

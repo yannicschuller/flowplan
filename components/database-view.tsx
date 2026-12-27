@@ -1049,7 +1049,7 @@ function DatabaseViewBody({
     showToast({
       text: skipped
         ? t(`${queued} Werte werden von der KI berechnet, ${skipped} übersprungen (schon ausgefüllt, schreibgeschützt oder für die KI gesperrt).`, `${queued} values are being computed by the AI, ${skipped} skipped (already filled, read-only or closed to the AI).`)
-        : t(`${queued} Werte werden von der KI berechnet.`, `${queued} values are being computed by the AI.`),
+        : queued === 1 ? t("1 Wert wird von der KI berechnet.", "1 value is being computed by the AI.") : t(`${queued} Werte werden von der KI berechnet.`, `${queued} values are being computed by the AI.`),
     });
   };
   const [resize, setResize] = useState<{
@@ -1480,10 +1480,10 @@ function DatabaseViewBody({
         showToast({
           text:
             operation === "update"
-              ? t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
+              ? selectionRows.length === 1 ? t("1 Eintrag aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record updated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
               : operation === "duplicate"
-                ? t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
-                : t(`${selectionRows.length} Einträge gelöscht. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records deleted. The previous state was saved in the version history.`),
+                ? selectionRows.length === 1 ? t("1 Eintrag dupliziert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record duplicated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
+                : selectionRows.length === 1 ? t("1 Eintrag gelöscht. Vorheriger Stand im Versionsverlauf gesichert.", "1 record deleted. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge gelöscht. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records deleted. The previous state was saved in the version history.`),
         });
     }
   }
@@ -5254,7 +5254,7 @@ function DatabaseViewBody({
                     className="tree-toggle"
                     aria-label={
                       treeCollapsed.has(r.id)
-                        ? t(`${tree.children} Unteraufgaben zeigen`, `Show ${tree.children} subtasks`)
+                        ? tree.children === 1 ? t("1 Unteraufgabe zeigen", "Show 1 subtask") : t(`${tree.children} Unteraufgaben zeigen`, `Show ${tree.children} subtasks`)
                         : t("Unteraufgaben ausblenden", "Hide subtasks")
                     }
                     aria-expanded={!treeCollapsed.has(r.id)}
@@ -6177,7 +6177,7 @@ function DatabaseViewBody({
                     ? `${selectionRows.length.toLocaleString(LOCALE_TAG)} ${t("ausgewählt", "selected")}`
                     : pageSize
                     ? t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} auf dieser Seite ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} on this page selected`)
-                    : t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} geladene Einträge ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} loaded records selected`)}
+                    : selectionRows.length === 1 ? t("1 geladener Eintrag ausgewählt", "1 loaded record selected") : t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} geladene Einträge ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} loaded records selected`)}
               </strong>
               <span aria-hidden="true">·</span>
               {header.offer === "all" ? (
@@ -6255,7 +6255,7 @@ function DatabaseViewBody({
       )}
       {!!aiStatus.status?.pending && (
         <div className="ai-pending" role="status">
-          <Sparkle size={14} /> {t(`KI berechnet ${aiStatus.status.pending} Werte …`, `AI is computing ${aiStatus.status.pending} values …`)}
+          <Sparkle size={14} /> {aiStatus.status.pending === 1 ? t("KI berechnet 1 Wert …", "AI is computing 1 value …") : t(`KI berechnet ${aiStatus.status.pending} Werte …`, `AI is computing ${aiStatus.status.pending} values …`)}
         </div>
       )}
       <AiFillDialog
