@@ -48,7 +48,7 @@ test("an app connects by signing in, reads, and is disconnected in the settings"
   let answered = "";
   await page.route("http://127.0.0.1:47811/**", async (route) => {
     answered = route.request().url();
-    await route.fulfill({ contentType: "text/html", body: "<h1>Zurück in der App</h1>" });
+    await route.fulfill({ contentType: "text/html; charset=utf-8", body: "<h1>Zurück in der App</h1>" });
   });
 
   // Signed out: the sign-in first, on this same address.
