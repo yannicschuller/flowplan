@@ -414,8 +414,11 @@ test("what is unread is counted up to the message the conversation was read at",
   const early = await beforeCount(post, () => channelMessages(viewer, { channelId: room }), /m\.seq</);
   assert.equal(early.messages.at(-1)!.seq, 8);
   assert.equal(firstUnread(early.messages, early.channel.unread, viewer.id), early.messages.find((m) => m.seq === 7)!.id);
-  assert.deepEqual((await channelMessages(viewer, { channelId: room, after: 8 })).messages.map((m) => m.seq), [9]);
-  assert.equal((await listChannels(viewer, wid)).channels.find((c) => c.id === room)!.unread, 3);
+  const linked = await beforeCount(post, () => channelMessages(viewer, { channelId: room, before: 8 + 25 }), /m\.seq</);
+  assert.equal(linked.messages.at(-1)!.seq, 9);
+  assert.equal(firstUnread(linked.messages, linked.channel.unread, viewer.id), linked.messages.find((m) => m.seq === 7)!.id);
+  assert.deepEqual((await channelMessages(viewer, { channelId: room, after: 9 })).messages.map((m) => m.seq), [10]);
+  assert.equal((await listChannels(viewer, wid)).channels.find((c) => c.id === room)!.unread, 4);
 });
 
 test("the widget shows nothing written after the person left the private channel", async () => {
