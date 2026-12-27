@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mergeChange, mergedKey, QUEUE_HEADER, retryLater, updateAttempts, updateKey, type QueuedChange } from "../modules/offline/offline-queue";
+import { mergeChange, mergedKey, QUEUE_HEADER, UNDONE, updateAttempts, updateKey, type QueuedChange } from "../modules/offline/offline-queue";
 import { createdResult } from "./helpers/created-result";
 import type { Identity, Row } from "../modules/shared/types";
 
@@ -118,8 +118,9 @@ test("an edit that waited too long for its record answers 503, is not saved, and
   const refused = await post(body, key).finally(() => release.resolve());
   await other;
   assert.equal(refused.status, 503);
-  assert.equal(retryLater(refused.status), true);
-  assert.match((await refused.json()).error, /gleich noch einmal/);
+  const { error, code } = await refused.json();
+  assert.match(error, /gleich noch einmal/);
+  assert.equal(code, UNDONE);
   assert.deepEqual(await stored(rowId), { title: "Alpha", version: 1 });
 
   assert.equal((await post(body, key)).status, 200);

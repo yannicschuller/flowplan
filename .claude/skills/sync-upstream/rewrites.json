@@ -18783,7 +18783,7 @@
       "to": [
         "app/api/[...path]/handler.ts"
       ],
-      "note": "/api/command answers a request with the offline queue's mark (QUEUE_HEADER) 503 instead of 500 when PostgreSQL has undone the command after a deadlock, a serialization failure or a lock timeout (sendAgain, rolledBackConflict; 2026-12-27), so the queue keeps the edit; every other caller keeps the 500. Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "/api/command answers a request with the offline queue's mark (QUEUE_HEADER) 503 instead of 500 when PostgreSQL has undone the command after a deadlock, a serialization failure or a lock timeout (sendAgain, rolledBackConflict; 2026-12-27), with the code command_undone, so the queue sends the edit once more; every other caller keeps the 500. Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/marketplace/ui/marketplace-signin-receiver.tsx",
@@ -41024,7 +41024,7 @@
       "to": [
         "tests/offline-queue.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures. Fork test: a waiting change is sent with its base (updateCommand). Fork test: a long base goes along only when the first request is refused (updateAttempts). Fork test: every request of a waiting edit goes under one key, or the two the previous version used."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures. Fork test: a waiting change is sent with its base (updateCommand). Fork test: a long base goes along only when the first request is refused (updateAttempts). Fork test: every request of a waiting edit goes under one key; one whose old values are not certain goes without them, as upstream sends it."
     },
     {
       "from": "tests/onboarding.test.ts",
@@ -51181,7 +51181,7 @@
       "to": [
         "modules/offline/ui/offline-queue.tsx"
       ],
-      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Sync 2778fd2c: Strict lint: the offline copy's cells are Row[\"cells\"] read without an assertion, and the snapshot's conditional spread uses a boolean. Offline queue (2026-12-27): a waiting row.update goes as updateCommand (modules/offline/offline-queue.ts) with the change's base, so the queue's own earlier changes no longer end in 409 and a load of the whole database; answer() keeps the refusal's code on HttpFailure, and idempotency_key_reused on a row.update means it was saved before. A row.update goes through updateAttempts: a long base only after a 409, and an entry whose key does not end in the form of updateKey (queued before 2026-12-27, or tried online) under the two keys the earlier queue used. Every POST of the queue names its account (X-Flowplan-Account) and an account_changed answer keeps the entry; its commands carry QUEUE_HEADER, and one answered with 503 is sent once more at once (Busy)."
+      "note": "Report failed reads and cleanup without logging payloads. Keep retry semantics and guard background flushes. Sync 2778fd2c: Strict lint: the offline copy's cells are Row[\"cells\"] read without an assertion, and the snapshot's conditional spread uses a boolean. Offline queue (2026-12-27): a waiting row.update goes as updateCommand (modules/offline/offline-queue.ts) with the change's base, so the queue's own earlier changes no longer end in 409 and a load of the whole database; answer() keeps the refusal's code on HttpFailure, and idempotency_key_reused on a row.update means it was saved before. A row.update goes through updateAttempts: a long base only after a 409, and an entry whose key does not end in the form of updateKey (queued before 2026-12-27, tried online, or made without the record loaded) as upstream sends it. Every POST of the queue names its account (X-Flowplan-Account) and an account_changed answer keeps the entry; its commands carry QUEUE_HEADER, and one answered with the code UNDONE is sent once more at once, then discarded with the notice as after a 500."
     },
     {
       "from": "modules/offline/ui/offline-queue.tsx",
@@ -67893,7 +67893,7 @@
       "to": [
         "modules/offline/offline-queue.ts"
       ],
-      "note": "Use the row cell contract for edits, snapshots, comparisons, conflicts and merged fields without changing merge or retry behavior. Sync 2778fd2c: Strict lint: snapshot and recreated cells are Row[\"cells\"]; a change queued without a snapshot still falls back to the offline copy, else to its own values. Offline queue (2026-12-27): updateCommand is the fork's: the first row.update of a waiting change, with its base. updateAttempts is the fork's: a base over 2000 characters is left out of the first request of a record. mergedKey and updateKey are the fork's: a new edit's key is its own mergedKey, so every request of any client version for it shares one key. QUEUE_HEADER is the fork's: the mark of the queue's commands."
+      "note": "Use the row cell contract for edits, snapshots, comparisons, conflicts and merged fields without changing merge or retry behavior. Sync 2778fd2c: Strict lint: snapshot and recreated cells are Row[\"cells\"]; a change queued without a snapshot still falls back to the offline copy, else to its own values. Offline queue (2026-12-27): updateCommand is the fork's: the first row.update of a waiting change, with its base. updateAttempts is the fork's: a base over 2000 characters is left out of the first request of a record. mergedKey and updateKey are the fork's: a new edit's key is its own mergedKey, so every request of any client version for it shares one key. QUEUE_HEADER is the fork's: the mark of the queue's commands. UNDONE is the fork's: the code of a command PostgreSQL has undone. updateAttempts sends the base only when it is certain: the key has the form of updateKey (made without an online attempt, with the record loaded) and every value changes; every other entry goes as upstream sends it."
     },
     {
       "from": "modules/offline/ui/offline-local-data.ts",

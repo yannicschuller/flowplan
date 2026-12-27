@@ -153,7 +153,7 @@ test("a long old value goes along only when the first request of a record is ref
   assert.equal(updateAttempts(old, false).length, 1);
 });
 
-test("every request for a waiting edit goes under one key, or under the two the previous version used", () => {
+test("an edit whose old values are not certain goes without them, under the key it was tried with", () => {
   const own = updateKey();
   assert.ok(isIdempotencyKey(own));
   assert.notEqual(own, updateKey());
@@ -162,7 +162,6 @@ test("every request for a waiting edit goes under one key, or under the two the 
   for (const sentBefore of [false, true])
     assert.deepEqual(updateAttempts(change, sentBefore), [
       { key: change.key, command: { ...updateCommand(change), base: undefined } },
-      { key: `${change.key}-merged`, command: updateCommand(change) },
     ]);
 });
 

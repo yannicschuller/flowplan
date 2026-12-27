@@ -190,14 +190,15 @@ export const updateCommand = (change: Extract<QueuedChange, { kind: "update" }>)
   base: change.base,
 });
 export const QUEUE_HEADER = "X-Flowplan-Queue";
+export const UNDONE = "command_undone";
 export const mergedKey = (key: string) => `${key.slice(0, 120)}-merged`;
 export const updateKey = () => mergedKey(newIdempotencyKey().padEnd(120, "-"));
 export function updateAttempts(change: Extract<QueuedChange, { kind: "update" }>, sentBefore: boolean) {
   const command = updateCommand(change);
   const key = change.key || change.id;
-  const last = mergedKey(key);
-  const direct = key === last && (sentBefore || JSON.stringify(change.base ?? {}).length <= 2000);
-  return direct ? [{ key, command }] : [{ key, command: { ...command, base: undefined } }, { key: last, command }];
+  const first = { key, command: { ...command, base: undefined } };
+  if (key !== mergedKey(key) || Object.keys(change.cells).some((f) => same(change.cells[f], change.base?.[f]))) return [first];
+  return sentBefore || JSON.stringify(change.base ?? {}).length <= 2000 ? [{ key, command }] : [first, { key, command }];
 }
 // Decides how a waiting change is sent against the record as it is now.
 export function mergeChange(

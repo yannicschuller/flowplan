@@ -39,9 +39,14 @@ export async function openClient(client: Client, userId: string, pageId: string)
   let shown: Queue | null = null;
   let loaded: Row[] = [];
   let layers: ((rows: Row[]) => Row[])[] = [];
-  const data = () => layers.reduce((rows, layer) => layer(rows), loaded);
+  let left = false;
+  let leaving = false;
+  const data = () => (left ? [] : layers.reduce((rows, layer) => layer(rows), loaded));
   const load = async () => {
     loaded = (await api<{ rows: Row[] }>(`/api/pages/${pageId}`)).rows;
+  };
+  const notify = (message: string) => {
+    notices.push(message);
   };
   let committed = Promise.withResolvers<void>();
   const Shell = () => {
@@ -49,7 +54,7 @@ export async function openClient(client: Client, userId: string, pageId: string)
       committed.resolve();
       committed = Promise.withResolvers<void>();
     });
-    shown = client.useOfflineQueue({ userId, onSynced: load, notify: (message) => notices.push(message) });
+    shown = client.useOfflineQueue({ userId, onSynced: load, notify });
     return null;
   };
   const root = createRoot(document.createElement("div"));
@@ -77,6 +82,7 @@ export async function openClient(client: Client, userId: string, pageId: string)
       try {
         result = await api("/api/command", body);
       } catch (error) {
+        left ||= leaving;
         if (isTransient(error)) return render.enqueue(body, rowsNow());
         throw error;
       }
@@ -86,13 +92,16 @@ export async function openClient(client: Client, userId: string, pageId: string)
       layers = layers.filter((other) => other !== layer);
     }
   };
-  const act = async (command: Command) => {
+  const act = async (command: Command, page: "open" | "left" | "never loaded" = "open") => {
     const row = rows().find((r) => r.id === command.rowId);
-    const body = command.action === "row.update" ? { ...command, version: row?.version, base: patchBase(row?.cells, command.cells ?? {}) } : command;
+    leaving = page === "left";
+    left = page === "never loaded";
+    const body = command.action === "row.update" ? { ...command, version: row?.version, base: patchBase(left ? undefined : row?.cells, command.cells ?? {}) } : command;
     await settle(async () => {
       await rowChanges.run(body, () => rows().find((r) => r.id === command.rowId)?.version, (sent) => mutate({ ...command, ...sent })).catch((error: Error) => {
         notices.push(error.message);
       });
+      left = false;
     });
   };
   await settle(async () => root.render(createElement(Shell)));

@@ -16,6 +16,7 @@ import {
   retryLater,
   mergedKey,
   QUEUE_HEADER,
+  UNDONE,
   updateAttempts,
   updateKey,
   withoutConflict,
@@ -62,7 +63,6 @@ class HttpFailure extends Error {
 // Without an answer, or while the server still works on the same key: sent
 // again on the next flush (the change stays in the queue).
 class NotYet extends Error {}
-class Busy extends NotYet {}
 async function answer(response: Response, url: string) {
   const result = await response.json().catch(() => {
     console.warn("Offline response was not JSON");
@@ -79,8 +79,7 @@ async function answer(response: Response, url: string) {
     throw new NotYet();
   }
   // The server briefly unreachable: sent again later, not discarded.
-  if (response.status === 503) throw new Busy();
-  if (retryLater(response.status)) throw new NotYet();
+  if (result?.code !== UNDONE && retryLater(response.status)) throw new NotYet();
   if (!response.ok)
     throw new HttpFailure(serverMessage(result?.error) || tr("Fehler", "Error"), response.status, result?.code);
   return result ?? {};
@@ -203,7 +202,7 @@ export function useOfflineQueue<SyncResult>({
   const post = useCallback((body: SyncRequest, key?: string, url?: string) => {
     const send = () => postAs({ [ACCOUNT_HEADER]: userId, [QUEUE_HEADER]: "1" }, body, key, url);
     return send().catch((e) => {
-      if (e instanceof Busy) return send();
+      if (e instanceof HttpFailure && e.code === UNDONE) return send();
       throw e;
     });
   }, [userId]);
@@ -268,7 +267,7 @@ export function useOfflineQueue<SyncResult>({
         at = Date.now(),
         id = crypto.randomUUID(),
         // The key of the attempt that failed (api() put it on the body).
-        key = idempotencyKeyOf(b) ?? idempotencyKeyOf(b.action === "row.update" ? keyed(b, updateKey()) : b, true);
+        key = idempotencyKeyOf(b) ?? idempotencyKeyOf(b.action === "row.update" && rows.some((r) => r.id === b.rowId) ? keyed(b, updateKey()) : b, true);
       let change: QueuedChange;
       if (b.action === "row.create") {
         change = {
