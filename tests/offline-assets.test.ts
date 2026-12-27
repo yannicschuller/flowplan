@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import * as assets from "../lib/offline-assets";
-import { buildOfflineAssets, distDir, listStaticAssets, readBuildId } from "../lib/offline-assets-server";
+import { buildOfflineAssets, distDir, listStaticAssets, readBuildId, versionLabel } from "../lib/offline-assets-server";
 import { storeApp, type OfflineApp } from "../components/offline";
 
 // A build directory like .next: static files, a source map, a font in
@@ -44,6 +44,9 @@ test("the asset list holds every file of the build except source maps and font f
   const list = buildOfflineAssets(dir, "0.6.0");
   assert.equal(list.build, "Bld123");
   assert.equal(list.version, "0.6.0");
+  // A :beta image is built from the release before it and says so.
+  assert.equal(versionLabel("0.16.1", "beta"), "0.16.1 Beta");
+  assert.deepEqual([versionLabel("0.16.1", "release"), versionLabel("0.16.1", ""), versionLabel("", "beta")], ["0.16.1", "0.16.1", ""]);
   assert.equal(list.bytes, 5 + 100 + 20 + 30 + 60 + 70);
   // No build directory (a development server before its first page): empty.
   assert.deepEqual(listStaticAssets(join(dir, "missing")), []);

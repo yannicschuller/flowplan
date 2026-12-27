@@ -3,12 +3,12 @@
 // panel of the introduction's step and the one-time card on other devices.
 // "Offline nutzen" does what Settings → Offline & devices does
 // (components/offline-settings.tsx, enableOffline), with its progress.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CloudArrowDown, X } from "@phosphor-icons/react";
 import { nativeApp } from "@/lib/native-app";
 import { offlineOfferPossible, readOfferAnswer, saveOfferAnswer, shouldOfferOffline } from "@/lib/offline-offer";
 import { settingsHash } from "@/lib/settings-sections";
-import { enableOffline, offlineMarker, offlineSupported } from "./offline";
+import { OFFLINE_CHANGED, enableOffline, offlineMarker, offlineSupported } from "./offline";
 import { isStorageRefusal } from "@/lib/offline-store";
 import { useT } from "./i18n";
 
@@ -34,11 +34,14 @@ export function useOfflineOffer(userId: string, guest: boolean, demo: boolean, r
 export function OfflineOfferPanel({
   userId,
   workspaceId,
+  onStart,
   onAnswered,
   headingId,
 }: {
   userId: string;
   workspaceId: string;
+  // "Offline nutzen" was pressed here.
+  onStart?: () => void;
   onAnswered?: (answer: "enabled" | "later" | "never") => void;
   headingId?: string;
 }) {
@@ -58,6 +61,7 @@ export function OfflineOfferPanel({
       "There is too little storage left on this device for the offline copy – free up some space, then update again.",
     );
   const enable = async () => {
+    onStart?.();
     setBusy(true);
     setMessage("");
     try {
@@ -85,8 +89,8 @@ export function OfflineOfferPanel({
     <div className="offline-offer-panel">
       <p id={headingId ? `${headingId}-text` : undefined}>
         {t(
-          "Offline-Nutzung ist auf jedem Gerät zuerst aus. Eingeschaltet speichert Flowplan die App (einmal je Version, etwa 15–20 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst; Einträge in Datenbanken lassen sich auch offline ändern und werden nachgereicht, sobald du wieder online bist. Solange Flowplan geöffnet ist, bleibt die Kopie aktuell.",
-          "Offline use starts switched off on every device. Switched on, Flowplan stores the app (once per version, about 15–20 MB) and this workspace's pages on this device, so you can open them without a connection; database records can be changed offline too and are sent once you are back online. While Flowplan is open, the copy stays current.",
+          "Offline-Nutzung ist auf jedem Gerät zuerst aus. Eingeschaltet speichert Flowplan die App (einmal je Version, etwa 60 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst; Einträge in Datenbanken lassen sich auch offline ändern und werden nachgereicht, sobald du wieder online bist. Solange Flowplan geöffnet ist, bleibt die Kopie aktuell.",
+          "Offline use starts switched off on every device. Switched on, Flowplan stores the app (once per version, about 60 MB) and this workspace's pages on this device, so you can open them without a connection; database records can be changed offline too and are sent once you are back online. While Flowplan is open, the copy stays current.",
         )}
       </p>
       <p className="muted small">
@@ -160,6 +164,22 @@ export default function OfflineOfferPrompt({
     setClosed(true);
     onClosed?.();
   };
+  // Switched on elsewhere meanwhile (Settings → Offline & devices): nothing
+  // left to ask. Switched on here, the card shows its progress and outcome.
+  const own = useRef(false);
+  useEffect(() => {
+    if (request) return;
+    const check = () => {
+      if (own.current) return;
+      void offlineMarker()
+        .catch(() => null)
+        .then((marker) => {
+          if (marker?.user === userId && !own.current) setClosed(true);
+        });
+    };
+    window.addEventListener(OFFLINE_CHANGED, check);
+    return () => window.removeEventListener(OFFLINE_CHANGED, check);
+  }, [userId, request]);
   // Asked for where it cannot be (a guest, the demo, no offline support).
   useEffect(() => {
     if (request && show === false) onClosed?.();
@@ -195,6 +215,7 @@ export default function OfflineOfferPrompt({
       <OfflineOfferPanel
         userId={userId}
         workspaceId={workspaceId}
+        onStart={() => (own.current = true)}
         onAnswered={(answer) => {
           // After switching on the outcome stays a moment.
           if (answer === "enabled") {
