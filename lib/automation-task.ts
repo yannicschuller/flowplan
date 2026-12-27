@@ -23,6 +23,7 @@ import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
 import { id, one, run } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
+import { hiddenFieldsFor } from "./field-access";
 import { Temporal } from "./date-values";
 import { isEncryptedPage } from "./e2ee-server";
 import { databaseSettings } from "./database-settings";
@@ -95,7 +96,7 @@ export async function runTaskActions(input: TaskRun): Promise<number> {
       if (!fresh.changes) continue;
     }
     const text = (await taskText(input, owner, action, record)) || ruleName(rule);
-    const assignee = await assigneeOf(input, action, record);
+    const assignee = await assigneeOf(input, owner, action, record);
     const due = action.due === null ? null : Temporal.PlainDate.from(input.day || new Date().toISOString().slice(0, 10)).add({ days: action.due }).toString();
     if (action.target === "document") await intoDocument(input, owner, record!, text, assignee, due, await taskHeading(input, owner, action, record));
     else await intoDatabase(input, owner, action, text, assignee, due);
@@ -124,12 +125,14 @@ async function filled(input: TaskRun, owner: Identity, template: string, record:
 }
 
 // The task's person: a member of the workspace, or nobody.
-async function assigneeOf(input: TaskRun, action: TaskAction, record: { created_by: string; cells: Record<string, unknown> } | null): Promise<Identity | null> {
+async function assigneeOf(input: TaskRun, owner: Identity, action: TaskAction, record: { created_by: string; cells: Record<string, unknown> } | null): Promise<Identity | null> {
   const to = action.assignee;
   let uid: string | null = null;
   if (to === "@actor") uid = input.actor?.id ?? null;
   else if (to === "@creator") uid = record?.created_by || null;
   else if (to.startsWith("field:")) {
+    // Not from a property the rule's creator may not read.
+    if ((await hiddenFieldsFor(owner, input.page, input.fields)).has(to.slice(6))) return null;
     const value = record?.cells[to.slice(6)];
     uid = (Array.isArray(value) ? value : [value]).find((v): v is string => typeof v === "string" && !!v) ?? null;
   } else uid = to || null;

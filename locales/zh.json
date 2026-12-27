@@ -165,6 +165,7 @@
   "“{0}” cannot be imported as an editable diagram.": "“{0}”无法作为可编辑的图表导入。",
   "“{0}” cannot be used as a side of a card.": "“{0}”不能用作卡片的一面。",
   "“{0}” completed": "已完成“{0}”",
+  "“{0}” contains properties or records with their own access rights. Only owners move it to another workspace.": "“{0}” 包含具有单独权限的属性或记录。只有所有者可以将其移动到其他工作区。",
   "“{0}” copied to “{1}”.": "已将“{0}”复制到“{1}”。",
   "“{0}” could not be downloaded": "“{0}”无法下载",
   "“{0}” could not be downloaded (HTTP {1})": "无法下载“{0}”（HTTP {1}）",

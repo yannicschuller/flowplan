@@ -1,0 +1,7 @@
+{
+  "section": "security",
+  "de": "Eigene Rechte von Eigenschaften und Einträgen einer Datenbank gelten jetzt überall: beim Verschieben in einen anderen Arbeitsbereich, in Automationen und bei Auslösern von Workflows. Ein Update wird empfohlen.",
+  "en": "The access rights of a database's properties and records now apply everywhere: when moving to another workspace, in automations and for workflow triggers. Updating is recommended.",
+  "fr": "Les droits propres aux propriétés et aux entrées d’une base de données s’appliquent désormais partout : lors du déplacement vers un autre espace de travail, dans les automatisations et pour les déclencheurs de workflows. La mise à jour est recommandée.",
+  "zh": "数据库属性和记录的单独权限现在处处生效：移动到其他工作区时、自动化中以及工作流触发器中。建议更新。"
+}

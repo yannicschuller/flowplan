@@ -12,6 +12,7 @@ import { withRowActivity } from "../row-activity-context";
 import { cellText } from "../cell-text";
 import { computedCells } from "../database";
 import { relatedForRows } from "../related-data";
+import { standingRights, stripCells } from "../field-access";
 import { databaseSettings } from "../database-settings";
 import { doneRule, type Automation } from "../database-settings-schema";
 import type { Field, Identity, Page, Row } from "../types";
@@ -140,7 +141,7 @@ async function flush(batch: InlineBatch, actor: Identity | null) {
     const by = status && status in batch.setBy ? batch.setBy[status] : null;
     await recordStatusChange(batch.databasePage.id, batch.rowId, batch.fields, settings, batch.row.cells, { ...batch.row.cells, ...batch.patch }, by);
   }
-  for (const t of batch.templates) await applyTemplateOnce(batch.databasePage, batch.rowId, t.key, t.label, t.template, t.mode, actor, batch.fields, t.by);
+  for (const t of batch.templates) await applyTemplateOnce(batch.databasePage, batch.rowId, t.key, t.label, t.template, t.mode, actor, batch.fields, t.by, t.locked);
 }
 
 const scopeOf = (values: Record<string, unknown>, timeZone: string, locale: RenderScope["locale"]): RenderScope => ({
@@ -159,6 +160,31 @@ const zonedToday = (timeZone: string, at: number) => {
 // time zone; $now is always the current moment.
 export const builtins = (timeZone: string, at = Date.now()) => ({ $today: zonedToday(timeZone, at), $now: new Date().toISOString() });
 
+// The record as each rule's person may read it, and what they may not
+// change, by person: a rule never shows or changes more than whoever set it
+// up could themselves, whoever triggers it.
+function ruleRights(batch: InlineBatch, actor: Identity | null) {
+  const known = new Map<string, NonNullable<NonNullable<NodeRun["legacy"]>["rights"]>>();
+  return async (userId: string | null) => {
+    let rights = known.get(userId || "");
+    if (!rights) {
+      const { person, hidden, locked } = await standingRights(userId, batch.databasePage, batch.fields);
+      // Values worked out from linked records: from those this person reads.
+      let cells = batch.cells;
+      if (person && person.id !== actor?.id) {
+        const row = batch.row as Row;
+        const linked = await relatedForRows(person, batch.databasePage, batch.fields, [row]);
+        cells = computedCells(row, batch.fields, linked.related, linked.relatedSchemas);
+      }
+      rights = { cells: stripCells(cells, hidden, batch.fields), hidden, locked };
+      known.set(userId || "", rights);
+    }
+    return rights;
+  };
+}
+// Whether a rule asks about a property its person may not read.
+const asksHidden = (a: Automation, hidden: Set<string>) => ("field" in a.trigger && hidden.has(a.trigger.field)) || a.conditions.some((c) => hidden.has(c.field));
+
 // The database rules of a record's database for one event, through the
 // engine: each rule a graph, all of them writing into one batch (the old
 // runAutomations, same results). Returns how many rules fired.
@@ -171,16 +197,19 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
   let fired = 0;
   // Rules with "Aufgabe erstellen" that fired: their tasks after the batch.
   const tasks: Automation[] = [];
-  const record = { id: batch.rowId, database: { id: input.page.id }, fields: batch.cells };
+  const rightsOf = ruleRights(batch, input.actor);
   for (const a of automations) {
     if (!ruleTriggered(a, input.event, input.before ?? null, batch.row.cells, batch.fields)) continue;
+    const rights = await rightsOf(a.createdBy || null);
+    if (asksHidden(a, rights.hidden)) continue;
+    const record = { id: batch.rowId, database: { id: input.page.id }, fields: rights.cells };
     const graph = automationToGraph(a, input.page.id, batch.fields);
     const trigger = graph.nodes[0];
     // A change: what the record had before, so that "notify the people of
     // the property" reaches only those it added (#535, ./nodes/notify.ts).
     const change =
       input.event === "updated" && input.before
-        ? { before: input.before, changed: batch.fields.map((f) => f.id).filter((k) => text(input.before![k]) !== text(batch.row.cells[k])) }
+        ? { before: stripCells(input.before, rights.hidden, batch.fields), changed: batch.fields.map((f) => f.id).filter((k) => !rights.hidden.has(k) && text(input.before![k]) !== text(batch.row.cells[k])) }
         : {};
     const values: Record<string, unknown> = { [trigger.id]: { record, ...change }, $trigger: { record }, ...builtins("UTC") };
     // A rule that does not get past its conditions did not fire.
@@ -196,7 +225,7 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
         workflowPage: null,
         trigger: { pageId: input.page.id, rowId: input.rowId },
         inline: batch,
-        legacy: { ruleId: a.id, ruleName: a.name, createdBy: a.createdBy || null, created: { n: 0, ids: [] } },
+        legacy: { ruleId: a.id, ruleName: a.name, createdBy: a.createdBy || null, created: { n: 0, ids: [] }, rights },
         warn: () => {},
       },
       record: (node, port) => {
@@ -305,7 +334,7 @@ export async function runInlineWorkflows(input: { page: Page; rowId: string; act
       depth: origin ? origin.depth + 1 : 0,
     };
     const payload = { before: input.before || {}, after: input.after || {}, changed: Object.keys({ ...(input.before || {}), ...(input.after || {}) }), via: input.event === "form" ? "form" : "app" };
-    if (!(await triggerMatches(node.type, node.config, event, payload, null))) continue;
+    if (!(await triggerMatches(node.type, node.config, event, payload, t.runner_id ? ({ id: t.runner_id } as Identity) : null))) continue;
     if (await startInlineRun({ trigger: t, graph, node, event, payload, actor: input.actor, record: input })) started++;
   }
   return started;

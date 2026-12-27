@@ -165,6 +165,7 @@
   "“{0}” cannot be imported as an editable diagram.": "“{0}” को संपादन योग्य डायग्राम के रूप में इंपोर्ट नहीं किया जा सकता।",
   "“{0}” cannot be used as a side of a card.": "“{0}” को कार्ड के किसी पक्ष के रूप में उपयोग नहीं किया जा सकता।",
   "“{0}” completed": "“{0}” पूरा हुआ",
+  "“{0}” contains properties or records with their own access rights. Only owners move it to another workspace.": "“{0}” में ऐसी प्रॉपर्टी या रिकॉर्ड हैं जिनके अपने एक्सेस अधिकार हैं। इसे केवल स्वामी ही किसी दूसरे वर्कस्पेस में ले जा सकते हैं।",
   "“{0}” copied to “{1}”.": "“{0}” को “{1}” में कॉपी किया गया।",
   "“{0}” could not be downloaded": "“{0}” डाउनलोड नहीं हो सका",
   "“{0}” could not be downloaded (HTTP {1})": "“{0}” डाउनलोड नहीं हो सका (HTTP {1})",

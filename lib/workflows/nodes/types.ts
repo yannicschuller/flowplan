@@ -33,7 +33,7 @@ export type InlineBatch = {
   // Who set each patched field, for the status log (schema 96): a rule's
   // creator, a workflow's runner; null for nobody.
   setBy: Record<string, string | null>;
-  templates: { key: string; template: string; mode: "empty" | "append"; label: string; by: string | null }[];
+  templates: { key: string; template: string; mode: "empty" | "append"; label: string; by: string | null; locked: Set<string> }[];
   // The rule or workflow that set the values first, for the record's
   // activity (#1091): "Automation „name“", acting as its owner.
   via?: { name: string; by: string | null };
@@ -55,7 +55,10 @@ export type NodeRun = {
   inline?: InlineBatch;
   // A database rule (not a workflow): its exact old behaviour; `created`
   // counts the records scheduled rules made in this round (their order).
-  legacy?: { ruleId: string; ruleName: string; createdBy: string | null; created: { n: number; ids: string[] } };
+  // `rights`: the record as the rule's person may read it, and the
+  // properties they may not change (lib/field-access.ts standingRights);
+  // scheduled rules have no record and run as that person.
+  legacy?: { ruleId: string; ruleName: string; createdBy: string | null; created: { n: number; ids: string[] }; rights?: { cells: Record<string, unknown>; hidden: Set<string>; locked: Set<string> } };
   warn: (message: string) => void;
   attempt: number;
   iteration: string;

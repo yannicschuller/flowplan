@@ -165,6 +165,7 @@
   "“{0}” cannot be imported as an editable diagram.": "“{0}” cannot be imported as an editable diagram.",
   "“{0}” cannot be used as a side of a card.": "“{0}” cannot be used as a side of a card.",
   "“{0}” completed": "“{0}” completed",
+  "“{0}” contains properties or records with their own access rights. Only owners move it to another workspace.": "“{0}” contains properties or records with their own access rights. Only owners move it to another workspace.",
   "“{0}” copied to “{1}”.": "“{0}” copied to “{1}”.",
   "“{0}” could not be downloaded": "“{0}” could not be downloaded",
   "“{0}” could not be downloaded (HTTP {1})": "“{0}” could not be downloaded (HTTP {1})",
