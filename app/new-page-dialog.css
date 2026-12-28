@@ -1,5 +1,5 @@
 /* "Neue Seite" (modules/documents/ui/new-page-dialog.tsx): the name on top, the kinds of
-   page as square tiles, the chosen template, its options in place
+   page as tiles, the chosen template, its options in place
    and the space as a row. The buttons stick to the bottom edge; on phones the
    sheet ends at the on-screen keyboard and its middle scrolls. Only the
    app's tokens (app/globals.css) and its controls (.button, .segmented,

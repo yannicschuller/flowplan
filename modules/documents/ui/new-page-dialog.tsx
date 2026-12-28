@@ -274,7 +274,7 @@ export function NewPageDialog({
               role="radio"
               aria-checked={chosen === type.id}
               tabIndex={chosen === type.id || (!chosen && type === types[0]) ? 0 : -1}
-              className={`np-type flex flex-col items-center justify-center gap-fixed-6 min-w-[0] min-h-[0] w-full aspect-square p-fixed-4 [line-height:1.2] text-center${chosen === type.id ? " chosen" : ""}`}
+              className={`np-type flex flex-col items-center justify-center gap-fixed-6 min-w-[0] min-h-fixed-64 w-full p-fixed-4 [line-height:1.2] text-center${chosen === type.id ? " chosen" : ""}`}
               data-type={type.id}
               aria-label={type.short ? type.label : undefined}
               onClick={() => choose(type.id)}
