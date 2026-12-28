@@ -244,11 +244,11 @@ test("the space of a new database: the one chosen, only where the person may wri
   const names = (await deviceCalendarSpaces(acc.user, wid)).map((s) => s.name);
   assert.ok(names.includes("Termine"));
   assert.ok(!names.includes("Annas Bereich") && !names.includes("Tresor"));
-  assert.deepEqual(await deviceCalendarSpaces(gast.user, wid), []);
+  await assert.rejects(async () => await deviceCalendarSpaces(gast.user, wid), (e: { status?: number }) => e.status === 403);
   await assert.rejects(async () => await deviceCalendarSpaces(stranger.user, wid));
   const into = (spaceId: string, calendar = "cal-dora", extra: Record<string, unknown> = {}) => sync(acc.user, [holiday], { source: source(calendar, "device-dora-phone"), spaceId, ...extra });
   // Refused without leaving a link or a database behind.
-  for (const bad of [hidden, elsewhere, id()]) await assert.rejects(async () => await into(bad), /Bereich nicht gefunden/);
+  for (const bad of [hidden, elsewhere, id()]) await assert.rejects(async () => await into(bad), (e: { status?: number; message?: string }) => e.status === 409 && /Bereich nicht gefunden/.test(e.message ?? ""));
   await assert.rejects(async () => await into(secret), (e: { status?: number }) => e.status === 409);
   assert.equal((await deviceCalendarLinks(acc.user)).length, 0);
   const spaceOf = async (pageId: string) => (await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", pageId))!.space_id;

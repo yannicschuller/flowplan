@@ -43,7 +43,7 @@ import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { all, id, lockFor, nowText, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
-import { pageRole, requireMember, writableSpaceIds } from "./permissions";
+import { isGuest, pageRole, requireMember, writableSpaceIds } from "./permissions";
 import { isEncryptedPage, requirePlaintextSpace } from "./e2ee-server";
 import { ct } from "./content-locale";
 import { allow } from "./action-limits";
@@ -283,7 +283,8 @@ async function waits(link: LinkRow, now: number) {
 // may write in, never an encrypted one. A sub-space with the names above it.
 export type DeviceCalendarSpace = { id: string; name: string; private: boolean };
 export async function deviceCalendarSpaces(user: Identity, workspaceId: string): Promise<DeviceCalendarSpace[]> {
-  await requireMember(user, workspaceId);
+  await requireMember(user, workspaceId, "editor");
+  if (await isGuest(user, workspaceId)) throw new HttpError(403, "Keine Berechtigung.");
   const spaces = await all<Space & { encrypted?: number }>(`SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY ${SPACE_ORDER}`, workspaceId);
   const writable = new Set(await writableSpaceIds(user, workspaceId, spaces));
   const byId = new Map(spaces.map((s) => [s.id, s]));
@@ -297,11 +298,12 @@ export async function deviceCalendarSpaces(user: Identity, workspaceId: string):
     });
 }
 
-// The space asked for, else the person's first private one.
+// The space asked for, else the person's first private one. 409, not 404:
+// the apps read a 404 as an instance without device calendars.
 async function spaceFor(user: Identity, workspaceId: string, spaceId: string | null | undefined) {
   if (!spaceId) return (await privateSpace(user, workspaceId)).id;
   const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=? AND deleted_at IS NULL", spaceId, workspaceId);
-  if (!space || !(await writableSpaceIds(user, workspaceId, [space])).length) throw new HttpError(404, "Bereich nicht gefunden.");
+  if (!space || !(await writableSpaceIds(user, workspaceId, [space])).length) throw new HttpError(409, "Bereich nicht gefunden.");
   await requirePlaintextSpace(space);
   return space.id;
 }
