@@ -11,6 +11,7 @@
 import { randomUUID } from "node:crypto";
 import { all, lockFor, one, run, sql, tableColumns, transaction, untimed, updateIgnoringConflicts } from "./db";
 import { database } from "./db-driver";
+import { isLocked } from "./db-driver/dialect";
 import { emojiPresentation } from "./emoji-presentation";
 import { escapeFormattedCells, FORMATTED_TEXT_MIGRATION } from "./formatted-text";
 import { CALM_START_HIDDEN, hiddenModulesOf } from "./feature-modules";
@@ -448,6 +449,8 @@ export async function runDataSteps(only?: string[]) {
     } catch (error) {
       console.error(`Datenschritt ${step.name} fehlgeschlagen`, error);
       failedDataSteps().set(step.name, String((error as Error)?.message || error).slice(0, 200));
+      // Only the lock was in the way: again soon, whoever asks for readiness.
+      if (isLocked(error)) setTimeout(() => void runDataSteps([step.name]).catch((again) => console.error(`Datenschritt ${step.name} fehlgeschlagen`, again)), 5_000).unref();
     }
   }
 }
