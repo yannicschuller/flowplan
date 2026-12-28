@@ -19,6 +19,7 @@ import {
   appFontUrl,
   backgroundPreset,
   fontFaceRule,
+  lookHiddenBy,
   logoColorOf,
   logoColors,
   normalizeTheme,
@@ -29,6 +30,7 @@ import {
   type WorkspaceTheme,
 } from "@/lib/workspace-theme";
 import { BUNDLED_FONTS, CUSTOM_PREFIX, DEFAULT_FONTS, FONT_SLOTS, SYSTEM_FONT, bundledFont, bundledFontFaces, fontStack, type FontCategory, type FontSlot } from "@/lib/theme-fonts";
+import { DEFAULT_THEME_ID } from "@/lib/ui-theme";
 import { useUserSettings } from "../user-context";
 import { PublishButton } from "../../marketplace";
 import { BrandMark } from "../../brand-mark";
@@ -122,6 +124,7 @@ export default function WorkspaceLookSection() {
           )
         }
       >
+        <LookHiddenRow />
         <div className="look-preview-row">
           <LookPreview theme={draft} fonts={look.fonts} mode="light" label={t("Hell", "Light")} />
           <LookPreview theme={draft} fonts={look.fonts} mode="dark" label={t("Dunkel", "Dark")} />
@@ -183,6 +186,47 @@ export default function WorkspaceLookSection() {
         />
       )}
     </form>
+  );
+}
+
+// The person's own choice, or a theme, goes before the workspace's look: the
+// page says so and offers to show the look here, else saving seems to do
+// nothing (#1905). Only this person's view changes.
+function LookHiddenRow() {
+  const t = useT();
+  const { boot, mutate, onError } = useUserSettings();
+  const [busy, setBusy] = useState(false);
+  const hidden = lookHiddenBy(boot);
+  if (!hidden) return null;
+  const show = async () => {
+    setBusy(true);
+    try {
+      if (boot.uiTheme?.theme) await mutate({ action: "theme.choose", workspaceId: boot.workspace.id, themeId: DEFAULT_THEME_ID });
+      if (lookHiddenBy({ ...boot, uiTheme: null })) await mutate({ action: "profile.plainLook", plain: false });
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SettingRow
+      anchor="look-hidden"
+      label={t("Du siehst dieses Erscheinungsbild gerade nicht", "You don't see this appearance at the moment")}
+      description={
+        hidden === "ownTheme"
+          ? t("Du hast unter Darstellung & Sprache ein Theme gewählt. Es ersetzt für dich die Farben und Schriften des Arbeitsbereichs.", "You chose a theme under Appearance & language. For you, it replaces the workspace's colours and typefaces.")
+          : hidden === "workspaceTheme"
+            ? t("Für diesen Arbeitsbereich ist ein Theme als Standard gewählt. Es ersetzt diese Farben und Schriften für alle, die kein eigenes Theme gewählt haben.", "A theme is set as this workspace's default. It replaces these colours and typefaces for everyone who hasn't chosen a theme of their own.")
+            : hidden === "flowplan"
+              ? t("Du hast unter Darstellung & Sprache Flowplans eigene Darstellung gewählt.", "You chose Flowplan's own look under Appearance & language.")
+              : t("Du hast unter Darstellung & Sprache eigene Farben gewählt.", "You chose your own colours under Appearance & language.")
+      }
+    >
+      <button type="button" className="button compact" disabled={busy} onClick={() => void show()}>
+        {t("Für mich anzeigen", "Show it for me")}
+      </button>
+    </SettingRow>
   );
 }
 

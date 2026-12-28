@@ -142,3 +142,26 @@ test("the command is documented in the API; the setting is found and the app ren
   assert.match(app, /<WorkspaceFavicon theme=\{boot\.uiTheme\?\.theme \? \{ accent: boot\.uiTheme\.theme\.tokens\.colors\.light\.accent \} : shownLook\?\.theme\} icon=\{boot\.branding\?\.icons\} \/>/);
   assert.match(readFileSync(new URL("../components/start-capture.tsx", import.meta.url), "utf8"), /<WorkspaceThemeStyle look=\{initial\.uiTheme\?\.theme \? null : shownLook\(initial\)\} \/>/);
 });
+
+test("why someone does not see the workspace's look, and that “Show it for me” brings it back (#1905)", async () => {
+  const dora = await account("look-dora");
+  const wid = await createWorkspace(dora.id, "Teal");
+  await command(dora, { action: "workspace.theme", workspaceId: wid, theme: { accent: "#0e7490" } });
+  const hidden = async () => look.lookHiddenBy(await bootstrap(dora, wid));
+  assert.equal(await hidden(), null);
+  await command(dora, { action: "profile.personalLook", look: { accent: "#be123c", background: "sepia" } });
+  assert.equal(await hidden(), "ownColors");
+  await command(dora, { action: "profile.plainLook", plain: true });
+  assert.equal(await hidden(), "flowplan");
+  // The workspace's default theme covers its own look too, for its owner as well.
+  await command(dora, { action: "workspace.uiTheme", workspaceId: wid, themeId: "clear" });
+  assert.equal(await hidden(), "workspaceTheme");
+  await command(dora, { action: "theme.choose", workspaceId: wid, themeId: "lagoon" });
+  assert.equal(await hidden(), "ownTheme");
+  // What the button sends.
+  await command(dora, { action: "theme.choose", workspaceId: wid, themeId: "flowplan" });
+  assert.equal(await hidden(), "flowplan");
+  await command(dora, { action: "profile.plainLook", plain: false });
+  assert.equal(await hidden(), null);
+  assert.equal(look.shownLook(await bootstrap(dora, wid))?.theme?.accent, "#0e7490");
+});

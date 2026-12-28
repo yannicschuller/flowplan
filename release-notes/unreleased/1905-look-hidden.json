@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Erscheinungsbild des Arbeitsbereichs: Verdeckt dein eigenes Theme oder deine eigene Farbwahl die eingestellten Farben, steht das jetzt dort, und „Für mich anzeigen“ schaltet um.",
+  "en": "Workspace appearance: when your own theme or colour choice hides the workspace’s colours, the page now says so, and “Show it for me” switches over.",
+  "fr": "Apparence de l’espace de travail : si ton thème ou tes couleurs masquent celles de l’espace, la page l’indique désormais, et « Me l’afficher » bascule.",
+  "zh": "工作区外观：如果你自己的主题或颜色选择盖住了工作区的颜色，页面现在会说明，点击“为我显示”即可切换。",
+  "issues": [
+    1905
+  ]
+}

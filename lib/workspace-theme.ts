@@ -328,6 +328,16 @@ export function shownLook(boot: { look?: WorkspaceLook | null; plainLook?: boole
   return boot.look ?? null;
 }
 
+// Why this person does not see the workspace's look although it is set
+// (#1905): a theme, theirs or the workspace's default, replaces it, or they
+// chose Flowplan's own look or their own colours. null: they see it.
+export type LookHidden = "ownTheme" | "workspaceTheme" | "flowplan" | "ownColors";
+export function lookHiddenBy(boot: { uiTheme?: { source: "person" | "workspace" | "default"; theme: unknown } | null; plainLook?: boolean; lookChoice?: LookChoice }): LookHidden | null {
+  if (boot.uiTheme?.theme) return boot.uiTheme.source === "person" ? "ownTheme" : "workspaceTheme";
+  const choice = boot.lookChoice ?? (boot.plainLook ? "flowplan" : "workspace");
+  return choice === "flowplan" ? "flowplan" : choice === "own" ? "ownColors" : null;
+}
+
 // The uploaded faces a look refers to.
 export const themeCustomFonts = (theme: WorkspaceTheme | null) =>
   [...new Set(FONT_SLOTS.map((s) => customFontId(theme?.fonts?.[s])).filter((id): id is string => !!id))];
