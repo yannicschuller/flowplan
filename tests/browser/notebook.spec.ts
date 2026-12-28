@@ -129,7 +129,8 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
   const file = await (await download).path();
   const pdf = await PDFDocument.load(readFileSync(file!));
   expect(pdf.getPageCount()).toBe(2);
-  expect((await download).suggestedFilename()).toMatch(/^Heft \d+\.pdf$/);
+  // (Playwright's WebKit writes a space as "_".)
+  expect((await download).suggestedFilename()).toMatch(/^Heft[ _]\d+\.pdf$/);
   expect(errors).toEqual([]);
 });
 
