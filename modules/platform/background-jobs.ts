@@ -77,22 +77,25 @@ export async function cancelJob(user: Pick<Identity, "id">, jobId: string) {
   );
   return asked > 0;
 }
+const stopAsked = async (jobId: string) => {
+  const [row] = await orm.select({ error: jobs.error }).from(jobs).where(and(eq(jobs.id, jobId), eq(jobs.status, "running")));
+  return row?.error === CANCEL;
+};
 // Asks at most once a second.
 export async function jobStopPoint() {
   const job = current.getStore();
   if (!job || Date.now() - (job.asked ?? 0) < 1000) return;
   job.asked = Date.now();
   // A question that fails is no reason to end the work.
-  const read = orm.select({ error: jobs.error }).from(jobs).where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
-  const [row] = await read.catch(() => []);
-  if (row?.error === CANCEL) throw cancelled();
+  if (await stopAsked(job.id).catch(() => false)) throw cancelled();
 }
 export async function jobWrites() {
   const job = current.getStore();
   if (!job) return;
   if (await changes(orm.update(jobs).set({ error: null }).where(and(eq(jobs.id, job.id), eq(jobs.status, "running"), eq(jobs.error, CANCELLABLE))))) return;
-  job.asked = undefined;
-  await jobStopPoint();
+  // Not cancellable, or somebody asked. Here a question that fails ends the
+  // work: a cancelled job must not write.
+  if (await stopAsked(job.id)) throw cancelled();
 }
 
 export async function startJob(user: Pick<Identity, "id">, kind: JobKind, label: string, options: { launched?: boolean; cancellable?: boolean } = {}) {

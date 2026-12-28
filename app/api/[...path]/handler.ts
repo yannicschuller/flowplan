@@ -2680,7 +2680,8 @@ async function handlePOST(
             }
           },
           (task) => after(task),
-          { cancellable: true },
+          // A preview changes nothing and never looks whether to stop.
+          { cancellable: !dryRun },
         );
         return Response.json({ job }, { status: 202 });
       }
