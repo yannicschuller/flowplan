@@ -49,7 +49,7 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
     cells: { title: "Planung", due: soon },
   });
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible();
   // On a phone the reminder is a row of the date's own sheet.
   const mobile = testInfo.project.name === "mobile";

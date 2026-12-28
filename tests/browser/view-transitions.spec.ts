@@ -255,7 +255,7 @@ test("a board card opens its record as a dialog: no morph, it fades and scales i
   await page.waitForTimeout(500);
   await forget(page);
   await card.click();
-  const dialog = page.getByRole("dialog", { name: "Eintrag" });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible();
   expect(await seen(page)).toEqual([]);
   if (mobile) {

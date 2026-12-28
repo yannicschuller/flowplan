@@ -331,6 +331,7 @@ import { followSlash } from "@/lib/slash-follow";
 import { beginUndoStep } from "@/lib/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/lib/link-edit";
 import { BlockDirectionExtension } from "@/lib/text-direction";
+import { HeadingLevels } from "@/lib/heading-levels";
 import { BlockColorAttribute, blockColorLabels } from "@/lib/block-colors";
 import { blockForInsert, blockRange, emptyBlockNear } from "@/lib/document-blocks";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -1307,6 +1308,7 @@ function DocumentEditor({
         drawBlockNode({ pageId, rowId: rowId || "", enabled: true }),
         Footnote.configure({ edit: (target) => openFootnote.current(target) }),
         BlockDirectionExtension.configure({ auto: true }),
+        HeadingLevels,
         BlockColorAttribute,
         // Folding headings, per person and device (not in a synced block).
         HeadingFolds.configure({ pageId, rowId, enabled: !embedded }),

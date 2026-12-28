@@ -162,7 +162,7 @@ test("“In der Mitte” as the default: a click in a database view opens the re
   const record = page.locator(`[data-row-id="${row}"]`).first();
   await expect(record).toBeVisible({ timeout: 60_000 });
   await record.locator(".row-title-link, .row-open").first().click();
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible();
   await expect(page.locator(".record-page")).toHaveCount(0);
   // "Daneben öffnen" in its head: the record beside the view.

@@ -55,7 +55,7 @@ test("record pages get their own permissions and layout options", async ({
   store.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(other.id, `record-access-test:${other.id}`, other.name, `${other.id}@example.test`, Date.now());
   store.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, other.id, "editor");
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
 
   // Permissions: private with a grant for another member.
   await recordAction(page, entry, /Rechte des Eintrags/);

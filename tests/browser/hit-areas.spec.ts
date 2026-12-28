@@ -243,7 +243,7 @@ async function measureScreens(page: Page, prefix = "") {
   found.push(...report(`${prefix}database`, await smallTargets(page, "body", dense)));
 
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record).toBeVisible();
   // The formatting tools above the record's text come with its editor.
   await expect(record.locator(".editor-toolbar")).toBeAttached();
@@ -446,7 +446,7 @@ test("on a touch screen of desktop width the controls keep their drawn sizes", a
     await expect(page.getByText("Angebot schreiben").first()).toBeVisible();
     for (const [key, value] of Object.entries(await drawnSizes(page))) all[`database ${key}`] = value;
     await page.goto(`/#page=${db.id}&row=${row.id}`);
-    await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toBeVisible();
     await page.waitForTimeout(400);
     for (const [key, value] of Object.entries(await drawnSizes(page))) all[`record ${key}`] = value;
     sizes.push(all);

@@ -65,7 +65,7 @@ test("number properties show and collect star ratings", async ({
     )
     .toBe("rating");
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const stars = entry.getByRole("radiogroup", { name: "Bewertung" });
   await stars.getByRole("radio", { name: "4 Sterne" }).click();
   await expect.poll(async () => (await read()).rows[0].cells.score).toBe(4);

@@ -57,7 +57,7 @@ test("record properties are reordered for everyone, apart from the table's colum
   const open = async () => {
     await page.goto("about:blank");
     await page.goto(`/#page=${db.id}&row=${row.id}`);
-    const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
     await expect(entry.locator(".row-properties")).toContainText("Fällig", { timeout: 30_000 });
     // On a phone the handles come with "Eigenschaften anordnen".
     if (mobile) await recordAction(page, entry, "Eigenschaften anordnen");
@@ -131,7 +131,7 @@ test("record properties are reordered for everyone, apart from the table's colum
   const reader = await context.newPage();
   reader.on("pageerror", (e) => errors.push(e.message));
   await reader.goto(`${origin}/#page=${db.id}&row=${row.id}`);
-  const readerEntry = reader.getByRole("dialog", { name: "Eintrag", exact: true });
+  const readerEntry = reader.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(readerEntry.locator(".row-properties")).toContainText("Fällig", { timeout: 30_000 });
   await expect.poll(() => labels(reader)).toEqual(expected);
   await expect(readerEntry.locator(".record-property-handle")).toHaveCount(0);

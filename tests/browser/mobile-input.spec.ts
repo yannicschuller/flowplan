@@ -43,7 +43,7 @@ test("removing a date with a tap removes it and keeps it removed after a reload"
   const row = await command(page, { action: "row.create", pageId: p.id, cells: { title: "Steuer", due: "2026-11-03" } });
 
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   // The date's controls are in its editor, opened on the value (#519; a
   // bottom sheet on phones).
   const value = dialog.getByRole("button", { name: /^Fällig am: .*, ändern$/ });
@@ -81,14 +81,14 @@ test("removing a date with a tap removes it and keeps it removed after a reload"
   expect((await read()).rows[0].cells.due ?? "").toBe("");
 
   await page.reload();
-  await expect(page.getByRole("dialog", { name: "Eintrag", exact: true }).getByRole("button", { name: "Fällig am: leer, ändern" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ }).getByRole("button", { name: "Fällig am: leer, ändern" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Datum entfernen: Fällig am" })).toHaveCount(0);
 
   // With the keyboard: Enter opens the editor, the focus stays in the field.
   if (info.project.name === "desktop") {
     await command(page, { action: "row.update", pageId: p.id, rowId: row.id, version: (await read()).rows[0].version, cells: { due: "2026-12-24" } });
     await page.reload();
-    const again = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const again = page.getByRole("dialog", { name: /^Eintrag „/ });
     const valueAgain = again.getByRole("button", { name: "Fällig am: 24. Dez. 2026, ändern" });
     await valueAgain.focus();
     await page.keyboard.press("Enter");

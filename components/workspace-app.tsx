@@ -4032,6 +4032,9 @@ export default function WorkspaceApp({
   // the placeholder of a reload (lib/page-skeleton.ts, lib/route-pending.ts).
   const openingPage = screen === "page" && !data && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
   const openingTitle = openingPage && titledPages.find((p) => p.id === openingPage.id)?.title;
+  // The page's name for its heading (screen readers), loaded or not.
+  const headedPage = screen === "page" && pageId ? titledPages.find((p) => p.id === pageId) || (data?.page.id === pageId ? data.page : undefined) : undefined;
+  const openPageTitle = headedPage ? headedPage.title.trim() || t("Ohne Titel", "Untitled") : t("Seite", "Page");
   const openedKind = data?.page.kind,
     openedId = data?.page.id;
   useEffect(() => {
@@ -9075,7 +9078,7 @@ export default function WorkspaceApp({
             />
           )}
           {/* The title itself is a field to write in (components/page-chrome.tsx). */}
-          {screen === "page" && <ScreenHeading title={missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openingTitle || t("Seite", "Page")} />}
+          {screen === "page" && <ScreenHeading title={missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openPageTitle} />}
           {screen === "page" && busy && <SlowLoad key={pageId} onRetry={openAgain} />}
           {screen === "page" && (busy || !data) ? (
             busy ? (

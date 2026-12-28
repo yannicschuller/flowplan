@@ -62,7 +62,7 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
   const version = async () => (await read()).rows.find((r: { id: string }) => r.id === row.id).version;
   await command({ action: "row.update", pageId: db.id, rowId: row.id, version: await version(), cells: { status: "Wartet" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const record = page.getByRole("dialog", { name: "Eintrag" });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record.locator(".sla-chip")).toHaveAttribute("data-sla", "paused");
   await expect(record.locator(".sla-chip")).toContainText("Pausiert");
 

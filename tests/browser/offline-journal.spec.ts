@@ -65,7 +65,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
 
   // A new record offline: shown at once, waiting for the connection.
   await newRow.click();
-  const entryDialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entryDialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   if (await entryDialog.isVisible()) await entryDialog.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(page.locator(".title-cell")).toHaveCount(1);
   await expect(page.locator(".offline-pending")).toContainText("1 Offline-Änderung");

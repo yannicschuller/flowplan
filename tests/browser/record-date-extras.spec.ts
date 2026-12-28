@@ -43,7 +43,7 @@ test("documents: no recurrence or repeating task until the empty properties are 
   );
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Mietvertrag", date: "2026-05-01" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const properties = entry.locator(".row-properties");
   await expect(properties).toContainText("Datum", { timeout: 30_000 });
   await expect(properties.locator(".recurrence-property")).toHaveCount(0);
@@ -72,7 +72,7 @@ test("tasks: recurrence and repeating task only once set, added from the date's 
   );
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Abrechnung", status: "Offen", due: "2026-05-01" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const properties = entry.locator(".row-properties");
   await expect(properties).toContainText("Fällig", { timeout: 30_000 });
   // No "Keine" / "Nein" rows while nothing is set.
@@ -115,7 +115,7 @@ test("reminders of several dates say which date they belong to", async ({ page }
   );
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Bericht", due: "2026-05-08", start: "2026-05-01" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const properties = page.getByRole("dialog", { name: "Eintrag", exact: true }).locator(".row-properties");
+  const properties = page.getByRole("dialog", { name: /^Eintrag „/ }).locator(".row-properties");
   if (onPhone(page)) {
     // Each date's sheet has its own.
     for (const name of ["Fällig", "Start"]) {

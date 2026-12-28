@@ -42,7 +42,7 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
   await command({ action: "comment.create", pageId: db.id, rowId: row.id, body: "Entwurf liegt bereit." });
 
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const record = page.getByRole("dialog", { name: "Eintrag" });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record).toBeVisible();
   await expect(record.getByText("Entwurf liegt bereit.")).toBeVisible();
   await record.getByRole("button", { name: "Aktivität", exact: true }).click();
@@ -75,6 +75,6 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
   if (shots) await feed.screenshot({ path: `${shots}/1091-activity.png` });
   // Remembered on this device.
   await page.reload();
-  await expect(page.getByRole("dialog", { name: "Eintrag" }).getByRole("button", { name: "Verlauf", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ }).getByRole("button", { name: "Verlauf", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });

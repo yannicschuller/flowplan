@@ -1747,6 +1747,8 @@ function DatabaseViewBody({
   const valueText = (row: Row, f: Field) => cellLabel(f, row.cells[f.id], labelContext);
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
+  // The open record for screen readers, however it is shown.
+  const recordName = selected ? t(`Eintrag „${recordTitle}“`, `Record “${recordTitle}”`) : t("Eintrag", "Record");
   const reportRecord = useRef(onRecordView);
   reportRecord.current = onRecordView;
   useLayoutEffect(() => {
@@ -10167,7 +10169,7 @@ function DatabaseViewBody({
               <SidePanel
                 kind="record"
                 owner={`record:${page.id}`}
-                label={t(`Eintrag „${recordTitle}“`, `Record “${recordTitle}”`)}
+                label={recordName}
                 title={recordTitle}
                 actions={recordActions(selected)}
                 onClose={closeRecord}
@@ -10181,7 +10183,7 @@ function DatabaseViewBody({
           );
         if (pageRecord && selected)
           return (
-            <section className={`record-page${recordFullWidth ? " record-page-wide" : ""}${besideText ? " record-page-side" : ""}`} aria-label={t("Eintrag", "Record")}>
+            <section className={`record-page${recordFullWidth ? " record-page-wide" : ""}${besideText ? " record-page-side" : ""}`} aria-label={recordName}>
               <div className="record-page-bar">
                 <div className="modal-heading-actions">{recordActions(selected)}</div>
               </div>
@@ -10207,6 +10209,7 @@ function DatabaseViewBody({
           opener.focus();
         }}
         title={t("Eintrag", "Record")}
+        name={recordName}
         wide
         // Centred records are bottom sheets on phones.
         sheet={!phoneRecord && recordMode !== "full" && recordMode !== "side"}

@@ -108,7 +108,7 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
       [workspace, space],
     );
     await page.evaluate((hash) => (location.hash = hash), `#page=${ids.db}&row=${ids.row}`);
-    const record = page.getByRole("dialog", { name: "Eintrag" });
+    const record = page.getByRole("dialog", { name: /^Eintrag „/ });
     await expect(record).toBeVisible();
 
     // "Mail": Lena's two mails and the answer to her in Sent, searched in

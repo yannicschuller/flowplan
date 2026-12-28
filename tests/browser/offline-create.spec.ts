@@ -126,7 +126,7 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   const newRow = page.getByRole("button", { name: "Neue Zeile" });
   for (let i = 0; i < 2; i++) {
     await newRow.click();
-    const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
     if (await entry.isVisible().catch(() => false)) await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   }
   await expect(page.locator(".title-cell")).toHaveCount(2);

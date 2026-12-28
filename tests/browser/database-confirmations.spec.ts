@@ -28,7 +28,7 @@ test("database confirmations show as info toasts, not as errors", async ({ page 
   // "Link kopieren" in the record dialog: the button confirms it (#1844), the
   // phone's menu closes and says it in a toast.
   await page.goto(`/#page=${source.id}&row=${first.id}`);
-  const record = page.getByRole("dialog", { name: "Eintrag" });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await recordAction(page, record, "Link kopieren");
   await expect(record.locator('[data-confirm="done"]').or(confirmation("Link kopiert"))).toBeVisible();
   await expect(record.getByRole("alert")).toHaveCount(0);

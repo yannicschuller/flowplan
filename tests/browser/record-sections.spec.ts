@@ -60,7 +60,7 @@ test("record properties are grouped in sections that fold and go away again", as
   const open = async () => {
     await page.goto("about:blank");
     await page.goto(`/#page=${db.id}&row=${row.id}`);
-    const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
     await expect(entry.locator(".row-properties")).toContainText("E-Mail", { timeout: 30_000 });
     return entry;
   };

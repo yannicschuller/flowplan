@@ -192,7 +192,7 @@ test("record code appears highlighted in feeds and public pages and remains edit
   await expect(feed.locator(".tok-keyword").first()).toHaveText("def");
   await expect(feed.locator(".code-block-view")).toHaveCount(1);
   await feed.getByRole("button", { name: "Code example", exact: true }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(languageButton(entry)).toHaveAccessibleName("Code-Sprache: Python");
   await pickLanguage(entry, "ruby");
   // The new language applies (and re-highlights) before the code is replaced.

@@ -34,7 +34,7 @@ test("on a phone every link to a record opens it across the screen", async ({ pa
   const tag = `${Date.now()}`;
   const db = await create(`Anforderungen ${tag}`, null, "database");
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: `U3a ${tag}` } });
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   const current = await (await page.request.get(`/api/pages/${db.id}`)).json();
   for (const open of ["center", "side", "full"])
     for (const full of ["", "&full=1"]) {
@@ -76,7 +76,7 @@ test("a record opens as a page of its own, with its address, history and favouri
 
   // The dialog over the database; "Als Seite öffnen" is a real link.
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible();
   // The record is in the path while its dialog is open (behind the dialog,
   // so not by its role).
@@ -132,7 +132,7 @@ test("a record opens as a page of its own, with its address, history and favouri
   const tab = await page.context().newPage();
   await tab.goto(`/#page=${db.id}&row=${row.id}&full=1`);
   await expect(tab.locator(".record-page .row-title-input")).toHaveValue(`U3a ${tag}`);
-  await expect(tab.getByRole("dialog", { name: "Eintrag", exact: true })).toHaveCount(0);
+  await expect(tab.getByRole("dialog", { name: /^Eintrag „/ })).toHaveCount(0);
   await tab.close();
 
   // The setting "Ganze Seite": a plain link opens the record as a page.

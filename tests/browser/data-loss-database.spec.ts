@@ -225,7 +225,7 @@ withEditor("Cell: two quick changes, the tab closed while the first is on its wa
   await line.tried();
   const title = page.locator(`tr[data-row-id="${rowId}"]`).getByRole("button", { name: "Eintrag öffnen: Alpha" });
   await title.click();
-  const field = page.getByRole("dialog", { name: "Eintrag", exact: true }).getByRole("textbox", { name: "Titel des Eintrags" });
+  const field = page.getByRole("dialog", { name: /^Eintrag „/ }).getByRole("textbox", { name: "Titel des Eintrags" });
   await field.fill("Beta");
   await field.press("Enter");
   await closeTab(page);

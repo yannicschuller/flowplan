@@ -122,9 +122,9 @@ test("Kompakt hides header and toolbar for editors (a handle stays) and for read
   await expect(block.locator("tbody tr")).toHaveCount(3);
   // Records open as before.
   await block.locator("tbody tr", { hasText: "Alpha" }).getByText("Alpha", { exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toHaveCount(0);
   await expect.poll(async () => (await f.read(f.host.id)).html as string, { timeout: 15_000 }).toContain('data-linked-compact="true"');
   // The reader: the table alone, no handle.
   await other.reload();

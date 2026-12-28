@@ -94,7 +94,7 @@ test("relation cells show record icons and open related records on top of the ta
   // load: the marker stays).
   await page.evaluate(() => ((window as unknown as { __stay: boolean }).__stay = true));
   const stayed = () => page.evaluate(() => (window as unknown as { __stay?: boolean }).__stay === true);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await link("Acme").click();
   await expect(entry.getByRole("heading", { name: "Acme", exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`#page=${tasks}$`));

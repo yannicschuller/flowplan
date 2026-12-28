@@ -15,6 +15,7 @@ import { citedWorks, parseItemAttribute, referenceText } from "@/lib/citations";
 import { tr } from "@/lib/locale-tag";
 import { emptyBibliography, renderReferences } from "./citation-views";
 import { finishDocumentHtml, wrapTables } from "@/lib/document-html";
+import { applyHeadingLevels } from "@/lib/heading-levels";
 import { mountPluginBlock } from "./plugin-block";
 import { mountWorkflowButton } from "./workflow-button";
 import { decorateLinkIcons, setLinkTargetPages } from "./page-link-icons-store";
@@ -63,6 +64,7 @@ export function ReadOnlyDocument({
     // Right-to-left blocks and footnotes (numbers, list at the end).
     finishDocumentHtml(root, { captionNumbers });
     wrapTables(root);
+    applyHeadingLevels(root);
     // Page links: the target's own icon in front (#96).
     if (linkPages) setLinkTargetPages(linkPages, "share");
     const undecorate = decorateLinkIcons(root);

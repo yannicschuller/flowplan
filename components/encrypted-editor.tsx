@@ -15,6 +15,7 @@ import { ensureReadable } from "@/lib/unreadable-file";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
+import { HeadingLevels } from "@/lib/heading-levels";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import TaskList from "@tiptap/extension-task-list";
@@ -202,6 +203,7 @@ export default function EncryptedEditor({
         fileNode,
         Extension.create({ name: "aiTarget", addProseMirrorPlugins: () => [aiTargetPlugin, aiInsertedPlugin] }),
         HeadingFolds.configure({ pageId }),
+        HeadingLevels,
         BlockIdAttribute,
         BlockIds,
         HeadingLinks.configure({ copy: (pos) => copyBlockLink.current(pos) }),
