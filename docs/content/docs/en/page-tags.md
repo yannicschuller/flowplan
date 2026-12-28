@@ -47,7 +47,7 @@ With neither tags nor values the bar is just a faint line with **+ Tag** and **+
 With many tags and properties the bar gets long. The arrow at its far left collapses it into one line: the first tags as small chips (two on a phone, three otherwise), “+3” for the rest and the number of properties, e.g. “6 properties”. Clicking the line – or <kbd>Enter</kbd>/<kbd>Space</kbd> while it has focus – expands the bar again.
 
 - **Your choice is per page and only yours.** It is stored in your account, so it applies on all your devices; others keep seeing the page the way they chose. This works in reading mode and without edit rights too.
-- **Until you choose**, the bar is expanded while it is small and collapsed when the page shows **more than four properties** (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens – the bar never folds away while you are filling in values.
+- **Until you choose**, the bar is expanded while it is small and collapsed when the page shows **more than four properties** (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens.
 - An empty bar (only **+ Tag** and **+ Property**) cannot be collapsed.
 - **Printing and exports** always show all tags and properties, even when the bar is collapsed.
 - Guests without an account who open a shared link see no bar, so there is nothing to remember there.
@@ -96,13 +96,24 @@ New tags and properties belong **to the space** you create them in; what existed
 > [!NOTE]
 > Through the API: `tag.save` and `property.save` take `spaceId` (missing or `null`: the whole workspace), `tag.scope`/`property.scope` change the scope (`resolve`: `block`, `copy`, `remove`; `mergeSameName`), `meta.usage` shows first where something is used. `GET /api/tags` returns `spaceId` for every tag and property. See [API and webhooks](/openapi#tags-and-properties-via-the-api).
 
+### Many tags at once {since=0.17.1}
+
+Under **Settings → Tags & properties**, search tags, tick several or all found, and choose:
+
+- **Merge …**: everything with one of them gets the tag you choose.
+- **Delete …**: shows first how much each is used.
+
+**Delete unused tags …** lists them first; untick what should stay. A tag is used when any page or record carries it (also in the trash and in spaces you do not see), when a text, filter, automation, saved search, dashboard, workflow or template names it, or when a tag below it is used.
+
+None of this can be undone. An assistant can do the same [through MCP](/mcp-tools#tidying-up-the-tags).
+
 ### Tag view
 
 **Tags** (the tag icon at the bottom of the sidebar, or `> tags` in quick search) shows all tags with the number of their pages and records. A tag opens the list of its pages, most recently changed first, and below them the **records** of databases whose multi-select has the [workspace's tags](/database-properties#multi-select-with-the-workspace-tags) as options (with database and space; a click opens the record). Only records you may read appear – no private records of others, no properties hidden from you, nothing behind a journal PIN or in the trash. Above it you narrow the list with text or further tags (“And: + Offer”). A tag is exactly that tag: if other spaces have one of the same name, **Also the tag of the same name in another space** adds its pages and records. Owners reach the settings through **Manage tags**. The view has its own address (`#tags/<id>`) to share or bookmark. In the search, `#tag` finds the same, see [Filter by tags and properties](/search-and-notifications#filter-by-tags-and-properties).
 
 ### A tag's colour and icon {since=0.13.4}
 
-Every tag has one of the nine colours that the options of select properties have too – readable in the light and the dark theme. It can also get an **icon**: an emoji or a symbol from the same choice as page icons. Icons show inside the tag in its colour, wherever tags appear: under the page title, in databases, in the tag view, in the search. Tags take no images of their own; without an icon a tag looks as before.
+Every tag has one of the nine colours of select options. It can also get an **icon**: an emoji or a symbol from the same choice as page icons. Icons show inside the tag in its colour, wherever tags appear: under the page title, in databases, in the tag view, in the search.
 
 - **When creating:** under **+ Tag** you choose the new tag's colour below the list, in **Settings → Tags & properties** next to the name. **Automatic** is the default.
 - **Later:** **Colour and icon** in the tag view (next to the name) or the smiley icon in the tag's row in the settings. Every choice applies at once; **Remove icon** takes the icon away again. Whoever may rename the tag may do this.

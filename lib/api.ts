@@ -5026,6 +5026,13 @@ async function runCommand(
       case "property.reorder":
         result = await pagePropertiesCommand(user, action, b, write);
         break;
+      // Several tags at once (#1874, lib/tag-bulk-server.ts).
+      case "tag.usage":
+      case "tag.mergeMany":
+      case "tag.deleteMany":
+      case "tag.scopeMany":
+        result = await tagBulkCommand(user, action, b);
+        break;
       // Scopes (#136, lib/meta-scope-server.ts).
       case "tag.scope":
       case "property.scope":
@@ -6546,6 +6553,7 @@ import {
 } from "./page-properties-server";
 import { prepareTagFields, reconcileTagFields, tagCells } from "./tag-fields";
 import { applyMovePlan, changeScope, metaUsage, moveForeignMeta, needsPlanMessage, parseMetaPlan } from "./meta-scope-server";
+import { tagBulkCommand } from "./tag-bulk-server";
 import { choiceFor } from "./meta-scope";
 import { splitFrontmatter } from "./frontmatter";
 import { frontmatterAliases, storedAliases } from "./aliases";

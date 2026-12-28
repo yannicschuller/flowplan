@@ -167,7 +167,7 @@ export async function canCreateTags(user: Identity, workspaceId: string, spaceId
   const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=?", spaceId, workspaceId);
   return !!space && ["editor", "owner"].includes(await spaceRole(user, space) || "");
 }
-async function requireManage(user: Identity, workspaceId: string, spaceId: string | null = null) {
+export async function requireManage(user: Identity, workspaceId: string, spaceId: string | null = null) {
   await requireMember(user, workspaceId, "editor");
   if (!(await canManageScope(user, workspaceId, spaceId)))
     throw new HttpError(

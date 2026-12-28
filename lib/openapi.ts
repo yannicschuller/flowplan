@@ -155,7 +155,7 @@ export const commandActionNames = [
   "collect.create", "collect.update", "collect.renew", "collect.delete", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "database.feedFolds", "view.personalFilters", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
-  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "tasks.assignable", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
+  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "tag.usage", "tag.mergeMany", "tag.deleteMany", "tag.scopeMany", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "tasks.assignable", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
   "linked.command", "document.sync", "document.rescue", "document.markdown", "document.markdown.apply",
   "snapshot.restoreBlock", "snapshot.restore",
@@ -288,6 +288,13 @@ const teamHosts = z.array(z.object({ id: uuid, priority: z.number().int().min(0)
 const teamType = appointmentType.extend({ together: z.boolean().optional(), hosts: teamHosts.optional(), open: z.boolean().optional() });
 type ActionDoc = { action: string; summary: string; description?: string; input: z.ZodObject; result?: z.ZodType };
 const okResult = z.object({ ok: z.literal(true) });
+// Several tags at once (#1874, lib/tag-bulk-server.ts).
+const tagUses = { pages: z.number().int(), records: z.number().int(), elsewhere: z.number().int(), below: z.number().int() };
+const tagResults = z.object({
+  ok: z.literal(true),
+  changed: z.number().int(),
+  results: z.array(z.object({ tagId: uuid, name: z.string().optional(), result: z.enum(["merged", "deleted", "changed", "in_use", "refused"]), error: z.string().optional(), ...z.object(tagUses).partial().shape })),
+});
 const idResult = z.object({ id: uuid });
 const cells = z
   .record(z.string(), z.unknown())
@@ -1459,6 +1466,44 @@ export const commandActions: ActionDoc[] = [
       mergeSameName: z.boolean().optional(),
     }),
     result: idResult.extend({ ok: z.literal(true) }),
+  },
+  {
+    action: "tag.usage",
+    summary: "How much tags are used",
+    description:
+      "Since 0.17.1. Workspace owners for all tags, a space's owner for that space's. Per tag `pages` and `records` that carry it (every one, also in the trash and in spaces the person cannot open), `elsewhere` – places that name it without carrying it: texts, filters and automations of databases, saved searches, dashboards, workflows, templates – and `below`, the used tags under it (`Health/Skin` below `Health`). `unused`: none of these. Without `tagIds` all tags the person manages. Changes nothing.",
+    input: z.object({ action: z.literal("tag.usage"), workspaceId: uuid, tagIds: z.array(uuid).max(1000).optional() }),
+    result: z.object({ tags: z.array(z.object({ id: uuid, name: z.string(), spaceId: uuid.nullable(), ...tagUses, unused: z.boolean() })) }),
+  },
+  {
+    action: "tag.mergeMany",
+    summary: "Merge several tags into one",
+    description:
+      "Since 0.17.1. As tag.merge for each of `tagIds`, in one step: what carries one of them carries `into`, they are deleted. `into` among them stays. A tag that cannot be merged (gone, not yours to manage, of another space than `into`) stays and has the result `refused` with the reason; when all are refused, the command answers with the first reason. Cannot be undone.",
+    input: z.object({ action: z.literal("tag.mergeMany"), workspaceId: uuid, tagIds: z.array(uuid).min(1).max(1000), into: uuid }),
+    result: tagResults,
+  },
+  {
+    action: "tag.deleteMany",
+    summary: "Delete several tags",
+    description:
+      "Since 0.17.1. As tag.delete for each of `tagIds`, in one step. A tag that is used (see tag.usage) is deleted only with `used: true`; otherwise it stays with the result `in_use` and its counts. Refusals as in tag.mergeMany. Cannot be undone.",
+    input: z.object({ action: z.literal("tag.deleteMany"), workspaceId: uuid, tagIds: z.array(uuid).min(1).max(1000), used: z.boolean().optional() }),
+    result: tagResults,
+  },
+  {
+    action: "tag.scopeMany",
+    summary: "Change the scope of several tags",
+    description: "Since 0.17.1. Workspace owners. As tag.scope for each of `tagIds`; refusals as in tag.mergeMany. A same-named tag folded into another one of the call has the result `merged`.",
+    input: z.object({
+      action: z.literal("tag.scopeMany"),
+      workspaceId: uuid,
+      tagIds: z.array(uuid).min(1).max(200),
+      spaceId: uuid.nullable(),
+      resolve: z.enum(["block", "copy", "remove"]).optional(),
+      mergeSameName: z.boolean().optional(),
+    }),
+    result: tagResults,
   },
   {
     action: "property.scope",
@@ -4579,7 +4624,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/device-calendars/color", method: "post", op: { id: "deviceCalendarColor", tag: "Calendar", security: "tokenOrDevice", summary: "Choose a device calendar's colour", description: "Since 0.17.0. The colour the calendar's events have in Flowplan, for the caller's own calendars only. `color: null` goes back to the device's colour (`source.color` of the sync). Later syncs never change a chosen colour.", write: true, body: { content: "application/json", schema: { type: "object", properties: { deviceId: { type: "string" }, calendarId: { type: "string" }, color: { type: ["string", "null"], pattern: "^#[0-9a-fA-F]{6}$" } }, required: ["deviceId", "calendarId", "color"], additionalProperties: false }, required: true }, ok: { schema: { type: "object", properties: { ok: { type: "boolean" }, customColor: { type: ["string", "null"] } }, required: ["ok", "customColor"] }, description: "The chosen colour" }, errors: [400, 401, 403, 404, 429] } },
   { path: "/api/device-calendars/merge", method: "post", op: { id: "deviceCalendarMerge", tag: "Calendar", security: "tokenOrDevice", summary: "Merge the same calendar of two devices", description: "Since 0.17.0. For two of the caller's own calendars in one workspace. The database of `into` stays, the other one goes to the trash. One device then brings the events; syncs of the other are answered without changing anything until the first has not synced for a day or is disconnected.", write: true, body: { content: "application/json", schema: { type: "object", properties: { deviceId: { type: "string" }, calendarId: { type: "string" }, into: { type: "object", properties: { deviceId: { type: "string" }, calendarId: { type: "string" } }, required: ["deviceId", "calendarId"] } }, required: ["deviceId", "calendarId", "into"], additionalProperties: false }, required: true }, ok: { schema: { type: "object", properties: { ok: { type: "boolean" }, databaseId: { type: "string", format: "uuid" }, trashedDatabaseId: { type: "string", format: "uuid" } }, required: ["ok", "databaseId", "trashedDatabaseId"] }, description: "The database that stays" }, errors: [400, 401, 403, 404, 409, 423, 429] } },
   { path: "/api/device-calendars/unlink", method: "post", op: { id: "deviceCalendarUnlinkPost", tag: "Calendar", security: "tokenOrDevice", summary: "Disconnect a device calendar (POST)", description: "Since 0.16.0. The same as `DELETE /api/device-calendars`.", write: true, body: { content: "application/json", schema: { type: "object", properties: { deviceId: { type: "string" }, calendarId: { type: "string" } }, required: ["deviceId", "calendarId"], additionalProperties: false }, required: true }, ok: { schema: { type: "object", properties: { ok: { type: "boolean" }, databaseId: { type: ["string", "null"] }, databaseKept: { type: "boolean" } }, required: ["ok", "databaseId", "databaseKept"] }, description: "Disconnected; the database stays as a normal database" }, errors: [400, 401, 403, 404] } },
-  { path: "/api/mcp", method: "post", op: { id: "mcp", tag: "MCP", summary: "MCP server (Streamable HTTP, JSON answers)", description: "For AI assistants. API tokens sign in, and since 0.17.1 apps a person connected by signing in (a 401 names `resource_metadata` in `WWW-Authenticate`); read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, set_page_properties, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, create_upload_link, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools.", body: { content: "application/json", schema: ref("McpRequest"), required: true }, ok: { schema: ref("McpResponse"), description: "The JSON-RPC answer (202 without a body for notifications)" }, errors: [400, 401, 403, 413, 429] } },
+  { path: "/api/mcp", method: "post", op: { id: "mcp", tag: "MCP", summary: "MCP server (Streamable HTTP, JSON answers)", description: "For AI assistants. API tokens sign in, and since 0.17.1 apps a person connected by signing in (a 401 names `resource_metadata` in `WWW-Authenticate`); read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_tags, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, set_page_properties, manage_tags, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, create_upload_link, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views, manage_tags deletes tags for good); and the workflow tools.", body: { content: "application/json", schema: ref("McpRequest"), required: true }, ok: { schema: ref("McpResponse"), description: "The JSON-RPC answer (202 without a body for notifications)" }, errors: [400, 401, 403, 413, 429] } },
 ];
 
 // Route handlers under app/api that the specification leaves out on purpose:
