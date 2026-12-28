@@ -33,3 +33,12 @@ test("mentions in whiteboard texts", () => {
   assert.equal(relabelMentions(text, () => null), text);
   assert.equal(relabelMentions(text, () => "New"), text.replace("[Plan]", "[New]"));
 });
+
+test("markup inside a link never comes back as markup", () => {
+  const html = '<p><a href="#page=0f8fad5b-d9cb-469f-a165-70867728950e">a<b>b</b>&lt;script&gt;<script</a></p>';
+  assert.equal(pageLinksIn(html)[0].text, "ab<script>");
+  assert.equal(
+    relabelLinks(html, (link) => link.text + "!"),
+    '<p><a href="#page=0f8fad5b-d9cb-469f-a165-70867728950e">ab&lt;script&gt;!</a></p>',
+  );
+});

@@ -50,9 +50,11 @@ export function labelWithTitle(text: string, title: string) {
   return plain(title) + (block < 0 ? "" : text.trim().slice(block));
 }
 
+// The text of a piece of stored HTML. An unclosed tag goes as well, so no "<"
+// of the markup is left; what is written back always goes through encode().
 const decode = (text: string) =>
   text
-    .replace(/<[^>]*>/g, "")
+    .replace(/<[^>]*>?/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
