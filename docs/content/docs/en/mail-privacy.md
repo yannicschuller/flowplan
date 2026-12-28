@@ -20,11 +20,24 @@ Browsers cannot talk to a mail server themselves. Flowplan therefore passes the 
 | When a connection is open and how many bytes flow | yes |
 | Which mail server (host name) is connected to | yes, while connecting – in memory, not stored per person |
 | Size of the encrypted vault | yes |
+| Domains of the messages shown (`example.com`) | only with [website icons](#website-icons-beside-messages) switched on |
 
 A person's mail accounts are kept in their **mail vault**: encrypted in the browser with a separate **mail passphrase** the server never learns – not the sign-in password, so even an admin who resets the password cannot open anything. When setting up, Flowplan shows a **recovery key** once; a passkey can open the vault as well. Who loses both passphrase and recovery key resets the vault and connects the accounts again – the mails themselves stay with the mail provider. Cached mails are kept only on the device, encrypted as well.
 
 > [!IMPORTANT]
 > As with [encrypted spaces](/encrypted-spaces): a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there.
+
+## Website icons beside messages {since=0.17.1}
+
+In the mail settings you switch on **Show website icons beside messages** per mail account (default: off). Each row then starts with the initials and, as soon as it is there, the website's icon: the sender's in the inbox, the first recipient's in **Sent**.
+
+No icon service is involved. Your Flowplan server asks the domain's own website, first the exact domain (`news.example.com`), then the main one (`example.com`). This means:
+
+- **Your server** learns the domains of the messages shown, not the addresses and nothing of the content. It does not log them, and it keeps the icons for 30 days, encrypted and separately for each person. When you switch off every account, it deletes them.
+- **The website** sees a request from your server, not from you. A sender who uses a subdomain of its own for every recipient can tell from it that the mail was in the list.
+- **Spam**: Flowplan never asks for the spam folder. Spam that lands in another folder does cause a request to its domain.
+
+The server only asks public websites over HTTPS and draws every icon anew as a small picture. If a website has none, or only an SVG file, the initials stay.
 
 ## AI for mail {since=0.16.0}
 

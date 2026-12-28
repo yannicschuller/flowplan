@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Mail: Mehrere Mails auf einmal auswählen, mit Strg-Klick (Mac: ⌘), Umschalt-Klick oder X, und mit Entf in den Papierkorb verschieben.",
+  "en": "Mail: select several messages at once with Ctrl-click (Mac: ⌘), Shift-click or X, and move them to the trash with Delete.",
+  "fr": "Mail : sélectionnez plusieurs messages à la fois avec Ctrl-clic (Mac : ⌘), Maj-clic ou X, et placez-les dans la corbeille avec Suppr.",
+  "zh": "邮件：可用 Ctrl 点击（Mac：⌘）、Shift 点击或 X 一次选择多封邮件，并用 Delete 将其移到回收站。",
+  "issues": [1902]
+}

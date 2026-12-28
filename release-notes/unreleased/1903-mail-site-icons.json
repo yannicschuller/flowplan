@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Mail: Website-Symbole neben den Mails, je Konto einschaltbar (Standard: aus). Dein eigener Server holt sie, kein fremder Dienst.",
+  "en": "Mail: website icons beside messages, switched on per account (default: off). Your own server fetches them, no third-party service.",
+  "fr": "Mail : icônes de sites web à côté des messages, à activer par compte (désactivées par défaut). Votre propre serveur les récupère, sans service tiers.",
+  "zh": "邮件：可在邮件旁显示网站图标，按账户开启（默认关闭）。图标由您自己的服务器获取，不经过第三方服务。",
+  "issues": [1903]
+}

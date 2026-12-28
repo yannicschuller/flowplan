@@ -25,6 +25,7 @@ import {
 } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/lib/mail/mime";
 import type { ListedEnvelope, ThreadRow } from "@/lib/mail-app/inbox";
+import { mailGroups } from "@/lib/mail-app/selection";
 import { useT } from "../i18n";
 import { ContextMenu, type ContextMenuItem } from "../context-menu";
 import { downloadBlob } from "../ui";
@@ -32,17 +33,6 @@ import { FolderIcon, folderName } from "./folder-icon";
 import type { MailLinkAction } from "./mail-actions";
 import type { ReplyKind } from "./mail-reader";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
-
-// The row's mails by account and folder (one each in practice).
-function groups(messages: ListedEnvelope[]) {
-  const by = new Map<string, { account: string; folder: string; uids: number[] }>();
-  for (const m of messages) {
-    const key = `${m.account}\u0000${m.folder}`;
-    const group = by.get(key) ?? by.set(key, { account: m.account, folder: m.folder, uids: [] }).get(key)!;
-    group.uids.push(m.uid);
-  }
-  return [...by.values()];
-}
 
 export function MailRowMenu({
   row,
@@ -76,7 +66,7 @@ export function MailRowMenu({
   const act = (work: () => Promise<unknown>) => void work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
   const each = (work: (account: string, folder: string, uids: number[]) => Promise<unknown>, leaves = false) => {
     if (leaves) onLeaves();
-    act(() => Promise.all(groups(row.messages).map((g) => work(g.account, g.folder, g.uids))));
+    act(() => Promise.all(mailGroups(row.messages).map((g) => work(g.account, g.folder, g.uids))));
   };
   // The newest mail's content (parsed once, kept by the runtime).
   const withMail = (use: (mail: ParsedMail) => void) => act(() => runtime.message(e.account, e.folder, e.uid).then(use));

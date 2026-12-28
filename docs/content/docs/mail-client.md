@@ -57,6 +57,10 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit d
 | `C` / `/` | Neue Mail / suchen |
 | `Enter` | Offenen Entwurf weiter bearbeiten |
 
+### Mehrere Mails auswählen {since=0.17.1}
+
+`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, sonst die offene Mail. `Esc` hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage. Symbole neben den Mails: siehe [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+
 ## Unterhaltungen {since=0.16.0}
 
 Antworten stehen mit ihren Vorgängern in einer Zeile, mit der Zahl der Mails und allen Beteiligten. Flowplan erkennt sie an den Kopfzeilen der Mails und, wo der Server es kann, an seiner Gruppierung; sonst gehört eine Antwort („Re:“, „AW:“) mit gleichem Betreff dazu, wenn die Unterhaltung höchstens 14 Tage ruhte.

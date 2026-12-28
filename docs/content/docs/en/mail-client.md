@@ -40,11 +40,11 @@ Many providers need an **app password** for mail programs, which you create in y
 
 ## Reading mail {since=0.16.0}
 
-The list shows the newest mail first, replies grouped into conversations, with sender, subject, the start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder, on the **Mail** tab and on phones on the menu. **Load older** fetches more. While mail is unlocked, new mail comes in by itself.
+The list shows the newest mail first, replies grouped into conversations, with sender, subject, start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder and the **Mail** tab (phones: the menu). **Load older** fetches more. New mail comes in by itself while unlocked.
 
-To keep you safe, Flowplan shows HTML mail cleaned up and in a sealed-off frame: scripts never run, there are no forms, links open in a new tab. **External images** are blocked at first, because senders could see when you open the mail. **Load once** or **Always for this sender** allows them. Attachments download one by one; pictures show a preview. For large mails (over 1 MB) Flowplan first fetches only the text and the embedded pictures, so they open quickly; bigger attachments come from the server when you download or forward them.
+Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. **External images** are blocked at first: senders could see when you open it. **Load once** or **Always for this sender** allows them. Attachments download one by one; pictures show a preview. For mails over 1 MB Flowplan first fetches only text and embedded pictures; bigger attachments come on download or forwarding.
 
-The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. Whether an opened mail counts as read is set in the mail settings.
+The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. The mail settings decide whether an opened mail counts as read.
 
 Right-clicking a mail in the list (a long press on phones, the context menu key or `Shift`+`F10` on the keyboard) opens the same actions as a menu without opening the mail, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**. For a conversation, mark as read, flag, move, archive and delete apply to all its mails.
 
@@ -57,6 +57,10 @@ Right-clicking a mail in the list (a long press on phones, the context menu key 
 | `C` / `/` | New mail / search |
 | `Enter` | Continue the open draft |
 
+### Selecting several mails {since=0.17.1}
+
+`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; by keyboard `X` and `Shift`+`X`. `Delete` or `#` deletes the selection, else the open mail; `Esc` clears it. Flowplan asks before deleting for good. See also: [Website icons](/mail-privacy#website-icons-beside-messages).
+
 ## Conversations {since=0.16.0}
 
 Replies share one row with the mails before them, with the count and everyone involved. Flowplan finds them by the mails' headers and, where the server can do it, by its grouping; otherwise a reply ("Re:", "AW:") with the same subject joins if the conversation rested at most 14 days.
@@ -65,9 +69,9 @@ Opened, read older mails are folded to a line; a click opens one, a click on its
 
 ## Writing and sending {since=0.16.0}
 
-**Compose** opens a window (on phones the whole screen). For **To**, **Cc** and **Bcc** Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. While you write, Flowplan saves the draft in your account's **Drafts** folder.
+**Compose** opens a window (on phones the whole screen). For **To**, **Cc** and **Bcc** Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. Meanwhile, Flowplan saves the draft in your account's **Drafts** folder.
 
-To continue a saved draft, click it in **Drafts**: it opens in the compose window with its recipients (Bcc too), subject, text and attachments. If it is already open in the reader, use **Edit** or `Enter`. The next save replaces the old draft, and sending removes it. Drafts with HTML from other mail programs come in as text.
+To continue a saved draft, click it in **Drafts**: it opens in the compose window with its recipients (Bcc too), subject, text and attachments. In the reader, use **Edit** or `Enter`. The next save replaces the old draft, sending removes it. HTML drafts from other mail programs come in as text.
 
 After **Send** (`Ctrl`/`⌘` + `Enter`) the mail waits a few seconds – 5 by default – and **Undo** takes it back. Then it goes out over SMTP, and a copy lands in **Sent** (with Gmail and Microsoft the provider files it itself). The wait is set under **Undo send**.
 

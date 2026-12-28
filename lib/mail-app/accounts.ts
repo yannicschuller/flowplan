@@ -60,6 +60,10 @@ export type MailSettings = {
   // null: its records suggest addresses in the editor, and an invitation's
   // attendees are matched with them.
   contactsDatabase: string | null;
+  // Website icons beside the messages of these accounts (#1903, account
+  // ids, shared mailboxes included). The server only learns that there is
+  // one (VaultPut.icons, lib/mail-vault-server.ts).
+  iconAccounts: string[];
 };
 
 // A text snippet ("Textbaustein"), inserted in the editor with "/" and its
@@ -83,7 +87,7 @@ export type MailVaultContents = {
   organise: OrganiseState;
 };
 
-export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null };
+export const DEFAULT_SETTINGS: MailSettings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null, iconAccounts: [] };
 export const UNDO_CHOICES = [0, 5, 10, 20, 30] as const;
 export const MAX_ACCOUNTS = 20;
 export const MAX_ALIASES = 30;
@@ -96,7 +100,7 @@ export const SNIPPET_NAME_MAX = 80;
 export const SNIPPET_TEXT_MAX = 5000;
 export const SNIPPET_SUBJECT_MAX = 300;
 
-export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS }, recents: [], snippets: [], organise: emptyOrganise() });
+export const emptyContents = (): MailVaultContents => ({ v: 1, accounts: [], settings: { ...DEFAULT_SETTINGS, iconAccounts: [] }, recents: [], snippets: [], organise: emptyOrganise() });
 
 // A new account's id: 12 random letters and digits (never "all", the
 // unified inbox's address).
@@ -182,6 +186,7 @@ export function normalizeContents(raw: unknown): MailVaultContents {
     undoSeconds: typeof s.undoSeconds === "number" && (UNDO_CHOICES as readonly number[]).includes(s.undoSeconds) ? s.undoSeconds : DEFAULT_SETTINGS.undoSeconds,
     notify: s.notify === true,
     contactsDatabase: typeof s.contactsDatabase === "string" && /^[\w-]{1,64}$/.test(s.contactsDatabase) ? s.contactsDatabase : null,
+    iconAccounts: Array.isArray(s.iconAccounts) ? [...new Set(s.iconAccounts.filter((x): x is string => typeof x === "string" && /^[a-z0-9]{1,32}$/.test(x)))].slice(0, 2 * MAX_ACCOUNTS) : [],
   };
   if (Array.isArray(r.recents))
     out.recents = r.recents

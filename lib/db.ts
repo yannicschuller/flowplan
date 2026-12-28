@@ -2102,6 +2102,12 @@ function migrate(d: DatabaseSync) {
   // (assignments, statuses and internal notes, encrypted with the mailbox
   // key). An older version ignores the table, so no new number.
   migrateMailShareInbox(d);
+  // Website icons beside mail (#1903, lib/mail-icons.ts): mail_vault.icons
+  // (1: the person switched them on for an account) and mail_icons, the
+  // icons fetched for a person – under a keyed hash instead of the domain,
+  // the picture sealed (NULL: the website has none). An older version
+  // ignores both (and shows no icons), so no new number.
+  migrateMailIcons(d);
   // Device calendars (lib/device-calendars.ts): device_calendar_links (a
   // calendar of a person's phone or Mac → its database) and
   // device_calendar_items (an event → its record). An older version ignores
@@ -2792,6 +2798,11 @@ export function migrateUiThemes(d: DatabaseSync) {
 }
 export function migrateMailShareInbox(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_share_inbox(share_id TEXT PRIMARY KEY REFERENCES mail_shares(id) ON DELETE CASCADE,key_version INTEGER NOT NULL,version INTEGER NOT NULL DEFAULT 1,ciphertext TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL)`);
+}
+export function migrateMailIcons(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "icons")) d.exec("ALTER TABLE mail_vault ADD COLUMN icons INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS mail_icons(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,domain_key TEXT NOT NULL,icon TEXT,expires_at INTEGER NOT NULL,PRIMARY KEY(user_id,domain_key));
+    CREATE INDEX IF NOT EXISTS mail_icons_expires ON mail_icons(expires_at);`);
 }
 // record_entries: kind 'call' | 'meeting' | 'note' | 'mail'; `at` the
 // time it happened (ms), `mail` the attached mail card's attributes as JSON

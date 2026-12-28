@@ -741,3 +741,131 @@ test("mail: an alias as the sender – always visible, chosen when writing, answ
     mailClientOff();
   }
 });
+
+test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the trash and deleted there after a question (#1902)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "Mouse with modifier keys.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-select.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    const rows = list.locator(".mail-row");
+    await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    const links = rows.locator("> a");
+    const bar = page.getByRole("toolbar", { name: "Ausgewählte Mails" });
+    const count = (path: string) => fake.mailboxes.get(path)!.messages.length;
+    await expect(bar).toHaveCount(0);
+
+    // Ctrl/Cmd+click: chosen, not opened, and no new tab.
+    await links.nth(0).click({ modifiers: ["ControlOrMeta"] });
+    await expect(bar).toContainText("1 ausgewählt");
+    await expect(rows.nth(0)).toHaveAttribute("data-chosen", "");
+    await expect(links.nth(0)).toContainText(", ausgewählt");
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+    // Shift+click: the range; Ctrl+click takes one out again.
+    await links.nth(2).click({ modifiers: ["Shift"] });
+    await expect(bar).toContainText("3 ausgewählt");
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await expect(bar).toContainText("2 ausgewählt");
+    expect(page.context().pages()).toHaveLength(1);
+    // Typing in the search does not delete, Escape clears the choice.
+    await page.getByRole("searchbox").focus();
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(3);
+    await links.nth(0).focus();
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+
+    // By keyboard: X and Shift+X. The conversation goes with both its mails.
+    await links.nth(1).focus();
+    await page.keyboard.press("x");
+    await links.nth(2).focus();
+    await page.keyboard.press("Shift+X");
+    await expect(bar).toContainText("2 ausgewählt");
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(1);
+    await expect(bar).toHaveCount(0);
+    await expect.poll(() => count("Trash")).toBe(3);
+    await expect.poll(() => count("INBOX")).toBe(1);
+
+    // Without a choice Delete takes the open mail.
+    await links.nth(0).click();
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(0);
+    await expect.poll(() => count("Trash")).toBe(4);
+
+    // In the trash for good, and only after the question.
+    await page.locator(".mail-sidebar").getByRole("button", { name: "Papierkorb", exact: true }).click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await links.nth(0).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await bar.getByRole("button", { name: "Endgültig löschen" }).click();
+    const question = page.getByRole("alertdialog").filter({ hasText: "endgültig löschen?" });
+    await expect(question).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(question).toBeHidden();
+    expect(count("Trash")).toBe(4);
+    await bar.getByRole("button", { name: "Endgültig löschen" }).click();
+    await question.getByRole("button", { name: "Endgültig löschen" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => count("Trash")).toBeLessThan(4);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail: website icons – off by default, the initials at once, the icon from the own server, nothing asked for spam (#1903)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The same list on phones.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const { diagramPng } = await import("../helpers/png");
+  const host = "mail-icons.flowplan.test";
+  const fake = await startFake(host);
+  fake.deliver("Junk", `From: Winner <you@spam-domain.test>\nTo: anna@${host}\nSubject: Gewonnen\nDate: ${new Date().toUTCString().replace("GMT", "+0000")}\nMessage-ID: <spam-1@fake.test>\n\nHallo\n`, [], new Date());
+  try {
+    // Answered here: the specs' domains have no websites.
+    const asked: string[] = [];
+    await page.route("**/api/mail/icons", async (route) => {
+      const { domains } = route.request().postDataJSON() as { domains: string[] };
+      asked.push(...domains);
+      const png = `data:image/png;base64,${diagramPng(64, 64).toString("base64")}`;
+      await route.fulfill({ json: { icons: Object.fromEntries(domains.map((d) => [d, d === "partner.test" ? png : null])), pending: [] } });
+    });
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const rows = page.locator(".mail-list .mail-row");
+    await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.locator(".mail-row-avatar")).toHaveCount(0);
+    expect(asked).toEqual([]);
+
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+    const settings = page.getByRole("dialog", { name: "Mail-Einstellungen" });
+    const stored = page.waitForResponse((r) => r.url().endsWith("/api/mail/vault") && r.request().method() === "PUT");
+    await settings.getByLabel("Website-Symbole neben den Mails zeigen").click();
+    expect((await stored).status()).toBe(200);
+    expect(((await stored).request().postDataJSON() as { icons?: boolean }).icons).toBe(true);
+    await expect(settings.getByLabel("Website-Symbole neben den Mails zeigen")).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+
+    await expect(rows.filter({ hasText: "Angebot Website-Relaunch" }).locator(".mail-row-avatar img")).toBeVisible();
+    await expect(rows.filter({ hasText: "Retro am Donnerstag" }).locator(".mail-row-avatar")).toHaveText("JW");
+    expect([...asked].sort()).toEqual(["newsletter.test", "partner.test", "team.test"]);
+
+    await page.locator(".mail-sidebar").getByRole("button", { name: "Spam", exact: true }).click();
+    await expect(rows.filter({ hasText: "Gewonnen" }).locator(".mail-row-avatar")).toHaveText("W");
+    expect(asked).not.toContain("spam-domain.test");
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

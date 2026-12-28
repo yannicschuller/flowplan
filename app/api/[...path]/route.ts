@@ -74,6 +74,7 @@ import * as filesIdOffice from "../files/[id]/office/handler";
 import * as mailAi from "../mail/ai/handler";
 import * as mailVault from "../mail/vault/handler";
 import * as mailShares from "../mail/shares/handler";
+import * as mailIcons from "../mail/icons/handler";
 import * as mailCard from "../mail/card/handler";
 import * as mailSerial from "../mail/serial/handler";
 import * as mailUnsubscribe from "../mail/unsubscribe/handler";
@@ -228,6 +229,7 @@ const routes = apiRoutes([
   ["mail/ai", mailAi],
   ["mail/vault", mailVault],
   ["mail/shares", mailShares],
+  ["mail/icons", mailIcons],
   ["mail/card", mailCard],
   ["mail/serial", mailSerial],
   ["mail/unsubscribe", mailUnsubscribe],

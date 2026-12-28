@@ -11462,6 +11462,55 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
     },
   },
+  // Several rows chosen, with the bar at the end of the list (#1902).
+  {
+    id: "mail-selected",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: several messages selected",
+    devices: ["desktop"],
+    e2eBuild: true,
+    realTime: true,
+    covers: MAIL_FILES,
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const rows = page.locator(".mail-list .mail-row > a");
+      await rows.first().click({ modifiers: ["ControlOrMeta"] });
+      await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
+      await page.locator(".mail-chosen").waitFor();
+    },
+  },
+  // Website icons beside the messages (#1903): one icon, the others with
+  // their initials. Switched on in the browser only – the vault is not
+  // saved – and the icons are answered here.
+  {
+    id: "mail-site-icons",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: website icons beside messages",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/row-avatar.tsx", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.route("**/api/mail/vault", async (route) => {
+        const body = route.request().method() === "PUT" ? (route.request().postDataJSON() as { baseVersion: number | null }) : null;
+        if (body) await route.fulfill({ json: { version: (body.baseVersion ?? 0) + 1, updatedAt: Date.now() } });
+        else await route.fallback();
+      });
+      const icon = `data:image/png;base64,${diagramPng(64, 64).toString("base64")}`;
+      await page.route("**/api/mail/icons", async (route) => {
+        const { domains } = route.request().postDataJSON() as { domains: string[] };
+        await route.fulfill({ json: { icons: Object.fromEntries(domains.map((d) => [d, d === "partner.test" ? icon : null])), pending: [] } });
+      });
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      const settings = dialog(page, "Mail settings");
+      await settings.getByLabel("Show website icons beside messages").check();
+      await page.keyboard.press("Escape");
+      await settings.waitFor({ state: "detached" });
+      await page.locator(".mail-row-avatar img").first().waitFor();
+    },
+  },
   {
     id: "mail-reader",
     instanceSettings: MAIL_ON,

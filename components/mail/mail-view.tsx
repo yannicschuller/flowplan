@@ -4,20 +4,24 @@
 // folder or the unified inbox (newest first, conversations, paged, synced
 // on open and kept current with IDLE) next to the reader – on phones one
 // after the other – the editor, search (cache at once, then the server),
-// and the keyboard shortcuts j/k, r, a, f, e, #, s, u, c, / and Enter (a
-// draft: back into the editor, flowplan#1409). Loaded on
+// and the keyboard shortcuts j/k, r, a, f, e, #, Delete, s, u, c, / and
+// Enter (a draft: back into the editor, flowplan#1409). Several rows are
+// chosen with Ctrl/Cmd-click, Shift-click or x and Shift+x (#1902). Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadView } from "../load-view";
-import { ArrowClockwise, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, Trash, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
 import { envelopeKey, isFlagged, isUnread, threadRows, type ListedEnvelope, type ThreadRow } from "@/lib/mail-app/inbox";
+import { chooseRange, chosenRows, mailGroups, NOTHING, pruneChosen, rowChosen, toggleRow, type Chosen } from "@/lib/mail-app/selection";
+import { isMacPlatform } from "@/lib/keymap";
 import { INBOX, mailHash, UNIFIED, type MailPlace } from "@/lib/mail-app/route";
 import type { DevicePrefs } from "@/lib/mail-app/prefs";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
+import { confirmDanger } from "../confirm-dialog";
 import { showToast } from "../toast";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
@@ -29,6 +33,7 @@ import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-acti
 import { pendingMailCardOpen, pendingMailCompose, subscribeMailKnown, takeMailCardOpen, takeMailCompose } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
+import { RowAvatar } from "./row-avatar";
 import { haptic } from "@/lib/haptics";
 import { MailSettingsDialog } from "./mail-settings";
 import { listKey, type MailRuntime, type SendJob } from "./runtime";
@@ -127,19 +132,27 @@ const LONG_PRESS_MS = 480;
 function MessageRow({
   row,
   selected,
+  chosen,
+  avatar,
   unified,
   accounts,
   team,
   onOpen,
+  onChoose,
   onMenu,
 }: {
   row: ThreadRow;
   selected: boolean;
+  // One of several rows chosen at once (#1902).
+  chosen: boolean;
+  // Website icons are on for an account of this list (#1903).
+  avatar: boolean;
   unified: boolean;
   accounts: MailAccount[];
   // A shared mailbox's team inbox: to whom it is assigned, its status.
   team?: ReactNode;
   onOpen: (e: ListedEnvelope) => void;
+  onChoose: (row: ThreadRow, range: boolean) => void;
   onMenu: (row: ThreadRow, x: number, y: number, from: HTMLElement) => void;
 }) {
   const t = useT();
@@ -153,7 +166,7 @@ function MessageRow({
   const account = unified && accounts.length > 1 ? accounts.find((a) => a.id === e.account) : null;
   const href = `#${mailHash({ account: unified ? UNIFIED : e.account, folder: e.folder, uid: e.uid, messageAccount: unified ? e.account : null })}`;
   return (
-    <li className="mail-row" data-unread={unread ? "" : undefined} data-selected={selected ? "" : undefined}>
+    <li className="mail-row" data-unread={unread ? "" : undefined} data-selected={selected ? "" : undefined} data-chosen={chosen ? "" : undefined} data-key={row.key}>
       <a
         href={href}
         aria-current={selected ? "true" : undefined}
@@ -164,9 +177,22 @@ function MessageRow({
             press.current = null;
             return;
           }
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+          if (event.button !== 0 || event.altKey) return;
+          // Choosing several (#1902): Ctrl, on a Mac Cmd, and Shift. A middle
+          // click still opens a new tab.
+          if (event.shiftKey || (isMacPlatform() ? event.metaKey : event.ctrlKey)) {
+            event.preventDefault();
+            event.currentTarget.focus({ preventScroll: true });
+            onChoose(row, event.shiftKey);
+            return;
+          }
+          if (event.metaKey || event.ctrlKey) return;
           event.preventDefault();
           onOpen(e);
+        }}
+        // Shift+click would select the page's text up to here.
+        onMouseDown={(event) => {
+          if (event.shiftKey) event.preventDefault();
         }}
         onContextMenu={(event) => {
           event.preventDefault();
@@ -214,6 +240,7 @@ function MessageRow({
           press.current = null;
         }}
       >
+        {avatar && <RowAvatar envelope={e} />}
         <span className="mail-row-top">
           <span className="mail-row-from">
             {unread && <span className="mail-row-dot" aria-hidden="true" />}
@@ -242,6 +269,7 @@ function MessageRow({
           </span>
         )}
         {unread && <span className="sr-only">{t(", ungelesen", ", unread")}</span>}
+        {chosen && <span className="sr-only">{t(", ausgewählt", ", selected")}</span>}
       </a>
     </li>
   );
@@ -396,6 +424,17 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     () => (teamView === "all" ? rows : rows.filter((r) => inTeamView(teamView, teamItemOf(snapshot.teams[place.account]?.inbox, convKeys, r), r.latest.date, ctx.userId))),
     [rows, teamView, snapshot.teams, place.account, convKeys, ctx.userId],
   );
+  // Several rows chosen (#1902): gone with another folder, search or view,
+  // and what leaves the list leaves the choice.
+  const [chosen, setChosen] = useState<Chosen>(NOTHING);
+  const anchor = useRef<string | null>(null);
+  const clearChosen = useCallback(() => {
+    anchor.current = null;
+    setChosen((c) => (c.size ? NOTHING : c));
+  }, []);
+  useEffect(clearChosen, [clearChosen, place.account, place.folder, results?.query, teamView]);
+  useEffect(() => setChosen((c) => pruneChosen(listRows, c)), [listRows]);
+  const picked = useMemo(() => chosenRows(listRows, chosen), [listRows, chosen]);
   // "Dir zugewiesen": said once per unlock for each shared mailbox.
   const announced = useRef(new Set<string>());
   useEffect(() => {
@@ -508,10 +547,75 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     open(ctx.phone ? null : (next?.latest ?? null));
   };
 
+  // ---- Several at once ----
+  const choose = (row: ThreadRow, range: boolean) => {
+    if (range) setChosen(chooseRange(listRows, chosen, anchor.current ?? selectedRow?.key ?? null, row));
+    else setChosen(toggleRow(chosen, row));
+    // A range grows from where it began.
+    if (!range || !anchor.current) anchor.current = range ? (selectedRow?.key ?? row.key) : row.key;
+  };
+  // The bar's button went away with the choice: the focus goes back to the list.
+  const focusList = (index: number) =>
+    setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const links = listRef.current?.querySelectorAll<HTMLAnchorElement>(".mail-row > a");
+      links?.[Math.min(index, links.length - 1)]?.focus({ preventScroll: true });
+    });
+  const dropChosen = () => {
+    const index = listRows.findIndex((r) => rowChosen(r, chosen));
+    clearChosen();
+    focusList(Math.max(0, index));
+  };
+  // Deletes the chosen rows, or the open mail: into the trash. What would go
+  // for good – from the trash, or without one – is asked for first.
+  const removing = useRef(false);
+  const removeMails = async () => {
+    const messages = picked.length ? picked.flatMap((r) => r.messages) : selected ? [selected] : [];
+    if (!messages.length || removing.current) return;
+    const index = picked.length ? listRows.indexOf(picked[0]) : -1;
+    const closes = !picked.length || (!!selectedRow && picked.includes(selectedRow));
+    removing.current = true;
+    try {
+      const groups = mailGroups(messages);
+      const final = await Promise.all(groups.map((g) => runtime.removesForGood(g.account, g.folder)));
+      const n = groups.reduce((sum, g, i) => sum + (final[i] ? g.uids.length : 0), 0);
+      if (
+        n > 0 &&
+        !(await confirmDanger(
+          n === 1 ? t("Diese Mail endgültig löschen? Das lässt sich nicht rückgängig machen.", "Delete this mail for good? This cannot be undone.") : t(`${n} Mails endgültig löschen? Das lässt sich nicht rückgängig machen.`, `Delete ${n} mails for good? This cannot be undone.`),
+          t("Endgültig löschen", "Delete permanently"),
+        ))
+      )
+        return;
+      if (closes) open(null);
+      clearChosen();
+      // The next deletion need not wait for the server.
+      removing.current = false;
+      const work = groups.map((g) => runtime.remove(g.account, g.folder, g.uids));
+      if (index >= 0) focusList(index);
+      const failed = (await Promise.allSettled(work)).find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
+    } catch (err) {
+      ctx.notifyError(mailErrorText(err, t, ctx.boot));
+    } finally {
+      removing.current = false;
+    }
+  };
+  // The bar's button says what it does (once the folders are known).
+  const pickedFinal =
+    picked.length > 0 &&
+    picked.every((r) =>
+      r.messages.every((m) => {
+        const trash = runtime.folderOf(m.account, "trash");
+        return !!snapshot.folders[m.account]?.length && (!trash || trash.path === m.folder);
+      }),
+    );
+
   // ---- Keyboard ----
   // What the handler below needs of the current render (it is registered once).
-  const stateRef = useRef({ rows: listRows, selected, compose, link, settingsOpen, reply, draftish, editDraftOf });
-  stateRef.current = { rows: listRows, selected, compose, link, settingsOpen, reply, draftish, editDraftOf };
+  const state = { rows: listRows, selected, selectedRow, busy: !!(compose || link || settingsOpen || rowMenu || snoozing || scheduledOpen || rulesOpen || sendLater || editing), reply, draftish, editDraftOf, picked, choose, dropChosen, removeMails };
+  const stateRef = useRef(state);
+  stateRef.current = state;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -519,7 +623,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       if (target?.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;
       const s = stateRef.current;
-      if (s.compose || s.link || s.settingsOpen) return;
+      if (s.busy) return;
       const index = s.rows.findIndex((r) => s.selected && r.messages.some((m) => envelopeKey(m) === envelopeKey(s.selected!)));
       const e = s.selected;
       const act = (work: () => Promise<unknown>) => void work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
@@ -553,11 +657,22 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           }
           break;
         }
+        // Choosing without the mouse: the focused row, else the open one.
+        case "x":
+        case "X": {
+          const key = target?.closest<HTMLElement>(".mail-row")?.dataset.key;
+          const row = key ? s.rows.find((r) => r.key === key) : s.selectedRow;
+          if (row) s.choose(row, event.shiftKey);
+          break;
+        }
+        // On a Mac the delete key is Backspace.
+        case "Backspace":
+        case "Delete":
         case "#":
-          if (e) {
-            open(null);
-            act(() => runtime.remove(e.account, e.folder, [e.uid]));
-          }
+          if (event.key === "Backspace" && !isMacPlatform()) return;
+          // Not for a focused item of the sidebar, and once per press.
+          if (event.key !== "#" && (event.shiftKey || (target && target !== document.body && !target.closest(".mail-screen")))) return;
+          if (!event.repeat) void s.removeMails();
           break;
         case "s":
           if (e) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Flagged", !isFlagged(e)));
@@ -566,7 +681,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           if (e && !isUnread(e)) act(() => runtime.setFlag(e.account, e.folder, [e.uid], "\\Seen", false));
           break;
         case "Escape":
-          if (e) open(null);
+          if (s.picked.length) s.dropChosen();
+          else if (e) open(null);
           break;
         case "Enter":
           // An open draft: continue writing it (a focused row or button does its own thing).
@@ -617,6 +733,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const phoneReader = ctx.phone && !!place.uid;
   const loading = !!list?.loading;
   const listError = list?.error;
+  // Website icons (#1903): the initials' column while an account shown here has them on.
+  const avatars = (unified ? accounts.map((a) => a.id) : [place.account]).some((id) => snapshot.settings.iconAccounts.includes(id));
   const planned = snapshot.organise;
   const plannedCount = planned.scheduled.length + planned.snoozed.length + planned.followUps.filter((f) => f.fired).length;
   // Above the open conversation; on phones below it (the back button stays on top).
@@ -741,7 +859,14 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                     ) : undefined
                   }
                   selected={!!selectedRow && row.key === selectedRow.key}
-                  onOpen={openRow}
+                  chosen={rowChosen(row, chosen)}
+                  avatar={avatars}
+                  onOpen={(m) => {
+                    clearChosen();
+                    anchor.current = row.key;
+                    openRow(m);
+                  }}
+                  onChoose={choose}
                   onMenu={(r, x, y, from) => setRowMenu({ row: r, x, y, from })}
                 />
               ))}
@@ -756,6 +881,20 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             <div className="mail-list-more">
               <Button size="sm" loading={loading} onClick={() => void runtime.loadMore(place.account, place.folder)}>
                 {t("Ältere laden", "Load older")}
+              </Button>
+            </div>
+          )}
+          <p className="sr-only" role="status">
+            {picked.length > 0 && t(`${picked.length} ausgewählt`, `${picked.length} selected`)}
+          </p>
+          {picked.length > 0 && (
+            <div className="mail-chosen" role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
+              <span className="mail-chosen-count">{t(`${picked.length} ausgewählt`, `${picked.length} selected`)}</span>
+              <Button size="sm" variant="ghost" onClick={dropChosen}>
+                {t("Auswahl aufheben", "Clear selection")}
+              </Button>
+              <Button size="sm" variant={pickedFinal ? "danger" : "secondary"} icon={<Trash size={16} />} onClick={() => void removeMails()}>
+                {pickedFinal ? t("Endgültig löschen", "Delete permanently") : t("In den Papierkorb", "Move to trash")}
               </Button>
             </div>
           )}
