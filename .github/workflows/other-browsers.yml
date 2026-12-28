@@ -12,6 +12,8 @@ on:
   schedule:
     # On the default branch (main), after the nightly Chromium run started.
     - cron: "11 3 * * *"
+  push: # temporary, for one run
+    branches: [fix/engines-rest]
   workflow_dispatch:
     inputs:
       only:
@@ -61,6 +63,12 @@ jobs:
         run: |
           npx playwright install "$BROWSER"
           timeout 600 npx playwright install-deps "$BROWSER"
+      - name: Probe
+        if: matrix.browser == 'firefox'
+        continue-on-error: true
+        run: |
+          timeout 120 node scripts/probe.mjs
+          timeout 120 xvfb-run -a node scripts/probe.mjs headed
       - uses: actions/cache/restore@v6
         with:
           path: vendor/drawio
