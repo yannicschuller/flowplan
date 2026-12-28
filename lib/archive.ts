@@ -102,6 +102,7 @@ import { z } from "zod";
 import { all, one, run, id, nowText, transaction, audit, sql } from "./db";
 import { SPACE_ORDER } from "./space-order";
 import { requireMember, pageRole, spaceRole, isGuest } from "./permissions";
+import { canSeeScopedTemplate } from "./meta-scope-server";
 import { applyPortableMeta, canManageTaxonomy, importTaxonomy, portableMeta, portableMetaSchema, workspaceProperties, workspaceTags } from "./page-properties-server";
 import { PAGE_PROPERTY_TYPES } from "./page-properties";
 import { HttpError } from "./auth";
@@ -515,8 +516,9 @@ async function snapshotFor(user: Identity, wid: string) {
   const spaceIds = new Set(pages.map((p) => p.space_id));
   const binaries = new Map<string, ArchiveEntry>();
   let bytes = 0;
-  // Space-scoped tags, definitions and templates (#136) only of spaces the
-  // person may open – as in the tag picker and the template gallery.
+  // Space-scoped tags and definitions (#136) only of spaces the person may
+  // open – as in the tag picker; templates as in the gallery
+  // (canSeeScopedTemplate()).
   const owner = await canManageTaxonomy(user, wid);
   const spaceVisible = new Map<string, boolean>();
   const canOpenSpace = async (spaceId: string | null | undefined) => {
@@ -646,7 +648,7 @@ async function snapshotFor(user: Identity, wid: string) {
       wid,
       (await isGuest(user, wid)) ? 1 : 0,
       user.id,
-    ), async (t) => t.created_by === user.id || await canOpenSpace(t.space_id)), async ({ space_id: _space, created_by: _by, ...t }) => ({
+    ), async (t) => t.created_by === user.id || await canSeeScopedTemplate(user, { workspace_id: wid, space_id: t.space_id })), async ({ space_id: _space, created_by: _by, ...t }) => ({
       ...t,
       files: (await all<{
         id: string;

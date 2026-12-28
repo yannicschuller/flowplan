@@ -361,6 +361,7 @@ import { creatableRelations, relatedForView, validateDatabaseRelations } from ".
 import { configureRelation } from "./two-way-relations";
 import { relationPairs, restoreRelationPairs } from "./relation-sync";
 import { duplicatePageTree, withDeferredCopyPlacement } from "./page-tree";
+import { privateSpaceOf, requireCopyBeside, requireTakeOut } from "./private-spaces";
 import { PAGES_BULK_MAX } from "./bulk-limits";
 import { applyStarterTemplate, starterTemplates } from "./starter-templates";
 import { catalogFor } from "./template-catalogs";
@@ -1212,6 +1213,7 @@ async function moveDestination(user: Identity, p: Page, b: Record<string, unknow
     target?.space_id ||
     (b.spaceId ? uuid.parse(b.spaceId) : p.space_id);
   const destination = await one<Space>("SELECT * FROM spaces WHERE id=?", sid);
+  if (destination) await requireTakeOut(user, p.space_id, destination);
   return { placement, target, parent, parentRow, destinationParent, sid, destination };
 }
 async function descendants(pid: string): Promise<string[]> {
@@ -3243,6 +3245,7 @@ async function runCommand(
         // Nothing new of a kind switched off for the instance (#386) or
         // for its workspace (#836).
         await requireModuleIn(kindModule(source.kind), source.workspace_id);
+        await requireCopyBeside(user, source);
         result = await duplicatePageTree(user, source);
         break;
       }
@@ -5554,9 +5557,13 @@ async function runCommand(
         if (!member) throw new HttpError(404, "Mitglied nicht gefunden.");
         if (guest && member.role === "owner")
           throw new HttpError(400, "Eigentümer können keine Gäste sein.");
-        // A guest manages no space: their spaces go to the owner acting.
+        // A guest manages no space: their spaces go to the owner acting –
+        // but not their private ones (with the sub-spaces that inherit from
+        // them), whose content nobody else has seen.
         if (guest)
-          await run("UPDATE spaces SET owner_id=?,version=version+1 WHERE workspace_id=? AND owner_id=?", user.id, wid(), target);
+          for (const space of await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND owner_id=?", wid(), target))
+            if ((await privateSpaceOf(space))?.owner_id !== target)
+              await run("UPDATE spaces SET owner_id=?,version=version+1 WHERE id=?", user.id, space.id);
         if (guest)
           await run(
             "INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?) ON CONFLICT DO NOTHING",

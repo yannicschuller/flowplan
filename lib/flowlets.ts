@@ -368,6 +368,8 @@ export async function approveFlowlet(user: Identity, input: Record<string, unkno
   const row = await requireFlowletRow(b.pluginId);
   // On a page: who may edit it; on the start page (#1496): an editor of the workspace.
   await requireHost(user, b, row.workspace_id, true);
+  // It counts for the whole workspace: not by a guest a page is shared with.
+  if (await isGuest(user, row.workspace_id)) throw new HttpError(403, "Berechtigungen eines Flowlets geben nur Mitglieder des Arbeitsbereichs frei.");
   if (row.active_version !== b.hash) throw new HttpError(409, "Diese Version ist nicht mehr aktiv. Bitte neu laden.");
   const version = (await versionOf(row.id, b.hash))!;
   const grants = approvedGrants(manifestOf(version).grants, b.optional);

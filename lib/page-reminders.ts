@@ -159,7 +159,7 @@ export async function setPageReminder(user: Identity, input: unknown, now = Date
       now,
     );
   }
-  return { reminder: shape(stored, await titleOf(page, rowId), shownPageIcon(page.icon, page.kind), false, !!(await tasksOfReminder(stored)).length) };
+  return { reminder: shape(stored, (await journalLocked(user, page)) ? "" : await titleOf(page, rowId), shownPageIcon(page.icon, page.kind), false, !!(await tasksOfReminder(stored)).length) };
 }
 
 // Command "pageReminder.delete": only the person's own.
@@ -191,7 +191,7 @@ export async function listPageReminders(user: Identity, input: unknown) {
     ...params,
   );
   const readable = new Map<string, Page | null>();
-  // Databases locked for the person: their records have no title here.
+  // Pages locked for the person (a journal's PIN): no title of theirs here.
   const locked = new Set<string>();
   const done = doneCache();
   const reminders: PageReminder[] = [];
@@ -203,7 +203,7 @@ export async function listPageReminders(user: Identity, input: unknown) {
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(shape(r, r.row_id && locked.has(page.id) ? "" : await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
+    reminders.push(shape(r, locked.has(page.id) ? "" : await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }

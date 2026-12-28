@@ -44,6 +44,8 @@ export type PluginInfo = {
   consent?: ConsentState;
   // Whether the reader may open it in the editor (lib/flowlet-drafts.ts).
   canEdit?: boolean;
+  // False for guests: a Flowlet's permissions are approved by members.
+  canApprove?: boolean;
   // Who published it in the Marketplace (null: uploaded here).
   publisher?: string | null;
 };
