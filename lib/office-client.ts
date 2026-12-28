@@ -4,7 +4,7 @@
 // the page with the editor (/office/<id>), always in a tab of its own.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fileIdOf } from "./file-cells";
-import { officeHash, officeModeFor, officePageUrl, type OfficeKind, type OfficeMode, type OfficeOffer, type OfficeStart } from "./office-edit";
+import { officeHash, officeModeFor, officePageFrom, type OfficeKind, type OfficeMode, type OfficeOffer, type OfficeStart } from "./office-edit";
 import { PAGE_LOCALE } from "./locale-tag";
 import { loadServerMessages, serverMessage } from "./server-message";
 
@@ -48,7 +48,7 @@ export function openOfficePage(fileId: string): boolean {
     location.hash = officeHash(fileId);
     return true;
   }
-  const tab = window.open(officePageUrl(fileId), "_blank");
+  const tab = window.open(officePageFrom(fileId, location.hash), "_blank");
   if (!tab) return false;
   // The page shows a frame of another server: it gets no way back here.
   tab.opener = null;

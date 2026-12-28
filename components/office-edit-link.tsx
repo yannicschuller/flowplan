@@ -8,7 +8,7 @@ import { Eye, NotePencil } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { fileIdOf } from "@/lib/file-cells";
 import { useOfficeMode, useOfficeOffer } from "@/lib/office-client";
-import { officeHash, officePageUrl } from "@/lib/office-edit";
+import { officeHash, officePageFrom, officePageUrl } from "@/lib/office-edit";
 import "@/app/office-edit.css";
 
 export function OfficeEditLink({ src, name, className, view = false }: { src: string; name: string; className: string; view?: boolean }) {
@@ -22,6 +22,10 @@ export function OfficeEditLink({ src, name, className, view = false }: { src: st
       className={className}
       href={own ? officeHash(fileIdOf(src)!) : officePageUrl(fileIdOf(src)!)}
       {...(own ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+      // Where it is opened from is known at the click.
+      onClick={(e) => {
+        if (!own) e.currentTarget.href = officePageFrom(fileIdOf(src)!, location.hash);
+      }}
       data-office-edit={mode}
       draggable={false}
       aria-label={edit ? t(`${name} bearbeiten`, `Edit ${name}`) : t(`${name} im Office-Editor ansehen`, `View ${name} in the office editor`)}
