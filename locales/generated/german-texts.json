@@ -102,10 +102,6 @@
     "Nachtragen",
     "Übernehmen"
   ],
-  "Add a comment": [
-    "Kommentar hinzufügen",
-    "Kommentar schreiben"
-  ],
   "Add a passkey": [
     "Passkey erstellen",
     "Passkey hinzufügen"
@@ -113,6 +109,10 @@
   "Add attendees": [
     "Teilnehmende hinzufügen",
     "Teilnehmer eintragen"
+  ],
+  "Add icon": [
+    "Icon hinzufügen",
+    "Symbol hinzufügen"
   ],
   "Add time: {0}": [
     "Uhrzeit hinzufügen: {0}",
@@ -179,9 +179,17 @@
     "Alle Datensätze",
     "Alle Einträge"
   ],
+  "Already added": [
+    "Schon da",
+    "Schon hinzugefügt"
+  ],
   "Answer options": [
     "Antwortmöglichkeiten",
     "Antwortoptionen"
+  ],
+  "Any time": [
+    "Beliebig",
+    "Egal"
   ],
   "Anyone": [
     "Alle",
@@ -196,6 +204,10 @@
     "Aussehen",
     "Darstellung",
     "Erscheinungsbild"
+  ],
+  "Appearance & layout": [
+    "Darstellung & Layout",
+    "Darstellung und Layout"
   ],
   "Apply": [
     "Anwenden",
@@ -213,6 +225,10 @@
   "Approved": [
     "Abgenommen",
     "Genehmigt"
+  ],
+  "Archive": [
+    "Archiv",
+    "Archivieren"
   ],
   "Arrow": [
     "Pfeil",
@@ -239,10 +255,6 @@
   "Back beside the page": [
     "Wieder neben der Seite zeigen",
     "Zurück neben die Seite"
-  ],
-  "Back to “{0}”": [
-    "Zurück zu „{0}“",
-    "Zurück zur Ansicht „{0}“"
   ],
   "Backup": [
     "Backup",
@@ -422,6 +434,10 @@
     "Fortsetzen",
     "Weiter",
     "Weiterschreiben"
+  ],
+  "Copying failed.": [
+    "Kopieren fehlgeschlagen.",
+    "Kopieren nicht möglich."
   ],
   "Create": [
     "Anlegen",
@@ -659,9 +675,21 @@
     "Füllen",
     "Füllung"
   ],
+  "Filter": [
+    "Filter",
+    "Filtern"
+  ],
+  "Filter||noun": [
+    "Filter",
+    "Filter||noun"
+  ],
   "Fit to width": [
     "An Breite anpassen",
     "An die Breite anpassen"
+  ],
+  "Flag": [
+    "Flagge",
+    "Markierung"
   ],
   "Flag||action": [
     "Markieren",
@@ -705,9 +733,17 @@
     "Allgemein",
     "Standard"
   ],
+  "Group": [
+    "Gruppe",
+    "Gruppieren"
+  ],
   "Group name": [
     "Gruppenname",
     "Name der Gruppe"
+  ],
+  "Hidden": [
+    "Ausgeblendet",
+    "Verdeckt"
   ],
   "Hide": [
     "Ausblenden",
@@ -717,9 +753,17 @@
     "Hervorheben",
     "Markieren"
   ],
+  "Home": [
+    "Start",
+    "Startseite"
+  ],
   "Icon": [
     "Icon",
     "Symbol"
+  ],
+  "Import": [
+    "Import",
+    "Importieren"
   ],
   "imported": [
     "importiert",
@@ -783,6 +827,10 @@
     "Lane",
     "Spur"
   ],
+  "Last used": [
+    "Zuletzt benutzt",
+    "Zuletzt verwendet"
+  ],
   "last used {0}": [
     "zuletzt benutzt {0}",
     "zuletzt genutzt {0}"
@@ -793,7 +841,6 @@
   ],
   "Layout": [
     "Anordnung",
-    "Aufbau",
     "Darstellung",
     "Layout"
   ],
@@ -842,6 +889,10 @@
   "List item": [
     "Listeneintrag",
     "Listenpunkt"
+  ],
+  "Live": [
+    "Live",
+    "Läuft"
   ],
   "Load more": [
     "Mehr laden",
@@ -940,10 +991,6 @@
     "Monate",
     "Monaten"
   ],
-  "More": [
-    "Mehr",
-    "Weitere"
-  ],
   "More formatting": [
     "Mehr Formatierung",
     "Weitere Formatierungen"
@@ -952,6 +999,10 @@
     "Mehr Optionen",
     "Weitere Optionen"
   ],
+  "More text formats": [
+    "Mehr Textformate",
+    "Weitere Textformate"
+  ],
   "Move {0} down": [
     "{0} nach hinten",
     "{0} nach unten"
@@ -959,6 +1010,10 @@
   "Move {0} up": [
     "{0} nach oben",
     "{0} nach vorne"
+  ],
+  "Move down": [
+    "Nach unten",
+    "Nach unten verschieben"
   ],
   "Move earlier": [
     "Nach vorn",
@@ -971,6 +1026,10 @@
   "Move right": [
     "Nach rechts",
     "Nach rechts verschieben"
+  ],
+  "Move up": [
+    "Nach oben",
+    "Nach oben verschieben"
   ],
   "Move up: {0}": [
     "Nach oben: {0}",
@@ -1031,6 +1090,10 @@
   "No password": [
     "Kein Passwort",
     "Ohne Passwort"
+  ],
+  "No results": [
+    "Keine Ergebnisse",
+    "Keine Treffer"
   ],
   "Nobody": [
     "Niemand",
@@ -1119,6 +1182,10 @@
   "Open record": [
     "Eintrag öffnen",
     "Zum Eintrag"
+  ],
+  "Optional": [
+    "Freiwillig",
+    "Optional"
   ],
   "Other": [
     "Andere",
@@ -1279,13 +1346,17 @@
     "Begründung",
     "Grund"
   ],
+  "Recent": [
+    "Zuletzt",
+    "Zuletzt besucht"
+  ],
   "Recently used": [
     "Zuletzt benutzt",
     "Zuletzt verwendet"
   ],
-  "Record": [
-    "Datensatz",
-    "Eintrag"
+  "Recents": [
+    "Zuletzt bearbeitet",
+    "Zuletzt geöffnet"
   ],
   "Record cover": [
     "Cover des Eintrags",
@@ -1306,6 +1377,10 @@
   "Record template": [
     "Datensatzvorlage",
     "Eintragsvorlage"
+  ],
+  "Record||database noun": [
+    "Datensatz",
+    "Eintrag"
   ],
   "Recording": [
     "Aufnahme",
@@ -1350,6 +1425,10 @@
   "Remove time": [
     "Uhrzeit entfernen",
     "Zeit entfernen"
+  ],
+  "Rename": [
+    "Titel umbenennen",
+    "Umbenennen"
   ],
   "Required": [
     "Pflicht",
@@ -1405,7 +1484,8 @@
   ],
   "Search pages": [
     "Seite suchen",
-    "Seiten durchsuchen"
+    "Seiten durchsuchen",
+    "Seiten suchen"
   ],
   "Search records": [
     "Einträge durchsuchen",
@@ -1416,6 +1496,10 @@
     "Einträge durchsuchen …",
     "Einträge suchen …"
   ],
+  "Search settings": [
+    "Einstellung suchen",
+    "Einstellungen suchen"
+  ],
   "Search templates": [
     "Vorlagen durchsuchen",
     "Vorlagen suchen"
@@ -1423,6 +1507,10 @@
   "Searching …": [
     "Suche läuft …",
     "Wird gesucht …"
+  ],
+  "Sections": [
+    "Abschnitte",
+    "Bereiche"
   ],
   "Select all shown": [
     "Alle angezeigten auswählen",
@@ -1465,11 +1553,19 @@
     "Blätter",
     "Tabellenblätter"
   ],
+  "Shortcuts": [
+    "Tastenkürzel",
+    "Verknüpfungen"
+  ],
   "Show": [
     "Anzahl",
     "Anzeigen",
     "Einblenden",
     "Zeigen"
+  ],
+  "Show all": [
+    "Alle anzeigen",
+    "Alle einblenden"
   ],
   "Show all {0}": [
     "Alle {0} anzeigen",
@@ -1478,6 +1574,14 @@
   "Show the whole image": [
     "Ganzes Bild anzeigen",
     "Ganzes Bild zeigen"
+  ],
+  "Shown": [
+    "Angezeigt",
+    "Wird angezeigt"
+  ],
+  "Side peek": [
+    "Seitenleiste",
+    "Seitenvorschau"
   ],
   "Sign in with {0}": [
     "Bei {0} anmelden",
@@ -1576,6 +1680,10 @@
     "abgeschaltet",
     "ausgeschaltet"
   ],
+  "Switched off, its blocks only show their text.": [
+    "Ausgeschaltet zeigen ihre Blöcke nur ihren Text.",
+    "Ausgeschaltet zeigen seine Blöcke nur ihren Text."
+  ],
   "Sync now": [
     "Jetzt abgleichen",
     "Jetzt synchronisieren"
@@ -1651,10 +1759,6 @@
   "Time": [
     "Uhrzeit",
     "Zeit"
-  ],
-  "Time format": [
-    "Uhrzeit",
-    "Zeitformat"
   ],
   "Time||moment": [
     "Zeit",
@@ -1753,6 +1857,10 @@
     "Geändert",
     "Geändert am"
   ],
+  "Upload failed.": [
+    "Hochladen fehlgeschlagen.",
+    "Upload fehlgeschlagen."
+  ],
   "Upload failed. Try again.": [
     "Hochladen fehlgeschlagen. Versuche es noch einmal.",
     "Upload fehlgeschlagen. Versuche es noch einmal."
@@ -1818,10 +1926,6 @@
   "Workshop": [
     "Werkstatt",
     "Workshop"
-  ],
-  "Write a comment …": [
-    "Kommentar schreiben …",
-    "Schreibe einen Kommentar …"
   ],
   "years": [
     "Jahre",
