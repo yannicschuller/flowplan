@@ -92,7 +92,8 @@ import {
   Moon,
   Graph,
 } from "@phosphor-icons/react";
-import { Modal, PageIcon, api, requireConnection, sessionEnded } from "../ui";
+import { useNotSaved } from "../not-saved";
+import { Modal, PageIcon, api, isTransient, requireConnection, sessionEnded } from "../ui";
 import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { isPendingPage } from "@/lib/offline-pending";
@@ -225,6 +226,8 @@ import { presentationSlides } from "@/lib/whiteboard-frames";
 // Workshop facilitation: private mode, planning poker, timer music, gathering.
 import { boardSignal, useFacilitation, type ToolPanel } from "./facilitation";
 import { useBreakoutFollow } from "./breakout-follow";
+import { watchTexts } from "@/lib/whiteboard-lost-text";
+import { tellOverwritten } from "../replaced-draft";
 import { sharedUpdate } from "@/lib/whiteboard-private-mode";
 // Rack planning: racks, devices, ports and cables (#90).
 import { applyRackLayout, cableTypeFor, deviceOf, isCable, portAt, rackOf, remapRack, snapDevice, RACK_HEADER, RACK_U, RACK_FOOTER, RACK_MAX_U } from "@/lib/whiteboard-rack";
@@ -255,6 +258,7 @@ import { textMeasure } from "./text-fit-measure";
 import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
+import { useBackLayer } from "../use-back-layer";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -412,6 +416,7 @@ export default function Whiteboard({
   editable,
   pages,
   onReload,
+  onSaveFailed,
   onError,
   onOpenPage,
   userId = "",
@@ -439,6 +444,8 @@ export default function Whiteboard({
   editable: boolean;
   pages: PageRef[];
   onReload: () => void;
+  // The board's changes could not be saved (true), or can be again.
+  onSaveFailed?: (failed: boolean) => void;
   onError: (message: string) => void;
   onOpenPage: (pageId: string) => void;
 }) {
@@ -807,6 +814,24 @@ export default function Whiteboard({
       doc.off("update", onUpdate);
     };
   }, [doc, itemsMap, read, keep]);
+  // Somebody else changed a text: an open field shows it, so that what is
+  // typed next goes on from there; one's own text that went is told.
+  const openText = useRef<string | null>(null);
+  openText.current = editing;
+  useEffect(
+    () =>
+      watchTexts(itemsMap, {
+        lost: tellOverwritten,
+        replaced: (element, text) => {
+          const field = openText.current === element ? container.current?.querySelector<HTMLTextAreaElement>("textarea.wb-editor") : null;
+          if (!field || field.value === text) return;
+          const at = Math.min(field.selectionStart, text.length);
+          field.value = text;
+          field.setSelectionRange(at, at);
+        },
+      }),
+    [itemsMap],
+  );
   // Start with the whole board in view (or the last view on this device).
   useEffect(() => {
     try {
@@ -833,6 +858,14 @@ export default function Whiteboard({
     return () => clearTimeout(timer);
   }, [view, pageId]);
   // Exchange with the server like documents do; cursors travel along.
+  const notSaved = useNotSaved();
+  // The page's top bar says it too: on a phone the board's own state is in a menu.
+  const refusedSave = status === "failed";
+  useEffect(() => {
+    if (!refusedSave) return;
+    onSaveFailed?.(true);
+    return () => onSaveFailed?.(false);
+  }, [refusedSave, onSaveFailed]);
   const sync = useCallback(async () => {
     // Signed out: the board's changes wait here until the next sign-in.
     // Made offline and not created yet: nothing to exchange.
@@ -877,6 +910,7 @@ export default function Whiteboard({
         keptUpTo.current = written.current;
         void parts.current?.drop();
       }
+      if (send) notSaved.clear();
       setStatus(dirty.current ? "Änderungen …" : "Gespeichert");
     } catch (e) {
       if (send) {
@@ -888,14 +922,17 @@ export default function Whiteboard({
       // The server's message, in the language it is shown in.
       if (message === serverMessage(NEW_GENERATION)) onReload();
       else {
-        setStatus(navigator.onLine ? "Speichern fehlgeschlagen" : "Offline");
-        if (navigator.onLine && send) onError(message);
+        // The server is briefly away, or only the check for others' changes
+        // failed: the next tick asks again. Signed out, the banner says so.
+        const refused = navigator.onLine && send && !isTransient(e) && !sessionEnded();
+        setStatus(!navigator.onLine ? "offline" : refused ? "failed" : sessionEnded() ? "unsaved" : "retrying");
+        if (refused) notSaved.show("drawing", message, () => syncNow.current());
       }
     } finally {
       inflight.current = false;
       if (send) travelling.current = false;
     }
-  }, [doc, editable, generation, onError, onReload, pageId, guest, keep]);
+  }, [doc, editable, generation, onReload, pageId, guest, keep, notSaved]);
   // Own changes go out within the tick, others' after their signal; without
   // the live channel every tick asks, with it a full check every 20 s.
   const syncNow = useRef(() => {});
@@ -1422,6 +1459,14 @@ export default function Whiteboard({
       document.removeEventListener("keydown", key, true);
     };
   }, [moreOpen, actionsOpen, plusOpen, moderationOpen]);
+  useBackLayer(moreOpen || actionsOpen || plusOpen || moderationOpen, () => {
+    setMoreOpen(false);
+    setActionsOpen(false);
+    setPlusOpen(false);
+    setModerationOpen(false);
+  });
+  // (Private mode and estimating too, components/whiteboard/facilitation.tsx.)
+  useBackLayer(!!toolPanel, () => setToolPanel(null));
   // A tool's setup panel stays open while people work on the board (votes
   // are cast with it open); Escape in it closes it, back to "Moderation".
   useEffect(() => {
@@ -5757,8 +5802,9 @@ export default function Whiteboard({
         >
           {layout.dock && (
             <div className="wb-actions-zoom">
-              <span className="wb-status" aria-live="polite">
-                {statusLabel(status)}
+              <span className={`wb-status${refusedSave ? " wb-status-failed" : ""}`} aria-live="polite">
+                {/* Nothing to save for whoever may only look ("Nur lesen" in the top bar). */}
+                {editable && statusLabel(status)}
               </span>
               {zoomButtons}
             </div>
@@ -5940,8 +5986,8 @@ export default function Whiteboard({
           )}
           <span className="wb-sep" />
           {actionsToggle}
-          <span className="wb-status" aria-live="polite">
-            {statusLabel(status)}
+          <span className={`wb-status${refusedSave ? " wb-status-failed" : ""}`} aria-live="polite">
+            {editable && statusLabel(status)}
           </span>
         </div>
       )}

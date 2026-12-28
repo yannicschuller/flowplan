@@ -26,6 +26,7 @@ import { SECURITY_THRESHOLDS, withAccountNames } from "./security-detect";
 import { isSecurityKind, securityRules, type SecurityRule } from "./security-kinds";
 import { incidentThreshold, notificationPrefs } from "./notification-prefs";
 import type { Identity } from "./types";
+import { connectedAppOf } from "./api-tokens";
 import { dropLiveProjections } from "./shared-live";
 import { ct } from "./content-locale";
 import { proxyAuthConfig, wideTrustedProxies } from "./proxy-auth-config";
@@ -426,8 +427,8 @@ async function sessions(now: number) {
 }
 
 async function tokens() {
-  return (await all<{ id: string; name: string; scope: string; prefix: string; created_at: number; last_used_at: number | null; expires_at: number | null; owner: string; email: string }>(
-    `SELECT t.id,t.name,t.scope,t.prefix,t.created_at,t.last_used_at,t.expires_at,u.name owner,u.email FROM api_tokens t JOIN users u ON u.id=t.user_id
+  return (await all<{ id: string; name: string; scope: string; prefix: string; created_at: number; last_used_at: number | null; expires_at: number | null; owner: string; email: string; host: string | null }>(
+    `SELECT t.id,t.name,t.scope,t.prefix,t.created_at,t.last_used_at,t.expires_at,u.name owner,u.email,c.host FROM api_tokens t JOIN users u ON u.id=t.user_id LEFT JOIN oauth_connections c ON c.token_id=t.id
      WHERE t.expires_at IS NULL OR t.expires_at>? ORDER BY COALESCE(t.last_used_at,t.created_at) DESC LIMIT 200`,
     Date.now(),
   )).map((t) => ({
@@ -435,6 +436,9 @@ async function tokens() {
     name: t.name,
     scope: t.scope,
     prefix: t.prefix,
+    // An app connected by signing in (#1862, lib/oauth.ts), and its host.
+    app: t.host !== null,
+    host: t.host,
     createdAt: t.created_at,
     lastUsedAt: t.last_used_at,
     expiresAt: t.expires_at,
@@ -678,10 +682,12 @@ export async function securityAction(admin: Identity, input: unknown, requestHea
       await setUserDisabled(b.userId, true);
       securityEvent("admin.user", { actorId: admin.id, headers: requestHeaders, detail: `disabled ${b.userId}` });
       break;
-    case "token.revoke":
+    case "token.revoke": {
+      const app = await connectedAppOf(b.id);
       if ((await run("DELETE FROM api_tokens WHERE id=?", b.id)).changes)
-        securityEvent("account.token_revoked", { actorId: admin.id, headers: requestHeaders, detail: `by an administrator ${b.id}` });
+        securityEvent(app ? "account.app_disconnected" : "account.token_revoked", { actorId: admin.id, headers: requestHeaders, detail: `by an administrator ${b.id}` });
       break;
+    }
     case "share.revoke": {
       const link = await one<{ token: string; root_id: string }>("SELECT token,root_id FROM share_links WHERE token LIKE ?", `${b.id}%`);
       if (!link) {

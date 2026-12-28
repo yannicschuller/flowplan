@@ -22,7 +22,9 @@ Offline arbeitest du mit dem weiter, was das Gerät hat – im Browser mit einge
 
 Was du ohne Verbindung in Dokumente, Einträge, Whiteboards, Workflows, Notizbücher und Zeichenblöcke schreibst, bleibt auf dem Gerät und wird gesendet, sobald die Instanz wieder antwortet – auch wenn die Seite geschlossen ist und auch nach dem Neuladen oder einem Neustart der App. Flowplan muss dafür nur geöffnet sein.
 
-Bis dahin steht oben die Wolke **Nicht gesendet** mit der Zahl der Seiten. Ein Klick zeigt, welche es sind und worauf sie warten; **Jetzt senden** versucht es sofort.
+Bis dahin steht oben die Wolke **Nicht gesendet** mit der Zahl der Seiten. Ein Klick zeigt, welche es sind und worauf sie warten; **Jetzt senden** versucht es sofort. {since=0.17.1} Ist nach einer Unterbrechung alles auf dem Server, sagt Flowplan kurz „Wieder online, alles übertragen.“
+
+{since=0.17.1} Lehnt der Server das Speichern ab, obwohl du verbunden bist, steht dort „Nicht gespeichert. Dein Text steht noch hier.“ mit **Erneut speichern**, und oben auf der Seite **Nicht gespeichert**, bis es geklappt hat. Flowplan versucht es auch von selbst weiter.
 
 - **Gesperrte Seite:** Die Änderungen warten, bis du die Seite entsperrst.
 - **Seite gelöscht, nur noch lesbar oder durch eine andere Version ersetzt (Whiteboard, Workflow):** Die Änderungen bleiben mit dem Grund in der Liste. **Text kopieren** rettet den Text eines Dokuments, **Verwerfen** löscht die Änderungen vom Gerät. Kommt die Seite aus dem Papierkorb zurück, werden sie doch noch gesendet.

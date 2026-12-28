@@ -7,7 +7,8 @@
 // Docs and Maps may be embedded (#1095, #1220, lib/embed-providers.ts), and
 // the Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts),
 // and the office server that edits office files (#1664, lib/office-server.ts),
-// and folders as a network drive (#1663, lib/webdav.ts).
+// and folders as a network drive (#1663, lib/webdav.ts), and whether AI apps
+// may connect by signing in (#1862, lib/oauth.ts).
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
@@ -58,6 +59,9 @@ export default function ExtensionsSection() {
           s.webdav
             ? { tone: "ok", label: t("Netzlaufwerk an", "Network drive on") }
             : { tone: "off", label: t("Netzlaufwerk aus", "Network drive off") },
+          s.connectedApps
+            ? { tone: "ok", label: t("Apps per Anmeldung an", "Apps by signing in on") }
+            : { tone: "off", label: t("Apps per Anmeldung aus", "Apps by signing in off") },
           s.imageLibrary && data.imageLibrary && usedProvider(data.imageLibrary, s.imageLibraryProvider)
             ? { tone: "ok", label: t("Bildbibliothek an", "Image library on") }
             : { tone: "off", label: t("Bildbibliothek aus", "Image library off") },
@@ -183,6 +187,23 @@ export default function ExtensionsSection() {
         />
         <SettingRow label={t("Einrichten", "Set up||action")} description={t("Der Reverse Proxy muss die WebDAV-Methoden durchlassen; Windows braucht HTTPS.", "The reverse proxy has to let the WebDAV methods through; Windows needs HTTPS.")}>
           <FixLink href={docs("network-drive")}>{t("Anleitung", "Guide")}</FixLink>
+        </SettingRow>
+      </SettingGroup>
+      <SettingGroup
+        id="connected-apps"
+        title={t("Verbundene Apps", "Connected apps")}
+        description={t(
+          "KI-Apps wie ChatGPT verbinden sich, indem sich jemand in Flowplan anmeldet und den Zugriff erlaubt: nur lesen oder auch schreiben, immer mit den Rechten dieser Person und nie für die Verwaltung.",
+          "AI apps such as ChatGPT connect when someone signs in to Flowplan and allows the access: read only or also write, always with that person's permissions and never for administration.",
+        )}
+      >
+        <InstanceSwitch
+          field="connectedApps"
+          label={t("Apps per Anmeldung verbinden", "Connect apps by signing in")}
+          description={t("Ausgeschaltet haben verbundene Apps keinen Zugriff. Sie bleiben gespeichert und gehen nach dem Einschalten wieder. Persönliche API-Tokens betrifft das nicht.", "When off, connected apps have no access. They are kept and work again once it is on. Personal API tokens are not affected.")}
+        />
+        <SettingRow label={t("Einrichten", "Set up||action")} description={t("Flowplan braucht dafür eine Adresse mit https, die für die App erreichbar ist.", "Flowplan needs an address with https for this that the app can reach.")}>
+          <FixLink href={docs("mcp", "per-anmeldung-verbinden", "connect-by-signing-in")}>{t("Anleitung", "Guide")}</FixLink>
         </SettingRow>
       </SettingGroup>
       {data.imageLibrary && <ImageLibrarySettings view={data.imageLibrary} />}

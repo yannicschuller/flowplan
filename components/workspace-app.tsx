@@ -23,9 +23,14 @@ import { currentOS } from "@/lib/device-os";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
 import { confirmDanger, promptText } from "./confirm-dialog";
+import { backOnline } from "@/lib/back-online";
+import { unsentEntries } from "@/lib/unsent";
+import { unsentStorage } from "./unsent-store";
+import { copyOrShow } from "./copy-refused";
 import { OfflineStatus } from "./offline-status";
 import { UnsentNote } from "./unsent-note";
 import { useUnsentSync } from "./unsent-sync";
+import { ReadOnlyNote } from "./read-only-note";
 import { SaveStatusBadge, useSaveStatusStore } from "./save-status-badge";
 import { BrandMark } from "./brand-mark";
 import { BrandLogo, useBrand } from "./brand-logo";
@@ -191,6 +196,7 @@ import { loadChatNav, loadSidebarCalendar, loadSidebarMail, loadSidebarTasks, pr
 import { RoutePendingPlaceholder } from "./route-pending";
 import { MeetingsLoading, MyTasksLoading, PageBodyLoading, PageLoading, PageLoadingContent, pageLoadingLayoutClass, SettingsScreenLoading } from "./page-skeleton";
 import { pageSkeletonVariant, rememberPageShape } from "@/lib/page-skeleton";
+import { LoadFailed, SlowLoad } from "./load-state";
 import { PageMissing } from "./page-missing";
 import { classifyError } from "@/lib/error-kinds";
 import { routePendingDone } from "@/lib/route-pending";
@@ -465,6 +471,7 @@ import { boardFillsPage } from "@/lib/whiteboard-title-card";
 import { pageOpen as pageOpenPref, setPageOpenLocal } from "@/lib/page-open-pref-client";
 import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "@/lib/page-open-pref";
 import { OpenAsMenu, openAsLabel } from "./open-as-menu";
+import { useLongPress } from "./long-press";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
 import { formatDateTime, primeClockPref, reportDeviceClock, setClockPrefLocal } from "@/lib/clock";
@@ -492,6 +499,7 @@ import { OtherDeviceCall } from "./calls/other-device-call";
 import { isUndoSink } from "@/lib/system-undo";
 // The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
 // its own: loaded only when a theme other than Flowplan's is active.
+const FeatureOff = dynamic(() => import("./feature-off"), { ssr: false });
 const VocabularyHost = dynamic(() => import("./vocabulary-host").then((m) => m.VocabularyHost), { ssr: false });
 const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
 // Shown while the parts load, in the shape of the part (#1354): the
@@ -824,6 +832,7 @@ export default function WorkspaceApp({
   initial,
   useTemplate,
   inviteResult,
+  invitePage,
   joinResult,
   layout,
   maintenance = null,
@@ -839,6 +848,8 @@ export default function WorkspaceApp({
   useTemplate?: string;
   // Opened through an invitation link (?invite=…).
   inviteResult?: "accepted" | "invalid";
+  // The page the invitation shared.
+  invitePage?: string;
   // Opened through an invitation link for several people (?join=…, #320):
   // joined, a member already, or why the link did not open.
   joinResult?: string;
@@ -905,6 +916,9 @@ export default function WorkspaceApp({
     // A page that does not exist (any more) or is not shared with this
     // person (404/403): an empty state in its place instead of a toast.
     [missingPage, setMissingPage] = useState<{ id: string; status: number } | null>(null),
+    // A page that could not be loaded now (offline, a server error): why, in
+    // its place, with another try (components/load-state.tsx).
+    [failedPage, setFailedPage] = useState<{ id: string; error: unknown } | null>(null),
     [mobile, setMobile] = useState(false),
     // The keyboard shortcut overlay ("?", ⌘/, command, sidebar).
     [shortcuts, setShortcuts] = useState(false),
@@ -1119,6 +1133,27 @@ export default function WorkspaceApp({
   const pagesNow = boot.pages;
   const titleOf = useCallback((id: string) => pagesNow.find((p) => p.id === id)?.title || undefined, [pagesNow]);
   const unsent = useUnsentSync(boot.user.id, titleOf, online);
+  // Back online: the messages about it go, and once nothing waits on this
+  // device that is said (lib/back-online.ts).
+  const queueWaits = useRef(false);
+  queueWaits.current = !!(offlineQueue.queue.length || offlineQueue.failed.length || offlineQueue.syncing);
+  const [returned] = useState(() =>
+    backOnline({
+      waiting: () => {
+        const notes = unsentStorage();
+        return queueWaits.current || studyPendingFlag() || !!(notes && unsentEntries(notes, bootState.user.id).length);
+      },
+      onSent: () => {
+        if (!currentToast()) showToast({ text: tr("Wieder online, alles übertragen.", "Back online, everything sent."), duration: 4000 });
+      },
+    }),
+  );
+  useEffect(() => {
+    if (!online) return returned.stop();
+    const shown = currentToast();
+    if (shown?.offline) dismissToast(shown.id);
+  }, [online, returned]);
+  useEffect(() => returned.stop, [returned]);
   // The workspace's automatic link rules (#202) for every editor; set while
   // rendering so editors created in this render already have them.
   setAutoLinkRules(boot.linkRules);
@@ -1732,6 +1767,7 @@ export default function WorkspaceApp({
           text: view.title,
           detail: view.detail,
           tone: "error",
+          offline: view.kind === "offline",
           // Errors stay a little longer; one with a retry until it is used.
           duration: retry ? 12000 : 8000,
           ...(retry ? { action: { label: tr("Erneut versuchen", "Retry"), run: retry } } : {}),
@@ -2036,6 +2072,13 @@ export default function WorkspaceApp({
     const url = new URL(location.href);
     url.searchParams.delete("invite");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (invitePage && !url.hash) location.hash = `page=${invitePage}`;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A guest who comes for a page sees that page first; the introduction
+  // waits for a visit that starts elsewhere.
+  useLayoutEffect(() => {
+    if (initial.onboarding && initial.workspace.guest && (invitePage || /^#page=/.test(location.hash))) setOnboarding(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -2513,6 +2556,7 @@ export default function WorkspaceApp({
     },
     [setStatus, saveStatus],
   );
+  const boardSave = useCallback((failed: boolean) => setStatus(failed ? "failed" : "saved"), [setStatus]);
   // "Passwort wieder verlangen" on an unlocked protected page (#950): the space closes
   // for this session.
   const lockProtectedNow = async () => {
@@ -2685,6 +2729,11 @@ export default function WorkspaceApp({
   }, []);
   // For "Retry" on a page that failed to open.
   const openPageRef = useRef<(id: string, target?: PageLocation) => Promise<void>>(async () => {});
+  const lastOpened = useRef<{ id: string; target?: PageLocation } | null>(null);
+  const openAgain = useCallback(() => {
+    const last = lastOpened.current;
+    if (last && last.id === currentId.current) void openPageRef.current(last.id, last.target);
+  }, []);
   const openPage = useCallback(
     async (id: string, target?: PageLocation, keepNav = false) => {
       // A book or chapter of a library opens as its overview (#329); its
@@ -2700,6 +2749,7 @@ export default function WorkspaceApp({
       navigationPending.current = true;
       screenRef.current = "page";
       currentId.current = id;
+      lastOpened.current = { id, target };
       // Today's journal entry written offline (#333): it exists only on this
       // device; online it gives way to the day it creates.
       const localEntry = offlineEntryById(readOfflineJournal(), id);
@@ -2781,6 +2831,7 @@ export default function WorkspaceApp({
       if (location.hash !== hash) location.hash = hash;
       // Asked again: what the last answer said no longer counts.
       setMissingPage((missing) => (missing?.id === id ? null : missing));
+      setFailedPage(null);
       try {
         // A kept copy shown meanwhile gets only what changed since it.
         const kept = keptShown ? dataRef.current : null;
@@ -2824,6 +2875,7 @@ export default function WorkspaceApp({
         // Gone or no longer allowed: the kept copy goes too.
         if (e instanceof ApiError && [403, 404, 423].includes(e.status)) {
           appCache().delete(pageKey(id));
+          keptShown = false;
           if (version === navigationVersion.current && currentId.current === id) setData(null);
         }
         // Not there or not shared: the page area says so (PageMissing) – no
@@ -2832,28 +2884,15 @@ export default function WorkspaceApp({
           if (version === navigationVersion.current && currentId.current === id) setMissingPage({ id, status: e.status });
           return;
         }
+        if (version !== navigationVersion.current) return;
+        // Nothing to show: the page area says why and offers another try.
+        // The page loads by itself once the connection is back (#456).
+        if (!keptShown) return setFailedPage({ id, error: e });
         // The kept copy stays open offline (#332): that the fresh one could
         // not be fetched without a network is what the offline icon says –
         // no "Keine Verbindung" toast over the page one goes on editing.
-        // Without a kept copy, or online, the failure is shown – with Retry
-        // only where trying again can help (no network, a server error).
         const kind = classifyError(e).kind;
-        if (version === navigationVersion.current)
-          reportError(e, {
-            retry: kind === "offline" || kind === "server" ? () => void openPageRef.current(id, target) : undefined,
-            background: keptShown && currentId.current === id,
-          });
-        // Opened without a connection and without a kept copy (a journal is
-        // never kept, lib/swr-cache.ts): the page area stays empty until the
-        // connection is back, then the page loads by itself (#456) – unless
-        // another place was opened meanwhile.
-        if (kind === "offline" && !keptShown && deviceOffline() && version === navigationVersion.current) {
-          const again = () => {
-            if (version === navigationVersion.current && currentId.current === id && screenRef.current === "page" && !dataRef.current)
-              void openPageRef.current(id, target);
-          };
-          window.addEventListener("online", again, { once: true });
-        }
+        reportError(e, { retry: kind === "offline" || kind === "server" ? openAgain : undefined, background: currentId.current === id });
       } finally {
         if (version === navigationVersion.current) {
           navigationPending.current = false;
@@ -2939,20 +2978,57 @@ export default function WorkspaceApp({
   // Appearance, "Seiten öffnen"); the sidebar's tree always opens the page.
   const openPageByClick = (id: string, click?: Parameters<typeof pageClickOpen>[1]) =>
     openPageAs(id, pageClickOpen(pageOpenPref(), click, { beside: besideRoom }) ?? "full");
-  // Right-click on a page of an overview (an element with data-open-page):
-  // the three ways (components/open-as-menu.tsx).
+  // Right-click or a long press on a page of an overview (an element with
+  // data-open-page): the three ways (components/open-as-menu.tsx).
   const [openAsMenu, setOpenAsMenu] = useState<{ x: number; y: number; id: string; title: string; origin: HTMLElement } | null>(null);
+  const openAsFrom = useRef<HTMLElement | null>(null);
+  const pressPage = useLongPress((id, at) => {
+    const origin = openAsFrom.current;
+    if (!origin?.isConnected) return;
+    const box = origin.getBoundingClientRect();
+    setOpenAsMenu({ x: at.x || box.left + 12, y: at.y || box.bottom, id, title: origin.dataset.openTitle || origin.textContent?.trim() || "", origin });
+  });
+  const pressPageRef = useRef(pressPage);
+  pressPageRef.current = pressPage;
   useEffect(() => {
-    const menu = (event: MouseEvent) => {
+    const press = () => pressPageRef.current;
+    const on = (event: Event) => {
       const origin = (event.target as Element | null)?.closest?.<HTMLElement>("[data-open-page]");
       const id = origin?.dataset.openPage;
-      if (!origin || !id || event.defaultPrevented) return;
+      if (!origin || !id || event.defaultPrevented) return null;
+      openAsFrom.current = origin;
+      return press().bind(id);
+    };
+    const menu = (event: MouseEvent) => on(event)?.onContextMenu(event);
+    const down = (event: PointerEvent) => {
+      const page = on(event);
+      if (page) page.onPointerDown(event);
+      else press().cancel();
+    };
+    const move = (event: PointerEvent) => press().bind("").onPointerMove(event);
+    const end = () => press().cancel();
+    const lift = (event: TouchEvent) => on(event)?.onTouchEnd(event);
+    const click = (event: MouseEvent) => {
+      if (!on(event) || !press().swallowed()) return;
       event.preventDefault();
-      const box = origin.getBoundingClientRect();
-      setOpenAsMenu({ x: event.clientX || box.left + 12, y: event.clientY || box.bottom, id, title: origin.dataset.openTitle || origin.textContent?.trim() || "", origin });
+      event.stopPropagation();
     };
     document.addEventListener("contextmenu", menu);
-    return () => document.removeEventListener("contextmenu", menu);
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
+    document.addEventListener("touchend", lift, { passive: false });
+    document.addEventListener("click", click, true);
+    return () => {
+      document.removeEventListener("contextmenu", menu);
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", end);
+      document.removeEventListener("touchend", lift);
+      document.removeEventListener("click", click, true);
+    };
   }, []);
   // `keepNav`: the drawer on phones stays open – a workspace switched in
   // the sidebar shows its pages there to pick one (see switchWorkspace).
@@ -3932,6 +4008,7 @@ export default function WorkspaceApp({
   // has its kind's shape (#1354). The shape of each page opened is kept for
   // the placeholder of a reload (lib/page-skeleton.ts, lib/route-pending.ts).
   const openingPage = screen === "page" && !data && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
+  const openingTitle = openingPage && titledPages.find((p) => p.id === openingPage.id)?.title;
   const openedKind = data?.page.kind,
     openedId = data?.page.id;
   useEffect(() => {
@@ -4026,6 +4103,8 @@ export default function WorkspaceApp({
     [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, chatPages],
   );
   // Scheduled meetings (#953): on for the workspace (opt-in), full members only.
+  // Who sees the screen of a switched-off block (components/feature-off.tsx).
+  const featureOffFor = { guest: !!boot.workspace.guest, owner: boot.workspace.role === "owner", admin: !!boot.user.isAdmin };
   const meetingsShown = featureShown("scheduling") && !boot.workspace.guest;
   const meetingCtx = useMemo(
     () => ({
@@ -4584,12 +4663,7 @@ export default function WorkspaceApp({
   }, []);
   // "Link kopieren" and "Umbenennen …" of the page's menus (⋯ and the tree).
   const copyPageLink = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: id })}`);
-      notify(t("Link kopiert", "Link copied"));
-    } catch {
-      notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-    }
+    if (await copyOrShow(`${location.origin}${location.pathname}${pageLocationHash({ pageId: id })}`)) notify(t("Link kopiert", "Link copied"));
   };
   const renamePage = async (page: Page) => {
     const before = titledPages.find((p) => p.id === page.id)?.title ?? page.title;
@@ -4992,12 +5066,7 @@ export default function WorkspaceApp({
           onSelect={async () => {
             // One link per line, in the order the pages were selected.
             const links = chosen.map((p) => `${location.origin}${location.pathname}${pageLocationHash({ pageId: p.id })}`);
-            try {
-              await navigator.clipboard.writeText(links.join("\n"));
-              notify(t("Links kopiert", "Links copied"));
-            } catch {
-              notifyError(t("Links konnten nicht kopiert werden.", "The links could not be copied."));
-            }
+            if (await copyOrShow(links.join("\n"))) notify(t("Links kopiert", "Links copied"));
           }}
         >
           <LinkIcon />
@@ -5932,12 +6001,7 @@ export default function WorkspaceApp({
         tree={{ pages: boot.pages, spaces: boot.spaces }}
         onFold={(changes) => folds.change(changes)}
         onCopyLink={async () => {
-          try {
-            await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`);
-            notify(t("Link kopiert", "Link copied"));
-          } catch {
-            notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-          }
+          if (await copyOrShow(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`)) notify(t("Link kopiert", "Link copied"));
         }}
         onOffline={(keep) => void offlineKeep.toggle(item, keep)}
         onExport={encrypted ? undefined : () => setSpaceExport(sub.id)}
@@ -8212,7 +8276,7 @@ export default function WorkspaceApp({
                     study: t("Lernen", "Study"),
                     settings: t("Einstellungen", "Settings"),
                     subspace: t("Unterbereich", "Sub-space"),
-                    page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : t("Seite", "Page"),
+                    page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openingTitle || t("Seite", "Page"),
                   }[screen]
                 }
               </span>
@@ -8220,7 +8284,7 @@ export default function WorkspaceApp({
           </div>
           {/* Offline: a small icon instead of a banner over the page (#296),
               after a few seconds offline (#1354). */}
-          <OfflineStatus online={online} />
+          <OfflineStatus online={online} onBack={() => returned.back()} />
           {/* What is only on this device (#1561), on every screen. */}
           <UnsentNote
             userId={boot.user.id}
@@ -8254,7 +8318,8 @@ export default function WorkspaceApp({
                   report – changes on their way, an error – not while all is
                   saved (nor while a page that just opened checks in). Offline
                   the icon before it is the one indicator (#332). */}
-              <SaveStatusBadge store={saveStatus} online={online} />
+              {/* Whoever may only read has nothing to save: that, in its place. */}
+              {["editor", "owner"].includes(data.role) ? <SaveStatusBadge store={saveStatus} online={online} /> : <ReadOnlyNote />}
               {/* The theme's quiet top bar (docs/specs/themes.md): when the page last changed. */}
               {quietTopbar && !recordFull && <TopbarEdited updatedAt={data.page.updated_at} />}
               <PresenceAvatars users={data.present.filter((u) => u.id !== boot.user.id).slice(0, 3)} />
@@ -8984,6 +9049,7 @@ export default function WorkspaceApp({
               }
             />
           )}
+          {screen === "page" && busy && <SlowLoad key={pageId} onRetry={openAgain} />}
           {screen === "page" && (busy || !data) ? (
             busy ? (
               // In the page's own layout and shape (#1354); the same
@@ -9006,7 +9072,7 @@ export default function WorkspaceApp({
                 }}
               />
             ) : (
-              <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>
+              <LoadFailed error={failedPage?.id === pageId ? failedPage.error : undefined} name={openingTitle} onRetry={openAgain} />
             )
           ) : (
             screen === "page" &&
@@ -9323,6 +9389,7 @@ export default function WorkspaceApp({
                       members={boot.members}
                       workspaceId={data.page.workspace_id}
                       onReload={refresh}
+                      onSaveFailed={boardSave}
                       onError={notifyError}
                       onOpenPage={(id) => void openPage(id)}
                       userId={boot.user.id}
@@ -9623,7 +9690,7 @@ export default function WorkspaceApp({
             />
           )}
           {screen === "meetings" && !meetingsShown && !meetingId && (
-            <div className="loading-content">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
+            <FeatureOff module="scheduling" {...featureOffFor} />
           )}
           {screen === "office" && officeFile && (
             <OfficeScreen key={officeFile} fileId={officeFile} me={{ id: boot.user.id, name: boot.user.name }} dark={dark} onTitle={officeTitle} />
@@ -9640,14 +9707,10 @@ export default function WorkspaceApp({
                 }}
               />
             ) : (
-              <div className="loading-content">
-                {boot.workspace.guest
-                  ? t("„Alle Kalender“ gibt es nur für Mitglieder. Kalender auf Seiten, die mit dir geteilt sind, öffnest du dort.", "“All calendars” is for members only. Calendars on pages shared with you open there.")
-                  : t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}
-              </div>
+              <FeatureOff module="calendar" {...featureOffFor} />
             ))}
           {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
-            <div className="loading-content">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>
+            <FeatureOff module="chat" {...featureOffFor} />
           )}
           {screen === "inbox" && (
             <div className="utility-content inbox-screen">

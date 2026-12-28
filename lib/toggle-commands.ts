@@ -5,6 +5,7 @@
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { newBlockId, validBlockId } from "./block-ids";
+import { blockPlainText } from "./inline-text";
 
 const LIST_ITEMS = ["listItem", "taskItem"];
 
@@ -17,8 +18,8 @@ function toggleNode(trn: Transaction, title: string, content?: Fragment | null, 
   return schema.nodes.toggle.create({ title, blockId: validBlockId(blockId) || newBlockId() }, body);
 }
 
-// A title from a text block: its text on one line.
-export const titleText = (node: PMNode) => node.textBetween(0, node.content.size, " ", " ").replace(/\s+/g, " ").trim();
+// A title from a text block: its text on one line, chips as their text.
+export const titleText = (node: PMNode) => blockPlainText(node).replace(/\s+/g, " ").trim();
 
 function canReplace(trn: Transaction, from: number, to: number, content: Fragment | PMNode) {
   const $from = trn.doc.resolve(from);

@@ -16,7 +16,7 @@ export type Conversation = {
   messages: ChatMessage[];
   refs: ChatRefs;
   hasOlder: boolean;
-  error: string | null;
+  error: unknown;
   loaded: boolean;
   pinned: string[];
 };
@@ -24,10 +24,7 @@ const mergeRefs = (a: ChatRefs, b: ChatRefs): ChatRefs => ({ users: { ...a.users
 const EMPTY: Conversation = { channel: null, messages: [], refs: { users: {}, pages: {} }, hasOlder: false, error: null, loaded: false, pinned: [] };
 
 async function fetchPage(channelId: string, params: Record<string, string>): Promise<Page> {
-  const response = await fetch(`/api/chat/messages?${new URLSearchParams({ channel: channelId, ...params })}`, { cache: "no-store" });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : String(response.status));
-  return data as Page;
+  return await api<Page>(`/api/chat/messages?${new URLSearchParams({ channel: channelId, ...params })}`);
 }
 
 export function useConversation(channelId: string, around: number | null) {
@@ -35,6 +32,8 @@ export function useConversation(channelId: string, around: number | null) {
   const current = useRef(state);
   current.current = state;
   const busyOlder = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     let alive = true;
@@ -48,12 +47,12 @@ export function useConversation(channelId: string, around: number | null) {
         // Messages after a message far back: the rest up to now.
         if (around !== null) void catchUp();
       })
-      .catch((e: Error) => alive && setState({ ...EMPTY, error: e.message, loaded: true }));
+      .catch((error) => alive && setState({ ...EMPTY, error, loaded: true }));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channelId, around]);
+  }, [channelId, around, attempt]);
 
   // What is new and what changed in the loaded window.
   const catchUp = useCallback(async () => {
@@ -106,19 +105,19 @@ export function useConversation(channelId: string, around: number | null) {
   const drop = useCallback((id: string) => setState((s) => ({ ...s, messages: s.messages.filter((m) => m.id !== id) })), []);
   const setChannel = useCallback((patch: Partial<ChannelSummary>) => setState((s) => (s.channel ? { ...s, channel: { ...s.channel, ...patch } } : s)), []);
   const setPinned = useCallback((pinned: string[]) => setState((s) => ({ ...s, pinned })), []);
-  return { ...state, catchUp, loadOlder, put, drop, setChannel, setPinned };
+  return { ...state, retry, catchUp, loadOlder, put, drop, setChannel, setPinned };
 }
 
 // A thread: the message and all its replies, fetched again on the signal.
 export function useThread(channelId: string | null, messageId: string | null) {
-  const [state, setState] = useState<{ parent: ChatMessage | null; replies: ChatMessage[]; refs: ChatRefs; error: string | null }>({ parent: null, replies: [], refs: { users: {}, pages: {} }, error: null });
+  const [state, setState] = useState<{ parent: ChatMessage | null; replies: ChatMessage[]; refs: ChatRefs; error: unknown }>({ parent: null, replies: [], refs: { users: {}, pages: {} }, error: null });
   const load = useCallback(async () => {
     if (!messageId) return;
     try {
       const data = await api<{ parent: ChatMessage; replies: ChatMessage[]; refs: ChatRefs }>(`/api/chat/thread?message=${messageId}`);
       setState((s) => ({ parent: data.parent, replies: mergeMessages(s.replies.filter((r) => r.pending), data.replies), refs: data.refs, error: null }));
     } catch (e) {
-      setState((s) => ({ ...s, error: (e as Error).message }));
+      setState((s) => ({ ...s, error: e }));
     }
   }, [messageId]);
   useEffect(() => {

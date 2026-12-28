@@ -4,6 +4,7 @@ import { CheckCircle, DownloadSimple, Printer } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { Select } from "./select";
+import { LoadFailed, LoadState } from "./load-state";
 import { api } from "./ui";
 import { ChartGraphic } from "./database-chart";
 import { printPage } from "./print-page";
@@ -35,6 +36,8 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
   const [filters, setFilters] = useState<Filters>(initial);
   const [report, setReport] = useState<TimeReportData | null>(null);
   const [error, setError] = useState("");
+  // Why the report did not come (components/load-state.tsx).
+  const [failed, setFailed] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [showEntries, setShowEntries] = useState(false);
@@ -69,8 +72,9 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
         databases: new Map([...s.databases, ...data.options.databases.map((p) => [p.id, p.title] as [string, string])]),
         projects: new Map([...s.projects, ...data.options.projects.map((p) => [p.id, p.title] as [string, string])]),
       }));
+      setFailed(null);
     } catch (e) {
-      setError((e as Error).message);
+      setFailed(e);
     }
   }, [query, ready]);
   useEffect(() => {
@@ -252,7 +256,18 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
         </p>
       )}
       {!ready && <p className="muted">{t("Bitte Start- und Enddatum wählen.", "Please choose a start and an end date.")}</p>}
-      {ready && !report && !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
+      {failed !== null && report && <LoadFailed size="sm" error={failed} onRetry={() => void load()} />}
+      {ready && !report && (
+        <LoadState
+          error={failed}
+          onRetry={() => {
+            setFailed(null);
+            void load();
+          }}
+        >
+          <p className="muted">{t("Wird geladen …", "Loading …")}</p>
+        </LoadState>
+      )}
       {report && (
         <div ref={printable} className="time-report-body">
           <h2 className="time-report-print-title">

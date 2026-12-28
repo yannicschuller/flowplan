@@ -865,7 +865,7 @@
   bottom: 0;
   z-index: 3;
   flex: none;
-  padding: 8px 12px calc(8px + var(--safe-bottom, 0px));
+  padding: 8px max(12px, var(--safe-right, 0px)) calc(8px + var(--safe-bottom, 0px)) 12px;
   border-top: 1px solid var(--border);
   background: var(--bg);
 }

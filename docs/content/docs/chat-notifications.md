@@ -53,6 +53,8 @@ Für jedes Ereignis gibt es einen Standardtext, den du im Formular ändern kanns
 | `{date}` | Datum und Uhrzeit (in der Übersicht: der Tag) |
 | `{count}` | Anzahl der Änderungen bzw. fälligen Einträge |
 
+Zahlen stehen im Format ihrer Eigenschaft und in der **Sprache der Nachrichten**, etwa `1.234,50 €`. Webhooks im Format JSON behalten den gespeicherten Wert. {since=0.17.1}
+
 Erlaubt ist ein kleines Markdown: `**fett**`, `_kursiv_`, `` `Code` ``, `[Text](Adresse)`, Zeilen mit `- ` als Liste und `> ` als Zitat. Flowplan übersetzt das in die Auszeichnung der Plattform (Slack mrkdwn, Matrix-HTML, Teams-Markdown, Discord-Markdown). Werte aus Flowplan werden nie als Auszeichnung gelesen – ein `*` im Titel bleibt ein `*`. Steht `{changes}` nicht in der Vorlage, zeigen Slack, Teams und Discord die Änderungen als eigene Felder, Matrix als Liste darunter. Lange Werte werden gekürzt (Titel 200 Zeichen, Kommentar 1.000, höchstens 10 Änderungen und 25 fällige Einträge), damit die Grenzen der Plattformen eingehalten werden. Die **Sprache der Nachrichten** (Standardtexte, Datumsformat) ist je Webhook einstellbar.
 
 Beispiel:

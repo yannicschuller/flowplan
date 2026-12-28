@@ -7,6 +7,7 @@
 //   links and the timeline button in the style bar,
 // - pasting and dropping diagram texts, "Als Mermaid kopieren".
 import { useMemo, useRef, useState } from "react";
+import { copyOrShow } from "../copy-refused";
 import { useMenuKeys } from "../menu-keys";
 import { FlowArrow, PencilSimple, TreeStructure } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
@@ -111,12 +112,7 @@ export async function dropDiagramFile(board: BoardApi, file: File, t: T, at?: { 
 export async function copyMermaid(board: BoardApi, t: T) {
   const text = boardToMermaid(board.items, new Set(board.selection));
   if (!text) return board.onError(t("Keine Formen zum Kopieren.", "No shapes to copy."));
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ text: t("Als Mermaid kopiert", "Copied as Mermaid") });
-  } catch {
-    board.open({ kind: "import", text, source: "mermaid" });
-  }
+  if (await copyOrShow(text)) showToast({ text: t("Als Mermaid kopiert", "Copied as Mermaid") });
 }
 
 function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extract<DiagramPanel, { kind: "import" }>; onClose: () => void }) {

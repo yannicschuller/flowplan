@@ -10,7 +10,11 @@ const shots = process.env.OFFLINE_SHOTS;
 test("offline is a small icon in the top bar with the explanation on a tap", async ({ page, context }, info) => {
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
   await page.request.post("/api/command", { headers: { origin: origin() }, data: { action: "profile.onboarded" } });
-  await page.goto("/#home");
+  // On a page the bar's own buttons stand right of the icon.
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const created = await page.request.post("/api/command", { headers: { origin: origin() }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Verbindung ${Date.now()}` } });
+  const { id } = await created.json();
+  await page.goto(`/#page=${id}`);
   const topbar = page.locator(".topbar");
   await expect(topbar).toBeVisible({ timeout: 30_000 });
   const before = (await topbar.boundingBox())!.y;
@@ -50,4 +54,5 @@ test("offline is a small icon in the top bar with the explanation on a tap", asy
 
   await context.setOffline(false);
   await expect(icon).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".toast")).toContainText("Wieder online, alles übertragen.", { timeout: 15_000 });
 });

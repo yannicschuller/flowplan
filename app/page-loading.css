@@ -416,3 +416,53 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
 .document-preview-room > .sk-toolbar {
   margin-bottom: 0;
 }
+
+/* ---- slow, or not loaded (components/load-state.tsx) ---- */
+/* The note over a placeholder takes no room: nothing moves when it comes. */
+.load-slow {
+  position: sticky;
+  top: var(--space-6);
+  /* Over a whiteboard's floating title card. */
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  height: 0;
+}
+.load-slow-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: max-content;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-md);
+  box-shadow: var(--shadow);
+}
+.load-failed .ui-empty-state-title {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* A search that failed, in its results (#735). */
+.search-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--danger);
+}
+.search-failed p {
+  flex: 1 1 12em;
+  margin: 0;
+}
+.search-failed .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.palette-list .search-failed {
+  padding: var(--space-4);
+}

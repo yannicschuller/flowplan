@@ -97,8 +97,11 @@ test("offline on an open page: one indicator, no connection toast (#332)", async
 
   // A page this tab has no copy of cannot open offline: that is said.
   await go(unseen.id);
-  await expect(page.locator(".toast-error")).toContainText("Keine Verbindung");
-  await expect(page.locator(".toast-error").getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
+  const failed = page.locator(".load-failed");
+  await expect(failed).toContainText("Offline, auf diesem Gerät nicht gespeichert.");
+  await expect(failed.getByRole("heading")).toContainText("Nie geöffnet");
+  await expect(failed.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
+  await expect(page.locator(".toast-error")).toHaveCount(0);
   await page.goBack();
   await expect(editor).toContainText("Offline weitergeschrieben. Noch mehr.");
 

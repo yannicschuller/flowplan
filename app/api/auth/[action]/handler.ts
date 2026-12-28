@@ -86,6 +86,7 @@ import {
   finishAppPasskeyRegistration,
   appPasskeyLinkStatus,
   APP_PASSKEY_LINK_MS,
+  sharedPageOf,
 } from "@/lib/local-auth";
 import { appPasskeyLink } from "@/lib/app-passkey";
 import {
@@ -302,8 +303,10 @@ async function handleGET(
         jar.delete("flowplan_verify");
         await signIn(userId, await localGroups(userId));
       }
+      // Invited to one page: there, not to the start page.
+      const sharedPage = userId ? await sharedPageOf(userId) : undefined;
       return NextResponse.redirect(
-        new URL(userId ? (here || confirmed?.signedIn ? "/?verified=1" : "/?confirmed=1") : `/?authError=${encodeURIComponent(translate(await requestLocale())("Der Bestätigungslink ist abgelaufen. Melde dich an, um einen neuen zu bekommen.", "The confirmation link has expired. Sign in to get a new one."))}`, appUrl()),
+        new URL(userId ? (here || confirmed?.signedIn ? `/?verified=1${sharedPage ? `#page=${sharedPage}` : ""}` : "/?confirmed=1") : `/?authError=${encodeURIComponent(translate(await requestLocale())("Der Bestätigungslink ist abgelaufen. Melde dich an, um einen neuen zu bekommen.", "The confirmation link has expired. Sign in to get a new one."))}`, appUrl()),
       );
     }
     if (action === "callback") {

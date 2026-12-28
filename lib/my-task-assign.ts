@@ -86,13 +86,16 @@ export async function assignablePeople(user: Identity, raw: unknown) {
     ...workspaces,
   );
   if (guest) people = people.filter((p) => p.id === user.id);
+  const members = people;
   for (const { page, rowId } of places.values()) {
-    if (!people.length) break;
     const keep: AssignablePerson[] = [];
     for (const person of people) if (person.id === user.id || (await mayHear(person.id, page, rowId))) keep.push(person);
     people = keep;
   }
   // The person choosing first: a task is most often one's own.
   people = [...people.filter((p) => p.id === user.id), ...people.filter((p) => p.id !== user.id)];
-  return { self: user.id, people: people.map((p) => ({ id: p.id, name: p.name, email: p.email || "" })), current: current ?? [], multiple, max: multiple ? ASSIGN_MAX : 1 };
+  // The other members are named too, so that nobody looks for them in vain.
+  const reads = new Set(people.map((p) => p.id));
+  const shown = (p: AssignablePerson) => ({ id: p.id, name: p.name, email: p.email || "" });
+  return { self: user.id, people: people.map(shown), unseeing: members.filter((p) => !reads.has(p.id)).map(shown), current: current ?? [], multiple, max: multiple ? ASSIGN_MAX : 1 };
 }

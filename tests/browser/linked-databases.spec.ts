@@ -334,7 +334,7 @@ test("linked configuration conflicts retain drafts, source locks enforce rights 
   }
   await f.command({ action: "page.delete", pageId: f.source.id });
   await expect(embed.locator(".title-cell")).toHaveCount(0, { timeout: 12000 });
-  await expect(embed.getByRole("status")).toContainText(
+  await expect(embed.locator(".linked-database-error, .load-failed")).toContainText(
     /nicht gefunden|nicht verfügbar/,
   );
   await page.goto("/#home");

@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Datenbanken: Nach jedem Typwechsel einer Eigenschaft bringt „Rückgängig“ alle früheren Werte zurück, auch Verknüpfungen mit Personen und Einträgen. Werden Personen oder Relationen zu Text, stehen dort jetzt ihre Namen, und Flowplan fragt vorher.",
+  "en": "Databases: after every change of a property’s type, “Undo” brings back all earlier values, links to people and records included. When people or relations become text, their names are kept, and Flowplan asks first.",
+  "fr": "Bases de données : après chaque changement de type d’une propriété, « Annuler » rétablit toutes les valeurs précédentes, y compris les liens vers des personnes et des entrées. Quand des personnes ou des relations deviennent du texte, leurs noms sont conservés et Flowplan demande confirmation.",
+  "zh": "数据库：每次更改属性类型后，“撤销”会恢复所有原有的值，包括与人员和记录的关联。人员或关联属性变为文本时会保留名称，并且 Flowplan 会先询问。",
+  "issues": []
+}

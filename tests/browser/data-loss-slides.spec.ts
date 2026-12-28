@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { dataLossTests } from "./data-loss";
+import { dataLossTests, toldOverwritten } from "./data-loss";
 import { officeEditor } from "./data-loss-office";
 
 // The presentation editor (components/office/slides-editor.tsx): the title
@@ -31,15 +31,18 @@ dataLossTests(
       await Promise.all([write(page, "Titel von einer", 0), write(other, "Untertitel von anderer", 1)]);
       await Promise.all([page.keyboard.press("Escape"), other.keyboard.press("Escape")]);
       for (const tab of [page, other]) for (const text of ["Titel von einer", "Untertitel von anderer"]) await expect(room(tab)).toContainText(text, { timeout: 20_000 });
-      // The same title at the same moment – today's behaviour, an open
-      // question: one of them stays, for everybody, and nobody is told.
+      // The same title at the same moment: one of them stays, for everybody,
+      // and the one whose text went is told.
+      let stayed = "";
       await Promise.all([write(page, " AAAA", 0), write(other, " BBBB", 0)]);
       await Promise.all([page.keyboard.press("Escape"), other.keyboard.press("Escape")]);
       await expect(async () => {
         const [mine, theirs] = await Promise.all([page, other].map((tab) => room(tab).locator(".os-el[data-el]").first().innerText()));
         expect(mine).toMatch(/A{4}|B{4}/);
         expect(theirs).toBe(mine);
+        stayed = mine;
       }).toPass({ timeout: 20_000 });
+      await toldOverwritten(stayed, [[page, "AAAA"], [other, "BBBB"]]);
     },
   }),
 );

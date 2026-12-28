@@ -4861,7 +4861,7 @@ export type CommandTasksBatchUndoResult = {
   reason?: string;
 };
 
-/** Whom tasks can be given to. My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see. */
+/** Whom tasks can be given to. My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `unseeing`: the other members, who may not read every item and cannot be given it. `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see. */
 export type CommandTasksAssignable = {
   action: "tasks.assignable";
   items: ({
@@ -4879,6 +4879,11 @@ export type CommandTasksAssignable = {
 export type CommandTasksAssignableResult = {
   self: string;
   people: {
+    id: string;
+    name: string;
+    email: string;
+  }[];
+  unseeing: {
     id: string;
     name: string;
     email: string;
@@ -5346,6 +5351,8 @@ export type CommandDatabaseUpdate = {
     to: string;
   }[];
   restoreValues?: boolean;
+  /** Since 0.17.1 (undo): the `typeVersion` of your own call that changed a property's type. A property that gets its earlier type back gets its earlier values too, except where a value was changed since */
+  undoTypes?: string;
   /** #1087: the property's values become the records' ticket numbers – 17, 0042 or PRJ-17 (any prefix of letters and a dash; the number after it counts) up to 9999999. Empty or unreadable values and the second and later record of a repeated number (by their current number) get new numbers after the highest; new records continue after the highest number. References in text (PRJ-17) point at whichever record has the number now; links of Git commits already made stay with their records. The database before the change is kept as a version. Preview with `ticket.numbers`. */
   ticketTakeover?: {
     /** The text or number property that becomes the ticket number (`type: "id"`) in this call */
@@ -5355,7 +5362,7 @@ export type CommandDatabaseUpdate = {
   };
 };
 
-/** With `ticketTakeover`: `ticketNumbers` (`taken`, `invalid`, `duplicates`, `highest`) and `copyField`, the new property's ID */
+/** With `ticketTakeover`: `ticketNumbers` (`taken`, `invalid`, `duplicates`, `highest`) and `copyField`, the new property's ID. When a property with values changed its type: `typeVersion`, the version kept before (see `undoTypes`) */
 export type CommandDatabaseUpdateResult = {
   [key: string]: unknown;
 };
@@ -11145,7 +11152,7 @@ export class FlowplanClient {
   }>("POST", `/api/device-calendars/unlink`, { json: body }, options);
   }
 
-  /** MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, set_page_properties, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, create_upload_link, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp) */
+  /** MCP server (Streamable HTTP, JSON answers) — For AI assistants. API tokens sign in, and since 0.17.1 apps a person connected by signing in (a 401 names `resource_metadata` in `WWW-Authenticate`); read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, set_page_properties, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, create_upload_link, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp) */
   async mcp(body: McpRequest, options?: RequestOptions): Promise<McpResponse> {
     return this.json<McpResponse>("POST", `/api/mcp`, { json: body }, options);
   }

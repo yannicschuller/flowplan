@@ -6,6 +6,7 @@
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
+import { showNotice } from "./ui";
 import { usePhoneNewAction } from "./phone-new-action";
 import { useNavDrawerShown } from "@/lib/nav-drawer";
 import { coveredBelow } from "@/lib/keyboard-caret";
@@ -338,6 +339,7 @@ export function MobileTabBar({
   onMenu: () => void;
 }) {
   const t = useT();
+  const noNew = t("Du darfst in diesem Arbeitsbereich keine Seiten erstellen. Schreibrechte vergeben seine Eigentümer.", "You may not create pages in this workspace. Its owners give write access.");
   // "Navigation" turns into "×" with the drawer's first frame (#1314),
   // not once the whole app has rendered it open; open, no other tab is
   // the current one.
@@ -379,11 +381,12 @@ export function MobileTabBar({
       <button
         type="button"
         className="mobile-tab mobile-tab-new"
-        onClick={record ? record.run : onNew}
-        disabled={!record && !onNew}
+        // Without the right to create, a tap says why.
+        onClick={record ? record.run : (onNew ?? (() => showNotice(noNew)))}
+        aria-disabled={(!record && !onNew) || undefined}
         // Only the round "+" shows (#297), so the name is given here.
         aria-label={record ? t("Neuer Eintrag", "New record") : t("Neue Seite", "New page")}
-        title={record ? t("Neuer Eintrag", "New record") : onNew ? t("Neue Seite", "New page") : t("Du kannst hier keine Seiten erstellen.", "You cannot create pages here.")}
+        title={record ? t("Neuer Eintrag", "New record") : onNew ? t("Neue Seite", "New page") : noNew}
       >
         <span className="mobile-tab-new-icon" aria-hidden="true">
           <Plus size={24} weight="bold" />

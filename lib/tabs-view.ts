@@ -23,6 +23,7 @@ import { tr } from "./locale-tag";
 import { validBlockId } from "./block-ids";
 import { browserStorage, readActiveTabs, writeActiveTabs } from "./tabs-memory";
 import { addTab, deleteTab, moveTab, renameTab, tabsOf } from "./tabs-commands";
+import { addBackCloser } from "./back-layers";
 
 type TabsState = {
   active: ReadonlyMap<string, number>;
@@ -264,6 +265,7 @@ export function tabsNodeView({
   let renaming: number | null = null;
   let renderedKey = "";
   let menu: HTMLElement | null = null;
+  let unregister: (() => void) | null = null;
   const editable = () => view.editable;
   const titles = () => {
     const out: string[] = [];
@@ -429,6 +431,8 @@ export function tabsNodeView({
     if (!menu) return;
     menu.remove();
     menu = null;
+    unregister?.();
+    unregister = null;
     more.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", outside, true);
     if (refocus) more.focus({ preventScroll: true });
@@ -481,6 +485,7 @@ export function tabsNodeView({
       }
     });
     strip.append(menu);
+    unregister = addBackCloser(closeMenu);
     more.setAttribute("aria-expanded", "true");
     document.addEventListener("pointerdown", outside, true);
     (menu.querySelector<HTMLButtonElement>("[role=menuitem]:not([aria-disabled])") || menu.querySelector("button"))?.focus();

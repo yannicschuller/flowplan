@@ -18,6 +18,7 @@
 // lib/toggle-memory.ts), so they stay closed after a reload; a toggle
 // without one (imported, written through the API) gets its id the first
 // time it is closed – a document change like any other, synced and saved.
+import { isMacOS } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView, type ViewMutationRecord } from "@tiptap/pm/view";
@@ -153,7 +154,7 @@ export function toggleBlocksPlugin({ storageKey = null }: { storageKey?: string 
           decorations: buildDecorations(state.doc, closed),
         };
       },
-      apply: (trn, value, _old, state) => {
+      apply: (trn, value, old, state) => {
         let closed = trn.docChanged ? mapClosed(value.closed, trn) : value.closed;
         // A change from elsewhere (Yjs: the document arriving, others'
         // edits, undo) replaces the whole document, which mapping would
@@ -210,13 +211,18 @@ export function toggleBlocksPlugin({ storageKey = null }: { storageKey?: string 
         // Not when the document itself arrives or others change it (Yjs):
         // a remembered toggle stays closed when the page loads. Undo does
         // open what the caret lands in.
-        if (trn.selectionSet && !meta && (!remote || sync?.isUndoRedoOperation) && closed.size) {
+        // A change can carry the caret in without setting it: ⌫ in the
+        // line after a closed toggle joins the line to its content, and
+        // what was just written was gone from view.
+        const carried = !trn.selectionSet && trn.docChanged;
+        if ((trn.selectionSet || carried) && !meta && (!remote || sync?.isUndoRedoOperation) && closed.size) {
           const sel = state.selection;
+          const already = carried ? togglesAround(old.doc, old.selection.from).map(({ node, pos }) => toggleIdentity(node, pos)) : [];
           const around = [sel.from, sel.to].flatMap((pos) => togglesAround(trn.doc, pos)).filter(({ node, pos }) => {
             // A selected toggle itself is not inside it.
             return !(sel.from <= pos && sel.to >= pos + node.nodeSize);
           });
-          const ids = around.map(({ node, pos }) => toggleIdentity(node, pos)).filter((id) => closed.has(id));
+          const ids = around.map(({ node, pos }) => toggleIdentity(node, pos)).filter((id) => closed.has(id) && !already.includes(id));
           if (ids.length) {
             const next = new Set(closed);
             for (const id of ids) next.delete(id);
@@ -391,6 +397,65 @@ export function focusToggleTitle(view: EditorView, pos: number) {
   if (!title?.isContentEditable) return false;
   focusEnd(title);
   return true;
+}
+
+// ⌫ at the very start of a toggle's content goes to the end of its title,
+// ⌦ right before a toggle to the start of it. ProseMirror's own joining
+// took the content out of the toggle there, and the title was gone. An
+// empty line in the way goes (one the toggle needs stays, as a paragraph).
+const emptyLine = (state: EditorState) => state.selection.empty && !state.selection.$from.parent.content.size;
+function backToTitle(state: EditorState): { pos: number; trn: Transaction } | null {
+  const pos = titleAbove(state);
+  if (pos === null) return null;
+  const { $from } = state.selection;
+  const text = $from.parent;
+  // Lists, quotes and indented text keep their own ⌫.
+  if ($from.node(-1).type.name !== "toggle" || text.attrs.indent) return null;
+  const trn = state.tr;
+  if (emptyLine(state)) {
+    if ($from.node(-1).childCount > 1) trn.delete($from.before(), $from.after());
+    else if (text.type.name !== "paragraph") trn.setNodeMarkup($from.before(), state.schema.nodes.paragraph, { blockId: text.attrs.blockId ?? null });
+  }
+  return { pos, trn };
+}
+const AROUND_TEXT = ["blockquote", "callout"];
+function toggleBelow(state: EditorState): { pos: number; trn: Transaction } | null {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection) || !selection.empty) return null;
+  const { $from } = selection;
+  if ($from.parentOffset !== $from.parent.content.size) return null;
+  let depth = $from.depth;
+  while (depth > 0 && $from.index(depth - 1) === $from.node(depth - 1).childCount - 1) {
+    depth--;
+    if ($from.node(depth).type.spec.isolating) return null;
+  }
+  if (depth === 0) return null;
+  let pos = $from.after(depth);
+  let next = state.doc.nodeAt(pos);
+  while (next && AROUND_TEXT.includes(next.type.name)) next = state.doc.nodeAt(++pos);
+  if (next?.type.name !== "toggle") return null;
+  const trn = state.tr;
+  // Only a line of its own: an item's or a quote's only line stays.
+  if (emptyLine(state) && depth === $from.depth && ($from.index(-1) > 0 || !LIST_ITEMS.includes($from.node(-1).type.name)))
+    trn.delete($from.before(), $from.after());
+  return { pos: trn.mapping.map(pos), trn };
+}
+const LIST_ITEMS = ["listItem", "taskItem"];
+// Tiptap binds more than the two keys to the same joining.
+export function toggleEdgeKeys(viewOf: () => EditorView): Record<string, () => boolean> {
+  const go = (find: typeof backToTitle, offset?: number) => () => {
+    const view = viewOf();
+    const found = find(view.state);
+    if (!found) return false;
+    view.dispatch(found.trn.setMeta(toggleKey, { title: found.pos, offset } satisfies ToggleMeta));
+    return true;
+  };
+  const back = go(backToTitle),
+    forward = go(toggleBelow, 0);
+  return {
+    ...Object.fromEntries(["Backspace", "Mod-Backspace", "Shift-Backspace", ...(isMacOS() ? ["Ctrl-h", "Alt-Backspace", "Ctrl-Alt-Backspace"] : [])].map((key) => [key, back])),
+    ...Object.fromEntries(["Delete", "Mod-Delete", ...(isMacOS() ? ["Ctrl-d", "Alt-Delete", "Alt-d"] : [])].map((key) => [key, forward])),
+  };
 }
 
 const CARET =

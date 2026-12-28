@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { dataLossTests } from "./data-loss";
+import { dataLossTests, toldOverwritten } from "./data-loss";
 import { officeEditor } from "./data-loss-office";
 
 // The spreadsheet editor (components/office/sheet-editor.tsx): one cell. The
@@ -39,9 +39,12 @@ dataLossTests(
         await reads(tab, "A1", "links");
         await reads(tab, "C1", "rechts");
       }
-      // The same cell at the same moment – today's behaviour, an open
-      // question: the later one stays, for everybody, and nobody is told.
-      await Promise.all([write(page, "A3", "Von der einen"), write(other, "A3", "Von der anderen")]);
+      // The same cell at the same moment: the later one stays, for
+      // everybody, and the one whose text went is told.
+      await Promise.all([goTo(page, "A3"), goTo(other, "A3")]);
+      await Promise.all([page.keyboard.type("Von der einen"), other.keyboard.type("Von der anderen")]);
+      await Promise.all([page.keyboard.press("Enter"), other.keyboard.press("Enter")]);
+      let stayed = "";
       await expect(async () => {
         const seen: string[] = [];
         for (const tab of [page, other]) {
@@ -50,7 +53,9 @@ dataLossTests(
         }
         expect(seen[0]).toMatch(/^Von der (einen|anderen)$/);
         expect(seen[1]).toBe(seen[0]);
+        stayed = seen[0];
       }).toPass({ timeout: 20_000 });
+      await toldOverwritten(stayed, [[page, "Von der einen"], [other, "Von der anderen"]]);
     },
   }),
 );

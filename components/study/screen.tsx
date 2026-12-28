@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { BellRinging, Cards, ChartBar, DownloadSimple, Fire, Play } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { LoadFailed, LoadState } from "../load-state";
 import { PageIcon, api } from "../ui";
 import { Switch } from "../settings-ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -111,7 +112,7 @@ function StudyCounts({ counts }: { counts: { new: number; learning: number; revi
 export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { workspaceId: string; userId?: string; spaces?: Pick<Space, "id" | "name">[]; onOpenPage: (pageId: string) => void }) {
   const t = useT();
   const [due, setDue] = useState<Due | null>(null),
-    [error, setError] = useState(""),
+    [error, setError] = useState<unknown>(null),
     // The decks of a running session, and which one is on.
     [session, setSession] = useState<{ decks: DueDeck[]; index: number } | null>(null),
     [version, setVersion] = useState(0),
@@ -119,9 +120,9 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
   const load = useCallback(async () => {
     try {
       setDue(await api<Due>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: studyZoneNow() })}`));
-      setError("");
+      setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     }
   }, [workspaceId]);
   useEffect(() => {
@@ -154,13 +155,19 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
           </div>
         )}
       </header>
-      {error && (
-        <p className="study-error" role="alert">
-          {error}
-        </p>
-      )}
       <StudyPendingNote count={pending} />
-      {!due && !error && <p className="muted">{t("Stapel werden geladen …", "Loading decks …")}</p>}
+      {due && error !== null && <LoadFailed size="sm" error={error} onRetry={() => void load()} />}
+      {!due && (
+        <LoadState
+          error={error}
+          onRetry={() => {
+            setError(null);
+            void load();
+          }}
+        >
+          <p className="muted">{t("Stapel werden geladen …", "Loading decks …")}</p>
+        </LoadState>
+      )}
       {due && !decks.length && (
         <div className="study-empty">
           <Cards size={32} aria-hidden />

@@ -39,6 +39,7 @@ import {
   UploadSimple,
   X,
 } from "@phosphor-icons/react";
+import { copyOrShow } from "./copy-refused";
 import { useLocale, useT } from "./i18n";
 import { api, PageIcon, reportError } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
@@ -58,6 +59,7 @@ import { useItemMenu } from "./item-menu";
 import { MediaTargetDialog } from "./media-target-dialog";
 import { openPdfPanel } from "./pdf-viewer";
 import { Select } from "./select";
+import { LoadFailed, LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
 import { showToast, showUndo } from "./toast";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
@@ -85,7 +87,6 @@ import { newOfficeFile, openOfficePage, useOfficeOffer } from "@/lib/office-clie
 import { useOfficeStarts } from "./office/starts";
 import { newOfficeExtension, newOfficeKinds, officeModeFor, type OfficeKind, type OfficeStart } from "@/lib/office-edit";
 import { shownPageIcon } from "@/lib/page-link-icons";
-import { serverMessage } from "@/lib/server-message";
 import { sizeText } from "@/lib/size-text";
 import type { MediaKind } from "@/lib/media-library";
 import type { Page } from "@/lib/types";
@@ -149,7 +150,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     [query, setQuery] = useState(""),
     [listing, setListing] = useState<FolderListing | null>(null),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
+    [error, setError] = useState<unknown>(null),
     [reload, setReload] = useState(0),
     [selected, setSelected] = useState<ReadonlySet<string>>(new Set()),
     [renaming, setRenaming] = useState<string | null>(null),
@@ -179,21 +180,18 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       const mine = ++request.current;
       setLoading(true);
       try {
-        const answer = await fetch(`/api/pages/${folderId}/folder?${new URLSearchParams({ sort, dir, kind, person, q: query, offset: String(offset), limit: String(limit) })}`, { signal, cache: "no-store" });
-        const data = (await answer.json()) as FolderListing & { error?: string };
-        if (!answer.ok) throw new Error(serverMessage(data.error));
+        const data = await api<FolderListing>(`/api/pages/${folderId}/folder?${new URLSearchParams({ sort, dir, kind, person, q: query, offset: String(offset), limit: String(limit) })}`, undefined, {}, signal);
         if (mine !== request.current) return;
-        setError("");
+        setError(null);
         // A file that moved between two windows is not listed twice.
         setListing((before) => (offset && before ? { ...data, pages: before.pages, files: [...before.files, ...data.files.filter((f) => !before.files.some((b) => b.id === f.id))] } : data));
       } catch (e) {
         if ((e as Error).name === "AbortError" || mine !== request.current) return;
-        setError(e instanceof TypeError ? t("Der Ordner lässt sich gerade nicht laden. Prüfe deine Verbindung.", "The folder can't be loaded right now. Check your connection.") : (e as Error).message);
+        setError(e);
       } finally {
         if (mine === request.current) setLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t only for the message
     [folderId, sort, dir, kind, person, query],
   );
   // Another order or filter: from the start, the selection goes.
@@ -327,12 +325,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     link.remove();
   }
   const copyLink = async (file: FolderFile) => {
-    try {
-      await navigator.clipboard.writeText(`${location.origin}${file.url}`);
-      showToast({ text: t("Link kopiert", "Link copied"), tone: "info" });
-    } catch (e) {
-      reportError(e);
-    }
+    if (await copyOrShow(`${location.origin}${file.url}`)) showToast({ text: t("Link kopiert", "Link copied"), tone: "info" });
   };
   function menuItems(file: FolderFile, element: HTMLElement): ContextMenuItem[] {
     // On one of several selected files: for all of them.
@@ -736,15 +729,12 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           </button>
         </div>
       )}
-      {error && (
-        <p role="alert" className="field-error">
-          {error}{" "}
-          <button type="button" className="text-button" onClick={() => setReload((n) => n + 1)}>
-            {t("Erneut versuchen", "Retry")}
-          </button>
-        </p>
+      {error !== null && listing && <LoadFailed size="sm" error={error} onRetry={() => setReload((n) => n + 1)} />}
+      {!listing && (
+        <LoadState error={error} onRetry={() => { setError(null); setReload((n) => n + 1); }}>
+          <ListSkeleton rows={6} />
+        </LoadState>
       )}
-      {!listing && !error && <ListSkeleton rows={6} />}
       {listing && !empty && (
         <ul ref={list} className={`folder-list as-${view}`} aria-label={t("Unterordner, Seiten und Dateien", "Subfolders, pages and files")} aria-busy={loading || undefined} {...{ [FILE_IMAGES_ATTRIBUTE]: images }} onKeyDown={keys}>
           {listing.pages.map(pageEntry)}
@@ -752,7 +742,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
         </ul>
       )}
       {empty &&
-        !error &&
+        error === null &&
         (filtered ? (
           <EmptyState
             icon={<FolderSimple />}

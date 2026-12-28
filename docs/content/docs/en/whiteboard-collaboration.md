@@ -9,7 +9,7 @@ Live on one board with others, sticky notes as database records, AI for ideas an
 ## Work together
 
 - **Live cursors**: you see the others' pointers with names in real time, as in Miro. Someone working outside your viewport appears as a marker at the edge; a click on it jumps there.
-- Changes appear for everyone within seconds, also after a time without a connection.
+- Changes appear for everyone within seconds, also after a time without a connection. When two people write in the same element at once, one of the two texts stays; whoever's text was replaced sees a note and can copy it. {since=0.17.1}
 - A **timer** for workshop phases, visible to everyone. If you like, **background music** plays along (Calm, Focus or Lo-fi): choose it in the timer window under **Music while the timer runs**. It starts and stops with the timer for everyone; volume and mute are up to each person via the speaker icon in the timer. If the browser blocks sound because nothing on the page has been clicked yet, **Sound on** appears. The music is generated in the browser, without audio files or external services.
 - **Voting**: set the votes per person and start; everyone puts dots on elements, and the **result** shows the ranking. **Anonymous voting** shows everyone only their own votes until the vote ends – so nobody influences the others.
 - **Follow me** (under **Facilitation**): everyone else sees your viewport and follows you as you pan and zoom. Whoever pans or zooms themselves stops following and can return with **Follow**. **End** lifts it for everyone.

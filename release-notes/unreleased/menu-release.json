@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Menüs: Ein einfacher Klick auf „⋯“ öffnet nur das Menü. Bisher konnte er gleich einen Eintrag auslösen, z. B. „Drucken / PDF“, wenn der Eintrag gerade noch lud und das Menü dabei unter den Mauszeiger rutschte.",
+  "en": "Menus: a plain click on “⋯” only opens the menu. It could run an entry such as “Print / PDF” at once when the record was still loading and the menu moved under the pointer.",
+  "fr": "Menus : un simple clic sur « ⋯ » ouvre seulement le menu. Il pouvait aussitôt lancer une commande, par exemple « Imprimer / PDF », quand la fiche se chargeait encore et que le menu glissait sous le pointeur.",
+  "zh": "菜单：单击“⋯”现在只会打开菜单。以前，如果记录仍在加载、菜单移到了指针下方，单击可能会直接执行某个命令，例如“打印 / PDF”。",
+  "issues": []
+}

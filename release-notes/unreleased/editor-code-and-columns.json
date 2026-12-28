@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Code behält seine Zeilen, wenn du ihn in Text umwandelst oder in eine Zeile einfügst, und Text nach Tabs oder Spalten wird beim Löschen nicht mehr zu einem weiteren Tab oder einer weiteren Spalte.",
+  "en": "Code keeps its lines when you turn it into text or paste it into a line, and text after tabs or columns no longer becomes another tab or column when you press Backspace.",
+  "fr": "Le code garde ses lignes lorsque vous le transformez en texte ou le collez dans une ligne, et le texte placé après des onglets ou des colonnes ne devient plus un onglet ou une colonne de plus avec la touche Retour arrière.",
+  "zh": "把代码转换为文字或粘贴到一行中时会保留换行；在标签页或分栏后按退格键，文字也不再变成新的标签页或分栏。"
+}

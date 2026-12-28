@@ -5,6 +5,7 @@
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
 import { cellLabel } from "./cell-label";
+import { localeTag, type Locale } from "./i18n";
 import { fileIdOf, fileUrls } from "./file-cells";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { databaseSettings } from "./database-settings";
@@ -54,8 +55,9 @@ async function relatedTitles(field: Field, ids: string[], reader: Identity | nul
 }
 
 // A cell as people read it: names instead of user IDs, ✓ for checkboxes.
-// Dates stay ISO: the channel has no reader whose language would fit.
-async function display(field: Field, value: unknown, reader: Identity | null | undefined, page: { id: string; fields: Field[] }): Promise<string> {
+// Numbers in the property's format and the language of the webhook's
+// messages; dates stay ISO.
+async function display(field: Field, value: unknown, reader: Identity | null | undefined, page: { id: string; fields: Field[] }, lang: Locale): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
   if (field.type === "checkbox") return value === true ? "✓" : "✗";
   if (field.type === "person" || field.type === "created_by" || field.type === "updated_by") {
@@ -66,6 +68,7 @@ async function display(field: Field, value: unknown, reader: Identity | null | u
     const ids = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string").slice(0, 10);
     return (await relatedTitles(field, ids, reader)).filter(Boolean).join(", ");
   }
+  if (field.type === "number") return cellLabel(field, value, { tag: localeTag(lang) });
   if (field.type === "checklist") return cellLabel(field, value);
   if (field.type === "files") {
     const files = fileUrls(value).slice(0, 20);
@@ -78,8 +81,8 @@ async function display(field: Field, value: unknown, reader: Identity | null | u
 }
 
 // `reader`: the person the notice goes out for (titles of related records
-// only as far as they may read them).
-export async function buildNotice(event: NoticeEvent, data: Record<string, unknown>, actor?: string | null, reader?: Identity | null): Promise<Notice> {
+// only as far as they may read them). `lang`: the language of the messages.
+export async function buildNotice(event: NoticeEvent, data: Record<string, unknown>, actor?: string | null, reader?: Identity | null, lang: Locale = "de"): Promise<Notice> {
   const pageId = typeof data.pageId === "string" ? data.pageId : "";
   const rowId = typeof data.rowId === "string" ? data.rowId : null;
   const page = pageId ? (await one<{ title: string; parent_id: string | null }>("SELECT title,parent_id FROM pages WHERE id=?", pageId)) : undefined;
@@ -104,14 +107,14 @@ export async function buildNotice(event: NoticeEvent, data: Record<string, unkno
   const fields = await fieldsOf(pageId);
   const stored = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId);
   const cells = (data.cells && typeof data.cells === "object" ? data.cells : stored ? JSON.parse(stored.cells) : {}) as Cells;
-  notice.title = titleOf(fields, cells);
+  notice.title = fields[0]?.type === "number" ? cellLabel(fields[0], cells[fields[0].id], { tag: localeTag(lang) }) : titleOf(fields, cells);
   const shown =
     event === "row.updated"
       ? fields.filter((f) => Array.isArray(data.changed) && data.changed.includes(f.id))
       : event === "row.created" || event === "form.submitted"
-        ? (await filterAsync(fields.slice(1), async (f) => await display(f, cells[f.id], reader, { id: pageId, fields })))
+        ? (await filterAsync(fields.slice(1), async (f) => await display(f, cells[f.id], reader, { id: pageId, fields }, lang)))
         : [];
-  notice.changes = await mapAsync(shown.slice(0, 20), async (f) => ({ name: f.name, value: await display(f, cells[f.id], reader, { id: pageId, fields }) }));
+  notice.changes = await mapAsync(shown.slice(0, 20), async (f) => ({ name: f.name, value: await display(f, cells[f.id], reader, { id: pageId, fields }, lang) }));
   return notice;
 }
 

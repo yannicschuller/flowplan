@@ -87,7 +87,7 @@ export function queryResultHtml(config: QueryBlockConfig, result: QueryBlockResu
         `<ul>` +
         items
           .map((item) => {
-            const details = config.columns.map((c) => cell(item, c)).filter(Boolean).join(" · ");
+            const details = config.columns.map((c) => (cell(item, c) === "✓" ? `✓ ${columnLabel(c)}` : cell(item, c))).filter(Boolean).join(" · ");
             return `<li><p>${link(item)}${details ? ` – ${escaped(details)}` : ""}</p></li>`;
           })
           .join("") +

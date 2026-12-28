@@ -401,14 +401,24 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
       startHeight = height;
     resizing.current = true;
     const move = (e: PointerEvent) => setHeight(drawBlockHeight(startHeight + (e.clientY - startY) / (scale.current || 1)));
-    const up = (e: PointerEvent) => {
+    const end = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
       resizing.current = false;
+    };
+    // The system took the finger: the height from before.
+    const cancel = () => {
+      end();
+      setHeight(startHeight);
+    };
+    const up = (e: PointerEvent) => {
+      end();
       updateAttributes({ height: drawBlockHeight(startHeight + (e.clientY - startY) / (scale.current || 1)) });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
   };
   const resizeKey = (event: React.KeyboardEvent) => {
     if (!writable || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;

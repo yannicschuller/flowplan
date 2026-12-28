@@ -1842,7 +1842,7 @@ p.wb-frame-notes {
   opacity: 1;
 }
 /* Without hover the button is always there. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .wb-flowlet-use {
     opacity: 1;
   }

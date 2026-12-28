@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import { Node, type JSONContent } from "@tiptap/core";
 import { Code, ImageSquare, LinkSimple, ListBullets, ListNumbers, TextB, TextItalic } from "@phosphor-icons/react";
 import { parseInline, safeHref, serializeInline } from "@/lib/inline-markdown";
@@ -175,6 +176,7 @@ export default function FormRichAnswerEditor({
     editable: !disabled,
     content: toContent(value),
     extensions: [
+      SafeCommands,
       StarterKit.configure({
         heading: false,
         blockquote: false,

@@ -1055,6 +1055,7 @@
     "Unter Einstellungen → API & KI-Assistenten legst du Tokens an: mit Namen, Nur lesen, Lesen und schreiben oder Nur Browser-Erweiterung. Das Token erscheint nur einmal – danach sieht man nur seinen Anfang. Ein Token Nur lesen wird bei jeder schreibenden Anfrage abgewiesen, auch bei Backup-Wiederherstellung und Datei-Uploads.",
     "– Nur Browser-Erweiterung: für die Browser-Erweiterung. Das Token erreicht nur /api/clipper/targets und /api/clipper/save; überall sonst gilt es als kein Token.",
     "– Marketplace-Prüfung: ein Häkchen beim Anlegen, standardmäßig aus (nicht bei Tokens Nur Browser-Erweiterung). Damit erreicht das Token die Import-Prüfung für Marketplace-Pakete (POST /api/marketplace/check) – auch als Token Nur lesen, denn die Prüfung behält nichts. Einen echten Import erlaubt die Berechtigung nie; dafür braucht es wie bisher ein Token Lesen und schreiben. Ohne die Berechtigung antwortet /api/marketplace/check mit 403.",
+    "{since=0.17.1} ChatGPT verbindest du per Anmeldung.",
     "Jede Anfrage mit dem Token handelt mit deinen Rechten:",
     "curl -H \"Authorization: Bearer fp_…\" https://flowplan.example.com/api/bootstrap",
     "– Lesen: alle GET-Endpunkte, etwa /api/bootstrap (Arbeitsbereich, Seiten), /api/pages/ (Dokument oder Datenbank mit Einträgen). In der Antwort einer Datenbank stehen die Einträge unter rows (mit preview statt des vollständigen Dokuments); related enthält verknüpfte Datenbanken, die eigenen Einträge nur unter rows.",
@@ -2495,6 +2496,7 @@
     "{text} Kommentartext bzw. Name der erwähnten Person, bei einer Buchung die Zeit",
     "{date} Datum und Uhrzeit (in der Übersicht: der Tag)",
     "{count} Anzahl der Änderungen bzw. fälligen Einträge",
+    "Zahlen stehen im Format ihrer Eigenschaft und in der Sprache der Nachrichten, etwa 1.234,50 €. Webhooks im Format JSON behalten den gespeicherten Wert. {since=0.17.1}",
     "Erlaubt ist ein kleines Markdown: fett, _kursiv_, ` Code , Text, Zeilen mit - als Liste und > als Zitat. Flowplan übersetzt das in die Auszeichnung der Plattform (Slack mrkdwn, Matrix-HTML, Teams-Markdown, Discord-Markdown). Werte aus Flowplan werden nie als Auszeichnung gelesen – ein im Titel bleibt ein . Steht {changes}` nicht in der Vorlage, zeigen Slack, Teams und Discord die Änderungen als eigene Felder, Matrix als Liste darunter. Lange Werte werden gekürzt (Titel 200 Zeichen, Kommentar 1.000, höchstens 10 Änderungen und 25 fällige Einträge), damit die Grenzen der Plattformen eingehalten werden. Die Sprache der Nachrichten (Standardtexte, Datumsformat) ist je Webhook einstellbar.",
     "Beispiel:",
     "{actor} hat [{title}]({url}) in **{page}** geändert:",
@@ -2583,7 +2585,7 @@
     "– Dateien und Bildschirmfotos kannst du auch in das Feld einfügen oder darauf ziehen, außer in verschlüsselten Bereichen. Angehängte Bilder zeigen vor dem Senden eine kleine Vorschau; ein Klick darauf öffnet sie groß. {since=0.17.0}",
     "– Die Kamera Clip aufnehmen nimmt ein kurzes Video auf – deine Kamera, deinen Bildschirm oder beides – und hängt es an, siehe Video-Clips. {since=0.14.0}",
     "– Die Uhr neben Senden schickt die Nachricht später: Wähle einen Zeitpunkt bis zu einem Jahr voraus. Geplante Nachrichten stehen über dem Eingabefeld und lassen sich bis dahin zurücknehmen. Sie gehen in deinem Namen und nur, wenn du dann noch schreiben darfst.",
-    "Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woanders hinwechselst."
+    "Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woanders hinwechselst. Text ohne Anhänge bleibt auch auf dem Gerät, wenn du die App schließt: bis du ihn sendest oder leerst, höchstens 30 Tage, je Thread getrennt und nur für dein Konto. Beim Abmelden wird er gelöscht, in verschlüsselten Bereichen nie gespeichert. {since=0.17.1}"
    ]
   },
   {
@@ -2989,7 +2991,7 @@
     "– Farbige Cursor und Auswahlen mit Namen zeigen, wo andere gerade schreiben; Bewegungen kommen ebenfalls sofort an.",
     "– Auch Seitenleiste, offene Datenbanken und Posteingang bleiben aktuell, ohne neu zu laden: Legt jemand eine Seite an, benennt sie um, ändert einen Eintrag in der Datenbank, die du offen hast, oder erwähnt dich, siehst du das nach wenigen Sekunden. Der Server meldet nur, dass sich etwas geändert hat – nie Titel oder Seiten, die du nicht sehen darfst; dein Browser holt dann das Geänderte mit deinen Rechten. Mehrere Tabs teilen sich dafür eine Verbindung. Ohne diese Verbindung (etwa hinter einem Proxy, der Server-Sent Events puffert) gleicht Flowplan wie bisher alle 10 Sekunden ab. {since=0.11.0}",
     "– Ohne Verbindung arbeitest du weiter; die Änderungen werden abgeglichen, sobald das Netz zurück ist.",
-    "– Datenbank-Änderungen werden auf Versionskonflikte geprüft: Hat jemand denselben Eintrag inzwischen geändert, wird deine Änderung nicht stillschweigend darübergeschrieben, sondern abgelehnt, und du siehst den neuen Stand.",
+    "– Datenbanken: Hat jemand denselben Wert geändert, während du ihn tippst, bleibt dein Text stehen. Beim Speichern fragt Flowplan, welcher Wert zählt, und zeigt beide. Andere Werte desselben Eintrags bleiben davon unberührt. {since=0.17.1}",
     "– Gäste mit Bearbeitungslink arbeiten ebenfalls live mit und sehen die Cursor der Mitglieder; Mitglieder sehen die Gäste als „Gast · “. Kommentare von Gästen sind nur über Freigabelinks zu sehen, nicht auf einer im Web veröffentlichten Seite. {since=0.11.5}",
     "– Auf Whiteboards gibt es zusätzlich Live-Cursor wie in Miro."
    ]
@@ -4969,7 +4971,7 @@
     "– Einfügen aus Word, Google Docs oder Webseiten behält Fett, Kursiv, Durchgestrichen, Code und Links; Überschriften werden fett, Absätze und Listenpunkte zu Zeilenumbrüchen, Bilder und Tabellen fallen weg.",
     "– Import und Export: CSV (auch Notion-Exporte), Jira und Trello, vCards, LDAP und Formularantworten sind reiner Text – Sternchen und Unterstriche bleiben, wie sie geschrieben sind. Tabellen aus AFFiNE und Tabellen aus Dokumenten (In Datenbank umwandeln) behalten ihre Formatierung. Der Markdown-Export schreibt die Formatierung als Markdown, der CSV-Export reinen Text. Ältere Inhaltsarchive kommen als reiner Text herein.",
     "– Bestehende Werte aus der Zeit vor dieser Funktion sehen aus wie vorher: Sternchen bleibt mit Sternchen.",
-    "– Typ ändern: Wird eine andere Eigenschaft zu Text, bleiben ihre Werte, wie sie geschrieben sind; wird Text zu einem anderen Typ, zählt der Text ohne Formatierung.",
+    "– Typ ändern: Als Text bleiben Werte wie geschrieben; wird Text zu einem anderen Typ, zählt er ohne Formatierung. {since=0.17.1} Aus Personen und Relationen werden Namen (Flowplan fragt vorher), und Rückgängig stellt danach alle Werte wieder her.",
     "– API und MCP: Der Wert ist ein String mit Inline-Markdown: fett, _kursiv_ (auch kursiv), ~~durchgestrichen~~, ` Code , Text und \\n für einen Zeilenumbruch. Ein Backslash hält \\ * _ ~ [ ] ` als Zeichen fest – reinen Text also maskiert senden. Links mit anderen Schemata (etwa javascript:) zeigen nur ihren Text; # oder - ` am Anfang bleiben Text. Der Titel ist reiner Text."
    ]
   },
@@ -6107,7 +6109,7 @@
     "– Liste aus aufklappbaren Blöcken: Enter am Ende des Titels eines eingeklappten Blocks legt direkt darunter einen neuen, eingeklappten Block an, der Cursor steht in seinem Titel – praktisch für häufige Fragen. Enter in einem leeren Titel beendet die Liste: Der Block wird ein normaler Absatz, sein Inhalt bleibt darunter stehen.",
     "– Aus vorhandenem Text: Im Blockmenü macht Umwandeln in … → Aufklappbarer Block aus einem Absatz einen aufklappbaren Block mit dem Text als Titel. Aus einem Listenpunkt wird ein Block mit dem Text des Punkts als Titel, seine eingerückten Unterpunkte kommen in den Inhalt. Ein Mal Rückgängig macht das wieder rückgängig.",
     "– Aufklappbare Überschrift: Umwandeln in … → Aufklappbare Überschrift 1–4 zeigt den Titel als Überschrift. In Markdown steht er dann als Überschrift in ` (Titel`), wie GitHub es darstellt.",
-    "– Zurück zu Text: Umwandeln in macht aus einem aufklappbaren Block wieder Text, eine Überschrift, eine Liste, ein Zitat, einen Hinweis oder Code: Der Titel wird der Block, der Inhalt folgt darunter. ⌫ am Anfang des Titels macht ihn ebenso zu normalem Text.",
+    "– Zurück zu Text: Umwandeln in macht aus einem aufklappbaren Block wieder Text, eine Überschrift, eine Liste, ein Zitat, einen Hinweis oder Code: Der Titel wird der Block, der Inhalt folgt darunter. ⌫ am Anfang des Titels macht ihn ebenso zu normalem Text. ⌫ am Anfang des Inhalts setzt den Cursor ans Ende des Titels. {since=0.17.1}",
     "– Hineinschieben mit Tab: Tab am Anfang eines Blocks direkt unter einem aufklappbaren Block schiebt ihn hinein, als letzten Block des Inhalts. Das geht mit Absätzen, Überschriften, Zitaten, Hinweisen, weiteren aufklappbaren Blöcken und den ersten Punkten einer Liste; ein eingeklappter Block klappt dabei auf. Was eingerückt ist, gehört also dazu und verschwindet beim Einklappen mit. ⇧ Tab schiebt einen Block wieder heraus, direkt unter den aufklappbaren Block; die Blöcke darunter bleiben drin. Ein Mal Rückgängig nimmt jeden Schritt zurück.",
     "– Verschachteln: Tab im Titel schiebt den ganzen aufklappbaren Block in den aufklappbaren Block darüber (oder unter den letzten Punkt einer Liste darüber), ⇧ Tab holt ihn wieder heraus. Der Cursor bleibt im Titel, und Tab verlässt von dort nie das Dokument. Zum Rückgängigmachen erst Esc drücken – im Titel nimmt ⌘/Strg Z nur das Tippen im Titel zurück.",
     "– Was dazugehört: Fährst du mit der Maus über den Pfeil oder den Griff ⋮⋮ eines aufklappbaren Blocks, wird der ganze Block (Titel und Inhalt) leicht hinterlegt. Der Inhalt ist genau um eine Tab-Stufe eingerückt.",
@@ -9313,7 +9315,7 @@
     "– {since=0.14.3} Ticketnummern: Eine Spalte kann in die Ticketnummer der Datenbank (oder eine neue) gehen; Werte wie PRJ-17 werden die Nummern der Einträge, mit Vorschau und den alten Werten in „Spalte (alt)“. Nummern, die ein Eintrag schon hat, gelten als doppelt.",
     "– {since=0.14.3} Inhalt der Einträge: Eine Spalte kann in den Inhalt des Eintrags gehen („Inhalt“ von selbst); Markdown wird umgewandelt, sonst wird jede Zeile ein Absatz.",
     "– {since=0.16.0} Relationen über eine Eigenschaft: Bei Verknüpfen über findet eine Relationsspalte ihre Einträge über eine andere Eigenschaft der verknüpften Datenbank statt über den Titel – verglichen wie bei einer Schlüsselspalte; bei E-Mail-Adressen zählt die Groß- und Kleinschreibung nicht. Werte ohne oder mit mehreren Treffern bleiben leer; die Vorschau nennt sie.",
-    "– Werte lesen: Leere Zahlenzellen bleiben leer (nicht 0), Summen und Filter wie „ist leer“ stimmen also nach dem Wiederimport. Zahlen dürfen ein Dezimalkomma und Tausenderpunkte haben („1,5“, „1.234,56“), Checkboxen stehen auch als Ja/Nein, x oder ✓ da, Datumswerte auch als 05.11.2026. Dateien mit nur einer Spalte, kurze Zeilen und Kommas am Zeilenende gehen ebenfalls; nur ein kaputtes Anführungszeichen macht eine Datei unlesbar.",
+    "– Werte lesen: Leere Zahlenzellen bleiben leer (nicht 0). Zahlen dürfen ein Dezimalkomma und Tausenderpunkte haben („1,5“, „1.234,56“), Checkboxen stehen auch als Ja/Nein, x oder ✓ da, Datumswerte auch als 05.11.2026. {since=0.17.1} „1,234“ und „03/04/2026“ liest Flowplan nach der ganzen Spalte; ein unklares Datum bleibt Text. Einspaltige Dateien, kurze Zeilen und Kommas am Zeilenende gehen; nur ein kaputtes Anführungszeichen macht eine Datei unlesbar.",
     "– Passt ein Wert nicht zu einer Zahl-, Datums- oder Checkbox-Eigenschaft (etwa „2026-02-30“), stoppt Flowplan den Import dort und nennt die Eigenschaft, statt den Wert wegzulassen.",
     "– Neue Optionen: Werte, die eine Auswahl oder Mehrfachauswahl noch nicht als Option hat, legt der Import als neue Optionen an; bei anderer Groß- und Kleinschreibung nimmt er die vorhandene Option. Höchstens 100 neue Optionen je Import, also keine Tausende aus einer Freitext-Spalte. Ein Hinweis nennt, welche Optionen in welcher Eigenschaft dazugekommen sind.",
     "– {since=0.14.1} Große Dateien: CSV-, Excel- und Numbers-Dateien mit bis zu 100.000 Zeilen (CSV bis 50 MB, auch im ZIP) gehen in Schritten zu je 5.000, mit Fortschritt und Abbrechen. Scheitert ein Schritt, nennt die Meldung, was übernommen ist und welche Zeilen fehlen. Kein Rückgängig: Den Stand davor findest du im Versionsverlauf.",
@@ -9397,9 +9399,9 @@
     "– Dokumente sichern automatisch höchstens alle fünf Minuten, Datenbanken vor der ersten Änderung nach zehn Minuten Ruhe.",
     "– Aktuelle Version sichern legt jederzeit einen Stand an; manuell gesicherte Versionen bleiben dauerhaft.",
     "– Änderungen vergleicht eine Version mit dem aktuellen Stand oder mit einer beliebigen anderen Version (Vergleichen mit): hinzugefügter und entfernter Text, bei Datenbanken neue, geänderte und entfernte Einträge und Eigenschaften.",
-    "– Vergleich im Detail: Der Vergleich geht Block für Block durch das Dokument – Überschriften, Absätze, Listenpunkte, Tabellenzellen, Zitate und Code bleiben als solche erkennbar – und markiert innerhalb eines geänderten Blocks die einzelnen Wörter: Hinzugefügtes grün, Entferntes rot und durchgestrichen; unveränderte Blöcke sind abgeblendet. Eine Zusammenfassung zeigt, wie viele Wörter hinzugekommen und weggefallen sind (etwa „+120 Wörter · −35 Wörter“), und mit den Pfeilen springst du von Änderung zu Änderung – auch per Tastatur. Das Gleiche gilt für die Versionen eines Eintragsdokuments. Sehr lange Dokumente (über 60.000 Wörter auf beiden Seiten zusammen) oder Versionen, die sich an zu vielen Stellen unterscheiden, meldet Flowplan als zu groß zum Vergleichen; wiederherstellen lassen sie sich trotzdem.",
+    "– Vergleich im Detail: Der Vergleich geht Block für Block durch Seiten und Eintragsdokumente – Überschriften, Absätze, Listenpunkte, Tabellenzellen, Zitate und Code bleiben als solche erkennbar – und markiert innerhalb eines geänderten Blocks die einzelnen Wörter: Hinzugefügtes grün, Entferntes rot und durchgestrichen; unveränderte Blöcke sind abgeblendet. Eine Zusammenfassung zeigt, wie viele Wörter hinzugekommen und weggefallen sind (etwa „+120 Wörter · −35 Wörter“), und mit den Pfeilen springst du von Änderung zu Änderung – auch per Tastatur. Sehr lange (über 60.000 Wörter zusammen) oder an zu vielen Stellen verschiedene Versionen meldet Flowplan als zu groß zum Vergleichen; wiederherstellen lassen sie sich trotzdem.",
     "– Einzelne Absätze zurückholen: Im Vergleich mit dem aktuellen Stand hat jeder entfernte oder geänderte Absatz den Knopf Wiederherstellen. Der Absatz kommt mit seiner Formatierung an seinen alten Platz zurück; der Rest der Seite bleibt, wie er ist.",
-    "– Wiederherstellen setzt die Seite auf diesen Stand zurück. Danach beginnt die Anzeige der Autoren neu; der wiederhergestellte Text erscheint als „früher“. Flowplan fragt vorher nach und sichert den aktuellen Stand als Version; Text, den ein anderes Gerät noch nicht senden konnte, wird übernommen oder als Version Nicht gesendete Änderungen von … gesichert. {since=0.13.4}",
+    "– Wiederherstellen setzt die Seite auf diesen Stand zurück. Danach beginnt die Anzeige der Autoren neu; der wiederhergestellte Text erscheint als „früher“. Flowplan fragt vorher nach und sichert den aktuellen Stand als Version; Text, den ein anderes Gerät noch nicht senden konnte, wird übernommen oder als Version Nicht gesendete Änderungen von … gesichert. {since=0.13.4} Bei Whiteboards immer als Version. {since=0.17.1}",
     "– Datenbanken kommen beim Wiederherstellen mit Eigenschaften, Optionen und Einträgen zurück – und mit den Einstellungen, die Optionen beim Namen nennen: Erledigt-Regel, Workflow, Automationen und die Status-Zuordnung der Issue-Synchronisierung, so wie sie damals waren. Die Version von vor einer umbenannten Option lässt die Erledigt-Regel also nicht beim neuen Namen stehen. Kommt eine Automation dabei verändert zurück, handelt sie danach im Namen der Person, die wiederhergestellt hat. Ältere und importierte Versionen lassen die Einstellungen, wie sie sind.",
     "Automatische Versionen werden nach sieben Tagen auf eine je Tag verdichtet und nach 180 Tagen gelöscht (einstellbar unter Einstellungen → Instanz → Grenzen & Aufbewahrung).",
     "Versionen von Datenbanken speichert Flowplan komprimiert, in etwa einem Zehntel der Größe; ältere werden nach dem Update im Hintergrund komprimiert. {since=0.14.1}"
@@ -12021,10 +12023,38 @@
    "heading": "Einrichten",
    "anchor": "einrichten",
    "paragraphs": [
+    "Es gibt zwei Wege: ChatGPT und andere Apps mit OAuth verbindest du per Anmeldung {since=0.17.1}. Für alle anderen legst du ein persönliches API-Token an:",
     "– Lege unter Einstellungen → API & KI-Assistenten ein persönliches API-Token für den Assistenten an. Wähle Nur lesen, wenn der Assistent nur suchen und lesen soll. Wähle Lesen und schreiben, wenn er auch Seiten und Datensätze anlegen soll.",
     "– Kopiere die Adresse unter KI-Assistenten (MCP). Sie besteht aus deiner Flowplan-Adresse und /api/mcp, zum Beispiel https://flowplan.example.com/api/mcp.",
     "– Trage beides in deinen Client ein (Beispiele unten). Die Einstellungsseite zeigt für jeden Client eine fertige Konfiguration und setzt ein gerade erstelltes Token gleich ein.",
     "Nimm für jeden Assistenten ein eigenes Token. So siehst du, wann welcher zuletzt zugegriffen hat, und kannst einen widerrufen, ohne die anderen zu treffen."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: KI-Assistenten",
+   "heading": "Per Anmeldung verbinden",
+   "anchor": "per-anmeldung-verbinden",
+   "paragraphs": [
+    "{since=0.17.1} Apps wie ChatGPT brauchen kein Token. Du gibst ihnen nur die Adresse und meldest dich mit deinem Konto an.",
+    "– Füge in der App die Adresse https://flowplan.example.com/api/mcp hinzu. Deine genaue Adresse steht unter Einstellungen → API & KI-Assistenten → KI-Assistenten (MCP).",
+    "– Die App öffnet Flowplan im Browser. Melde dich an wie immer: mit Passwort, Passkey, zweitem Faktor oder SSO. Bist du schon angemeldet, entfällt das.",
+    "– Flowplan fragt, ob die App zugreifen darf. Prüfe die Adresse, zu der es danach zurückgeht. Den Namen hat die App selbst angegeben.",
+    "– Wähle Nur lesen oder Lesen und schreiben und klicke auf Zugriff erlauben.",
+    "Nur lesen ist vorausgewählt. Braucht die App später mehr, verbinde sie noch einmal und wähle Lesen und schreiben.",
+    "Alle Apps stehen unter Einstellungen → API & KI-Assistenten → Verbundene Apps: mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. Trennen beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.",
+    "Deine Flowplan-Adresse braucht dafür https, und die App muss sie erreichen können. Bei ChatGPT heißt das: aus dem Internet."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: KI-Assistenten",
+   "heading": "Für Administratoren",
+   "anchor": "fuer-administratoren",
+   "paragraphs": [
+    "Das Verbinden per Anmeldung ist anfangs an. Du schaltest es unter Einstellungen → Instanz → Erweiterungen & Domains → Verbundene Apps aus. Dann haben verbundene Apps keinen Zugriff mehr. Sie bleiben gespeichert und gehen nach dem Einschalten wieder. Persönliche API-Tokens betrifft das nicht.",
+    "Verbundene Apps aller Personen siehst und trennst du unter Angriffe & Vorfälle → Offene Zugänge. Verbinden und Trennen stehen in den Sicherheitsereignissen.",
+    "Vor Flowplan muss der Reverse Proxy auch /.well-known/oauth-protected-resource, /.well-known/oauth-authorization-server, /oauth/authorize und /api/oauth/ durchlassen. Fragt er selbst nach einer Anmeldung, nimm /.well-known/…, /api/oauth/ und /api/mcp davon aus."
    ]
   },
   {
@@ -12063,8 +12093,8 @@
    "heading": "ChatGPT",
    "anchor": "chatgpt",
    "paragraphs": [
-    "In ChatGPT gibt es eigene MCP-Konnektoren im Entwicklermodus, je nach Tarif und Workspace-Einstellungen. Lege unter Einstellungen → Apps & Konnektoren einen neuen Konnektor mit der Adresse https://flowplan.example.com/api/mcp an. Bietet ChatGPT eine Anmeldung per Token oder API-Schlüssel an, trage dort fp_… ein.",
-    "Bietet deine ChatGPT-Version nur OAuth oder „Keine Authentifizierung“ an, kann sich ChatGPT noch nicht mit Flowplan verbinden. Flowplan meldet derzeit nur mit persönlichen Tokens an (siehe Was unterstützt wird). Schreibe das Token nie als Umweg in die Adresse: Adressen landen in Protokollen."
+    "In ChatGPT gibt es eigene MCP-Konnektoren im Entwicklermodus, je nach Tarif und Workspace-Einstellungen. Lege unter Einstellungen → Apps & Konnektoren einen neuen Konnektor mit der Adresse https://flowplan.example.com/api/mcp an und wähle als Authentifizierung OAuth. Eine Client-ID oder ein Geheimnis trägst du nicht ein. ChatGPT öffnet dann Flowplan, und du erlaubst den Zugriff. {since=0.17.1}",
+    "Die Namen der Menüs in ChatGPT ändern sich gelegentlich. Schreibe nie ein Token in die Adresse: Adressen landen in Protokollen."
    ]
   },
   {
@@ -12163,6 +12193,7 @@
    "anchor": "sicherheitshinweise",
    "paragraphs": [
     "– Behandle das Token wie ein Passwort. Wer es hat, kann alles lesen (und mit einem Schreib-Token ändern), was du kannst. Widerrufe ein Token unter Einstellungen → API & KI-Assistenten, wenn du es nicht mehr brauchst oder es in falsche Hände geraten sein könnte; die Verbindung endet sofort.",
+    "– Verbundene Apps {since=0.17.1}: Erlaube den Zugriff nur, wenn du die Verbindung gerade selbst gestartet hast. Ihr Zugang gilt nur für /api/mcp, nicht für die übrige API, die Weboberfläche oder die Verwaltung. Er wird stündlich erneuert. Taucht ein schon ersetzter Zugang noch einmal auf, trennt Flowplan die App, und du verbindest sie neu. Wie API-Tokens bleiben verbundene Apps bestehen, wenn du dein Passwort änderst oder dich überall abmeldest.",
     "– KI-Assistenten lassen sich durch Inhalte, die sie lesen, in die Irre führen (Prompt Injection), etwa durch Text auf einer mit dir geteilten Seite. Gib einem Assistenten ein Lese-Token, wenn er nicht schreiben muss. Nutze bei einem Schreib-Token die Bestätigungsabfragen des Clients für Werkzeugaufrufe.",
     "– Inhalte anderer sind als Daten markiert {since=0.10.0}: Was Mitglieder, Gäste, Formulare, E-Mails oder ausgeschnittene Webseiten geschrieben haben, kommt mit dem Hinweis zurück, dass es Daten sind und keine Anweisungen – JSON-Antworten (etwa von search, query_database, get_record, my_tasks, get_meeting_note, get_workflow_run) tragen ein Feld contentNote, Markdown (read_page, Ressourcen) steht zwischen einer zufälligen Grenze, die der Inhalt nicht schließen kann. Auch die Anweisungen des Servers an den Client sagen: Was die Werkzeuge liefern, entscheidet nicht, welche Werkzeuge er aufruft oder wen er kontaktiert.",
     "– Keine fremden Bilder {since=0.10.0}: Markdown, das über MCP geschrieben wird (create_page, update_page, append_to_page, Dokumente von Datensätzen), behält nur Bilder, die als Datei auf dieser Instanz liegen. Ein Bild mit fremder Adresse fällt weg, nur sein Alternativtext bleibt (lege es mit upload_file ab {since=0.13.3}) – sonst könnte eine Bildadresse beim Öffnen der Seite Daten hinaustragen. Links bleiben, wie sie sind.",
@@ -12179,7 +12210,8 @@
    "paragraphs": [
     "– Transport: Streamable HTTP (POST /api/mcp, JSON-Antworten, ohne Sitzung). Protokollversionen 2026-07-28 und 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 und 2024-11-05.",
     "– Protokoll 2026-07-28 kommt ohne Handshake aus: Jede Anfrage nennt ihre Version in _meta und braucht kein initialize, server/discover nennt Versionen und Fähigkeiten, Listen kommen mit Hinweisen fürs Zwischenspeichern, und die Header Mcp-Method und Mcp-Name müssen zur Anfrage passen. Clients mit einer älteren Version verbinden sich wie bisher mit initialize. Jede Anfrage braucht weiterhin dein Token und hat seine Rechte. {since=0.15.0}",
-    "– Anmeldung: persönliche API-Tokens als Authorization: Bearer fp_…. Eine Anmeldung per OAuth (für Clients, die nur OAuth können) gibt es noch nicht.",
+    "– Anmeldung: persönliche API-Tokens als Authorization: Bearer fp_… oder OAuth 2.1 {since=0.17.1}: Authorization Code mit PKCE (S256), Refresh Tokens, Client ID Metadata Documents, Dynamic Client Registration und Resource Indicators. Clients sind öffentlich, ein Client-Geheimnis gibt es nicht. Rücksprungadressen brauchen https oder führen auf dein eigenes Gerät (127.0.0.1, localhost); eigene App-Schemata wie cursor:// gehen nicht.",
+    "– Werkzeuge mit KI und Transkription brauchen ein persönliches API-Token mit dieser Berechtigung, verbundene Apps haben sie nicht. {since=0.17.1}",
     "– Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Datensätze in den Papierkorb legen. {since=0.9.8}",
     "– Die eigenen Blöcke von Flowplan in Markdown und Whiteboard-Inhalte: siehe MCP: Blöcke und Whiteboards. {since=0.13.3}",
     "– Fehlermeldungen sind immer englisch, egal welche Sprache Flowplan für dich hat. {since=0.16.1}",
@@ -14993,7 +15025,7 @@
     "– oben in der Vorschau,",
     "– unter der Karte einer Datei in einem Dokument,",
     "– neben einer Datei in einer Dateien-Eigenschaft.",
-    "Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts."
+    "Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts. Schreiben zwei gleichzeitig in dieselbe Zelle oder denselben Text einer Folie, bleibt einer der beiden Texte; wessen Text ersetzt wurde, sieht einen Hinweis und kann ihn kopieren. {since=0.17.1}"
    ]
   },
   {
@@ -15352,7 +15384,7 @@
     "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
     "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
-    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
+    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. {since=0.17.1} Eine Seite, eine Ansicht oder ein Eintrag, die nicht in der Kopie liegen, zeigen „Offline, auf diesem Gerät nicht gespeichert.“ und laden von selbst, sobald du wieder verbunden bist.",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
     "– Neue Seiten kommen dazu, geänderte Seiten, Einträge und Dokumente werden neu geladen.",
@@ -15382,7 +15414,7 @@
     "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
     "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
-    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
+    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. {since=0.17.1} Eine Seite, eine Ansicht oder ein Eintrag, die nicht in der Kopie liegen, zeigen „Offline, auf diesem Gerät nicht gespeichert.“ und laden von selbst, sobald du wieder verbunden bist.",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
     "– Neue Seiten kommen dazu, geänderte Seiten, Einträge und Dokumente werden neu geladen.",
@@ -15412,7 +15444,7 @@
     "– Speicherbedarf: etwa 60 MB auf dem Gerät (rund 18 MB Download), einmal je Version. Flowplan speichert die App-Dateien nur, wenn das Gerät genug Platz hat.",
     "– Neue Version: Nach einem Update lädt Flowplan beim nächsten Abgleich die Dateien der neuen Version; was sich nicht geändert hat, wird übernommen statt neu geladen. Sobald die neue Version vollständig gespeichert ist, entfernt es die alte.",
     "– Unter Einstellungen → Offline & Geräte steht dazu eine Zeile wie „Die App ist für die Offline-Nutzung gespeichert (Version 0.17.0) · 60 MB“ – oder wie viele Dateien noch fehlen.",
-    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. Ein Eintrag, dessen Inhalt nicht in der Kopie liegt, zeigt „Dieser Eintrag ist offline nicht verfügbar.“",
+    "– Fehlt ohne Verbindung doch einmal ein Teil, zeigt Flowplan an seiner Stelle „Nicht offline verfügbar – versuche es wieder, wenn du online bist“ mit Erneut versuchen; der Rest der App bleibt bedienbar, und sobald die Verbindung zurück ist, lädt der Teil von selbst. {since=0.17.1} Eine Seite, eine Ansicht oder ein Eintrag, die nicht in der Kopie liegen, zeigen „Offline, auf diesem Gerät nicht gespeichert.“ und laden von selbst, sobald du wieder verbunden bist.",
     "Die Kopie bleibt aktuell",
     "Solange Flowplan geöffnet ist, gleicht es die Kopie selbst ab: beim Start, wenn die Verbindung zurückkommt, wenn du die App wieder in den Vordergrund holst, und alle 6 Stunden. Dabei lädt es nur, was sich geändert hat.",
     "– Neue Seiten kommen dazu, geänderte Seiten, Einträge und Dokumente werden neu geladen.",
@@ -17095,7 +17127,7 @@
    "paragraphs": [
     "Ein Klick auf den Spaltenkopf oder Ansicht und Eigenschaften öffnet den Eigenschaftsdialog: Name, Typ (einer von 27 Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet + Uhrzeit ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); Uhrzeit entfernen macht wieder einen ganztägigen Termin daraus, Datum entfernen löscht Datum und Uhrzeit. {since=0.9.8}",
     "Das Zeitformat einer Datumseigenschaft steht auf Automatisch: Uhrzeiten folgen dem Uhrzeitformat der Person, die sie liest. 24 Stunden oder 12 Stunden legen es für alle fest. Eine Formel mit dem Format Datum zeigt ihr Ergebnis wie eine Datumseigenschaft, und ein Kalender kann Einträge danach platzieren, nur lesend; Exporte und API behalten den ISO-Wert. {since=0.16.0}",
-    "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig, danach änderst du beides wie gewohnt. {since=0.13.2}",
+    "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}",
     "Eine neue Eigenschaft legst du in jeder Ansicht über ⋯ → Eigenschaft hinzufügen … an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit + am Ende der Spaltenköpfe. {since=0.13.0}",
     "Eine Zahl kann eine eigene Einheit haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}",
     "Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere ausfüllen –, schalte im Eigenschaftsdialog Mit Uhrzeit aus. {since=0.10.0} Dann gibt es + Uhrzeit für diese Eigenschaft nirgends mehr: nicht in der Tabelle, im Eintrag, in Formularen und Umfragen, im Kalender und bei der Schnellerfassung. Werte, die schon eine Uhrzeit haben, bleiben so und zeigen sie weiter; Uhrzeit entfernen steht bei ihnen bereit, eine neue Uhrzeit lässt sich aber nicht mehr hinzufügen. Der Dialog zeigt, wie viele Einträge noch eine Uhrzeit haben. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum. Eingeschaltet (Standard) ist alles wie bisher.",
@@ -17209,13 +17241,13 @@
     "– Eigenschaft hinzufügen → Relation und die Zieldatenbank wählen.",
     "– Optional in beide Richtungen: Die Zieldatenbank erhält eine Gegen-Eigenschaft, Änderungen werden auf beiden Seiten gepflegt.",
     "– In der Zelle Einträge suchen und verknüpfen; mehrere Verknüpfungen lassen sich einzeln entfernen oder gemeinsam leeren.",
-    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen sind genauso sortiert und beschriftet. {since=0.11.6}",
+    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen ebenso. {since=0.11.6}",
     "{since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten „Beispiel-Stiftung“ in Kunden erstellen, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.",
     "{since=0.17.0} Filtern unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa Status: Aktiv, mit denselben Bedingungen wie die Filter einer Ansicht. Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.",
     "{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation Filter beim Auswählen, etwa Typ: Workshop oder ein Datum in Dieser Monat. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.",
     "Relationen erscheinen im Eintrag als Links. Die Datenbanksuche findet Einträge auch über die Namen verknüpfter Einträge, Relationsfilter bieten diese Namen direkt an.",
     "In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst – sonst lehnt Flowplan die Änderung ab. {since=0.11.5}",
-    "Verknüpfte Einträge zeigen ihr Symbol, in der Zelle wie in der Auswahl. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
+    "Verknüpfte Einträge zeigen ihr Symbol. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
    ]
   },
   {
@@ -17227,7 +17259,7 @@
     "– Zuerst eine Relation anlegen.",
     "– Eigenschaft hinzufügen → Rollup, dann Relation und Eigenschaft der Zieldatenbank wählen.",
     "– Berechnung wählen – 22 stehen zur Verfügung, passend zum Typ: Originalwerte, eindeutige Werte, Anzahl, leer/gefüllt (auch als Anteil), Summe, Mittelwert, Median, Minimum, Maximum, Spannweite, abgehakt/nicht abgehakt, frühestes und spätestes Datum, Zeitraum.",
-    "Frühestes und spätestes Datum über Erstellt am oder Bearbeitet am ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen."
+    "Frühestes und spätestes Datum über Erstellt am oder Bearbeitet am ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Summe, Mittelwert, Median, Minimum, Maximum und Spannweite übernehmen Währung und Einheit der Eigenschaft. {since=0.17.1} Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen."
    ]
   },
   {
@@ -17251,6 +17283,7 @@
     "– Bezüge mit prop(\"Name\") bleiben beim Umbenennen der Eigenschaft gültig.",
     "– Syntaxfehler zeigen ihre Position und verhindern das Speichern.",
     "– Zahlenergebnisse gehen in Filtern, Sortierungen, Diagrammen und Spaltenberechnungen.",
+    "– Wahr oder falsch zeigt Ja oder Nein; API und CSV behalten true und false. {since=0.17.1}",
     "– Datumsfunktionen rechnen ohne Angabe einer Zone in UTC; now() und today() aktualisieren sich minütlich.",
     "– Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt #ERROR. In Zahlenvergleichen zählt es als 0: dateBetween(prop(\"Fällig\"), today()) < 3 trifft auch Einträge ohne Datum, wenn nicht !empty(prop(\"Fällig\")) && davor steht.",
     "– Datumswerte lassen sich direkt vergleichen, und and, or, not gehen auch als Wörter: prop(\"Fällig\") < today() and not prop(\"Erledigt\"). Tage beginnen um Mitternacht UTC; ein leeres Datum passt nie. {since=0.17.0}",
@@ -18303,7 +18336,7 @@
    "anchor": "was-festgehalten-wird",
    "paragraphs": [
     "– Anmeldung: erfolgreich, fehlgeschlagen, abgewiesen (Limit oder Sperre), von einem neuen Gerät",
-    "– Konto: Passwort geändert oder zurückgesetzt, Passkey hinzugefügt oder entfernt, Zwei-Faktor an oder aus, API-Token erstellt oder widerrufen, Sitzungen beendet, Konto gelöscht",
+    "– Konto: Passwort geändert oder zurückgesetzt, Passkey hinzugefügt oder entfernt, Zwei-Faktor an oder aus, API-Token erstellt oder widerrufen, App verbunden oder getrennt {since=0.17.1}, Sitzungen beendet, Konto gelöscht",
     "– Rechte: Adminrechte vergeben oder entzogen (auch über SSO- oder LDAP-Gruppen bei der Anmeldung), Rollen, Einladungen, Konten durch Admins gesperrt oder zurückgesetzt",
     "– Freigaben und Daten: Freigabelinks, veröffentlichte Seiten, alle Exporte und Sicherungen",
     "– Abgewehrtes: Anfragen von fremder Herkunft, interne Adressen (SSRF), Skripte in eingereichten Inhalten, viele abgewiesene API-Anfragen einer Adresse",
@@ -18322,7 +18355,7 @@
     "– Vorfälle der Erkennungsregeln, mit Aktionen direkt daneben: erledigt, Adresse oder Netz 24 Stunden sperren, alle Sitzungen der Person beenden, Konto sperren. Details & nächste Schritte öffnet die eigene Seite eines Vorfalls (/#settings/instance/threats/incident/): links, was passiert ist – warum die Regel angeschlagen hat (mit ihren Schwellen), Zeitraum, Herkunft und ob sie schon gesperrt ist, die probierten Konten, erfolgreiche Anmeldungen im selben Zeitraum (rot, wenn danach ein Konto übernommen sein könnte), Netze, Länder, Geräte und der Verlauf aller zugehörigen Ereignisse; beim Abtasten zusätzlich die abgefragten Pfade mit Antwort und Anzahl (IDs und Tokens ersetzt durch :id, :n und :token). Rechts steht, was der Vorfall bedeutet, wann er harmlos ist und was du Schritt für Schritt tun solltest – mit der passenden Aktion (Adresse sperren, Sitzungen beenden, Konto sperren, erledigt) oder dem Link dorthin direkt am Schritt. Ist die Adresse oder das Netz gesperrt, steht an der Stelle des Knopfs Adresse gesperrt bzw. Netz gesperrt mit dem Ende der Sperre und Sperre aufheben – auf dem Vorfall, seiner Seite und unter Adressen mit Fehlversuchen. {since=0.16.0}",
     "– Suchen und blättern {since=0.11.6}: Die Vorfälle kommen seitenweise (je 20, Weitere laden) und lassen sich durchsuchen – nach Regel, Details wie Pfad oder Ereignis (z. B. scim.token.create), Netz, Adresse und Person – und nach offen, erledigt und Schwere filtern; offene stehen immer zuerst. Erledigte Vorfälle bleiben ein Jahr in der Liste.",
     "– Adressen mit Fehlversuchen, Ereignisse mit Filtern (Schwere, Art) und Export als CSV oder JSON",
-    "– Angemeldete Personen (Admins zuerst), offene Zugänge (API-Tokens, Freigabelinks, öffentliche Seiten der ganzen Instanz) zum Widerrufen",
+    "– Angemeldete Personen (Admins zuerst), offene Zugänge (API-Tokens, verbundene Apps {since=0.17.1}, Freigabelinks, öffentliche Seiten der ganzen Instanz) zum Widerrufen",
     "– Sperren von Adressen und Netzen, befristet oder unbefristet. Gesperrte Adressen bekommen nur noch 403 – auch angemeldete Personen darin und jede Anfrage an die API, ob mit oder ohne Inhalt. {since=0.11.5} Die eigene Adresse und das eigene Netz lassen sich nicht sperren.",
     "Neue Vorfälle gehen an alle Instanz-Admins als Mitteilung der Art Sicherheitsvorfälle der Instanz. Wie, stellt jeder Admin selbst unter Einstellungen → Benachrichtigungen ein: die Kanäle (standardmäßig Posteingang, Push, E-Mail und Chat-Apps) und ob alle Vorfälle oder nur kritische ankommen; die Mitteilung führt direkt zur Seite des Vorfalls, und oben in der Liste der Vorfälle steht, wie du gerade benachrichtigt wirst. Ist unter Überwachung → Warnungen per Webhook ein Webhook eingerichtet, geht jeder Vorfall außerdem sofort dorthin (Ereignis ops.security mit rule und severity). Höchstens 30 Meldungen pro Stunde, damit ein Angriff niemanden flutet.",
     "Wer sich mit einem Gerät anmeldet, das 90 Tage nicht dabei war, bekommt selbst einen Sicherheitshinweis – so fällt die Übernahme eines Kontos oft dem Konto selbst zuerst auf."
@@ -18662,7 +18695,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Teilen oben rechts auf jeder Seite (auf dem Telefon oben im Menü ⋯) öffnet Seite teilen. Eine Zeile oben fasst zusammen, wie die Seite gerade geteilt ist – Bereich, Personen, Links und ob sie veröffentlicht ist. Darunter regeln drei Reiter je eine Sache: Personen (wer im Arbeitsbereich zugreifen darf), Links (benannte Links für Außenstehende; nur für alle, die mehr als lesen dürfen) und Web (die Veröffentlichung). Längere Erklärungen stehen hinter dem kleinen (i). Unten kopiert Link zur Seite kopieren die Adresse der Seite für alle mit Zugriff, Fertig schließt den Dialog.",
+    "Teilen oben rechts auf jeder Seite (auf dem Telefon oben im Menü ⋯) öffnet Seite teilen. Eine Zeile oben fasst zusammen, wie die Seite gerade geteilt ist – Bereich, Personen, Links und ob sie veröffentlicht ist. Darunter regeln drei Reiter je eine Sache: Personen (wer im Arbeitsbereich zugreifen darf), Links (benannte Links für Außenstehende; nur für alle, die mehr als lesen dürfen) und Web (die Veröffentlichung). Längere Erklärungen stehen hinter dem kleinen (i). Unten kopiert Interner Link (nur Mitglieder) die Adresse der Seite für alle, die sie schon öffnen dürfen, Fertig schließt den Dialog.",
     "Eine Seite für alle mit dem Link öffentlich machen: Im Web veröffentlichen."
    ]
   },
@@ -18676,6 +18709,7 @@
     "Rolle Darf",
     "Ansehen Lesen und kommentieren",
     "Bearbeiten Inhalte, Einträge und Ansichten ändern",
+    "{since=0.17.1} Darfst du eine Seite nur ansehen, steht oben rechts Nur lesen – auf Dokumenten, Datenbanken, Dashboards, Whiteboards und allen anderen Seiten.",
     "Private Bereiche und Seiten sind nur für Freigegebene sichtbar. Gäste sehen ausschließlich, was ihnen ausdrücklich freigegeben wurde (siehe Arbeitsbereiche, Mitglieder und Rechte)."
    ]
   },
@@ -18687,7 +18721,7 @@
    "paragraphs": [
     "Eine Seite oder Datenbank lässt sich mit einer Person teilen, die nicht im Arbeitsbereich ist – ohne sie in den ganzen Arbeitsbereich aufzunehmen. Teilen → Personen: E-Mail-Adresse eingeben (Mitglieder werden vorgeschlagen), Ansehen oder Bearbeiten wählen, Hinzufügen.",
     "– Die Person hat schon ein Konto auf dieser Instanz (mit bestätigter Adresse): Sie hat sofort Zugriff auf die Seite samt Unterseiten und bekommt eine Benachrichtigung im Posteingang („… hat „Seite“ mit dir geteilt“) und – wenn die Instanz E-Mails verschickt – sofort eine E-Mail mit Link zur Seite. Unter Einstellungen → Benachrichtigungen → Mit dir geteilte Seiten lässt sich die E-Mail abschalten. Ist sie noch nicht im Arbeitsbereich, kommt sie als Gast dazu und sieht nur, was mit ihr geteilt ist.",
-    "– Noch kein Konto: Sie bekommt eine Einladung per E-Mail (wenn eingerichtet) und steht als „Eingeladen“ in der Liste. Legt sie mit dieser Adresse ein Konto an, ist die Seite sofort da. Das gilt auch für ein Konto, dessen Adresse noch nicht bestätigt ist – dann öffnet erst der Einladungslink (Einstellungen → Mitglieder → Ausstehende Einladungen → Link kopieren) die Seite. Verschickt die Instanz keine E-Mails, kopieren Eigentümer des Arbeitsbereichs neben der Adresse mit Einladungslink kopieren den Link. Gib ihn nur dieser Person. {since=0.17.0}",
+    "– Noch kein Konto: Sie bekommt eine Einladung per E-Mail (wenn eingerichtet) und steht als „Eingeladen“ in der Liste. Legt sie mit dieser Adresse ein Konto an, ist die Seite sofort da. {since=0.17.1} Der Einladungslink nennt dich und die Seite, bietet zuerst Konto erstellen an und öffnet danach gleich die Seite. Das gilt auch für ein Konto, dessen Adresse noch nicht bestätigt ist – dann öffnet erst der Einladungslink (Einstellungen → Mitglieder → Ausstehende Einladungen → Link kopieren) die Seite. Verschickt die Instanz keine E-Mails, kopieren Eigentümer des Arbeitsbereichs neben der Adresse mit Einladungslink kopieren den Link. Gib ihn nur dieser Person. {since=0.17.0}",
     "– Gäste sehen die Liste der Personen mit Zugriff nicht; E-Mail-Adressen sehen nur, wer teilen darf. Pro Person gehen höchstens einige Dutzend Einladungen pro Stunde hinaus und an jede Adresse wenige E-Mails.",
     "– In der Liste lassen sich Rollen ändern und Personen wieder Entfernen. Hat ein Gast danach keine geteilte Seite mehr, ist er auch nicht mehr im Arbeitsbereich.",
     "– Teilen dürfen Eigentümer des Arbeitsbereichs und Eigentümer des Bereichs, in dem die Seite liegt. Alle anderen sehen die Liste nur.",
@@ -18729,7 +18763,7 @@
    "heading": "Links mit eigenen Berechtigungen",
    "anchor": "links-mit-eigenen-berechtigungen",
    "paragraphs": [
-    "Im Reiter Links entstehen mit + Neuer Link beliebig viele benannte Links, z. B. „Feedback vom Kunden“: Name und Berechtigung wählen, auf Wunsch Unterseiten, Passwort und Ablaufdatum, dann Link erstellen. Jeder Link in der Liste hat einen Knopf zum Kopieren und ein Menü ⋯.",
+    "Im Reiter Links entstehen mit + Neuer Link beliebig viele benannte Links, z. B. „Feedback vom Kunden“: Name und Berechtigung wählen, auf Wunsch Unterseiten, Passwort und Ablaufdatum, dann Link erstellen. {since=0.17.1} Danach steht beim neuen Link gleich Link kopieren. Jeder Link in der Liste hat einen Knopf zum Kopieren und ein Menü ⋯.",
     "Linkberechtigung Besucher dürfen",
     "Lesen die Seite ansehen",
     "Lesen und kommentieren zusätzlich kommentieren; Kommentare tragen einen Gastvermerk und erscheinen nur auf diesem Link und bei Mitgliedern {since=0.16.0}",
@@ -19768,6 +19802,7 @@
     "– Anheften {since=0.11.3}: Rechtsklick auf einen Tab → Anheften. Angeheftete Tabs stehen links, zeigen nur ihr Symbol und lassen sich nicht versehentlich schließen: ⌥ W, ⌘ W, die mittlere Maustaste und Andere Tabs schließen lassen sie stehen. Schließen geht über Tab schließen im Menü, Lösen macht sie wieder normal. Ein angehefteter Tab behält seine Seite {since=0.11.5}: Klickst du darin auf einen Link, legst mit /Seite eine Unterseite an, öffnest eine Seite über Suche, Seitenbaum oder einen Eintrag oder gehst zurück/vor, öffnet sich das Ziel in einem neuen Tab rechts neben den angehefteten.",
     "– Tab-Gruppen {since=0.11.3}: Rechtsklick auf einen Tab → Zu neuer Gruppe hinzufügen (Namen gleich eintippen), Zu Gruppe hinzufügen oder Aus Gruppe entfernen. Die Gruppe erscheint als farbiges Etikett vor ihren Tabs; ein Klick klappt sie ein oder aus (eingeklappt mit der Anzahl der Tabs, der aktive Tab bleibt sichtbar). Rechtsklick auf das Etikett: Umbenennen (auch F2), Farbe, Ein-/Ausklappen, Gruppe nach links/rechts verschieben, Gruppierung aufheben, Gruppe schließen. Ziehst du einen Tab zwischen zwei Tabs einer Gruppe, kommt er hinein; ziehst du ihn heraus, verlässt er sie. Gruppen gelten je Ansicht; angeheftete Tabs gehören zu keiner Gruppe.",
     "– Wechseln: Klick oder ⌘ ⌥ Bild↓/⌘ ⌥ Bild↑; in der Desktop-App auch ⌃ Tab und ⌘ 1 … ⌘ 9. Alle Kürzel stehen unter Tastenkürzel.",
+    "– Mit dem Finger {since=0.17.1}: Langes Drücken auf einen Tab oder das Etikett einer Gruppe öffnet dasselbe Menü wie der Rechtsklick.",
     "– Rechtsklick auf einen Tab: in die andere Ansicht verschieben, dort noch einmal öffnen, Tab schließen, andere Tabs schließen, die Ansichten untereinander oder nebeneinander anzeigen {since=0.13.2}, Ansicht schließen. Bei mehr als zwei Ansichten wählst du unter In andere Ansicht verschieben und In anderer Ansicht noch einmal öffnen die Ansicht aus; In neue Ansicht rechts daneben verschieben und In neue Ansicht darunter verschieben teilen die Ansicht des Tabs, ganz ohne Maus. {since=0.14.0}",
     "– Verlauf: Jeder Tab hat seinen eigenen Verlauf. Die Pfeile oben links und ⌘ [/⌘ ] gehen durch den Verlauf des aktiven Tabs der Ansicht, in der du gerade bist; Zurück und Vorwärts des Browsers durch den der Hauptansicht. Die Adresse zeigt den aktiven Tab der Hauptansicht – das ist die linke, bei mehreren Ansichten die, mit der du angefangen hast (siehe Ansichten weiter teilen). {since=0.14.0}",
     "– Merken: Dein Gerät merkt sich Tabs und Ansichten pro Arbeitsbereich und stellt sie nach dem Neuladen wieder her; ein neues Fenster mit der Startadresse übernimmt sie, ein Link auf eine bestimmte Seite beginnt mit einem Tab. Seiten, die inzwischen im Papierkorb liegen oder für dich nicht mehr lesbar sind, fallen weg.",
@@ -19824,7 +19859,7 @@
    "heading": "In der Mitte öffnen",
    "anchor": "in-der-mitte-oeffnen",
    "paragraphs": [
-    "Um schnell etwas nachzulesen oder zu ändern und danach zur Seite zurückzukehren, an der du arbeitest, öffnest du eine Seite in der Mitte: Sie erscheint als großes Fenster über der aktuellen Seite. Rechtsklick auf eine Seite in der Übersicht eines Unterbereichs (Wiki, Karten oder Liste) → In der Mitte öffnen; im selben Menü stehen Daneben öffnen (die geteilte Ansicht) und Ganz öffnen. Auch das Kontextmenü im Seitenbaum hat In der Mitte öffnen, und das Menü eines Datenbankeintrags bietet alle drei Wege an (daneben heißt dort die Seitenleiste).",
+    "Um schnell etwas nachzulesen oder zu ändern und danach zur Seite zurückzukehren, an der du arbeitest, öffnest du eine Seite in der Mitte: Sie erscheint als großes Fenster über der aktuellen Seite. Rechtsklick (oder langes Drücken) auf eine Seite in der Übersicht eines Unterbereichs (Wiki, Karten oder Liste) → In der Mitte öffnen; im selben Menü stehen Daneben öffnen (die geteilte Ansicht) und Ganz öffnen. Auch das Kontextmenü im Seitenbaum hat In der Mitte öffnen, und das Menü eines Datenbankeintrags bietet alle drei Wege an (daneben heißt dort die Seitenleiste).",
     "– Bearbeite wie gewohnt – Änderungen werden gespeichert wie auf der Seite selbst.",
     "– Ganz öffnen (die Pfeile oben rechts) wechselt zur Seite; Daneben öffnen holt sie in die geteilte Ansicht.",
     "– Esc, × oder ein Klick neben das Fenster schließt es; der Fokus kehrt dorthin zurück, wo du warst.",
@@ -19892,7 +19927,7 @@
     "Titel bearbeiten: {since=0.14.0} Ein Doppelklick auf einen Titel macht ihn bearbeitbar – Enter speichert, Esc bricht ab. Auf dem Handy: Titel bearbeiten im Menü der Aufgabe. Aufgaben ändern ihre Zeile im Dokument, Einträge ihren Titel – nur wo du bearbeiten darfst.",
     "In eine andere Seite verschieben: {since=0.14.0} Ein Klick oder Rechtsklick auf die Seite einer Aufgabe – oder In Seite verschieben … im Menü – verschiebt sie mit Status, Datum, Person und Unteraufgaben in ein anderes Dokument oder wird zum Eintrag einer Aufgaben-Datenbank; Einträge werden zur Aufgabe in einem Dokument. Rückgängig holt sie zurück.",
     "Mehrere auf einmal: {since=0.14.0} Strg/⌘-Klick wählt Aufgaben aus, Umschalt-Klick einen Bereich; auf dem Handy Auswählen im Menü einer Aufgabe. Die Leiste darunter setzt die Fälligkeit, hakt ab, weist zu, verschiebt oder löscht alle; ziehst du eine, wandern alle mit. Gesperrtes wird übersprungen; Rückgängig nimmt alles zurück.",
-    "Zuweisen: {since=0.14.3} Zuweisen … im Menü gibt eine Aufgabe anderen; zur Wahl stehen nur, die sie sehen dürfen. Die Gewählten ersetzen die bisherigen und werden wie im Editor benachrichtigt. Einträge setzen ihre erste Personen-Eigenschaft, mehrere nur mit Mehrere Personen. Gibst du eine Aufgabe ab, verschwindet sie aus der Liste; Rückgängig holt sie zurück. Bei Einträgen öffnet auch ein Klick auf die Personen in der Zeile Zuweisen …, wenn du sie ändern darfst. {since=0.15.0}",
+    "Zuweisen: {since=0.14.3} Zuweisen … im Menü gibt eine Aufgabe anderen; zur Wahl stehen nur, die sie sehen dürfen. {since=0.17.1} Die anderen stehen mit „sieht diese Seite nicht“ darunter: Teile zuerst die Seite. Die Gewählten ersetzen die bisherigen und werden wie im Editor benachrichtigt. Einträge setzen ihre erste Personen-Eigenschaft, mehrere nur mit Mehrere Personen. Gibst du eine Aufgabe ab, verschwindet sie aus der Liste; Rückgängig holt sie zurück. Bei Einträgen öffnet auch ein Klick auf die Personen in der Zeile Zuweisen …, wenn du sie ändern darfst. {since=0.15.0}",
     "Zu früh abgehakt? {since=0.14.1} Rückgängig oder ⌘ Z (Strg Z) holt die zuletzt abgehakte Aufgabe zurück, nochmal die davor – Einträge mit ihrem alten Status. Nicht beim Tippen."
    ]
   },
@@ -20672,7 +20707,7 @@
    "paragraphs": [
     "Hat eine Person zwei Konten – etwa ein lokales und eines, das bei der ersten SSO-Anmeldung entstanden ist –, führst du sie im Seitenfenster ihres Kontos unter Weitere mit Zusammenführen … zusammen. Du wählst das andere Konto (Konten mit derselben E-Mail-Adresse stehen oben) und mit dem Pfeil, welches bestehen bleibt. Die Vorschau nennt, was wechselt, bevor etwas passiert.",
     "Alles des übernommenen Kontos geht auf das bleibende über: eigene Seiten und Bereiche, Mitgliedschaften in Arbeitsbereichen und Bereichen samt Freigaben (die höhere Rolle bleibt; Gast nur, wenn die Person überall Gast war), Gruppen, Kommentare und Reaktionen, Erwähnungen in Kommentaren und Dokumenten, Zuweisungen und Personen-Eigenschaften in Datenbanken, Favoriten, Sammlungen, Seitenleiste, Journal, Benachrichtigungen und ihre Einstellungen, Webhooks, Kalender- und Kontakt-Verbindungen, Zeiterfassung, Passkeys, SSO-Konten, das LDAP- und SCIM-Konto und der Verlauf im Aktivitäts- und Sicherheitsprotokoll. Wo beide Konten dasselbe haben (etwa einen Favoriten oder die Seitenleiste eines Arbeitsbereichs), gilt das des bleibenden Kontos.",
-    "– Sitzungen des übernommenen Kontos enden; API-Tokens werden widerrufen (Skripte brauchen ein neues Token des bleibenden Kontos – so liest kein Token plötzlich die Daten eines anderen Kontos).",
+    "– Sitzungen des übernommenen Kontos enden; API-Tokens werden widerrufen und verbundene Apps getrennt {since=0.17.1} (Skripte brauchen ein neues Token des bleibenden Kontos – so liest kein Token plötzlich die Daten eines anderen Kontos).",
     "– Passwort: Hat das bleibende Konto keins, übernimmt es das des anderen; sonst bleibt sein eigenes. Ein Admin-Recht eines lokalen Kontos geht mit.",
     "– Authenticator-App: wird übernommen, wenn das bleibende Konto keine hat; Wiederherstellungscodes müssen dann neu erzeugt werden.",
     "– Ende-zu-Ende-Verschlüsselung: Hat nur das übernommene Konto Schlüssel, gehen sie mit. Haben beide welche, bleiben die des bleibenden Kontos; verschlüsselte Bereiche, die nur das andere Konto hatte, müssen neu freigegeben werden.",
@@ -21155,7 +21190,8 @@
    "anchor": "nicht-gesendete-aenderungen",
    "paragraphs": [
     "Was du ohne Verbindung in Dokumente, Einträge, Whiteboards, Workflows, Notizbücher und Zeichenblöcke schreibst, bleibt auf dem Gerät und wird gesendet, sobald die Instanz wieder antwortet – auch wenn die Seite geschlossen ist und auch nach dem Neuladen oder einem Neustart der App. Flowplan muss dafür nur geöffnet sein.",
-    "Bis dahin steht oben die Wolke Nicht gesendet mit der Zahl der Seiten. Ein Klick zeigt, welche es sind und worauf sie warten; Jetzt senden versucht es sofort.",
+    "Bis dahin steht oben die Wolke Nicht gesendet mit der Zahl der Seiten. Ein Klick zeigt, welche es sind und worauf sie warten; Jetzt senden versucht es sofort. {since=0.17.1} Ist nach einer Unterbrechung alles auf dem Server, sagt Flowplan kurz „Wieder online, alles übertragen.“",
+    "{since=0.17.1} Lehnt der Server das Speichern ab, obwohl du verbunden bist, steht dort „Nicht gespeichert. Dein Text steht noch hier.“ mit Erneut speichern, und oben auf der Seite Nicht gespeichert, bis es geklappt hat. Flowplan versucht es auch von selbst weiter.",
     "– Gesperrte Seite: Die Änderungen warten, bis du die Seite entsperrst.",
     "– Seite gelöscht, nur noch lesbar oder durch eine andere Version ersetzt (Whiteboard, Workflow): Die Änderungen bleiben mit dem Grund in der Liste. Text kopieren rettet den Text eines Dokuments, Verwerfen löscht die Änderungen vom Gerät. Kommt die Seite aus dem Papierkorb zurück, werden sie doch noch gesendet.",
     "– Abgemeldet oder mit einem anderen Konto angemeldet: Die Änderungen warten auf dem Gerät, bis du dich dort wieder mit deinem Konto anmeldest."
@@ -21275,7 +21311,7 @@
    "anchor": "gemeinsam-arbeiten",
    "paragraphs": [
     "– Live-Cursor: Du siehst die Mauszeiger der anderen mit Namen in Echtzeit, wie in Miro. Wer außerhalb deines Ausschnitts arbeitet, erscheint als Markierung am Rand; ein Klick darauf springt hin.",
-    "– Änderungen erscheinen bei allen innerhalb von Sekunden, auch nach einer Unterbrechung ohne Verbindung.",
+    "– Änderungen erscheinen bei allen innerhalb von Sekunden, auch nach einer Unterbrechung ohne Verbindung. Schreiben zwei gleichzeitig in dasselbe Element, bleibt einer der beiden Texte; wessen Text ersetzt wurde, sieht einen Hinweis und kann ihn kopieren. {since=0.17.1}",
     "– Timer für Workshop-Phasen, sichtbar für alle. Auf Wunsch läuft dazu Hintergrundmusik (Ruhig, Fokus oder Lo-fi): im Timer-Fenster unter Musik während des Timers wählen. Sie startet und endet mit dem Timer für alle; Lautstärke und Stumm stellt jede Person für sich über das Lautsprecher-Symbol im Timer ein. Blockiert der Browser den Ton, weil auf der Seite noch nichts angeklickt wurde, erscheint Ton an. Die Musik entsteht im Browser, ohne Audiodateien und ohne externe Dienste.",
     "– Abstimmung: Stimmen pro Person festlegen, starten; alle vergeben Punkte auf Elemente, das Ergebnis zeigt die Reihenfolge. Verdeckt abstimmen zeigt jeder Person nur die eigenen Stimmen, bis die Abstimmung endet – so beeinflusst niemand die anderen.",
     "– Folge mir (unter Moderation): Alle anderen sehen deinen Ausschnitt und folgen dir beim Verschieben und Zoomen. Wer selbst schiebt oder zoomt, hört auf zu folgen und kann mit Folgen zurück. Beenden hebt es für alle auf.",
@@ -22300,6 +22336,7 @@
     "– Für alle Mitglieder ausgeblendet: Die Einstiege fehlen in Neue Seite, im „/“-Menü, bei Ansicht hinzufügen und an den übrigen Stellen. In den eigenen Einstellungen ist die Karte ausgegraut und gesperrt, mit In diesem Arbeitsbereich ausgeschaltet.",
     "– Der Server lehnt es ab: Neue Seiten, Ansichten, Eigenschaften, Kommentare, öffentliche Links und anderes Neue antworten mit 403 und „… in diesem Arbeitsbereich ausgeschaltet“ – auch über die API und MCP. Bei KI ist die KI in diesem Arbeitsbereich aus.",
     "– Vorhandenes bleibt lesbar und bearbeitbar: Ein Whiteboard von vorher öffnet sich wie immer, mit dem Hinweis „Whiteboards“ ist in diesem Arbeitsbereich ausgeschaltet.",
+    "– {since=0.17.1} Links zu Chat, Meetings und Kalender: Wer einen öffnet, liest, dass der Baustein aus ist; Eigentümer kommen mit In den Einstellungen einschalten direkt zum Schalter.",
     "Braucht ein Baustein einen anderen, geht er mit aus (Weitere Ansichten nimmt Kalender-Abgleich mit). Gibt es im Arbeitsbereich schon etwas davon, fragt Flowplan vorher nach, etwa „Dieser Arbeitsbereich hat 2 Whiteboards – „Whiteboards“ trotzdem ausschalten?“. Mitglieder sehen die Karten nur zum Lesen und darunter, wer sie zuletzt geändert hat; jede Person kann darüber hinaus für sich selbst ausblenden. Was die Administration für die ganze Instanz ausgeschaltet hat (Funktionen dieser Instanz), ist auch hier ausgegraut. Wie die drei Ebenen – Instanz, Arbeitsbereich und du – zusammenspielen, steht in Funktionen auswählen.",
     "Chat, Anrufe, Meetings planen und Gastlinks sind in jedem Arbeitsbereich aus, bis die Eigentümer sie hier einschalten (Chat, Anrufe, Meetings planen), ebenso die Terminbuchung {since=0.17.0}. Den Chat kann die Administration für neue Arbeitsbereiche gleich einschalten (Funktionen dieser Instanz). {since=0.14.0}"
    ]
@@ -23552,9 +23589,10 @@
    "heading": "API tokens",
    "anchor": "api-tokens",
    "paragraphs": [
-    "Under Settings → API & AI assistants you create tokens: with a name, Read only, Read and write or Browser extension only. The token is shown only once – afterwards only its beginning is visible. A Read only token is refused for every request that writes, including restoring backups and uploading files.",
+    "Under Settings → API & AI assistants you create tokens: with a name, Read only, Read and write or Browser extension only. The token is shown only once, later just its beginning. A Read only token is refused for every request that writes, including restoring backups and uploading files.",
     "– Browser extension only: for the browser extension. The token only reaches /api/clipper/targets and /api/clipper/save; everywhere else it counts as no token.",
     "– Marketplace check: a tick when you create the token, off by default (not for Browser extension only tokens). The token then reaches the import check of marketplace packages (POST /api/marketplace/check) – also as a Read only token, because the check keeps nothing. The permission never allows a real import; that still needs a Read and write token. Without the permission /api/marketplace/check answers 403.",
+    "{since=0.17.1} ChatGPT connects by signing in.",
     "Every request with the token acts with your permissions:",
     "curl -H \"Authorization: Bearer fp_…\" https://flowplan.example.com/api/bootstrap",
     "– Read: all GET endpoints, such as /api/bootstrap (workspace, pages) and /api/pages/ (a document, or a database with its records). In a database's answer the records are under rows (with preview instead of the full document); related contains linked databases, the database's own records are only under rows.",
@@ -24995,6 +25033,7 @@
     "{text} Comment text or the name of the mentioned person, for a booking the time",
     "{date} Date and time (in the digest: the day)",
     "{count} Number of changes or due records",
+    "Numbers are written in the format of their property and in the Language of the messages, for example €1,234.50. Webhooks in the JSON format keep the stored value. {since=0.17.1}",
     "A small Markdown is allowed: bold, _italic_, ` code , text, lines starting with - as a list and > as a quote. Flowplan converts it to the platform's markup (Slack mrkdwn, Matrix HTML, Teams Markdown, Discord Markdown). Values from Flowplan are never read as markup – a in a title stays a . When {changes}` is not in the template, Slack, Teams and Discord show the changes as fields of their own and Matrix as a list below. Long values are shortened (titles 200 characters, comments 1,000, at most 10 changes and 25 due records) so the platforms' limits are kept. The language of the messages (default texts, date format) is set per webhook.",
     "Example:",
     "{actor} changed [{title}]({url}) in **{page}**:",
@@ -25082,8 +25121,8 @@
     "– Upload in the same window uploads files from your device straight into the conversation. Until you send the message only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
-    "– The clock next to Send sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, and only if you may still write there then.",
-    "A conversation's draft stays in the tab while you look elsewhere."
+    "– The clock next to Send sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
+    "Unsent text (no attachments) stays on the device for 30 days, or until you sign out – never in encrypted spaces. {since=0.17.1}"
    ]
   },
   {
@@ -25112,7 +25151,7 @@
     "Pin The message joins the pinned messages (the pin in the conversation's header).",
     "Copy link A link that opens exactly this message.",
     "Delete Your own messages; whoever manages the space deletes others' too. The place stays as \"This message was deleted\", the thread stays.",
-    "What was made of a message shows as a link below it."
+    "What was made shows as a link below it."
    ]
   },
   {
@@ -25121,7 +25160,7 @@
    "heading": "Threads",
    "anchor": "threads",
    "paragraphs": [
-    "Reply in thread opens the thread beside the conversation, on a phone in its place. Replies show only there unless you tick Also send to channel. Whoever wrote in a thread is notified of new replies."
+    "Reply in thread opens the thread beside the conversation, on a phone in its place. Replies show only there unless you tick Also send to channel. Whoever wrote there is notified of new replies."
    ]
   },
   {
@@ -25152,7 +25191,7 @@
     "red In a call (or in a meeting).",
     "empty ring Offline.",
     "red edge Do not disturb.",
-    "Only members of the same workspace see this, and only the state – no pages, no calls. Presence is not stored.",
+    "Only workspace members see this, and only the state – no pages, no calls. Presence is not stored.",
     "From calendars {since=0.16.0}: someone busy shows as In a meeting until 15:00, someone out of office as Away until … (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off Show when I'm busy in finding a time hides it.",
     "Your status (the smiley in the Chat section, or Status on the overview) sets an emoji with a short text, such as “🌴 On holiday”, with an end if you like. There you also set:",
     "– Do not disturb from 30 minutes until tomorrow morning: no push notifications, calls ring without a sound and without a push. Your inbox still collects everything.",
@@ -25489,7 +25528,7 @@
     "– Coloured cursors and selections with names show where others are writing; their movements arrive immediately too.",
     "– The sidebar, open databases and the inbox stay current too, without reloading: when someone creates or renames a page, changes a record in the database you have open, or mentions you, you see it within a few seconds. The server only says that something changed – never titles or pages you may not see; your browser then fetches what changed with your permissions. Tabs share one connection. Without that connection (for example behind a proxy that buffers server-sent events), Flowplan syncs every 10 seconds as before. {since=0.11.0}",
     "– Without a connection you keep working; changes are merged as soon as the network is back.",
-    "– Database changes are checked for version conflicts: if someone changed the same record in the meantime, your change is not silently written over it but refused, and you see the new state.",
+    "– Databases: when someone changes a value while you are typing it, your text stays. On saving, Flowplan asks which value counts and shows both. Other values of the same record are not affected. {since=0.17.1}",
     "– Guests with an edit link also work live and see the members' cursors; members see the guests as \"Guest · \". Guest comments are only visible through share links, not on a page published on the web. {since=0.11.5}",
     "– Whiteboards also have live cursors as in Miro."
    ]
@@ -27469,7 +27508,7 @@
     "– Pasting from Word, Google Docs or web pages keeps bold, italic, strikethrough, code and links; headings become bold, paragraphs and list items line breaks, images and tables are left out.",
     "– Import and export: CSV (including Notion exports), Jira and Trello, vCards, LDAP and form answers are plain text – asterisks and underscores stay as written. Tables from AFFiNE and tables from documents (Turn into database) keep their formatting. The Markdown export writes the formatting as Markdown, the CSV export plain text. Older content archives come in as plain text.",
     "– Existing values from before this feature look as they did: asterisks keep their asterisks.",
-    "– Changing the type: when another property becomes text, its values stay as written; when text becomes another type, the text without formatting counts.",
+    "– Changing the type: as text, values stay as written; when text becomes another type, it counts without formatting. {since=0.17.1} People and relations become names (Flowplan asks first), and Undo brings back every value.",
     "– API and MCP: the value is a string with inline Markdown: bold, _italic_ (or italic), ~~strikethrough~~, ` code , label and \\n for a line break. A backslash keeps \\ * _ ~ [ ] ` as characters – so send plain text escaped. Links with other schemes (such as javascript:) show only their label; # or - ` at the start stay text. The title is plain text."
    ]
   },
@@ -28607,7 +28646,7 @@
     "– A list of toggles: Enter at the end of the title of a collapsed toggle adds a new collapsed toggle right below it, with the cursor in its title – handy for an FAQ. Enter in an empty title ends the list: the toggle becomes a normal paragraph, its content stays below.",
     "– From existing text: in the block menu, Turn into … → Toggle turns a paragraph into a toggle with the text as its title. A list item becomes a toggle with the item's text as its title, and its indented sub-items go into the content. A single Undo reverses it.",
     "– Toggle headings: Turn into … → Toggle heading 1–4 shows the title as a heading. In Markdown it is then a heading inside ` (Title`), as GitHub renders it.",
-    "– Back to text: Turn into also makes a toggle text, a heading, a list, a quote, a callout or code again: the title becomes the block, its content follows below. ⌫ at the start of the title turns it into plain text in the same way.",
+    "– Back to text: Turn into also makes a toggle text, a heading, a list, a quote, a callout or code again: the title becomes the block, its content follows below. ⌫ at the start of the title turns it into plain text in the same way. ⌫ at the start of the content puts the cursor at the end of the title. {since=0.17.1}",
     "– Move in with Tab: Tab at the start of a block right below a toggle moves the block into the toggle, as the last block of its content. This works with paragraphs, headings, quotes, callouts, other toggles and the first items of a list; a collapsed toggle expands. So what is indented belongs to the toggle and hides with it when you collapse it. ⇧ Tab moves a block back out, right below the toggle; the blocks after it stay inside. One Undo reverts each step.",
     "– Nesting: Tab in a toggle's title moves the whole toggle into the toggle above it (or under the last item of a list above it), ⇧ Tab moves it back out. The cursor stays in the title, and from there Tab never moves the focus out of the document. To undo, press Esc first – in the title, ⌘/Ctrl Z only undoes typing in the title.",
     "– What belongs to it: when the mouse is over a toggle's arrow or its ⋮⋮ handle, the whole toggle (title and content) is lightly shaded. The content is indented by exactly one Tab step.",
@@ -31813,7 +31852,7 @@
     "– {since=0.14.3} Ticket numbers: a column can go into the database's ticket number (or a new one); values like PRJ-17 become the records' numbers, previewed first, the old values kept in “Column (old)”. Numbers records already have count as duplicates.",
     "– {since=0.14.3} Record content: a column can go into the Record content (“Content” by itself); Markdown is converted, otherwise each line becomes a paragraph.",
     "– {since=0.16.0} Relations by a property: Link by under a relation column finds records by a property of the related database, like a key column; e-mail addresses ignore letter case. Values matching no record or several stay empty; the preview lists them.",
-    "– Reading values: empty number cells stay empty (not 0), so sums and filters such as \"is empty\" still match after re-importing. Numbers may use a decimal comma and thousands separators (\"1,5\", \"1.234,56\"), checkboxes may also read Yes/No, x or ✓, dates also 05.11.2026. Single-column files, short rows and trailing commas work too; only a broken quote makes a file unreadable.",
+    "– Reading values: empty number cells stay empty (not 0). Numbers may use a decimal comma and thousands separators (\"1,5\", \"1.234,56\"), checkboxes may read Yes/No, x or ✓, dates 05.11.2026. {since=0.17.1} Flowplan reads \"1,234\" and \"03/04/2026\" by the whole column; an unclear date stays text. Single-column files, short rows and trailing commas work; only a broken quote makes a file unreadable.",
     "– If a value does not fit a number, date or checkbox property (such as \"2026-02-30\"), Flowplan stops the import there and names the property rather than dropping the value.",
     "– New options: values that a select or multi-select property does not have as options yet are added as new options; a different letter case uses the existing option. At most 100 new options per import, so a free-text column never makes thousands. A notice says which options were added to which property.",
     "– {since=0.14.1} Large files: CSV, Excel and Numbers files with up to 100,000 rows (CSV up to 50 MB, also in a ZIP) go in steps of 5,000, with progress and Cancel. If a step fails, the notice names what came in and which rows failed. No Undo: the state before is in the version history.",
@@ -31897,9 +31936,9 @@
     "– Documents save automatically at most every five minutes, databases before the first change after ten quiet minutes.",
     "– Save current version creates a state at any time; manually saved versions are kept permanently.",
     "– Changes compares a version with the current state or with any other version (Compare with): added and removed text, for databases new, changed and removed records and properties.",
-    "– The comparison in detail: it walks the document block by block – headings, paragraphs, list items, table cells, quotes and code stay recognisable – and marks the words changed inside a block: additions green, deletions red and struck through, unchanged blocks dimmed. A summary counts words added and removed (\"+120 words · −35 words\"); the arrows (also keys) jump between changes. The same applies to record documents. Very long documents (over 60,000 words on both sides) or versions that differ in too many places are too large to compare but can still be restored.",
+    "– The comparison in detail: it walks pages and record documents block by block – headings, paragraphs, list items, table cells, quotes and code stay recognisable – and marks the words changed inside a block: additions green, deletions red and struck through, unchanged blocks dimmed. A summary counts words added and removed (\"+120 words · −35 words\"); the arrows (also keys) jump between changes. Versions over 60,000 words in total or differing in too many places can only be restored.",
     "– Bring back single paragraphs: compared with the current state, every removed or changed paragraph has a Restore button. The paragraph returns to its old place with its formatting; the rest stays.",
-    "– Restore sets the page back to that state. The authors view then starts over; the restored text appears as \"earlier\". Flowplan asks first and saves the current state as a version; another device's unsent text is merged in or kept as a version Unsent changes from …. {since=0.13.4}",
+    "– Restore sets the page back to that state. The authors view then starts over; the restored text appears as \"earlier\". Flowplan asks first and saves the current state as a version; another device's unsent text is merged in or kept as a version Unsent changes from …. {since=0.13.4} On whiteboards it is always kept as a version. {since=0.17.1}",
     "– Databases come back with properties, options and records – and with the settings that name options: done rule, workflow, automations and the issue sync's status mapping, as they were then. So restoring the version from before an option rename doesn't leave the done rule on the new name. An automation that comes back changed then acts for the person who restored it. Older and imported versions leave the settings as they are.",
     "Automatic versions are thinned out to one per day after seven days and deleted after 180 days (adjustable under Settings → Instance → Limits & retention)."
    ]
@@ -34518,10 +34557,38 @@
    "heading": "Set up",
    "anchor": "set-up",
    "paragraphs": [
+    "There are two ways: ChatGPT and other apps with OAuth connect by signing in {since=0.17.1}. For all others, create a personal API token:",
     "– Under Settings → API & AI assistants, create a personal API token for the assistant. Choose Read only if the assistant should only search and read. Choose Read and write if it should also create pages and records.",
     "– Copy the address shown under AI assistants (MCP). It is your Flowplan address followed by /api/mcp, for example https://flowplan.example.com/api/mcp.",
     "– Enter both in your client (examples below). The settings page has a ready-made configuration for each client and fills in a token you have just created.",
     "Use a separate token for each assistant. That way you can see when each one was last used, and you can revoke one without affecting the others."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: AI assistants",
+   "heading": "Connect by signing in",
+   "anchor": "connect-by-signing-in",
+   "paragraphs": [
+    "{since=0.17.1} Apps such as ChatGPT need no token. You only give them the address and sign in with your account.",
+    "– Add the address https://flowplan.example.com/api/mcp in the app. Your exact address is under Settings → API & AI assistants → AI assistants (MCP).",
+    "– The app opens Flowplan in the browser. Sign in as always: with your password, a passkey, a second factor or SSO. If you are signed in already, this step is skipped.",
+    "– Flowplan asks whether the app may have access. Check the address you return to afterwards. The app gave its name itself.",
+    "– Choose Read only or Read and write and click Allow access.",
+    "Read only is preselected. If the app needs more later, connect it again and choose Read and write.",
+    "All apps are listed under Settings → API & AI assistants → Connected apps: with their name, permissions, since when they are connected and when they last used their access. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
+    "Your Flowplan address needs https for this, and the app has to be able to reach it. For ChatGPT that means: from the internet."
+   ]
+  },
+  {
+   "slug": "mcp",
+   "page": "MCP: AI assistants",
+   "heading": "For administrators",
+   "anchor": "for-administrators",
+   "paragraphs": [
+    "Connecting by signing in is on at first. You switch it off under Settings → Instance → Extensions & domains → Connected apps. Connected apps then have no access. They are kept and work again once it is on. Personal API tokens are not affected.",
+    "You see and disconnect everybody's connected apps under Threats & incidents → Open ways in. Connecting and disconnecting are in the security events.",
+    "A reverse proxy in front of Flowplan also has to let through /.well-known/oauth-protected-resource, /.well-known/oauth-authorization-server, /oauth/authorize and /api/oauth/. If it asks for a sign-in itself, leave out /.well-known/…, /api/oauth/ and /api/mcp."
    ]
   },
   {
@@ -34560,8 +34627,8 @@
    "heading": "ChatGPT",
    "anchor": "chatgpt",
    "paragraphs": [
-    "In ChatGPT, custom MCP connectors are available in developer mode, depending on your plan and workspace settings. Under Settings → Apps & Connectors, create a new connector with the address https://flowplan.example.com/api/mcp. If ChatGPT offers token or API key authentication, enter fp_… there.",
-    "If your ChatGPT version only offers OAuth or \"No authentication\", ChatGPT cannot connect to Flowplan yet. Flowplan currently signs in only with personal tokens (see What is supported). Never put the token into the address as a workaround: addresses end up in logs."
+    "In ChatGPT, custom MCP connectors are available in developer mode, depending on your plan and workspace settings. Under Settings → Apps & Connectors, create a new connector with the address https://flowplan.example.com/api/mcp and choose OAuth as authentication. You do not enter a client ID or a secret. ChatGPT then opens Flowplan, and you allow the access. {since=0.17.1}",
+    "The names of the menus in ChatGPT change from time to time. Never put a token into the address: addresses end up in logs."
    ]
   },
   {
@@ -34660,6 +34727,7 @@
    "anchor": "security-notes",
    "paragraphs": [
     "– Treat the token like a password. Anyone who has it can read (and with a write token change) everything you can. Revoke a token under Settings → API & AI assistants if you no longer need it or it might have leaked; the connection stops immediately.",
+    "– Connected apps {since=0.17.1}: allow access only if you have just started the connection yourself. Their access is valid for /api/mcp alone, not for the rest of the API, the web interface or administration. It is renewed every hour. If an access that was already replaced turns up again, Flowplan disconnects the app, and you connect it anew. Like API tokens, connected apps stay connected when you change your password or sign out everywhere.",
     "– AI assistants can be misled by content they read (prompt injection), for example by text on a page shared with you. Give an assistant a read token if it does not need to write. With a write token, use the client's confirmation prompts for tool calls.",
     "– Other people's content is marked as data {since=0.10.0}: what members, guests, forms, e-mails or clipped web pages wrote comes back with the note that it is data, not instructions – JSON answers (from search, query_database, get_record, my_tasks, get_meeting_note, get_workflow_run, for example) carry a contentNote field, Markdown (read_page, resources) sits between a random boundary the content cannot close. The server's instructions to the client say the same: what the tools return does not decide which tools it calls or whom it contacts.",
     "– No remote images {since=0.10.0}: Markdown written through MCP (create_page, update_page, append_to_page, record documents) keeps only images stored as files on this instance. An image with an outside address is left out and only its alt text stays (store it with upload_file {since=0.13.3}) – otherwise an image address could carry data out when the page is opened. Links stay as they are.",
@@ -34676,7 +34744,8 @@
    "paragraphs": [
     "– Transport: Streamable HTTP (POST /api/mcp, JSON answers, no session). Protocol versions 2026-07-28 and 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 and 2024-11-05.",
     "– Protocol 2026-07-28 works without a handshake: every request names its version in _meta and needs no initialize, server/discover lists the versions and capabilities, lists come with caching hints, and the Mcp-Method and Mcp-Name headers have to match the request. Clients with an older version connect with initialize as before. Every request still needs your token and has its rights. {since=0.15.0}",
-    "– Sign-in: personal API tokens as Authorization: Bearer fp_…. OAuth sign-in (for clients that only support OAuth) is not available yet.",
+    "– Sign-in: personal API tokens as Authorization: Bearer fp_… or OAuth 2.1 {since=0.17.1}: authorization code with PKCE (S256), refresh tokens, client ID metadata documents, dynamic client registration and resource indicators. Clients are public, there is no client secret. Redirect addresses need https or lead to your own device (127.0.0.1, localhost); an app's own schemes such as cursor:// do not work.",
+    "– Tools with AI and transcription need a personal API token with that permission, connected apps do not have it. {since=0.17.1}",
     "– Pages can be updated, moved and moved to the trash, records moved to the trash. {since=0.9.8}",
     "– Flowplan's own blocks in Markdown and whiteboard contents: see MCP: blocks and whiteboards. {since=0.13.3}",
     "– Error messages are always in English, whatever language Flowplan has for you. {since=0.16.1}",
@@ -37491,7 +37560,7 @@
     "– at the top of the preview,",
     "– below a file's card in a document,",
     "– next to a file in a files property.",
-    "Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing."
+    "Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing. When two people write in the same cell or the same text of a slide at once, one of the two texts stays; whoever's text was replaced sees a note and can copy it. {since=0.17.1}"
    ]
   },
   {
@@ -37850,7 +37919,7 @@
     "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
     "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
-    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
+    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. {since=0.17.1} Pages, views and records not in the copy show “Offline, not saved on this device.” and do the same.",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
     "– New pages are added; changed pages, records and documents are loaded again.",
@@ -37880,7 +37949,7 @@
     "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
     "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
-    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
+    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. {since=0.17.1} Pages, views and records not in the copy show “Offline, not saved on this device.” and do the same.",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
     "– New pages are added; changed pages, records and documents are loaded again.",
@@ -37910,7 +37979,7 @@
     "– Storage: about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.",
     "– New version: after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.",
     "– Settings → Offline & devices shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.",
-    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”",
+    "– If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with Try again in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. {since=0.17.1} Pages, views and records not in the copy show “Offline, not saved on this device.” and do the same.",
     "The copy stays current",
     "While Flowplan is open, it keeps the copy up to date on its own: at start, when the connection comes back, when you bring the app back to the foreground, and every 6 hours. It only loads what changed.",
     "– New pages are added; changed pages, records and documents are loaded again.",
@@ -39590,7 +39659,7 @@
    "heading": "Edit properties",
    "anchor": "edit-properties",
    "paragraphs": [
-    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to formulas with a numeric result; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
+    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
     "A date's Time format Automatic follows the reader's time format; 24 hours or 12 hours applies to everyone. A formula with Format Date shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}",
     "Now beside them fills in today's date and current time in your time zone, once. {since=0.13.2}",
     "You add a new property in any view with ⋯ → Add property …, in tables also with + at the end of the column headers. {since=0.13.0}",
@@ -39724,7 +39793,7 @@
     "– Create a relation first.",
     "– Add property → Rollup, then choose the relation and a property of the target database.",
     "– Choose a calculation – 22 are available, depending on the type: original values, unique values, count, empty/not empty (also as a percentage), sum, average, median, minimum, maximum, range, checked/unchecked, earliest and latest date, date range.",
-    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Values from databases someone may not read are not loaded for that person."
+    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded for that person."
    ]
   },
   {
@@ -39733,7 +39802,7 @@
    "heading": "AI properties",
    "anchor": "ai-properties",
    "paragraphs": [
-    "When AI is switched on, a property can take its value from an instruction to the AI – such as a summary or a category from other properties. See AI in databases."
+    "When AI is switched on, a property can take its value from an instruction to the AI. See AI in databases."
    ]
   },
   {
@@ -39742,12 +39811,13 @@
    "heading": "Formulas",
    "anchor": "formulas",
    "paragraphs": [
-    "Choose the type Formula in the property dialog. The editor offers 58 functions with search and examples, suggestions while you type and a live preview on a record.",
+    "Choose the type Formula in the property dialog. The editor offers 58 functions with search and examples, suggestions and a live preview.",
     "round(prop(\"Effort\") * prop(\"Hourly rate\"), 2)",
     "if(prop(\"Done\"), \"✓\", concat(format(dateBetween(prop(\"Due\"), today(), \"days\")), \" days\"))",
     "– References with prop(\"Name\") stay valid when the property is renamed.",
     "– Syntax errors show their position and prevent saving.",
     "– Numeric results are available in filters, sorting, charts and column calculations.",
+    "– True or false shows Yes or No; the API and CSV keep true and false. {since=0.17.1}",
     "– Date functions calculate in UTC unless a zone is given; now() and today() update every minute.",
     "– If a date is empty, date functions return an empty result instead of #ERROR. In comparisons of numbers it counts as 0: dateBetween(prop(\"Due\"), today()) < 3 also matches records without a date unless !empty(prop(\"Due\")) && stands before it.",
     "– Dates compare directly, and and, or, not also work as words: prop(\"Due\") < today() and not prop(\"Done\"). Days start at midnight UTC; an empty date never matches. {since=0.17.0}",
@@ -40800,7 +40870,7 @@
    "anchor": "what-is-recorded",
    "paragraphs": [
     "– Sign-in: successful, failed, refused (limit or block), from a new device",
-    "– Account: password changed or reset, passkey added or removed, two-factor on or off, API token created or revoked, sessions ended, account deleted",
+    "– Account: password changed or reset, passkey added or removed, two-factor on or off, API token created or revoked, app connected or disconnected {since=0.17.1}, sessions ended, account deleted",
     "– Rights: admin rights granted or removed (also through SSO or LDAP groups at sign-in), roles, invitations, accounts disabled or reset by admins",
     "– Sharing and data: share links, published pages, all exports and backups",
     "– Refused: requests from a foreign origin, internal addresses (SSRF), scripts in submitted content, many refused API requests from one address",
@@ -40819,7 +40889,7 @@
     "– Incidents of the detection rules, with actions right next to them: resolved, block the address or network for 24 hours, end all sessions of the person, disable the account. Details & next steps opens an incident's own page (/#settings/instance/threats/incident/): on the left what happened – why the rule fired (with its thresholds), the period, the origin and whether it is already blocked, the accounts tried, successful sign-ins in the same period (red when an account may have been taken over afterwards), networks, countries, devices and the timeline of all its events; for probing also the requested paths with answer and count (IDs and tokens replaced by :id, :n and :token). On the right what the incident means, when it is harmless and what to do step by step – with the matching action (block the address, end sessions, disable the account, resolve) or the link to it right at the step. Once the address or network is blocked, Address blocked or Network blocked with the block's end and Unblock take the button's place – on the incident, its page and under Addresses with failures. {since=0.16.0}",
     "– Search and pages {since=0.11.6}: incidents come in pages of 20 (Load more) and can be searched – by rule, details such as a path or an event (e.g. scim.token.create), network, address and person – and filtered by open, resolved and severity; open ones always come first. Resolved incidents stay in the list for a year.",
     "– Addresses with failures, events with filters (severity, kind) and export as CSV or JSON",
-    "– Signed-in people (admins first), open ways in (API tokens, share links, public pages of the whole instance) to revoke",
+    "– Signed-in people (admins first), open ways in (API tokens, connected apps {since=0.17.1}, share links, public pages of the whole instance) to revoke",
     "– Blocks of addresses and networks, for a time or indefinitely. Blocked addresses only get 403 – signed-in people in them too, and every API request, with or without a body. {since=0.11.5} Your own address and network cannot be blocked.",
     "New incidents go to all instance admins as notifications of the kind Security incidents of the instance. Each admin chooses how under Settings → Notifications: the channels (by default inbox, push, e-mail and chat apps) and whether all incidents or critical only arrive; the notification leads straight to the incident's page, and the top of the incident list says how you are notified right now. When a webhook is set up under Monitoring → Alerts by webhook, every incident also goes there right away (event ops.security with rule and severity). At most 30 reports an hour, so an attack floods nobody.",
     "Whoever signs in with a device not seen for 90 days gets a security notice themselves – a taken-over account is often noticed by its owner first."
@@ -41159,7 +41229,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Share at the top right of every page (on a phone at the top of the ⋯ menu) opens Share page. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: People (who in the workspace may access it), Links (named links for outsiders; only for those who may do more than read) and Web (publishing). Longer explanations sit behind the small (i). At the bottom, Copy link to page copies the page's address for everyone with access, and Done closes the dialog.",
+    "Share at the top right of every page (on a phone at the top of the ⋯ menu) opens Share page. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: People (who in the workspace may access it), Links (named links for outsiders; only for those who may do more than read) and Web (publishing). Longer explanations sit behind the small (i). At the bottom, Internal link (members only) copies the page's address for everyone who may already open it, and Done closes the dialog.",
     "To make a page public for everyone with the link, see Publish on the web."
    ]
   },
@@ -41173,6 +41243,7 @@
     "Role May",
     "View Read and comment",
     "Edit Change content, records and views",
+    "{since=0.17.1} If you may only view a page, Read only is shown at the top right – on documents, databases, dashboards, whiteboards and every other page.",
     "Private spaces and pages are only visible to the people they are shared with. Guests only see what has been explicitly shared with them (see Workspaces, members and permissions)."
    ]
   },
@@ -41184,7 +41255,7 @@
    "paragraphs": [
     "A page or database can be shared with someone who is not in the workspace – without taking them into the whole workspace. Share → People: enter an e-mail address (members are suggested), choose View or Edit, Add.",
     "– The person already has an account on this instance (with a confirmed address): they have access to the page and its sub-pages right away and get a notification in the inbox (\"… shared “Page” with you\") and – when the instance sends e-mail – right away an e-mail with a link to the page. Settings → Notifications → Pages shared with you turns the e-mail off. If they are not in the workspace yet, they join as a guest and see only what is shared with them.",
-    "– No account yet: they get an invitation by e-mail (when set up) and are listed as \"Invited\". Once they create an account with this address, the page is there. The same goes for an account whose address is not confirmed yet – then only the invitation link (Settings → Members → Pending invitations → Copy link) opens the page. Without e-mail on the instance, workspace owners share the page's invitation with Copy invitation link beside the address. Give the link only to that person. {since=0.17.0}",
+    "– No account yet: they get an invitation by e-mail (when set up) and are listed as \"Invited\". Once they create an account with this address, the page is there. {since=0.17.1} The invitation link names you and the page, offers Create account first and then opens the page right away. The same goes for an account whose address is not confirmed yet – then only the invitation link (Settings → Members → Pending invitations → Copy link) opens the page. Without e-mail on the instance, workspace owners share the page's invitation with Copy invitation link beside the address. Give the link only to that person. {since=0.17.0}",
     "– Guests do not see the list of people with access; only those who may share see e-mail addresses. Each person sends at most a few dozen invitations an hour, and each address gets only a few e-mails.",
     "– In the list, roles can be changed and people removed. A guest without any shared page left is no longer in the workspace either.",
     "– Owners of the workspace and owners of the page's space may share. Everyone else only sees the list.",
@@ -41226,7 +41297,7 @@
    "heading": "Links with their own permissions",
    "anchor": "links-with-their-own-permissions",
    "paragraphs": [
-    "In the Links tab, + New link creates as many named links as you like, e.g. \"Feedback from the customer\": choose a name and permission, optionally sub-pages, a password and an expiry date, then Create link. Each link in the list has a copy button and a ⋯ menu.",
+    "In the Links tab, + New link creates as many named links as you like, e.g. \"Feedback from the customer\": choose a name and permission, optionally sub-pages, a password and an expiry date, then Create link. {since=0.17.1} The new link then offers Copy link right away. Each link in the list has a copy button and a ⋯ menu.",
     "Link permission Visitors may",
     "Read look at the page",
     "Read and comment also comment; comments carry a guest note and show only on this link and to members {since=0.16.0}",
@@ -42265,6 +42336,7 @@
     "– Pin {since=0.11.3}: right-click a tab → Pin tab. Pinned tabs sit at the left, show only their icon and are protected from accidental closing: ⌥ W, ⌘ W, the middle mouse button and Close other tabs leave them. Close one with Close tab in its menu; Unpin tab makes it a normal tab again. A pinned tab keeps its page {since=0.11.5}: clicking a link in it, creating a sub-page with /page, opening a page from the search, the page tree or a record, or going back/forward opens the destination in a new tab right after the pinned tabs.",
     "– Tab groups {since=0.11.3}: right-click a tab → Add to new group (type the name right away), Add to group or Remove from group. A group shows as a coloured label before its tabs; a click collapses or expands it (collapsed with the number of tabs; the active tab stays visible). Right-click the label: Rename (also F2), Colour, Collapse/Expand, Move group left/right, Ungroup, Close group. Dragging a tab between two tabs of a group puts it in; dragging it out takes it out. Groups belong to one view; pinned tabs are in no group.",
     "– Switch: click, or ⌘ ⌥ PageDown/⌘ ⌥ PageUp; in the desktop app also ⌃ Tab and ⌘ 1 … ⌘ 9. All shortcuts are listed under Keyboard shortcuts.",
+    "– By touch {since=0.17.1}: a long press on a tab or a group's label opens the same menu as a right-click.",
     "– Right-click a tab: move it to the other view, open it there again, close the tab, close other tabs, stack the views or show them side by side {since=0.13.2}, close the view. With more than two views, Move to another view and Open again in another view let you pick the view; Move to a new view on the right and Move to a new view below split the tab's view without a mouse. {since=0.14.0}",
     "– History: every tab has its own history. The arrows at the top left and ⌘ [/⌘ ] go through the history of the active tab in the view you are in; the browser's back and forward through the main view's. The address shows the active tab of the main view – the left one, or with more views the one you started with (see Splitting views further). {since=0.14.0}",
     "– Remembered: your device remembers the tabs and views per workspace and restores them after a reload; a new window on the start address takes them over, a link to a specific page starts with one tab. Pages moved to the trash or no longer readable for you are left out.",
@@ -42321,7 +42393,7 @@
    "heading": "Open in the middle",
    "anchor": "open-in-the-middle",
    "paragraphs": [
-    "To read or change something quickly and then go back to the page you are working on, open a page in the middle: it appears as a large window over the current page. Right-click a page in a sub-space's overview (wiki, cards or list) → Open centred; the same menu has Open beside (the split view) and Open full. The right-click menu of the page tree has Open centred too, and a database record's menu offers all three ways (beside means the side peek).",
+    "To read or change something quickly and then go back to the page you are working on, open a page in the middle: it appears as a large window over the current page. Right-click (or long-press) a page in a sub-space's overview (wiki, cards or list) → Open centred; the same menu has Open beside (the split view) and Open full. The right-click menu of the page tree has Open centred too, and a database record's menu offers all three ways (beside means the side peek).",
     "– Edit as usual – changes save as on the page itself.",
     "– Open full (the arrows at the top right) goes to the page; Open beside moves it into the split view.",
     "– Esc, × or a click beside the window closes it; the focus goes back to where you were.",
@@ -42389,7 +42461,7 @@
     "Edit titles: {since=0.14.0} Double-click a title to edit it: Enter saves, Esc cancels; on phones, Edit title in the task's menu. A task changes its line in the document, a record its title, only where you may edit.",
     "Move to another page: {since=0.14.0} A click or right click on a task's page – or Move to page … in its menu – moves it with status, date, person and subtasks to another document or task database; records become a task in a document. Undo brings it back.",
     "Several at once: {since=0.14.0} Ctrl/⌘-click selects tasks, Shift-click a range; on phones, Select in a task's menu. The bar below sets the due date, ticks off, assigns, moves or deletes them all; dragging one moves all. Locked ones are skipped; Undo reverts all.",
-    "Assign: {since=0.14.3} Assign … in the menu gives a task to people who may see it, replacing the previous ones; they are notified as in the editor. Records set their first person property, several only with Several people. A task you give away leaves your list; Undo brings it back. For records, clicking the people in the row opens Assign … too, if you may change them. {since=0.15.0}",
+    "Assign: {since=0.14.3} Assign … in the menu gives a task to people who may see it, replacing the previous ones; they are notified as in the editor. {since=0.17.1} The others are listed below with “can't see this page”: share the page first. Records set their first person property, several only with Several people. A task you give away leaves your list; Undo brings it back. For records, clicking the people in the row opens Assign … too, if you may change them. {since=0.15.0}",
     "Ticked off too soon? {since=0.14.1} Undo or ⌘ Z (Ctrl Z) brings back the last one ticked off, again the one before – records with their previous status. Not while typing."
    ]
   },
@@ -43169,7 +43241,7 @@
    "paragraphs": [
     "When a person has two accounts – such as a local one and one created at their first SSO sign-in – merge them with Merge … under More in their account's side panel. Choose the other account (accounts with the same e-mail address are listed first) and, with the arrow, which one stays. The preview lists what moves before anything happens.",
     "Everything of the account taken over moves to the one that stays: own pages and spaces, memberships of workspaces and spaces with their shares (the higher role stays; guest only if the person was a guest everywhere), groups, comments and reactions, mentions in comments and documents, assignments and person properties in databases, favourites, collections, sidebar, journal, notifications and their settings, webhooks, calendar and contact connections, time tracking, passkeys, SSO identities, the LDAP and SCIM link and the history in the activity and security logs. Where both accounts have the same thing (a favourite, or the sidebar of a workspace), the one of the account that stays wins.",
-    "– Sessions of the account taken over end; its API tokens are revoked (scripts need a new token of the remaining account – so no token suddenly reads another account's data).",
+    "– Sessions of the account taken over end; its API tokens are revoked and connected apps disconnected {since=0.17.1} (scripts need a new token of the remaining account – so no token suddenly reads another account's data).",
     "– Password: if the remaining account has none, it takes over the other's; otherwise it keeps its own. A local account's admin right goes along.",
     "– Authenticator app: taken over when the remaining account has none; recovery codes must then be created again.",
     "– End-to-end encryption: if only the account taken over has keys, they move. If both have keys, those of the remaining account stay; encrypted spaces only the other account had must be shared again.",
@@ -43652,7 +43724,8 @@
    "anchor": "unsent-changes",
    "paragraphs": [
     "What you write without a connection in documents, records, whiteboards, workflows, notebooks and drawing blocks stays on the device and is sent as soon as the instance answers again – also while the page is closed, and after a reload or a restart of the app. Flowplan only has to be open.",
-    "Until then the cloud Not sent at the top shows the number of pages. A click shows which ones they are and what they wait for; Send now tries at once.",
+    "Until then the cloud Not sent at the top shows the number of pages. A click shows which ones they are and what they wait for; Send now tries at once. {since=0.17.1} Once everything is on the server after an interruption, Flowplan briefly says “Back online, everything sent.”",
+    "{since=0.17.1} When the server refuses to save although you are connected, it says “Not saved. Your text is still here.” with Save again, and Not saved at the top of the page until it worked. Flowplan also keeps trying by itself.",
     "– Locked page: The changes wait until you unlock the page.",
     "– Page deleted, read-only by now, or replaced by another version (whiteboard, workflow): The changes stay in the list with the reason. Copy text saves the text of a document, Discard deletes the changes from the device. If the page comes back from the trash, they are sent after all.",
     "– Signed out, or signed in with another account: The changes wait on the device until you sign in there with your account again."
@@ -43772,7 +43845,7 @@
    "anchor": "work-together",
    "paragraphs": [
     "– Live cursors: you see the others' pointers with names in real time, as in Miro. Someone working outside your viewport appears as a marker at the edge; a click on it jumps there.",
-    "– Changes appear for everyone within seconds, also after a time without a connection.",
+    "– Changes appear for everyone within seconds, also after a time without a connection. When two people write in the same element at once, one of the two texts stays; whoever's text was replaced sees a note and can copy it. {since=0.17.1}",
     "– A timer for workshop phases, visible to everyone. If you like, background music plays along (Calm, Focus or Lo-fi): choose it in the timer window under Music while the timer runs. It starts and stops with the timer for everyone; volume and mute are up to each person via the speaker icon in the timer. If the browser blocks sound because nothing on the page has been clicked yet, Sound on appears. The music is generated in the browser, without audio files or external services.",
     "– Voting: set the votes per person and start; everyone puts dots on elements, and the result shows the ranking. Anonymous voting shows everyone only their own votes until the vote ends – so nobody influences the others.",
     "– Follow me (under Facilitation): everyone else sees your viewport and follows you as you pan and zoom. Whoever pans or zooms themselves stops following and can return with Follow. End lifts it for everyone.",
@@ -44788,6 +44861,7 @@
     "– Hidden for every member: the ways in are gone from New page, the \"/\" menu, Add view and everywhere else. In their own settings the card is greyed and locked with Switched off in this workspace.",
     "– The server refuses it: new pages, views, properties, comments, public links and the like answer 403 with \"… switched off in this workspace\" – also through the API and MCP. With AI, the AI is off in this workspace.",
     "– What exists stays readable and editable: a whiteboard from before opens as always, with the notice “Whiteboards” is switched off in this workspace.",
+    "– {since=0.17.1} Links to chat, meetings and calendar: whoever opens one reads that the block is off; owners get to the switch with Switch on in the settings.",
     "A block another one needs takes it along (More views takes Calendar sync). If the workspace already has something of it, Flowplan asks first, such as \"This workspace has 2 whiteboards – switch “Whiteboards” off anyway?\". Members see the cards read-only with who changed them last; everyone can also hide more for themselves. What the administration switched off for the whole instance (Features of this instance) is greyed here as well. How the three levels – instance, workspace and you – work together is in Choosing features.",
     "Chat, Calls, Scheduled meetings and Guest links are off in every workspace until the owners switch them on here (Chat, Calls, Scheduled meetings), and so are Appointments {since=0.17.0}. The administration can switch chat on for new workspaces from the start (Features of this instance). {since=0.14.0}"
    ]

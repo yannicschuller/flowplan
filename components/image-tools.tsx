@@ -9,6 +9,7 @@
 // "Mit KI auswerten" (#1536, components/ai-picture-document.tsx). It replaces the "Add caption" button under the image
 // (#241) and the image buttons of the formatting toolbar, so they stay
 // reachable with the toolbar hidden (#235). The resize handles stay.
+import { heldNode, holdNode, type HeldNode } from "@/lib/held-position";
 import { useEffect, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Editor } from "@tiptap/react";
@@ -134,13 +135,13 @@ export function ImageTools({
   const t = useT();
   const layer = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<Shown | null>(null);
-  const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect; button: HTMLElement; kind?: "rotate" } | null>(null);
-  const [cropping, setCropping] = useState<{ pos: number; src: string; view: ImageView } | null>(null);
+  const [menu, setMenu] = useState<{ image: HeldNode | null; anchor: DOMRect; button: HTMLElement; kind?: "rotate" } | null>(null);
+  const [cropping, setCropping] = useState<{ image: HeldNode | null; src: string; view: ImageView } | null>(null);
   // Whether the bar shown is narrow (crop and rotate then live in "…").
   const narrowMenu = useRef(false);
   const startCrop = (pos: number) => {
     const current = editor.state.doc.nodeAt(pos);
-    if (current?.type.name === "image" && current.attrs.src) setCropping({ pos, src: String(current.attrs.src), view: viewOf(current.attrs) });
+    if (current?.type.name === "image" && current.attrs.src) setCropping({ image: holdNode(editor.state, pos), src: String(current.attrs.src), view: viewOf(current.attrs) });
   };
   const annotating = useRef(false);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -199,9 +200,10 @@ export function ImageTools({
     selection instanceof NodeSelection && selection.node.type.name === "image"
       ? { pos: selection.from, src: String(selection.node.attrs.src || ""), alt: String(selection.node.attrs.alt || "") }
       : null;
-  const menuImage = menu ? editor.state.doc.nodeAt(menu.pos) : null;
+  const menuPos = (menu && heldNode(editor.state, menu.image)) ?? -1;
+  const menuImage = menuPos >= 0 ? editor.state.doc.nodeAt(menuPos) : null;
   const shown: Shown | null =
-    (menu && menuImage?.type.name === "image" ? { pos: menu.pos, src: String(menuImage.attrs.src || ""), alt: String(menuImage.attrs.alt || "") } : null) ||
+    (menu && menuImage?.type.name === "image" ? { pos: menuPos, src: String(menuImage.attrs.src || ""), alt: String(menuImage.attrs.alt || "") } : null) ||
     (hovered && editor.state.doc.nodeAt(hovered.pos)?.type.name === "image" ? hovered : null) ||
     selected;
   const element = shown ? imageElement(editor, shown.pos) : null;
@@ -347,7 +349,7 @@ export function ImageTools({
               <ArrowClockwise size={16} />,
               (e) => {
                 const target = e.currentTarget;
-                setMenu((open) => (open?.kind === "rotate" ? null : { pos: shown.pos, anchor: target.getBoundingClientRect(), button: target, kind: "rotate" }));
+                setMenu((open) => (open?.kind === "rotate" ? null : { image: holdNode(editor.state, shown.pos), anchor: target.getBoundingClientRect(), button: target, kind: "rotate" }));
               },
               { "aria-haspopup": "menu", "aria-expanded": menu?.kind === "rotate" },
             )}
@@ -378,7 +380,7 @@ export function ImageTools({
               <DotsThree size={16} weight="bold" />,
               (e) => {
                 const target = e.currentTarget;
-                setMenu((open) => (open && !open.kind ? null : { pos: shown.pos, anchor: target.getBoundingClientRect(), button: target }));
+                setMenu((open) => (open && !open.kind ? null : { image: holdNode(editor.state, shown.pos), anchor: target.getBoundingClientRect(), button: target }));
               },
               { "aria-haspopup": "menu", "aria-expanded": !!menu && !menu.kind },
             )}
@@ -393,8 +395,8 @@ export function ImageTools({
           views={{
             main:
               menu.kind === "rotate"
-                ? { title: t("Drehen", "Rotate"), items: rotateItems(menu.pos) }
-                : { title: t("Bild", "Image"), items: menuItems(menu.pos) },
+                ? { title: t("Drehen", "Rotate"), items: rotateItems(menuPos) }
+                : { title: t("Bild", "Image"), items: menuItems(menuPos) },
           }}
           onClose={(reason?: BlockMenuClose) => {
             setMenu(null);
@@ -412,10 +414,13 @@ export function ImageTools({
             editor.view.focus();
           }}
           onApply={(view) => {
-            const current = editor.state.doc.nodeAt(cropping.pos);
-            if (current?.type.name === "image" && current.attrs.src === cropping.src) setImageView(editor, cropping.pos, view);
+            const pos = heldNode(editor.state, cropping.image);
+            const current = pos === undefined ? null : editor.state.doc.nodeAt(pos);
             setCropping(null);
-            editor.commands.setNodeSelection(cropping.pos);
+            if (pos !== undefined && current?.type.name === "image" && current.attrs.src === cropping.src) {
+              setImageView(editor, pos, view);
+              editor.commands.setNodeSelection(pos);
+            }
             editor.view.focus();
           }}
         />

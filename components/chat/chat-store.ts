@@ -7,11 +7,12 @@
 // part). Loaded with the chat only (components/chat/).
 import { useSyncExternalStore } from "react";
 import type { ChannelSummary } from "@/lib/chat";
+import { api } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
 
 // showTyping: "Anzeigen, wenn ich schreibe" (lib/chat-typing.ts).
 export type ChatList = { enabled: boolean; retentionDays: number | null; showTyping?: boolean; channels: ChannelSummary[]; direct: ChannelSummary[] };
-type Entry = { list: ChatList | null; error: string | null; loading: Promise<void> | null; again: boolean };
+type Entry = { list: ChatList | null; error: unknown; loading: Promise<void> | null; again: boolean };
 
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
@@ -26,22 +27,21 @@ const entryOf = (workspaceId: string) => {
   return entry;
 };
 
-export function loadChatList(workspaceId: string): Promise<void> {
+// `anew`: asked for by hand ("Erneut versuchen"), without waiting for a
+// request that does not answer.
+export function loadChatList(workspaceId: string, anew = false): Promise<void> {
   const entry = entryOf(workspaceId);
-  if (entry.loading) {
+  if (entry.loading && !anew) {
     // A change came in while asking: once more after this answer.
     entry.again = true;
     return entry.loading;
   }
   entry.loading = (async () => {
     try {
-      const response = await fetch(`/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`, { cache: "no-store" });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : String(response.status));
-      entry.list = data as ChatList;
+      entry.list = await api<ChatList>(`/api/chat/channels?workspace=${encodeURIComponent(workspaceId)}`);
       entry.error = null;
     } catch (error) {
-      entry.error = (error as Error).message;
+      entry.error = error;
     } finally {
       entry.loading = null;
       emit();
@@ -51,6 +51,10 @@ export function loadChatList(workspaceId: string): Promise<void> {
       }
     }
   })();
+  if (anew) {
+    entry.error = null;
+    emit();
+  }
   return entry.loading;
 }
 
@@ -125,7 +129,7 @@ const snapshot = () => revision;
 // anew – a click just then is lost (#1543).
 const HYDRATING = -1;
 const serverSnapshot = () => HYDRATING;
-export function useChatList(workspaceId: string): { list: ChatList | null; error: string | null } {
+export function useChatList(workspaceId: string): { list: ChatList | null; error: unknown } {
   const hydrating = useSyncExternalStore(subscribe, snapshot, serverSnapshot) === HYDRATING;
   const entry = entryOf(workspaceId);
   if (!entry.list && !entry.loading && !entry.error && typeof window !== "undefined") queueMicrotask(() => void loadChatList(workspaceId));

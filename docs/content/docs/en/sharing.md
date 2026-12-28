@@ -4,7 +4,7 @@ keywords: share, link, share link, guests, invite, password, expiry date, permis
 
 # Sharing
 
-**Share** at the top right of every page (on a phone at the top of the `⋯` menu) opens **Share page**. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: **People** (who in the workspace may access it), **Links** (named links for outsiders; only for those who may do more than read) and **Web** (publishing). Longer explanations sit behind the small **(i)**. At the bottom, **Copy link to page** copies the page's address for everyone with access, and **Done** closes the dialog.
+**Share** at the top right of every page (on a phone at the top of the `⋯` menu) opens **Share page**. A line at the top sums up how the page is shared right now – space, people, links and whether it is published. Below, three tabs handle one thing each: **People** (who in the workspace may access it), **Links** (named links for outsiders; only for those who may do more than read) and **Web** (publishing). Longer explanations sit behind the small **(i)**. At the bottom, **Internal link (members only)** copies the page's address for everyone who may already open it, and **Done** closes the dialog.
 
 To make a page public for everyone with the link, see [Publish on the web](/publishing).
 
@@ -17,6 +17,8 @@ Pages inherit the permissions of their space and parent pages; below the list, t
 | **View** | Read and comment |
 | **Edit** | Change content, records and views |
 
+{since=0.17.1} If you may only view a page, **Read only** is shown at the top right – on documents, databases, dashboards, whiteboards and every other page.
+
 Private spaces and pages are only visible to the people they are shared with. Guests only see what has been explicitly shared with them (see [Workspaces, members and permissions](/workspaces-and-permissions)).
 
 ### Share a page with a person
@@ -24,7 +26,7 @@ Private spaces and pages are only visible to the people they are shared with. Gu
 A page or database can be shared with someone who is not in the workspace – without taking them into the whole workspace. **Share → People**: enter an e-mail address (members are suggested), choose **View** or **Edit**, **Add**.
 
 - **The person already has an account on this instance** (with a confirmed address)**:** they have access to the page and its sub-pages right away and get a notification in the inbox ("… shared “Page” with you") and – when the instance sends e-mail – right away an e-mail with a link to the page. **Settings → Notifications → Pages shared with you** turns the e-mail off. If they are not in the workspace yet, they join as a **guest** and see only what is shared with them.
-- **No account yet:** they get an invitation by e-mail (when set up) and are listed as "Invited". Once they create an account with this address, the page is there. The same goes for an account whose address is not confirmed yet – then only the invitation link (**Settings → Members → Pending invitations → Copy link**) opens the page. Without e-mail on the instance, workspace owners share the page's invitation with **Copy invitation link** beside the address. Give the link only to that person. {since=0.17.0}
+- **No account yet:** they get an invitation by e-mail (when set up) and are listed as "Invited". Once they create an account with this address, the page is there. {since=0.17.1} The invitation link names you and the page, offers **Create account** first and then opens the page right away. The same goes for an account whose address is not confirmed yet – then only the invitation link (**Settings → Members → Pending invitations → Copy link**) opens the page. Without e-mail on the instance, workspace owners share the page's invitation with **Copy invitation link** beside the address. Give the link only to that person. {since=0.17.0}
 - Guests do not see the list of people with access; only those who may share see e-mail addresses. Each person sends at most a few dozen invitations an hour, and each address gets only a few e-mails.
 - In the list, roles can be changed and people **removed**. A guest without any shared page left is no longer in the workspace either.
 - Owners of the workspace and owners of the page's space may share. Everyone else only sees the list.
@@ -56,7 +58,7 @@ Both need edit rights on the page: the **Links** tab only shows for people who m
 
 ## Links with their own permissions
 
-In the **Links** tab, **+ New link** creates as many named links as you like, e.g. "Feedback from the customer": choose a name and permission, optionally sub-pages, a password and an expiry date, then **Create link**. Each link in the list has a copy button and a **⋯** menu.
+In the **Links** tab, **+ New link** creates as many named links as you like, e.g. "Feedback from the customer": choose a name and permission, optionally sub-pages, a password and an expiry date, then **Create link**. {since=0.17.1} The new link then offers **Copy link** right away. Each link in the list has a copy button and a **⋯** menu.
 
 | Link permission | Visitors may |
 | --- | --- |

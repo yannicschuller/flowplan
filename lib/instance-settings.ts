@@ -124,6 +124,10 @@ export const instanceSettingsSchema = z.object({
   // "Ordner über WebDAV" (#1663, lib/webdav.ts): folders as a network drive
   // with app passwords. Off, the address answers 404.
   webdav: z.boolean().default(false),
+  // "Apps per Anmeldung verbinden" (#1862, lib/oauth.ts): ChatGPT and other
+  // AI apps connect to /api/mcp by signing in. Off, the sign-in addresses
+  // answer 404 and existing connections are refused until it is on again.
+  connectedApps: z.boolean().default(true),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -308,6 +312,7 @@ const defaults: InstanceSettings = {
   officeEditors: true,
   officeNewFormat: "ooxml",
   webdav: false,
+  connectedApps: true,
   updateCheck: true,
   sessionHours: null,
   sessionRemember: null,

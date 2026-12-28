@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, ArrowCounterClockwise, CalendarCheck, CalendarX, ClockCounterClockwise, SealCheck, UserCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { Select } from "./select";
+import { LoadFailed } from "./load-state";
 import { api, PageIcon } from "./ui";
 import { SettingsDialog, SettingsGroup, SettingsRow, SettingsSection, type SettingsSectionItem } from "./settings-dialog";
 import { localeTag } from "@/lib/i18n";
@@ -73,6 +74,8 @@ export default function ContentManager({
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Why the pages did not come (components/load-state.tsx).
+  const [failed, setFailed] = useState<unknown>(null);
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -86,6 +89,7 @@ export default function ContentManager({
     async (offset: number) => {
       setLoading(true);
       setError("");
+      setFailed(null);
       try {
         const params = new URLSearchParams({ workspace: workspaceId, filter, months: String(months), offset: String(offset) });
         if (spaceId) params.set("space", spaceId);
@@ -94,7 +98,7 @@ export default function ContentManager({
         setTotal(answer.total);
         setNext(answer.next);
       } catch (e) {
-        setError((e as Error).message);
+        setFailed(e);
       } finally {
         setLoading(false);
       }
@@ -272,7 +276,8 @@ export default function ContentManager({
             <span>{selected.size ? t(`${selected.size} ausgewählt`, `${selected.size} selected`) : t("Alle auswählen", "Select all")}</span>
           </label>
         )}
-        {!error && !loading && !items.length && <p className="muted content-manager-empty">{empty}</p>}
+        {failed !== null && <LoadFailed size="sm" error={failed} onRetry={() => void load(0)} />}
+        {!error && failed === null && !loading && !items.length && <p className="muted content-manager-empty">{empty}</p>}
         {loading && !items.length && <p className="muted content-manager-empty">{t("Wird geladen …", "Loading …")}</p>}
         {items.length > 0 && (
           <ul className="content-manager-list">

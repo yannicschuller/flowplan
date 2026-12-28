@@ -5,6 +5,7 @@
 import { useT } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Graph, MagnifyingGlass } from "@phosphor-icons/react";
+import { LoadState } from "./load-state";
 import { api } from "./ui";
 import { Select } from "./select";
 
@@ -100,6 +101,8 @@ export function PageGraph({
 }) {
   const t = useT();
   const [graph, setGraph] = useState<{ nodes: Node[]; edges: Edge[] } | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [parents, setParents] = useState(false);
   const [orphans, setOrphans] = useState(true);
   const [filter, setFilter] = useState("");
@@ -121,15 +124,26 @@ export function PageGraph({
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const loaded = useRef(false);
   useEffect(() => {
     let live = true;
+    setFailed(null);
     api<{ nodes: Node[]; edges: Edge[] }>(`/api/graph?workspace=${workspaceId}&days=${days}`)
-      .then((next) => live && setGraph(next))
-      .catch((e) => onError((e as Error).message));
+      .then((next) => {
+        if (!live) return;
+        loaded.current = true;
+        setGraph(next);
+      })
+      .catch((e) => {
+        if (!live) return;
+        // Another view of the days did not come: the graph shown stays.
+        if (loaded.current) onError((e as Error).message);
+        else setFailed(e);
+      });
     return () => {
       live = false;
     };
-  }, [workspaceId, onError, days]);
+  }, [workspaceId, onError, days, attempt]);
   const edges = useMemo(
     () => (graph?.edges || []).filter((e) => parents || e.kind === "link"),
     [graph, parents],
@@ -233,7 +247,9 @@ export function PageGraph({
         </span>
       </div>
       {!graph ? (
-        <p className="muted">{t("Graph wird berechnet …", "Computing graph …")}</p>
+        <LoadState error={failed} onRetry={() => setAttempt((n) => n + 1)}>
+          <p className="muted">{t("Graph wird berechnet …", "Computing graph …")}</p>
+        </LoadState>
       ) : (
         <svg
           ref={svg}
@@ -252,6 +268,10 @@ export function PageGraph({
             setView((v) => ({ ...v, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y }));
           }}
           onPointerUp={() => {
+            drag.current = null;
+          }}
+          // The system took the finger (a back swipe, a call): no drag goes on.
+          onPointerCancel={() => {
             drag.current = null;
           }}
         >

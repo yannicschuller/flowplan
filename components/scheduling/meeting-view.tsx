@@ -14,6 +14,7 @@ import { useT } from "../i18n";
 import { loadView } from "../view-fallback";
 import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
+import { LoadState } from "../load-state";
 import { ListSkeleton } from "../skeleton";
 import { confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -68,6 +69,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   const t = useT();
   const hidden = useHiddenModules();
   const [items, setItems] = useState<MeetingListItem[] | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [creating, setCreating] = useState<"time" | "poll" | null>(null);
   const rooms = useRooms(ctx.workspaceId);
   const [roomsOpen, setRoomsOpen] = useState(false);
@@ -76,9 +78,9 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
       const from = Date.now() - DAY_MS;
       const q = new URLSearchParams({ workspace: ctx.workspaceId, from: String(from), to: String(from + WEEKS * 7 * DAY_MS) });
       setItems((await api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)).meetings);
+      setFailed(null);
     } catch (e) {
-      reportError(e);
-      setItems([]);
+      setFailed(e);
     }
   }, [ctx.workspaceId]);
   useEffect(() => {
@@ -161,7 +163,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
       <header className="utility-title">
         <CalendarCheck size={30} aria-hidden />
         <h1>{t("Meetings", "Meetings")}</h1>
-        {(any || items === null) && <p>{subtitle}</p>}
+        {(any || (items === null && failed === null)) && <p>{subtitle}</p>}
         <div className="utility-title-actions">
           {rooms.length > 0 && (
             <button type="button" className="button" onClick={() => setRoomsOpen(true)}>
@@ -206,7 +208,17 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
         <div className="meetings-body" data-split={selected && any ? "true" : "false"}>
           {/* The list loads: the same rows as the screen's placeholder
               (components/page-skeleton.tsx MeetingsLoading). */}
-          {items === null && !selected && <ListSkeleton rows={4} />}
+          {items === null && !selected && (
+            <LoadState
+              error={failed}
+              onRetry={() => {
+                setFailed(null);
+                void load();
+              }}
+            >
+              <ListSkeleton rows={4} />
+            </LoadState>
+          )}
           {any && (
             <nav className="meetings-list" aria-label={t("Meetings", "Meetings")}>
               {polls.length > 0 && (

@@ -3,6 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { openPasswordForm } from "./sign-in-form";
 
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
 // Accounts with e-mail and password, and passkeys, next to optional SSO.
 const setSignup = (on: boolean) => {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -141,7 +143,10 @@ test("an invitation link creates the account while sign-ups are closed", async (
     invite(email, token);
     // The copied link: signing in, or creating the account for the address.
     await page.goto(`/?invite=${token}`);
-    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    // Who invites, and creating the account first; signing in one tap away.
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("hat dich eingeladen.");
+    await expect(page.locator("[data-invitation]")).toContainText("beizutreten.");
+    await expect(page.getByRole("button", { name: "Anmelden", exact: true })).toBeVisible();
     const address = page.getByLabel("E-Mail-Adresse");
     await expect(address).toHaveValue(email);
     await expect(address).toHaveJSProperty("readOnly", true);
@@ -177,6 +182,45 @@ test("an invitation link creates the account while sign-ups are closed", async (
     db.prepare("DELETE FROM invites WHERE workspace_id=?").run(workspace);
     db.close();
     setSignup(false);
+    await context.close();
+  }
+});
+
+test("an invitation to one page: who shares it, and after signing up straight to it", async ({ browser, page }, info) => {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const stamp = Date.now();
+  const title = `Hafenfest ${stamp}`;
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title });
+  const { pending } = await command({ action: "page.share", pageId: id, email: `gast-${stamp}@example.test`, role: "viewer" });
+  const token = (pending as { email: string; inviteToken?: string }[]).find((p) => p.email.startsWith(`gast-${stamp}`))?.inviteToken;
+  test.skip(!token, "The instance sends the invitation by e-mail.");
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  try {
+    await guest.goto(`/?invite=${token}`);
+    await expect(guest.getByRole("heading", { level: 1 })).toContainText(`${boot.user.name}`);
+    await expect(guest.getByRole("heading", { level: 1 })).toContainText("hat dich eingeladen.");
+    await expect(guest.locator("[data-invitation]")).toContainText(title);
+    await guest.getByLabel("Name").fill("Lena Gast");
+    await guest.locator("input[name=password]").fill("ein-langes-passwort");
+    await guest.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(guest).toHaveURL(new RegExp(`#page=${id}`), { timeout: 30_000 });
+    await expect(guest.locator(".breadcrumb")).toContainText(title, { timeout: 30_000 });
+    await expect(guest.getByRole("dialog", { name: /Willkommen/ })).toHaveCount(0);
+    await expect(guest.locator(".read-only-note").first()).toHaveText("Nur lesen");
+    // The phone's grey "+" says why it is grey.
+    if (info.project.name === "mobile") {
+      await guest.locator(".mobile-tab-new").click({ force: true });
+      await expect(guest.locator(".toast")).toContainText("keine Seiten erstellen");
+    }
+  } finally {
     await context.close();
   }
 });

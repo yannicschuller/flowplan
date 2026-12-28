@@ -2,7 +2,7 @@
 // display's language, zone and clock (docs/specs/displays.md §6).
 import { createHash } from "node:crypto";
 import { translate, localeTag } from "../../i18n";
-import { cellLabel } from "../../cell-label";
+import { cellLabel, numberField } from "../../cell-label";
 import { cellText } from "../../cell-text";
 import { clockText } from "../../clock-date";
 import { BLOCK_COLOR_NAMES } from "../../block-colors";
@@ -116,7 +116,7 @@ export function cell(field: Field, value: unknown, c: CellContext, max = 200): T
   if (["date", "last_contact", "next_step"].includes(field.type) || isTimestampType(field.type)) text = dateText(isTimestampType(field.type) ? sqlTimestampToIso(value) : value, field, c);
   else if (isFormulaDate(field) && validDateValue(value)) text = dateText(value, undefined, c);
   else if (field.type === "rollup" && validDateValue(value)) text = dateText(value, undefined, c);
-  else if (["number", "formula", "rollup"].includes(field.type) && typeof value === "number") text = numberText(value, field, c);
+  else if (["number", "formula", "rollup"].includes(field.type) && typeof value === "number") text = numberText(value, numberField(field, c), c);
   else if (field.type === "progress" && typeof value === "number") text = new Intl.NumberFormat(localeTag(c.lang), { style: "percent", maximumFractionDigits: 0 }).format(value);
   else if (["person", "created_by", "updated_by"].includes(field.type)) text = people(value, c.members).join(", ");
   else if (field.type === "checklist") {

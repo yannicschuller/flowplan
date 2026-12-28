@@ -50,6 +50,7 @@ export type FilterBoot = {
 };
 import type { CollectionItem } from "@/lib/collections";
 import { typeName } from "./collection-view";
+import { useBackLayer } from "./use-back-layer";
 
 const EmojiPicker = dynamic(() => import("./emoji-picker"), { ssr: false });
 
@@ -491,6 +492,7 @@ function QuickPicker({ id, kind, boot, t, onPick, onClose }: { id: string; kind:
     box.current?.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true });
     box.current?.scrollIntoView?.({ block: "nearest" });
   }, [kind]);
+  useBackLayer(true, onClose);
   const empty =
     kind === "tag"
       ? t("Noch keine Tags im Arbeitsbereich.", "No tags in the workspace yet.")

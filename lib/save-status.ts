@@ -42,7 +42,7 @@ export function saveStatusLabel(status: SaveStatus, t: T): string {
     case "offline":
       return t("Offline", "Offline");
     case "failed":
-      return t("Speichern fehlgeschlagen", "Saving failed");
+      return t("Nicht gespeichert", "Not saved");
     case "retrying":
       return t("Verbindung unterbrochen – wird wiederholt …", "Connection lost – retrying …");
     case "reloading":

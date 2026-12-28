@@ -111,7 +111,7 @@ test("a file is edited in a tab of its own, by two people, and becomes one versi
     await page.goto(`/#page=${id}`);
     const tab = await openFrom(page, "Brief.docx", "Bearbeiten");
     await expect(tab.getByRole("heading", { name: "Brief.docx" })).toBeVisible();
-    await expect(tab.getByText("Nur ansehen")).toHaveCount(0);
+    await expect(tab.getByText("Nur lesen", { exact: true })).toHaveCount(0);
     const first = await given(tab);
     // The page listens to the editor and answers it.
     await expect((await editorFrame(tab)).getByText("bereit")).toBeVisible();

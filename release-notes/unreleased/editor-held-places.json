@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Fußnoten, Links, Farben und Änderungen an Bildern landen jetzt auch dann an der richtigen Stelle, wenn andere währenddessen weiter oben schreiben, und das Blockmenü mit / bleibt dabei offen.",
+  "en": "Footnotes, links, colours and changes to pictures now end up in the right place even when others write further up at the same time, and the block menu opened with / stays open.",
+  "fr": "Les notes, liens, couleurs et modifications d’images arrivent désormais au bon endroit même si d’autres écrivent plus haut en même temps, et le menu des blocs ouvert avec / reste ouvert.",
+  "zh": "即使其他人同时在上方书写，脚注、链接、颜色和图片修改现在也会落在正确的位置，用 / 打开的块菜单也会保持打开。"
+}

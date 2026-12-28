@@ -1,4 +1,5 @@
 "use client";
+import { copyOrShow } from "./copy-refused";
 import { mailCardNode } from "./mail-card-view";
 import { announcePageSaved } from "@/lib/page-saved";
 import { flushSync } from "react-dom";
@@ -168,11 +169,12 @@ import {
   type LinkedEditorContext,
 } from "./linked-database";
 import { freshLinkedIds } from "@/lib/linked-paste";
-import { NodeSelection, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, Selection, TextSelection, type Transaction, type EditorState } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { CLIP_TYPE, clipFileName, clipHref, getClip, registerClipTarget, trackClipTarget, type PdfClip } from "@/lib/pdf-clip";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import TaskList from "@tiptap/extension-task-list";
 import {
   TableCell,
@@ -280,6 +282,7 @@ import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { fitsSurface, PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
 import { WorkflowButtonView } from "./workflow-button";
+import { useNotSaved } from "./not-saved";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
@@ -322,6 +325,8 @@ import { authorColor } from "@/lib/authorship";
 import { BibliographyView, CitationView } from "./citation-views";
 import { CitationDialog } from "./citation-dialog";
 import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/lib/footnotes";
+import { heldNode, heldRange, holdNode, holdRange, type HeldNode, type HeldRange } from "@/lib/held-position";
+import { followSlash } from "@/lib/slash-follow";
 import { beginUndoStep } from "@/lib/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/lib/link-edit";
 import { BlockDirectionExtension } from "@/lib/text-direction";
@@ -605,6 +610,7 @@ function DocumentEditor({
   // entry whose second level (the callout kinds) is open.
   const [slash, setSlash] = useState<{
       from: number;
+      held?: HeldRange;
       mode: "inline" | "button";
       query: string;
       // Opened with a finger (#298): the search field waits for a tap, so
@@ -617,15 +623,15 @@ function DocumentEditor({
     [linkUrl, setLinkUrl] = useState(""),
     // The link's text, edited together with its address (#530).
     [linkText, setLinkText] = useState(""),
-    [linkEdit, setLinkEdit] = useState<LinkTarget | null>(null),
+    [linkEdit, setLinkEdit] = useState<(LinkTarget & { held: HeldRange }) | null>(null),
     [diagram, setDiagram] = useState<DiagramTarget | null>(null),
     [drawio, setDrawio] = useState<DrawioTarget | null>(null),
     [math, setMath] = useState<MathTarget | null>(null),
-    // The image being marked up (position and its attributes).
-    [annotate, setAnnotate] = useState<{ pos: number; src: string; original: string | null; annotations: string | null } | null>(null),
-    [occlusion, setOcclusion] = useState<{ pos: number; src: string; alt: string; value: string | null } | null>(null),
-    // The note being written: an existing one (pos) or a new one at `at`.
-    [footnote, setFootnote] = useState<{ pos: number | null; note: string; at: number; original: string } | null>(null);
+    // The image being marked up (its node and attributes).
+    [annotate, setAnnotate] = useState<{ image: HeldNode | null; src: string; original: string | null; annotations: string | null } | null>(null),
+    [occlusion, setOcclusion] = useState<{ image: HeldNode | null; src: string; alt: string; value: string | null } | null>(null),
+    // The note being written: an existing one (node) or a new one at `at`.
+    [footnote, setFootnote] = useState<{ node: HeldNode | null; note: string; at: HeldRange; original: string } | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   // "Aus der Mediathek" (#947, components/media-picker.tsx).
   const [mediaPicker, setMediaPicker] = useState(false);
@@ -746,13 +752,11 @@ function DocumentEditor({
   // The linked view's sources, sorted by space, twins named apart (#520).
   const linkedSources = useDatabaseEntries(useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]), { pages });
   const linkedShown = linkedSources.filter((d) => `${d.label} ${d.space}`.toLowerCase().includes(linkedSearch.trim().toLowerCase()));
-  const colorSelection = useRef<{ from: number; to: number } | null>(null);
+  const colorSelection = useRef<HeldRange | null>(null);
   const colorChain = () => {
-    const saved = colorSelection.current,
+    const saved = editor && colorSelection.current ? heldRange(editor.state, colorSelection.current) : null,
       chain = editor?.chain().focus();
-    return saved && editor && saved.to <= editor.state.doc.content.size
-      ? chain?.setTextSelection(saved)
-      : chain;
+    return saved ? chain?.setTextSelection(saved) : chain;
   };
   function insertBoard(id: string) {
     editor
@@ -1010,6 +1014,7 @@ function DocumentEditor({
   // every change, also others' while the dialog is open) and its value.
   const [dateChip, setDateChip] = useState<{ pos: number; value: DateChipValue } | null>(null);
   const dateChipPos = useRef(-1);
+  const dateChipNode = useRef<HeldNode | null>(null);
   const openDateChip = useRef((_pos: number) => {});
   // The menu of a task's states (#201): right click or long press on its box.
   const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
@@ -1094,22 +1099,13 @@ function DocumentEditor({
   const slashFollow = useRef((current: TiptapEditor) => {
     const menu = slashState.current;
     if (menu?.mode !== "inline") return;
-    const { selection, doc: content } = current.state;
-    const close = () => setSlash(null);
-    if (!selection.empty || selection.from <= menu.from) return close();
-    if (content.resolve(menu.from).parent !== selection.$from.parent)
-      return close();
-    const text = content.textBetween(menu.from, selection.from, "\n", "\ufffc");
-    if (!text.startsWith("/") || /[\n\ufffc]/.test(text) || text.length > 40)
-      return close();
-    const query = text.slice(1);
-    // "/ " is a plain slash: a space right after it closes the menu.
-    if (/^\s/.test(query)) return close();
-    if (query !== menu.query) {
-      // Typing on leaves a second level: the matches cover every entry.
-      setSlash({ ...menu, query, sub: null });
-      setSlashActive(0);
-    }
+    const word = followSlash(current.state, menu);
+    if (!word) return setSlash(null);
+    if (word === menu) return;
+    // Typing on leaves a second level: the matches cover every entry.
+    const typed = word.query !== menu.query;
+    setSlash({ ...menu, ...word, sub: typed ? null : menu.sub });
+    if (typed) setSlashActive(0);
   });
   // Block links (#88): copy the link of a block, paste one as "Page › text".
   const copyBlockLink = useRef(async (_pos: number) => {});
@@ -1119,6 +1115,7 @@ function DocumentEditor({
       immediatelyRender: false,
       editable,
       extensions: [
+        SafeCommands,
         StarterKit.configure({
           code: false,
           codeBlock: false,
@@ -1144,7 +1141,7 @@ function DocumentEditor({
         TableShortcuts,
         PlainNewLine,
         TaskList,
-        FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor) => setStatusMenu({ pos, anchor }), readOnlyHint: () => readOnlyHintRef.current || t("Nicht änderbar", "Cannot be changed") }),
+        FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor, state) => setStatusMenu({ task: holdNode(state, pos), anchor }), readOnlyHint: () => readOnlyHintRef.current || t("Nicht änderbar", "Cannot be changed") }),
         ListTidy,
         // Last of the Tab handlers: Tab never leaves the text (#254).
         TabStaysInText,
@@ -1461,7 +1458,7 @@ function DocumentEditor({
         // lands on the image's far side (seen without the editor's focus).
         handleDoubleClickOn: (_view, _pos, node, nodePos) => {
           if (!editable || node.type.name !== "image") return false;
-          setAnnotate({ pos: nodePos, src: node.attrs.src, original: node.attrs.original, annotations: node.attrs.annotations });
+          setAnnotate({ image: holdNode(_view.state, nodePos), src: node.attrs.src, original: node.attrs.original, annotations: node.attrs.annotations });
           return true;
         },
         handleKeyDown: (_view, event) => {
@@ -1748,6 +1745,8 @@ function DocumentEditor({
     },
     [doc, editor],
   );
+  const notSaved = useNotSaved();
+  const saveAgain = useRef(() => {});
   const sync = useCallback(async () => {
     // Signed out: the changes wait on this device until the next sign-in.
     if (!editor || !ready.current || inflight.current || outdated.current || !navigator.onLine || sessionEnded())
@@ -1760,6 +1759,8 @@ function DocumentEditor({
     inflight.current = true;
     // A cursor waiting to go out rides along with this save (#418).
     let ride: Ride | null = null;
+    // Something is waiting to be saved; otherwise this only checks.
+    const unsaved = editable && dirty.current;
     try {
       if (!created.current) {
         if (!(await ensureCreated())) return;
@@ -1808,6 +1809,7 @@ function DocumentEditor({
           if (!rowId) announcePageSaved(pageId);
         }
         checkPending.current = false;
+        notSaved.clear();
         onStatus(dirty.current ? "unsaved" : "saved");
       } else {
         // A hidden tab does not check (#383): the check follows once it is
@@ -1841,8 +1843,14 @@ function DocumentEditor({
         }
       }
     } catch (e) {
-      dirty.current = true;
-      sendAll.current = true;
+      if (unsaved) {
+        dirty.current = true;
+        sendAll.current = true;
+      } else {
+        // Only the check failed: asked again with the next tick.
+        checkPending.current = true;
+        lastPoll.current = 0;
+      }
       // A new generation of the document (a version restored meanwhile,
       // #943): the changes stay in this device's store (marked unsent) and
       // go to the server once the editor of the new generation opens
@@ -1865,8 +1873,9 @@ function DocumentEditor({
       // and goes out after the next unlock.
       if (sessionEnded() || (e instanceof ApiError && e.status === 423)) onStatus("unsaved");
       else {
-        onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away ? "retrying" : "failed");
-        if (!away) onError((e as Error).message);
+        onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away || !unsaved ? "retrying" : "failed");
+        if (!away && unsaved) notSaved.show("text", (e as Error).message, () => saveAgain.current());
+        else if (!away) onError((e as Error).message);
       }
     } finally {
       ride?.done(null);
@@ -1875,7 +1884,8 @@ function DocumentEditor({
       if (dirty.current && editable && navigator.onLine && !sendAll.current)
         saveSoon.current();
     }
-  }, [doc, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, onError, ensureCreated]);
+  }, [doc, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, onError, ensureCreated, notSaved]);
+  saveAgain.current = () => void sync();
   // Changes go out shortly after typing instead of on the next interval.
   const saveSoon = useRef(() => {});
   // The last answer of the full check (apiIfChanged).
@@ -2440,10 +2450,14 @@ function DocumentEditor({
       if (!editor || editor.isDestroyed) return;
       const at = slot ? placeholderPosition(editor.state, slot.id) : null;
       const drop = (tr: Transaction) => (slot && removePlaceholder(tr, slot.id), true);
+      // A step of its own in the undo history: a file that arrives while
+      // someone types on was taken back together with the typing.
+      beginUndoStep(editor.state);
       // Still where the file was dropped (or no placeholder): as before, at
       // the selection; moved on: at the placeholder, the caret stays.
       if (at === null || editor.state.selection.from === at) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr)).run();
       else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
+      beginUndoStep(editor.state);
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
       return data.url;
     } catch (e) {
@@ -3377,7 +3391,8 @@ function DocumentEditor({
     } catch {}
   openFootnote.current = (target) => {
     if (!editor) return;
-    setFootnote({ ...target, at: editor.state.selection.to, original: target.note });
+    const { to } = editor.state.selection;
+    setFootnote({ node: target.pos === null ? null : holdNode(editor.state, target.pos), note: target.note, at: holdRange(editor.state, { from: to, to }), original: target.note });
   };
   // Saves the note being written: changes it, or adds the marker.
   function saveFootnote(remove = false) {
@@ -3387,25 +3402,23 @@ function DocumentEditor({
     // less than half a second after typing or another change, Yjs merged it
     // with that – ⌘Z after removing a note took the whole text back.
     beginUndoStep(editor.state);
-    if (footnote.pos === null) {
-      if (note && !remove)
-        editor
-          .chain()
-          .focus()
-          .insertContentAt(Math.min(footnote.at, editor.state.doc.content.size), { type: "footnote", attrs: { note } })
-          .run();
+    if (!footnote.node) {
+      // The line it was meant for is gone: where the caret is.
+      const at = heldRange(editor.state, footnote.at)?.to ?? editor.state.selection.to;
+      if (note && !remove) editor.chain().focus().insertContentAt(at, { type: "footnote", attrs: { note } }).run();
       setFootnote(null);
       return;
     }
-    const current = editor.state.doc.nodeAt(footnote.pos);
-    if (current?.type.name !== "footnote" || String(current.attrs.note || "") !== footnote.original) {
+    const pos = heldNode(editor.state, footnote.node);
+    const current = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+    if (pos === undefined || current?.type.name !== "footnote" || String(current.attrs.note || "") !== footnote.original) {
       onError(t("Die Fußnote wurde inzwischen geändert. Bitte erneut öffnen.", "The footnote was changed in the meantime. Please open it again."));
       setFootnote(null);
       return;
     }
     const tr = editor.state.tr;
-    if (remove || !note) tr.delete(footnote.pos, footnote.pos + current.nodeSize);
-    else tr.setNodeMarkup(footnote.pos, undefined, { ...current.attrs, note });
+    if (remove || !note) tr.delete(pos, pos + current.nodeSize);
+    else tr.setNodeMarkup(pos, undefined, { ...current.attrs, note });
     editor.view.dispatch(tr);
     editor.commands.focus();
     setFootnote(null);
@@ -3433,6 +3446,7 @@ function DocumentEditor({
   // markings belonged to the old picture and go.
   async function replaceImage(pos: number, original: File) {
     if (!editor || !original.type.startsWith("image/") || needsConnection()) return;
+    const image = holdNode(editor.state, pos);
     try {
       const file = await compressImage(original);
       const form = new FormData();
@@ -3443,11 +3457,14 @@ function DocumentEditor({
       if (!r.ok) throw new Error(serverMessage(data.error));
       primePlaceholder(data.url, data.placeholder);
       if (editor.isDestroyed) return;
-      const node = editor.state.doc.nodeAt(pos);
-      if (node?.type.name !== "image") return;
+      const now = heldNode(editor.state, image);
+      const node = now === undefined ? null : editor.state.doc.nodeAt(now);
+      if (now === undefined || node?.type.name !== "image") return;
+      beginUndoStep(editor.state);
       editor.view.dispatch(
-        editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: data.url, alt: original.name, original: null, annotations: null, occlusion: null, height: null, crop: null, rotate: null, flip: null }),
+        editor.state.tr.setNodeMarkup(now, undefined, { ...node.attrs, src: data.url, alt: original.name, original: null, annotations: null, occlusion: null, height: null, crop: null, rotate: null, flip: null }),
       );
+      beginUndoStep(editor.state);
     } catch (e) {
       onError((e as Error).message);
     }
@@ -3467,22 +3484,25 @@ function DocumentEditor({
     const { selection } = editor.state;
     const node = "node" in selection ? (selection as unknown as { node: { type: { name: string }; attrs: Record<string, string | null> } }).node : null;
     if (node?.type.name !== "image") return;
-    setAnnotate({ pos: selection.from, src: node.attrs.src || "", original: node.attrs.original, annotations: node.attrs.annotations });
+    setAnnotate({ image: holdNode(editor.state, selection.from), src: node.attrs.src || "", original: node.attrs.original, annotations: node.attrs.annotations });
   }
   // Image occlusion (flashcards): the masks of an image, kept on it as
   // data-occlusion; the picture stays.
   function editOcclusion(pos: number) {
     const node = editor?.state.doc.nodeAt(pos);
-    if (node?.type.name !== "image") return;
-    setOcclusion({ pos, src: String(node.attrs.src || ""), alt: String(node.attrs.alt || ""), value: node.attrs.occlusion || null });
+    if (!editor || node?.type.name !== "image") return;
+    setOcclusion({ image: holdNode(editor.state, pos), src: String(node.attrs.src || ""), alt: String(node.attrs.alt || ""), value: node.attrs.occlusion || null });
   }
   function saveOcclusion(target: NonNullable<typeof occlusion>, result: { occlusion: string | null; alt: string }) {
-    const current = editor?.state.doc.nodeAt(target.pos);
-    if (!editor || current?.type.name !== "image" || current.attrs.src !== target.src) {
+    const pos = editor ? heldNode(editor.state, target.image) : undefined;
+    const current = pos === undefined ? null : editor?.state.doc.nodeAt(pos);
+    if (!editor || pos === undefined || current?.type.name !== "image" || current.attrs.src !== target.src) {
       onError(t("Das Bild wurde inzwischen geändert. Bitte erneut öffnen.", "The image was changed in the meantime. Please open it again."));
       return;
     }
-    editor.view.dispatch(editor.state.tr.setNodeMarkup(target.pos, undefined, { ...current.attrs, occlusion: result.occlusion, alt: result.alt || current.attrs.alt }));
+    beginUndoStep(editor.state);
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, occlusion: result.occlusion, alt: result.alt || current.attrs.alt }));
+    beginUndoStep(editor.state);
   }
   // Copies the selected image to the system clipboard (toolbar button; the
   // right-click menu does not exist on a phone).
@@ -3502,9 +3522,16 @@ function DocumentEditor({
   }
   // Uploads the marked-up image and keeps original and markings on it.
   async function saveAnnotation(target: NonNullable<typeof annotate>, result: AnnotationResult) {
-    const current = editor?.state.doc.nodeAt(target.pos);
-    if (!editor || current?.type.name !== "image" || current.attrs.src !== target.src)
-      throw new Error(t("Das Bild wurde inzwischen geändert. Bitte erneut öffnen.", "The image was changed in the meantime. Please open it again."));
+    // Asked again after the upload: others may have written, moved or
+    // removed the image meanwhile.
+    const now = () => {
+      const pos = editor && !editor.isDestroyed ? heldNode(editor.state, target.image) : undefined;
+      const node = pos === undefined ? null : editor?.state.doc.nodeAt(pos);
+      if (!editor || pos === undefined || node?.type.name !== "image" || node.attrs.src !== target.src)
+        throw new Error(t("Das Bild wurde inzwischen geändert. Bitte erneut öffnen.", "The image was changed in the meantime. Please open it again."));
+      return { editor, pos, attrs: node.attrs };
+    };
+    const current = now();
     requireConnection();
     const form = new FormData();
     form.set("pageId", pageId);
@@ -3514,10 +3541,13 @@ function DocumentEditor({
     if (!response.ok) throw new Error(serverMessage(data.error));
     primePlaceholder(data.url, data.placeholder);
     // Without markings the original comes back.
+    const place = now();
     const attrs = result.shapes
-      ? { ...current.attrs, src: data.url, original: result.original, annotations: result.shapes }
-      : { ...current.attrs, src: result.original, original: null, annotations: null };
-    editor.view.dispatch(editor.state.tr.setNodeMarkup(target.pos, undefined, attrs));
+      ? { ...place.attrs, src: data.url, original: result.original, annotations: result.shapes }
+      : { ...place.attrs, src: result.original, original: null, annotations: null };
+    beginUndoStep(place.editor.state);
+    place.editor.view.dispatch(place.editor.state.tr.setNodeMarkup(place.pos, undefined, attrs));
+    beginUndoStep(place.editor.state);
   }
   const imageSelected = useEditorState({
     editor,
@@ -3614,10 +3644,17 @@ function DocumentEditor({
   const openLinkDialog = () => {
     if (!editor || editor.isDestroyed) return;
     const target = linkTarget(editor.state);
-    setLinkEdit(target);
+    setLinkEdit({ ...target, held: holdRange(editor.state, target) });
     setLinkText(target.text);
     setLinkUrl(target.href || String(editor.getAttributes("link").href || ""));
     setLink(true);
+  };
+  // What the dialog was opened for, where it is now; null when its text
+  // was changed meanwhile.
+  const linkEditNow = (state: EditorState): LinkTarget | null => {
+    const range = linkEdit && heldRange(state, linkEdit.held);
+    const target = linkEdit && range ? { ...linkEdit, ...range } : null;
+    return target && targetFits(state, target) ? target : null;
   };
   copyBlockLink.current = async (pos: number) => {
     try {
@@ -3635,11 +3672,11 @@ function DocumentEditor({
           }),
         ]);
       } catch {
-        await navigator.clipboard.writeText(url);
+        if (!(await copyOrShow(url))) return;
       }
       showToast({ text: t("Link zum Block kopiert", "Link to block copied") });
     } catch (e) {
-      onError(serverMessage((e as Error).message) || t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
+      onError(serverMessage((e as Error).message));
     }
   };
   // The mention dialog's hits in the order they are shown; mouse and
@@ -3739,6 +3776,7 @@ function DocumentEditor({
     const value = node?.type.name === DATE_CHIP ? chipValue(node) : null;
     if (!value) return;
     dateChipPos.current = pos;
+    dateChipNode.current = editor ? holdNode(editor.state, pos) : null;
     setDateChip({ pos, value });
   };
   const dateChipOpen = !!dateChip;
@@ -3749,11 +3787,14 @@ function DocumentEditor({
     // the dialog after every change. A chip that is really gone leaves
     // something else at the position, so the node's type decides.
     const follow = ({ transaction }: { transaction: { mapping: { mapResult: (pos: number, assoc?: number) => { pos: number; deleted: boolean } } } }) => {
-      const mapped = transaction.mapping.mapResult(dateChipPos.current, -1);
-      const node = editor.state.doc.nodeAt(mapped.pos);
+      // Others' changes replace the whole document: then the chip's own
+      // element tells (lib/held-position.ts).
+      const pos = heldNode(editor.state, dateChipNode.current) ?? transaction.mapping.mapResult(dateChipPos.current, -1).pos;
+      const node = editor.state.doc.nodeAt(pos);
       const value = node?.type.name === DATE_CHIP ? chipValue(node) : null;
-      dateChipPos.current = value ? mapped.pos : -1;
-      setDateChip(value ? { pos: mapped.pos, value } : null);
+      dateChipPos.current = value ? pos : -1;
+      if (value) dateChipNode.current = holdNode(editor.state, pos);
+      setDateChip(value ? { pos, value } : null);
     };
     editor.on("transaction", follow);
     return () => {
@@ -3928,8 +3969,7 @@ function DocumentEditor({
               const rememberSelection = () => {
                 // The menu takes focus; colours apply to the remembered text.
                 if (!editor) return;
-                const { from, to } = editor.state.selection;
-                colorSelection.current = { from, to };
+                colorSelection.current = holdRange(editor.state);
               };
               const colourItems = () => (
                 <>
@@ -3958,7 +3998,7 @@ function DocumentEditor({
                         title={colorNames[id]}
                         style={{ background: color }}
                         onSelect={() =>
-                          editor?.chain().focus().setHighlight({ color }).run()
+                          colorChain()?.setHighlight({ color }).run()
                         }
                       >
                         A
@@ -5013,7 +5053,7 @@ function DocumentEditor({
                 // Someone may have edited the text meanwhile: then the
                 // selection decides again.
                 const state = editor.state;
-                const target = linkEdit && targetFits(state, linkEdit) ? linkEdit : linkTarget(state);
+                const target = linkEditNow(state) ?? linkTarget(state);
                 const tr = applyLinkEdit(state, target, { text: linkText, href });
                 if (tr) {
                   beginUndoStep(state);
@@ -5052,7 +5092,8 @@ function DocumentEditor({
               onClick={() => {
                 if (editor && !editor.isDestroyed) {
                   const state = editor.state;
-                  const tr = linkEdit && targetFits(state, linkEdit) ? removeLink(state, linkEdit) : null;
+                  const now = linkEditNow(state);
+                  const tr = now ? removeLink(state, now) : null;
                   if (tr) editor.view.dispatch(tr);
                   else editor.chain().focus().extendMarkRange("link").unsetLink().run();
                   editor.commands.focus();
@@ -5241,7 +5282,7 @@ function DocumentEditor({
         }}
         open={!!footnote}
         onClose={() => setFootnote(null)}
-        title={footnote?.pos === null ? t("Fußnote einfügen", "Insert footnote") : t("Fußnote bearbeiten", "Edit footnote")}
+        title={!footnote?.node ? t("Fußnote einfügen", "Insert footnote") : t("Fußnote bearbeiten", "Edit footnote")}
       >
         <form
           onSubmit={(e) => {
@@ -5274,12 +5315,12 @@ function DocumentEditor({
             {t("Erscheint nummeriert unter „Fußnoten“ am Ende der Seite.", "Appears numbered under “Footnotes” at the end of the page.")}
           </p>
           <div className="modal-actions">
-            {footnote?.pos !== null && (
+            {!!footnote?.node && (
               <button type="button" className="button" onClick={() => saveFootnote(true)}>
                 {t("Fußnote entfernen", "Remove footnote")}
               </button>
             )}
-            <button className="button primary">{footnote?.pos === null ? t("Einfügen", "Insert") : t("Speichern", "Save")}</button>
+            <button className="button primary">{!footnote?.node ? t("Einfügen", "Insert") : t("Speichern", "Save")}</button>
           </div>
         </form>
       </Modal>

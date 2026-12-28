@@ -151,6 +151,7 @@ export function LinkInput({
   placeholder,
   editing: startEditing = false,
   onChange,
+  onTyping,
   onCancel,
 }: {
   type: LinkFieldType;
@@ -161,6 +162,7 @@ export function LinkInput({
   // Opens straight in the input (a table cell that was clicked).
   editing?: boolean;
   onChange: (v: unknown) => void | Promise<unknown>;
+  onTyping?: (from: { value: unknown } | null) => void;
   // The edit ended without a change (Escape, or Enter/leaving unchanged).
   onCancel?: () => void;
 }) {
@@ -191,7 +193,10 @@ export function LinkInput({
   function finish(save: boolean) {
     const changed = save && draft.trim() !== saved.trim();
     if (changed) void onChange(draft.trim());
-    else setDraft(saved);
+    else {
+      setDraft(saved);
+      onTyping?.(null);
+    }
     if (draft.trim() || !save) setEditing(false);
     if (!changed) onCancel?.();
   }
@@ -256,7 +261,10 @@ export function LinkInput({
       disabled={disabled}
       value={draft}
       placeholder={placeholder ?? t("Leer", "Empty")}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onTyping?.({ value });
+      }}
       onFocus={() => {
         cancelled.current = false;
       }}

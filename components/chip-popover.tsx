@@ -10,6 +10,7 @@ import {
 import { CaretDown } from "@phosphor-icons/react";
 import { safeInsets } from "./safe-area";
 import { visibleArea } from "./select";
+import { useBackLayer } from "./use-back-layer";
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -92,6 +93,10 @@ export function ChipPopover({
     observer.observe(el, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [open]);
+  useBackLayer(open, () => {
+    setOwnOpen(false);
+    onOpenChange?.(false);
+  });
   // A click outside closes the panel (lists of a select inside it count as
   // inside: they are rendered into the dialog).
   useEffect(() => {

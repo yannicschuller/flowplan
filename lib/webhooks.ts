@@ -387,8 +387,8 @@ export async function emitWebhook(
   data: Record<string, unknown> & { pageId?: string },
   actor?: string | null,
 ) {
-  const hooks = await all<{ id: string; workspace_id: string; events: string; page_id: string | null; format: string; created_by: string | null }>(
-    "SELECT id,workspace_id,events,page_id,format,created_by FROM webhooks WHERE workspace_id=?",
+  const hooks = await all<{ id: string; workspace_id: string; events: string; page_id: string | null; format: string; config: string; created_by: string | null }>(
+    "SELECT id,workspace_id,events,page_id,format,config,created_by FROM webhooks WHERE workspace_id=?",
     workspaceId,
   );
   let queued = 0;
@@ -411,7 +411,8 @@ export async function emitWebhook(
           : {}),
       };
   }
-  // One notice per reader: titles of related records as they may read them.
+  // One notice per reader and language: titles of related records as they may
+  // read them, numbers as the messages' language writes them.
   const notices = new Map<string, Notice>();
   for (const hook of hooks) {
     if (hook.id === runtime.flowplanHookQuiet) continue;
@@ -420,8 +421,9 @@ export async function emitWebhook(
     const reader = await hookReader(hook);
     if (data.pageId && !(await readerMaySee(reader, data.pageId, data.rowId))) continue;
     await queueDelivery(hook, workspaceId, event, data, async () => {
-      const key = reader?.id || "";
-      if (!notices.has(key)) notices.set(key, await buildNotice(event, data, actor, reader));
+      const lang = parseConfig(hook.config).language;
+      const key = `${reader?.id || ""}:${lang}`;
+      if (!notices.has(key)) notices.set(key, await buildNotice(event, data, actor, reader, lang));
       return notices.get(key)!;
     });
     queued++;

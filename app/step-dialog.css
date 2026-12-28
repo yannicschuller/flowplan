@@ -177,10 +177,10 @@
     max-height: 100dvh;
     border-radius: 0;
     --modal-pad: 16px;
-    padding-top: max(var(--modal-pad-top), env(safe-area-inset-top));
+    padding-top: max(var(--modal-pad-top), var(--safe-top, 0px));
   }
   .modal.step-dialog .step-dialog-actions {
-    padding-bottom: max(var(--modal-pad-bottom), env(safe-area-inset-bottom));
+    padding-bottom: max(var(--modal-pad-bottom), var(--safe-bottom, 0px));
   }
   .step-dialog-form,
   .step-dialog-body {

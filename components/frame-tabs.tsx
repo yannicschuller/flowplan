@@ -39,6 +39,7 @@ import {
 } from "@phosphor-icons/react";
 import { colorLabel } from "./color-label";
 import { HeldKeyBadge } from "./held-keys";
+import { useLongPress } from "./long-press";
 import { familyShortcut, ownDigitShortcut, tabBadge } from "@/lib/workspace-shortcuts";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
@@ -718,6 +719,13 @@ export function TabBar({
   const renamingRef = useRef<string | null>(null);
   renamingRef.current = renaming;
   const pressed = useRef<{ id: string; x: number; y: number; pointer: number; dragging: boolean } | null>(null);
+  // Right click or, by touch, a finger held on a tab or a group's label.
+  const pressTab = useLongPress((id, at) => {
+    // The finger still down drags the tab no more.
+    pressed.current = null;
+    setMenu({ id, ...at });
+  });
+  const pressGroup = useLongPress((id, at) => setGroupMenu({ id, ...at }));
   const dragged = useRef(false);
   const only = frames === 1 && frame.tabs.length === 1;
   const drop = tabs.drag;
@@ -852,11 +860,10 @@ export function TabBar({
                     aria-expanded={!group.collapsed}
                     aria-label={groupLabel(group.name, count, !!group.collapsed)}
                     title={group.collapsed ? t("Gruppe ausklappen", "Expand group") : t("Gruppe einklappen", "Collapse group")}
-                    onClick={() => tabs.updateGroup(index, group.id, { collapsed: !group.collapsed })}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setGroupMenu({ id: group.id, x: e.clientX, y: e.clientY });
+                    onClick={() => {
+                      if (!pressGroup.swallowed()) tabs.updateGroup(index, group.id, { collapsed: !group.collapsed });
                     }}
+                    {...pressGroup.bind(group.id)}
                     onKeyDown={(e) => {
                       const moving = (e.altKey || e.metaKey || e.ctrlKey) && e.shiftKey;
                       if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && moving) {
@@ -907,6 +914,7 @@ export function TabBar({
                 dragged.current = false;
                 return;
               }
+              if (pressTab.swallowed()) return;
               tabs.activate(index, tab.id);
             }}
             onAuxClick={(e) => {
@@ -914,10 +922,8 @@ export function TabBar({
               e.preventDefault();
               if (!tab.pinned) tabs.close(index, tab.id);
             }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setMenu({ id: tab.id, x: e.clientX, y: e.clientY });
-            }}
+            onContextMenu={pressTab.bind(tab.id).onContextMenu}
+            onTouchEnd={pressTab.bind(tab.id).onTouchEnd}
             onKeyDown={(e) => {
               const moving = (e.altKey || e.metaKey || e.ctrlKey) && e.shiftKey;
               if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && moving) {
@@ -947,6 +953,7 @@ export function TabBar({
             onPointerDown={(e) => {
               if (e.button !== 0 || (e.target as Element).closest(".frame-tab-close")) return;
               pressed.current = { id: tab.id, x: e.clientX, y: e.clientY, pointer: e.pointerId, dragging: false };
+              pressTab.bind(tab.id).onPointerDown(e);
             }}
             onPointerMove={(e) => {
               const p = pressed.current;
@@ -954,12 +961,14 @@ export function TabBar({
               if (!p.dragging) {
                 if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
                 p.dragging = true;
+                pressTab.cancel();
                 e.currentTarget.setPointerCapture(e.pointerId);
                 document.documentElement.classList.add("tab-dragging");
               }
               tabs.setDrag(dropAt(e.clientX, e.clientY, p.id) ?? { tab: p.id, from: index, frame: -1, index: -1 });
             }}
             onPointerUp={(e) => {
+              pressTab.cancel();
               const p = pressed.current;
               pressed.current = null;
               if (!p?.dragging) return;
@@ -976,6 +985,7 @@ export function TabBar({
               setTimeout(() => (dragged.current = false), 0);
             }}
             onPointerCancel={() => {
+              pressTab.cancel();
               pressed.current = null;
               document.documentElement.classList.remove("tab-dragging");
               tabs.setDrag(null);

@@ -39,7 +39,7 @@ async function newRecord(page: Page, entry: ReturnType<Page["getByRole"]>, name:
   // The content: an editor, not "not available offline".
   const content = entry.locator(".row-document .ProseMirror");
   await expect(content).toBeVisible({ timeout: 15_000 });
-  await expect(entry.locator(".row-document-offline")).toHaveCount(0);
+  await expect(entry.locator(".load-failed")).toHaveCount(0);
   await content.click();
   await page.keyboard.type(text);
   await expect(content).toContainText(text);

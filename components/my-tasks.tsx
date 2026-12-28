@@ -223,6 +223,7 @@ import { activeTaskFilters, type TaskFilterKey } from "@/lib/task-filter-count";
 import { RecordRow, RecordTools, RecordViews, type RecordsResult, type RecordView, type TaskRecord } from "./my-records";
 import { ChipPopover } from "./chip-popover";
 import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "./field-type-icon";
+import { LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueCells } from "@/lib/due-move";
@@ -458,6 +459,8 @@ export function MyTasks({
   const tag = localeTag(locale);
   const clock = useClockVersion();
   const [tasks, setTasks] = useState<Task[] | null>(null);
+  // Why the list did not come (components/load-state.tsx).
+  const [failed, setFailed] = useState<unknown>(null);
   const [others, setOthers] = useState<Others>([]);
   const [personal, setPersonal] = useState<Personal>({ pageId: null, canAdd: false });
   // "Auch Aufgaben ohne Person aus meinen Seiten" (#511), as the server keeps it.
@@ -561,6 +564,7 @@ export function MyTasks({
     // The other list loads; nothing of the old one stays meanwhile.
     setTasks(null);
     setRecords(null);
+    setFailed(null);
     setOthers([]);
     // The database, search and saved view belong to one workspace.
     setDatabase("");
@@ -714,6 +718,15 @@ export function MyTasks({
   everywhereNow.current = everywhere;
   const tasksAsked = useRef(false);
   const recordsAsked = useRef(false);
+  // Before the first answer the list itself says it; later, a message.
+  const listed = useRef(false);
+  const loadFailed = useCallback(
+    (error: unknown) => {
+      setFailed(error);
+      if (listed.current) onError((error as Error).message);
+    },
+    [onError],
+  );
   const loadTasks = useCallback(async () => {
     if (!ready) return;
     try {
@@ -740,9 +753,9 @@ export function MyTasks({
           .catch(() => {});
       }
     } catch (e) {
-      onError((e as Error).message);
+      loadFailed(e);
     }
-  }, [ready, workspaceId, done, onError, onSeen, compact]);
+  }, [ready, workspaceId, done, loadFailed, onSeen, compact]);
   // The records' filter: the shared choices plus the record-only ones;
   // `tasks` leaves out databases without a status or checkbox (#314). The
   // day is added when asking (a saved view keeps neither).
@@ -764,11 +777,11 @@ export function MyTasks({
       const result = await (first ? prefetchedOr(url, ask) : ask());
       if (turn === recordsTurn.current && !everywhereNow.current) setRecords(result);
     } catch (e) {
-      if (turn === recordsTurn.current) onError((e as Error).message);
+      if (turn === recordsTurn.current) loadFailed(e);
     }
     // recordFilter stands for person, range, done, database and query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, workspaceId, wantRecords, recordFilter, onError]);
+  }, [ready, workspaceId, wantRecords, recordFilter, loadFailed]);
   // "Alle Arbeitsbereiche" (#564): tasks and records of every chosen
   // workspace in one request; the records' filter without the database and
   // the search (those belong to one workspace).
@@ -803,9 +816,9 @@ export function MyTasks({
           .catch(() => {});
       }
     } catch (e) {
-      if (turn === allTurn.current) onError((e as Error).message);
+      if (turn === allTurn.current) loadFailed(e);
     }
-  }, [ready, workspaceId, done, wantRecords, chosenKey, person, range, onError, onSeen]);
+  }, [ready, workspaceId, done, wantRecords, chosenKey, person, range, loadFailed, onSeen]);
   const reloadTasks = everywhere ? loadAll : loadTasks;
   const reloadRecords = everywhere ? loadAll : loadRecords;
   useEffect(() => {
@@ -1626,6 +1639,12 @@ export function MyTasks({
   // While a new task is typed: the open ones like it (#865).
   const similar = addFocused && !targetOpen && !compact ? similarTasks(draft, entries.filter((entry) => !entry.checked), (entry) => searchTexts(entry)[0] || "") : [];
   const loading = !tasks || (wantRecords && !records);
+  listed.current = !loading;
+  const loadAgain = () => {
+    setFailed(null);
+    void reloadTasks();
+    if (!everywhere) void reloadRecords();
+  };
   // #971: the selection in the order shown (the due groups), for Shift+click.
   const shownKeys = groupByDue(found).flatMap(([, group]) => group.map((entry) => entry.key));
   const picked = () => found.filter((entry) => selected.has(entry.key));
@@ -3039,7 +3058,9 @@ export function MyTasks({
         {widget.heading(filterChip, loading ? null : open)}
         {addSection}
         {loading ? (
-          widget.placeholder
+          <LoadState size="sm" error={failed} onRetry={loadAgain}>
+            {widget.placeholder}
+          </LoadState>
         ) : !rows.length ? (
           <p className="my-tasks-compact-empty">{emptyText}</p>
         ) : (
@@ -3214,7 +3235,9 @@ export function MyTasks({
         />
       )}
       {loading ? (
-        <ListSkeleton rows={4} label={t("Aufgaben werden geladen …", "Loading tasks …")} />
+        <LoadState error={failed} onRetry={loadAgain}>
+          <ListSkeleton rows={4} label={t("Aufgaben werden geladen …", "Loading tasks …")} />
+        </LoadState>
       ) : searching && !found.length ? (
         // Nothing found (#865) – unless only the other workspaces have some.
         !otherShown.length && (

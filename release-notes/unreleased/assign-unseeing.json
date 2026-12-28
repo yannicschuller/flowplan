@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Beim Zuweisen einer Aufgabe stehen Kolleginnen und Kollegen, die die Seite nicht sehen, jetzt mit diesem Grund in der Liste, statt „Niemand gefunden.“",
+  "en": "When assigning a task, colleagues who can't see the page are now listed with that reason instead of “Nobody found.”",
+  "fr": "Lors de l’attribution d’une tâche, les collègues qui ne voient pas la page figurent désormais dans la liste avec cette raison, au lieu de « Personne trouvé ».",
+  "zh": "分配任务时，无法查看该页面的同事现在会列出并注明原因，而不再显示“未找到任何人”。"
+}

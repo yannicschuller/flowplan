@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Datenbanken: Ein Rollup zeigt Währung und Einheit der Spalte, über die es rechnet, etwa „1.234,50 €“ statt „1.234,5“.",
+  "en": "Databases: a rollup shows the currency and unit of the column it is worked out from, for example “€1,234.50” instead of “1,234.5”.",
+  "fr": "Bases de données : un rollup affiche la devise et l’unité de la colonne dont il est calculé, par exemple « 1 234,50 € » au lieu de « 1 234,5 ».",
+  "zh": "数据库：汇总会显示其所计算列的货币和单位，例如“€1,234.50”，而不是“1,234.5”。",
+  "issues": []
+}

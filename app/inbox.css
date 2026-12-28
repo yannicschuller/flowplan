@@ -303,7 +303,7 @@
 /* With a mouse the date and the tools take turns in one place at the end of
    the row, kept free for the wider of them: nothing in front of it moves,
    the button one aims at stays (#1765). */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .inbox .notification-item {
     padding-right: calc(8.5 * var(--text-sm));
   }
@@ -334,8 +334,9 @@
   margin-top: 22px;
 }
 
-/* By touch: no hover – the ⋯ menu instead of the tools. */
-@media (hover: none) {
+/* By touch: no hover – the ⋯ menu instead of the tools. Also where a touch
+   screen reports a hover (an iPad with a trackpad, some Android phones). */
+@media (hover: none), (any-pointer: coarse) {
   .inbox .notification-item:is(:hover, :focus-within) > .inbox-tools {
     display: none;
   }
@@ -384,7 +385,7 @@
     margin-top: 4px;
   }
   /* Beside the first line, not beside the button below it. */
-  @media (hover: hover) {
+  @media (hover: hover) and (not (any-pointer: coarse)) {
     .inbox-tools {
       bottom: auto;
       padding-top: 4px;

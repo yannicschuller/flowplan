@@ -31,7 +31,6 @@ import { lineNumbersByDefault, onLineNumbersDefault, useLineNumbersByDefault } f
 import { mountCodePreview } from "@/lib/code-preview";
 import { CodeLanguagePicker } from "./code-language-picker";
 import { CodeBlockMenu } from "./code-block-menu";
-import { showToast } from "./toast";
 
 // Code, preview or both side by side (#92): a switch in the toolbar. Editors
 // store their choice in the block; readers switch for themselves.
@@ -193,17 +192,9 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
               {t("Zeilenumbruch", "Line wrap")}
             </button>
           )}
-          {/* Visible feedback (#707): the button confirms the copy, a failure
-              is an error toast. */}
-          <CopyButton
-            value={node.textContent}
-            onRefused={() =>
-              showToast({
-                text: t("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.", "Copying failed. Please select the code and copy it."),
-                tone: "error",
-              })
-            }
-          />
+          {/* Visible feedback (#707): the button confirms the copy, a refused
+              copy shows it in a field to copy by hand. */}
+          <CopyButton value={node.textContent} />
           {editable && (
             <CodeBlockMenu
               attrs={attrs}

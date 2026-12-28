@@ -33,6 +33,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { LoadState } from "./load-state";
 import { Modal, api, reportError } from "./ui";
 import { Select } from "./select";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
@@ -73,7 +74,7 @@ const typing = (target: EventTarget | null) =>
 export default function InboxSort({ pageId, onClose, onChanged }: { pageId: string; onClose: () => void; onChanged: () => unknown }) {
   const t = useT();
   const [queue, setQueue] = useState<Queue | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   // The items left in this round, and where the person is among them.
   const [items, setItems] = useState<SortItem[]>([]);
   const [index, setIndex] = useState(0);
@@ -102,10 +103,10 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
         setItems(next.items);
         // Stays on the same item when it is still there (after saving rules).
         setIndex(Math.max(0, keep ? next.items.findIndex((i) => i.rowId === keep) : 0));
-        setFailed(false);
+        setFailed(null);
       } catch (error) {
-        setFailed(true);
-        reportError(error);
+        setFailed(error);
+        if (keep) reportError(error);
       }
     },
     [pageId],
@@ -362,7 +363,16 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             }}
           />
         ) : !queue ? (
-          <p className="muted">{failed ? t("Der Eingang konnte nicht geladen werden. Lade die Seite neu.", "The inbox could not be loaded. Reload the page.") : t("Wird geladen …", "Loading …")}</p>
+          <LoadState
+            size="sm"
+            error={failed}
+            onRetry={() => {
+              setFailed(null);
+              void load();
+            }}
+          >
+            <p className="muted">{t("Wird geladen …", "Loading …")}</p>
+          </LoadState>
         ) : atEnd ? (
           <div className="inbox-sort-empty">
             <Check size={28} aria-hidden="true" />

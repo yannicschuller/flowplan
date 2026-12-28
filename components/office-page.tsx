@@ -83,7 +83,7 @@ export function OfficePage({ id }: { id: string }) {
       <header className="office-page-bar">
         <Icon size={20} aria-hidden />
         <h1 title={session?.name}>{session?.name ?? t("Office-Editor", "Office editor")}</h1>
-        {session?.mode === "view" && <span className="office-page-mode">{t("Nur ansehen", "View only")}</span>}
+        {session?.mode === "view" && <span className="office-page-mode">{t("Nur lesen", "Read only")}</span>}
         <button type="button" className="icon-button" onClick={close} aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")}>
           <X size={18} aria-hidden />
         </button>

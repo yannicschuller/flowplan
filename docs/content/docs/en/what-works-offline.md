@@ -22,7 +22,9 @@ Offline you keep working with what the device has – in the browser with [offli
 
 What you write without a connection in documents, records, whiteboards, workflows, notebooks and drawing blocks stays on the device and is sent as soon as the instance answers again – also while the page is closed, and after a reload or a restart of the app. Flowplan only has to be open.
 
-Until then the cloud **Not sent** at the top shows the number of pages. A click shows which ones they are and what they wait for; **Send now** tries at once.
+Until then the cloud **Not sent** at the top shows the number of pages. A click shows which ones they are and what they wait for; **Send now** tries at once. {since=0.17.1} Once everything is on the server after an interruption, Flowplan briefly says “Back online, everything sent.”
+
+{since=0.17.1} When the server refuses to save although you are connected, it says “Not saved. Your text is still here.” with **Save again**, and **Not saved** at the top of the page until it worked. Flowplan also keeps trying by itself.
 
 - **Locked page:** The changes wait until you unlock the page.
 - **Page deleted, read-only by now, or replaced by another version (whiteboard, workflow):** The changes stay in the list with the reason. **Copy text** saves the text of a document, **Discard** deletes the changes from the device. If the page comes back from the trash, they are sent after all.

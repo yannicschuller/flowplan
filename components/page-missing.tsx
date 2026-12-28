@@ -6,7 +6,7 @@ import { useT } from "./i18n";
 // deleted, never existed or is not shared with this person. The API answers
 // 404 or 403 – one empty state for both, without a retry: trying again does
 // not bring the page back.
-export function PageMissing({ status, onBack, onHome }: { status: number; onBack: () => void; onHome: () => void }) {
+export function PageMissing({ status, onBack, onHome }: { status: number; onBack?: () => void; onHome?: () => void }) {
   const t = useT();
   return (
     <div className="empty-state page-missing" role="alert" data-status={status}>
@@ -23,14 +23,17 @@ export function PageMissing({ status, onBack, onHome }: { status: number; onBack
           {t("Frag die Person, die dir den Link geschickt hat.", "Ask the person who sent you the link.")}
         </li>
       </ul>
-      <div className="page-missing-actions">
-        <button type="button" className="button primary" onClick={onHome}>
-          {t("Zur Startseite", "Go to the start page")}
-        </button>
-        <button type="button" className="button" onClick={onBack}>
-          {t("Zurück", "Back")}
-        </button>
-      </div>
+      {/* Not in a frame beside or over another page (components/split-pane.tsx). */}
+      {onHome && (
+        <div className="page-missing-actions">
+          <button type="button" className="button primary" onClick={onHome}>
+            {t("Zur Startseite", "Go to the start page")}
+          </button>
+          <button type="button" className="button" onClick={onBack}>
+            {t("Zurück", "Back")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

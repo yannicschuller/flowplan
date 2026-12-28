@@ -26,6 +26,7 @@ import { desktopApp } from "@/lib/native-app";
 import { longPressContext, sameSpot, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, type SelectionInput } from "@/lib/text-menu-pref";
 import { textMenuPref } from "@/lib/text-menu-pref-client";
 import { wordAt } from "@/lib/spelling-word";
+import { copyOrShow } from "./copy-refused";
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
@@ -111,6 +112,7 @@ import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type
 import { toolbarLayout } from "@/lib/toolbar-layout-client";
 import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { followScroll, inView, keepInside, stopFollowing } from "@/lib/scroll-follow";
+import { onWindowResize } from "./window-resize";
 
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 // For a selection: x its middle, y its top, bottom its bottom. `touch`: for
@@ -462,14 +464,14 @@ export function TextMenu({
       measureRef.current();
     };
     window.addEventListener("scroll", moved, true);
-    window.addEventListener("resize", close);
+    const unwatch = onWindowResize({ close, place: () => measureRef.current() });
     return () => {
       document.removeEventListener("mousedown", outside, true);
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", key);
       document.removeEventListener("keydown", typing);
       window.removeEventListener("scroll", moved, true);
-      window.removeEventListener("resize", close);
+      unwatch();
     };
   }, [place, close, editor]);
   useEffect(() => {
@@ -767,11 +769,7 @@ export function TextMenu({
         aria-label={t("Ergebnis kopieren", "Copy result")}
         title={t("Ergebnis kopieren", "Copy result")}
         onClick={() => {
-          const text = mathActionResult(action);
-          void navigator.clipboard
-            ?.writeText(text)
-            .then(() => showToast({ text: t("Kopiert", "Copied") }))
-            .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
+          void copyOrShow(mathActionResult(action)).then((copied) => copied && showToast({ text: t("Kopiert", "Copied") }));
         }}
       >
         <Copy size={15} />
@@ -1276,13 +1274,8 @@ export function TextMenu({
             type="button"
             role="menuitem"
             onClick={run(() => {
-              // Feedback like "Copy result" above (#707); no clipboard at
-              // all (an insecure context) counts as a failure.
-              const text = editor.state.doc.textBetween(from, to, "\n");
-              const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"));
-              void write
-                .then(() => showToast({ text: t("Kopiert", "Copied") }))
-                .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
+              // Feedback like "Copy result" above (#707).
+              void copyOrShow(editor.state.doc.textBetween(from, to, "\n")).then((copied) => copied && showToast({ text: t("Kopiert", "Copied") }));
             })}
           >
             <Copy size={15} /> {t("Kopieren", "Copy")}

@@ -201,7 +201,7 @@ export function RecordShareDialog({
             <>
               <div className="sh-url">
                 <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                <CopyButton className="button compact" value={publicUrl} onRefused={onError} />
+                <CopyButton className="button compact" value={publicUrl} />
                 <a className="icon-button" href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Veröffentlichten Eintrag öffnen", "Open the published record")}>
                   <ArrowSquareOut aria-hidden />
                 </a>

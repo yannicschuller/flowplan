@@ -1258,7 +1258,7 @@ export function JournalReview({
                   </button>
                 )
               ))}
-            <CopyButton className="button" icon={<Copy size={16} />} value={() => reviewText(review, label)} onRefused={onError}>
+            <CopyButton className="button" icon={<Copy size={16} />} value={() => reviewText(review, label)}>
               {t("Als Markdown kopieren", "Copy as Markdown")}
             </CopyButton>
           </div>

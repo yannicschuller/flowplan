@@ -33,7 +33,7 @@ The copy holds the whole app – not only the parts you already opened online. T
 - **Storage:** about 60 MB on the device (around 18 MB to download), once per version. Flowplan only stores the app's files when the device has enough space.
 - **New version:** after an update, Flowplan loads the new version's files with the next refresh; files that did not change are taken over instead of downloaded again. As soon as the new version is stored completely, the old one is removed.
 - **Settings → Offline & devices** shows a line like “The app is stored for offline use (version 0.17.0) · 60 MB” – or how many files are still missing.
-- If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with **Try again** in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. A record whose content is not in the copy shows “This record is not available offline.”
+- If a part is missing without a connection after all, Flowplan shows “Not available offline – try again when you're online” with **Try again** in its place; the rest of the app keeps working, and the part loads by itself once the connection is back. {since=0.17.1} Pages, views and records not in the copy show “Offline, not saved on this device.” and do the same.
 
 #### The copy stays current
 

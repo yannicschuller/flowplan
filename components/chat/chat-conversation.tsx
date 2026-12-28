@@ -9,10 +9,12 @@
 import { clockOptions } from "@/lib/clock";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { copyOrShow } from "../copy-refused";
 import { MenuContent } from "../menu-sheet";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { LoadFailed, LoadState } from "../load-state";
 import { PageIcon, api, reportError, showNotice } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
@@ -25,6 +27,7 @@ import { conversationOf, loadChatList, patchConversation, useChatList } from "./
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/lib/chat-client";
+import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { NotifyLevel } from "@/lib/chat";
 import type { PersonPresence } from "@/lib/chat-presence";
@@ -82,6 +85,12 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   // Encryption: the space's key, and the messages decrypted with it.
   const e2ee = useE2ee();
   const encrypted = !!channel?.encrypted;
+  // What is typed stays on this device, but never in an encrypted
+  // conversation: only once the server said just now that it is none.
+  const keepsDrafts = conv.channel?.encrypted === false;
+  useEffect(() => {
+    if (encrypted) forgetConversationDrafts(me, channelId);
+  }, [encrypted, me, channelId]);
   const spaceId = channel?.spaceId ?? null;
   const [keyOpen, setKeyOpen] = useState(false);
   useEffect(() => {
@@ -325,10 +334,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       : undefined,
     copyLink: (m) => {
       const link = `${location.origin}${location.pathname}#${chatHash(channelId, m.id)}`;
-      void navigator.clipboard?.writeText(link).then(
-        () => showNotice(t("Link kopiert.", "Link copied.")),
-        () => showNotice(link),
-      );
+      void copyOrShow(link).then((copied) => copied && showNotice(t("Link kopiert.", "Link copied.")));
     },
     retry: (m) => void send(m.text ?? "", [], m.threadId, m.alsoChannel, m),
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
@@ -415,12 +421,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   if (conv.error)
     return (
       <div className="chat-conversation chat-missing">
-        <p>{conv.error}</p>
-        {onBack && (
-          <button type="button" className="button" onClick={onBack}>
-            {t("Zu allen Unterhaltungen", "To all conversations")}
-          </button>
-        )}
+        <LoadFailed error={conv.error} onRetry={conv.retry}>
+          {onBack && (
+            <button type="button" className="button" onClick={onBack}>
+              {t("Zu allen Unterhaltungen", "To all conversations")}
+            </button>
+          )}
+        </LoadFailed>
       </div>
     );
   const pinnedMessages = conv.messages.filter((m) => conv.pinned.includes(m.id));
@@ -554,7 +561,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               </p>
             )}
           </div>
-          {!conv.loaded ? <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p> : renderList(conv.messages, false)}
+          {!conv.loaded ? (
+            <LoadState error={null} onRetry={conv.retry}>
+              <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
+            </LoadState>
+          ) : (
+            renderList(conv.messages, false)
+          )}
           {seenBy.length > 0 && (
             <p className="chat-seen muted" data-chat-seen="">
               {(channel?.members?.length ?? 0) <= 2 ? t("Gesehen", "Seen") : t(`Gesehen von ${seenBy.join(", ")}`, `Seen by ${seenBy.join(", ")}`)}
@@ -607,6 +620,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           <ChatComposer
             key={channelId}
             draftKey={channelId}
+            deviceKey={keepsDrafts ? chatDraftKey(me, channelId) : undefined}
             label={placeholder}
             placeholder={placeholder}
             people={mentionable}
@@ -634,7 +648,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </button>
           </header>
           <div className="chat-messages chat-thread-messages" role="log" aria-label={t("Antworten", "Replies")}>
-            {threadState.parent ? renderList([threadState.parent, ...threadState.replies], true) : <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>}
+            {threadState.parent ? (
+              renderList([threadState.parent, ...threadState.replies], true)
+            ) : (
+              <LoadState size="sm" error={threadState.error} onRetry={() => void threadState.reload()}>
+                <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
+              </LoadState>
+            )}
           </div>
           <TypingLine ids={threadTypers} people={people} />
           {mayPost && channel?.mayReply !== false && (
@@ -642,6 +662,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               key={thread}
               ctx={ctx}
               threadId={thread}
+              deviceKey={keepsDrafts ? chatDraftKey(me, channelId, thread) : undefined}
               people={mentionable}
               channelMention={channel?.kind === "channel" && channel.mayMentionChannel}
               alsoChannel={channel?.mayAlsoChannel !== false}
@@ -681,6 +702,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
 function ThreadComposer({
   ctx,
   threadId,
+  deviceKey,
   people,
   channelMention,
   alsoChannel,
@@ -693,6 +715,7 @@ function ThreadComposer({
 }: {
   ctx: ChatContext;
   threadId: string;
+  deviceKey?: string;
   people: readonly { id: string; name: string }[];
   channelMention: boolean;
   // "Auch in den Kanal senden": not with "threads only" (lib/chat-rules.ts).
@@ -709,6 +732,7 @@ function ThreadComposer({
   return (
     <ChatComposer
       draftKey={`thread:${threadId}`}
+      deviceKey={deviceKey}
       label={t("Antworten", "Reply")}
       placeholder={t("Antworten …", "Reply …")}
       people={people}
