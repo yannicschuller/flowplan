@@ -147,16 +147,9 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
-/* A phone: a record's status, people and date on a line of their own, as in
-   My tasks (app/globals.css). */
+/* A phone: the database keeps its room, as in My tasks (app/globals.css). */
 @container main (max-width: 480px) {
-  .my-tasks-compact .my-tasks-group li.my-record:has(.my-record-status) > .my-record-main > :is(.my-record-db, .my-record-where) {
-    grid-column: 1 / -1;
-  }
-  .my-tasks-compact .my-tasks-group li.my-record:has(.my-record-status) > .my-record-meta {
-    grid-row: 3;
-    grid-column: 2 / -1;
-    justify-self: start;
-    justify-content: flex-start;
+  .my-tasks-compact .my-tasks-group li.my-record:has(.my-record-status) {
+    grid-template-columns: auto minmax(72px, 1fr) auto auto var(--my-task-move);
   }
 }

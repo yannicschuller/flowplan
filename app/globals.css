@@ -31551,21 +31551,17 @@ h3 .block-reactions {
     grid-row: 2;
   }
 }
-/* A phone: status, people and date leave the database no room beside them
-   (the chip covered its icon and name), so they get a line of their own. */
+/* A phone: the database keeps room for its icon and name (a long status
+   covered them); status, people and date wrap at the right end instead. */
 @container main (max-width: 480px) {
-  .my-tasks-group li.my-record:has(.my-record-status) > .my-record-main > :is(.my-record-db, .my-record-where) {
-    grid-column: 1 / -1;
-    justify-self: start;
+  .my-tasks-group li.my-record:has(.my-record-status) {
+    grid-template-columns: auto minmax(72px, 1fr) auto var(--my-task-bell) var(--my-task-move);
   }
-  .my-tasks-group li.my-record:has(.my-record-status) > .my-record-meta {
-    grid-row: 3;
-    grid-column: 2 / 4;
-    justify-self: start;
-    justify-content: flex-start;
+  .my-tasks-group li.my-record > .my-record-meta {
+    max-width: 100%;
   }
-  .my-tasks-group li.my-record:has(.my-record-status) > :is(.my-task-bell, .my-task-move) {
-    grid-row: 3;
+  .my-record-status {
+    max-width: min(160px, 100%);
   }
 }
 
