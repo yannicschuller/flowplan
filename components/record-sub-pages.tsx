@@ -12,6 +12,7 @@ import type { Page } from "@/lib/types";
 import { listedSubPages } from "@/lib/linked-pages";
 import { documentKey, useDocumentLinks, useSubpageList } from "@/lib/page-layout-prefs-client";
 import { useT } from "./i18n";
+import { subPageCreator } from "./sub-page-create";
 import { PageIcon } from "./ui";
 
 export function RecordSubPages({
@@ -33,8 +34,7 @@ export function RecordSubPages({
   place?: RecordSubPagesPlace;
 }) {
   const t = useT();
-  const [busy, setBusy] = useState(false),
-    [dropping, setDropping] = useState(false);
+  const [dropping, setDropping] = useState(false);
   // "Unterseiten-Liste" (#1283, lib/page-layout-prefs.ts): by default
   // without the pages the record's content already links, mentions or
   // embeds (a sub-pages block there lists the database's pages, not these).
@@ -45,26 +45,8 @@ export function RecordSubPages({
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
   const children = listedSubPages(all, pref, { ids: linked.ids, all: false });
   const changed = () => window.dispatchEvent(new Event("flowplan:pages-changed"));
-  async function add() {
-    setBusy(true);
-    try {
-      const result = (await mutate({
-        action: "page.create",
-        workspaceId: database.workspace_id,
-        spaceId: database.space_id,
-        parentId: database.id,
-        parentRowId: rowId,
-        kind: "document",
-        title: t("Ohne Titel", "Untitled"),
-      })) as { id?: string } | null;
-      changed();
-      if (result?.id) location.hash = pageLocationHash({ pageId: result.id });
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  // The same "New page" dialog as below a page: every page type and the templates.
+  const add = () => subPageCreator()?.ask(database.id, rowId, database.space_id);
   async function moveHere(source: string) {
     if (source === database.id) return;
     try {
@@ -108,7 +90,7 @@ export function RecordSubPages({
           </a>
         ))}
         {editable && (
-          <button type="button" className="text-button" disabled={busy} onClick={() => void add()}>
+          <button type="button" className="text-button" onClick={add}>
             <Plus size={16} />
             {t("Unterseite hinzufügen", "Add sub-page")}
           </button>

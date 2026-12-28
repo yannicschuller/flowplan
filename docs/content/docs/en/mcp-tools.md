@@ -26,6 +26,14 @@ In addition, each page is available as a **resource** `flowplan://page/<ID>` (yo
 
 `read_page` shows tags and properties as frontmatter at the top of the text. `create_page` and `update_page` (when replacing the whole text) take such frontmatter over as tags, properties and aliases; what it doesn't name stays as it is. Anything that can't be set stays at the top of the text as a YAML block, and the answer names it.
 
+## Tidying up the tags {since=0.17.1}
+
+`list_tags` lists the [tags](/page-tags) you see: by name, up to 500 per call, with their scope and how many pages and records carry them. For tags you manage, all uses count, also in the trash and where you cannot read; `elsewhere` counts texts, filters, automations, saved searches, dashboards, workflows and templates that only name the tag. `unused: true` lists only tags nothing uses.
+
+`manage_tags` changes up to 200 tags per call: `merge` puts one tag in the place of several, `delete` removes them, `scope` makes them valid in one space or the whole workspace. It needs a write token and the same rights as **Settings → Tags & properties**. None of it can be undone, so the assistant is told to show you the list first. Tags in use are only deleted with `deleteUsed`; the answer has a result for every tag.
+
+For example: “List my unused tags. Then suggest which of the others belong together, and merge them once I have agreed.”
+
 ## Database properties {since=0.13.2}
 
 With `properties`, a new database from `create_page` gets exactly these [properties](/database-properties) after its title property "Name" instead of the task list (Status, Priority …) – each with `name`, `type` and the settings of its type (options, number format, linked database, formula …; the tool lists them all). If one is refused, no database is created.
@@ -36,7 +44,7 @@ With `properties`, a new database from `create_page` gets exactly these [propert
 
 ## Database views {since=0.13.3}
 
-`set_view` creates a [view](/views), changes one (`view`: ID or name) or deletes it (`delete: true`): name, layout, `groupBy`, `subGroupBy`, date properties, `filters` or nested `filterGroup`, `sorts`, visible `properties` and layout settings. Errors list the valid properties, operators and layouts; `read_page` and `query_database` list the views. Conditions on properties you can't read stay hidden and unchanged.
+`set_view` creates a [view](/views), changes one (`view`: ID or name) or deletes it (`delete: true`): name, layout, `groupBy`, `subGroupBy`, date properties, `filters` or nested `filterGroup`, `sorts`, visible `properties` and layout settings. Errors list the valid properties, operators and layouts; `read_page` and `query_database` list the views. Conditions on properties you can't read stay hidden and unchanged. Date comparisons also take moving values: `@today`, `@yesterday`, `@tomorrow`, `@today-7`, `@today+30`, `@week_start`, `@week_end`, `@month_start`, `@month_end`, `@year_start`, `@year_end`. {since=0.17.1}
 
 ## Spaces {since=0.13.3}
 

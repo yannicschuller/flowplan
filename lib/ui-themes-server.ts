@@ -10,8 +10,8 @@ import { HttpError } from "./auth";
 import { ct } from "./content-locale";
 import { requireAdmin, requireMember } from "./permissions";
 import { FONT_SLOTS, customFontId } from "./theme-fonts";
-import { BUILTIN_THEMES, BUILTIN_THEME_IDS, DEFAULT_THEME_ID, THEME_LIMITS, ThemeError, resolveTheme, themeBackground, validateTheme, type ThemeEntry, type ThemeFile, type ThemeScope } from "./ui-theme";
-import { workspaceFonts } from "./workspace-fonts";
+import { BUILTIN_THEMES, BUILTIN_THEME_IDS, DEFAULT_THEME_ID, THEME_LIMITS, ThemeError, resolveTheme, themeBackground, usesWorkspaceFonts, validateTheme, withWorkspaceFonts, type ThemeEntry, type ThemeFile, type ThemeScope } from "./ui-theme";
+import { storedTheme, workspaceFonts } from "./workspace-fonts";
 import type { ThemeFont } from "./workspace-theme";
 import type { Identity } from "./types";
 
@@ -61,7 +61,9 @@ export async function themeChoices(userId: string, workspaceId: string | null) {
 
 // What the bootstrap carries: the theme that applies here, where it comes
 // from, both choices, the page background in both modes (for the desktop
-// and mobile apps' start screen) and the uploaded faces it uses.
+// and mobile apps' start screen) and the uploaded faces it uses. "Wie der
+// Arbeitsbereich" (#1882) is already this workspace's face here, so the
+// page, the capture screen and the offline copy need nothing else.
 export type BootTheme = {
   id: string;
   source: "person" | "workspace" | "default";
@@ -75,9 +77,10 @@ export async function bootTheme(userId: string, workspaceId: string): Promise<Bo
   const choices = await themeChoices(userId, workspaceId);
   const available = await chosenThemes(userId, workspaceId, [choices.choice, choices.workspaceDefault]);
   const { entry, source } = resolveTheme(choices.choice, choices.workspaceDefault, available);
-  const custom = new Set(FONT_SLOTS.map((s) => customFontId(entry.theme?.tokens.fonts?.[s])).filter((x): x is string => !!x));
+  const theme = entry.theme && usesWorkspaceFonts(entry.theme) ? withWorkspaceFonts(entry.theme, await storedTheme(workspaceId)) : entry.theme;
+  const custom = new Set(FONT_SLOTS.map((s) => customFontId(theme?.tokens.fonts?.[s])).filter((x): x is string => !!x));
   const fonts = custom.size ? (await workspaceFonts(workspaceId)).filter((f) => custom.has(f.id)) : [];
-  return { id: entry.id, source, theme: entry.theme, ...choices, background: themeBackground(entry.theme), fonts };
+  return { id: entry.id, source, theme, ...choices, background: themeBackground(theme), fonts };
 }
 // The theme's default for the formatting toolbar (lib/user-formatting-toolbar.ts),
 // undefined where the theme leaves it to the account's own default.
@@ -129,7 +132,8 @@ async function requireEditable(user: Identity, themeId: string) {
 }
 
 // Saves a new theme or changes one (`id`). A workspace's theme may use its
-// uploaded faces; the instance's and a person's only bundled ones.
+// uploaded faces; the instance's and a person's only bundled ones or the
+// open workspace's ("workspace").
 export async function saveTheme(user: Identity, input: { id?: unknown; scope?: unknown; workspaceId?: unknown; theme: unknown }) {
   const workspaceId = z.uuid().parse(input.workspaceId);
   if (typeof input.id === "string" && input.id) {

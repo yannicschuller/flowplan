@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
@@ -634,4 +634,48 @@ test("a running Notion import can be cancelled while it reads: nothing is create
   assert.deepEqual(await all("SELECT id FROM pages"), before);
   assert.equal(await blockingJob(owner, "import"), null);
   assert.equal(await cancelJob(owner, job), false, "ended");
+});
+
+test("an import that stopped goes on from what it read; a finished or cancelled one keeps nothing (#1819)", async () => {
+  const { notionKept, sweepNotionKept } = await import("../lib/importers/notion-kept");
+  const items = [
+    { id: bare(DB_TASKS), kind: "database" as const },
+    { id: bare(PAGE_A), kind: "page" as const },
+    { id: bare(PAGE_B), kind: "page" as const },
+  ];
+  const folder = join(process.env.FLOWPLAN_DATA_DIR!, "tmp", "notion-read");
+  const kept = () => (existsSync(folder) ? filesBelow(folder) : []);
+  faults.clear();
+  rmSync(folder, { recursive: true, force: true });
+  // The first import ends at page B, the last thing it reads.
+  fault(`GET /blocks/${bare(PAGE_B)}/children`, { status: 401, data: { code: "unauthorized" }, times: 1 });
+  const pagesBefore = (await all("SELECT id FROM pages")).length;
+  await assert.rejects(importNotion(owner, wid, space, TOKEN, items, testOptions), /abgelehnt/);
+  faults.clear();
+  assert.equal((await all("SELECT id FROM pages")).length, pagesBefore);
+  assert.ok(kept().length > 0);
+  for (const path of kept()) assert.ok(!path.includes("T0k3nS3cr3t") && !readFileSync(path).includes("T0k3nS3cr3t"));
+  // Somebody else with the same token reads for themselves.
+  assert.equal(notionKept("someone-else", TOKEN).answer("GET", `/pages/${bare(PAGE_A)}`, undefined), null);
+
+  const from = seen.length;
+  const result = await importNotion(owner, wid, space, TOKEN, items, testOptions);
+  const again = seen.slice(from).map((r) => r.path);
+  assert.ok(again.some((p) => p.includes(bare(PAGE_B))), "the missing part is read");
+  assert.ok(!again.includes(`/v1/pages/${bare(PAGE_A)}`), "page A is not read again");
+  assert.ok(!again.some((p) => p.includes(uuid(DB_TASKS)) || p.includes(bare(DB_TASKS))), "nor is the database");
+  assert.ok(!again.some((p) => p.startsWith("/files/") && !p.endsWith("gross.bin")), `nor are the files: ${again.join(" ")}`);
+  assert.equal(kept().length, 0, "a finished import keeps nothing");
+
+  // The same as an import that was never interrupted.
+  const whole = await importNotion(owner, wid, space, TOKEN, items, testOptions);
+  assert.deepEqual([result.pages, result.rows, result.files], [whole.pages, whole.rows, whole.files]);
+  assert.ok(whole.files > 0);
+
+  // A day later it is gone.
+  notionKept(owner.id, TOKEN).keepAnswer("GET", "/pages/x", undefined, { a: 1 });
+  sweepNotionKept();
+  assert.equal(kept().length, 1);
+  sweepNotionKept(Date.now() + 25 * 3_600_000);
+  assert.equal(kept().length, 0);
 });

@@ -13,6 +13,8 @@ export const VOCABULARY_LIMITS = {
   marks: 5000,
   // Top-level blocks of an explanation the card shows.
   blocks: 20,
+  // Spaces chosen for one vocabulary.
+  spaces: 200,
 } as const;
 
 export const VOCABULARY_STYLES = ["background", "solid", "dashed", "dotted", "wavy"] as const;
@@ -21,7 +23,9 @@ export type VocabularyStyle = (typeof VOCABULARY_STYLES)[number];
 export const DEFAULT_VOCABULARY_STYLE: VocabularyStyle = "dotted";
 
 // ---- GET /api/vocabulary ----
-export type VocabularyTerm = { id: string; names: string[]; color?: OptionColor };
+// `names`: the title, then the aliases. `untitled`: the title cannot be marked
+// (too short, too long) and is left out, so all of them are aliases.
+export type VocabularyTerm = { id: string; names: string[]; untitled?: true; color?: OptionColor };
 export type VocabularyList = {
   id: string;
   title: string;
@@ -34,6 +38,9 @@ export type VocabularyList = {
   // The text property an explanation written while adding goes to: the
   // first one everyone may read and the person may write.
   text?: string;
+  // Marked only in texts of these spaces (#1879), sub-spaces included:
+  // those of them the person can see. Absent: in the whole workspace.
+  spaces?: string[];
   terms: VocabularyTerm[];
 };
 export type VocabularyAnswer = { vocabularies: VocabularyList[]; truncated?: true };

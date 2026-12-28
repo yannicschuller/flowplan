@@ -133,8 +133,12 @@ function conditions(field: Field): Filter[] {
     else if (op === "between")
       out.push({ field: field.id, op, value: "2026-01-01", to: "2026-01-05" }, { field: field.id, op, value: "6", to: "1" }, { field: field.id, op, value: "x", to: "5" });
     else if (op === "in_relative" || op === "not_in_relative") out.push({ field: field.id, op, value: "this_week", timeZone: "Europe/Berlin" });
+    // Moving dates (#1863): SQL and JavaScript take the same day.
+    if (["eq", "neq", "before", "on_or_after"].includes(op)) for (const value of ["@today", "@today-5", "@week_end"]) out.push({ field: field.id, op, value, timeZone: "Pacific/Kiritimati" });
+    if (op === "between") out.push({ field: field.id, op, value: "@year_start", to: "@today", timeZone: "UTC" });
     // A deterministic sample of the values (all of them would take minutes on PostgreSQL).
-    else for (const value of values) if (rand() < 0.45) out.push({ field: field.id, op, value, ...(rand() < 0.3 ? { timeZone: "Pacific/Kiritimati" } : {}) });
+    if (!["any_of", "none_of", "all_of", "empty", "notempty", "checked", "unchecked", "complete", "incomplete", "between", "in_relative", "not_in_relative"].includes(op))
+      for (const value of values) if (rand() < 0.45) out.push({ field: field.id, op, value, ...(rand() < 0.3 ? { timeZone: "Pacific/Kiritimati" } : {}) });
   }
   return out;
 }
@@ -187,6 +191,10 @@ test("SQL narrows: simple conditions become SQL, the others stay with JavaScript
   assert.ok(sqlOf({ field: "status", op: "eq", value: "Offen" }));
   assert.ok(sqlOf({ field: "estimate", op: "gt", value: "5" }));
   assert.ok(sqlOf({ field: "due", op: "before", value: "2026-01-05" }));
+  // A moving date (#1863) reaches SQL as the day it stands for at `now`.
+  const moving = group("and", [cond({ field: "due", op: "before", value: "@today", timeZone: "Pacific/Kiritimati" })]);
+  assert.deepEqual(filterSql(moving, fields, new Set(), now)?.params, ["2026-01-06"]);
+  assert.deepEqual(filterSql(moving, fields, new Set(), new Date("2026-01-06T12:00:00Z"))?.params, ["2026-01-07"]);
   assert.ok(sqlOf({ field: "tags", op: "any_of", value: "", values: ["Design"] }));
   assert.ok(sqlOf({ field: "done", op: "checked", value: "" }));
   assert.ok(sqlOf({ field: "title", op: "empty", value: "" }));

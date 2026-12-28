@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Themes: Im Theme-Editor gibt es bei jeder Schrift „Wie der Arbeitsbereich“. Dein eigenes Theme nimmt dann die Schrift des Arbeitsbereichs, auch eine hochgeladene.",
+  "en": "Themes: each typeface in the theme editor now offers “Same as the workspace”. Your own theme then uses the workspace’s typeface, an uploaded one too.",
+  "fr": "Thèmes : pour chaque police, l’éditeur de thèmes propose « Comme l’espace de travail ». Ton propre thème prend alors la police de l’espace de travail, même importée.",
+  "zh": "主题：主题编辑器的每个字体现在都可以选择“与工作区相同”。你自己的主题会使用工作区的字体，包括上传的字体。",
+  "issues": [1882]
+}

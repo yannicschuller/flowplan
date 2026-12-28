@@ -1,0 +1,9 @@
+{
+  "section": "improvements",
+  "de": "Import aus Notion über die API: Bricht er ab, etwa durch einen Neustart des Servers, macht ein neuer Klick auf „Importieren“ dort weiter, statt alles noch einmal zu lesen.",
+  "en": "Import through the Notion API: if it stops, for example because the server restarts, clicking “Import” again continues from there instead of reading everything once more.",
+  "fr": "Import par l’API de Notion : s’il s’interrompt, par exemple à cause d’un redémarrage du serveur, un nouveau clic sur « Importer » reprend là où il s’était arrêté.",
+  "issues": [
+    1819
+  ]
+}

@@ -294,6 +294,77 @@ test("a person's choice over the workspace's default over Flowplan's; owners, ad
   assert.equal((await bootstrap(editor, wid)).uiTheme?.id, "flowplan");
 });
 
+test("a slot \"as the workspace\" (#1882) takes the open workspace's face; everything else stays as it was", async () => {
+  const owner = await account("font-owner"),
+    member = await account("font-member");
+  const wid = await createWorkspace(owner.id, "House");
+  const plain = await createWorkspace(member.id, "Plain");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, member.id, "editor");
+  const face = id();
+  await run("INSERT INTO workspace_fonts(id,workspace_id,name,mime,format,variable,data,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)", face, wid, "House Sans", "font/woff2", "woff2", 0, Buffer.from("wOF2xxxx"), owner.id, Date.now());
+  await command(owner, { action: "workspace.theme", workspaceId: wid, theme: { fonts: { ui: `custom:${face}`, display: "inter" } } });
+
+  const theme = clone(T.CLEAR_THEME);
+  theme.tokens.fonts = { ui: "workspace", display: "workspace", mono: "workspace" };
+  const mine = (await command(member, { action: "theme.save", workspaceId: wid, scope: "user", theme })) as { id: string };
+  await command(member, { action: "theme.choose", workspaceId: wid, themeId: mine.id });
+
+  // The bootstrap has the workspace's faces in the slots, and the uploaded one.
+  let boot = (await bootstrap(member, wid)).uiTheme!;
+  assert.deepEqual(boot.theme?.tokens.fonts, { ui: `custom:${face}`, display: "inter" }, "a slot the workspace leaves alone is Flowplan's own");
+  assert.deepEqual(boot.fonts.map((f) => f.id), [face]);
+  const { UiThemeStyle } = await import("../components/ui-theme-style");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { createElement } = await import("react");
+  const html = renderToStaticMarkup(createElement(UiThemeStyle, { theme: boot.theme, fonts: boot.fonts }));
+  assert.ok(html.includes(`--font-ui:"wsf-${face}"`));
+  assert.ok(html.includes(`@font-face{font-family:"wsf-${face}"`) && html.includes(`url("/api/workspace-fonts/${face}")`));
+  assert.match(html, /font-feature-settings:normal/);
+  assert.match(html, /--font-display:"Inter"/);
+  assert.match(html, /--font-display-weight:700/, "as for a sans the theme names itself");
+  assert.match(html, /--font-page-serif:var\(--font-display\)/);
+  assert.doesNotMatch(html, /--font-mono/);
+  // What is stored stays "workspace": the editor shows the choice.
+  const list = (await command(member, { action: "theme.list", workspaceId: wid })) as { themes: { id: string; theme: typeof theme }[] };
+  assert.deepEqual(list.themes.find((e) => e.id === mine.id)?.theme.tokens.fonts, theme.tokens.fonts);
+
+  // Whose look they chose for workspaces is about the theme "Flowplan" only.
+  await command(member, { action: "profile.plainLook", plain: true });
+  boot = (await bootstrap(member, wid)).uiTheme!;
+  assert.equal(boot.theme?.tokens.fonts?.ui, `custom:${face}`);
+  await command(member, { action: "profile.plainLook", plain: false });
+
+  // Another workspace without a look: Flowplan's own faces.
+  boot = (await bootstrap(member, plain)).uiTheme!;
+  assert.equal(boot.id, mine.id);
+  assert.equal(boot.theme?.tokens.fonts, undefined);
+  assert.deepEqual(boot.fonts, []);
+  assert.doesNotMatch(T.uiThemeCss(boot.theme, boot.fonts), /--font-(ui|display|mono)|@font-face/);
+
+  // The workspace changes or deletes its face: the theme follows.
+  await command(owner, { action: "workspace.font.delete", workspaceId: wid, fontId: face });
+  boot = (await bootstrap(member, wid)).uiTheme!;
+  assert.deepEqual(boot.theme?.tokens.fonts, { display: "inter" });
+  assert.deepEqual(boot.fonts, []);
+
+  // A theme that leaves its slots out, or names a face, does not follow.
+  for (const fonts of [undefined, { ui: "instrument-sans" }, { ui: "lora" }]) {
+    const other = clone(T.CLEAR_THEME);
+    if (fonts) other.tokens.fonts = fonts;
+    else delete other.tokens.fonts;
+    await command(member, { action: "theme.save", workspaceId: wid, id: mine.id, theme: other });
+    assert.deepEqual((await bootstrap(member, wid)).uiTheme?.theme?.tokens.fonts, fonts);
+  }
+  // New copies start as before; nothing built in uses the choice.
+  for (const e of T.BUILTIN_THEMES) assert.equal(T.usesWorkspaceFonts(T.editableCopy(e)), false, e.id);
+  // A file or package names bundled faces only; saving keeps the choice.
+  const mixed = T.validateTheme({ ...clone(T.CLEAR_THEME), tokens: { ...clone(T.CLEAR_THEME.tokens), fonts: { ui: "workspace", mono: "fira-code" } } });
+  assert.deepEqual(T.readThemeFile(T.serializeTheme(mixed)).tokens.fonts, { mono: "fira-code" });
+  assert.deepEqual(T.withoutUploadedFonts(mixed).tokens.fonts, { ui: "workspace", mono: "fira-code" });
+  // A slot not resolved (never the case in the app) writes nothing.
+  assert.doesNotMatch(T.uiThemeCss(mixed), /--font-ui/);
+});
+
 test("export and import: the file round-trips, without uploaded faces", () => {
   for (const e of T.BUILTIN_THEMES.filter((x) => x.theme)) {
     const text = T.serializeTheme(e.theme!);

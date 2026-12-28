@@ -100,6 +100,8 @@ Der Import läuft im Hintergrund wie ein Datei-Import und holt alles unterhalb d
 
 Antwortet Notion nicht oder mit einem Fehler, versucht Flowplan es mehrmals, bei großen Datenbanken in kleineren Paketen. Liefert Notion eine Seite, eine Datenbank oder einen Teil einer Seite trotzdem nicht, überspringt der Import nur diesen Teil und holt den Rest. Der [Importbericht](#importbericht) nennt unter **Übersprungen** jede solche Stelle mit Titel und Grund (etwa „HTTP 400 · validation_error“). Prüfe dann in Notion, ob die Seite mit der Integration geteilt ist (**… → Verbindungen**), und importiere sie noch einmal einzeln – oder nimm den ZIP-Export. Abgebrochen wird nur, wenn Notion das Token ablehnt, keine der gewählten Seiten liefert oder mehrmals hintereinander nicht antwortet. {since=0.12.0}
 
+{since=0.17.1} Bricht der Import ab, etwa durch einen Neustart des Servers, klicke noch einmal auf **Importieren**: Er macht dort weiter. Das Gelesene bleibt dafür höchstens 24 Stunden auf dem Server und verschwindet nach Erfolg oder Abbruch. Änderungen in Notion aus dieser Zeit fehlen dann.
+
 ## Von AppFlowy
 
 ::: steps

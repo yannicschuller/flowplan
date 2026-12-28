@@ -96,13 +96,24 @@ Neue Tags und Eigenschaften gehören **zum Bereich**, in dem du sie anlegst; was
 > [!NOTE]
 > Über die API: `tag.save` und `property.save` nehmen `spaceId` (ohne oder `null`: ganzer Arbeitsbereich), `tag.scope`/`property.scope` ändern den Geltungsbereich (`resolve`: `block`, `copy`, `remove`; `mergeSameName`), `meta.usage` zeigt vorher, wo etwas verwendet wird. `GET /api/tags` liefert `spaceId` zu jedem Tag und jeder Eigenschaft. Siehe [API und Webhooks](/openapi#tags-und-eigenschaften-per-api).
 
+### Viele Tags auf einmal {since=0.17.1}
+
+**Einstellungen → Tags & Eigenschaften** sucht Tags nach dem Namen. Hake mehrere oder alle gefundenen an und wähle:
+
+- **Zusammenführen …**: Alles mit einem davon bekommt den Tag, den du wählst.
+- **Löschen …**: zeigt vorher, wie oft jeder benutzt wird.
+
+**Unbenutzte Tags löschen …** listet sie erst auf; nimm den Haken weg, wo einer bleiben soll. Ein Tag gilt als benutzt, wenn ihn eine Seite oder ein Eintrag trägt (auch im Papierkorb und in Bereichen, die du nicht siehst), wenn ihn ein Text, ein Filter, eine Automation, eine gespeicherte Suche, ein Dashboard, ein Workflow oder eine Vorlage nennt oder wenn ein Tag darunter benutzt wird.
+
+Nichts davon lässt sich rückgängig machen. Ein Assistent kann dasselbe [über MCP](/mcp-tools#tags-aufraeumen).
+
 ### Tag-Ansicht
 
 **Tags** (Etikett-Symbol unten in der Seitenleiste oder `> tags` in der Schnellsuche) zeigt alle Tags mit der Zahl ihrer Seiten und Einträge. Ein Tag öffnet die Liste seiner Seiten, die zuletzt geänderte zuerst, und darunter die **Einträge** aus Datenbanken, deren Mehrfachauswahl die [Tags des Arbeitsbereichs](/database-properties#mehrfachauswahl-mit-den-tags-des-arbeitsbereichs) als Optionen hat (mit Datenbank und Bereich; ein Klick öffnet den Eintrag). Es erscheinen nur Einträge, die du lesen darfst – keine privaten Einträge anderer, keine Eigenschaften, die für dich ausgeblendet sind, nichts hinter einer Journal-PIN oder im Papierkorb. Darüber engst du die Liste mit Text oder weiteren Tags ein („Und: + Angebot“). Ein Tag ist genau dieser Tag: Haben andere Bereiche einen gleichnamigen, nimmt **Auch den gleichnamigen Tag eines anderen Bereichs** dessen Seiten und Einträge dazu. Eigentümer kommen über **Tags verwalten** zu den Einstellungen. Die Ansicht hat eine eigene Adresse (`#tags/<id>`), die du teilen oder als Lesezeichen speichern kannst. In der Suche findet `#Tag` dasselbe, siehe [Nach Tags und Eigenschaften filtern](/search-and-notifications#nach-tags-und-eigenschaften-filtern).
 
 ### Farbe und Symbol eines Tags {since=0.13.4}
 
-Jeder Tag hat eine der neun Farben, die auch die Optionen von Auswahl-Eigenschaften haben – im hellen und im dunklen Design gut lesbar. Dazu kann er ein **Symbol** bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seiten-Icons. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche. Eigene Bilder gibt es für Tags nicht; ohne Symbol sieht ein Tag aus wie bisher.
+Jeder Tag hat eine der neun Farben, die auch Auswahl-Optionen haben. Dazu kann er ein **Symbol** bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seiten-Icons. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche.
 
 - **Beim Anlegen:** Unter **+ Tag** wählst du unter der Liste die Farbe des neuen Tags, in **Einstellungen → Tags & Eigenschaften** neben dem Namen. **Automatisch** ist die Voreinstellung.
 - **Später:** **Farbe und Symbol** in der Tag-Ansicht (neben dem Namen) oder das Smiley-Symbol in der Zeile des Tags in den Einstellungen. Jede Wahl gilt sofort; **Symbol entfernen** nimmt das Symbol wieder weg. Das dürfen dieselben wie beim Umbenennen.

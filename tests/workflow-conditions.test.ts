@@ -102,7 +102,34 @@ test("another operator keeps the value where both have one", () => {
   const period = withOperator(c, "in_relative");
   assert.deepEqual(period, { op: "in_relative", value: "today", left: "status" });
   assert.deepEqual(withOperator({ ...period, value: "past_days", days: 14 }, "not_in_relative"), { op: "not_in_relative", value: "past_days", days: 14, left: "status" });
-  assert.deepEqual(withOperator(period, "eq"), { op: "eq", value: "", left: "status" });
+  assert.deepEqual(withOperator({ ...period, value: "last_week" }, "eq"), { op: "eq", value: "", left: "status" });
+  // Moving dates (#1863) stay between comparisons and turn into periods.
+  const today = withOperator(period, "eq");
+  assert.deepEqual(today, { op: "eq", value: "@today", left: "status" });
+  assert.deepEqual(withOperator(today, "before"), { op: "before", value: "@today", left: "status" });
+  assert.deepEqual(withOperator(today, "in_relative"), period);
+  assert.deepEqual(withOperator({ ...today, value: "@today-14" }, "in_relative"), { op: "in_relative", value: "past_days", days: 14, left: "status" });
+  assert.deepEqual(withOperator({ ...period, value: "this_week" }, "between"), { op: "between", value: "@week_start", to: "@week_end", left: "status" });
+  assert.deepEqual(withOperator(today, "any_of"), { op: "any_of", value: "", values: [], left: "status" });
+});
+
+test("moving dates: Find, If and Switch take today in the workflow's time zone", async (t) => {
+  // 23:30 on 2 March in UTC, already 3 March in Berlin.
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-03-02T23:30:00Z") });
+  assert.deepEqual(await find(group([rule("due", "before", { value: "@today" })])), ["Night"]);
+  assert.deepEqual(await find(group([rule("due", "eq", { value: "@yesterday" })])), ["Night"]);
+  assert.deepEqual(await find(group([rule("due", "on_or_after", { value: "@today+6" })])), ["Later"]);
+  assert.deepEqual(await find(group([rule("due", "on_or_after", { value: "@today+7" })])), []);
+  assert.deepEqual(await find(group([rule("due", "between", { value: "@week_start", to: "@week_end" })])), ["Night"]);
+  // The condition's own zone wins: still 2 March in UTC, where Night is 1 March.
+  assert.deepEqual(await find(group([rule("due", "eq", { value: "@today", timeZone: "UTC" })])), []);
+  assert.equal(await holds([rule("{{t.day}}", "before", { value: "@today" })], { t: { day: "2026-03-02" } }), true);
+  assert.equal(await holds([rule("{{t.day}}", "before", { value: "@today" })], { t: { day: "2026-03-03" } }), false);
+  assert.equal(await holds([rule("{{t.day}}", "before", { value: "@someday" })], { t: { day: "2026-03-03" } }), false);
+  // A text that happens to say so stays a text.
+  assert.equal(await holds([rule("{{t.word}}", "eq", { value: "@today" })], { t: { word: "@today" } }), true);
+  const cases = [switchCaseSchema.parse({ id: "late", op: "before", value: "@today" })];
+  assert.equal(((await logicSwitch(run({ value: "{{t.day}}", cases }, { t: { day: "2026-02-20" } }))) as { port: string }).port, "case:late");
 });
 
 test("the editor shows several values, the end of a range and the number of days", () => {

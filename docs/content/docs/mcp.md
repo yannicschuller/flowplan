@@ -128,6 +128,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `append_to_page` | Hängt Markdown ans Ende eines Dokuments an | Schreiben |
 | `update_page` | Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} | Schreiben |
 | `set_page_properties` | Setzt [Tags und Eigenschaften einer Seite](/mcp-tools#tags-und-eigenschaften-einer-seite) {since=0.17.0} | Schreiben |
+| `list_tags`, `manage_tags` | Listen [Tags](/mcp-tools#tags-aufraeumen) mit ihrer Verwendung; führen mehrere zusammen, löschen sie oder ändern ihren Geltungsbereich {since=0.17.1} | Lesen, Schreiben |
 | `move_page` | Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} | Schreiben |
 | `duplicate_page` | Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} | Schreiben |
 | `trash_page` | Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} | Schreiben |

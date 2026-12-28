@@ -20,7 +20,7 @@ import { api } from "../../ui";
 import { ThemeSwatch, useThemeName } from "../../theme-swatch";
 import { PublishButton } from "../../marketplace";
 import { useUserSettings } from "../user-context";
-import { DEFAULT_THEME_ID, FLOWPLAN_THEME, ThemeError, editableCopy, portableTheme, readThemeFile, serializeTheme, themeFileName, type ThemeEntry, type ThemeFile } from "@/lib/ui-theme";
+import { DEFAULT_THEME_ID, FLOWPLAN_THEME, ThemeError, editableCopy, readThemeFile, serializeTheme, themeFileName, withoutUploadedFonts, type ThemeEntry, type ThemeFile } from "@/lib/ui-theme";
 import type { ThemeFont } from "@/lib/workspace-theme";
 import type { EditorScope } from "./theme-editor";
 
@@ -89,7 +89,7 @@ export default function ThemesSection() {
     if (!editing) return;
     setBusy(true);
     try {
-      const saved = (await mutate({ action: "theme.save", workspaceId, ...(editing.id ? { id: editing.id } : { scope }), theme: scope === "workspace" ? theme : portableTheme(theme) })) as { id: string };
+      const saved = (await mutate({ action: "theme.save", workspaceId, ...(editing.id ? { id: editing.id } : { scope }), theme: scope === "workspace" ? theme : withoutUploadedFonts(theme) })) as { id: string };
       if (apply) await mutate({ action: "theme.choose", workspaceId, themeId: saved.id });
       setEditing(null);
       await load();
@@ -132,7 +132,7 @@ export default function ThemesSection() {
   if (editing && view)
     return (
       <SettingGroup id="theme-editor" title={editing.id ? t("Theme bearbeiten", "Edit theme") : t("Neues Theme", "New theme")}>
-        <ThemeEditor initial={editing.theme} scopes={editing.id ? null : editing.scopes} savedIn={editing.scope} fonts={view.fonts} busy={busy} onCancel={() => setEditing(null)} onSave={(theme, scope, apply) => void save(theme, scope, apply)} />
+        <ThemeEditor initial={editing.theme} scopes={editing.id ? null : editing.scopes} savedIn={editing.scope} fonts={view.fonts} look={boot.look} busy={busy} onCancel={() => setEditing(null)} onSave={(theme, scope, apply) => void save(theme, scope, apply)} />
       </SettingGroup>
     );
 

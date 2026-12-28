@@ -1,37 +1,48 @@
 "use client";
 // "Vokabular" in a database's "…" menu (#1799, lib/vocabulary.ts): the
 // switch that marks its records' titles and aliases in the workspace, and
-// how the marks look. Everything is saved right away.
-import { useState } from "react";
+// how the marks look; and in which spaces they show (#1879). Everything is
+// saved right away.
+import { useContext, useState } from "react";
 import { aliasField } from "@/lib/aliases";
 import { mentionColorCandidates } from "@/lib/mention-colors";
 import { OPTION_COLORS } from "@/lib/option-colors";
 import type { Field } from "@/lib/types";
-import { VOCABULARY_STYLES, vocabularyClass, vocabularyColorField, type VocabularySettings, type VocabularyStyle } from "@/lib/vocabulary";
+import { VOCABULARY_STYLES, vocabularyClass, vocabularyColorField, type ShownVocabularySettings, type VocabularySettings, type VocabularyStyle } from "@/lib/vocabulary";
+import { childSpaces, rootSpaces, spaceDescendants } from "@/lib/subspace-tree";
 import { colorLabel } from "./color-label";
+import { DatabaseLabelsContext } from "./database-picker";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { SwitchRow } from "./settings-ui";
 import { refreshVocabulary } from "./vocabulary-store";
 
 export function DatabaseVocabulary({
+  spaceId,
   fields,
   vocabulary,
   editable,
   save,
 }: {
+  // The database's own space: chosen first.
+  spaceId: string;
   fields: Field[];
-  vocabulary: VocabularySettings | undefined;
+  vocabulary: ShownVocabularySettings | undefined;
   editable: boolean;
   save: (patch: Record<string, unknown>) => Promise<boolean>;
 }) {
   const t = useT();
   // What was chosen until the database comes back with it.
-  const [draft, setDraft] = useState<{ base: VocabularySettings | undefined; next: VocabularySettings | null } | null>(null);
+  const [draft, setDraft] = useState<{ base: ShownVocabularySettings | undefined; next: ShownVocabularySettings | null } | null>(null);
   const now = draft && draft.base === vocabulary ? (draft.next ?? undefined) : vocabulary;
-  const change = async (next: VocabularySettings | null) => {
+  const change = async (next: ShownVocabularySettings | null) => {
     setDraft({ base: vocabulary, next });
-    if (await save({ vocabulary: next })) void refreshVocabulary();
+    let sent: VocabularySettings | null = null;
+    if (next) {
+      const { otherSpaces: _told, ...settings } = next;
+      sent = settings;
+    }
+    if (await save({ vocabulary: sent })) void refreshVocabulary();
     else setDraft(null);
   };
   const styles: Record<VocabularyStyle, string> = {
@@ -50,12 +61,12 @@ export function DatabaseVocabulary({
         description={
           aliasField(fields)
             ? t(
-                "Titel und Aliasse der Einträge werden im ganzen Arbeitsbereich markiert. Beim Überfahren oder Antippen erscheint der Inhalt des Eintrags als Erklärung. Das sehen alle, die diese Datenbank lesen dürfen.",
-                "The titles and aliases of the records are marked across the workspace. Hovering or tapping them shows the record's content as the explanation. Everyone who may read this database sees them.",
+                "Titel und Aliasse der Einträge werden markiert, wo sie in Texten stehen. Beim Überfahren oder Antippen erscheint der Inhalt des Eintrags als Erklärung. Das sehen alle, die diese Datenbank lesen dürfen.",
+                "The titles and aliases of the records are marked wherever they stand in texts. Hovering or tapping them shows the record's content as the explanation. Everyone who may read this database sees them.",
               )
             : t(
-                "Die Titel der Einträge werden im ganzen Arbeitsbereich markiert. Beim Überfahren oder Antippen erscheint der Inhalt des Eintrags als Erklärung. Für Synonyme gibt es die Eigenschaft „Aliasse“. Das sehen alle, die diese Datenbank lesen dürfen.",
-                "The titles of the records are marked across the workspace. Hovering or tapping them shows the record's content as the explanation. For synonyms, add the “Aliases” property. Everyone who may read this database sees them.",
+                "Die Titel der Einträge werden markiert, wo sie in Texten stehen. Beim Überfahren oder Antippen erscheint der Inhalt des Eintrags als Erklärung. Für Synonyme gibt es die Eigenschaft „Aliasse“. Das sehen alle, die diese Datenbank lesen dürfen.",
+                "The titles of the records are marked wherever they stand in texts. Hovering or tapping them shows the record's content as the explanation. For synonyms, add the “Aliases” property. Everyone who may read this database sees them.",
               )
         }
         checked={!!now}
@@ -89,7 +100,7 @@ export function DatabaseVocabulary({
                     aria-label={name}
                     title={name}
                     className={`option-swatch vocabulary-color${color ? ` opt-${color}` : ""}`}
-                    onClick={() => now.color !== color && void change({ style: now.style, ...(now.colorField ? { colorField: now.colorField } : {}), ...(color ? { color } : {}) })}
+                    onClick={() => now.color !== color && void change({ ...now, color })}
                   />
                 );
               })}
@@ -115,8 +126,77 @@ export function DatabaseVocabulary({
               </Select>
             </label>
           )}
+          <VocabularySpaces spaceId={spaceId} value={now} editable={editable} onChange={(next) => void change(next)} />
         </>
       )}
     </div>
+  );
+}
+
+// "Gilt": in the whole workspace, or in chosen spaces with their sub-spaces.
+function VocabularySpaces({ spaceId, value, editable, onChange }: { spaceId: string; value: ShownVocabularySettings; editable: boolean; onChange: (next: ShownVocabularySettings) => void }) {
+  const t = useT();
+  const { spaces: all } = useContext(DatabaseLabelsContext);
+  // The last one unticked: asked for another, nothing is saved.
+  const [none, setNone] = useState(false);
+  // Nothing is marked in encrypted spaces.
+  const spaces = all.filter((s) => !s.encrypted);
+  const chosen = none ? [] : (value.spaces ?? []);
+  const { spaces: _spaces, otherSpaces: _others, ...rest } = value;
+  const tree: { id: string; name: string; depth: number; above: boolean }[] = [];
+  const add = (list: typeof spaces, depth: number, above: boolean) => {
+    for (const s of list) {
+      tree.push({ id: s.id, name: s.name, depth, above });
+      add(childSpaces(spaces, s.id), depth + 1, above || chosen.includes(s.id));
+    }
+  };
+  add(rootSpaces(spaces), 0, false);
+  const toggle = (id: string, on: boolean) => {
+    const below = new Set(spaceDescendants(spaces, id).map((s) => s.id));
+    const next = on ? [...chosen.filter((x) => !below.has(x)), id] : chosen.filter((x) => x !== id);
+    setNone(!next.length && !value.otherSpaces);
+    if (next.length || value.otherSpaces) onChange({ ...value, spaces: next });
+  };
+  return (
+    <fieldset className="vocabulary-choice scope-choice" disabled={!editable}>
+      <legend>{t("Gilt", "Applies")}</legend>
+      <label className="checkbox-label">
+        <input
+          type="radio"
+          name="vocabulary-scope"
+          checked={!value.spaces}
+          onChange={() => {
+            setNone(false);
+            onChange(rest);
+          }}
+        />
+        {t("Im ganzen Arbeitsbereich", "In the whole workspace")}
+      </label>
+      <label className="checkbox-label">
+        <input
+          type="radio"
+          name="vocabulary-scope"
+          checked={!!value.spaces}
+          onChange={() => onChange({ ...rest, spaces: [spaces.some((s) => s.id === spaceId) ? spaceId : spaces[0]?.id].filter((id) => !!id) as string[] })}
+        />
+        {t("Nur in ausgewählten Bereichen", "Only in chosen spaces")}
+      </label>
+      {value.spaces && (
+        <div className="vocabulary-spaces" role="group" aria-label={t("Bereiche", "Spaces")}>
+          {tree.map((s) => (
+            <label key={s.id} className="checkbox-label" data-depth={Math.min(s.depth, 3) || undefined}>
+              <input type="checkbox" checked={s.above || chosen.includes(s.id)} disabled={s.above} onChange={(e) => toggle(s.id, e.target.checked)} />
+              <span>{s.name}</span>
+            </label>
+          ))}
+          {!chosen.length && !value.otherSpaces && (
+            <p className="muted" role="status">
+              {t("Wähle mindestens einen Bereich.", "Choose at least one space.")}
+            </p>
+          )}
+          {value.otherSpaces && <p className="muted">{t("Gilt außerdem in Bereichen, die du nicht siehst oder die im Papierkorb liegen.", "Also applies in spaces you cannot see or that are in the trash.")}</p>}
+        </div>
+      )}
+    </fieldset>
   );
 }

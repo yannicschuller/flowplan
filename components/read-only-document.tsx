@@ -35,6 +35,7 @@ export function ReadOnlyDocument({
   embedDepth = 0,
   embedChain,
   rowId,
+  textPage,
 }: {
   // Inside a live embed (#809, components/page-embed-view.tsx): how deep,
   // and the pages it is shown inside – for the embeds in this HTML.
@@ -54,6 +55,9 @@ export function ReadOnlyDocument({
   // A record's document (#812): its drawing blocks are the record's.
   rowId?: string;
   title?: string;
+  // The page the text belongs to where `pageId` is not given (the feed):
+  // which vocabularies apply (#1879).
+  textPage?: string;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -71,7 +75,7 @@ export function ReadOnlyDocument({
     // Issue links (#654): their state once the app knows it (never on share links).
     const undecorateIssues = shareToken ? () => {} : decorateIssueStates(root, (state) => issueStateLabel(state, t));
     // Vocabulary terms (#1799): in the app only, never on share links.
-    const unmarkVocabulary = shareToken ? () => {} : markVocabulary(root, rowId);
+    const unmarkVocabulary = shareToken ? () => {} : markVocabulary(root, textPage ?? pageId, rowId);
     const diagrams = Array.from(
       root.querySelectorAll<HTMLElement>("[data-mermaid]"),
     ).map((element) => mountDiagram(element, element.dataset.mermaid || ""));
@@ -311,7 +315,7 @@ export function ReadOnlyDocument({
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, locale]);
+  }, [html, shareToken, pageId, textPage, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, locale]);
   return (
     <div
       ref={ref}

@@ -595,6 +595,7 @@ export function startOpsWorker() {
         // What imports interrupted by the end of their process made
         // (lib/importers/batches.ts).
         await (await import("./importers/batches")).sweepAbandonedImports(now);
+        (await import("./importers/notion-kept")).sweepNotionKept(now);
         await (await import("./print-snapshots")).sweepPrintSnapshots(now, { orphans: true });
         // Requests for someone after 30 days, with their notifications (#528).
         await (await import("./share-requests")).sweepShareRequests(now);

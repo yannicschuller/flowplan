@@ -9,6 +9,7 @@ import { requireMember, requirePage, spaceRole } from "./permissions";
 import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { verifiedMime } from "./upload-safety";
+import { requireRecordParent } from "./record-pages";
 import { createPage } from "./seed";
 import { writeWhiteboard } from "./whiteboard";
 import {
@@ -104,7 +105,7 @@ export function boardTitle(name: string) {
 
 const target = z.union([
   z.object({ pageId: z.uuid() }),
-  z.object({ workspaceId: z.uuid(), spaceId: z.uuid(), parentId: z.uuid().optional() }),
+  z.object({ workspaceId: z.uuid(), spaceId: z.uuid(), parentId: z.uuid().optional(), parentRowId: z.uuid().optional() }),
 ]);
 // pageId: items for an existing board, which the board places itself
 // (images already stored). Otherwise a new whiteboard page is created.
@@ -141,10 +142,13 @@ export async function importWhiteboardFile(
     const parent = await requirePage(user, where.parentId, true);
     if (parent.space_id !== space.id)
       throw new HttpError(400, "Übergeordnete Seite liegt in anderem Bereich.");
-  }
+    // Below a record of the parent database (#231).
+    if (where.parentRowId) await requireRecordParent(user, parent, where.parentRowId);
+  } else if (where.parentRowId) throw new HttpError(400, "Die Datenbank des Eintrags fehlt.");
   const board = await readBoard(name, bytes);
   return await transaction(async () => {
     const pageId = await createPage(where.workspaceId, space.id, user.id, boardTitle(name), "whiteboard", where.parentId || null);
+    if (where.parentRowId) await run("UPDATE pages SET parent_row_id=? WHERE id=?", where.parentRowId, pageId);
     const urls = await storeBoardImages(user, pageId, where.workspaceId, board);
     await writeWhiteboard(pageId, boardState(board, urls));
     return { pageId, format: board.format, replaced: board.replaced, items: board.items.length };

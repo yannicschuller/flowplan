@@ -104,8 +104,8 @@ test("the document list shows the place chosen in a ⋯ menu, filters, sorts and
   // the locked one with its lock.
   await expect(row(page, p.js).locator(".doclist-preview")).toHaveText("Grundlagen Variablen, Funktionen und Scopes.");
   await expect(row(page, p.secret)).not.toContainText("STRENG GEHEIM");
-  await expect(row(page, p.secret).locator(".doclist-mark")).toHaveCount(1);
-  await expect(row(page, p.rust).locator(".doclist-mark")).toHaveCount(1);
+  await expect(row(page, p.secret).locator(".page-mark")).toHaveCount(1);
+  await expect(row(page, p.rust).locator(".page-mark")).toHaveCount(1);
 
   // The filter: title and text.
   const filter = list(page).getByRole("searchbox", { name: "Seiten filtern" });

@@ -39,6 +39,7 @@ const setup = (made: { id: string; title: string } | null) => {
       type("Spr");
       return made;
     },
+    ask: () => {},
     rename: async (...args) => void asked.push(args),
     open: () => {},
   });

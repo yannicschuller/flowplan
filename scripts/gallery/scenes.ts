@@ -4049,6 +4049,42 @@ const pages: Scene[] = [
       );
     },
   },
+  // Lock and key behind the titles of read-only and protected pages (#1880),
+  // a short and a long title. The marks go into this browser's bootstrap only:
+  // a real protection would close the seeded space for other scenes.
+  {
+    id: "home-page-marks",
+    group: "Pages",
+    title: "Start page: read-only and protected pages",
+    covers: ["components/home/widgets.tsx", "components/page-marks.tsx"],
+    steps: async (page, ctx) => {
+      const locked = await ctx.fixture({ title: "Travel policy" });
+      const secret = await ctx.fixture({ title: "Salaries and bonuses of the whole team for the coming year" });
+      const both = await ctx.fixture({ title: "Contract" });
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "recent-cards", kind: "recent", size: "full", config: { mode: "edited", style: "cards", max: 4 } },
+          { id: "favorites", kind: "favorites", size: "s", config: { max: 5 } },
+          { id: "recent-list", kind: "recent", size: "m", config: { mode: "edited", style: "list", max: 6 } },
+          { id: "pinned", kind: "pinned", size: "s", config: { pageId: locked, preview: true } },
+        ],
+        async () => {
+          await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => ({
+            favorites: [locked, secret, both],
+            pages: (boot.pages as { id: string }[]).map((p) => ({
+              ...p,
+              ...(p.id === locked || p.id === both ? { locked: 1 } : {}),
+              ...(p.id === secret || p.id === both ? { protected_at: "2026-10-01 09:00:00" } : {}),
+            })),
+          }));
+          await page.evaluate(() => void (location.hash = "home"));
+          await page.locator(".kind-favorites .page-mark").first().waitFor();
+          await page.locator(".recent-grid .page-mark").first().waitFor();
+        },
+      );
+    },
+  },
   // The Agenda widget as a month and "Recently edited" as a row (#1495):
   // the month's answer is given here around the gallery's fixed day
   // (FIXED_TIME, 2026-10-15), so nothing depends on today's date; a day
@@ -4085,7 +4121,7 @@ const pages: Scene[] = [
       );
     },
   })),
-  { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx"] },
+  { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx", "components/page-marks.tsx"] },
   {
     id: "document-reading",
     group: "Pages",
@@ -5663,6 +5699,31 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // Overdue and planned soon (#1863): dates compared with moving values.
+    id: "database-filter-moving-date",
+    group: "Databases",
+    title: "Filter with moving dates",
+    covers: ["components/moving-date.tsx", "app/moving-date.css", "lib/moving-dates.ts", "components/database-filter-editor.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Planned work" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      const rule = (op: string, value: string) => ({ kind: "condition", field: "planned", op, value, timeZone: "Europe/Berlin" });
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Task", type: "text" },
+          { id: "planned", name: "Planned", type: "date" },
+        ],
+        views: [{ id: "table", name: "To reschedule", type: "table", filters: [], sorts: [], default: true, filterGroup: { kind: "group", join: "and", rules: [rule("before", "@today"), rule("on_or_after", "@today-90"), rule("neq", "2026-01-01")] } }],
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page.getByLabel("Filter value: fixed or moving", { exact: true }).first().waitFor();
+    },
+  },
+  {
     id: "database-filter-advanced",
     group: "Databases",
     title: "Advanced filter",
@@ -6023,6 +6084,24 @@ const databaseScenes: Scene[] = [
       await button(page, "More tools").first().click();
       await menu(page).getByRole("menuitem", { name: /^Vocabulary/ }).click();
       await waitDialog(page, /^Vocabulary ·/);
+    },
+  },
+  {
+    // #1879: marked in chosen spaces only. A glossary of its own: the other
+    // scenes show marks everywhere.
+    id: "database-vocabulary-spaces",
+    group: "Databases",
+    title: "Vocabulary settings: only in chosen spaces",
+    covers: ["components/database-vocabulary.tsx", "app/vocabulary.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "database", title: "Team terms" });
+      await ctx.command({ action: "database.settings", pageId: id, settings: { vocabulary: { style: "dotted" } } });
+      await ctx.open(`#page=${id}`);
+      await button(page, "More tools").first().click();
+      await menu(page).getByRole("menuitem", { name: /^Vocabulary/ }).click();
+      await waitDialog(page, /^Vocabulary ·/);
+      await page.getByRole("radio", { name: "Only in chosen spaces" }).check();
+      await page.locator(".vocabulary-spaces").scrollIntoViewIfNeeded();
     },
   },
   {
@@ -8005,6 +8084,8 @@ const journalScenes: Scene[] = [
   },
 ];
 
+// The settings of many tags at once (#1874), see manyTags.
+const TAG_BULK_COVERS = ["components/settings/user/tags.tsx", "components/settings/user/tag-bulk.tsx", "app/page-properties.css"];
 const dialogScenes: Scene[] = [
   {
     id: "search-palette",
@@ -9061,7 +9142,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Workflow: conditions",
     devices: ["desktop"],
-    covers: ["components/workflow/config-form.tsx"],
+    covers: ["components/workflow/config-form.tsx", "components/moving-date.tsx"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Support requests" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -9079,7 +9160,7 @@ const dialogScenes: Scene[] = [
       });
       const id = await ctx.fixture({ kind: "workflow", title: "Remind about open requests" });
       const rule = (left: string, op: string, more: Record<string, unknown>) => ({ kind: "condition", left, op, value: "", ...more });
-      const rules = [rule("status", "none_of", { values: ["Closed"] }), rule("hours", "between", { value: "2", to: "8" }), rule("due", "in_relative", { value: "next_days", days: 14 })];
+      const rules = [rule("status", "none_of", { values: ["Closed"] }), rule("hours", "between", { value: "2", to: "8" }), rule("due", "in_relative", { value: "next_days", days: 14 }), rule("due", "on_or_after", { value: "@today-30" })];
       await ctx.command({
         action: "workflow.draft",
         pageId: id,
@@ -9398,7 +9479,80 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Delete your account?");
     },
   },
+  // Several tags at once (#1874): chosen in the list, merged into one, and
+  // the unused ones with what counts as used.
+  {
+    id: "settings-tags-selected",
+    group: "Settings",
+    title: "Tags: several selected",
+    covers: TAG_BULK_COVERS,
+    steps: async (page, ctx) => {
+      await manyTags(page, ctx);
+      await pickTags(page);
+      await page.getByRole("region", { name: "Actions for several tags" }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-tags-merge",
+    group: "Settings",
+    title: "Tags: merge several",
+    covers: TAG_BULK_COVERS,
+    steps: async (page, ctx) => {
+      await manyTags(page, ctx);
+      await pickTags(page);
+      await page.getByRole("region", { name: "Actions for several tags" }).getByRole("button", { name: "Merge …", exact: true }).click();
+      await waitDialog(page, "Merge 3 tags");
+      await dialog(page, "Merge 3 tags").getByRole("radio", { name: "Client Workspace", exact: true }).check();
+      await dialog(page, "Merge 3 tags").getByText("Affects:").waitFor();
+    },
+  },
+  {
+    id: "settings-tags-unused",
+    group: "Settings",
+    title: "Tags: delete unused ones",
+    covers: TAG_BULK_COVERS,
+    steps: async (page, ctx) => {
+      await manyTags(page, ctx);
+      await button(page, "Delete unused tags …").click();
+      await waitDialog(page, "Delete unused tags");
+      await button(dialog(page, "Delete unused tags"), "Delete 4 tags").waitFor();
+    },
+  },
 ];
+
+// Settings → Tags & properties with more tags than anybody wants (#1874):
+// tags and how much they are used as stand-ins, in this browser only.
+async function manyTags(page: Page, ctx: SceneContext) {
+  const tags = (
+    [
+      ["Client", "blue", 14, 31],
+      ["client-old", "gray", 0, 0],
+      ["Clients", "blue", 2, 6],
+      ["customer", "teal", 1, 0],
+      ["Health", "green", 5, 0],
+      ["Health/Skin", "green", 3, 2],
+      ["import 2024", "gray", 0, 0],
+      ["import 2025", "gray", 0, 0],
+      ["Idea", "yellow", 9, 4],
+      ["tmp", "red", 0, 0],
+    ] as const
+  ).map(([name, color, pages, records], position) => ({ id: `00000000-0000-4000-8000-0000001874${10 + position}`, name, color, position, spaceId: null, pages, records }));
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON() as { action?: string; tagIds?: string[] };
+    if (body?.action !== "tag.usage") return route.fallback();
+    const wanted = body.tagIds ? tags.filter((x) => body.tagIds!.includes(x.id)) : tags;
+    await route.fulfill({ json: { tags: wanted.map(({ id, name, pages, records }) => ({ id, name, spaceId: null, pages, records, elsewhere: 0, below: 0, unused: !pages && !records })) } });
+  });
+  const id = await ctx.fixture({ title: "Many tags" });
+  await withBootstrap(page, ctx, id, (boot) => ({ taxonomy: { ...(boot.taxonomy as object), tags: tags.map(({ id, name, color, position, spaceId }) => ({ id, name, color, position, spaceId })) } }));
+  await page.evaluate(() => {
+    location.hash = "settings/tags";
+  });
+  await page.locator(".tag-settings-row").nth(9).waitFor();
+}
+const pickTags = async (page: Page) => {
+  for (const name of ["client-old", "Clients", "customer"]) await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
+};
 
 // One scene per section of the settings and the administration
 // (lib/settings-sections.ts), so a new section shows up by itself.
@@ -9419,7 +9573,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx"],
   "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
-  "settings-tags": ["components/settings/user/tags.tsx"],
+  "settings-tags": ["components/settings/user/tags.tsx", "app/page-properties.css"],
   "settings-ai": ["components/ai-settings.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
@@ -12044,6 +12198,32 @@ const themeScenes: Scene[] = [
     steps: async (page) => {
       await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Duplicate and edit Clear" }).click();
       await page.locator(".theme-editor .theme-preview-pane").first().waitFor();
+    },
+  },
+  // "Same as the workspace" (#1882) for two of the three typefaces: the
+  // look comes with this browser's bootstrap only, as in withTheme.
+  {
+    id: "settings-theme-editor-fonts",
+    group: "Settings",
+    title: "Appearance: theme editor, typefaces of the workspace",
+    covers: ["components/settings/user/theme-editor.tsx", "components/settings/user/theme-preview.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/bootstrap?*", async (route) => {
+        const headers = { ...route.request().headers() };
+        delete headers["if-none-match"];
+        const response = await route.fetch({ headers });
+        if (!response.ok()) return route.fulfill({ response });
+        await route.fulfill({ response, json: { ...(await response.json()), look: { theme: { fonts: { ui: "lora", display: "eb-garamond" } }, fonts: [] } } });
+      });
+      await ctx.open("#tasks");
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => void (location.hash = "home"))]);
+      await page.locator("style[data-workspace-theme]").waitFor({ state: "attached" });
+      await page.evaluate(() => void (location.hash = "settings/appearance/theme-gallery"));
+      await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Duplicate and edit Clear" }).click();
+      const fonts = page.locator(".theme-editor fieldset").filter({ has: page.locator("legend", { hasText: "Typefaces" }) });
+      await fonts.locator("select").nth(0).selectOption("workspace");
+      await fonts.locator("select").nth(1).selectOption("workspace");
+      await fonts.evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
   },
   ...SHIPPED_THEMES.flatMap(([id, theme]): Scene[] => [

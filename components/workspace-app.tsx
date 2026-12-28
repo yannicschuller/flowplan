@@ -423,6 +423,7 @@ import type { ChatContext } from "./chat/chat-view";
 import { PROTECTABLE_KINDS } from "@/lib/protected-kinds";
 import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "./page-reminder-open";
 import { queueDrawioOpen, setDrawioEditor } from "@/lib/drawio-prefs";
+import { PageMarks } from "./page-marks";
 import { PersonalFontStyle } from "./personal-font-style";
 import { TextSizeStyle } from "./text-size-style";
 import { setTextSizeLocal, useTextSize } from "@/lib/text-size-pref-client";
@@ -1193,7 +1194,7 @@ export default function WorkspaceApp({
   // Vocabulary terms marked in texts (#1799, components/vocabulary-store.ts):
   // nothing is loaded where there is no vocabulary to read.
   const vocabularyOf = boot.vocabulary ? boot.workspace.id : null;
-  useEffect(() => configureVocabulary({ workspaceId: vocabularyOf, marks: boot.vocabularyMarks !== false }), [vocabularyOf, boot.vocabularyMarks]);
+  useEffect(() => configureVocabulary({ workspaceId: vocabularyOf, marks: boot.vocabularyMarks !== false, pages: boot.pages }), [vocabularyOf, boot.vocabularyMarks, boot.pages]);
   // The panels below pages and records (#1015, lib/discovery-panels.ts):
   // from the first bootstrap before anything renders – a panel turned off
   // is never loaded – later ones in the effect.
@@ -3973,7 +3974,7 @@ export default function WorkspaceApp({
     // By id, once per page list: the tree looks parents up in every render.
     activeById = useMemo(() => new Map(activePages.map((p) => [p.id, p])), [activePages]),
     // Database pickers group by space and name twins apart (#520).
-    databaseLabels = useMemo(() => ({ spaces: boot.spaces.filter((sp) => !sp.deleted_at).map((sp) => ({ id: sp.id, name: sp.name })), pages: activePages }), [boot.spaces, activePages]),
+    databaseLabels = useMemo(() => ({ spaces: boot.spaces.filter((sp) => !sp.deleted_at).map((sp) => ({ id: sp.id, name: sp.name, parent_id: sp.parent_id, encrypted: !!(sp as { encrypted?: number }).encrypted })), pages: activePages }), [boot.spaces, activePages]),
     // The tree's levels in one pass: sub pages per parent, top-level pages
     // per space ("space:<id>") – no search through all pages per row.
     treeIndex = useMemo(() => {
@@ -4877,6 +4878,7 @@ export default function WorkspaceApp({
       window.dispatchEvent(new Event("flowplan:pages-changed"));
       return { id, title };
     },
+    ask: (hostId, rowId, spaceId) => addPage("document", hostId, spaceId, rowId),
     rename: async (id, title) => {
       const sid = encryptedSubPages.current.get(id);
       if (sid) await openSpace(sid);
@@ -4897,6 +4899,7 @@ export default function WorkspaceApp({
     () =>
       setSubPageCreator({
         create: (hostId, rowId, kind) => subPageImpl.current!.create(hostId, rowId, kind),
+        ask: (hostId, rowId, spaceId) => subPageImpl.current!.ask(hostId, rowId, spaceId),
         rename: (id, title) => subPageImpl.current!.rename(id, title),
         open: (id, origin) => subPageImpl.current!.open(id, origin),
       }),
@@ -6982,13 +6985,7 @@ export default function WorkspaceApp({
             <PageIcon name={shownPageIcon(p.icon, p.kind)} emojiSize={SIDEBAR_EMOJI} />
             <span>{p.title}</span>
             {/* Locked and protected as in the page tree (#1007). */}
-            {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Schreibgeschützt", "Read-only")} />}
-            {!!p.protected_at && (
-              <span className="favorite-mark tree-protected" title={t("Mit Passwort geschützt", "Protected with password")}>
-                <Key size={12} weight="fill" aria-hidden />
-                <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
-              </span>
-            )}
+            <PageMarks page={p} />
             <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
           </button>
         ))}

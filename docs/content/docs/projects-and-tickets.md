@@ -63,9 +63,9 @@ Die Regeln gelten überall: in Tabelle und Board, bei Sammeländerungen, für G�
 
 **… → Automationen** erledigt wiederkehrende Handgriffe nach dem Muster *Wenn … nur wenn … dann …*:
 
-- **Wenn**: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine [SLA](#sla)-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist (siehe [Geplante Automationen](#geplante-automationen)).
-- **Nur wenn** (optional): Bedingungen wie „Priorität ist Hoch“ oder „Zuständig ist leer“.
-- **Dann**: Eigenschaften setzen, benachrichtigen, eine **Vorlage anwenden** oder eine **Aufgabe erstellen** (siehe [Aufgaben erstellen](#aufgaben-erstellen)).
+- **Wenn**: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine [SLA](#sla)-Frist gefährdet oder verpasst ist oder es [nach Zeitplan](#geplante-automationen) so weit ist.
+- **Nur wenn** (optional): Bedingungen wie „Priorität ist Hoch“, „Zuständig ist leer“ oder „Fällig vor [Heute](/databases#filtern-sortieren-gruppieren)“. {since=0.17.1}
+- **Dann**: Eigenschaften setzen, benachrichtigen, eine **Vorlage anwenden** oder eine [Aufgabe erstellen](#aufgaben-erstellen).
   - Werte für Eigenschaften können fest sein oder *heute*, *jetzt*, *die auslösende Person* oder *der Ersteller* lauten.
   - Benachrichtigt werden können die Person in einer Personen-Eigenschaft, der Ersteller, die auslösende Person oder ein bestimmtes Mitglied.
   - **Vorlage anwenden** setzt eine [Datensatzvorlage](/templates#datensatzvorlagen) auf den auslösenden Eintrag – mit ausgefüllten [Platzhaltern](/templates#platzhalter). Wahlweise **nur wenn der Inhalt leer ist** (vorhandener Text bleibt dann unberührt) oder **unten anhängen**. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an – auch wenn der Status später hin- und herwechselt.

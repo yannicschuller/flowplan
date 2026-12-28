@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { all, id, one, run } from "./db";
 import { settingsSchema, type DatabaseSettings } from "./database-settings-schema";
+import { moveVocabularySpaces } from "./vocabulary-spaces";
 import { studyFieldIds } from "./study-content";
 import { rowAccessModes } from "./row-access-modes";
 import { journalOptionsSchema, trackerSchema } from "./journal-extras";
@@ -63,7 +64,7 @@ export const fileInkSchema = z.object({ data: z.string().max(6_500_000), recogni
 
 // ---- Export ----
 
-export async function exportDatabaseExtras(pageId: string, visibleRows: Set<string>) {
+export async function exportDatabaseExtras(pageId: string, visibleRows: Set<string>, spaces: ReadonlySet<string>) {
   const raw = (await one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId))?.settings;
   let settings: DatabaseSettings | undefined;
   try {
@@ -72,6 +73,8 @@ export async function exportDatabaseExtras(pageId: string, visibleRows: Set<stri
     delete parsed.git;
     parsed.automations = parsed.automations?.map(({ createdBy: _by, since: _since, ...a }) => a);
     if (!parsed.automations?.length) delete parsed.automations;
+    // A vocabulary's spaces (#1879): those in the archive.
+    moveVocabularySpaces(parsed.vocabulary, new Map([...spaces].map((s) => [s, s])));
     settings = Object.keys(parsed).length ? parsed : undefined;
   } catch {}
   const timeEntries = (await all<z.infer<typeof timeEntrySchema>>(
@@ -150,7 +153,7 @@ export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<s
 export async function importDatabaseSettings(
   pageId: string,
   raw: unknown,
-  ctx: { user: string; fields: Field[]; members: Set<string>; templates: Map<string, string>; person: (value: string) => string; pages?: Map<string, string> },
+  ctx: { user: string; fields: Field[]; members: Set<string>; templates: Map<string, string>; person: (value: string) => string; pages?: Map<string, string>; spaces?: ReadonlyMap<string, string> },
 ) {
   if (raw === undefined) return;
   const parsed = settingsSchema.safeParse(raw);
@@ -169,6 +172,7 @@ export async function importDatabaseSettings(
   if (settings.pointsField && !known.has(settings.pointsField)) delete settings.pointsField;
   if (settings.mentionColor && !known.has(settings.mentionColor)) delete settings.mentionColor;
   if (settings.vocabulary?.colorField && !known.has(settings.vocabulary.colorField)) delete settings.vocabulary.colorField;
+  moveVocabularySpaces(settings.vocabulary, ctx.spaces);
   // Flashcards: a mapping whose properties are missing is no deck.
   if (settings.study && studyFieldIds(settings.study).some((id) => !known.has(id))) delete settings.study;
   settings.automations = settings.automations?.map((a) => ({

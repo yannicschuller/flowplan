@@ -35,6 +35,8 @@ How to add, move and set up widgets is described under [Customize your home page
 | **Links** | Your bookmarks in one place. |
 | **Instance status** | Backups, error rate, background workers and storage – for administrators only. |
 
+**Read-only and protected pages** carry the same mark after their title as in the page tree: a lock for **Read-only**, a key for **Protected with password**. This holds for every widget that names pages, such as **Recently edited**, **Favourites** and **In your workspace**. {since=0.17.1}
+
 In the gallery they sit in four groups: **Overview**, **Plan**, **Write & capture** and **Tools**. Flowlets of the workspace add a fifth, **Flowlets**. {since=0.16.0}
 
 ## Flowlets {since=0.16.0}

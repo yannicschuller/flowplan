@@ -212,6 +212,7 @@ import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { primePlaceholder, type PlaceholderInfo } from "../image-placeholder";
 // Diagrams: shape library, Mermaid/PlantUML import, prototypes, timelines.
 import { setActiveFlowlet } from "./flowlet-item";
+import { VocabularyPage } from "../vocabulary-store";
 import { BoardContext, type BoardApi, type DiagramPanel } from "./board-context";
 import { DIAGRAM_FILE, DiagramPanels, DiagramStyleControls, copyMermaid, dropDiagramFile, pasteDiagram } from "./diagram-panels";
 import { LIBRARY_DRAG_TYPE, dropLibraryShape, insertLibraryShape } from "./shape-library";
@@ -4865,6 +4866,7 @@ export default function Whiteboard({
     .slice(0, 60);
   const board = (
     <BoardContext.Provider value={boardApi}>
+    <VocabularyPage.Provider value={pageId}>
     <BoardColors value={colors}>
     <div
       ref={container}
@@ -6277,6 +6279,7 @@ export default function Whiteboard({
       {deviceCardView()}
     </div>
     </BoardColors>
+    </VocabularyPage.Provider>
     </BoardContext.Provider>
   );
   // In full screen the board is rendered into the page body, so no parent

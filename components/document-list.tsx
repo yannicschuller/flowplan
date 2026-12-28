@@ -7,8 +7,9 @@
 // shell's grid, app/document-list.css); on phones a screen of its own
 // between the drawer and the page. Opening a page keeps the list as it is.
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { ArrowLeft, Key, Lock, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowLeft, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { PageMarks } from "./page-marks";
 import { PageIcon, SIDEBAR_EMOJI } from "./ui";
 import { relativeTime } from "./home/format";
 import { SidebarResize } from "./sidebar-resize";
@@ -261,13 +262,7 @@ export const DocumentList = memo(function DocumentList({
                 {prefs.deep && entry.path.length > 0 && <span className="doclist-path">{entry.path.join(" / ")}</span>}
                 <span className="doclist-title-row">
                   <span className="doclist-title">{p.title || t("Ohne Titel", "Untitled")}</span>
-                  {p.locked === 1 && <Lock size={12} className="doclist-mark" role="img" aria-label={t("Schreibgeschützt", "Read-only")} />}
-                  {!!p.protected_at && (
-                    <span className="doclist-mark" title={t("Mit Passwort geschützt", "Protected with password")}>
-                      <Key size={12} weight="fill" aria-hidden />
-                      <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
-                    </span>
-                  )}
+                  <PageMarks page={p} />
                   {p.updated_at && <time className="doclist-date" dateTime={p.updated_at}>{relativeTime(p.updated_at, clock, locale)}</time>}
                 </span>
                 <span className="doclist-preview">{preview || (prefs.deep ? "" : path)}</span>

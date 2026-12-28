@@ -11,10 +11,14 @@ import { Select } from "./select";
 import { DateField } from "./date-picker";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  dayLabel,
+  filterCellDay,
   isRelativeOperator,
   relativeDateNames,
   relativeWindowLabel,
 } from "@/lib/relative-dates";
+import { MovingDate } from "./moving-date";
+import { isMovingDate, movingDate } from "@/lib/moving-dates";
 import { useFilterClock } from "./use-filter-clock";
 import { browserZone } from "@/lib/date-values";
 import { hasClockFormulas } from "@/lib/formula";
@@ -30,9 +34,11 @@ import {
   isZonedDateCondition,
   MAX_FILTER_DEPTH,
   MAX_FILTER_NODES,
+  movedByOperator,
   operatorNames,
   operatorsFor,
   multiValueOperators,
+  usesMovingDate,
   valuelessOperators,
   withoutUnfinished,
 } from "@/lib/database-filters";
@@ -124,7 +130,9 @@ export function FilterConditionFields({
     });
   };
   const field = fields.find((f) => f.id === node.field),
-    zoned = isZonedDateCondition(node, field),
+    dateField = !!field && dateTypes.includes(field.type),
+    moving = usesMovingDate(node, field),
+    zoned = isZonedDateCondition(node, field) || moving,
     isEmpty = valuelessOperators.has(node.op),
     multi = multiValueOperators.has(node.op),
     operators = operatorsFor(field);
@@ -211,19 +219,16 @@ export function FilterConditionFields({
           value={node.op}
           onChange={(e) => {
             const op = e.target.value as Filter["op"];
+            // A period and a moving date turn into each other (#1863).
+            const moved = movedByOperator(node, op),
+              value = moved?.value ?? node.value;
             patch({
               op,
               values: multiValueOperators.has(op)
-                ? node.values || (node.value ? [node.value] : [])
+                ? node.values || (value ? [value] : [])
                 : undefined,
               to: op === "between" ? node.to || "" : undefined,
-              ...(isRelativeOperator(op)
-                ? {
-                    value: isRelativeOperator(node.op) ? node.value : "today",
-                  }
-                : isRelativeOperator(node.op)
-                  ? { value: "", days: undefined }
-                  : {}),
+              ...moved,
             });
           }}
         >
@@ -299,21 +304,24 @@ export function FilterConditionFields({
               </option>
             ))}
           </Select>
-        ) : (field && dateTypes.includes(field.type)) ||
+        ) : dateField ||
+          moving ||
           ["before", "after", "on_or_before", "on_or_after"].includes(node.op) ? (
           // The shared date picker (#1137); for "between" on a date it
-          // picks both ends at once.
-          <DateField
-            label={t("Filterwert", "Filter value")}
-            value={node.value || ""}
-            disabled={isEmpty}
-            onChange={(value) => patch({ value })}
-            range={
-              node.op === "between" && field && dateTypes.includes(field.type)
-                ? { from: node.value || "", to: node.to || "", onChange: (value, to) => patch({ value, to }) }
-                : null
-            }
-          />
+          // picks both ends at once. Or a moving value (#1863).
+          <MovingDate label={t("Filterwert", "Filter value")} value={node.value || ""} disabled={isEmpty} onChange={(value) => patch({ value })}>
+            <DateField
+              label={t("Filterwert", "Filter value")}
+              value={node.value || ""}
+              disabled={isEmpty}
+              onChange={(value) => patch({ value })}
+              range={
+                node.op === "between" && dateField && !moving
+                  ? { from: node.value || "", to: node.to || "", onChange: (value, to) => patch({ value, to }) }
+                  : null
+              }
+            />
+          </MovingDate>
         ) : field?.type === "number" ? (
           // A decimal comma counts whatever the browser's language (#1411).
           <NumberTextInput
@@ -337,13 +345,15 @@ export function FilterConditionFields({
       {node.op === "between" &&
         caption(
           t("Bis", "To||range"),
-          field && dateTypes.includes(field.type) ? (
-            <DateField
-              label={t("Filterwert bis", "Filter value to")}
-              value={node.to || ""}
-              onChange={(to) => patch({ to })}
-              range={{ from: node.value || "", to: node.to || "", onChange: (value, to) => patch({ value, to }) }}
-            />
+          dateField || moving ? (
+            <MovingDate label={t("Filterwert bis", "Filter value to")} value={node.to || ""} onChange={(to) => patch({ to })}>
+              <DateField
+                label={t("Filterwert bis", "Filter value to")}
+                value={node.to || ""}
+                onChange={(to) => patch({ to })}
+                range={moving ? null : { from: node.value || "", to: node.to || "", onChange: (value, to) => patch({ value, to }) }}
+              />
+            </MovingDate>
           ) : (
             <NumberTextInput aria-label={t("Filterwert bis", "Filter value to")} value={node.to || ""} onValue={(n) => patch({ to: n === null ? "" : String(n) })} />
           ),
@@ -388,14 +398,19 @@ export function FilterConditionFields({
               ))}
             </Select>
           </label>
-          {isRelativeOperator(node.op) ? (
+          {isRelativeOperator(node.op) || moving ? (
             <p className="muted">
-              {relativeWindowLabel(
-                node.value,
-                node.timeZone || "UTC",
-                node.days,
-                new Date(filterNow),
-              )}
+              {moving
+                ? [node.value, ...(node.op === "between" ? [node.to] : [])]
+                    .filter(isMovingDate)
+                    .map((value) => dayLabel(filterCellDay(movingDate(value, node.timeZone || "UTC", new Date(filterNow)))))
+                    .join(" – ")
+                : relativeWindowLabel(
+                    node.value,
+                    node.timeZone || "UTC",
+                    node.days,
+                    new Date(filterNow),
+                  )}
               {t(". Wochen beginnen montags. Datumswerte ohne Uhrzeit bleiben Kalendertage; Zeitstempel werden in der gewählten Zeitzone ausgewertet.", ". Weeks start on Monday. Dates without a time stay calendar days; timestamps are evaluated in the chosen time zone.")}
             </p>
           ) : (

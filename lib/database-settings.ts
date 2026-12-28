@@ -10,6 +10,7 @@ import { assertFieldsWritable, hiddenFieldsFor } from "./field-access";
 import { validateCellPatch } from "./database-operations";
 import { mentionColorField } from "./mention-colors";
 import { vocabularyColorField } from "./vocabulary";
+import { checkVocabularySpaces } from "./vocabulary-spaces";
 import type { Field, Identity, Page } from "./types";
 
 const TOKENS = new Set(["@today", "@now", "@actor", "@creator", "@clear"]);
@@ -69,6 +70,8 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
     if ("vocabulary" in patch) throw new HttpError(400, "Begriffe lassen sich nur nach einer Auswahl-Eigenschaft färben.");
     delete next.vocabulary.colorField;
   }
+  // The spaces it applies in (#1879).
+  if ("vocabulary" in patch && next.vocabulary) await checkVocabularySpaces(user, page, next.vocabulary, stored.vocabulary);
   // SLA tracking (#1264, lib/sla.ts): the properties it names are selects
   // of this database, the time zone is known; `since` is the server's – the
   // moment it was switched on (records from before get no clock).

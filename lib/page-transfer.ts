@@ -6,6 +6,7 @@ import { HttpError } from "./auth";
 import { enforceQuota } from "./instance-ops";
 import { hasFieldAccess } from "./field-access";
 import { pageRole } from "./permissions";
+import { forgetVocabularySpaces } from "./vocabulary-spaces";
 import { versionHtml, type StoredVersionContent } from "./version-payload";
 import type { Field, Identity, Page } from "./types";
 
@@ -122,6 +123,7 @@ export async function transferPages(
     toWorkspace,
     ...ids,
   );
+  await forgetVocabularySpaces(ids);
   // The rights that remain belong to the pages in their new workspace.
   await run(
     `UPDATE grants SET workspace_id=? WHERE resource_kind='page' AND resource_id IN (${placeholders})`,

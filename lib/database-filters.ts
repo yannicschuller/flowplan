@@ -7,6 +7,7 @@ import {
   relativeCellDay,
   validTimeZone,
 } from "./relative-dates";
+import { isMovingDate, movingDate, movingFromPeriod, periodFromMoving } from "./moving-dates";
 import { z } from "zod";
 import { cellText } from "./cell-text";
 import { isFormattedText, toPlain } from "./inline-markdown";
@@ -56,13 +57,18 @@ export const valuelessOperators = new Set<string>([
   "complete",
   "incomplete",
 ]);
+// Comparisons that always read their value as a date (or number).
+const orderedDateOperators = new Set<string>(["before", "after", "on_or_before", "on_or_after", "between"]);
 export const MAX_FILTER_DEPTH = 4,
   MAX_FILTER_NODES = 100;
 export const filterSchema = z
   .object({
     field: z.string().min(1).max(500),
     op: z.enum(filterOperators),
-    value: z.string().max(500),
+    value: z
+      .string()
+      .max(500)
+      .describe("Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end"),
     timeZone: z
       .string()
       .min(1)
@@ -83,6 +89,12 @@ export const filterSchema = z
       ctx.addIssue({
         code: "custom",
         message: "„Liegt zwischen“ benötigt einen Anfangs- und Endwert.",
+      });
+    // A token no version knows (#1863). "is" may compare a text.
+    if (orderedDateOperators.has(f.op) && [f.value, f.to].some((value) => value?.startsWith("@") && !isMovingDate(value)))
+      ctx.addIssue({
+        code: "custom",
+        message: "Unbekannter beweglicher Datumswert.",
       });
     if (!isRelativeOperator(f.op)) return;
     if (
@@ -230,15 +242,41 @@ export function isZonedDateCondition(
     !!field && dateTypes.includes(field.type) && absoluteDateOperators.has(f.op)
   );
 }
+const computedTypes = ["formula", "rollup"];
+// Whether a condition compares with a moving date (#1863, lib/moving-dates.ts):
+// "@today" of a text property stays a text. Without `field`: possibly.
+export function usesMovingDate(f: Pick<Filter, "op"> & Partial<Pick<Filter, "value" | "to">>, field?: Pick<Field, "type">) {
+  return (
+    absoluteDateOperators.has(f.op) &&
+    (isMovingDate(f.value) || (f.op === "between" && isMovingDate(f.to))) &&
+    (!field || orderedDateOperators.has(f.op) || dateTypes.includes(field.type) || computedTypes.includes(field.type))
+  );
+}
+// The condition with the calendar days its moving dates stand for at `now`,
+// in its time zone (UTC without one, as for relative periods in the API).
+export function withoutMovingDates<F extends Filter>(f: F, field: Pick<Field, "type"> | undefined, now: Date): F {
+  if (!usesMovingDate(f, field)) return f;
+  const day = (value: string) => (isMovingDate(value) ? (movingDate(value, f.timeZone || "UTC", now) ?? value) : value);
+  return { ...f, value: day(f.value), ...(f.to !== undefined ? { to: day(f.to) } : {}) } as F;
+}
+// Another operator: what becomes of a period or a moving date. A comparison
+// keeps its moving date, "within this week" and "before the start of the
+// week" turn into each other, other operators get none. null: no change.
+export function movedByOperator(f: Pick<Filter, "op"> & { value?: string }, op: string): { value: string; to?: string; days?: number } | null {
+  const value = f.value || "";
+  if (isRelativeOperator(op)) return isRelativeOperator(f.op) ? null : (periodFromMoving(value) ?? { value: "today" });
+  if (isRelativeOperator(f.op)) return { value: "", days: undefined, ...(absoluteDateOperators.has(op) ? movingFromPeriod(value, op) : null) };
+  return isMovingDate(value) && !absoluteDateOperators.has(op) && !valuelessOperators.has(op) ? { value: "" } : null;
+}
 // The time zone a condition keeps once it is set or edited: its own, or
-// `fallback` (the browser's) for relative conditions and date conditions on
-// date properties; none for every other condition.
+// `fallback` (the browser's) for relative conditions, moving dates and date
+// conditions on date properties; none for every other condition.
 export function conditionTimeZone(
-  f: Pick<Filter, "op" | "timeZone">,
+  f: Pick<Filter, "op" | "timeZone"> & Partial<Pick<Filter, "value" | "to">>,
   field: Pick<Field, "type"> | undefined,
   fallback: string,
 ): string | undefined {
-  return isRelativeOperator(f.op) || isZonedDateCondition(f, field)
+  return isRelativeOperator(f.op) || isZonedDateCondition(f, field) || (!!field && usesMovingDate(f, field))
     ? f.timeZone || fallback
     : undefined;
 }
@@ -250,6 +288,7 @@ export function matches(
   // A formatted text property (#126): compared as plain text.
   formatted = false,
 ) {
+  f = withoutMovingDates(f, field, now);
   const raw = cells[f.field],
     s = (formatted ? toPlain(cellText(raw)) : cellText(raw)).toLowerCase(),
     v = f.value.toLowerCase();
@@ -487,5 +526,16 @@ export function operatorsFor(field?: Field): Filter["op"][] {
 export function hasRelativeFilters(node: FilterNode): boolean {
   return node.kind === "group"
     ? node.rules.some(hasRelativeFilters)
-    : isRelativeOperator(node.op);
+    : isRelativeOperator(node.op) || usesMovingDate(node);
+}
+// The current day in the time zones of the relative and moving conditions:
+// changes when what they stand for changes; "" without any.
+export function relativeDays(node: FilterNode, now: Date): string {
+  const days = new Set<string>();
+  const walk = (n: FilterNode) => {
+    if (n.kind === "group") n.rules.forEach(walk);
+    else if (hasRelativeFilters(n)) days.add(movingDate("@today", n.timeZone || "UTC", now) ?? "");
+  };
+  walk(node);
+  return [...days].sort().join(",");
 }

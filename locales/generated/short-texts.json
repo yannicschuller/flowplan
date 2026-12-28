@@ -648,6 +648,9 @@
   "max ({0} | {1})": [
     "H({0} | {1})"
   ],
+  "Merge …: {0}": [
+    "Zusammenführen …: {0}"
+  ],
   "Merge {0}": [
     "{0} zusammenführen"
   ],

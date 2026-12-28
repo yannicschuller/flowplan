@@ -19,6 +19,7 @@ import { setUserPageIcon, userPageIcon } from "./user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-link-icon";
 import { setUserVocabularyMarks, userVocabularyMarks } from "./user-vocabulary-marks";
 import { hasVocabulary } from "./vocabulary-server";
+import { moveVocabularySpaces, shownVocabularySpaces } from "./vocabulary-spaces";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
 import { setUserDiscoveryFold, userDiscoveryFolds } from "./discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
@@ -831,6 +832,8 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
             // Of the settings only the card mapping (flashcards §8.4) and that
             // it is a vocabulary (#1799).
             const { settings, ...rest } = await database(p.id);
+            // Not the spaces it applies in (#1879).
+            moveVocabularySpaces(settings?.vocabulary);
             return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study || settings?.vocabulary ? { settings: { ...(settings.study ? { study: settings.study } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) } } : {}) };
           })(),
           // Only the records this person sees go into the template.
@@ -2907,7 +2910,7 @@ async function runCommand(
         const host = rowId ? (await requireRow(user, pid(), rowId, true)).page : (await write());
         if (!rowId && host.kind !== "document") throw new HttpError(400, "Kein Dokument.");
         // Created like any page (rights in the space, encrypted spaces …):
-        // below the document, or for a record at the top of its space.
+        // below the document, or below the record (#231).
         const title = z.string().trim().max(200).optional().parse(b.title) || ct("Tabelle", "Table");
         const created = (
           (await command(
@@ -2916,7 +2919,7 @@ async function runCommand(
               action: "page.create",
               workspaceId: host.workspace_id,
               spaceId: host.space_id,
-              ...(rowId || host.journal_date ? {} : { parentId: host.id }),
+              ...(host.journal_date ? {} : { parentId: host.id, ...(rowId ? { parentRowId: rowId } : {}) }),
               title,
               kind: "database",
               databaseKind: "empty",
@@ -4539,7 +4542,7 @@ async function runCommand(
         }
         if (JSON.stringify(fieldsNow) !== JSON.stringify(before))
           await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fieldsNow), p.id);
-        result = clientSettings(saved);
+        result = clientSettings(await shownVocabularySpaces(user, p, saved));
         break;
       }
       case "database.recordLayout": {
@@ -5022,6 +5025,13 @@ async function runCommand(
       case "property.delete":
       case "property.reorder":
         result = await pagePropertiesCommand(user, action, b, write);
+        break;
+      // Several tags at once (#1874, lib/tag-bulk-server.ts).
+      case "tag.usage":
+      case "tag.mergeMany":
+      case "tag.deleteMany":
+      case "tag.scopeMany":
+        result = await tagBulkCommand(user, action, b);
         break;
       // Scopes (#136, lib/meta-scope-server.ts).
       case "tag.scope":
@@ -6543,6 +6553,7 @@ import {
 } from "./page-properties-server";
 import { prepareTagFields, reconcileTagFields, tagCells } from "./tag-fields";
 import { applyMovePlan, changeScope, metaUsage, moveForeignMeta, needsPlanMessage, parseMetaPlan } from "./meta-scope-server";
+import { tagBulkCommand } from "./tag-bulk-server";
 import { choiceFor } from "./meta-scope";
 import { splitFrontmatter } from "./frontmatter";
 import { frontmatterAliases, storedAliases } from "./aliases";

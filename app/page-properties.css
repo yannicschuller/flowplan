@@ -892,6 +892,105 @@ button.page-tag:focus-visible,
   align-items: center;
   gap: 4px;
 }
+/* Several tags at once (#1874): the bar above the list stays in sight while
+   something is chosen; on phones below the bar with "back". */
+.tag-settings-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-top: 1px solid var(--border);
+}
+.tag-settings-bulk[data-chosen] {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--blue-light);
+}
+.tag-settings-bulk > .checkbox-label {
+  margin: 0 auto 0 0;
+}
+.tag-settings-bulk > strong {
+  font-size: var(--text-md);
+}
+.tag-settings-more {
+  margin: 8px 22px 14px;
+}
+.tag-bulk {
+  display: grid;
+  gap: 12px;
+}
+.tag-bulk p {
+  margin: 0;
+}
+.tag-bulk .modal-actions {
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.tag-bulk .modal-actions .button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tag-bulk-search {
+  width: 100%;
+}
+.tag-bulk-failed {
+  color: var(--danger);
+}
+.tag-bulk-list {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  max-height: min(320px, 40dvh);
+  margin: 0;
+  padding: 6px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+/* Two lists, one above the other. */
+.tag-bulk-merge .tag-bulk-list {
+  max-height: min(200px, 24dvh);
+}
+.tag-bulk-list > :is(li, .checkbox-label) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  min-height: 32px;
+  margin: 0;
+  font-size: var(--text-md);
+}
+.tag-bulk-list .page-tag {
+  min-width: 0;
+  max-width: 100%;
+}
+.tag-bulk-list > li > .muted {
+  margin-left: auto;
+}
+@media (max-width: 767.98px) {
+  .tag-settings-bulk {
+    padding-inline: 16px;
+  }
+  .tag-settings-bulk[data-chosen] {
+    top: 53px;
+  }
+  /* The count beside "all", the actions below. */
+  .tag-settings-bulk > .checkbox-label {
+    flex: 1 1 40%;
+  }
+}
+@media (pointer: coarse) {
+  .tag-settings-bulk > .checkbox-label,
+  .tag-settings-bulk > :is(.button, .icon-button),
+  .tag-settings-more,
+  .tag-bulk .button,
+  .tag-bulk-list > .checkbox-label {
+    min-height: var(--control-touch);
+  }
+}
 
 /* ---- A tag's colour and icon (#948, components/tag-look-dialog.tsx) ---- */
 .tag-look {
@@ -1063,8 +1162,14 @@ button.page-tag:focus-visible,
 }
 .tag-settings-scope {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 8px;
+}
+.tag-settings-scope .admin-search {
+  flex: 1 1 200px;
+  margin-right: auto;
 }
 .tag-view-space {
   margin-left: 4px;

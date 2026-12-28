@@ -5187,10 +5187,11 @@
    "heading": "Unterseiten eines Eintrags",
    "anchor": "unterseiten-eines-eintrags",
    "paragraphs": [
-    "Ein Eintrag kann eigene Seiten enthalten – etwa Gesprächsnotizen, eine Spezifikation und Flussdiagramme unter einer Anforderung:",
+    "Ein Eintrag kann eigene Seiten enthalten, etwa Notizen und Flussdiagramme:",
     "– Unterseite hinzufügen unter dem Dokument des Eintrags (im Dialog und als ganze Seite) legt eine Seite unter dem Eintrag an und öffnet sie. Darüber stehen seine Unterseiten.",
+    "– Alle Seitenarten {since=0.17.1}, etwa Whiteboard, Ordner oder Dashboard. Auch im Dokument des Eintrags Angelegtes liegt unter dem Eintrag.",
     "– Layout anpassen → Position der Unterseiten {since=0.11.4}: Über dem Inhalt zeigt sie direkt unter den Eigenschaften, vor dem Dokument – überall, auch geteilt; ohne Unterseiten steht dort nur Unterseite hinzufügen.",
-    "– Vorhandene Seiten kommen per Seitenaktionen → Verschieben dorthin (Datenbank als übergeordnete Seite, dann Unter Eintrag wählen) oder per Drag and Drop auf die Unterseiten des Eintrags oder auf den Eintrag in der Seitenleiste. Mehrere ausgewählte Seiten lassen sich auf einen Eintrag verschieben, der schon Unterseiten hat.",
+    "– Vorhandene Seiten kommen per Seitenaktionen → Verschieben dorthin (Datenbank als übergeordnete Seite, dann Unter Eintrag wählen) oder per Drag and Drop auf die Unterseiten des Eintrags oder auf den Eintrag in der Seitenleiste. Mehrere ausgewählte Seiten gehen auf einen Eintrag, der schon Unterseiten hat.",
     "– In der Seitenleiste erscheinen unter der aufgeklappten Datenbank die Einträge, die Unterseiten haben, mit ihren Unterseiten; die übrigen Einträge bleiben in der Datenbank. Der Pfad in der Kopfzeile zeigt Datenbank → Eintrag → Unterseite.",
     "– Unterseiten folgen den Rechten des Eintrags: Wer einen privaten Eintrag nicht sieht, sieht auch seine Unterseiten nicht; ein schreibgeschützter Eintrag macht sie für Bearbeitende schreibgeschützt. Anlegen und Hineinverschieben braucht Bearbeitungsrechte am Eintrag.",
     "– Löschen des Eintrags verschiebt seine Unterseiten mit in den Papierkorb; Wiederherstellen holt sie zurück, endgültiges Löschen entfernt sie. Verschieben nach … in eine andere Datenbank nimmt sie mit; In Seite umwandeln macht sie zu Unterseiten der neuen Seite. Duplizieren und Kopieren nach … kopieren nur den Eintrag selbst; eine Kopie der ganzen Datenbank enthält die Unterseiten.",
@@ -5246,7 +5247,7 @@
    "heading": "Einträge kopieren und verschieben",
    "anchor": "eintraege-kopieren-und-verschieben",
    "paragraphs": [
-    "Ein Rechtsklick auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
+    "Ein Rechtsklick auf einen Eintrag öffnet in jeder Ansicht sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
     "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage: in Excel, Numbers oder Google Sheets eine Zelle je Wert, in einem Dokument eine Tabelle.",
     "Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:",
     "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.",
@@ -5274,10 +5275,11 @@
    "paragraphs": [
     "Jede Ansicht hat eigene Einstellungen:",
     "– Filter mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich selbst aktualisieren. Bei Personen steht der Wert Ich für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}",
-    "– Datum und Zeitzone: Bei Erstellt am, Bearbeitet am und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (voreingestellt die deines Browsers, im Filter änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.",
-    "– Sortierung nach mehreren Eigenschaften. Personen, Erstellt von, Bearbeitet von und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags – so, wie die Tabelle sie zeigt.",
+    "– Bewegliches Datum: „vor Heute“ zeigt alles Überfällige; auch „Heute minus N Tage“ oder „Anfang der Woche“ gehen. {since=0.17.1}",
+    "– Datum und Zeitzone: Bei Erstellt am, Bearbeitet am und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (zuerst die deines Browsers, änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.",
+    "– Sortierung nach mehreren Eigenschaften. Personen und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags.",
     "– Gruppierung nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).",
-    "– Suche innerhalb der Datenbank, auch in den Texten der Einträge – in allen Spalten oder einer, siehe In einer Datenbank suchen. {since=0.15.0}",
+    "– Suche innerhalb der Datenbank, auch in den Texten der Einträge, siehe In einer Datenbank suchen. {since=0.15.0}",
     "– Spaltenberechnungen unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten und mehr."
    ]
   },
@@ -6082,7 +6084,7 @@
     "Literaturzitat /literaturzitat, /cite Quelle zitieren – DOI, BibTeX oder Zotero (Zitate)",
     "Literaturverzeichnis /literatur, /bibliography Alle zitierten Werke als Liste",
     "Tabellen: Tabellen sind kompakt – niedrige Zeilen, linksbündige Kopfzeile, so breit wie ihr Inhalt (gezogene Spaltenbreiten bleiben). Zeigst du auf eine Spaltengrenze, erscheint eine blaue Linie; zieh sie, um die Spalte breiter oder schmaler zu machen. {since=0.9.6} Zeigst du auf eine Zelle, erscheinen zwei Griffe ⋮⋮: links am Rand ihrer Zeile und oben am Rand ihrer Spalte. Ein Klick wählt die Zeile oder Spalte aus (blau umrandet) und öffnet ihr Menü: Suchfeld, Farbe (Text oder Hintergrund), Zeile darüber/darunter einfügen bzw. Spalte links/rechts einfügen, Duplizieren (⌘ D), Inhalt löschen, Zeile/Spalte löschen, Kopfzeile bzw. Kopfspalte, Beschriftung und In Datenbank umwandeln. Ziehst du einen Griff, verschiebst du die Zeile oder Spalte – eine Linie zeigt, wo sie landet; die Kopfzeile bleibt dabei die erste Zeile. Mit ausgewählter Zeile verschiebt ⌘ ⇧ ↑/↓ sie (⌘ ⇧ ←/→ eine Spalte). Die +-Leisten unter der Tabelle und an ihrem rechten Rand fügen eine Zeile bzw. Spalte am Ende an. Ziehst du über mehrere Zellen, bekommt die Auswahl oben rechts einen Knopf mit Farbe, Inhalt löschen, Zellen verbinden und Zelle teilen. Zeilen über verbundene Zellen hinweg und Spalten in Tabellen mit verbundenen Zellen lassen sich nicht verschieben. Auf Smartphone und Tablet erscheinen Griffe und +-Leisten an der Zelle, in die du tippst; das Menü öffnet sich als Blatt von unten. Zellfarben bleiben im Markdown-Export erhalten (als Kommentar vor der Tabelle, den andere Programme ignorieren) und werden beim Import wieder zu Farben. Tab springt zur nächsten Zelle und legt in der letzten Zelle eine neue Zeile an.",
-    "Tabelle in Datenbank umwandeln: Wird aus einer Tabelle mehr, wählst du im Menü eines Zeilen- oder Spaltengriffs In Datenbank umwandeln. Flowplan legt daraus eine Datenbank unter dem Dokument an und setzt an die Stelle der Tabelle eine eingebettete Ansicht davon. Die erste Zeile liefert die Spaltennamen, die erste Spalte wird zum Titel der Einträge. Die übrigen Spalten bekommen ihren Typ aus den ausgefüllten Zellen: Zahl (mit deutschem oder englischem Trennzeichen), Datum (2026-11-04 oder 04.11.2026), Checkbox (✓, x, ja/nein, yes/no, true/false), URL, sonst Text. Benannt wird die Datenbank nach der Beschriftung der Tabelle, sonst nach der nächsten Überschrift darüber, sonst „Tabelle“. Mit ⌘/Strg Z kommt die Tabelle zurück. Umwandeln lassen sich Tabellen bis 80 Spalten und 5.000 Zeilen, größere importierst du als CSV. Die Datenbank selbst hat kein festes Limit. In verschlüsselten Bereichen gibt es den Punkt nicht; in einem Datenbankeintrag landet die neue Datenbank oben im Bereich.",
+    "Tabelle in Datenbank umwandeln: Wird aus einer Tabelle mehr, wählst du im Menü eines Zeilen- oder Spaltengriffs In Datenbank umwandeln. Flowplan legt daraus eine Datenbank unter dem Dokument an und setzt an die Stelle der Tabelle eine eingebettete Ansicht davon. Die erste Zeile liefert die Spaltennamen, die erste Spalte wird zum Titel der Einträge. Die übrigen Spalten bekommen ihren Typ aus den ausgefüllten Zellen: Zahl (mit deutschem oder englischem Trennzeichen), Datum (2026-11-04 oder 04.11.2026), Checkbox (✓, x, ja/nein, yes/no, true/false), URL, sonst Text. Benannt wird die Datenbank nach der Beschriftung der Tabelle, sonst nach der nächsten Überschrift darüber, sonst „Tabelle“. Mit ⌘/Strg Z kommt die Tabelle zurück. Umwandeln lassen sich Tabellen bis 80 Spalten und 5.000 Zeilen, größere importierst du als CSV. Die Datenbank selbst hat kein festes Limit. In verschlüsselten Bereichen gibt es den Punkt nicht; in einem Datenbankeintrag landet die neue Datenbank unter dem Eintrag.",
     "Tastatur ausblenden (Handy): Beim Schreiben sitzt die Formatierungsleiste über der Bildschirmtastatur. Der letzte Knopf rechts, Tastatur ausblenden, schließt die Tastatur, damit du mehr vom Dokument siehst; Text und Cursorposition bleiben. Ein Tipp in den Text holt sie zurück. Im Inhalt eines Datenbank-Eintrags sitzt die Leiste beim Schreiben genauso über der Tastatur. Bei allen anderen Textfeldern – Titel von Seiten, Datenbanken und Einträgen, Tags, Eigenschaften, der Name im Dialog Neue Seite, Suchfelder, Kommentare – erscheint derselbe Knopf als runder Knopf rechts direkt über der Tastatur. Das gilt im Browser und in den Apps."
    ]
   },
@@ -9119,6 +9121,7 @@
     "Fokus & Zeit Fokuszeit starten, Zeit auf einen Eintrag buchen, laufende Zeiterfassung und Stunden dieser Woche (siehe unten).",
     "Links Deine Lesezeichen an einem Ort.",
     "Instanz-Status Sicherungen, Fehlerquote, Hintergrunddienste und Speicher – nur für Admins.",
+    "Schreibgeschützte und geschützte Seiten tragen hinter dem Titel dasselbe Zeichen wie im Seitenbaum: ein Schloss für Schreibgeschützt, einen Schlüssel für Mit Passwort geschützt. Das gilt für alle Widgets, die Seiten nennen, etwa Zuletzt bearbeitet, Favoriten und In deinem Arbeitsbereich. {since=0.17.1}",
     "In der Auswahl stehen sie in vier Gruppen: Überblick, Planen, Schreiben & erfassen und Werkzeuge. Flowlets des Arbeitsbereichs kommen als fünfte dazu, Flowlets. {since=0.16.0}"
    ]
   },
@@ -11916,6 +11919,17 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: Werkzeuge im Detail",
+   "heading": "Tags aufräumen",
+   "anchor": "tags-aufraeumen",
+   "paragraphs": [
+    "list_tags listet die Tags, die du siehst: nach Namen, bis zu 500 pro Aufruf, mit Geltungsbereich und der Zahl der Seiten und Einträge, die sie tragen. Bei Tags, die du verwaltest, zählt jede Verwendung, auch im Papierkorb und wo du nicht lesen darfst; elsewhere zählt Texte, Filter, Automationen, gespeicherte Suchen, Dashboards, Workflows und Vorlagen, die den Tag nur nennen. unused: true listet nur Tags, die nichts benutzt.",
+    "manage_tags ändert bis zu 200 Tags pro Aufruf: merge setzt einen Tag an die Stelle mehrerer, delete löscht sie, scope lässt sie in einem Bereich oder im ganzen Arbeitsbereich gelten. Dafür braucht es ein Schreib-Token und dieselben Rechte wie unter Einstellungen → Tags & Eigenschaften. Nichts davon lässt sich rückgängig machen, deshalb soll der Assistent dir die Liste vorher zeigen. Benutzte Tags löscht nur deleteUsed; die Antwort enthält ein Ergebnis für jeden Tag.",
+    "Zum Beispiel: „Liste meine unbenutzten Tags auf. Schlag dann vor, welche der übrigen zusammengehören, und führe sie zusammen, sobald ich zugestimmt habe.“"
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: Werkzeuge im Detail",
    "heading": "Datenbank-Eigenschaften",
    "anchor": "datenbank-eigenschaften",
    "paragraphs": [
@@ -11930,7 +11944,7 @@
    "heading": "Datenbank-Ansichten",
    "anchor": "datenbank-ansichten",
    "paragraphs": [
-    "set_view legt eine Ansicht an, ändert eine (view: ID oder Name) oder löscht sie (delete: true): Name, Darstellung, groupBy, subGroupBy, Datumseigenschaften, filters oder verschachtelte filterGroup, sorts, sichtbare properties und Einstellungen der Darstellung. Fehlermeldungen nennen die gültigen Eigenschaften, Operatoren und Darstellungen; read_page und query_database listen die Ansichten. Bedingungen auf Eigenschaften, die du nicht lesen darfst, bleiben verborgen und unverändert."
+    "set_view legt eine Ansicht an, ändert eine (view: ID oder Name) oder löscht sie (delete: true): Name, Darstellung, groupBy, subGroupBy, Datumseigenschaften, filters oder verschachtelte filterGroup, sorts, sichtbare properties und Einstellungen der Darstellung. Fehlermeldungen nennen die gültigen Eigenschaften, Operatoren und Darstellungen; read_page und query_database listen die Ansichten. Bedingungen auf Eigenschaften, die du nicht lesen darfst, bleiben verborgen und unverändert. Datumsvergleiche nehmen auch bewegliche Werte: @today, @yesterday, @tomorrow, @today-7, @today+30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end. {since=0.17.1}"
    ]
   },
   {
@@ -12144,6 +12158,7 @@
     "append_to_page Hängt Markdown ans Ende eines Dokuments an Schreiben",
     "update_page Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} Schreiben",
     "set_page_properties Setzt Tags und Eigenschaften einer Seite {since=0.17.0} Schreiben",
+    "list_tags, manage_tags Listen Tags mit ihrer Verwendung; führen mehrere zusammen, löschen sie oder ändern ihren Geltungsbereich {since=0.17.1} Lesen, Schreiben",
     "move_page Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} Schreiben",
     "duplicate_page Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} Schreiben",
     "trash_page Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} Schreiben",
@@ -13361,7 +13376,8 @@
     "– Unter Was & wohin stehen die obersten geteilten Seiten und Datenbanken, alle angehakt. Abwählen, was nicht mit soll, den Zielbereich wählen, dann Jetzt importieren. Sieht die Integration nichts, sagt Flowplan, dass du die Seiten erst über Verbindungen teilen sollst.",
     "> Das Token liest alles, was mit der Integration geteilt ist. Füge es nur in Flowplan in das Feld Integrations-Token ein – nirgendwo sonst, auch nicht in Chats, Issues oder E-Mails. Flowplan verwendet es nur für diesen Import und speichert oder protokolliert es nicht. Brauchst du die Integration danach nicht mehr, lösche sie in Notion.",
     "Der Import läuft im Hintergrund wie ein Datei-Import und holt alles unterhalb der gewählten Seiten: Absätze, Überschriften (auch aufklappbare), Listen, Aufgaben, aufklappbare Blöcke, Zitate, Callouts, Code, Formeln, Trennlinien, Tabellen, Bilder und Dateien, Unterseiten und Datenbanken in Seiten, synchronisierte Blöcke mit dem Inhalt des Originals, Spalten nebeneinander mit ihrer Breite (mehr als drei in mehreren Reihen, Spalten in Spalten untereinander), Seiten-Links und Erwähnungen als Links auf die importierten Seiten, Textauszeichnungen und Farben, Emoji-Symbole und Cover. Lesezeichen und Einbettungen werden zu Links. Dateien, die Notion selbst speichert, lädt Flowplan während des Imports herunter (bis zur Grenze für die größte Datei); Dateien von anderswo bleiben Links. Datenbanken behalten Arten, Optionen und Farben ihrer Eigenschaften; Relationen zu mitimportierten Datenbanken, Rollups mit Berechnungen, die Flowplan kennt, und Formeln, die Flowplan lesen kann, werden zu ihrem Gegenstück, der Rest zu Text – das steht im Importbericht. Notion erlaubt höchstens drei Anfragen pro Sekunde; große Arbeitsbereiche brauchen deshalb eine Weile.",
-    "Antwortet Notion nicht oder mit einem Fehler, versucht Flowplan es mehrmals, bei großen Datenbanken in kleineren Paketen. Liefert Notion eine Seite, eine Datenbank oder einen Teil einer Seite trotzdem nicht, überspringt der Import nur diesen Teil und holt den Rest. Der Importbericht nennt unter Übersprungen jede solche Stelle mit Titel und Grund (etwa „HTTP 400 · validation_error“). Prüfe dann in Notion, ob die Seite mit der Integration geteilt ist (… → Verbindungen), und importiere sie noch einmal einzeln – oder nimm den ZIP-Export. Abgebrochen wird nur, wenn Notion das Token ablehnt, keine der gewählten Seiten liefert oder mehrmals hintereinander nicht antwortet. {since=0.12.0}"
+    "Antwortet Notion nicht oder mit einem Fehler, versucht Flowplan es mehrmals, bei großen Datenbanken in kleineren Paketen. Liefert Notion eine Seite, eine Datenbank oder einen Teil einer Seite trotzdem nicht, überspringt der Import nur diesen Teil und holt den Rest. Der Importbericht nennt unter Übersprungen jede solche Stelle mit Titel und Grund (etwa „HTTP 400 · validation_error“). Prüfe dann in Notion, ob die Seite mit der Integration geteilt ist (… → Verbindungen), und importiere sie noch einmal einzeln – oder nimm den ZIP-Export. Abgebrochen wird nur, wenn Notion das Token ablehnt, keine der gewählten Seiten liefert oder mehrmals hintereinander nicht antwortet. {since=0.12.0}",
+    "{since=0.17.1} Bricht der Import ab, etwa durch einen Neustart des Servers, klicke noch einmal auf Importieren: Er macht dort weiter. Das Gelesene bleibt dafür höchstens 24 Stunden auf dem Server und verschwindet nach Erfolg oder Abbruch. Änderungen in Notion aus dieser Zeit fehlen dann."
    ]
   },
   {
@@ -15748,6 +15764,7 @@
     "– POST /api/command mit page.collapseProperties: { \"action\": \"page.collapseProperties\", \"pageId\": \"…\", \"collapsed\": true } klappt die Leiste mit Tags und Eigenschaften für dich ein (false auf, null zurück zur Voreinstellung). Gilt nur für dich, auf allen Geräten; Leserecht auf der Seite genügt.",
     "– pages.tag vergibt oder entfernt Tags auf bis zu 500 Seiten auf einmal.",
     "– Eigentümer (für Tags und Eigenschaften eines Bereichs auch dessen Eigentümer): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. Neue Tags (tag.save ohne tagId) mit spaceId dürfen auch Mitglieder anlegen, die in dem Bereich schreiben dürfen; ohne spaceId (oder null) gilt ein neuer Tag bzw. eine neue Eigenschaft im ganzen Arbeitsbereich (nur Eigentümer).",
+    "– Mehrere Tags auf einmal {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) zählt, wo Tags benutzt werden, die du verwaltest (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; ohne used: true bleiben benutzte Tags) und tag.scopeMany (bis zu 200 Tags, sonst wie tag.scope) antworten mit einem Ergebnis je Tag.",
     "– Geltungsbereiche (mehr): Tags und Eigenschaften in GET /api/tags tragen spaceId (null: ganzer Arbeitsbereich); GET /api/tags/?sameName=1 nimmt gleichnamige Tags anderer Bereiche dazu. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, nur Eigentümer) ändern den Geltungsbereich, meta.usage ({ workspaceId, kind, id, spaceId }) zeigt vorher die Verwendung außerhalb des Ziels.",
     "– Verschieben: page.moveCheck (wie page.move) listet die Tags und Eigenschaften des bisherigen Bereichs, die das Ziel nicht hat (foreign, mit sameName und candidates). page.move und pages.bulk nehmen dafür meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } oder kurz \"auto\" (gleichnamige zuordnen, sonst kopieren), \"copy\", \"remove\". Fehlt die Wahl, antwortet page.move mit 409 statt Werte zu verwerfen.",
     "– Vorlagen: template.save gehört ohne spaceId zum Bereich der Seite, mit spaceId: null zum ganzen Arbeitsbereich (Eigentümer; Tags des Bereichs: 409 oder spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) listet, was eine Vorlage eines anderen Bereichs mitbringt (Schlüssel tag:, property:); page.create, template.apply und template.copy ({ workspaceId, templateId, spaceId, meta? }) nehmen die Wahl als meta, template.update ändert mit spaceId den Geltungsbereich einer Vorlage. GET /api/templates liefert space_id und space_name.",
@@ -16083,6 +16100,19 @@
   {
    "slug": "page-tags",
    "page": "Tags, Eigenschaften und Aliasse",
+   "heading": "Viele Tags auf einmal",
+   "anchor": "viele-tags-auf-einmal",
+   "paragraphs": [
+    "Einstellungen → Tags & Eigenschaften sucht Tags nach dem Namen. Hake mehrere oder alle gefundenen an und wähle:",
+    "– Zusammenführen …: Alles mit einem davon bekommt den Tag, den du wählst.",
+    "– Löschen …: zeigt vorher, wie oft jeder benutzt wird.",
+    "Unbenutzte Tags löschen … listet sie erst auf; nimm den Haken weg, wo einer bleiben soll. Ein Tag gilt als benutzt, wenn ihn eine Seite oder ein Eintrag trägt (auch im Papierkorb und in Bereichen, die du nicht siehst), wenn ihn ein Text, ein Filter, eine Automation, eine gespeicherte Suche, ein Dashboard, ein Workflow oder eine Vorlage nennt oder wenn ein Tag darunter benutzt wird.",
+    "Nichts davon lässt sich rückgängig machen. Ein Assistent kann dasselbe über MCP."
+   ]
+  },
+  {
+   "slug": "page-tags",
+   "page": "Tags, Eigenschaften und Aliasse",
    "heading": "Tag-Ansicht",
    "anchor": "tag-ansicht",
    "paragraphs": [
@@ -16095,7 +16125,7 @@
    "heading": "Farbe und Symbol eines Tags",
    "anchor": "farbe-und-symbol-eines-tags",
    "paragraphs": [
-    "Jeder Tag hat eine der neun Farben, die auch die Optionen von Auswahl-Eigenschaften haben – im hellen und im dunklen Design gut lesbar. Dazu kann er ein Symbol bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seiten-Icons. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche. Eigene Bilder gibt es für Tags nicht; ohne Symbol sieht ein Tag aus wie bisher.",
+    "Jeder Tag hat eine der neun Farben, die auch Auswahl-Optionen haben. Dazu kann er ein Symbol bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seiten-Icons. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche.",
     "– Beim Anlegen: Unter + Tag wählst du unter der Liste die Farbe des neuen Tags, in Einstellungen → Tags & Eigenschaften neben dem Namen. Automatisch ist die Voreinstellung.",
     "– Später: Farbe und Symbol in der Tag-Ansicht (neben dem Namen) oder das Smiley-Symbol in der Zeile des Tags in den Einstellungen. Jede Wahl gilt sofort; Symbol entfernen nimmt das Symbol wieder weg. Das dürfen dieselben wie beim Umbenennen.",
     "– Automatische Farbe: Heißt ein Tag wie eine Farbe – „Blau“, „blue“, „Rot“, „grün“, „Lila“, „grau“ und dieselben Wörter in den anderen Sprachen der Oberfläche –, bekommt er diese Farbe, auch beim Import (z. B. aus Obsidian oder Notion). „Braun“ wird Orange. Andere Tags bekommen die Farben reihum.",
@@ -16952,9 +16982,9 @@
    "anchor": "automationen",
    "paragraphs": [
     "… → Automationen erledigt wiederkehrende Handgriffe nach dem Muster Wenn … nur wenn … dann …:",
-    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist (siehe Geplante Automationen).",
-    "– Nur wenn (optional): Bedingungen wie „Priorität ist Hoch“ oder „Zuständig ist leer“.",
-    "– Dann: Eigenschaften setzen, benachrichtigen, eine Vorlage anwenden oder eine Aufgabe erstellen (siehe Aufgaben erstellen).",
+    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist.",
+    "– Nur wenn (optional): Bedingungen wie „Priorität ist Hoch“, „Zuständig ist leer“ oder „Fällig vor Heute“. {since=0.17.1}",
+    "– Dann: Eigenschaften setzen, benachrichtigen, eine Vorlage anwenden oder eine Aufgabe erstellen.",
     "– Werte für Eigenschaften können fest sein oder heute, jetzt, die auslösende Person oder der Ersteller lauten.",
     "– Benachrichtigt werden können die Person in einer Personen-Eigenschaft, der Ersteller, die auslösende Person oder ein bestimmtes Mitglied.",
     "– Vorlage anwenden setzt eine Datensatzvorlage auf den auslösenden Eintrag – mit ausgefüllten Platzhaltern. Wahlweise nur wenn der Inhalt leer ist (vorhandener Text bleibt dann unberührt) oder unten anhängen. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an – auch wenn der Status später hin- und herwechselt.",
@@ -21038,10 +21068,25 @@
   {
    "slug": "vocabulary",
    "page": "Vokabular",
+   "heading": "Nur in bestimmten Bereichen markieren",
+   "anchor": "nur-in-bestimmten-bereichen-markieren",
+   "paragraphs": [
+    "Ein Vokabular gilt im ganzen Arbeitsbereich. Soll es nur für ein Team gelten, wählst du im selben Dialog unter Gilt die Option Nur in ausgewählten Bereichen und hakst die Bereiche an. Unterbereiche gehören dazu.",
+    "– Es zählt der Bereich der Seite, zu der der Text gehört. Bei einem Eintrag ist das der Bereich seiner Datenbank. Stehen zwei Seiten nebeneinander oder ist eine in die andere eingebettet, gilt für jede ihr eigener. Ein synchronisierter Block richtet sich nach der Seite, die ihn zeigt.",
+    "– Verschiebst du eine Seite in einen anderen Bereich, wechseln die Markierungen mit.",
+    "– Gelöschte Bereiche: Liegt ein gewählter Bereich im Papierkorb, wird dort nichts markiert; nach dem Wiederherstellen gilt er wieder. Sind alle gewählten Bereiche endgültig gelöscht, markiert das Vokabular nichts, bis du neu wählst.",
+    "– Bereiche, die du nicht siehst, nennt der Dialog nicht beim Namen. Er sagt nur, dass es weitere gibt, und lässt sie beim Speichern stehen.",
+    "– Verschlüsselte Bereiche stehen nicht zur Wahl.",
+    "Die Wahl ändert nur, wo markiert wird. Wer die Begriffe lesen darf, regeln weiterhin die Rechte der Datenbank. Beim Verschieben der Datenbank in einen anderen Arbeitsbereich, in Vorlagen und beim Import ohne die gewählten Bereiche gilt das Vokabular wieder im ganzen Arbeitsbereich."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
    "heading": "Erklärung ansehen",
    "anchor": "erklaerung-ansehen",
    "paragraphs": [
-    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken. Eintrag öffnen führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
+    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. Eintrag öffnen führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
    ]
   },
   {
@@ -21051,7 +21096,7 @@
    "anchor": "begriff-aus-einem-text-aufnehmen",
    "paragraphs": [
     "Dafür braucht der Arbeitsbereich schon ein Vokabular, also eine Datenbank, in der Diese Datenbank ist ein Vokabular eingeschaltet ist. Ohne eines fehlt der Eintrag im Textmenü.",
-    "Markiere dann im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü Zum Vokabular hinzufügen. Du kannst die Erklärung gleich dazuschreiben oder mit Hinzufügen und öffnen im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag Im Vokabular öffnen. Fehlt der Eintrag trotz Vokabular, darfst du in keinem davon Einträge anlegen.",
+    "Markiere dann im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü Zum Vokabular hinzufügen. Du kannst die Erklärung gleich dazuschreiben oder mit Hinzufügen und öffnen im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus; die, die im Bereich des Textes gelten, stehen oben. Gibt es den Begriff schon, heißt der Eintrag Im Vokabular öffnen. Fehlt der Eintrag trotz Vokabular, darfst du in keinem davon Einträge anlegen.",
     "Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Hat das Vokabular keine, schreibst du sie im Eintrag."
    ]
   },
@@ -21063,6 +21108,7 @@
    "paragraphs": [
     "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
     "– Der längste Begriff gewinnt: „Definition of Done“ geht vor „Definition“.",
+    "– Titel vor Alias {since=0.17.1}: Ist ein Name bei einem Eintrag der Titel und bei einem anderen ein Alias, erscheint der Eintrag mit dem Titel. So können zwei Einträge einander als Alias nennen.",
     "– Nicht markiert wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.",
     "– Whiteboards: Haftnotizen, Textfelder und der Text von Formen.",
     "Die Markierung ist nur Anzeige. Sie steht nie im Dokument oder im Whiteboard und fehlt deshalb im Verlauf, in Exporten, beim Drucken und auf veröffentlichten Seiten und Freigabelinks. In verschlüsselten Bereichen gibt es weder Vokabulare noch Markierungen."
@@ -22069,7 +22115,7 @@
     "join, first, last, count {{Finden.records \\ verbinden: \", \"}} Listen zu Text",
     "upper, lower, trim, replace, number, plain, json Text umformen",
     "Eingebaute Werte: $heute, $jetzt, $lauf, $workflow, $ausführende, in „Für jedes“ $element und $index. Platzhalterwerte werden immer als Text eingefügt, nie als HTML.",
-    "Bedingungen (Wenn, Unterscheiden, Einträge finden) vergleichen auch mit mehreren Werten („ist eines von“), einer Spanne („liegt zwischen“) oder einem Zeitraum. Ein Datum zählt für den Tag in der Zeitzone des Workflows. {since=0.17.0}",
+    "Bedingungen (Wenn, Unterscheiden, Einträge finden) vergleichen auch mit mehreren Werten („ist eines von“), einer Spanne („liegt zwischen“) oder einem Zeitraum. Ein Datum zählt für den Tag in der Zeitzone des Workflows. {since=0.17.0} Datumsvergleiche wie „vor“ nehmen auch einen beweglichen Wert, etwa Heute, „Heute plus N Tage“ oder „Ende des Monats“; er wird bei jedem Lauf neu bestimmt. {since=0.17.1}",
     "Ins Leere: Zeigt ein Platzhalter auf einen Knoten, den es nicht gibt, oder auf einen Wert, den der Knoten nicht liefert, warnt die Prüfung auf der Fläche und beim Aktivieren – auch über API und MCP. Aktivieren lässt sich der Workflow trotzdem; der Platzhalter bleibt dann leer. In API und MCP steht am Anfang die Kennung des Knotens ({{n_start01.page.id}}), nicht sein Name. Werte, die erst der Lauf kennt, etwa der Inhalt eines Webhooks, werden nicht gemeldet. {since=0.16.1}"
    ]
   },
@@ -22279,6 +22325,7 @@
     "Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übernommen sind nur Farben, Größen und Ideen.",
     "Wer welches Theme sieht: Eigentümer wählen unter Standard des Arbeitsbereichs das Theme für alle, die kein eigenes gewählt haben. Unter Dein Theme oder gleich in der Einführung {since=0.17.0} wählst du eines für dich, in allen Arbeitsbereichen und auf allen Geräten; Wie der Arbeitsbereich folgt wieder dem Standard. Hell oder dunkel, deine Schriftart, deine Textgröße und deine Ecken bleiben deine Wahl. Admins können Themes für die ganze Instanz installieren.",
     "Eigene Themes: Duplizieren und bearbeiten macht aus jedem Theme eine Kopie, die du anpasst. Links stehen die Regler – Farben je für Hell und Dunkel, Schriften, Größen, Dichte, Ecken, Abstände und Schalter –, rechts zeigt eine Vorschau Seitenleiste, Dokument, Tabelle, Karte, Kalender, Menü, Dialog, Knöpfe und Felder in Hell und Dunkel. Die App ändert sich erst mit Speichern und anwenden. Ist ein Text zu blass (unter 4,5 : 1) oder sind Hell und Dunkel vertauscht, nennt der Editor die Stelle und speichert nicht; den Akzent macht Flowplan selbst lesbar. Ein eigenes Theme gehört dir, dem Arbeitsbereich (Eigentümer) oder der Instanz (Admins).",
+    "Schrift des Arbeitsbereichs behalten: Ein Theme bringt seine eigenen Schriften mit. Wähle im Editor unter Schriften bei Oberfläche, Überschriften oder Code Wie der Arbeitsbereich, dann nimmt dein Theme dort die Schrift aus dem Erscheinungsbild des Arbeitsbereichs, der gerade offen ist, auch eine hochgeladene. Hat er keine eigene, gilt Flowplans Schrift. In einer exportierten Datei und im Marketplace steht an der Stelle Flowplans Schrift. {since=0.17.1}",
     "Schalter: Seitenleiste schlicht (eine Kopfzeile mit Posteingang und neuer Seite, Startseite und Meetings als Tabs), Arbeitsbereich unten in der Seitenleiste, aktive Zeile grau und fett, Formatierungsleiste nur bei Bedarf (deine eigene Einstellung geht vor), „+ Tag / + Eigenschaft“ erst beim Zeigen auf den Kopf der Seite, Werkzeuge der Datenbank-Ansichten als Symbole neben den Tabs, eine ruhige obere Leiste mit „Bearbeitet vor …“ und „Link kopieren“ und Loslegen mit auf leeren Seiten. Kein Schalter entfernt eine Funktion; was er verschiebt, bleibt erreichbar.",
     "Noch ruhiger: Vier weitere Schalter, die Klar nutzt: Loslegen mit steht unten auf der leeren Seite, und der Schreibbereich reicht bis dorthin. Der Knopf für die Dokumentliste fehlt, solange die Liste geschlossen ist (Kürzel und Schnellsuche öffnen sie). Seiten ohne eigenes Symbol zeigen keines; Symbol hinzufügen erscheint beim Zeigen auf den Kopf der Seite. Unterseite hinzufügen unter der Seite entfällt, das + in der Seitenleiste bleibt. {since=0.17.0}",
     "Ruhiger Seitenbaum: ein Schalter, ebenfalls in Klar an. Bereiche stehen wie Sammlungen da, als Text mit dem Pfeil dahinter und nur mit einem Symbol, das jemand ausgesucht hat. Der Pfeil einer Seite mit Unterseiten erscheint an der Stelle ihres Symbols, wenn du auf die Zeile zeigst oder sie den Fokus hat. Auf Touchscreens bleibt er neben dem Symbol. {since=0.17.0}",
@@ -27725,8 +27772,9 @@
    "heading": "Sub-pages of a record",
    "anchor": "sub-pages-of-a-record",
    "paragraphs": [
-    "A record can hold pages of its own – call notes, a specification and flowcharts below a requirement, for example:",
-    "– Add sub-page below the record's document (in the dialog and as a full page) creates a page below the record and opens it. Its Sub-pages are listed above.",
+    "A record can hold pages of its own, such as notes and flowcharts:",
+    "– Add sub-page below the record's document (in the dialog and as a full page) creates a page below the record and opens it.",
+    "– Every page type {since=0.17.1}, such as a whiteboard, folder or dashboard. What you create in the record's document is placed below the record too.",
     "– Adjust layout → Position of sub-pages {since=0.11.4}: Above the content shows them right below the properties, before the document – everywhere, shared records too.",
     "– Move existing pages there with Page actions → Move (database as parent, then Below record) or by dragging them onto the record's sub-pages or onto the record in the sidebar – several at once too.",
     "– In the sidebar, an expanded database lists the records with sub-pages and their sub-pages. The top bar shows database → record → sub-page.",
@@ -27784,7 +27832,7 @@
    "heading": "Copy and move records",
    "anchor": "copy-and-move-records",
    "paragraphs": [
-    "A right-click on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
+    "A right-click on a record opens its menu in every view: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
     "Copying records: select records and choose Copy in the selection bar (or ⌘/Ctrl C with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.",
     "In the dialog you choose the target database in the same workspace:",
     "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; a reference to any other file stays a reference and keeps that file's permissions.",
@@ -27812,10 +27860,11 @@
    "paragraphs": [
     "Every view has its own settings:",
     "– Filters with AND/OR groups; for date fields also relative periods (\"this week\", \"last 30 days\") that update themselves every day. On people, the value Me stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}",
-    "– Dates and time zone: on Created at, Edited at and dates with a time, date comparisons count the day in the filter's time zone (your browser's by default, changeable in the filter). Dates without a time stay calendar days. Automation conditions work the same.",
-    "– Sorting by several properties. People, Created by, Edited by and sprints sort by name, relations by the title of the linked record – the way the table shows them.",
+    "– Moving dates: “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}",
+    "– Dates and time zone: on Created at, Edited at and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.",
+    "– Sorting by several properties. People and sprints sort by name, relations by the linked record's title.",
     "– Grouping by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).",
-    "– Search within the database, record texts included – in all columns or in one, see Search in a database. {since=0.15.0}",
+    "– Search within the database, record texts included, see Search in a database. {since=0.15.0}",
     "– Column calculations below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates and more."
    ]
   },
@@ -28620,7 +28669,7 @@
     "Citation /cite, /citation Cite a source – DOI, BibTeX or Zotero (Citations)",
     "Bibliography /bibliography, /references All cited works as a list",
     "Tables: tables are compact – low rows, a left-aligned header, as wide as their content (dragged column widths stay). Point at a column border to see a blue line; drag it to make the column wider or narrower. {since=0.9.6} Point at a cell and two handles ⋮⋮ appear: on the left edge of its row and on the top edge of its column. A click selects the row or column (outlined in blue) and opens its menu: a search field, Colour (text or background), Insert row above/below or Insert column left/right, Duplicate (⌘ D), Clear contents, Delete row/column, Header row or Header column, Caption and Convert to database. Drag a handle to move the row or column – a line shows where it lands; the header row stays the first row. With a row selected, ⌘ ⇧ ↑/↓ moves it (⌘ ⇧ ←/→ a column). The + bars below the table and at its right edge add a row or a column at the end. Drag across several cells and the selection gets a button at its top right with Colour, Clear contents, Merge cells and Split cell. Rows across merged cells, and columns in tables with merged cells, cannot be moved. On phones and tablets the handles and + bars belong to the cell you tap; the menu opens as a sheet from the bottom. Cell colours survive the Markdown export (as a comment before the table that other tools ignore) and come back as colours on import. Tab moves to the next cell and adds a row in the last one.",
-    "Convert a table to a database: when a table outgrows itself, choose Convert to database in the menu of a row or column handle. Flowplan creates a database from it below the document and puts an embedded view of it where the table was. The first row gives the column names, the first column becomes the records' titles. The other columns get their type from the filled cells: number (German or English separators), date (2026-11-04 or 04.11.2026), checkbox (✓, x, yes/no, ja/nein, true/false), URL, otherwise text. The database is named after the table's caption, else the nearest heading above it, else \"Table\". ⌘/Ctrl Z brings the table back. Tables of up to 80 columns and 5,000 rows can be converted; import larger ones as CSV. The database itself has no fixed limit. Encrypted spaces don't offer it; in a database record the new database goes to the top of the space.",
+    "Convert a table to a database: when a table outgrows itself, choose Convert to database in the menu of a row or column handle. Flowplan creates a database from it below the document and puts an embedded view of it where the table was. The first row gives the column names, the first column becomes the records' titles. The other columns get their type from the filled cells: number (German or English separators), date (2026-11-04 or 04.11.2026), checkbox (✓, x, yes/no, ja/nein, true/false), URL, otherwise text. The database is named after the table's caption, else the nearest heading above it, else \"Table\". ⌘/Ctrl Z brings the table back. Tables of up to 80 columns and 5,000 rows can be converted; import larger ones as CSV. The database itself has no fixed limit. Encrypted spaces don't offer it; in a database record the new database is placed below the record.",
     "Hiding the keyboard (phone): while you write, the formatting bar sits above the on-screen keyboard. Its last button on the right, Hide keyboard, closes the keyboard so you see more of the document; the text and the cursor position stay. A tap into the text brings it back. In the content of a database record the bar sits above the keyboard in the same way while you write. For every other text field – titles of pages, databases and records, tags, properties, the name in the New page dialog, search fields, comments – the same button appears as a round button on the right, just above the keyboard. This works in the browser and in the apps."
    ]
   },
@@ -31657,6 +31706,7 @@
     "Focus & time Start a focus session, track time on a record, the running timer and this week's hours (see below).",
     "Links Your bookmarks in one place.",
     "Instance status Backups, error rate, background workers and storage – for administrators only.",
+    "Read-only and protected pages carry the same mark after their title as in the page tree: a lock for Read-only, a key for Protected with password. This holds for every widget that names pages, such as Recently edited, Favourites and In your workspace. {since=0.17.1}",
     "In the gallery they sit in four groups: Overview, Plan, Write & capture and Tools. Flowlets of the workspace add a fifth, Flowlets. {since=0.16.0}"
    ]
   },
@@ -34451,6 +34501,17 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: tools in detail",
+   "heading": "Tidying up the tags",
+   "anchor": "tidying-up-the-tags",
+   "paragraphs": [
+    "list_tags lists the tags you see: by name, up to 500 per call, with their scope and how many pages and records carry them. For tags you manage, all uses count, also in the trash and where you cannot read; elsewhere counts texts, filters, automations, saved searches, dashboards, workflows and templates that only name the tag. unused: true lists only tags nothing uses.",
+    "manage_tags changes up to 200 tags per call: merge puts one tag in the place of several, delete removes them, scope makes them valid in one space or the whole workspace. It needs a write token and the same rights as Settings → Tags & properties. None of it can be undone, so the assistant is told to show you the list first. Tags in use are only deleted with deleteUsed; the answer has a result for every tag.",
+    "For example: “List my unused tags. Then suggest which of the others belong together, and merge them once I have agreed.”"
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: tools in detail",
    "heading": "Database properties",
    "anchor": "database-properties",
    "paragraphs": [
@@ -34465,7 +34526,7 @@
    "heading": "Database views",
    "anchor": "database-views",
    "paragraphs": [
-    "set_view creates a view, changes one (view: ID or name) or deletes it (delete: true): name, layout, groupBy, subGroupBy, date properties, filters or nested filterGroup, sorts, visible properties and layout settings. Errors list the valid properties, operators and layouts; read_page and query_database list the views. Conditions on properties you can't read stay hidden and unchanged."
+    "set_view creates a view, changes one (view: ID or name) or deletes it (delete: true): name, layout, groupBy, subGroupBy, date properties, filters or nested filterGroup, sorts, visible properties and layout settings. Errors list the valid properties, operators and layouts; read_page and query_database list the views. Conditions on properties you can't read stay hidden and unchanged. Date comparisons also take moving values: @today, @yesterday, @tomorrow, @today-7, @today+30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end. {since=0.17.1}"
    ]
   },
   {
@@ -34679,6 +34740,7 @@
     "append_to_page Appends Markdown to the end of a document Write",
     "update_page Changes a document's title and emoji, replaces its text or one section, or appends to it {since=0.9.8} Write",
     "set_page_properties Sets a page's tags and properties {since=0.17.0} Write",
+    "list_tags, manage_tags List tags with their use; merge, delete or rescope several {since=0.17.1} Read, write",
     "move_page Moves a page below another page or record, to the top of a space or next to a page {since=0.9.8} Write",
     "duplicate_page Copies a page with its sub-pages and records, right after the original {since=0.16.0} Write",
     "trash_page Moves a page and the pages below it to the trash {since=0.9.8} Write",
@@ -35896,7 +35958,8 @@
     "– What & where lists the top-level shared pages and databases, all ticked. Untick what should stay behind, choose the target space, then Import now. If the integration sees nothing, Flowplan tells you to share the pages via Connections first.",
     "> The token reads everything shared with the integration. Paste it only into the Integration token field in Flowplan – nowhere else, not into chats, issues or e-mails either. Flowplan uses it for this import only and neither stores nor logs it. If you no longer need the integration afterwards, delete it in Notion.",
     "The import runs in the background like a file import and fetches everything below the chosen pages: paragraphs, headings (toggle headings too), lists, to-dos, toggles, quotes, callouts, code, equations, dividers, tables, images and files, sub-pages and databases inside pages, synced blocks with the original's content, columns side by side with their widths (at most three in a row), page links and mentions as links to the imported pages, text styles and colours, emoji icons and covers. Bookmarks and embeds become links. Files Notion hosts itself are downloaded during the import (up to the limit for the largest file); files from elsewhere stay links. Databases keep their properties' types, options and colours; relations to databases imported along, rollups with calculations Flowplan knows, and formulas Flowplan can read become their counterparts, the rest text – listed in the import report. Notion allows at most three requests a second, so large workspaces take a while.",
-    "If Notion does not answer or answers with an error, Flowplan tries again several times, for large databases in smaller batches. If Notion still does not deliver a page, a database or part of a page, the import skips only that part and fetches the rest. The import report lists each such item under Skipped with its title and the reason (such as \"HTTP 400 · validation_error\"). Then check that the page is shared with the integration (… → Connections) and import it again, or use the ZIP export. The import only stops if Notion refuses the token, delivers none of the chosen pages, or does not answer several times in a row. {since=0.12.0}"
+    "If Notion does not answer or reports an error, Flowplan retries, for large databases in smaller batches. The import skips only what Notion still does not deliver. The import report lists each such item under Skipped with its title and the reason (such as \"HTTP 400 · validation_error\"). Then check that the page is shared with the integration (… → Connections) and import it again, or use the ZIP export. The import only stops if Notion refuses the token, delivers none of the chosen pages, or does not answer several times in a row. {since=0.12.0}",
+    "{since=0.17.1} If the import stops, say because the server restarts, click Import again to continue. What was read stays on the server until the import finishes or is cancelled, at most 24 hours. Later changes in Notion are missing then."
    ]
   },
   {
@@ -38284,6 +38347,7 @@
     "– POST /api/command with page.collapseProperties: { \"action\": \"page.collapseProperties\", \"pageId\": \"…\", \"collapsed\": true } collapses the bar with tags and properties for you (false expands, null back to the default). Applies only to you, on all devices; read access to the page is enough.",
     "– pages.tag adds or removes tags on up to 500 pages at once.",
     "– Owners (for a space's tags and properties also that space's owners): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. New tags (tag.save without tagId) with spaceId may also be created by members who may write in that space; without spaceId (or null) a new tag or property applies to the whole workspace (owners only).",
+    "– Several tags at once {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) counts where tags you manage are used (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; without used: true, tags in use stay) and tag.scopeMany (up to 200 tags, else like tag.scope) answer with one result per tag.",
     "– Scopes (more): tags and properties in GET /api/tags carry spaceId (null: the whole workspace); GET /api/tags/?sameName=1 adds same-named tags of other spaces. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, owners only) change the scope, meta.usage ({ workspaceId, kind, id, spaceId }) shows the use outside the target first.",
     "– Moving: page.moveCheck (like page.move) lists the tags and properties of the current space the destination lacks (foreign, with sameName and candidates). page.move and pages.bulk take the choice as meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } or short \"auto\" (map to the same-named ones, else copy), \"copy\", \"remove\". Without a choice, page.move answers 409 instead of dropping values.",
     "– Templates: template.save without spaceId belongs to the page's space, with spaceId: null to the whole workspace (owners; a space's tags: 409 or spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) lists what a template of another space brings (keys tag:, property:); page.create, template.apply and template.copy ({ workspaceId, templateId, spaceId, meta? }) take the choice as meta, template.update changes a template's scope with spaceId. GET /api/templates returns space_id and space_name.",
@@ -38574,7 +38638,7 @@
    "paragraphs": [
     "With many tags and properties the bar gets long. The arrow at its far left collapses it into one line: the first tags as small chips (two on a phone, three otherwise), “+3” for the rest and the number of properties, e.g. “6 properties”. Clicking the line – or Enter/Space while it has focus – expands the bar again.",
     "– Your choice is per page and only yours. It is stored in your account, so it applies on all your devices; others keep seeing the page the way they chose. This works in reading mode and without edit rights too.",
-    "– Until you choose, the bar is expanded while it is small and collapsed when the page shows more than four properties (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens – the bar never folds away while you are filling in values.",
+    "– Until you choose, the bar is expanded while it is small and collapsed when the page shows more than four properties (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens.",
     "– An empty bar (only + Tag and + Property) cannot be collapsed.",
     "– Printing and exports always show all tags and properties, even when the bar is collapsed.",
     "– Guests without an account who open a shared link see no bar, so there is nothing to remember there.",
@@ -38619,6 +38683,19 @@
   {
    "slug": "page-tags",
    "page": "Tags, properties and aliases",
+   "heading": "Many tags at once",
+   "anchor": "many-tags-at-once",
+   "paragraphs": [
+    "Under Settings → Tags & properties, search tags, tick several or all found, and choose:",
+    "– Merge …: everything with one of them gets the tag you choose.",
+    "– Delete …: shows first how much each is used.",
+    "Delete unused tags … lists them first; untick what should stay. A tag is used when any page or record carries it (also in the trash and in spaces you do not see), when a text, filter, automation, saved search, dashboard, workflow or template names it, or when a tag below it is used.",
+    "None of this can be undone. An assistant can do the same through MCP."
+   ]
+  },
+  {
+   "slug": "page-tags",
+   "page": "Tags, properties and aliases",
    "heading": "Tag view",
    "anchor": "tag-view",
    "paragraphs": [
@@ -38631,7 +38708,7 @@
    "heading": "A tag's colour and icon",
    "anchor": "a-tag-s-colour-and-icon",
    "paragraphs": [
-    "Every tag has one of the nine colours that the options of select properties have too – readable in the light and the dark theme. It can also get an icon: an emoji or a symbol from the same choice as page icons. Icons show inside the tag in its colour, wherever tags appear: under the page title, in databases, in the tag view, in the search. Tags take no images of their own; without an icon a tag looks as before.",
+    "Every tag has one of the nine colours of select options. It can also get an icon: an emoji or a symbol from the same choice as page icons. Icons show inside the tag in its colour, wherever tags appear: under the page title, in databases, in the tag view, in the search.",
     "– When creating: under + Tag you choose the new tag's colour below the list, in Settings → Tags & properties next to the name. Automatic is the default.",
     "– Later: Colour and icon in the tag view (next to the name) or the smiley icon in the tag's row in the settings. Every choice applies at once; Remove icon takes the icon away again. Whoever may rename the tag may do this.",
     "– Automatic colour: a tag named like a colour – “blue”, “Blau”, “red”, “green”, “purple”, “grey” and the same words in the other interface languages – gets that colour, also on import (e.g. from Obsidian or Notion). “Brown” becomes orange. Other tags take the colours in turn.",
@@ -39488,7 +39565,7 @@
    "paragraphs": [
     "… → Automations takes care of recurring steps in the form When … only if … then …:",
     "– When: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an SLA deadline is at risk or missed, or it is time according to a schedule (see Scheduled automations).",
-    "– Only if (optional): conditions such as “Priority is High” or “Assignee is empty”.",
+    "– Only if (optional): conditions such as “Priority is High”, “Assignee is empty” or “Due before Today”. {since=0.17.1}",
     "– Then: set properties, notify, apply a template or create a task (see Creating tasks).",
     "– Values for properties can be fixed, or today, now, the person who triggered it or the creator.",
     "– You can notify the person in a person property, the creator, the person who triggered it or a specific member.",
@@ -43573,10 +43650,25 @@
   {
    "slug": "vocabulary",
    "page": "Vocabulary",
+   "heading": "Mark only in certain spaces",
+   "anchor": "mark-only-in-certain-spaces",
+   "paragraphs": [
+    "A vocabulary applies in the whole workspace. If it is meant for one team only, choose Only in chosen spaces under Applies in the same dialog and tick the spaces. Sub-spaces are included.",
+    "– What counts is the space of the page the text belongs to. For a record, that is its database's space. With two pages side by side, or one embedded in the other, each follows its own. A synced block follows the page that shows it.",
+    "– When you move a page to another space, the marks change with it.",
+    "– Deleted spaces: while a chosen space is in the trash, nothing is marked there; once restored, it counts again. If all chosen spaces are deleted for good, the vocabulary marks nothing until you choose again.",
+    "– Spaces you cannot see are not named in the dialog. It only says that there are others, and saving keeps them.",
+    "– Encrypted spaces cannot be chosen.",
+    "The choice only changes where terms are marked. Who may read them is still up to the database's permissions. When the database moves to another workspace, in templates, and in an import without the chosen spaces, the vocabulary applies in the whole workspace again."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
    "heading": "See an explanation",
    "anchor": "see-an-explanation",
    "paragraphs": [
-    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it. Open record takes you to the term. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
+    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it, and page links open in the same window. Open record takes you to the term. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
    ]
   },
   {
@@ -43586,7 +43678,7 @@
    "anchor": "add-a-term-from-a-text",
    "paragraphs": [
     "For this, the workspace needs a vocabulary first: a database with This database is a vocabulary switched on. Without one, the entry is missing from the text menu.",
-    "Then select a word or a short phrase in the document and choose Add to vocabulary in the text menu. You can write the explanation right there, or continue in the record with Add and open. With several vocabularies you pick one. If the term already exists, the entry reads Open in vocabulary. If the entry is missing although there is a vocabulary, you may not add records to any of them.",
+    "Then select a word or a short phrase in the document and choose Add to vocabulary in the text menu. You can write the explanation right there, or continue in the record with Add and open. With several vocabularies you pick one; those that apply in the text's space come first. If the term already exists, the entry reads Open in vocabulary. If the entry is missing although there is a vocabulary, you may not add records to any of them.",
     "The explanation goes into the first text property that everyone may read. If the vocabulary has none, you write it in the record."
    ]
   },
@@ -43598,6 +43690,7 @@
    "paragraphs": [
     "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
     "– The longest term wins: “Definition of Done” comes before “Definition”.",
+    "– Titles before aliases {since=0.17.1}: if a name is one record's title and another's alias, the record with the title is shown. Two records can therefore name each other as aliases.",
     "– Not marked are links, code, formulas and mentions, the term's own record, and presentations.",
     "– Whiteboards: sticky notes, text elements and the text of shapes.",
     "The marks are display only. They are never part of the document or the whiteboard, so they are missing from the history, from exports, in print and on published pages and share links. Encrypted spaces have neither vocabularies nor marks."
@@ -44595,7 +44688,7 @@
     "join, first, last, count {{Find.records \\ join: \", \"}} lists to text",
     "upper, lower, trim, replace, number, plain, json reshape text",
     "Built-in values: $today, $now, $run, $workflow, $runner, and inside “For each” $item and $index. Placeholder values are always inserted as text, never as HTML.",
-    "Conditions (If, Switch, Find records) also compare with several values (“is any of”), a range (“is between”) or a period. A date counts for the day in the workflow's time zone. {since=0.17.0}",
+    "Conditions (If, Switch, Find records) also compare with several values (“is any of”), a range (“is between”) or a period. A date counts for the day in the workflow's time zone. {since=0.17.0} Date comparisons such as “before” also take a moving value, such as Today, “Today plus N days” or “End of the month”, worked out anew in every run. {since=0.17.1}",
     "Pointing to nothing: When a placeholder names a node that does not exist, or a value the node does not give, the check warns on the canvas and when activating – also through the API and MCP. You can activate the workflow anyway; the placeholder then stays empty. In the API and MCP it starts with the node's id ({{n_start01.page.id}}), not its name. Values only a run knows, such as the content of a webhook, are not reported. {since=0.16.1}"
    ]
   },
@@ -44805,6 +44898,7 @@
     "Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colours, sizes and ideas were taken.",
     "Who sees which theme: owners choose under The workspace's default the theme for everyone who hasn't chosen one of their own. Under Your theme, or right in the introduction {since=0.17.0}, you choose one for yourself, in every workspace and on every device; As the workspace follows the default again. Light or dark, your font, your text size and your corners stay your choice. Admins can install themes for the whole instance.",
     "Your own themes: Duplicate and edit turns any theme into a copy you adjust. The controls are on the left – colours for light and dark, typefaces, sizes, density, corners, spacing and switches – and on the right a preview shows the sidebar, a document, a table, a card, a calendar, a menu, a dialog, buttons and fields in light and dark. The app changes only with Save and apply. If a text is too faint (below 4.5:1) or light and dark are swapped, the editor names the place and doesn't save; Flowplan makes the accent readable by itself. Your own theme belongs to you, to the workspace (owners) or to the instance (admins).",
+    "Keeping the workspace's typeface: a theme brings its own typefaces. In the editor, choose Same as the workspace under Typefaces for the interface, headings or code, and your theme uses the typeface from the appearance of the workspace that is open, an uploaded one too. If it has none of its own, Flowplan's applies. An exported file and the marketplace get Flowplan's typeface in that place. {since=0.17.1}",
     "Switches: a plain sidebar (one head row with the inbox and a new page, Home and Meetings as tabs), the workspace at the bottom of the sidebar, the active row grey and bold, the formatting toolbar only on demand (your own setting wins), “+ Tag / + Property” only when pointing at the page's head, the tools of database views as icons beside the tabs, a quiet top bar with “Edited … ago” and “Copy link”, and Get started with on empty pages. No switch removes a function; what it moves stays reachable.",
     "Calmer still: four more switches, all used by Clear: Get started with stands at the bottom of an empty page, and the writing area reaches down to it. The document list's button is left out while the list is closed (the shortcut and the quick search open it). Pages without an icon of their own show none; Add icon appears when you point at the page's head. Add sub-page below the page is gone, the + in the sidebar stays. {since=0.17.0}",
     "Quiet page tree: one switch, also on in Clear. Spaces look like Collections: text with the arrow after it, and a symbol only if someone chose one. The arrow of a page with sub-pages appears in place of its icon while you point at the row or it has the focus. On touch screens it stays beside the icon. {since=0.17.0}",

@@ -6,10 +6,11 @@
 import { IN_MEMORY_FILE_MB } from "../upload-limit";
 import { all } from "../db";
 import { HttpError } from "../auth";
-import { jobProgress } from "../background-jobs";
+import { JOB_CANCELLED, jobProgress } from "../background-jobs";
 import { maxUploadMbFor } from "../user-limits";
 import { foldName } from "../page-properties";
 import { checkNotionToken, listNotionRoots, parseNotionApi, type NotionClientOptions } from "./notion-api";
+import { notionKept, sweepNotionKept } from "./notion-kept";
 import { requireSpace, writeImport, type ImportResult } from "./write";
 import type { Identity } from "../types";
 
@@ -43,11 +44,22 @@ export async function importNotion(
   );
   const member = (person: { name?: string; email?: string }) =>
     members.find((m) => (person.email && m.email.toLowerCase() === person.email.toLowerCase()) || (person.name && foldName(m.name) === foldName(person.name)))?.id;
-  const tree = await parseNotionApi(secret, items, { ...test, member, maxFileBytes: Math.min(IN_MEMORY_FILE_MB, await maxUploadMbFor(user)) * 1024 * 1024 });
+  sweepNotionKept();
+  const kept = notionKept(user.id, secret);
   try {
-    await jobProgress(0.9);
-    return await writeImport(user, workspaceId, spaceId, tree, "pages", { progress: { from: 0.9, to: 1 } });
-  } finally {
-    tree.close?.();
+    const tree = await parseNotionApi(secret, items, { ...test, kept, member, maxFileBytes: Math.min(IN_MEMORY_FILE_MB, await maxUploadMbFor(user)) * 1024 * 1024 });
+    try {
+      await jobProgress(0.9);
+      const result = await writeImport(user, workspaceId, spaceId, tree, "pages", { progress: { from: 0.9, to: 1 } });
+      kept.drop();
+      return result;
+    } finally {
+      tree.close?.();
+    }
+  } catch (error) {
+    // Cancelled on purpose: nothing stays. After any other end the next
+    // import goes on from what was read.
+    if (error instanceof HttpError && error.status === JOB_CANCELLED) kept.drop();
+    throw error;
   }
 }

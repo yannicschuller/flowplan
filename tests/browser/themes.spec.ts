@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 
 // Themes (docs/specs/themes.md): a person applies the built-in "Klar"
@@ -232,4 +235,64 @@ test("the quiet page tree: a row's arrow in place of its icon only while pointed
   }
   await toggle.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
+});
+
+// "Wie der Arbeitsbereich" (#1882): an own theme with the typeface the
+// workspace uploaded, in the preview, in the app and in the page as the
+// server renders it; the theme follows when the workspace changes its face.
+test("an own theme keeps the workspace's uploaded typeface", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Braucht den Datenordner des Testservers.");
+  test.setTimeout(120_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const workspaceId = boot.workspace.id as string;
+  // The demo account may not upload: the face goes in as a row.
+  const face = randomUUID();
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  db.exec("PRAGMA busy_timeout=5000;");
+  db.prepare("INSERT INTO workspace_fonts(id,workspace_id,name,mime,format,variable,data,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)").run(face, workspaceId, "Hausschrift", "font/woff2", "woff2", 1, readFileSync(join("public", "fonts", "theme", "lora-latin-wght-normal.woff2")), boot.user.id, Date.now());
+  let mine = "";
+  try {
+    await command(page, { action: "workspace.theme", workspaceId, theme: { fonts: { ui: `custom:${face}` } } });
+    await page.goto("/#settings/appearance/theme-gallery");
+    await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Klar duplizieren und bearbeiten" }).click({ timeout: 30_000 });
+    const editor = page.locator(".theme-editor");
+    const paneFont = () => editor.locator(".theme-preview-pane").first().evaluate((el) => getComputedStyle(el).fontFamily);
+    // The copy starts with Clear's system face, also while the app shows the uploaded one.
+    await expect.poll(paneFont).toMatch(/^system-ui/);
+    const ui = editor.locator("fieldset").filter({ has: page.locator("legend", { hasText: "Schriften" }) }).locator("select").first();
+    await expect(ui.locator('option[value="workspace"]')).toHaveText("Wie der Arbeitsbereich (Hausschrift)");
+    await ui.selectOption("workspace");
+    await expect.poll(paneFont).toContain(`wsf-${face}`);
+    // The long choice stays inside its box on a narrow phone.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: size.height });
+    await expect.poll(() => editor.locator(".theme-editor-controls").evaluate((el) => [...el.querySelectorAll("fieldset, select")].every((x) => x.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1))).toBe(true);
+    await page.setViewportSize(size);
+    await editor.getByRole("button", { name: "Speichern und anwenden" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect.poll(() => rootVar(page, "--bg")).toMatch(/^#(ffffff|202020)$/);
+    await expect.poll(() => rootVar(page, "--font-ui")).toContain(`wsf-${face}`);
+    const now = await (await page.request.get("/api/bootstrap")).json();
+    mine = now.uiTheme.id;
+    expect(now.uiTheme.source).toBe("person");
+
+    // Rendered with the page, and the browser loads the face.
+    const html = await (await page.request.get("/")).text();
+    expect(html).toContain(`/api/workspace-fonts/${face}`);
+    await page.reload();
+    await expect.poll(() => page.evaluate((name) => [...document.fonts].some((f) => f.family.includes(name) && f.status === "loaded"), `wsf-${face}`), { timeout: 30_000 }).toBe(true);
+
+    // The workspace takes another face: the theme follows.
+    await command(page, { action: "workspace.theme", workspaceId, theme: { fonts: { ui: "work-sans" } } });
+    await page.reload();
+    await expect.poll(() => rootVar(page, "--font-ui"), { timeout: 30_000 }).toContain("Work Sans");
+  } finally {
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "theme.choose", workspaceId, themeId: null } });
+    if (mine) await page.request.post("/api/command", { headers: { origin }, data: { action: "theme.delete", id: mine } });
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.theme", workspaceId, theme: null } });
+    db.prepare("DELETE FROM workspace_fonts WHERE id=?").run(face);
+    db.close();
+  }
 });

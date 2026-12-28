@@ -16,9 +16,9 @@
 // Pure and client-safe: no React, no DOM, no database (the server part is
 // lib/ui-themes-server.ts).
 import { z } from "zod";
-import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, FONT_SLOTS, customFontId } from "./theme-fonts";
+import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, FONT_SLOTS, WORKSPACE_FONT, customFontId, type FontSlot } from "./theme-fonts";
 import { type ThemeSwitches } from "./ui-theme-switches";
-import { MIN_CONTRAST, contrast, luminance, oklchToHex, type Mode } from "./workspace-theme";
+import { MIN_CONTRAST, contrast, luminance, oklchToHex, type Mode, type WorkspaceTheme } from "./workspace-theme";
 
 export * from "./ui-theme-switches";
 export * from "./ui-theme-css";
@@ -66,11 +66,13 @@ export type ModeColors = z.infer<typeof modeColors>;
 
 // Bundled faces (lib/theme-fonts.ts) or, in a workspace's own theme, one of
 // its uploaded faces ("custom:<id>", checked on saving); a theme leaves the
-// instance (export, marketplace) without uploaded faces.
+// instance (export, marketplace) without uploaded faces. "workspace" (#1882)
+// takes the face of the workspace that is open (withWorkspaceFonts); a slot
+// left out is Flowplan's own face, as before.
 const fontRef = z
   .string()
   .max(60)
-  .refine((v) => BUNDLED_FONT_IDS.includes(v) || new RegExp(`^${CUSTOM_PREFIX}[0-9a-f-]{36}$`, "i").test(v), "font");
+  .refine((v) => v === WORKSPACE_FONT || BUNDLED_FONT_IDS.includes(v) || new RegExp(`^${CUSTOM_PREFIX}[0-9a-f-]{36}$`, "i").test(v), "font");
 
 // ---- Numbers ----
 
@@ -209,14 +211,33 @@ export function validateTheme(raw: unknown, options: { customFonts?: boolean } =
   return theme;
 }
 
-// Without uploaded faces (a file or package leaves the workspace): their
-// slots go back to the default.
-export function portableTheme(theme: ThemeFile): ThemeFile {
-  const fonts = Object.fromEntries(Object.entries(theme.tokens.fonts ?? {}).filter(([, ref]) => !customFontId(ref)));
-  const tokens = { ...theme.tokens, fonts: Object.keys(fonts).length ? fonts : undefined };
-  if (!tokens.fonts) delete tokens.fonts;
+function mapFonts(theme: ThemeFile, face: (ref: string, slot: FontSlot) => string | null | undefined): ThemeFile {
+  const fonts: NonNullable<ThemeTokens["fonts"]> = {};
+  for (const slot of FONT_SLOTS) {
+    const ref = theme.tokens.fonts?.[slot];
+    const next = ref && face(ref, slot);
+    if (next) fonts[slot] = next;
+  }
+  const tokens = { ...theme.tokens, fonts };
+  if (!Object.keys(fonts).length) delete (tokens as ThemeTokens).fonts;
   return { ...theme, tokens };
 }
+// Without uploaded faces: a person's or the instance's theme is used in
+// other workspaces too. Their slots go back to the default.
+export const withoutUploadedFonts = (theme: ThemeFile) => mapFonts(theme, (ref) => (customFontId(ref) ? null : ref));
+// What leaves the instance (a file, a package) names bundled faces only:
+// neither uploaded ones nor "workspace", which the marketplace and servers
+// before 0.17.1 refuse.
+export const portableTheme = (theme: ThemeFile) => mapFonts(theme, (ref) => (customFontId(ref) || ref === WORKSPACE_FONT ? null : ref));
+// The theme as it shows in a workspace: "workspace" slots with the face of
+// its look (uploaded or bundled), Flowplan's own where it has none. Whose
+// colours a person chose for workspaces (lookChoice) does not matter here,
+// as for everything else a theme sets.
+export function withWorkspaceFonts(theme: ThemeFile, look: WorkspaceTheme | null | undefined): ThemeFile {
+  if (!usesWorkspaceFonts(theme)) return theme;
+  return mapFonts(theme, (ref, slot) => (ref === WORKSPACE_FONT ? look?.fonts?.[slot] : ref));
+}
+export const usesWorkspaceFonts = (theme: ThemeFile | null | undefined) => FONT_SLOTS.some((slot) => theme?.tokens.fonts?.[slot] === WORKSPACE_FONT);
 // The file "Exportieren" writes; `readThemeFile` is its way back.
 export const serializeTheme = (theme: ThemeFile) => `${JSON.stringify(portableTheme(theme), null, 2)}\n`;
 export const readThemeFile = (text: string) => validateTheme(text);

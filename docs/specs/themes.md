@@ -33,7 +33,8 @@ deleted one) falls through to the next step.
 
 With **Flowplan**, the workspace look (#196: accent, background tint,
 typefaces) and a person's own colours (#796) apply as before. Any other
-theme brings its own colours and typefaces instead. A person's typeface
+theme brings its own colours and typefaces instead, except for typefaces it
+sets to `workspace` (below). A person's typeface
 (#512), text size (#857) and corners (#1374, "Ecken" other than medium) stay
 on top of every theme. A theme's `formattingToolbar` switch is the default
 for people who never chose the toolbar themselves (`users.formatting_toolbar`
@@ -125,6 +126,25 @@ marketplace package and when a stored theme is read):
   `ibm-plex-mono`, `fira-code`, `source-code-pro`). A workspace's own theme
   may also name one of the workspace's uploaded faces (`custom:<id>`); a file
   or package never carries those (they go back to the default slot).
+  **`workspace`** (0.17.1, #1882; "Wie der Arbeitsbereich" in the editor) is
+  the typeface the workspace's look has in the slot, uploaded or bundled,
+  and Flowplan's own where it has none. Any theme may use it, one's own
+  included. A slot left out, or one naming a face, never follows the
+  workspace, so themes from before keep their look, and "Duplizieren und
+  bearbeiten" starts with the original's faces.
+  - The server puts the open workspace's face in place of `workspace` in the
+    bootstrap (`bootTheme`, `withWorkspaceFonts`; the uploaded faces in
+    `uiTheme.fonts`), so the page, the capture screen, the offline copy and
+    older clients see an ordinary face, and another workspace brings its own.
+    `theme.list` and the stored theme keep `workspace`.
+  - "Darstellung in Arbeitsbereichen" (`lookChoice`) does not change it: it
+    belongs to the theme Flowplan, like the workspace look itself. A
+    person's own typeface (#512) still wins for the interface.
+  - Exported files and marketplace packages leave the slot out (Flowplan's own
+    face): the marketplace and servers before 0.17.1 know no `workspace` and
+    refuse the whole file. An imported file may carry it. A server put back
+    to an older version leaves such a stored theme out, so whoever uses it
+    sees the workspace's theme until the update.
 - **Numbers**: `type.base` 13–18, `type.sidebar` 12–16, `type.section`
   13–24, `type.doc` 14–19 (integers, px); `type.docLeading` 1.3–2;
   `type.title` 26–48; `type.titleWeight` 500–800 in steps of 50;

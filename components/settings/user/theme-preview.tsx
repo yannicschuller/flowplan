@@ -12,13 +12,18 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import { CalendarBlank, CaretDown, DotsThree, Gear, House, MagnifyingGlass, NotePencil, Plus, Question, ShareNetwork, Star, Tray } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { switchesOf, uiThemeCss, type ThemeFile } from "@/lib/ui-theme";
-import type { ThemeFont } from "@/lib/workspace-theme";
+import { DEFAULT_FONTS, FONT_SLOTS, customFontId, fontStack } from "@/lib/theme-fonts";
+import { appFontUrl, fontFaceRule, type ThemeFont } from "@/lib/workspace-theme";
+
+// Flowplan's own faces for the slots a theme leaves alone (app/globals.css):
+// without them a pane would take over the faces the app shows right now.
+const OWN_FACES = `--font-ui:${fontStack("ui", DEFAULT_FONTS.ui)};--font-display:${fontStack("display", DEFAULT_FONTS.display)};--font-mono:${fontStack("mono", DEFAULT_FONTS.mono)};--font-page-serif:Georgia, serif;--font-display-weight:400;font-feature-settings:"ss01", "cv05"`;
 
 function Pane({ theme, mode, fonts }: { theme: ThemeFile; mode: "light" | "dark"; fonts: ThemeFont[] }) {
   const t = useT();
   const raw = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const scope = `#tp-${raw}-${mode}`;
-  const css = useMemo(() => uiThemeCss(theme, fonts, scope), [theme, fonts, scope]);
+  const css = useMemo(() => `${scope}{${OWN_FACES}}\n${uiThemeCss(theme, fonts, scope)}`, [theme, fonts, scope]);
   const s = switchesOf(theme.switches);
   const pane = useRef<HTMLElement>(null);
   // The window's scale: the pane's width over the window's (app/themes.css).
@@ -182,8 +187,12 @@ function Pane({ theme, mode, fonts }: { theme: ThemeFile; mode: "light" | "dark"
 const PREVIEW_WIDTH = 1024;
 
 export function ThemePreview({ theme, fonts = [] }: { theme: ThemeFile; fonts?: ThemeFont[] }) {
+  // The uploaded faces in use: the app declares only those it shows itself.
+  const used = new Set(FONT_SLOTS.map((slot) => customFontId(theme.tokens.fonts?.[slot])));
+  const faces = fonts.filter((f) => used.has(f.id)).map((f) => fontFaceRule(f, appFontUrl(f.id))).join("\n");
   return (
     <div className="theme-preview" aria-hidden inert>
+      {faces && <style dangerouslySetInnerHTML={{ __html: faces }} />}
       <Pane theme={theme} mode="light" fonts={fonts} />
       <Pane theme={theme} mode="dark" fonts={fonts} />
     </div>

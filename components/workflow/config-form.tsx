@@ -13,7 +13,7 @@ import { z } from "zod";
 import { CopyButton } from "../confirm-button";
 import { Select } from "../select";
 import { nodeSpec } from "@/lib/workflows/catalog";
-import { multiValueOperators, operatorNames, operatorsFor, valuelessOperators } from "@/lib/database-filters";
+import { absoluteDateOperators, dateTypes, multiValueOperators, operatorNames, operatorsFor, usesMovingDate, valuelessOperators } from "@/lib/database-filters";
 import { isRelativeOperator, relativeDateNames } from "@/lib/relative-dates";
 import { SLA_STATES, SLA_STATE_TEXT } from "@/lib/sla-schema";
 import { comparedValues, withOperator, type Comparison } from "@/lib/workflows/conditions";
@@ -22,6 +22,7 @@ import type { Field } from "@/lib/types";
 import { BookingConfig } from "./booking-config";
 import { FlowletConfig } from "./flowlet-config";
 import { NotifyMessageInput } from "./notify-message-input";
+import { MovingDate } from "../moving-date";
 import { TemplateInput, type PickerContext } from "./template-input";
 import { isUuid, recipientName, displayContext, type Credential, type Resources, type T, type Workspace, useStableT } from "./model";
 import { api, Modal } from "../ui";
@@ -899,10 +900,24 @@ function ComparedWith<C extends Comparison>({ label, value: c, field, ctx, onCha
       </>
     );
   }
+  // A date: fixed, from a placeholder, or a moving value (#1863).
+  const dated =
+    ["before", "after", "on_or_before", "on_or_after"].includes(c.op) ||
+    (absoluteDateOperators.has(c.op) && !!field && dateTypes.includes(field.type)) ||
+    usesMovingDate(c as Parameters<typeof usesMovingDate>[0], field);
+  const compared = (name: string, value: string, set: (value: string) => void) => {
+    const text = <TemplateInput label={name} value={value} {...input} onChange={set} />;
+    if (!dated) return text;
+    return (
+      <MovingDate label={name} value={value} disabled={ctx.disabled} fixed={t("Datum oder Platzhalter", "Date or placeholder")} onChange={set}>
+        {text}
+      </MovingDate>
+    );
+  };
   return (
     <>
-      <TemplateInput label={label} value={c.value || ""} {...input} onChange={(value) => onChange({ ...c, value })} />
-      {c.op === "between" && <TemplateInput label={t("Bis", "To||range")} value={c.to || ""} {...input} onChange={(to) => onChange({ ...c, to })} />}
+      {compared(label, c.value || "", (value) => onChange({ ...c, value }))}
+      {c.op === "between" && compared(t("Bis", "To||range"), c.to || "", (to) => onChange({ ...c, to }))}
     </>
   );
 }
@@ -977,7 +992,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
         ) : (
           <div key={i} className="wf-condition">
             {fields ? (
-              <FieldSelect fields={fields} value={r.left} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} t={t} />
+              <FieldSelect fields={fields} value={r.left} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left, ...(usesMovingDate(r as Parameters<typeof usesMovingDate>[0]) && !dateTypes.includes(fields.find((f) => f.id === left)?.type || "") ? { value: "" } : {}) })} t={t} />
             ) : (
               <TemplateInput label={t(`Bedingung ${name(i)}: Wert`, `Condition ${name(i)}: value`)} value={r.left} picker={ctx.picker} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} />
             )}

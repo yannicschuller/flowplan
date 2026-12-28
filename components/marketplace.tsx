@@ -458,7 +458,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
       : n.code === "references-cleared"
         ? (n.count === 1 ? t("1 Verweis auf eine Seite, eine Person oder einen Zugang dieses Arbeitsbereichs wird beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.", "1 reference to a page, person or credential of this workspace is matched again or cleared on import. Names of people and the address of this instance are not included.") : t(`${n.count} Verweise auf Seiten, Personen oder Zugänge dieses Arbeitsbereichs werden beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.`, `${n.count} references to pages, people or credentials of this workspace are matched again or cleared on import. Names of people and the address of this instance are not included.`))
         : n.code === "theme-fonts"
-          ? t(`${n.count} hochgeladene Schriften bleiben hier; ihre Stellen nehmen wieder die Standardschrift.`, `${n.count} uploaded typefaces stay here; their places take the default typeface again.`)
+          ? t(`${n.count} Schriften des Arbeitsbereichs bleiben hier; ihre Stellen nehmen wieder die Standardschrift.`, `${n.count} typefaces of the workspace stay here; their places take the default typeface again.`)
         : n.code === "flowlet-source"
           ? t(`Alle ${n.count} Dateien des Flowlets werden öffentlich, samt Quelltext. Prüfe, dass keine Zugangsdaten darin stehen.`, `All ${n.count} files of the Flowlet become public, including their source. Check that they contain no credentials.`)
         : n.code === "fonts"
