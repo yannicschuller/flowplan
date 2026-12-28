@@ -19,6 +19,7 @@ const EXEMPT: Record<string, string> = {
   "components/confirm-dialog.tsx": "Radix' dialog (data-state) with its role set",
   "components/context-menu-sheet.tsx": "the list inside a Modal",
   "components/link-preview.tsx": "a person's card under the pointer: only a mouse opens it, and leaving closes it",
+  "components/menu-sheet.tsx": "the menu inside Radix' sheet, which carries the data-state back looks for",
   "components/public-calendar-grid.tsx": "a page for visitors, without the app's back",
   "components/text-menu.tsx": "the tools of a text selection: they go with the selection",
   "components/whiteboard/rack-panels.tsx": "the library beside the board; on phones a Modal",

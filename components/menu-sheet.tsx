@@ -30,7 +30,7 @@ const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSh
 // Such a release counts only after the pointer was moved to the entry.
 let press: { x: number; y: number; inMenu: boolean } | null = null;
 if (typeof window !== "undefined")
-  window.addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, inMenu: e.target instanceof Element && !!e.target.closest("[role=menu]") }), true);
+  window.addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, inMenu: e.target instanceof Element && !!e.target.closest("[data-radix-menu-content]") }), true);
 const openingPress = (e: PointerEvent) => !!press && !press.inMenu && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8;
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
