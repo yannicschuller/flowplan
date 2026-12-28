@@ -2812,7 +2812,7 @@ async function handlePOST(
       }
       if (typeof data.get("spaceId") === "string" && data.get("spaceId")) await requirePlaintextSpace({ id: String(data.get("spaceId")) });
       const fields = Object.fromEntries(
-        ["pageId", "workspaceId", "spaceId", "parentId"]
+        ["pageId", "workspaceId", "spaceId", "parentId", "parentRowId"]
           .map((key) => [key, data.get(key)])
           .filter(([, value]) => typeof value === "string" && value),
       );

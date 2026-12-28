@@ -197,3 +197,26 @@ test("a whiteboard below a record: from the record's dialog and from its documen
   await embed.getByRole("button", { name: "Neues Whiteboard erstellen" }).click();
   await expect.poll(() => stored(`Skizze ${tag}`)).toEqual(["whiteboard", db.id, record.id]);
 });
+
+test("a drawing imported in a record lies below the record", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => (await page.request.post("/api/command", { headers: { origin }, data })).json();
+  const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
+  const db = await command({ action: "page.create", ...where, title: `Zeichnungen ${Date.now()}`, kind: "database" });
+  const record = await command({ action: "row.create", pageId: db.id, cells: { title: "Messe" } });
+  const response = await page.request.post("/api/whiteboards/import", {
+    headers: { origin },
+    multipart: {
+      ...where,
+      parentId: db.id,
+      parentRowId: record.id,
+      file: { name: "Skizze.excalidraw", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ type: "excalidraw", elements: [{ id: "a", type: "rectangle", x: 0, y: 0, width: 50, height: 50 }] })) },
+    },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  const { pageId, id } = await response.json();
+  const board = (await (await page.request.get(`/api/pages/${pageId || id}`)).json()).page;
+  expect(board.parent_row_id).toBe(record.id);
+});

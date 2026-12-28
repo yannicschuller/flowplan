@@ -13,11 +13,13 @@ import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
 import { GearSix } from "@phosphor-icons/react";
 import { LocaleProvider, useLocale, useT } from "./i18n";
+import { useLinkTargetsVersion } from "./page-link-icons-store";
 import { api, PageIcon } from "./ui";
 import { Select } from "./select";
 import { relativeTime } from "./home/format";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { PAGE_LOCALE } from "@/lib/locale-tag";
+import { shownText } from "@/lib/shown-text";
 import { RECENT_LIMITS, recentAttribute, recentConfig, subPagesAttribute, subPagesConfig, tocLevel } from "@/lib/page-blocks";
 import type { PageListItem, PageListResult } from "@/lib/page-blocks-server";
 
@@ -37,7 +39,7 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
       editor.state.doc.descendants((node, pos) => {
         if (node.type.name !== "heading") return true;
         const level = Number(node.attrs.level) || 1;
-        const text = node.textContent.trim();
+        const text = shownText(node).trim();
         if (level <= max && text)
           found.push({
             level,
@@ -54,6 +56,8 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
       .map((h) => ({ level: Number(h.tagName[1]), text: h.textContent!.trim(), go: () => h.scrollIntoView({ block: "start", behavior: "smooth" }) }));
   }, [editor, root, self, max]);
   const [headings, setHeadings] = useState<Heading[]>(read);
+  // Who may read what is behind a link in a heading.
+  const links = useLinkTargetsVersion();
   useEffect(() => {
     setHeadings(read());
     if (!editor) return;
@@ -70,7 +74,7 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
       editor.off("update", update);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [editor, read]);
+  }, [editor, read, links]);
   return headings;
 }
 

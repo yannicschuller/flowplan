@@ -81,3 +81,21 @@ test("a page without a name: an empty title field, and Enter goes on to the text
   await page.reload();
   await expect(page.locator("textarea.page-title")).toHaveValue("");
 });
+
+test("a title emptied just before leaving the page stays empty on the way back", async ({ page }, info) => {
+  const old = `Alt ${info.project.name} ${Date.now()}`;
+  const id = await createPage(page, old);
+  const other = await createPage(page, `Andere ${info.project.name} ${Date.now()}`);
+  await page.goto(`/#page=${id}`);
+  const welcome = page.getByRole("dialog", { name: /Willkommen bei Flowplan/ });
+  if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  const field = page.locator("textarea.page-title");
+  await expect(field).toHaveValue(old);
+  await field.fill("");
+  await page.evaluate((to) => void (location.hash = `page=${to}`), other);
+  await expect(field).toHaveValue(/^Andere/);
+  await expect.poll(() => storedTitle(page, id), { timeout: 10_000 }).toBe("Ohne Titel");
+  await page.evaluate((to) => void (location.hash = `page=${to}`), id);
+  // The kept copy of the page still has the old title; the fresh one follows.
+  await expect(field).toHaveValue("", { timeout: 15_000 });
+});
