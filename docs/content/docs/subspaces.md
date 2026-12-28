@@ -49,7 +49,7 @@ Unterbereiche darin erben diese Rechte wieder, oder sie haben eigene. Die Rechte
 Die Rechte ändert, wer den Unterbereich verwaltet: Eigentümer des Arbeitsbereichs und die Besitzerin oder der Besitzer des Unterbereichs oder eines Bereichs darüber. Auf „Wie Bereich“ zurückstellen oder Rechte vergeben darf nur, wer den Unterbereich selbst sieht.
 
 > [!NOTE]
-> Verschiebst du eine Seite in einen Unterbereich mit eigenen Rechten, sehen sie danach nur noch die Berechtigten; verschiebst du sie hinaus, sehen sie alle, die das Ziel sehen. Verschieben darf, wer in beiden Bereichen bearbeiten darf – wie zwischen Bereichen.
+> Verschiebst du eine Seite in einen Unterbereich mit eigenen Rechten, sehen sie danach nur noch die Berechtigten; verschiebst du sie hinaus, sehen sie alle, die das Ziel sehen. Verschieben darf, wer in beiden Bereichen bearbeiten darf – wie zwischen Bereichen. Aus einem privaten Bereich oder einem Unterbereich mit eigenen Rechten hinaus verschiebt nur, wer ihn verwaltet. {since=0.17.1}
 
 ## Unterbereiche exportieren {since=0.17.0}
 

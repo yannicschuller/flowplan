@@ -81,7 +81,13 @@ function MemberItem({ member: m }: { member: Member }) {
               const role = select.value;
               // The reset below comes back here as a change to the role the member has.
               if (role === m.role) return;
-              if (role === "remove" && !(await confirmDanger(t(`${m.name} aus dem Arbeitsbereich entfernen?`, `Remove ${m.name} from the workspace?`), t("Entfernen", "Remove")))) {
+              if (role === "remove" && !(await confirmDanger(
+                t(
+                  `${m.name} aus dem Arbeitsbereich entfernen? Die Bereiche der Person gehen an dich über, auch die privaten: Du kannst danach lesen, was darin steht.`,
+                  `Remove ${m.name} from the workspace? Their spaces go to you, private ones included: you can then read what is in them.`,
+                ),
+                t("Entfernen", "Remove"),
+              ))) {
                 // Back to the role, with the change event the styled Select
                 // shows its label from – a plain assignment left it on
                 // "Entfernen" (#745).

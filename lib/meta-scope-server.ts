@@ -576,10 +576,12 @@ export async function createTemplateCopies(userId: string, copies: TemplateCopy[
   }
 }
 
-// Reading a template of a space: only who may open that space.
+// Reading a template of a space: only who may open that space. Managing the
+// workspace opens no private space, so none of its templates either.
 export async function canSeeScopedTemplate(user: Identity, template: { workspace_id: string; space_id?: string | null }) {
   if (!template.space_id) return true;
-  if (await canManageTaxonomy(user, template.workspace_id)) return true;
   const space = await one<Space>("SELECT * FROM spaces WHERE id=?", template.space_id);
+  const { privateSpaceOf } = await import("./private-spaces");
+  if (!(space && (await privateSpaceOf(space))) && (await canManageTaxonomy(user, template.workspace_id))) return true;
   return !!space && !space.deleted_at && !!(await spaceRole(user, space));
 }

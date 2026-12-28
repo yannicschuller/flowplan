@@ -1,0 +1,7 @@
+{
+  "section": "security",
+  "de": "Berechtigungen eines Flowlets geben nur noch Mitglieder des Arbeitsbereichs frei, keine Gäste.",
+  "en": "Only members of the workspace approve a Flowlet's permissions, no longer guests.",
+  "fr": "Seuls les membres de l’espace de travail approuvent les autorisations d’un Flowlet, plus les invités.",
+  "zh": "只有工作区成员才能批准 Flowlet 的权限，访客不再可以。"
+}

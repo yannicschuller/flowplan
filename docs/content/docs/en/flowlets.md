@@ -29,7 +29,7 @@ Ready-made Flowlets by others are in the [marketplace](/marketplace#flowlets): r
 ::: steps
 
 1. In a page type `/Flowlet` and pick a block.
-2. The block lists what the Flowlet asks for. **Allow** approves it for this version – once for the workspace. Optional permissions (such as seeing your name) only count when ticked. Viewers see a note until someone who may edit the page approves.
+2. The block lists what the Flowlet asks for. **Allow** approves it for this version – once for the workspace. Optional permissions (such as seeing your name) only count when ticked. Viewers see a note until someone who may edit the page approves. Guests approve nothing, not even on pages they may edit. {since=0.17.1}
 3. **Data sources** in the block's caption: per data source choose a database, optionally a view (its filter and sort apply) and for each property the Flowlet declares a property of the database. Properties of the same name are suggested.
 
 :::

@@ -15,6 +15,7 @@ import { SPACE_ORDER } from "./space-order";
 import { HttpError } from "./auth";
 import { quotaCheckpoint } from "./instance-ops";
 import { pageRole, requireMember, requirePage, spaceRole } from "./permissions";
+import { mayTakeOut } from "./private-spaces";
 import { lockedPageIds, requireUnlocked } from "./journal-extras";
 import { requireRow } from "./row-documents";
 import { hiddenRowIds } from "./row-access";
@@ -151,7 +152,12 @@ export async function recordToPagePlan(user: Identity, databaseId: string, rowId
     throw new HttpError(403, "Dieser Eintrag hat Eigenschaften, die du nicht sehen darfst.");
   const cells = (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
   const count = async (sql: string, ...args: string[]) => (await one<{ n: number }>(sql, ...args))!.n;
-  const targets = await pageTargets(user, database.workspace_id);
+  // Out of a private space only by who manages it.
+  const open = new Map<string, boolean>();
+  const targets = await filterAsync(await pageTargets(user, database.workspace_id), async ({ spaceId }) => {
+    if (!open.has(spaceId)) open.set(spaceId, await mayTakeOut(user, database.space_id, spaceId));
+    return open.get(spaceId)!;
+  });
   // By default the page goes where the database is.
   const fallback =
     targets.find((t) => t.parentId === database.parent_id && t.spaceId === database.space_id) ||

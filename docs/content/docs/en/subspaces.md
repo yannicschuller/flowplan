@@ -49,7 +49,7 @@ Sub-spaces inside inherit this again, or have their own. The permissions apply w
 The access is changed by whoever manages the sub-space: workspace owners and the owner of the sub-space or of a space above it. Switching back to “Like Space” or giving rights only works for someone who sees the sub-space themselves.
 
 > [!NOTE]
-> Moving a page into a sub-space with own access leaves it visible only to those with access; moving it out makes it visible to everyone who sees the destination. Moving needs edit rights in both – as between spaces.
+> Moving a page into a sub-space with own access leaves it visible only to those with access; moving it out makes it visible to everyone who sees the destination. Moving needs edit rights in both – as between spaces. Out of a private space or a sub-space with own access, only whoever manages it moves pages. {since=0.17.1}
 
 ## Export sub-spaces {since=0.17.0}
 

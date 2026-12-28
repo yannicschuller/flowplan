@@ -34,10 +34,10 @@ for (const [key, cases] of Object.entries({ ...listRoutes, ...singleRoutes, ...a
       assert.deepEqual(known.map(([name]) => name).filter((name) => ![...MANAGED, ...(CARRIED[key] ?? [])].includes(name)), []);
     });
 
-// A template is managed by its creator and the owners of the workspace, with
-// what it holds; to everybody else a private space's stays closed.
+// A template of a private space is only for its creator and who may open that
+// space; owning the workspace opens neither.
 test("GET templates/[template]/export, a template of a private space", async () => {
   const ask = async () => await send(editor, "GET", { path: `templates/${hidden.template}/export`, query: `workspace=${workspace}` });
   assert.equal((await undone(ask)).status, 403);
-  assert.equal((await undone(async () => (await coOwner(), await ask()))).status, 200);
+  assert.equal((await undone(async () => (await coOwner(), await ask()))).status, 403);
 });

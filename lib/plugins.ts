@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { all, audit, id, lockFor, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
-import { requireMember, requirePage } from "./permissions";
+import { isGuest, requireMember, requirePage } from "./permissions";
 import { requireModuleIn } from "./workspace-modules";
 import { moduleOff, requireModule } from "./instance-modules";
 import { safeFetch } from "./safe-fetch";
@@ -284,10 +284,12 @@ export async function pluginsForPage(user: Identity, pageId: string) {
   );
   return { plugins: await viewsWithEdit(user, page.workspace_id, rows) };
 }
-// The views with "Edit" at a Flowlet's block or widget (lib/flowlet-drafts.ts).
+// The views with "Edit" at a Flowlet's block or widget (lib/flowlet-drafts.ts),
+// and whether the person may approve its permissions (members, not guests).
 async function viewsWithEdit(user: Identity, workspaceId: string, rows: PluginRow[]) {
   const editable = await editableFlowlets(user, workspaceId);
-  return (await views(rows)).map((view) => (view.kind === "bundle" ? { ...view, canEdit: editable(rows.find((r) => r.id === view.id)?.created_by ?? null) } : view));
+  const canApprove = !(await isGuest(user, workspaceId));
+  return (await views(rows)).map((view) => (view.kind === "bundle" ? { ...view, canApprove, canEdit: editable(rows.find((r) => r.id === view.id)?.created_by ?? null) } : view));
 }
 // The version a block is pinned to (`data-plugin-version`), as the page's
 // list has the active one; null when it is gone, not approved or no longer
