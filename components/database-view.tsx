@@ -1,4 +1,5 @@
 "use client";
+import { counted } from "@/lib/counted";
 import { useWorkspaceChanges } from "./use-workspace-changes";
 import { CopyButton } from "./confirm-button";
 import { isSlaState, SlaChip, slaWords } from "./sla-chip";
@@ -6317,7 +6318,7 @@ function DatabaseViewBody({
           {/* A table says the counts once, in its footer (#1347). */}
           {view.type !== "table" && (
             <span>
-              {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length === 1 ? t("1 Eintrag", "1 record") : `${shown.length} ${t("Einträge", "records")}`}
+              {counted(t, "groups", groups.length)} · {counted(t, "records", shown.length)}
             </span>
           )}
           <button
@@ -6684,8 +6685,8 @@ function DatabaseViewBody({
                         {index === 0 && !pageSize && shown.length > 0 && (
                           <span className="record-count">
                             {/* Grouped: the groups too – said once, here (#1347). */}
-                            {grouped && `${groups.length.toLocaleString(LOCALE_TAG)} ${t("Gruppen ·", "Groups ·")} `}
-                            {shownCount === 1 ? t("1 Eintrag", "1 record") : `${shownCount.toLocaleString(LOCALE_TAG)} ${t("Einträge", "records")}`}
+                            {grouped && `${counted(t, "groups", groups.length)} · `}
+                            {counted(t, "records", shownCount)}
                           </span>
                         )}
                         <button
@@ -8247,7 +8248,7 @@ function DatabaseViewBody({
         }
       >
         <p>
-          {selectionRows.length} {t("ausgewählte Einträge. Vor der Änderung wird eine Datenbankversion gesichert.", "selected records. A database version is saved before the change.")}
+          {t("Ausgewählt:", "Selected:")} {counted(t, "records", selectionRows.length)}. {t("Vor der Änderung wird eine Datenbankversion gesichert.", "A database version is saved before the change.")}
         </p>
         {bulk === "update" && (
           <>

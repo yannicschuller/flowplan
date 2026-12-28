@@ -283,7 +283,7 @@ export default function DatabaseFeed({
       {rows.length > 0 && (
         <div className="feed-toolbar">
           <p className="feed-count muted" role="status">
-            {Math.min(limit, rows.length)} {t("von", "of")}{" "}{rows.length} {t("Einträgen", "records")}
+            {rows.length === 1 ? t("1 Eintrag", "1 record") : <>{Math.min(limit, rows.length)} {t("von", "of")}{" "}{rows.length} {t("Einträgen", "records")}</>}
           </p>
           {foldable && (
             <button type="button" className="feed-fold-all" onClick={() => setFolds(withFeedAllFolded(!allFolded))}>

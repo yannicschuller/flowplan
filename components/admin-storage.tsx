@@ -103,7 +103,7 @@ function Breakdown({
               <span>{p.label}</span>
               {p.files !== undefined && (
                 <small>
-                  {number(p.files)} {t("Dateien", "Files")}
+                  {counted(t, "files", p.files)}
                 </small>
               )}
               <strong>{bytes(p.bytes)}</strong>
@@ -164,7 +164,7 @@ export function StorageUsage({ storage }: { storage: Awaited<ReturnType<typeof u
       <SettingRow wide label={t("SQLite-Datenbank", "SQLite database")} description={bytes(data.local.databaseBytes)}>
         <Breakdown parts={data.local.database} label={t("Aufteilung der Datenbank", "Database breakdown")} />
       </SettingRow>
-      <SettingRow wide label={t("Hochgeladene Dateien", "Uploaded files")} description={`${bytes(data.local.uploads.bytes)} · ${number(data.local.uploads.files)} ${t("Dateien", "Files")}`}>
+      <SettingRow wide label={t("Hochgeladene Dateien", "Uploaded files")} description={`${bytes(data.local.uploads.bytes)} · ${counted(t, "files", data.local.uploads.files)}`}>
         <Breakdown parts={data.local.uploads.byType} label={t("Dateien nach Art", "Files by kind")} />
         <p className="muted">
           {data.local.uploads.versions.files

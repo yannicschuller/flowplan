@@ -1,4 +1,5 @@
 "use client";
+import { counted } from "@/lib/counted";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ChartMeasures } from "./chart-measures";
 import { useT } from "./i18n";
@@ -1247,7 +1248,7 @@ export default function DatabaseChart({
           {/* In a tile with several values the legend names them. */}
           {!(valuesFolded && measured) && (valuesFolded ? <h3>{title}</h3> : <h2>{title}</h2>)}
           <p className="muted">
-            {rows.length} {t("Einträge ·", "records ·")}{" "}{points.length} {flow ? t("Flüsse", "Flows") : t("Gruppen", "Groups")}
+            {counted(t, "records", rows.length)} · {counted(t, flow ? "flows" : "groups", points.length)}
           </p>
         </div>
         <div className="chart-actions">
@@ -1424,7 +1425,7 @@ export default function DatabaseChart({
         onClose={() => setSelected(null)}
       >
         <p className="muted">
-          {selectedPoint?.rows.length || 0} {t("Einträge ·", "records ·")}{" "}{title}:{" "}
+          {counted(t, "records", selectedPoint?.rows.length || 0)} · {title}:{" "}
           {(selectedSeries === undefined ? number : numberOf(selectedSeries))(selectedPoint?.value ?? null)}
         </p>
         <div className="chart-entry-list">

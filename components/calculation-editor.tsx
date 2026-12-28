@@ -1,4 +1,5 @@
 "use client";
+import { counted } from "@/lib/counted";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { useState } from "react";
@@ -87,7 +88,7 @@ export default function CalculationEditor({
           aria-label={t("Berechnungsvorschau", "Calculation preview")}
           role="region"
         >
-          <small>{rows.length} {t("Einträge", "records")}</small>
+          <small>{counted(t, "records", rows.length)}</small>
           <output aria-label={t("Berechnungsergebnis", "Calculation result")}>
             {result ? summaryText(result, undefined, t) : t("Keine Berechnung", "No calculation")}
           </output>

@@ -2,6 +2,7 @@
 // The workspace as a graph: pages are dots, links between them are lines.
 // A small force layout places linked pages close together; drag to pan,
 // scroll or pinch to zoom, click a page to open it.
+import { counted } from "@/lib/counted";
 import { useT } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Graph, MagnifyingGlass } from "@phosphor-icons/react";
@@ -241,9 +242,9 @@ export function PageGraph({
           </Select>
         </label>
         <span className="graph-count">
-          {pageCount} {t("Seiten ·", "pages ·")}{" "}
-          {dayCount > 0 && <>{dayCount} {t("Journaltage ·", "journal days ·")}{" "}</>}
-          {edges.filter((e) => e.kind === "link").length} {t("Links", "links")}
+          {counted(t, "pages", pageCount)} ·{" "}
+          {dayCount > 0 && <>{counted(t, "journalDays", dayCount)} ·{" "}</>}
+          {counted(t, "links", edges.filter((e) => e.kind === "link").length)}
         </span>
       </div>
       {!graph ? (

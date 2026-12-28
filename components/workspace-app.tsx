@@ -10095,7 +10095,9 @@ export default function WorkspaceApp({
                   `${selectedPages.length} Seiten werden Einträge der Datenbank. Was sich dabei ändert, siehst du im nächsten Schritt.`,
                   `${selectedPages.length} pages become records of the database. The next step shows what changes.`,
                 )
-              : `${selectedPages.length} ${t("Seiten mit ihren Unterseiten verschieben.", "Move pages with their sub-pages.")}`}
+              : selectedPages.length === 1
+                ? t("1 Seite mit ihren Unterseiten verschieben.", "Move 1 page with its sub-pages.")
+                : t(`${selectedPages.length} Seiten mit ihren Unterseiten verschieben.`, `Move ${selectedPages.length} pages with their sub-pages.`)}
           </p>
           <div className="modal-actions">
             <button
@@ -10120,7 +10122,9 @@ export default function WorkspaceApp({
         title={t("Seiten in den Papierkorb", "Move pages to trash")}
       >
         <p>
-          {selectedPages.length} {t("Seiten samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.", "Move the pages and their sub-pages to the trash? Shares and publications end.")}
+          {selectedPages.length === 1
+            ? t("1 Seite samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.", "Move 1 page and its sub-pages to the trash? Shares and publications end.")
+            : t(`${selectedPages.length} Seiten samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.`, `Move ${selectedPages.length} pages and their sub-pages to the trash? Shares and publications end.`)}
         </p>
         <div className="modal-actions">
           <button className="button" onClick={() => setBulkDialog(null)}>

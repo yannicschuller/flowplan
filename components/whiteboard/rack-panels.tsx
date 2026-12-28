@@ -4,6 +4,7 @@
 // list, JSON import/export and the NetBox import. Racks, devices and cables
 // are ordinary board elements (lib/whiteboard-rack.ts), so everything here
 // is a normal, undoable board edit that collaborators see live.
+import { counted } from "@/lib/counted";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -439,7 +440,7 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
         <small>
           {device.mount === "left" || device.mount === "right" ? "0U" : `${device.height} U`}
           {device.powerW ? ` · ${formatPower(device.powerW)}` : ""}
-          {device.ports.length ? ` · ${device.ports.length} ${t("Ports", "ports")}` : ""}
+          {device.ports.length ? ` · ${counted(t, "ports", device.ports.length)}` : ""}
         </small>
       </button>
       {extra}

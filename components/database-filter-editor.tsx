@@ -1,4 +1,5 @@
 "use client";
+import { counted } from "@/lib/counted";
 import { NumberTextInput } from "./number-text-input";
 import { SLA_STATES, SLA_STATE_TEXT } from "@/lib/sla-schema";
 import { useThisRecord } from "./this-record-context";
@@ -634,7 +635,7 @@ export default function DatabaseFilterEditor({
         {t("Bedingungen und Gruppen kombinieren. Änderungen werden mit „Anwenden“ gespeichert.", "Combine conditions and groups. Changes are saved with “Apply”.")}
       </p>
       <div className="filter-preview" role="status">
-        {preview} {t("von", "of")}{" "}{rows.length} {t("Einträgen passen ·", "records match ·")}{" "}{count} {t("Bedingungen", "Conditions")}
+        {rows.length === 1 ? t(`${preview} von 1 Eintrag passt`, `${preview} of 1 record matches`) : t(`${preview} von ${rows.length} Einträgen passen`, `${preview} of ${rows.length} records match`)} · {counted(t, "conditions", count)}
       </div>
       {stale && (
         <div className="filter-conflict" role="alert">
