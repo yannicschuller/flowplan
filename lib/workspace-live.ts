@@ -96,6 +96,8 @@ const hub = globalThis as unknown as {
     remote: Changes;
     versions: Map<string, string> | null;
     generation: number;
+    // writeGeneration() when the timer started: what the first look is held against.
+    started: number;
     timer: ReturnType<typeof setInterval> | null;
     // The round in progress.
     running: Promise<void> | null;
@@ -109,6 +111,7 @@ const state = (hub.flowplanWorkspaceLive ??= {
   remote: empty(),
   versions: null,
   generation: -1,
+  started: -1,
   timer: null,
   running: null,
   bus: false,
@@ -133,10 +136,14 @@ function ensureTimer() {
     onBus("workspace", (payload) => received(payload as BusMessage));
   }
   if (state.timer || !needed()) return;
+  state.started = writeGeneration();
   state.timer = setInterval(() => {
     if (!state.running) void tick();
   }, TICK_MS);
   state.timer.unref?.();
+  // The first look at once, not a tick later: the shorter the gap, the
+  // rarer a write falls into it (versionChanges).
+  if (!state.versions && !state.running) void tick();
 }
 
 // The content of these pages changed (records, comments, its settings).
@@ -250,13 +257,18 @@ function received(message: BusMessage) {
 }
 
 // The versions of lib/cache-versions.ts: which of them moved since the last
-// look. The first look only notes them.
+// look. The first look has nothing to compare with: it only notes them, unless
+// something was written since the timer started – that would pass for known
+// and never be told, so every workspace looks again.
 async function versionChanges(changes: Changes): Promise<Record<string, string> | undefined> {
   const rows = await all<{ name: string; version: number | string }>("SELECT name,version FROM cache_versions");
   const now = new Map(rows.map((r) => [r.name, String(r.version)]));
   const before = state.versions;
   state.versions = now;
-  if (!before) return undefined;
+  if (!before) {
+    if (writeGeneration() !== state.started) changes.trees.add("*");
+    return undefined;
+  }
   const moved: Record<string, string> = {};
   for (const [name, version] of now) {
     if (before.get(name) === version) continue;

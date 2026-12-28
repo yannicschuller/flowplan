@@ -316,7 +316,7 @@ test("every node type of the document schema has a form or a name", async () => 
     ),
     p({ type: "mention", attrs: { userId: ben.id, label: "Old name" } }, t(" "), { type: "mention", attrs: { userId: zoe.id, label: "Zoe Fremd" } }),
     p({ type: "pageLink", attrs: { href: `/#page=${linked}`, title: "Old title" } }, t(" "), { type: "pageLink", attrs: { href: `/#page=${secret}`, title: "Takeover" } }, t(" "), { type: "pageLink", attrs: { href: `/#page=${deals}&row=${rowIds.ACME}`, title: "x" } }, t(" "), { type: "pageLink", attrs: { href: `/#page=${deals}&row=${rowIds.Hidden}`, title: "Hidden" } }),
-    p({ type: "tagMention", attrs: { id: "", name: "news" } }, { type: "statusBadge", attrs: { text: "Live", color: "green" } }, { type: "dateChip", attrs: { date: "2026-12-24", time: "14:00", zone: "Europe/Berlin" } }, { type: "mathInline", attrs: { expression: "x^2" } }, { type: "footnote", attrs: { note: "A note" } }, { type: "citation", attrs: { key: "k", item: JSON.stringify({ id: "k", type: "book", title: "Great Book", author: [{ family: "Miller" }] }), locator: "" } }),
+    p({ type: "tagMention", attrs: { id: "", name: "news" } }, { type: "recordValue", attrs: { href: `/#page=${deals}&row=${rowIds.ACME}`, field: "title" } }, { type: "statusBadge", attrs: { text: "Live", color: "green" } }, { type: "dateChip", attrs: { date: "2026-12-24", time: "14:00", zone: "Europe/Berlin" } }, { type: "mathInline", attrs: { expression: "x^2" } }, { type: "footnote", attrs: { note: "A note" } }, { type: "citation", attrs: { key: "k", item: JSON.stringify({ id: "k", type: "book", title: "Great Book", author: [{ family: "Miller" }] }), locator: "" } }),
     { type: "bulletList", content: [item("listItem", {}, p(t("one")), { type: "orderedList", content: [item("listItem", {}, p(t("nested")))] }), item("listItem", {}, p(t("two")), { type: "codeBlock", attrs: { language: "ts" }, content: [t("let a")] }), item("listItem", {}, p(t("three")))] },
     { type: "taskList", content: [item("taskItem", { checked: true, due: "2026-12-24", assignees: JSON.stringify([{ id: ben.id, name: "B" }]) }, p(t("done"))), item("taskItem", { checked: false }, p(t("open")))] },
     { type: "blockquote", content: [p(t("quoted"))] },
@@ -380,7 +380,7 @@ test("every node type of the document schema has a form or a name", async () => 
   ] });
   assert.equal(spansText((blocks[3] as any).spans), "@Ben Kurz @Unknown person");
   assert.equal(spansText((blocks[4] as any).spans), "Handbook Page not available ACME Page not available");
-  assert.equal(spansText((blocks[5] as any).spans), "#newsLiveThu 24 Dec, 14:00x^2 (A note)(Miller)".replace("(Miller)", spansText((blocks[5] as any).spans).split("(A note)")[1]));
+  assert.equal(spansText((blocks[5] as any).spans), "#newsNot availableLiveThu 24 Dec, 14:00x^2 (A note)(Miller)".replace("(Miller)", spansText((blocks[5] as any).spans).split("(A note)")[1]));
   assert.deepEqual(blocks.slice(6, 10), [
     { type: "list", ordered: false, items: [{ spans: [{ text: "one" }], depth: 0 }, { spans: [{ text: "nested" }], depth: 1, ordered: true }, { spans: [{ text: "two" }], depth: 0 }] },
     { type: "code", text: "let a", language: "typescript" },

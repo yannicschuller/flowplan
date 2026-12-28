@@ -354,6 +354,18 @@ export function markdownToRawHtml(
       return `<span data-cloze="${Number(token.n)}"${hint}>${this.parser.parseInline(token.tokens || [])}</span>`;
     },
   };
+  // A property of a record (#1885) as the source view and backups write it:
+  // the whole element, only in this exact form (the cleaning checks its ids).
+  const recordValue: TokenizerAndRendererExtension = {
+    name: "recordValue",
+    level: "inline",
+    start: (src: string) => inlineStart(src, '<span class="live-value"', 26),
+    tokenizer(src: string) {
+      const found = /^<span class="live-value" data-record-value="[^"<>]{0,200}"(?: data-record-field="[\w-]{1,64}")?>[^<>\n]{0,400}<\/span>/.exec(src);
+      return found ? { type: "recordValue", raw: found[0] } : undefined;
+    },
+    renderer: (token) => token.raw,
+  };
   // Formulas written with dollars (#446, the rule of lib/math-dollars.ts,
   // as Pandoc reads them; pasted text follows it too, lib/chat-paste.ts):
   // $…$ and $$…$$ inside text are inline formulas – the editor has no
@@ -407,6 +419,7 @@ export function markdownToRawHtml(
       pageBreak,
       cloze,
       dollarMath,
+      recordValue,
       dollarMathBlock,
     ],
     hooks: { processAllTokens: (tokens) => attachCaptions(tokens as Token[]) },

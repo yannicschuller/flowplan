@@ -39,6 +39,7 @@ import { headerNames } from "./table-database";
 import { contentMarkdown } from "./content-column";
 import type { Field, Identity, Page, Role, Row, View } from "./types";
 import { labelsFor } from "./link-labels-server";
+import { withRecordValues } from "./record-values-server";
 
 // The largest window; the views ask for WINDOW_STEP at a time.
 export const WINDOW_MAX = 1000;
@@ -228,7 +229,7 @@ export async function windowCsv(user: Identity, pageId: string, request: { view?
         )
       ).map((r) => [r.id, r.source || ""]),
     );
-    return { name: contentName, values: await mapAsync(records, async (r) => contentMarkdown(await labelsFor(user, sources.get(r.id) || ""), note)) };
+    return { name: contentName, values: await mapAsync(records, async (r) => contentMarkdown(await withRecordValues(user, await labelsFor(user, sources.get(r.id) || "")), note)) };
   };
   const header = databaseCsv(wanted, fields, [], ctx, request.content ? { name: contentName, values: [] } : undefined);
   const rows = found.rows;

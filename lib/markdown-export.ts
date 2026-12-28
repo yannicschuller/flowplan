@@ -70,6 +70,7 @@ import { splitViewSource, viewFromParams, viewQuery, viewSource } from "./image-
 import { drawImageView, viewableMime } from "./image-view-render";
 import { withLiveFileNames } from "./file-live-names-server";
 import { labelledItems, labelsFor, memberLabels } from "./link-labels-server";
+import { recordValueTexts } from "./record-values-server";
 export type MarkdownExportOptions = {
   // One page (with its sub-pages) or a whole space: every top-level page
   // in a folder of its own, named like the scheduled export
@@ -110,6 +111,11 @@ export type MarkdownExportOptions = {
   // what MCP's read_page gives, so a round trip keeps them. The download
   // keeps the human-friendly forms.
   directives?: boolean;
+  // Properties of records shown in the text (#1885) keep their reference
+  // instead of the value this person sees now (backups and Git: a value
+  // would change the file with every edit of the record, and a restored
+  // text would no longer follow it).
+  recordRefs?: boolean;
   // Only these records of the database (MCP read_page, by position after
   // the person's visibility): the table and the records' texts of a large
   // database are read in parts; the answer says how many there are.
@@ -608,8 +614,12 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     // the files this person may take along.
     // Titles of linked pages only as far as this person may open them.
     html = await withLiveFileNames(await labelsFor(user, html), { workspaceId, readable: async (id) => !!(await fileInfo(id)) });
+    // Properties of records in the text (#1885): their values for this
+    // person; none for a trusted contact, whom the export shows no other
+    // database.
+    const recordValue = options.recordRefs ? undefined : options.emergency ? unavailable : await recordValueTexts(user, html, { forAi: options.forAi });
     try {
-      return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives }));
+      return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives, recordValue, recordRefs: options.recordRefs }));
     } catch (error) {
       if (
         error instanceof Error &&

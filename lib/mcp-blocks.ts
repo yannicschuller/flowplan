@@ -14,6 +14,7 @@
 //     document the writer may read,
 //   - a tag (#984) is one of the page's workspace and space (an unknown
 //     one stays its "#Name" as text; no tag is created),
+//   - a record's property (#1885) is one the writer may read,
 //   - a day of the journal is the one "@heute" links (lib/journal-days.ts
 //     journalDayLink: today's entry may be created, other days must exist),
 //   - synced, query and linked database blocks (phase 2): a block the
@@ -53,6 +54,8 @@ import { isGuest, memberRole, pageRole, requirePage, spaceRole } from "./permiss
 import { withLookups } from "./resolve-ahead";
 import type { Identity, Page, Space, View } from "./types";
 import { parseTaskAssignees } from "./task-assignee";
+import { RECORD_VALUE, recordValueKey, recordValueOfNode } from "./record-value-node";
+import { recordValues, recordValueTexts } from "./record-values-server";
 
 // What the stored text holds that a write may keep: blocks behind
 // placeholders, mention labels, link card pictures.
@@ -65,10 +68,11 @@ type Existing = {
   synced: Set<string>;
   queries: Map<string, string>;
   linked: Map<string, Record<string, unknown>>;
+  values: Set<string>;
 };
 const blockHtml = (node: Record<string, unknown>) => jsonHtml({ type: "doc", content: [node] });
 function existingBlocks(html: string | null | undefined): Existing {
-  const existing: Existing = { kept: new Map(), labels: new Set(), pictures: new Set(), synced: new Set(), queries: new Map(), linked: new Map() };
+  const existing: Existing = { kept: new Map(), labels: new Set(), pictures: new Set(), synced: new Set(), queries: new Map(), linked: new Map(), values: new Set() };
   if (!html) return existing;
   const doc = documentSchema().nodeFromJSON(htmlJson(cleanHtml(html)));
   doc.descendants((node) => {
@@ -83,6 +87,10 @@ function existingBlocks(html: string | null | undefined): Existing {
     if (node.type.name === "mention") existing.labels.add(`${node.attrs.userId}\u0000${node.attrs.label}`);
     // The people a task is given to (#998), written as mentions after "👤".
     if (node.type.name === "taskItem") for (const p of parseTaskAssignees(node.attrs.assignees)) existing.labels.add(`${p.id}\u0000${p.name}`);
+    if (node.type.name === RECORD_VALUE) {
+      const ref = recordValueOfNode(node);
+      if (ref) existing.values.add(recordValueKey(ref));
+    }
     if (node.type.name === "linkCard" && node.attrs.image) existing.pictures.add(`${node.attrs.url}\u0000${node.attrs.image}`);
     return true;
   });
@@ -163,6 +171,15 @@ export async function mcpMarkdownHtml(
           host.page.space_id,
         );
         return tag ? { name: tag.name } : null;
+      }
+      // A record's property (#1885): one the text shows already stays, also
+      // one this person may not see; a new one is a property they may read.
+      case "value": {
+        const [pageId, rowId, fieldId] = args;
+        const ref = { pageId, rowId, fieldId };
+        if (!stored().values.has(recordValueKey(ref)) && !(await recordValues(user, [ref])).get(recordValueKey(ref)))
+          throw refused("Diese Eigenschaft gibt es nicht oder du kannst sie nicht lesen.");
+        return { ok: "1" };
       }
       case "day": {
         const day = await journalDayLink(user, workspaceId, { date: args[0], today: new Date().toISOString().slice(0, 10), fromPageId: host.page.id });
@@ -313,6 +330,7 @@ async function linkedView(user: Identity, workspaceId: string, source: string, v
 // A record's document (get_record) in the same lossless form as read_page:
 // embedded pages by title when the reader may read them.
 export async function directiveMarkdown(user: Identity, html: string, context: MarkdownContext) {
+  const recordValue = await recordValueTexts(user, html);
   return await withLookups<MarkdownContext, string>(
     {
       ...context,
@@ -324,6 +342,6 @@ export async function directiveMarkdown(user: Identity, html: string, context: M
         }
       },
     },
-    (lookups) => htmlToMarkdown(html, lookups, { directives: true }),
+    (lookups) => htmlToMarkdown(html, lookups, { directives: true, recordValue }),
   );
 }

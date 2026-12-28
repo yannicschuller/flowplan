@@ -667,6 +667,15 @@ export async function publishedHtml(
     // it too; otherwise neither the page nor its section is named.
     if ("data-page-embed" in attrs && !pageIds.has(embedPageId(attrs["data-page-embed"])))
       for (const attr of ["data-page-embed", "data-embed-block", "data-embed-heading"]) if (attrs[attr]) hide(attrs, attr);
+    // A record's property (#1885): neither the record nor the property is
+    // named, and nobody but a member sees its value.
+    if ("data-record-value" in attrs) {
+      if (hidden && attrs["data-record-value"]) for (const attr of ["data-record-value", "data-record-field"]) hide(attrs, attr);
+      else {
+        attrs["data-record-value"] = "";
+        delete attrs["data-record-field"];
+      }
+    }
     for (const attr of ["src", "href", "data-pdf", "data-model"]) {
       const file = /^\/api\/files\/([\w-]+)$/.exec(attrs[attr] || "");
       if (file) {

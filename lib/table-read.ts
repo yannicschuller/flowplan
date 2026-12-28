@@ -6,12 +6,15 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { captionText } from "./block-captions";
 import type { TableCell } from "./table-database";
+import { RECORD_VALUE, shownRecordValue } from "./record-value-node";
 import { escapeInline, safeHref, serializeInline, type InlineRun } from "./inline-markdown";
 
 function leafText(node: PMNode) {
   if (node.type.name === "hardBreak") return "\n";
   const attrs = node.attrs as Record<string, unknown>;
   if (node.type.name === "mention" && attrs.label) return `@${attrs.label}`;
+  // A record's property (#1885): its value as the person sees it now.
+  if (node.type.name === RECORD_VALUE) return shownRecordValue(node);
   for (const key of ["label", "title", "expression"])
     if (typeof attrs[key] === "string" && attrs[key]) return String(attrs[key]);
   return "";

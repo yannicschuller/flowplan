@@ -14,6 +14,7 @@ import type { Field, Identity, Page, Row } from "../types";
 import { aiFilter, requireAiRead } from "./access";
 import { aiCompletedSection } from "./journal-completed";
 import { labelsFor } from "../link-labels-server";
+import { withRecordValues } from "../record-values-server";
 
 // A page (without its title heading) or one record of a database
 // (properties as frontmatter, then the document) as Markdown. A journal day
@@ -150,7 +151,7 @@ export async function aiDatabaseText(
       const text = value(row, field);
       if (text) lines.push(`- ${field.name}: ${text}`);
     }
-    const body = htmlText(await labelsFor(user, documents.get(row.id) ?? row.content ?? ""));
+    const body = htmlText(await withRecordValues(user, await labelsFor(user, documents.get(row.id) ?? row.content ?? ""), { forAi: true }));
     if (body) lines.push(body.length > limits.documentChars ? body.slice(0, limits.documentChars) + " …" : body);
     const part = lines.join("\n");
     if (parts.length && size + part.length > limits.maxChars) break;

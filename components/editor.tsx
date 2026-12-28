@@ -200,6 +200,8 @@ import { EmojiSuggest, useEmojiSuggest } from "./emoji-suggest";
 import { TaskDateSuggest, useTaskDateSuggest } from "./task-date-suggest";
 import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
 import { TagMentionView, useMentionTags } from "./tag-mention-view";
+import { RecordValueView } from "./record-value-view";
+import { RECORD_VALUE, recordValueHref } from "@/lib/record-value-node";
 import { tagsForPage } from "@/lib/tag-mention";
 import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "./format-menus";
@@ -682,8 +684,13 @@ function DocumentEditor({
   // Opened by "/Seitenlink als Karte" (#1000): a page or record picked is
   // inserted as a card; any other opening of the dialog clears it.
   const referenceAsCard = useRef(false);
+  // Opened by "/Eigenschaft eines Eintrags" (#1885): records only, and one
+  // picked goes on to its properties.
+  const [referenceProperty, setReferenceProperty] = useState(false);
   useEffect(() => {
-    if (!references) referenceAsCard.current = false;
+    if (references) return;
+    referenceAsCard.current = false;
+    setReferenceProperty(false);
   }, [references]);
   // …in a task's line (#997, #998): people first, a person picked is who
   // the task is given to (lib/task-assignee.ts), not a mention in its text.
@@ -1274,6 +1281,8 @@ function DocumentEditor({
         PageLink,
         // Tags in the text (#984): chips in the tag's look that open its pages.
         TagMentionView,
+        // Properties of records (#1885): their current values, a click opens the record.
+        RecordValueView,
         // Dates (#983): a click opens the chip's dialog.
         DateChip.configure({ onOpen: (pos) => openDateChip.current(pos) }),
         // The linked page's or record's own icon in front of the link (#96).
@@ -3047,6 +3056,21 @@ function DocumentEditor({
         setReferences(true);
       },
     },
+    // A record's property, shown live in the sentence (#1885).
+    {
+      id: "record-property",
+      group: "database",
+      name: t("Eigenschaft eines Eintrags", "Property of a record"),
+      keywords: ["eigenschaft", "property", "propriété", "wert", "value", "eintrag", "record", "live", "feld", "field", "status"],
+      description: t("Den aktuellen Wert einer Eigenschaft im Text zeigen", "Show a property's current value in the text"),
+      icon: Tag,
+      run: () => {
+        referenceByAt.current = false;
+        setReferenceTask(false);
+        setReferenceProperty(true);
+        setReferences(true);
+      },
+    },
     // A page link as a card over the full width (#1000): the same choice
     // of a page or record, inserted as a card.
     {
@@ -3736,6 +3760,17 @@ function DocumentEditor({
         ?.chain()
         .focus()
         .insertContent([{ type: DATE_CHIP, attrs: choice.value }, { type: "text", text: " " }])
+        .run();
+      setReferences(false);
+      setReferenceQuery("");
+      return;
+    }
+    // A record's property (#1885): the reference and a space after it.
+    if (choice.kind === "property") {
+      editor
+        ?.chain()
+        .focus()
+        .insertContent([{ type: RECORD_VALUE, attrs: { href: recordValueHref({ pageId: choice.record.id, rowId: choice.record.rowId }), field: choice.fieldId } }, { type: "text", text: " " }])
         .run();
       setReferences(false);
       setReferenceQuery("");
@@ -5175,6 +5210,7 @@ function DocumentEditor({
         excludeRowId={rowId}
         files
         dates
+        properties={referenceProperty ? "only" : "too"}
         peopleFirst={referenceTask}
         selfId={userId}
         extra={{

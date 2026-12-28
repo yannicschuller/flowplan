@@ -21,6 +21,7 @@ Plain Markdown covers headings, lists, tasks, tables, callouts, toggles, tabs, c
 | `:mention[2026-12-05]{date=2026-12-05}` | The journal day of that date, like **@today** |
 | `:date[2026-12-05]`, `:date[2026-12-05T14:00+01:00]{zone=Europe/Berlin}` | A [date](/links-and-mentions#dates-and-times) as a chip, with a time and its time zone {since=0.14.0} |
 | `:badge[Done]{color=green}` | A status badge: `gray`, `blue`, `green`, `red`, `yellow`, `orange`, `purple`, `pink` or `teal` |
+| `:value[Open]{database=<id> record=<id> property=<id>}` | A record's property, live in the text. The label is the value you see; only the reference is written {since=0.17.1} |
 | `:spoiler[the answer]` | Spoiler text; Markdown inside works (`:spoiler[**bold**]`) |
 
 ### On a line of their own

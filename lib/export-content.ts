@@ -52,6 +52,7 @@ import { viewRowIds } from "./row-window";
 import { PDF_MAX_RECORDS } from "./print-options";
 import { withLiveFileNames } from "./file-live-names-server";
 import { labelledItems, labelsFor, memberLabels } from "./link-labels-server";
+import { withRecordValues } from "./record-values-server";
 
 export type ExportSelection = {
   pageId?: string;
@@ -417,10 +418,11 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     return source ? await still(source, html) : html;
   };
   const expand = async (host: Page, html: string, rowId?: string) =>
-    await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, await still(host, await labelsFor(user, html), rowId), embedMemo, [host.id], embedded), queryMemo), {
+    // Last the properties of records (#1885), also those in embedded pages.
+    await withRecordValues(user, await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, await still(host, await labelsFor(user, html), rowId), embedMemo, [host.id], embedded), queryMemo), {
       workspaceId,
       readable: async (id) => !!(await fileInfo(`/api/files/${id}`)),
-    });
+    }));
   let name = space ? space.name : root!.title;
   // Tags and properties of a document page (#1205), as text.
   const pageMeta = async (page: Page) => {

@@ -179,6 +179,12 @@ export async function copyPublication(user: Identity, input: unknown) {
           delete attrs["data-embed-heading"];
         }
       }
+      // A record's property (#1885) says "Not available" in the copy: the
+      // record is not named.
+      if ("data-record-value" in attrs) {
+        attrs["data-record-value"] = "";
+        delete attrs["data-record-field"];
+      }
       for (const key of ["src", "href", "data-pdf", "data-model"]) {
         if (!attrs[key]) continue;
         if (fileIdOf(attrs[key])) {

@@ -31,6 +31,7 @@ import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
 import { exportImageSource } from "./image-view";
 import { TAG_MENTION, tagMentionText } from "./tag-mention";
+import { RECORD_VALUE } from "./record-value-node";
 import { taskAssigneesText } from "./task-assignee";
 import { latexToTypst } from "./latex-typst";
 
@@ -136,7 +137,7 @@ export function documentTypst(html: string, context: TypstContext): string {
     if (name === TAG_MENTION) return typstText(tagMentionText(String(node.attrs.name || "")));
     if (name === "statusBadge") return `#text(weight: "bold", fill: ${typstColor(STATUS_HEX[statusColor(node.attrs.color)]) || "black"})[${typstText(statusText(node.attrs.text))}]`;
     if (name === "meetingCite") return `#super[${typstText(cites.label(node.attrs))}]`;
-    if (name === "dateChip") return typstText(node.textContent);
+    if (name === "dateChip" || name === RECORD_VALUE) return typstText(node.textContent);
     if (name === "mathInline") return formula(String(node.attrs.expression || ""), false);
     if (!node.isText) {
       let result = "";

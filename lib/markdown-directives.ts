@@ -11,6 +11,10 @@
 //                :date[2026-12-05]                  a date (#983, a date chip), also
 //                :date[2026-12-05T14:00+01:00]{zone=Europe/Berlin}  with a time
 //                :badge[Done]{color=green}          a status badge
+//                :value[Open]{database=<id> record=<id> property=<id>}
+//                                                   a record's property, live (#1885); the
+//                                                   label is what the reader sees now and is
+//                                                   not written
 //                :spoiler[hidden *text*]            spoiler text
 //                [text]{.color-red}  [text]{color=#123456}        text colour (#1101)
 //                [text]{.highlight-gray}  [text]{highlight=#e2e1dd}  highlight colour
@@ -58,8 +62,9 @@ import { inlineStart } from "./marked-start";
 import { chipFromIso, chipIso } from "./date-chip";
 import { queryDirectiveConfig } from "./query-block-directive";
 import { HEX_COLOR, highlightColorById, textColorById } from "./text-colors";
+import { isRecordValueField, recordValueHtml } from "./record-value-node";
 
-export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler", "date"] as const;
+export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler", "date", "value"] as const;
 export const LEAF_DIRECTIVES = ["linkcard", "embed", "toc", "subpages", "recent", "synced", "query", "database"] as const;
 export const CONTAINER_DIRECTIVES = ["columns", "column", "synced"] as const;
 // Placeholders: the node type a kept block has, by directive name.
@@ -378,7 +383,7 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
   const inline: Extension = {
     name: "flowDirective",
     level: "inline",
-    start: (src: string) => inlineStart(src, /:(?:mention|badge|spoiler|date)\[/, 9),
+    start: (src: string) => inlineStart(src, /:(?:mention|badge|spoiler|date|value)\[/, 9),
     tokenizer(src: string) {
       const found = scanDirective(src, 1, INLINE_DIRECTIVES);
       if (!found || found.label === null) return undefined;
@@ -392,6 +397,15 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
       if (token.name === "badge") {
         const color = BADGE_COLORS.includes(attrs.color) ? attrs.color : "gray";
         return `<span data-status-badge="${color}">${escaped(text().slice(0, 60))}</span>`;
+      }
+      if (token.name === "value") {
+        // Without attributes: one of a published copy, which names no record.
+        if (!Object.keys(attrs).length) return recordValueHtml(null);
+        for (const key of ["database", "record"])
+          if (!isId(attrs[key] ?? "")) throw new DirectiveError(":value braucht database=, record= und property= (die IDs der Datenbank, des Eintrags und der Eigenschaft).");
+        if (!isRecordValueField(attrs.property)) throw new DirectiveError(":value braucht database=, record= und property= (die IDs der Datenbank, des Eintrags und der Eigenschaft).");
+        const ref = { pageId: attrs.database.toLowerCase(), rowId: attrs.record.toLowerCase(), fieldId: attrs.property };
+        return lookup("value", ref.pageId, ref.rowId, ref.fieldId) ? recordValueHtml(ref) : "";
       }
       if (attrs.user !== undefined) {
         if (!isId(attrs.user)) throw new DirectiveError(`Unbekannte Person in einer Erwähnung: ${attrs.user.slice(0, 60)}`);
