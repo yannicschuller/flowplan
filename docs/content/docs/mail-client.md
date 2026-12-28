@@ -20,8 +20,8 @@ Mail ist außerdem der Baustein **E-Mail**: Admins schalten ihn unter **Einstell
 
 Öffne den Tab **Mail** in der Seitenleiste (oder **Mail öffnen** in der Suche). Beim ersten Mal führt Flowplan durch **Mail einrichten**:
 
-1. Wähle eine **Mail-Passphrase** – mindestens 10 Zeichen, nicht dein Anmeldepasswort. Ein Hinweis unter dem Feld zeigt, wie stark sie ist; ein Satz aus mehreren Wörtern ist gut zu merken und stark.
-2. Flowplan zeigt einmal deinen **Wiederherstellungsschlüssel**. Kopiere ihn oder lade ihn herunter und bewahre ihn sicher auf, dann bestätige und schließe die Einrichtung ab.
+1. Wähle eine **Mail-Passphrase** – mindestens 10 Zeichen, nicht dein Anmeldepasswort. Ein Satz aus mehreren Wörtern ist gut zu merken und stark.
+2. Flowplan zeigt einmal deinen **Wiederherstellungsschlüssel**. Kopiere ihn oder lade ihn herunter und bewahre ihn sicher auf, dann bestätige.
 3. Mit **Konto hinzufügen** verbindest du dein erstes Postfach.
 
 Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail **gesperrt**: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. Nach wie vielen Minuten Mail sich sperrt, stellst du in den **Mail-Einstellungen** (Zahnrad) ein, Standard sind 30 Minuten. Dort änderst du auch die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen **Passkey zum Entsperren** hinzu oder löschst den Tresor.
@@ -38,15 +38,19 @@ Viele Anbieter verlangen für Mailprogramme ein **App-Passwort**, das du in den 
 
 **Verbindung testen und speichern** meldet sich zur Probe bei IMAP und SMTP an und legt das Konto erst danach in deinen Tresor. Du kannst mehrere Konten verbinden; **Alle Posteingänge** zeigt dann ihre Posteingänge zusammen. Über **…** neben einem Konto bearbeitest du es (eigener Name, Signatur, Passwort) oder entfernst es – die Mails beim Anbieter bleiben.
 
+### Konten einklappen {since=0.17.1}
+
+Ein Klick auf die Überschrift eines Kontos im Tab **Mail** klappt es ein: Nur Posteingang und geöffneter Ordner bleiben. Andere Ordner wählst du mit **…** → **Ordner beim Einklappen …**. Die Zahl neben dem Namen zählt Ungelesene in ausgeblendeten Ordnern. Beides gilt nur für dich, auch bei geteilten Postfächern. Die Ordnerwahl liegt im Tresor; was eingeklappt ist, merkt sich jedes Gerät.
+
 ## Mails lesen {since=0.16.0}
 
 Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab **Mail** und auf dem Handy am Menü. **Ältere laden** holt weitere. Solange Mail entsperrt ist, kommen neue Mails von selbst dazu.
 
-Zum Schutz zeigt Flowplan HTML-Mails bereinigt und in einem abgeschotteten Rahmen: Skripte laufen nie, Formulare gibt es nicht, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit **Einmal laden** oder **Immer für diesen Absender** lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder, damit sie schnell aufgehen; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten vom Server.
+Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit **Einmal laden** oder **Immer für diesen Absender** lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten.
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.
 
-Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**. Bei einer Unterhaltung gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für alle ihre Mails.
+Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
 
 | Taste | |
 | --- | --- |
@@ -57,11 +61,15 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit d
 | `C` / `/` | Neue Mail / suchen |
 | `Enter` | Offenen Entwurf weiter bearbeiten |
 
+### Mehrere Mails auswählen {since=0.17.1}
+
+`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, sonst die offene Mail. `Esc` hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage. Symbole neben den Mails: siehe [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+
 ## Unterhaltungen {since=0.16.0}
 
 Antworten stehen mit ihren Vorgängern in einer Zeile, mit der Zahl der Mails und allen Beteiligten. Flowplan erkennt sie an den Kopfzeilen der Mails und, wo der Server es kann, an seiner Gruppierung; sonst gehört eine Antwort („Re:“, „AW:“) mit gleichem Betreff dazu, wenn die Unterhaltung höchstens 14 Tage ruhte.
 
-Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffnet sie, ein Klick auf den Absender klappt sie zu. Zitierter Text liegt hinter **…**. Die Leiste einer geöffneten Mail gilt nur für sie; in der Liste und im Rechtsklick-Menü gelten Markieren, Verschieben, Archivieren und Löschen für die ganze Unterhaltung. **Als Unterhaltungen anzeigen** in den Mail-Einstellungen schaltet das für dich auf diesem Gerät aus.
+Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffnet sie, ein Klick auf den Absender klappt sie zu. Zitierter Text liegt hinter **…**. Die Leiste einer geöffneten Mail gilt nur für sie; in der Liste und im Rechtsklick-Menü gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für die ganze Unterhaltung. **Als Unterhaltungen anzeigen** in den Mail-Einstellungen schaltet das für dich auf diesem Gerät aus.
 
 ## Schreiben und senden {since=0.16.0}
 
@@ -148,10 +156,10 @@ Mail braucht eine Verbindung zum Flowplan-Server. Listen und geöffnete Mails bl
 ## Grenzen {since=0.16.0}
 
 - Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
-- IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Unverschlüsselte Verbindungen gibt es nicht.
+- IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Nie unverschlüsselt.
 - Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.
-- Mail funktioniert nur, solange Flowplan offen ist – es gibt keinen Abruf im Hintergrund und keine Push-Mitteilungen über den Server. Nur die Desktop-App kann neue Mails auch bei geschlossenem Fenster melden (siehe [Benachrichtigungen](#benachrichtigungen)).
+- Mail funktioniert nur, solange Flowplan offen ist, ohne Abruf im Hintergrund und Push-Mitteilungen über den Server. Nur die Desktop-App kann neue Mails auch bei geschlossenem Fenster melden (siehe [Benachrichtigungen](#benachrichtigungen)).
 
 ## Datenschutz und Relay {since=0.16.0}
 
-Was der Server von deinen Mails sieht, wie der Mail-Tresor deine Konten schützt, KI für Mail, die Anmeldung mit Microsoft und die Grenzen des Relays für Admins: [Mail: Datenschutz und Relay](/mail-privacy).
+Was der Server sieht, der Mail-Tresor, KI für Mail, die Anmeldung mit Microsoft und die Grenzen des Relays: [Mail: Datenschutz und Relay](/mail-privacy).

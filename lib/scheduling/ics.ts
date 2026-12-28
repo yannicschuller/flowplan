@@ -6,11 +6,13 @@
 // adding a second event. Times are local times with TZID and the zone's
 // VTIMEZONE (its real transitions for the years the series covers), so a
 // weekly meeting at 10:00 in Berlin stays at 10:00 after the clock change;
-// a meeting in UTC is written in UTC. Pure – no database, no network
+// a meeting in UTC is written in UTC. A whole-day meeting (#1901) is dates
+// only (VALUE=DATE), the same day wherever it is read, and leaves the
+// calendar free (TRANSP:TRANSPARENT). Pure – no database, no network
 // (tests/scheduling-ics.test.ts).
 import { Temporal } from "@js-temporal/polyfill";
 import type { Recurrence } from "../recurrence";
-import { localToMs, type MeetingTime } from "./time";
+import { localToMs, occurrenceEnd, type MeetingTime } from "./time";
 
 export type IcsPerson = { name: string; email: string };
 export type IcsAttendee = IcsPerson & { partstat?: "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE" };
@@ -82,6 +84,11 @@ function timeProp(name: string, ms: number, zone: string) {
   if (isUtc(zone)) return `${name}:${utc(ms)}`;
   return `${name};TZID=${zone}:${localStamp(Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone).toPlainDateTime())}`;
 }
+// The same of a whole-day meeting: the day it starts in its zone.
+function dayProp(name: string, ms: number, zone: string) {
+  return `${name};VALUE=DATE:${localStamp(Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone).toPlainDateTime()).slice(0, 8)}`;
+}
+const propOf = (m: Pick<MeetingTime, "all_day">) => (m.all_day ? dayProp : timeProp);
 const offsetText = (ns: number) => {
   const minutes = Math.round(ns / 60_000_000_000);
   const sign = minutes < 0 ? "-" : "+";
@@ -127,10 +134,11 @@ export function rruleLines(rule: Recurrence, m: MeetingTime): string[] {
   if (rule.freq === "yearly" && first.month === 2 && day === 29) parts.push("BYMONTH=2", "BYMONTHDAY=28,29", "BYSETPOS=-1");
   if (rule.count) parts.push(`COUNT=${rule.count}`);
   // UNTIL in UTC: the end of the last day in the meeting's zone.
-  if (rule.until) parts.push(`UNTIL=${isUtc(m.time_zone) ? `${icsDay(rule.until)}T235959Z` : utc(localToMs(`${rule.until}T23:59`, m.time_zone) + 59_000)}`);
+  // A date for whole days.
+  if (rule.until) parts.push(m.all_day ? `UNTIL=${icsDay(rule.until)}` : `UNTIL=${isUtc(m.time_zone) ? `${icsDay(rule.until)}T235959Z` : utc(localToMs(`${rule.until}T23:59`, m.time_zone) + 59_000)}`);
   const lines = [`RRULE:${parts.join(";")}`];
   const time = m.start_local.slice(11, 16);
-  for (const skipped of rule.exclude ?? []) lines.push(timeProp("EXDATE", localToMs(`${skipped}T${time}`, m.time_zone), m.time_zone));
+  for (const skipped of rule.exclude ?? []) lines.push(propOf(m)("EXDATE", localToMs(`${skipped}T${time}`, m.time_zone), m.time_zone));
   return lines;
 }
 
@@ -138,7 +146,8 @@ const partstat = (a: IcsAttendee) => a.partstat ?? "NEEDS-ACTION";
 
 export function buildIcs(input: IcsInput): string {
   const start = input.occurrence ?? localToMs(input.start_local, input.time_zone);
-  const end = start + input.duration_min * 60_000;
+  const end = occurrenceEnd(input, start);
+  const prop = propOf(input);
   const zoneTo = input.rrule && !input.occurrence ? Math.max(end, start + 5 * 366 * 86_400_000) : end;
   const lines = [
     "BEGIN:VCALENDAR",
@@ -146,26 +155,27 @@ export function buildIcs(input: IcsInput): string {
     "VERSION:2.0",
     "CALSCALE:GREGORIAN",
     `METHOD:${input.method}`,
-    ...(isUtc(input.time_zone) ? [] : vtimezone(input.time_zone, start, zoneTo)),
+    ...(isUtc(input.time_zone) || input.all_day ? [] : vtimezone(input.time_zone, start, zoneTo)),
     "BEGIN:VEVENT",
     `UID:${input.uid}`,
     `DTSTAMP:${utc(input.stamp)}`,
     `SEQUENCE:${input.sequence}`,
-    timeProp("DTSTART", start, input.time_zone),
-    timeProp("DTEND", end, input.time_zone),
+    prop("DTSTART", start, input.time_zone),
+    prop("DTEND", end, input.time_zone),
   ];
   // One occurrence of a series: RECURRENCE-ID names it; otherwise the rule.
-  if (input.occurrence !== undefined) lines.push(timeProp("RECURRENCE-ID", input.occurrence, input.time_zone));
+  if (input.occurrence !== undefined) lines.push(prop("RECURRENCE-ID", input.occurrence, input.time_zone));
   else if (input.rrule) lines.push(...rruleLines(input.rrule, input));
   lines.push(`SUMMARY:${icsText(input.title.slice(0, 300))}`);
   const description = [input.description?.trim(), input.url].filter(Boolean).join("\n\n");
   if (description) lines.push(`DESCRIPTION:${icsText(description.slice(0, 8000))}`);
   if (input.url) lines.push(`URL:${input.url.replace(/[\r\n]/g, "")}`);
-  const place = input.location ?? input.url;
+  // The link is where the call is; a whole-day meeting has none.
+  const place = input.location ?? (input.all_day ? undefined : input.url);
   if (place) lines.push(`LOCATION:${icsText(place)}`);
   lines.push(`ORGANIZER;CN=${paramText(input.organizer.name)}:${mailto(input.organizer.email)}`);
   for (const a of input.attendees)
     lines.push(`ATTENDEE;CN=${paramText(a.name || a.email)};ROLE=REQ-PARTICIPANT;PARTSTAT=${partstat(a)};RSVP=${input.method === "REQUEST" ? "TRUE" : "FALSE"}:${mailto(a.email)}`);
-  lines.push(`STATUS:${input.method === "CANCEL" ? "CANCELLED" : "CONFIRMED"}`, "TRANSP:OPAQUE", "END:VEVENT", "END:VCALENDAR");
+  lines.push(`STATUS:${input.method === "CANCEL" ? "CANCELLED" : "CONFIRMED"}`, `TRANSP:${input.all_day ? "TRANSPARENT" : "OPAQUE"}`, "END:VEVENT", "END:VCALENDAR");
   return lines.map(foldLine).join("\r\n") + "\r\n";
 }

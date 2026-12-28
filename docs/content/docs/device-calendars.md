@@ -34,9 +34,27 @@ Die Termine zeigen sich in der Farbe, die ihr Kalender auf dem Gerät hat: in de
 
 ## Alle Kalender in einer Ansicht {since=0.17.0}
 
-**Alle Kalender** unten im Tab **Kalender** der [Seitenleiste](/pages-and-spaces#tabs-in-der-seitenleiste) zeigt die Termine aller Kalender des Arbeitsbereichs zusammen, als Monat oder Woche: die Kalender- und Timeline-Ansichten der Datenbanken, die du öffnen darfst, abgeglichene Kalender, Gerätekalender und [geplante Meetings](/scheduled-meetings). Jeder Eintrag hat die Farbe seines Kalenders; Kalender ohne eigene Farbe bekommen eine feste.
+**Alle Kalender** unten im Tab **Kalender** der [Seitenleiste](/pages-and-spaces#tabs-in-der-seitenleiste) zeigt die Termine aller Kalender des Arbeitsbereichs zusammen, als Monat, Woche oder Wochenübersicht: die Kalender- und Timeline-Ansichten der Datenbanken, die du öffnen darfst, abgeglichene Kalender, Gerätekalender und [geplante Meetings](/scheduled-meetings). Jeder Eintrag hat die Farbe seines Kalenders; Kalender ohne eigene Farbe bekommen eine feste.
 
-In der Liste daneben (auf dem Handy darüber, unter **Kalender**) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die Wahl zwischen Monat und Woche auf diesem Gerät. Ein Klick öffnet den Termin; anlegen und verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin.
+In der Liste daneben (auf dem Handy darüber, unter **Kalender**) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die gewählte Ansicht auf diesem Gerät. Ein Klick öffnet den Termin; verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin.
+
+### Ein Meeting vom Kalender aus planen {since=0.17.1}
+
+Sind [geplante Meetings](/scheduled-meetings) eingeschaltet und darfst du im Arbeitsbereich bearbeiten, planst du sie hier direkt:
+
+- **Doppelklick** auf eine freie Uhrzeit in der Woche öffnet **Meeting planen** mit Tag und Beginn, auf die halbe Stunde genau. Mit der Tastatur wählst du die Stunde und drückst ++Enter++.
+- **+** an einem Tag (Monat, Wochenübersicht) und **Ganztägig +** (Woche) öffnen den Dialog für ein [ganztägiges Meeting](/scheduled-meetings#ganztaegige-meetings) an diesem Tag. Auf dem Handy steht **+ Meeting** im Monat über der Tagesliste.
+
+Danach bleibst du im Kalender, und das Meeting steht am gewählten Tag. Eine Terminabstimmung öffnet sich stattdessen, denn sie hat noch keine Zeit.
+
+### Kalenderwochen {since=0.17.1}
+
+**Kalenderwochen** neben der Wahl der Ansicht zeigt die Wochennummern, im Monat vor jeder Zeile, in Woche und Wochenübersicht neben dem Monatsnamen. In der Kalenderansicht einer Datenbank gibt es denselben Schalter; er gilt dort für die Ansicht. Welche Woche die erste ist, folgt dem Wochenbeginn:
+
+| Woche beginnt am | Woche 1 |
+| --- | --- |
+| Montag | nach ISO 8601: die Woche mit dem ersten Donnerstag des Jahres |
+| Sonntag | wie in den USA: die Woche mit dem 1. Januar |
 
 ## Derselbe Kalender auf mehreren Geräten {since=0.17.0}
 

@@ -36,6 +36,7 @@ const PERSONAL = [
   "whiteboard_estimate_votes",
   // AI settings with a sealed key, rules on what the AI may read.
   "ai_user_settings",
+  "ai_saved_providers",
   "ai_user_policy",
   "ai_access_rules",
   // AI properties waiting to be computed on this person's behalf.
@@ -172,6 +173,7 @@ const PERSONAL = [
   "e2ee_identities",
   // The mail client's encrypted vault (docs/specs/mail.md).
   "mail_vault",
+  "mail_icons",
   "mail_share_keys",
   "mail_share_people",
   // Device calendars (lib/device-calendars.ts): the databases stay.

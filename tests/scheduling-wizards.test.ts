@@ -132,6 +132,22 @@ test("meeting: the server takes the wizard's payload whole – and leaves nothin
   assert.equal((await all("SELECT id FROM pages WHERE workspace_id=?", wid)).length, before.pages);
 });
 
+test("meeting: a whole day (#1901) – the day alone, without reminder, guest link or page", () => {
+  const d = { ...wizard.defaultMeetingDraft({ start: "2030-01-04T09:00", zone: "Europe/Berlin", spaceId: "s1", allDay: true }), title: "Team day", guestLink: true };
+  assert.equal(d.spaceId, "");
+  assert.deepEqual(wizard.meetingProblems(d), []);
+  const body = wizard.meetingPayload(d, { workspaceId: "w", guestLinks: true, mail: true });
+  assert.equal(body.allDay, true);
+  assert.equal(body.start, "2030-01-04T00:00");
+  assert.equal(body.duration, 1440);
+  assert.equal(body.remindMin, 0);
+  assert.equal(body.guestLink, undefined);
+  // Switched off again it has the time it was opened with; a poll votes on times.
+  const timed = wizard.meetingPayload({ ...d, allDay: false }, { workspaceId: "w", guestLinks: true, mail: true });
+  assert.deepEqual([timed.start, timed.duration, timed.allDay, timed.guestLink], ["2030-01-04T09:00", 30, undefined, true]);
+  assert.equal(wizard.meetingPayload({ ...d, kind: "poll" }, { workspaceId: "w", guestLinks: true, mail: true }).allDay, undefined);
+});
+
 test("calendar: iCal and CalDAV addresses as the server takes them", () => {
   assert.deepEqual(connect.icsAddress("  webcal://cal.example.org/a.ics "), { url: "https://cal.example.org/a.ics", problem: null });
   assert.equal(connect.icsAddress("").problem, "empty");

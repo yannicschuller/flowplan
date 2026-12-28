@@ -33,9 +33,13 @@ memory dumps of the relay, which only ever holds TLS ciphertext.
   memory; it is never logged or stored, there is no per-person host list);
 - the size of the encrypted vault and when it changed;
 - the mail text of one mail when the person starts an AI action on it
-  ("KI für Mail", only on a click, after a notice).
+  ("KI für Mail", only on a click, after a notice);
+- with website icons switched on (off by default, see "Website icons"): the
+  domains of the senders, in Sent of the first recipients, of the messages
+  shown – in memory while the icon is fetched, never logged, stored only as
+  a keyed hash.
 
-**Never:** mail content, headers, addresses, attachments, passwords, OAuth
+**Never** (but for the two lines above): mail content, headers, addresses, attachments, passwords, OAuth
 access or refresh tokens, the mail passphrase or recovery key.
 
 **Not protected against (stated plainly in the docs):** a malicious or
@@ -179,7 +183,9 @@ API (session cookie only, same-origin for writes, 404 while off):
   256 KB of stored text, 429 above 60 writes a minute.
   An optional `identity: { publicKey, privateKey }` (the vault's key pair
   for shared mailboxes) is kept when left out; a new public key deletes the
-  mailbox keys sealed for the old one.
+  mailbox keys sealed for the old one. An optional `icons: boolean` (column
+  `icons`) says that website icons are on for one of the accounts; left out
+  it stays, `false` deletes the icons kept.
 - `DELETE /api/mail/vault` → `{ deleted }`: the reset after losing both
   passphrase and recovery key.
 
@@ -277,6 +283,76 @@ badges), `lib/mail-app/` (pure logic, `tests/mail-app.test.ts`),
   token. Gmail uses an app password; the setup shows how to make one. A
   `mailClientGoogleId` stored by an earlier beta is ignored, and settings
   files that carry it still import.
+
+## Choosing several rows
+
+Code: `lib/mail-app/selection.ts` (pure, `tests/mail-selection.test.ts`),
+`components/mail/mail-view.tsx`. Ctrl-click (Cmd on a Mac) toggles a row,
+Shift-click adds the range from the last one; `x` and Shift+`x` do the same
+for the focused row, else the open one. A middle click still opens a tab. The
+choice holds envelope keys; a row is chosen while one of its mails is, and
+actions take all mails of the row, by account and folder (`mailGroups`, as
+the row's menu). Another folder, account, search or team view clears it, and
+what leaves the list leaves it (`pruneChosen`). Delete, Backspace on a Mac
+and `#` act on the choice, else on the open mail, through `runtime.remove`;
+where that is for good (`removesForGood`: in the trash, or without one),
+`confirmDanger` asks first. No undo, as for a single mail. The rows are links
+in a list, where `aria-selected` has no meaning: a chosen row says ",
+ausgewählt" in its name, and a status region announces the count.
+
+## Collapsed accounts
+
+Maintainer's decision for #1911. Code: `lib/mail-app/sidebar-folders.ts`
+(pure, `tests/mail-sidebar-folders.test.ts`), `components/mail/mail-sidebar.tsx`,
+`components/mail/collapsed-folders-dialog.tsx`.
+
+- **Which folders stay:** `settings.collapsedFolders` in the person's own
+  vault, `{ <account id>: [key] }`; a folder's key is its use (`:sent`) or its
+  path (`/Work/2026`). No entry: only the inbox. The open folder always shows.
+  Keys without a folder (deleted, renamed) are skipped, with none left the
+  inbox stands in. Shared mailboxes too: the shared account itself is not
+  touched. Chosen from the account's menu, which members have as well.
+- **What is collapsed:** `localStorage`, per person, account ids only
+  (`flowplan-mail-collapsed:<user>`). No vault write per click.
+- **Unread:** the heading's count adds up the hidden folders the sidebar has
+  counts for, without trash, junk, "All mail" and "Flagged".
+- **Older clients:** `normalizeContents` builds the settings anew from what it
+  knows, so a tab from before 0.17.1 that saves the vault drops the choice
+  (back to the inbox). What is collapsed is not affected.
+
+## Website icons
+
+Maintainer's decision for #1903: fetched by the Flowplan server from the
+domain's own website, no icon service. Code: `lib/mail-icons.ts`,
+`app/api/mail/icons/handler.ts`, `safeGet` in `lib/safe-fetch.ts`,
+`lib/mail-app/site-icons.ts` (browser), `components/mail/row-avatar.tsx`.
+Tests: `tests/mail-icons.test.ts`, `tests/mail-selection.test.ts`.
+
+- **Switch:** `settings.iconAccounts` in the vault, account ids, empty by
+  default. The server only knows `mail_vault.icons`; without it the route
+  answers 403.
+- **Route:** `POST /api/mail/icons { domains }` (up to 25) → `{ icons:
+  { domain: PNG data URL | null }, pending }`. A POST, so no domain is in an
+  access log. Answers after at most 4 s, the browser asks again for
+  `pending`. 60 requests a minute and 300 new domains an hour per person.
+- **Domains:** only below a known public suffix (`tldts`), no IP address or
+  local name; the exact one, then the registrable one. The browser never
+  asks for the junk folder.
+- **Fetching:** https on port 443, at most three redirects, each hop's
+  addresses checked and pinned, 8 s per domain, 200 KB, no cookies. The page's
+  `<link rel="icon">` on the same registrable domain, then `/favicon.ico`.
+  The picture is recognised by its bytes (no SVG, no HTML), at most
+  2048 × 2048 pixels, and drawn anew as a PNG of 64 px. One request per domain
+  at a time, 3 per person, 8 in the process. Refused addresses leave no
+  security event, which would name the domain.
+- **Kept:** `mail_icons`, 30 days for icons and misses, an hour after
+  trouble; at most 500 per person and 10,000 in all. Per person on purpose: a
+  shared cache would answer faster for a domain somebody else has mail from.
+  Key: HMAC of person and domain; the picture is sealed. What remains is the
+  one request per domain at a time, which can make a second person wait for a
+  first one's request to a slow website.
+- **What the website can tell:** a request from the server. A sender with one
+  subdomain per recipient learns that the mail was listed.
 
 ## Conversations
 

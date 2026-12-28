@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ics-"));
 const { buildIcs, foldLine, icsText, vtimezone } = await import("../lib/scheduling/ics");
-const { localToMs, msToLocal, nextOccurrence, occurrenceStarts, seriesEndMs, isOccurrence, validLocal } = await import("../lib/scheduling/time");
+const { localToMs, msToLocal, nextOccurrence, occurrenceEnd, occurrenceStarts, seriesEndMs, isOccurrence, validLocal } = await import("../lib/scheduling/time");
 const { readToken, signToken, guestKey, validGuestKey } = await import("../lib/scheduling/tokens");
 const { freeSlots, mergeBlocks } = await import("../lib/scheduling/freebusy");
 
@@ -140,4 +140,22 @@ test("free/busy: blocks merged and clipped; free slots on weekdays within workin
   assert.deepEqual(slots.map((s) => msToLocal(s, "Europe/Berlin")), ["2026-12-07T12:00", "2026-12-07T12:30", "2026-12-07T13:00"]);
   const saturday = localToMs("2026-12-12T00:00", "Europe/Berlin");
   assert.deepEqual(freeSlots([], saturday, saturday + 2 * D, 30, "Europe/Berlin"), [], "no weekends");
+});
+
+test("a whole-day meeting (#1901): dates only, and midnight to midnight also on 23 and 25 hour days", () => {
+  const day = { start_local: "2026-10-24T00:00", time_zone: "Europe/Berlin", duration_min: 1440, all_day: 1, rrule: { freq: "daily" as const, interval: 1, until: "2026-10-27", exclude: ["2026-10-26"] } };
+  const starts = occurrenceStarts(day, localToMs("2026-10-01T00:00", "UTC"), localToMs("2026-12-01T00:00", "UTC"));
+  assert.deepEqual(starts.map((s) => msToLocal(s, "Europe/Berlin")), ["2026-10-24T00:00", "2026-10-25T00:00", "2026-10-27T00:00"]);
+  assert.equal(occurrenceEnd(day, starts[1]) - starts[1], 25 * H, "the day winter time begins");
+  assert.equal(seriesEndMs(day), localToMs("2026-10-28T00:00", "Europe/Berlin"));
+  assert.equal(nextOccurrence(day, starts[1] + 24.5 * H), starts[1], "still that day");
+  const base = { ...day, uid: "d@x", sequence: 0, title: "Team day", url: "https://flowplan.example/#meeting/d", organizer: { name: "o", email: "o@x.org" }, attendees: [], stamp: 0 };
+  const l = lines(buildIcs({ ...base, method: "REQUEST" }));
+  for (const line of ["DTSTART;VALUE=DATE:20261024", "DTEND;VALUE=DATE:20261025", "EXDATE;VALUE=DATE:20261026", "RRULE:FREQ=DAILY;INTERVAL=1;UNTIL=20261027", "TRANSP:TRANSPARENT"]) assert.ok(l.includes(line), `${line}\n${l.join("\n")}`);
+  assert.ok(!l.includes("BEGIN:VTIMEZONE") && !l.some((x) => x.startsWith("LOCATION")), "no zone and no call to join");
+  const one = lines(buildIcs({ ...base, method: "CANCEL", occurrence: starts[1] }));
+  assert.ok(one.includes("RECURRENCE-ID;VALUE=DATE:20261025") && one.includes("DTEND;VALUE=DATE:20261026"));
+  // Spring: 29 March 2026 has 23 hours.
+  const spring = { ...day, start_local: "2026-03-29T00:00", rrule: null };
+  assert.equal(seriesEndMs(spring)! - localToMs(spring.start_local, day.time_zone), 23 * H);
 });

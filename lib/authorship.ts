@@ -86,18 +86,37 @@ export function authorShares(ranges: AuthorRange[]) {
   return [...totals].sort((a, b) => b[1] - a[1]);
 }
 
-// A stable colour per person: the same hue on every device and in every
-// document, light enough as a background in both themes.
-export function authorHue(userId: string) {
+// The colours of the authors view (#1915): hues far enough apart to tell the
+// people of a page from each other, in both themes. Everybody has a preferred
+// one; whoever would come too close to somebody else on the page gets the one
+// furthest from those taken. Goes by the ids alone, so every device shows the
+// same. From the ninth person on the hues return, lighter and darker.
+const HUES = [0, 30, 55, 125, 175, 212, 262, 318];
+const LIGHTNESS = [55, 30, 78];
+const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+const preferredHue = (userId: string) => {
   let hash = 2166136261;
-  for (let i = 0; i < userId.length; i++) {
-    hash ^= userId.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
+  for (let i = 0; i < userId.length; i++) hash = Math.imul(hash ^ userId.charCodeAt(i), 16777619);
+  return HUES[(hash >>> 0) % HUES.length];
+};
+export type AuthorColors = Map<string, { hue: number; lightness: number }>;
+export function authorColors(people: Iterable<string | null>): AuthorColors {
+  const colors: AuthorColors = new Map();
+  let taken: number[] = [];
+  for (const id of [...new Set(people)].filter((p) => p !== null).sort()) {
+    if (taken.length === HUES.length) taken = [];
+    const gap = (hue: number) => Math.min(360, ...taken.map((t) => hueGap(hue, t)));
+    const own = preferredHue(id);
+    const hue = gap(own) >= 60 ? own : HUES.reduce((best, h) => (gap(h) > gap(best) ? h : best));
+    taken.push(hue);
+    colors.set(id, { hue, lightness: LIGHTNESS[Math.floor(colors.size / HUES.length) % LIGHTNESS.length] });
   }
-  // Golden-angle steps spread neighbouring hashes over the circle.
-  return Math.round(((hash >>> 0) % 360) * 137.508) % 360;
+  return colors;
 }
-export const authorColor = (userId: string, alpha = 0.3) => `hsl(${authorHue(userId)} 80% 55% / ${alpha})`;
+export function authorColor(colors: AuthorColors, userId: string, alpha = 0.3) {
+  const { hue, lightness } = colors.get(userId) ?? { hue: preferredHue(userId), lightness: LIGHTNESS[0] };
+  return `hsl(${hue} 80% ${lightness}% / ${alpha})`;
+}
 
 // The clients whose clock moved between two state vectors: the sessions
 // whose changes an update brought.

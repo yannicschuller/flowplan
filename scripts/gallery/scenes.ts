@@ -3412,11 +3412,11 @@ const pages: Scene[] = [
   // "All calendars" (components/all-calendars.tsx, #1738), opened from the
   // tab: month and week with the calendars in their colours, one of them
   // hidden; answered here with entries around the gallery's fixed day.
-  ...(["month", "week"] as const).map((mode) => ({
+  ...(["month", "week", "overview"] as const).map((mode) => ({
     id: `all-calendars-${mode}`,
     group: "Pages" as const,
     title: `All calendars – ${mode}`,
-    covers: ["components/all-calendars.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts"],
+    covers: ["components/all-calendars.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts", ...(mode === "overview" ? ["components/calendar-overview.tsx", "app/calendar-overview.css", "lib/calendar-week.ts"] : [])],
     steps: async (page: Page, ctx: SceneContext) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
       await routeSidebarAgenda(page);
@@ -3462,8 +3462,36 @@ const pages: Scene[] = [
         await screen.getByRole("checkbox", { name: "Birthdays" }).uncheck();
         await screen.locator(".calendar-time-event").first().waitFor();
       }
+      // The week overview with the week numbers (#1900, #1904).
+      if (mode === "overview") {
+        if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+        await screen.getByLabel("Calendar: view", { exact: true }).selectOption("overview");
+        await screen.getByLabel("Calendar: show week numbers", { exact: true }).check();
+        if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+        await screen.locator(".calendar-overview .calendar-chip").first().waitFor();
+      }
     },
   })),
+  // Planning from "All calendars" (#1901): the "+" of a day opens the
+  // meeting's steps with that day, all day.
+  {
+    id: "all-calendars-plan",
+    group: "Dialogs",
+    title: "All calendars – plan an all-day meeting on a day",
+    covers: ["components/all-calendars.tsx", "components/scheduling/schedule-button.tsx", "components/scheduling/meeting-wizard.tsx", "app/scheduling.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.open("#calendars");
+      const screen = page.locator(".all-calendars");
+      if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+      await screen.getByLabel("Calendar: view", { exact: true }).selectOption("overview");
+      await screen.locator(".calendar-today .calendar-add").click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Title", { exact: true }).fill("Team day");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+      await dialog.getByRole("checkbox", { name: "All day" }).waitFor();
+    },
+  },
   // A tab while its data still loads: placeholder rows in the list's shape
   // at once, never an empty panel (today's events held back here).
   {
@@ -3737,6 +3765,47 @@ const pages: Scene[] = [
       );
       await ctx.open("#settings/ai");
       await page.locator("#ai-my-instructions-text").scrollIntoViewIfNeeded();
+    },
+  },
+  // Several saved AI providers (#1912): the list above the active one's
+  // fields, in the administration and in one's own settings, and the dialog
+  // for another one – the server's own answers with providers filled in.
+  {
+    id: "admin-ai-providers",
+    group: "Admin",
+    title: "AI: several providers of the instance",
+    covers: ["components/ai-settings.tsx", "components/ai-saved-providers.tsx", "components/ai-provider-fields.tsx"],
+    steps: async (page, ctx) => {
+      await savedAiProviders(page, "/api/ai/admin");
+      await ctx.open("#settings/instance/ai/ai-provider");
+      await page.locator(".ai-providers").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-ai-providers",
+    group: "Settings",
+    title: "AI: several own providers",
+    covers: ["components/ai-settings.tsx", "components/ai-saved-providers.tsx"],
+    steps: async (page, ctx) => {
+      await savedAiProviders(page, "/api/ai/settings");
+      await ctx.open("#settings/ai");
+      await page.locator(".ai-providers").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Actions for Mistral", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Delete …" }).waitFor();
+    },
+  },
+  {
+    id: "settings-ai-provider-dialog",
+    group: "Settings",
+    title: "AI: edit a saved provider",
+    covers: ["components/ai-saved-providers.tsx", "components/ai-provider-fields.tsx"],
+    steps: async (page, ctx) => {
+      await savedAiProviders(page, "/api/ai/settings");
+      await ctx.open("#settings/ai");
+      await page.locator(".ai-providers").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Actions for Mistral", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Edit …" }).click();
+      await waitDialog(page, "Edit provider");
     },
   },
   // Push: rotating the relay's signing key, with or without a transition.
@@ -6364,11 +6433,11 @@ const databaseScenes: Scene[] = [
   },
   // Its month and week in the calendar's own colour (#1737); the calendar is
   // moved to the fixed days.
-  ...(["month", "week"] as const).map((mode) => ({
+  ...(["month", "week", "overview"] as const).map((mode) => ({
     id: `database-device-calendar-${mode}`,
     group: "Databases" as const,
     title: `Device calendar – ${mode} in the calendar's colour`,
-    covers: ["components/database-calendar.tsx", "lib/calendar-color.ts"],
+    covers: ["components/database-calendar.tsx", "lib/calendar-color.ts", ...(mode === "overview" ? ["components/calendar-overview.tsx"] : [])],
     steps: async (page: Page, ctx: SceneContext) => {
       const event = (uid: string, title: string, start: string, end: string, allDay = false) => ({ uid, title, start, end, allDay });
       const answer = await ctx.api.post("/api/device-calendars/sync", {
@@ -6388,7 +6457,9 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${databaseId}&view=calendar`);
       if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
       await page.getByLabel("Calendar: date", { exact: true }).fill("2031-03-13");
-      if (mode === "week") await page.getByLabel("Calendar: view", { exact: true }).selectOption("week");
+      if (mode !== "month") await page.getByLabel("Calendar: view", { exact: true }).selectOption(mode);
+      // The month with its week numbers (#1904).
+      if (mode === "month") await page.getByLabel("Calendar: show week numbers", { exact: true }).check();
       if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
       await page.locator(".calendar-tinted").first().waitFor();
     },
@@ -9643,6 +9714,30 @@ async function manyTags(page: Page, ctx: SceneContext) {
   });
   await page.locator(".tag-settings-row").nth(9).waitFor();
 }
+// The AI settings (`path`) with an active provider and two that wait (#1912).
+async function savedAiProviders(page: Page, path: string) {
+  const provider = (baseUrl: string, model: string, kind = "openai") => ({ kind, baseUrl, model, embeddingModel: "" });
+  const active = provider("https://openrouter.example.com/api/v1", "writer-large");
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      const response = await route.fetch();
+      const d = await response.json();
+      d.settings = { ...d.settings, enabled: true, provider: active, source: "user" };
+      d.key = { stored: true, hint: "4f2a", unreadable: false };
+      if (d.instance) d.instance = { ...d.instance, enabled: true, provider: true, userProviders: true };
+      d.providers = {
+        max: 10,
+        active: { id: "active", name: "", rev: "1" },
+        others: [
+          { id: "mistral", name: "Mistral", provider: provider("https://api.mistral.example.com/v1", "medium-latest"), key: { stored: true, hint: "91bc", unreadable: false }, rev: "2" },
+          { id: "local", name: "", provider: provider("https://ollama.example.com", "llama3.1", "ollama"), key: { stored: false, hint: "", unreadable: false }, rev: "3" },
+        ],
+      };
+      await route.fulfill({ response, json: d });
+    },
+  );
+}
 const pickTags = async (page: Page) => {
   for (const name of ["client-old", "Clients", "customer"]) await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
 };
@@ -9667,7 +9762,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-ai": ["components/ai-settings.tsx"],
   "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx", "app/page-properties.css"],
-  "settings-ai": ["components/ai-settings.tsx"],
+  "settings-ai": ["components/ai-settings.tsx", "components/ai-provider-fields.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
   "settings-appearance": ["components/settings/user/appearance.tsx"],
@@ -11482,6 +11577,55 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
     },
   },
+  // Several rows chosen, with the bar at the end of the list (#1902).
+  {
+    id: "mail-selected",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: several messages selected",
+    devices: ["desktop"],
+    e2eBuild: true,
+    realTime: true,
+    covers: MAIL_FILES,
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const rows = page.locator(".mail-list .mail-row > a");
+      await rows.first().click({ modifiers: ["ControlOrMeta"] });
+      await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
+      await page.locator(".mail-chosen").waitFor();
+    },
+  },
+  // Website icons beside the messages (#1903): one icon, the others with
+  // their initials. Switched on in the browser only – the vault is not
+  // saved – and the icons are answered here.
+  {
+    id: "mail-site-icons",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: website icons beside messages",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/row-avatar.tsx", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.route("**/api/mail/vault", async (route) => {
+        const body = route.request().method() === "PUT" ? (route.request().postDataJSON() as { baseVersion: number | null }) : null;
+        if (body) await route.fulfill({ json: { version: (body.baseVersion ?? 0) + 1, updatedAt: Date.now() } });
+        else await route.fallback();
+      });
+      const icon = `data:image/png;base64,${diagramPng(64, 64).toString("base64")}`;
+      await page.route("**/api/mail/icons", async (route) => {
+        const { domains } = route.request().postDataJSON() as { domains: string[] };
+        await route.fulfill({ json: { icons: Object.fromEntries(domains.map((d) => [d, d === "partner.test" ? icon : null])), pending: [] } });
+      });
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      const settings = dialog(page, "Mail settings");
+      await settings.getByLabel("Show website icons beside messages").check();
+      await page.keyboard.press("Escape");
+      await settings.waitFor({ state: "detached" });
+      await page.locator(".mail-row-avatar img").first().waitFor();
+    },
+  },
   {
     id: "mail-reader",
     instanceSettings: MAIL_ON,
@@ -12025,6 +12169,62 @@ const mailScenes: Scene[] = [
       await page.getByRole("tab", { name: "Mail" }).click();
       await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
       await page.getByText("Shared by Grace Hopper").waitFor();
+    },
+  },
+  // Collapsed accounts (#1911): one's own to "Sent", so the unread mail of
+  // the hidden inbox counts beside its name; the shared one to its inbox.
+  // Chosen in the browser only – the vault is not saved.
+  {
+    id: "mail-collapsed",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: collapsed accounts in the Mail tab",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["lib/mail-app/sidebar-folders.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.route("**/api/mail/vault", async (route) => {
+        const body = route.request().method() === "PUT" ? (route.request().postDataJSON() as { baseVersion: number | null }) : null;
+        // The key pair for shared mailboxes is stored as always.
+        if (body && choosing) await route.fulfill({ json: { version: (body.baseVersion ?? 0) + 1, updatedAt: Date.now() } });
+        else await route.fallback();
+      });
+      let choosing = false;
+      await routeGallerySharedMailbox(page, ctx);
+      await openGalleryMail(page, ctx);
+      if (ctx.phone) await openDrawer(page);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).nth(1).waitFor({ timeout: 20_000 });
+      choosing = true;
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Folders when collapsed …" }).click();
+      const folders = dialog(page, "Folders when collapsed");
+      await folders.getByLabel("Sent").check();
+      await folders.getByLabel("Inbox").uncheck();
+      await folders.getByRole("button", { name: "Save" }).click();
+      await folders.waitFor({ state: "detached" });
+      for (const heading of await page.locator(".mail-sidebar .ui-section-header-label").all()) await heading.click();
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).first().waitFor({ state: "detached" });
+    },
+  },
+  {
+    id: "mail-collapsed-folders",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: choose the folders of a collapsed account",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/collapsed-folders-dialog.tsx", "lib/mail-app/sidebar-folders.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      if (ctx.phone) await openDrawer(page);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).waitFor({ timeout: 20_000 });
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).click();
+      await page.getByRole("menuitem", { name: "Folders when collapsed …" }).click();
+      const folders = dialog(page, "Folders when collapsed");
+      await folders.getByLabel("Sent").check();
     },
   },
   // The team inbox of a shared mailbox (#1442, docs/specs/mail.md "Team

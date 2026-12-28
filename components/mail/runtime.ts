@@ -79,6 +79,8 @@ import {
 import { serverThreadIds } from "@/lib/mail-app/threads";
 import { FlagEdits } from "@/lib/mail-app/flag-edits";
 import { INBOX, UNIFIED } from "@/lib/mail-app/route";
+import { withChosenFolders } from "@/lib/mail-app/sidebar-folders";
+import { SiteIcons } from "@/lib/mail-app/site-icons";
 import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
 import { CommandQueue } from "@/lib/mail-app/command-queue";
 import { mailCardHash } from "@/lib/mail-card";
@@ -220,6 +222,11 @@ async function vaultRequest(method: "GET" | "PUT" | "DELETE", body?: unknown): P
     body: body ? JSON.stringify(body) : undefined,
   });
 }
+async function askIcons(domains: string[]) {
+  const response = await fetch("/api/mail/icons", { method: "POST", cache: "no-store", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domains }) });
+  if (!response.ok) throw new Error(String(response.status));
+  return (await response.json()) as { icons: Record<string, string | null>; pending: string[] };
+}
 async function vaultError(response: Response): Promise<Error> {
   let message = "";
   try {
@@ -264,6 +271,8 @@ export class MailRuntime {
   // Shared mailboxes opened with it, by account id.
   private shared = new Map<string, SharedEntry>();
   readonly sendQueue: UndoSendQueue<SendJob>;
+  // Website icons beside messages (#1903), in memory until mail is locked.
+  readonly siteIcons = new SiteIcons(askIcons);
   onNewMail: ((account: MailAccount, envelopes: CachedEnvelope[]) => void) | null = null;
   // Read/unread/flagged changes a folder sync running meanwhile must not undo.
   private flagEdits = new FlagEdits();
@@ -891,6 +900,7 @@ export class MailRuntime {
     this.dirty.clear();
     this.lastSeenInbox.clear();
     this.contactHits.clear();
+    this.siteIcons.clear();
     this.privateKey = null;
     this.shared.clear();
     if (this.key) this.key.raw.fill(0);
@@ -902,12 +912,14 @@ export class MailRuntime {
       this.set({ phase: this.body ? "locked" : "none", passkeyOffer: false, accounts: [], settings: emptyContents().settings, recents: [], snippets: [], organise: emptyOrganise(), folders: {}, unread: {}, connections: {}, lists: {}, shares: {}, sharesWaiting: [], teams: {}, teamViews: {} });
   }
 
-  private async storeBody(body: VaultBody) {
+  // `icons`: website icons are on for an account (the server fetches none
+  // otherwise); left out, the server keeps what it knows.
+  private async storeBody(body: VaultBody, icons?: boolean) {
     if (!this.body) throw new DecryptError();
     // Exactly the fields the server takes (it refuses any other, strictly).
     const { format, passphrase, recovery, prf, data, identity } = body;
     const devices = body.devices ?? [];
-    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, devices, data, ...(identity ? { identity } : {}) });
+    const response = await vaultRequest("PUT", { baseVersion: this.body.version, format, passphrase, recovery, prf, devices, data, ...(identity ? { identity } : {}), ...(icons === undefined ? {} : { icons }) });
     if (response.status === 409) throw new VaultConflict();
     if (!response.ok) throw await vaultError(response);
     const stored = (await response.json()) as { version: number; updatedAt: number };
@@ -924,7 +936,7 @@ export class MailRuntime {
         if (!this.key || !this.body) throw new DecryptError();
         const next = normalizeContents(change(this.contents));
         try {
-          await this.storeBody(await sealContents(this.body, this.key, next));
+          await this.storeBody(await sealContents(this.body, this.key, next), next.settings.iconAccounts.length > 0);
         } catch (error) {
           if (!(error instanceof VaultConflict)) throw error;
           const response = await vaultRequest("GET");
@@ -990,6 +1002,13 @@ export class MailRuntime {
       this.shared.delete(id);
       this.publishShares();
     } else await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
+    // Its settings go along.
+    const { iconAccounts, collapsedFolders } = this.contents.settings;
+    if (iconAccounts.includes(id) || Object.hasOwn(collapsedFolders, id))
+      await this.update((c) => ({
+        ...c,
+        settings: { ...c.settings, iconAccounts: c.settings.iconAccounts.filter((a) => a !== id), collapsedFolders: withChosenFolders(c.settings.collapsedFolders, id, null) },
+      }));
     await desktopMailWatch()?.disable(id).catch(() => undefined);
     await this.forgetAccount(id);
   }
@@ -1154,13 +1173,16 @@ export class MailRuntime {
 
   // ---- Folders ----
 
-  async refreshFolders(accountId: string) {
-    const ordered = await this.exclusive(accountId, async (client) => {
+  private listFolders(accountId: string) {
+    return this.exclusive(accountId, async (client) => {
       const boxes = await client.list();
       const ordered = orderFolders(boxes);
       this.set({ folders: { ...this.snapshot.folders, [accountId]: ordered } });
       return ordered;
     });
+  }
+  async refreshFolders(accountId: string) {
+    const ordered = await this.listFolders(accountId);
     // Unread counts: the special folders and up to 30 others, each STATUS
     // its own task, so opening a message need not wait for all of them.
     for (const folder of ordered.filter((f) => f.selectable).slice(0, 40)) {
@@ -1533,16 +1555,30 @@ export class MailRuntime {
     }
   }
 
+  // Whether deleting there is for good: in the trash, or without one. The
+  // folders are read first when they are not known yet – a trash not heard
+  // of must not make a deletion final.
+  async removesForGood(account: string, folder: string): Promise<boolean> {
+    if (!this.snapshot.folders[account]?.length) await this.listFolders(account);
+    const trash = this.folderOf(account, "trash");
+    return !trash || trash.path === folder;
+  }
+
   // Delete: into the trash; in the trash (or without one) for good.
   async remove(account: string, folder: string, uids: number[]) {
-    const trash = this.folderOf(account, "trash");
-    if (trash && trash.path !== folder) return this.move(account, folder, uids, trash.path);
+    if (!uids.length) return;
+    if (!(await this.removesForGood(account, folder))) return this.move(account, folder, uids, this.folderOf(account, "trash")!.path);
     this.patchEnvelopes(account, folder, uids, () => null);
-    await this.exclusive(account, async (client) => {
-      await this.ensureSelected(client, account, folder);
-      await client.store(uidSet(uids), "+", ["\\Deleted"], { silent: true });
-      await client.expunge(uidSet(uids));
-    });
+    try {
+      await this.exclusive(account, async (client) => {
+        await this.ensureSelected(client, account, folder);
+        await client.store(uidSet(uids), "+", ["\\Deleted"], { silent: true });
+        await client.expunge(uidSet(uids));
+      });
+    } catch (error) {
+      await this.openList(account, folder).catch(() => undefined);
+      throw error;
+    }
     await (await this.cacheFor(account)).removeMessages(folder, uids);
   }
 

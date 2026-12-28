@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Mail: Konten lassen sich in der Seitenleiste einklappen, je Konto und Person. Welche Ordner dann sichtbar bleiben, wählst du selbst (Standard: Posteingang).",
+  "en": "Mail: accounts can be collapsed in the sidebar, per account and person. You choose which folders stay visible (default: the inbox).",
+  "fr": "Mail : les comptes peuvent être repliés dans la barre latérale, par compte et par personne. Vous choisissez les dossiers qui restent visibles (par défaut : la boîte de réception).",
+  "zh": "邮件：可在侧边栏中折叠账户，按账户和个人分别保存。你可以选择哪些文件夹保持可见（默认：收件箱）。",
+  "issues": [1911]
+}

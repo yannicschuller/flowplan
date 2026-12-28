@@ -20,6 +20,7 @@ import { z } from "zod";
 import { HttpError } from "./auth";
 import { one, run } from "./db";
 import { MAIL_VAULT_FORMAT, MAIL_VAULT_MAX_BYTES, MAIL_VAULT_MAX_DEVICES, MAIL_VAULT_MAX_PRF, type StoredVault, type VaultBody } from "./mail-vault";
+import { setMailIcons } from "./mail-icons";
 import type { Identity } from "./types";
 
 const b64 = (max: number) => z.string().max(max).regex(/^[A-Za-z0-9+/]*={0,2}$/);
@@ -71,6 +72,9 @@ export const vaultBodySchema = z
     // The vault's key pair for shared mailboxes (lib/mail-shares.ts). Left
     // out, the stored one stays (a browser of an older build).
     identity: z.object({ publicKey: x25519PublicKey, privateKey: vaultData }).strict().optional(),
+    // Website icons beside mail are on for one of the accounts
+    // (lib/mail-icons.ts); which one stays in the vault. Left out, it stays.
+    icons: z.boolean().optional(),
   })
   .strict();
 export const vaultPutSchema = vaultBodySchema.extend({ baseVersion: z.number().int().min(1).nullable() }).strict();
@@ -168,6 +172,7 @@ export async function putMailVault(user: Pick<Identity, "id">, input: unknown, n
     if (before !== body.identity.publicKey) await run("DELETE FROM mail_share_keys WHERE user_id=?", user.id);
     await run("UPDATE mail_vault SET public_key=?,private_key=? WHERE user_id=?", body.identity.publicKey, fields.privateKey, user.id);
   }
+  if (body.icons !== undefined) await setMailIcons(user.id, body.icons);
   return { version: baseVersion === null ? 1 : baseVersion + 1, updatedAt: now };
 }
 
@@ -176,6 +181,7 @@ export async function deleteMailVault(user: Pick<Identity, "id">) {
   // (access to shared mailboxes stays; they are sealed again for the new
   // vault by someone who has them).
   await run("DELETE FROM mail_share_keys WHERE user_id=?", user.id);
+  await run("DELETE FROM mail_icons WHERE user_id=?", user.id);
   return { deleted: Number((await run("DELETE FROM mail_vault WHERE user_id=?", user.id)).changes) > 0 };
 }
 

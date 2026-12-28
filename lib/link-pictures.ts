@@ -64,7 +64,7 @@ export function rasterKind(data: Uint8Array): "png" | "jpeg" | "webp" | "gif" | 
 // The picture drawn anew: at most `edge` pixels on its longer side, WebP
 // (pictures) or PNG (icons), without metadata; null when it is no raster
 // image we read.
-export async function reencodePicture(input: Uint8Array, kind: "picture" | "icon"): Promise<{ data: Buffer; mime: string; ext: string } | null> {
+export async function reencodePicture(input: Uint8Array, kind: "picture" | "icon", maxPixels = MAX_INPUT_PIXELS): Promise<{ data: Buffer; mime: string; ext: string } | null> {
   let source = input;
   const format = rasterKind(source);
   if (!format) return null;
@@ -78,7 +78,7 @@ export async function reencodePicture(input: Uint8Array, kind: "picture" | "icon
   try {
     const edge = kind === "icon" ? ICON_EDGE : PICTURE_EDGE;
     // The first frame of an animation only; EXIF orientation applied.
-    const image = sharp(source, { limitInputPixels: MAX_INPUT_PIXELS, animated: false, failOn: "error" })
+    const image = sharp(source, { limitInputPixels: maxPixels, animated: false, failOn: "error" })
       .rotate()
       .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true });
     const data = kind === "icon" ? await image.png({ compressionLevel: 9 }).toBuffer() : await image.webp({ quality: 80 }).toBuffer();

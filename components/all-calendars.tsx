@@ -1,13 +1,17 @@
 "use client";
 // The screen #calendars, "Alle Kalender" (#1738), opened from the sidebar's
-// Calendar tab: every calendar of the workspace in one month or week – the
+// Calendar tab: every calendar of the workspace in one month, week or week
+// overview – the
 // sources of the tab's agenda (lib/all-calendars.ts) and the scheduled
 // meetings. The month and the week are the database calendar's
-// (components/database-calendar.tsx), read-only here: a click opens the
-// record or the meeting. Entries have their calendar's colour: a device
+// (components/database-calendar.tsx); its entries are read-only here: a
+// click opens the record or the meeting. Who may plans a meeting from a day
+// or, by double-click, from a time (#1901, the steps of
+// components/scheduling/meeting-wizard.tsx). Entries have their calendar's colour: a device
 // calendar's own (#1737), meetings theirs, the others one of the chart
 // colours by their name, as in the agenda. Which calendars are hidden and
-// month or week are remembered per account on this device. Only the days
+// the layout and the week numbers (#1904) are remembered per account on
+// this device. Only the days
 // shown are loaded; loaded with the screen only (dynamic import).
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CalendarDots } from "@phosphor-icons/react";
@@ -16,10 +20,12 @@ import { LoadFailed, SlowLoad } from "./load-state";
 import { api } from "./ui";
 import { useMedia } from "./use-media";
 import DatabaseCalendar from "./database-calendar";
+import { planMeeting } from "./scheduling/schedule-button";
 import { meetingHash, type MeetingListItem } from "./scheduling/meeting-format";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { addDays } from "@/lib/date-grid";
 import { browserZone } from "@/lib/date-values";
+import { calendarLayout, withLayout } from "@/lib/database-calendar";
 import { pageLocationHash } from "@/lib/page-location";
 import { MEETINGS_CALENDAR, calendarSwatch, parseAllCalendarsPrefs, type AllCalendarsPrefs } from "@/lib/calendar-color";
 import type { AllCalendars } from "@/lib/all-calendars";
@@ -38,7 +44,7 @@ const FIELDS: Field[] = [
 
 type Entry = { calendar: string; hash: string };
 
-export default function AllCalendarsScreen({ workspaceId, userId, meetings, navigate }: { workspaceId: string; userId: string; meetings: boolean; navigate: (hash: string) => void }) {
+export default function AllCalendarsScreen({ workspaceId, userId, meetings, canPlan, navigate }: { workspaceId: string; userId: string; meetings: boolean; canPlan: boolean; navigate: (hash: string) => void }) {
   const t = useT();
   const phone = useMedia(PHONE_MEDIA);
   const key = `flowplan.all-calendars.${userId}.${workspaceId}`;
@@ -100,7 +106,9 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, navi
     };
     for (const e of data?.events ?? []) add(e.id, { calendar: e.pageId, hash: pageLocationHash({ pageId: e.pageId, rowId: e.rowId }) }, e.title, e.start, e.end);
     for (const m of planned)
-      if (m.status === "scheduled") add(`${m.id}:${m.start}`, { calendar: MEETINGS_CALENDAR, hash: meetingHash(m.id) }, m.title, new Date(m.start).toISOString(), new Date(m.end).toISOString());
+      // A whole-day meeting is on its day wherever one is.
+      if (m.status === "scheduled" && m.day) add(`${m.id}:${m.start}`, { calendar: MEETINGS_CALENDAR, hash: meetingHash(m.id) }, m.title, m.day, m.day);
+      else if (m.status === "scheduled") add(`${m.id}:${m.start}`, { calendar: MEETINGS_CALENDAR, hash: meetingHash(m.id) }, m.title, new Date(m.start).toISOString(), new Date(m.end).toISOString());
     // Per day: whole days first, then by time (a day sorts before its times).
     const order = (row: Row) => `${row.cells.start} ${row.cells.title}`;
     rows.sort((a, b) => (order(a) < order(b) ? -1 : 1));
@@ -108,10 +116,20 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, navi
   }, [data, planned, hidden]);
   const swatches = useMemo(() => new Map(calendars.map((c) => [c.id, c.swatch])), [calendars]);
   const view: View = useMemo(
-    () => ({ id: "all", name: "", type: "calendar", filters: [], sorts: [], dateField: "start", endDateField: "end", calendar: { mode: prefs.mode, timeZone: browserZone() } }),
-    [prefs.mode],
+    () => ({ id: "all", name: "", type: "calendar", filters: [], sorts: [], dateField: "start", endDateField: "end", calendar: withLayout({ mode: "month", timeZone: browserZone(), ...(prefs.weekNumbers ? { weekNumbers: true } : {}) }, prefs.mode) }),
+    [prefs.mode, prefs.weekNumbers],
   );
   const show = (id: string, on: boolean) => change({ ...prefs, hidden: on ? prefs.hidden.filter((h) => h !== id) : [...prefs.hidden, id] });
+  // Planned here one stays here: the calendar shows the new meeting.
+  const plan = (day: string, start?: number) =>
+    planMeeting({
+      start: start ?? new Date(`${day}T09:00:00`).getTime(),
+      allDay: start === undefined,
+      onPlanned: () => {
+        if (hidden.has(MEETINGS_CALENDAR)) show(MEETINGS_CALENDAR, true);
+        void load();
+      },
+    });
   const shown = calendars.filter((c) => !hidden.has(c.id)).length;
   return (
     <div className="utility-content all-calendars">
@@ -167,13 +185,18 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, navi
               lastDay = day;
               setRange((r) => (r?.from === from && r.to === to ? r : { from, to }));
             },
+            onPlan: canPlan ? plan : undefined,
           }}
           colorOf={(row) => swatches.get(entries.get(row.id)?.calendar ?? "")}
           onOpen={(id) => {
             const entry = entries.get(id);
             if (entry) navigate(entry.hash);
           }}
-          onView={async (patch) => change({ ...prefs, mode: patch.calendar?.mode === "week" ? "week" : "month" })}
+          onView={async ({ calendar }) => {
+            if (!calendar) return;
+            const layout = calendarLayout(calendar);
+            change({ mode: layout === "day" ? "week" : layout, hidden: prefs.hidden, ...(calendar.weekNumbers ? { weekNumbers: true } : {}) });
+          }}
           onCreate={async () => {}}
           onSchedule={async () => {}}
         />

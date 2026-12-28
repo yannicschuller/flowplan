@@ -11,7 +11,8 @@ import { HttpError } from "../auth";
 import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, AI_REASON_TEXT, DEVICE_AI_FEATURES, isAiFeature, type AiFeature, type AiReason, type AiStatus } from "./features";
 import { aiDeviceExcludedPages, aiExcludedPages } from "./access";
 import type { AiConfig } from "./providers";
-import { featureAllowed, instanceAiSettings, instanceKey, normalizeUrl, userAiSettings, userAllowedByPolicy, userKey, type AiProviderSettings } from "./settings";
+import { featureAllowed, instanceAi, instanceAiSettings, sameEndpoint, userAi, userAiSettings, userAllowedByPolicy, type AiProviderSettings } from "./settings";
+import { savedProviderKey } from "./saved-providers";
 import { checkAiUrl } from "./transport";
 import { privateAddress } from "../safe-fetch";
 import { isIP } from "node:net";
@@ -90,18 +91,19 @@ const configured = (p: AiProviderSettings | null): p is AiProviderSettings => !!
 type Built = { ok: true; config: AiConfig } | { ok: false; reason: AiReason };
 // The instance provider as a config (also for the administration's tests).
 export async function instanceProviderConfig(): Promise<Built> {
-  const p = (await instanceAiSettings()).provider;
+  // Address and key from one read, so a switch in between never mixes them.
+  const { settings, key } = await instanceAi();
+  const p = settings.provider;
   if (!configured(p)) return { ok: false, reason: "no-provider" };
-  const key = await instanceKey();
   if (key.unreadable) return { ok: false, reason: "key-unreadable" };
   if (AI_DEFAULTS[p.kind].keyRequired && !key.key) return { ok: false, reason: "no-provider" };
   return { ok: true, config: { ...p, baseUrl: p.baseUrl || AI_DEFAULTS[p.kind].baseUrl, apiKey: key.key || undefined, trusted: true } };
 }
 // The person's own provider: public https addresses only (trusted: false).
 export async function userProviderConfig(user: Identity): Promise<Built> {
-  const p = (await userAiSettings(user.id)).provider;
+  const { settings, key } = await userAi(user.id);
+  const p = settings.provider;
   if (!(await instanceAiSettings()).userProviders || !configured(p)) return { ok: false, reason: "no-provider" };
-  const key = await userKey(user.id);
   if (key.unreadable) return { ok: false, reason: "key-unreadable" };
   if (AI_DEFAULTS[p.kind].keyRequired && !key.key) return { ok: false, reason: "no-provider" };
   return { ok: true, config: { ...p, baseUrl: p.baseUrl || AI_DEFAULTS[p.kind].baseUrl, apiKey: key.key || undefined, trusted: false } };
@@ -111,11 +113,13 @@ export async function userProviderConfig(user: Identity): Promise<Built> {
 // the instance's may be private or http (trusted), a person's own only
 // public https (checked again by aiFetch on every connection). Without a
 // typed key the saved key is used, but only for exactly the saved kind and
-// address – a stored key never goes to another host.
+// address – a stored key never goes to another host. `entry`: the saved
+// provider the form is about when it is not the active one (#1912).
 const draftInput = z.object({
   provider: z.object({ kind: z.enum(AI_PROVIDER_KINDS), baseUrl: z.string().trim().max(500) }),
   // A typed key; null: explicitly none; absent or empty: the saved one.
   apiKey: z.string().trim().max(1000).regex(/^[\x21-\x7e]*$/, "Ungültiger API-Schlüssel.").nullable().optional(),
+  entry: z.string().max(100).optional(),
 });
 export async function draftProviderConfig(user: Identity, scope: "instance" | "user", raw: unknown): Promise<AiConfig> {
   const b = draftInput.parse(raw);
@@ -127,9 +131,9 @@ export async function draftProviderConfig(user: Identity, scope: "instance" | "u
   checkAiUrl(baseUrl, trusted);
   let apiKey = b.apiKey || undefined;
   if (!apiKey && b.apiKey !== null) {
-    const saved = trusted ? instance.provider : (await userAiSettings(user.id)).provider;
-    if (saved && saved.kind === kind && normalizeUrl(kind, saved.baseUrl) === normalizeUrl(kind, baseUrl)) {
-      const key = trusted ? await instanceKey() : await userKey(user.id);
+    const saved = b.entry ? await savedProviderKey(trusted ? null : user.id, b.entry) : trusted ? await instanceAi().then((a) => ({ provider: a.settings.provider, key: a.key })) : await userAi(user.id).then((a) => ({ provider: a.settings.provider, key: a.key }));
+    if (saved?.provider && sameEndpoint(saved.provider, { kind, baseUrl })) {
+      const { key } = saved;
       if (key.unreadable) throw new HttpError(409, AI_REASON_TEXT["key-unreadable"][0]);
       apiKey = key.key || undefined;
     }
@@ -150,7 +154,7 @@ async function provider(user: Identity): Promise<AiResolution> {
   if (own.source === "user" && mine.ok) return { ...mine, source: "user" };
   if (instance.ok) {
     const workflow = !!user.workflowRun;
-    const policy = await modelPolicyFor(user, workflow ? { workflow: true } : { personal: true });
+    const policy = await modelPolicyFor(user, { ...(workflow ? { workflow: true } : { personal: true }), provider: instance.config });
     return {
       ok: true,
       config: { ...instance.config, model: policy.model || instance.config.model },

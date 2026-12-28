@@ -41,7 +41,7 @@ const moderated = (body: (meeting: string, guest: string) => Record<string, unkn
 
 export const scheduling: Area = {
   "scheduling.create": [
-    { as: FULL, body: () => ({ workspaceId: workspace, title: "Mine", ...WHEN, members: [editor.id] }) },
+    { as: EDITORS, body: () => ({ workspaceId: workspace, title: "Mine", ...WHEN, members: [editor.id] }) },
     { name: "in a space", as: EDITORS, body: (c) => ({ workspaceId: workspace, spaceId: c.space, title: "Ours", ...WHEN }) },
   ],
   "scheduling.update": moderated((meetingId) => ({ meetingId, title: "Moved", start: "2031-01-15T10:00" })),

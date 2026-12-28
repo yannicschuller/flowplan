@@ -97,7 +97,7 @@ Das Drucker-Symbol in der Leiste druckt die Folien – jede auf eine eigene Seit
 
 ## Autoren anzeigen
 
-**Autoren anzeigen** (in der Symbolleiste oder im Seitenmenü **…**) färbt den Text nach der Person, die ihn geschrieben hat – jede Person immer in derselben Farbe. Eine Legende zeigt Namen und Anteile; **Autoren ausblenden** schaltet die Färbung wieder ab.
+**Autoren anzeigen** (in der Symbolleiste oder im Seitenmenü **…**) färbt den Text nach der Person, die ihn geschrieben hat. Die Farben auf einer Seite unterscheiden sich deutlich voneinander; dieselbe Person kann deshalb auf einer anderen Seite eine andere Farbe haben. {since=0.17.1} Eine Legende zeigt Namen und Anteile; **Autoren ausblenden** schaltet die Färbung wieder ab.
 
 - Am Inhalt ändert sich nichts; die Färbung ist nur eine Ansicht.
 - Aufgezeichnet wird, seit es die Funktion gibt: Älterer, importierter oder aus einer Version wiederhergestellter Text erscheint als „früher“, ebenso Text von Gästen über Links mit eigenen Berechtigungen.

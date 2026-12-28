@@ -1,7 +1,8 @@
 import { currentClockHours } from "./clock";
 import { languageHours, withClock, type ClockHours } from "./clock-pref";
-import { LOCALE_TAG } from "./locale-tag";
-import { meetingWhen } from "./scheduling/when-text";
+import { translate } from "./i18n";
+import { LOCALE_TAG, PAGE_LOCALE } from "./locale-tag";
+import { meetingDay, meetingWhen } from "./scheduling/when-text";
 
 // The clock of a date property's times (#327, #1276): "24" or "12" where
 // the property sets its own time format; otherwise ("Automatisch", also
@@ -60,7 +61,11 @@ export function formatDateValueHere(value: string, zone: string, own?: string): 
 // A scheduled meeting's time (#1276, lib/scheduling/when-text.ts) in the
 // page's language, the person's clock and – in the browser – the time zone
 // the person is in: the inbox's meeting lines.
-export function meetingWhenHere(at: number, minutes: number, zone: string): string {
+export function meetingWhenHere(at: number, minutes: number, zone: string, allDay = false): string {
+  if (allDay) {
+    const day = meetingDay(at, zone, LOCALE_TAG);
+    return translate(PAGE_LOCALE)(`${day}, ganztägig`, `${day}, all day`);
+  }
   return meetingWhen(at, minutes, typeof window === "undefined" ? zone : Intl.DateTimeFormat().resolvedOptions().timeZone || zone, LOCALE_TAG, currentClockHours(LOCALE_TAG) ?? languageHours(LOCALE_TAG));
 }
 

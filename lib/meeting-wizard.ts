@@ -17,6 +17,9 @@ export type MeetingDraft = {
   // meeting; for a poll only where its proposals start.
   start: string;
   duration: number;
+  // The whole day of `start` (#1901; fixed meetings only): start and duration
+  // keep the time for when it is switched off again.
+  allDay: boolean;
   zone: string;
   // Repeat (fixed meetings only): no frequency means once.
   freq: Recurrence["freq"] | "";
@@ -79,12 +82,13 @@ export function defaultProposals(start: string, count = DEFAULT_PROPOSALS) {
 // opened for), half an hour long, the browser's zone, nobody invited yet,
 // the agenda page in the first space one may add pages to, a reminder ten
 // minutes before – exactly what the quick path creates.
-export function defaultMeetingDraft(o: { start: string; zone: string; spaceId?: string; kind?: MeetingKind; title?: string }): MeetingDraft {
+export function defaultMeetingDraft(o: { start: string; zone: string; spaceId?: string; kind?: MeetingKind; title?: string; allDay?: boolean }): MeetingDraft {
   return {
     kind: o.kind ?? "time",
     title: o.title ?? "",
     start: o.start,
     duration: DEFAULT_DURATION,
+    allDay: !!o.allDay,
     zone: o.zone,
     freq: "",
     interval: 1,
@@ -94,7 +98,8 @@ export function defaultMeetingDraft(o: { start: string; zone: string; spaceId?: 
     members: [],
     emails: [],
     guestLink: false,
-    spaceId: o.spaceId ?? "",
+    // A whole day is mostly just that: no page unless one is chosen.
+    spaceId: o.allDay ? "" : (o.spaceId ?? ""),
     agenda: "",
     remind: DEFAULT_REMIND,
     room: null,
@@ -112,6 +117,10 @@ export function durationTo(start: string, end: string) {
   const length = (minutesOf(end) - minutesOf(start.slice(11, 16)) + DAY_MIN) % DAY_MIN;
   return length || DAY_MIN;
 }
+
+// Whether it is a whole-day meeting: a poll votes on times.
+export const isAllDay = (draft: Pick<MeetingDraft, "kind" | "allDay">) => draft.kind === "time" && draft.allDay;
+export const dayStart = (start: string) => `${start.slice(0, 10)}T00:00`;
 
 export function meetingRule(draft: MeetingDraft): Recurrence | null {
   if (draft.kind !== "time" || !draft.freq) return null;
@@ -133,7 +142,9 @@ export type MeetingProblem = "title" | "start" | "duration" | "slots" | "until";
 export function meetingProblems(draft: MeetingDraft): { problem: MeetingProblem; step: number }[] {
   const out: { problem: MeetingProblem; step: number }[] = [];
   if (!draft.title.trim()) out.push({ problem: "title", step: 0 });
-  if (!Number.isInteger(draft.duration) || draft.duration < 5 || draft.duration > DAY_MIN) out.push({ problem: "duration", step: 1 });
+  if (isAllDay(draft)) {
+    // Its length is the day.
+  } else if (!Number.isInteger(draft.duration) || draft.duration < 5 || draft.duration > DAY_MIN) out.push({ problem: "duration", step: 1 });
   if (draft.kind === "poll") {
     if (pollSlots(draft.slots).length < 2) out.push({ problem: "slots", step: 1 });
   } else {
@@ -152,6 +163,7 @@ export type MeetingCreate = {
   timeZone: string;
   duration: number;
   start: string;
+  allDay?: true;
   poll?: string[];
   rule?: Recurrence;
   members: string[];
@@ -165,22 +177,24 @@ export type MeetingCreate = {
 export function meetingPayload(draft: MeetingDraft, o: { workspaceId: string; calendar?: { pageId: string; viewId: string } | null; guestLinks: boolean; mail: boolean }): MeetingCreate {
   const poll = draft.kind === "poll" ? pollSlots(draft.slots).slice(0, MEETING_LIMITS.slots) : null;
   const rule = meetingRule(draft);
+  const allDay = isAllDay(draft);
   return {
     action: "scheduling.create" as const,
     workspaceId: o.workspaceId,
     title: draft.title.trim().slice(0, MEETING_LIMITS.title),
     agenda: draft.agenda.slice(0, MEETING_LIMITS.agenda),
     timeZone: draft.zone,
-    duration: draft.duration,
-    start: poll ? poll[0] : draft.start,
+    duration: allDay ? DAY_MIN : draft.duration,
+    start: poll ? poll[0] : allDay ? dayStart(draft.start) : draft.start,
+    ...(allDay ? { allDay: true as const } : {}),
     ...(poll ? { poll } : rule ? { rule } : {}),
     members: [...new Set(draft.members)].slice(0, MEETING_LIMITS.members),
     // Addresses only where the instance sends mail.
     emails: o.mail ? draft.emails.slice(0, MEETING_LIMITS.emails) : [],
-    remindMin: draft.remind,
+    remindMin: allDay ? 0 : draft.remind,
     spaceId: draft.spaceId || null,
     ...(o.calendar ? { calendar: o.calendar } : {}),
-    ...(draft.guestLink && o.guestLinks ? { guestLink: true as const } : {}),
+    ...(draft.guestLink && o.guestLinks && !allDay ? { guestLink: true as const } : {}),
     ...(draft.room && !poll ? { room: { id: draft.room.id, show: draft.room.show, notes: draft.room.notes, ...(draft.room.partly ? { skipTaken: true as const } : {}) } } : {}),
   };
 }

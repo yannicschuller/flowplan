@@ -31,6 +31,11 @@ const profileId = async () => (await one<{ id: string }>("SELECT id FROM brandin
 const mapping = async () => {
   await run("INSERT INTO sso_mappings(id,workspace_id,sso_group,role,created_at) VALUES('rights-mapping',?,'staff','viewer',1)", workspace);
 };
+// A second saved AI provider of the instance (#1912).
+const aiProvider = { kind: "ollama", baseUrl: "http://ollama.example.test:11434", model: "m", embeddingModel: "" };
+const waitingAi = async () => {
+  await run("INSERT INTO ai_saved_providers(id,user_id,name,provider,created_at,updated_at) VALUES('rights-ai',NULL,'',?,1,1)", JSON.stringify(aiProvider));
+};
 // The administrator also owns the workspace.
 const adminOwns = async () => await join(workspace, admin.id, "owner");
 
@@ -66,6 +71,9 @@ export const accessAdmin: Area = {
 
   "admin.accountLink": adminOnly(async () => ({ userId: await lateId() }), waiting),
   "admin.ai": adminOnly(() => ({ settings: { enabled: false } })),
+  "admin.aiProvider.save": [adminOnly(() => ({ provider: aiProvider })), adminOnly(() => ({ id: "rights-ai", provider: aiProvider }), waitingAi, "one that waits")],
+  "admin.aiProvider.use": adminOnly(() => ({ id: "rights-ai" }), waitingAi),
+  "admin.aiProvider.delete": adminOnly(() => ({ id: "rights-ai" }), waitingAi),
   "admin.aiQuotas": adminOnly(() => ({ settings: {} })),
   "admin.aiRule": adminOnly(() => ({ scope: "user", target: editor.id, model: null })),
   "admin.aiUser": adminOnly(() => ({ userId: editor.id, allowed: true })),

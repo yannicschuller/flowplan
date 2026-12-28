@@ -1,6 +1,7 @@
 // "Im Meeting" in the chat's presence (#953, lib/chat-presence.ts): the
 // members of a workspace in a running occurrence of a meeting of that
-// workspace they organise or accepted (meetingStatusFor's rule). Only that
+// workspace they organise or accepted (meetingStatusFor's rule); a whole-day
+// one says nothing about now. Only that
 // a person is in a meeting reaches others – never which one. With it the
 // automatic state from calendars (lib/scheduling/calendar-status.ts): in a
 // meeting or busy until, out of office until – for who shares busy times.
@@ -15,7 +16,7 @@ export async function inMeetingNow(workspaceId: string, userIds: string[], now =
   const out = new Set<string>();
   if (!wanted.size) return out;
   const rows = await all<MeetingRow>(
-    "SELECT * FROM sched_meetings WHERE workspace_id=? AND status='scheduled' AND starts_at<=? AND (ends_at IS NULL OR ends_at>?) LIMIT 1000",
+    "SELECT * FROM sched_meetings WHERE workspace_id=? AND status='scheduled' AND all_day=0 AND starts_at<=? AND (ends_at IS NULL OR ends_at>?) LIMIT 1000",
     workspaceId,
     now,
     now,

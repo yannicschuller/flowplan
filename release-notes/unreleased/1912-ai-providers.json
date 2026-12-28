@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Speichere mehrere KI-Anbieter und wechsle mit einem Klick, ohne Adresse, Modell und Schlüssel neu einzugeben: in deinen KI-Einstellungen und in denen der Instanz.",
+  "en": "Save several AI providers and switch with one click, without entering address, model and key again: in your AI settings and in the instance's.",
+  "fr": "Enregistrez plusieurs fournisseurs d’IA et changez en un clic, sans ressaisir adresse, modèle ni clé : dans vos réglages d’IA et dans ceux de l’instance.",
+  "zh": "可以保存多个 AI 提供者并一键切换，无需重新输入地址、模型和密钥：在你的 AI 设置和实例的 AI 设置中均可使用。",
+  "issues": [
+    1912
+  ]
+}

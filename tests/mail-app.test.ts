@@ -298,7 +298,7 @@ test("notices: the AI notice once per mail unless switched off; remote images on
   assert.ok(!aiNoticeNeeded({ aiNoticeSkip: false }, confirmed, "m1"));
   assert.ok(aiNoticeNeeded({ aiNoticeSkip: false }, confirmed, "m2"));
   assert.ok(!aiNoticeNeeded({ aiNoticeSkip: true }, confirmed, "m2"));
-  const settings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null };
+  const settings = { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: true, undoSeconds: 5, notify: false, contactsDatabase: null, iconAccounts: [], collapsedFolders: {} };
   assert.ok(!remoteAllowed(settings, "news@x.de", false));
   assert.ok(remoteAllowed(settings, "news@x.de", true));
   const allowed = allowSender(settings, "News@X.de");

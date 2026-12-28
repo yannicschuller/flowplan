@@ -1,7 +1,7 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 
@@ -35,6 +35,7 @@ export function PublicCalendarGrid({
   month,
   labels,
   weekends,
+  weeks,
   entries,
   editable,
   token,
@@ -46,6 +47,8 @@ export function PublicCalendarGrid({
   month: string;
   labels: string[];
   weekends: boolean;
+  // The week numbers of the rows, where the view shows them (#1904).
+  weeks?: number[];
   entries: PublicCalendarEntry[];
   editable: boolean;
   token: string;
@@ -108,17 +111,28 @@ export function PublicCalendarGrid({
   return (
     <>
       <div
-        className="public-calendar-grid"
+        className={`public-calendar-grid${weeks ? " with-weeks" : ""}`}
         style={{ "--calendar-weekdays": weekends ? 7 : 5 } as CSSProperties}
       >
+        {weeks && (
+          <div className="public-calendar-week" title={t("Kalenderwoche", "Calendar week")}>
+            {t("KW", "W||calendar week")}
+          </div>
+        )}
         {labels.map((d) => (
           <div key={d} className="public-calendar-weekday">
             {d}
           </div>
         ))}
-        {days.map((day) => (
+        {days.map((day, i) => (
+          <Fragment key={day}>
+          {weeks && i % labels.length === 0 && (
+            <div className="public-calendar-week" title={t("Kalenderwoche", "Calendar week")}>
+              <span className="sr-only">{t("Kalenderwoche", "Calendar week")} </span>
+              {weeks[i / labels.length]}
+            </div>
+          )}
           <div
-            key={day}
             className={`public-calendar-day${day.startsWith(month) ? "" : " outside"}${over === day ? " drop" : ""}${day === today ? " calendar-today" : ""}`}
             data-day={day}
             aria-current={day === today ? "date" : undefined}
@@ -172,6 +186,7 @@ export function PublicCalendarGrid({
                 </span>
               ))}
           </div>
+          </Fragment>
         ))}
       </div>
       {moving && (

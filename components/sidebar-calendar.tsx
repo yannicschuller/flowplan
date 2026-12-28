@@ -179,7 +179,7 @@ export default function SidebarCalendar({
       }).then((answer) => (answer.widgets[0]?.ok ? (answer.widgets[0].data?.items ?? []) : [])),
       meetings
         ? api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${new URLSearchParams({ workspace: workspaceId, from: String(from), to: String(from + DAY_MS) })}`).then((a) =>
-            a.meetings.filter((m) => m.status === "scheduled" && dayOf(m.start) === fetchDay),
+            a.meetings.filter((m) => m.status === "scheduled" && (m.day ?? dayOf(m.start)) === fetchDay),
           )
         : Promise.resolve([]),
     ];
@@ -206,7 +206,7 @@ export default function SidebarCalendar({
   // Days with something on them: the dots of the strip and the month.
   const marked = useMemo(() => {
     const days = new Set(agenda.filter((d) => d.entries.length).map((d) => d.day));
-    for (const m of list ?? []) if (m.status === "scheduled") days.add(dayOf(m.start));
+    for (const m of list ?? []) if (m.status === "scheduled") days.add(m.day ?? dayOf(m.start));
     if (pickedData && (pickedData.items.length || pickedData.meetings.length)) days.add(pickedData.day);
     return days;
   }, [agenda, list, pickedData]);

@@ -29,9 +29,9 @@ export function dayOf(ms: number) {
 // Whether a meeting is on now or its call has started: "Join now".
 // `callRunning` (#1126): this occurrence's call runs (people are in it) –
 // also before its start and past its planned end; `call` (older servers):
-// the meeting's call runs.
-type ListedMeeting = { status: string; start: number; end: number; call?: boolean; callRunning?: boolean };
-export const meetingLive = (m: ListedMeeting, now: number) => m.status === "scheduled" && (!!(m.callRunning ?? m.call) || (m.start <= now && now < m.end));
+// the meeting's call runs. A whole-day meeting (#1901, `day`) has no call.
+type ListedMeeting = { status: string; start: number; end: number; call?: boolean; callRunning?: boolean; allDay?: boolean; day?: string };
+export const meetingLive = (m: ListedMeeting, now: number) => m.status === "scheduled" && !m.allDay && (!!(m.callRunning ?? m.call) || (m.start <= now && now < m.end));
 // Whether a scheduled meeting is still listed: before its end, or while its
 // call runs past it (#1126).
 export const meetingListed = (m: ListedMeeting, now: number) => m.status === "scheduled" && (m.end > now || !!m.callRunning);
@@ -97,8 +97,8 @@ export function agendaDays(input: { days: string[]; events: AgendaEvent[]; meeti
   for (const m of meetings) {
     if (!meetingListed(m, now)) continue;
     const live = meetingLive(m, now);
-    const day = live && dayOf(m.start) < days[0] ? days[0] : dayOf(m.start);
-    byDay.get(day)?.push({ key: `m:${m.id}:${m.start}`, title: m.title, timed: true, start: m.start, end: m.end, source: "", tone: "meeting", meeting: m });
+    const day = live && dayOf(m.start) < days[0] ? days[0] : (m.day ?? dayOf(m.start));
+    byDay.get(day)?.push({ key: `m:${m.id}:${m.start}`, title: m.title, timed: !m.allDay, start: m.start, end: m.end, source: "", tone: "meeting", meeting: m });
   }
   return days.map((day) => ({
     day,

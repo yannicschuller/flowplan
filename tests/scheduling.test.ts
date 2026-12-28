@@ -409,6 +409,44 @@ test("cancel: CANCEL to everyone, the meeting and its addresses gone; minutes pa
   void otherWid;
 });
 
+test("a whole-day meeting (#1901): its day for everyone, no call, no busy time, dates in the invitation", async () => {
+  await mails();
+  await act(anna, { action: "workspace.modules", workspaceId: wid, turnOn: ["scheduling", "calls", "guestlinks"] });
+  const day = future(6).slice(0, 10);
+  const m = await act(anna, { action: "scheduling.create", workspaceId: wid, title: "Team day", start: `${day}T11:30`, allDay: true, timeZone: zone, duration: 30, guestLink: true, members: [ben.id], emails: [{ email: "day@example.org" }] });
+  assert.deepEqual([m.allDay, m.start, m.duration, m.remindMin, m.calls, m.guestLinks, m.guest, m.running], [true, `${day}T00:00`, 1440, 0, false, false, null, false]);
+  const outside = (await mails()).find((x) => x.to.includes("day@example.org"))!;
+  assert.match(outside.icalEvent!.content, new RegExp(`DTSTART;VALUE=DATE:${day.replaceAll("-", "")}`));
+  assert.match(outside.icalEvent!.content, /TRANSP:TRANSPARENT/);
+  assert.match(outside.text, /ganztägig|all day/);
+  assert.doesNotMatch(outside.text, /\/meet\/(?!r\/)/, "no call to join");
+  // The list names the day; it is the same one in every zone.
+  const from = Date.parse(`${day}T00:00:00Z`) - DAY;
+  const { meetings: listed } = await meetings.listMeetings(ben, { workspaceId: wid, from, to: from + 3 * DAY });
+  const item = listed.find((x) => x.id === m.id)!;
+  assert.deepEqual([item.allDay, item.day, item.call], [true, day, false]);
+  // Nobody is busy, and nobody is "in a meeting".
+  const { localToMs } = await import("../lib/scheduling/time");
+  const noon = localToMs(`${day}T12:00`, zone);
+  const free = await freeBusy(anna, { workspaceId: wid, users: [ben.id], from: noon - 2 * 3_600_000, to: noon + 3_600_000, duration: 30, zone });
+  assert.deepEqual(free.people.find((p) => p.id === ben.id)?.busy, []);
+  assert.notEqual((await meetings.meetingStatusFor(anna.id, noon))?.meetingId, m.id);
+  // Its call and a guest link are refused by the server.
+  await fails(() => act(anna, { action: "scheduling.guestLink", meetingId: m.id, mode: "on" }), 400);
+  // A viewer who is not invited does not see it.
+  assert.ok(!(await meetings.listMeetings(cleo, { workspaceId: wid, from, to: from + 3 * DAY })).meetings.some((x) => x.id === m.id));
+  // A time again, and back: a guest link goes with the time.
+  const timed = await act(anna, { action: "scheduling.update", meetingId: m.id, allDay: false, start: `${day}T10:00`, duration: 45, remindMin: 10 });
+  assert.deepEqual([timed.allDay, timed.start, timed.duration, timed.calls], [false, `${day}T10:00`, 45, true]);
+  await act(anna, { action: "scheduling.guestLink", meetingId: m.id, mode: "on" });
+  const again = await act(anna, { action: "scheduling.update", meetingId: m.id, allDay: true });
+  assert.deepEqual([again.allDay, again.guest], [true, null]);
+  // An older app does not send `allDay`: its other length gives a time.
+  assert.equal((await act(anna, { action: "scheduling.update", meetingId: m.id, title: "Team day 2" })).allDay, true);
+  assert.equal((await act(anna, { action: "scheduling.update", meetingId: m.id, start: `${day}T10:00`, duration: 60 })).allDay, false);
+  await act(anna, { action: "scheduling.cancel", meetingId: m.id });
+});
+
 test("MCP: list and plan meetings with the token owner's rights", async () => {
   const { handleMcpMessage } = await import("../lib/mcp");
   const mcp = async (who: Identity, name: string, args: Record<string, unknown>) =>
@@ -434,4 +472,17 @@ test("schema 173 and the PostgreSQL schema know the tables", async () => {
   const schema = JSON.parse(readFileSync("lib/db-driver/postgres-schema.json", "utf8")) as { tables: { name: string }[] };
   for (const name of ["sched_meetings", "sched_attendees", "sched_occurrences", "sched_poll_slots", "sched_poll_votes", "sched_guests", "sched_actions", "sched_sent"])
     assert.ok(schema.tables.some((t) => t.name === name), name);
+});
+
+test("viewers of the workspace plan no meetings, but keep and answer theirs", async () => {
+  const input = { action: "scheduling.create", workspaceId: wid, title: "By a viewer", start: "2031-05-06T10:00", timeZone: zone, duration: 30 };
+  await fails(() => act(cleo, input), 403);
+  await fails(() => act(cleo, { ...input, poll: ["2031-05-06T10:00", "2031-05-07T10:00"] }), 403);
+  // Planned while an editor: still theirs to change once they only read.
+  await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, cleo.id);
+  const { id: meetingId } = await act(cleo, input);
+  await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, cleo.id);
+  await act(cleo, { action: "scheduling.update", meetingId, title: "Still mine" });
+  assert.equal((await meetings.requireMeeting(cleo, meetingId)).m.title, "Still mine");
+  await act(cleo, { action: "scheduling.cancel", meetingId });
 });

@@ -51,10 +51,12 @@ import type { Recurrence } from "@/lib/recurrence";
 import {
   MEETING_LIMITS,
   REMIND_CHOICES,
+  dayStart,
   defaultMeetingDraft,
   defaultProposals,
   durationTo,
   endOf,
+  isAllDay,
   meetingPayload,
   meetingProblems,
   meetingRule,
@@ -63,7 +65,7 @@ import {
   type MeetingKind,
   type MeetingProblem,
 } from "@/lib/meeting-wizard";
-import { browserZone, formatWhen, localOf, nextHalfHour, timeZones, zonedMs } from "./meeting-format";
+import { browserZone, formatWhen, formatWholeDay, localOf, nextHalfHour, timeZones, zonedMs } from "./meeting-format";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import { SchedulingGrid } from "./scheduling-grid";
 import { useRooms } from "../rooms/room-data";
@@ -103,6 +105,7 @@ export function MeetingWizard({
   ctx,
   initialStart,
   initialKind = "time",
+  initialAllDay,
   calendar,
   onClose,
   onSaved,
@@ -110,15 +113,17 @@ export function MeetingWizard({
   ctx: MeetingDialogContext;
   initialStart?: number;
   initialKind?: MeetingKind;
+  // Opened for a day ("Alle Kalender", #1901).
+  initialAllDay?: boolean;
   // Opened from a calendar view: a record for the meeting there.
   calendar?: { pageId: string; viewId: string } | null;
   onClose: () => void;
-  onSaved: (id: string) => void;
+  onSaved: (id: string, kind: MeetingKind) => void;
 }) {
   const t = useT();
   const [initial] = useState(() => {
     const zone = browserZone();
-    return defaultMeetingDraft({ start: localOf(initialStart ?? nextHalfHour(), zone), zone, spaceId: ctx.spaces[0]?.id, kind: initialKind });
+    return defaultMeetingDraft({ start: localOf(initialStart ?? nextHalfHour(), zone), zone, spaceId: ctx.spaces[0]?.id, kind: initialKind, allDay: initialAllDay });
   });
   const [draft, setDraft] = useState<MeetingDraft>(initial);
   const [step, setStep] = useState(0);
@@ -148,7 +153,7 @@ export function MeetingWizard({
     try {
       const created = await api<{ id: string }>("/api/command", meetingPayload(draft, { workspaceId: ctx.workspaceId, calendar, guestLinks: ctx.guestLinks, mail: ctx.mail }));
       showToast({ text: poll ? t("Terminabstimmung verschickt.", "Poll sent.") : t("Meeting geplant.", "Meeting planned.") });
-      onSaved(created.id);
+      onSaved(created.id, draft.kind);
     } catch (e) {
       setFailed((e as Error).message || t("Das hat nicht geklappt. Bitte erneut versuchen.", "That did not work. Try again."));
     } finally {
@@ -157,7 +162,7 @@ export function MeetingWizard({
   };
 
   const steps: StepDialogStep[] = [
-    { id: "what", label: t("Was", "What"), canContinue: !!draft.title.trim(), content: <WhatStep draft={draft} change={change} field={titleField} missing={missing} busy={busy} /> },
+    { id: "what", label: t("Was", "What"), canContinue: !!draft.title.trim(), content: <WhatStep draft={draft} change={change} field={titleField} missing={missing} busy={busy} given={initialStart !== undefined} /> },
     { id: "when", label: t("Wann", "When"), content: <WhenStep ctx={ctx} draft={draft} change={change} missing={missing} /> },
     { id: "who", label: t("Wer", "Who"), skippable: true, content: <WhoStep ctx={ctx} draft={draft} change={change} /> },
     { id: "extras", label: t("Extras", "Extras"), skippable: true, content: <ExtrasStep ctx={ctx} draft={draft} change={change} /> },
@@ -198,10 +203,12 @@ export function MeetingWizard({
 
 type StepProps = { draft: MeetingDraft; change: Change };
 
-function WhatStep({ draft, change, field, missing, busy }: StepProps & { field: RefObject<HTMLInputElement | null>; missing: MeetingProblem[]; busy: boolean }) {
+function WhatStep({ draft, change, field, missing, busy, given }: StepProps & { field: RefObject<HTMLInputElement | null>; missing: MeetingProblem[]; busy: boolean; given: boolean }) {
   const t = useT();
   const hint = useId();
   const name = useId();
+  // Opened for a time: which one, before anything else.
+  const when = whenOf(t, draft);
   const kinds: { id: MeetingKind; icon: ReactNode; label: string; text: string }[] = [
     { id: "time", icon: <CalendarBlank size={26} weight={draft.kind === "time" ? "fill" : "duotone"} aria-hidden />, label: t("Fester Termin", "Fixed time"), text: t("Du legst Tag und Uhrzeit fest und lädst ein.", "You set the day and time and invite people.") },
     { id: "poll", icon: <Hourglass size={26} weight={draft.kind === "poll" ? "fill" : "duotone"} aria-hidden />, label: t("Terminabstimmung", "Poll||times"), text: t("Du schlägst Zeiten vor, alle stimmen ab.", "You propose times, everyone votes.") },
@@ -250,6 +257,8 @@ function WhatStep({ draft, change, field, missing, busy }: StepProps & { field: 
               "„Abstimmung starten“ schlägt gleich drei Zeiten an den nächsten Werktagen vor – „Weiter einrichten“ führt dich durch Zeiten, Eingeladene und Extras.",
               "“Start the poll” proposes three times on the next working days right away – “Continue setting up” takes you through times, invitees and extras.",
             )
+          : given || draft.allDay
+          ? t(`„Planen“ erstellt das Meeting gleich: ${when}. „Weiter einrichten“ führt dich durch Zeit, Eingeladene und Extras.`, `“Plan” creates the meeting right away: ${when}. “Continue setting up” takes you through time, invitees and extras.`)
           : t(
               "„Planen“ erstellt das Meeting gleich – zur nächsten halben Stunde, 30 Minuten lang. „Weiter einrichten“ führt dich durch Zeit, Eingeladene und Extras.",
               "“Plan” creates the meeting right away – at the next half hour, 30 minutes long. “Continue setting up” takes you through time, invitees and extras.",
@@ -257,6 +266,13 @@ function WhatStep({ draft, change, field, missing, busy }: StepProps & { field: 
       </p>
     </div>
   );
+}
+
+// When a fixed meeting is, in words.
+function whenOf(t: T, draft: MeetingDraft) {
+  const at = zonedMs(draft.start, draft.zone);
+  if (!Number.isFinite(at)) return "–";
+  return isAllDay(draft) ? `${formatWholeDay(at, draft.zone, LOCALE_TAG)}, ${t("ganztägig", "all day")}` : `${formatWhen(at, draft.duration, draft.zone, LOCALE_TAG)} (${draft.zone})`;
 }
 
 function ZoneSelect({ draft, change }: StepProps) {
@@ -367,7 +383,7 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
             aria-invalid={missing.includes("start") || undefined}
             onChange={(e) => e.target.value && change({ start: `${e.target.value}T${from}` })}
           />
-          <span className="mp-span">
+          {!draft.allDay && <span className="mp-span">
             <input className="input mp-time" type="time" value={from} required aria-label={t("Beginn", "Start")} onChange={(e) => e.target.value && change({ start: `${day}T${e.target.value}` })} />
             <span aria-hidden="true">–</span>
             <input
@@ -380,9 +396,14 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
               onChange={(e) => e.target.value && change({ duration: durationTo(draft.start, e.target.value) })}
             />
             {nextDay && <span className="mp-note">{t("(+1 Tag)", "(+1 day)")}</span>}
-          </span>
-          <ZoneSelect draft={draft} change={change} />
+          </span>}
+          {!draft.allDay && <ZoneSelect draft={draft} change={change} />}
         </div>
+        <label className="checkbox-label mp-all-day">
+          <input type="checkbox" checked={draft.allDay} onChange={(e) => change({ allDay: e.target.checked })} />
+          {t("Ganztägig", "All day")}
+        </label>
+        {draft.allDay && <p className="mp-note">{t("Ohne Anruf und Erinnerung; der Tag gilt nicht als belegt.", "Without a call or a reminder; the day does not count as busy.")}</p>}
       </Line>
       <Line icon={<ArrowsClockwise size={18} />} label={t("Wiederholen", "Repeat")}>
         <div className="mp-times">
@@ -439,7 +460,7 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
       {rooms.length > 0 && (
         <Line icon={<MapPin size={18} />} label={t("Raum", "Room")}>
           <RoomPicker
-            query={{ workspaceId: ctx.workspaceId, start: draft.start, timeZone: draft.zone, duration: Math.min(1440, Math.max(5, draft.duration)), rule: meetingRule(draft) }}
+            query={{ workspaceId: ctx.workspaceId, start: draft.allDay ? dayStart(draft.start) : draft.start, timeZone: draft.zone, duration: draft.allDay ? 1440 : Math.min(1440, Math.max(5, draft.duration)), ...(draft.allDay ? { allDay: true } : {}), rule: meetingRule(draft) }}
             zone={draft.zone}
             value={draft.room}
             onChange={(room) => change({ room })}
@@ -500,7 +521,7 @@ function WhoStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogContext
           workspaceId={ctx.workspaceId}
           externals={{ list: draft.emails, onChange: (emails) => change({ emails }), allowed: ctx.mail, reason: noMail, max: MEETING_LIMITS.emails }}
         />
-        {draft.kind === "time" && (
+        {draft.kind === "time" && !draft.allDay && (
           <div className="mp-find">
             <button type="button" className="button compact" onClick={() => void findTime()}>
               <MagnifyingGlass size={14} aria-hidden="true" /> {t("Zeit finden", "Find a time")}
@@ -539,7 +560,7 @@ function WhoStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogContext
           </div>
         )}
       </Line>
-      {ctx.guestLinks && (
+      {ctx.guestLinks && !isAllDay(draft) && (
         <div className="mw-switch-row">
           <LinkSimple size={18} aria-hidden="true" />
           <span className="mp-toggle-text">
@@ -588,7 +609,7 @@ function ExtrasStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogCont
         <span>{t("Agenda (ein Punkt pro Zeile)", "Agenda (one item per line)")}</span>
         <textarea className="input" rows={4} maxLength={MEETING_LIMITS.agenda} value={draft.agenda} onChange={(e) => change({ agenda: e.target.value })} />
       </label>
-      <label className="mp-field">
+      {!isAllDay(draft) && <label className="mp-field">
         <span>{t("Erinnerung", "Reminder")}</span>
         <Select value={draft.remind} onChange={(e) => change({ remind: Number(e.target.value) })}>
           {REMIND_CHOICES.map((n) => (
@@ -597,8 +618,8 @@ function ExtrasStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogCont
             </option>
           ))}
         </Select>
-      </label>
-      {ctx.calls && (
+      </label>}
+      {ctx.calls && !isAllDay(draft) && (
         <p className="mw-info">
           <RecordIcon size={16} aria-hidden="true" />
           <span>
@@ -620,22 +641,20 @@ function Summary({ ctx, draft, calendar, full = false }: { ctx: MeetingDialogCon
   const t = useT();
   const poll = draft.kind === "poll";
   const slots = pollSlots(draft.slots);
-  const startMs = zonedMs(draft.start, draft.zone);
   const when = poll
     ? t(`${slots.length} Zeiten zur Abstimmung, je ${draft.duration} Min.`, `${slots.length} times to vote on, ${draft.duration} min each`)
-    : Number.isFinite(startMs)
-      ? formatWhen(startMs, draft.duration, draft.zone, LOCALE_TAG)
-      : "–";
+    : whenOf(t, draft);
+  const allDay = isAllDay(draft);
   const invited = draft.members.length + (ctx.mail ? draft.emails.length : 0);
   const space = ctx.spaces.find((s) => s.id === draft.spaceId)?.name;
   const rows: { key: string; icon: ReactNode; label: string; value: string }[] = [
-    { key: "when", icon: poll ? <Hourglass size={15} /> : <CalendarBlank size={15} />, label: t("Wann", "When"), value: `${when}${poll ? "" : ` (${draft.zone})`}` },
+    { key: "when", icon: poll ? <Hourglass size={15} /> : <CalendarBlank size={15} />, label: t("Wann", "When"), value: when },
     ...(poll ? [] : [{ key: "repeat", icon: <ArrowsClockwise size={15} />, label: t("Wiederholen", "Repeat"), value: repeatText(t, meetingRule(draft)) }]),
     ...(draft.room && !poll ? [{ key: "room", icon: <MapPin size={15} />, label: t("Raum", "Room"), value: draft.room.name }] : []),
     { key: "who", icon: <UsersThree size={15} />, label: t("Eingeladen", "Invited"), value: invited ? t(`${invited} Personen und du`, `${invited} people and you`) : t("Nur du – einladen kannst du auch später", "Only you – you can invite people later too") },
-    ...(ctx.guestLinks ? [{ key: "guest", icon: <LinkSimple size={15} />, label: t("Gastlink", "Guest link"), value: draft.guestLink ? t("Ja", "Yes") : t("Nein", "No") }] : []),
+    ...(ctx.guestLinks && !allDay ? [{ key: "guest", icon: <LinkSimple size={15} />, label: t("Gastlink", "Guest link"), value: draft.guestLink ? t("Ja", "Yes") : t("Nein", "No") }] : []),
     { key: "page", icon: <FileText size={15} />, label: t("Agenda und Protokoll", "Agenda and minutes"), value: space ? t(`Seite in „${space}“`, `Page in “${space}”`) : t("Keine Seite", "No page") },
-    { key: "remind", icon: <Bell size={15} />, label: t("Erinnerung", "Reminder"), value: remindText(t, draft.remind) },
+    ...(allDay ? [] : [{ key: "remind", icon: <Bell size={15} />, label: t("Erinnerung", "Reminder"), value: remindText(t, draft.remind) }]),
   ];
   return (
     <aside className={`mw-summary${full ? " full" : ""}`} aria-label={full ? undefined : t("Vorschau des Meetings", "Preview of the meeting")}>

@@ -5014,6 +5014,52 @@ tr:hover .row-open,
   color: var(--secondary);
   margin-bottom: 5px;
 }
+/* A calendar week's number (#1904): the first cell of its row in the month,
+   beside the month's name over the week and the week overview. */
+.calendar-grid.with-weeks {
+  grid-template-columns: 34px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
+}
+.calendar-grid.compact.with-weeks {
+  grid-template-columns: 24px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
+}
+.calendar-week-number {
+  padding: 8px 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.calendar-week-label {
+  margin-left: 6px;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+/* The "+" of a day (#1900, #1901): in the week overview, and in the month
+   of "Alle Kalender". */
+.calendar-add {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+}
+.calendar-add:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+@media (pointer: coarse) {
+  .calendar-add {
+    width: 44px;
+    height: 44px;
+  }
+}
 .calendar-day.other-month {
   background: var(--surface);
   color: var(--muted);
@@ -7046,6 +7092,18 @@ td:hover .link-cell-edit,
   grid-template-columns: repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
+}
+.public-calendar-grid.with-weeks {
+  grid-template-columns: 26px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
+}
+.public-calendar-week {
+  padding: 4px 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-xs);
+  text-align: center;
 }
 .public-calendar-weekday,
 .public-calendar-day {
@@ -34826,6 +34884,24 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-key-note {
   margin: 0 22px 14px;
+}
+/* Several saved providers (components/ai-saved-providers.tsx): the row above
+   the note already has the card's padding. */
+.ai-providers-note {
+  margin: 0 22px 14px;
+  font-size: var(--text-sm);
+}
+/* The dialog is too narrow for a label beside its field, as on phones. */
+.ai-provider-rows .setting-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ai-provider-rows .setting-control {
+  justify-content: flex-start;
+}
+@media (max-width: 860px) {
+  .ai-providers .button {
+    min-height: var(--control-touch);
+  }
 }
 .ai-secrets-note {
   margin: 0 0 22px;

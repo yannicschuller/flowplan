@@ -1,0 +1,8 @@
+{
+  "section": "security",
+  "de": "Wer im Arbeitsbereich nur liest, kann keine eigenen Meetings mehr planen. Einladungen beantworten und beitreten geht weiter.",
+  "en": "Viewers of a workspace can no longer plan meetings of their own. They still answer invitations and join.",
+  "fr": "Les personnes qui ne font que lire dans un espace de travail ne peuvent plus planifier leurs propres réunions. Répondre aux invitations et participer reste possible.",
+  "zh": "工作区中只有查看权限的成员不能再自行安排会议，但仍可回复邀请并加入会议。",
+  "issues": []
+}

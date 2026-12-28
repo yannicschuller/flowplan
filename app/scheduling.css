@@ -487,6 +487,16 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+.mp-all-day.checkbox-label {
+  align-self: flex-start;
+  min-height: var(--control-md);
+  margin: 0;
+}
+@media (max-width: 767.98px) {
+  .mp-all-day.checkbox-label {
+    min-height: 44px;
+  }
+}
 .mp-find {
   display: flex;
   flex-direction: column;

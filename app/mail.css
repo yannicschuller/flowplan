@@ -282,6 +282,35 @@
 .mail-sidebar-account {
   margin-top: var(--space-2);
 }
+/* The heading collapses the account; unread mail in the folders it then
+   hides counts beside the name (components/ui-kit SectionHeader). */
+.mail-sidebar-account .ui-section-header-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mail-sidebar-account-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Folders when collapsed (components/mail/collapsed-folders-dialog.tsx). */
+.mail-folder-choice {
+  max-height: 50dvh;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.mail-folder-choice .mail-check {
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.mail-folder-indent {
+  flex: none;
+  width: var(--space-3);
+}
 .mail-sidebar-note {
   margin: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
@@ -389,6 +418,59 @@
 }
 .mail-row[data-selected] a {
   background: var(--surface);
+}
+/* Chosen among several (#1902), like the rows of My tasks. */
+.mail-row[data-chosen] a {
+  background: var(--blue-light);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+.mail-row[data-chosen] a:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+/* The bar of the choice ends the list, so no row moves under the pointer. */
+.mail-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.mail-chosen-count {
+  margin-right: auto;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+/* The initials or the website's icon before a row (#1903). */
+.mail-row a:has(> .mail-row-avatar) {
+  position: relative;
+  padding-left: calc(var(--space-3) + var(--control-sm) + var(--space-2));
+}
+.mail-row-avatar {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  overflow: hidden;
+}
+/* Icons are drawn for light pages; many are dark on nothing. */
+.mail-row-avatar[data-icon] {
+  background: var(--white);
+}
+.mail-row-avatar img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 .mail-row-top,
 .mail-row-subject {
@@ -1069,6 +1151,7 @@
   .mail-reader-bar .ui-icon-button,
   .mail-compose-foot .ui-icon-button,
   .mail-compose-head .ui-icon-button,
+  .mail-chosen .ui-button,
   .mail-list-tools .ui-icon-button {
     min-width: var(--control-touch);
     min-height: var(--control-touch);

@@ -97,7 +97,7 @@ The printer icon in the bar prints the slides – each on its own page in **land
 
 ## Show authors
 
-**Show authors** (in the toolbar or the page menu **…**) colours the text by the person who wrote it – each person always in the same colour. A legend shows names and shares; **Hide authors** turns the colouring off again.
+**Show authors** (in the toolbar or the page menu **…**) colours the text by the person who wrote it. The colours on a page differ clearly from each other, so the same person can have another colour on another page. {since=0.17.1} A legend shows names and shares; **Hide authors** turns the colouring off again.
 
 - The content itself doesn't change; the colouring is just a view.
 - Recording starts with this feature: older, imported or restored text appears as "earlier", and so does text written by guests through links with their own permissions.

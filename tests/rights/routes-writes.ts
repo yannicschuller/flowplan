@@ -92,6 +92,7 @@ export const writeRoutes: Routes = {
 
   "POST mail/ai": gate(EVERYONE, 404, OFF, { body: {} }),
   "POST mail/card": gate(EVERYONE, 404, OFF, { body: {} }),
+  "POST mail/icons": gate(EVERYONE, 404, OFF, { body: {} }),
   "POST mail/shares": gate(EVERYONE, 404, OFF, { body: {} }),
   "POST mail/serial": gate(EVERYONE, 400, OFF, { body: {} }),
   "PUT mail/vault": gate(EVERYONE, 404, OFF, { body: {} }),

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Autoren anzeigen: Die Farben der Personen auf einer Seite unterscheiden sich jetzt klar, auch im dunklen Design.",
+  "en": "Show authors: the colours of the people on a page now differ clearly, in dark mode as well.",
+  "fr": "Afficher les auteurs : les couleurs des personnes d’une même page se distinguent désormais nettement, y compris en mode sombre.",
+  "zh": "显示作者：同一页面上各人的颜色现在区分明显，深色模式下也是如此。",
+  "issues": [
+    1915
+  ]
+}

@@ -16,7 +16,7 @@ import { Select } from "../select";
 import { PeoplePicker, type ExternalInvitee } from "../people-picker";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
-import { MEETING_LIMITS, REMIND_CHOICES, clock, durationTo, minutesOf } from "@/lib/meeting-wizard";
+import { DEFAULT_DURATION, DEFAULT_REMIND, MEETING_LIMITS, REMIND_CHOICES, clock, dayStart, durationTo, minutesOf } from "@/lib/meeting-wizard";
 import { formatWhen, localOf, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
 import { SchedulingGrid } from "./scheduling-grid";
 import { useRooms, type RoomPick } from "../rooms/room-data";
@@ -65,8 +65,10 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
   const zones = useMemo(timeZones, []);
   const [zone, setZone] = useState(meeting.timeZone);
   const [title, setTitle] = useState(meeting.title);
-  const [start, setStart] = useState(meeting.start);
-  const [duration, setDuration] = useState(meeting.duration);
+  const [start, setStart] = useState(meeting.allDay ? `${meeting.start.slice(0, 10)}T09:00` : meeting.start);
+  const [duration, setDuration] = useState(meeting.allDay ? DEFAULT_DURATION : meeting.duration);
+  // A whole day (#1901); a booked appointment keeps its time.
+  const [allDay, setAllDay] = useState(!!meeting.allDay);
   const [agenda, setAgenda] = useState(meeting.agenda);
   const [freq, setFreq] = useState<Recurrence["freq"] | "">(meeting.rule?.freq ?? "");
   const [interval, setInterval] = useState(meeting.rule?.interval ?? 1);
@@ -76,7 +78,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
   const [emails, setEmails] = useState<ExternalInvitee[]>(
     meeting.attendees.filter((a) => a.external && a.email).map((a) => (a.name && a.name !== a.email ? { email: a.email!, name: a.name } : { email: a.email! })),
   );
-  const [remind, setRemind] = useState(meeting.remindMin);
+  const [remind, setRemind] = useState(meeting.allDay ? DEFAULT_REMIND : meeting.remindMin);
   const rooms = useRooms(meeting.workspaceId);
   const [room, setRoom] = useState<RoomPick | null>(meeting.room ? { id: meeting.room.id, name: meeting.room.name, show: meeting.room.show, notes: meeting.room.notes, partly: false } : null);
   const [more, setMore] = useState(false);
@@ -134,11 +136,11 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         title,
         agenda,
         timeZone: zone,
-        duration,
+        duration: allDay ? DAY_MIN : duration,
         members,
         emails,
-        remindMin: remind,
-        ...(poll ? {} : { start, rule: rule() }),
+        remindMin: allDay ? 0 : remind,
+        ...(poll ? {} : { start: allDay ? dayStart(start) : start, allDay, rule: rule() }),
         ...(!poll && (room || meeting.room) ? { room: room && { id: room.id, show: room.show, notes: room.notes, ...(room.partly ? { skipTaken: true } : {}) } } : {}),
       });
       onSaved(meeting.id);
@@ -181,7 +183,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                 aria-label={t("Datum", "Date")}
                 onChange={(e) => e.target.value && setStart(`${e.target.value}T${from}`)}
               />
-              <span className="mp-span">
+              {!allDay && <span className="mp-span">
                 <input
                   className="input mp-time"
                   type="time"
@@ -200,8 +202,8 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                   onChange={(e) => e.target.value && setDuration(durationTo(start, e.target.value))}
                 />
                 {nextDay && <span className="mp-note">{t("(+1 Tag)", "(+1 day)")}</span>}
-              </span>
-              <span className="mp-zone-wrap">
+              </span>}
+              {!allDay && <span className="mp-zone-wrap">
                 <Globe size={16} aria-hidden="true" />
                 <Select className="mp-zone" value={zone} aria-label={t("Zeitzone", "Time zone")} onChange={(e) => setZone(e.target.value)}>
                   {zones.map((z) => (
@@ -210,8 +212,15 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                     </option>
                   ))}
                 </Select>
-              </span>
+              </span>}
             </div>
+            {!meeting.booking && (
+              <label className="checkbox-label mp-all-day">
+                <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+                {t("Ganztägig", "All day")}
+              </label>
+            )}
+            {allDay && <p className="mp-note">{t("Ohne Anruf und Erinnerung; der Tag gilt nicht als belegt.", "Without a call or a reminder; the day does not count as busy.")}</p>}
           </Line>
         )}
 
@@ -266,7 +275,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         {!poll && (rooms.length > 0 || room) && (
           <Line icon={<MapPin size={18} />} label={t("Raum", "Room")}>
             <RoomPicker
-              query={{ workspaceId: meeting.workspaceId, meetingId: meeting.id, start, timeZone: zone, duration: Math.min(DAY_MIN, Math.max(5, duration)), rule: rule() }}
+              query={{ workspaceId: meeting.workspaceId, meetingId: meeting.id, start: allDay ? dayStart(start) : start, timeZone: zone, duration: allDay ? DAY_MIN : Math.min(DAY_MIN, Math.max(5, duration)), ...(allDay ? { allDay: true } : {}), rule: rule() }}
               zone={zone}
               value={room}
               onChange={setRoom}
@@ -289,7 +298,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
             workspaceId={ctx.workspaceId}
             externals={{ list: emails, onChange: setEmails, allowed: ctx.mail, reason: noMail, max: MEETING_LIMITS.emails }}
           />
-          {!poll && (
+          {!poll && !allDay && (
             <div className="mp-find">
               <button type="button" className="button compact" onClick={() => void findTime()}>
                 <MagnifyingGlass size={14} aria-hidden="true" /> {t("Zeit finden", "Find a time")}
@@ -339,7 +348,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
             {t("Mehr Optionen", "More options")}
           </summary>
           <div className="mp-more-body">
-            <label className="mp-field">
+            {!allDay && <label className="mp-field">
               <span>{t("Erinnerung", "Reminder")}</span>
               <Select value={remind} onChange={(e) => setRemind(Number(e.target.value))}>
                 {[...new Set([...REMIND_CHOICES, remind])].map((n) => (
@@ -348,7 +357,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                   </option>
                 ))}
               </Select>
-            </label>
+            </label>}
             <label className="mp-field">
               <span>{t("Agenda (ein Punkt pro Zeile)", "Agenda (one item per line)")}</span>
               <textarea className="input" rows={4} maxLength={MEETING_LIMITS.agenda} value={agenda} onChange={(e) => setAgenda(e.target.value)} />

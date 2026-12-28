@@ -3,12 +3,14 @@
 // and lasts duration minutes. A series (lib/recurrence.ts rule: daily,
 // weekly, monthly, yearly with an interval, until or count, skipped days)
 // keeps the local time across clock changes: 10:00 in Berlin stays 10:00
-// in winter and summer. Pure – no database (tests/scheduling-ics.test.ts).
+// in winter and summer. A whole-day meeting (all_day, #1901) starts at 00:00
+// and ends at the next midnight there, also on days with 23 or 25 hours.
+// Pure – no database (tests/scheduling-ics.test.ts).
 import { Temporal } from "@js-temporal/polyfill";
 import { occurrenceDates, recurrenceSchema, type Recurrence } from "../recurrence";
 import { validZone } from "../date-values";
 
-export type MeetingTime = { start_local: string; time_zone: string; duration_min: number; rrule: Recurrence | null };
+export type MeetingTime = { start_local: string; time_zone: string; duration_min: number; rrule: Recurrence | null; all_day?: boolean | number };
 
 export const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/;
 export const MAX_DURATION_MIN = 24 * 60;
@@ -43,11 +45,18 @@ export function parseRule(raw: unknown): Recurrence | null {
   }
 }
 
+// The end (ms) of the occurrence that starts at `start`.
+export function occurrenceEnd(m: Pick<MeetingTime, "time_zone" | "duration_min" | "all_day">, start: number) {
+  if (!m.all_day) return start + m.duration_min * MINUTE;
+  const day = Temporal.Instant.fromEpochMilliseconds(start).toZonedDateTimeISO(m.time_zone).toPlainDate();
+  return day.add({ days: Math.max(1, Math.round(m.duration_min / MAX_DURATION_MIN)) }).toZonedDateTime(m.time_zone).epochMilliseconds;
+}
+
 // Starts (ms) of the occurrences that overlap [fromMs, toMs), at most `limit`.
 export function occurrenceStarts(m: MeetingTime, fromMs: number, toMs: number, limit = 400): number[] {
   const first = localToMs(m.start_local, m.time_zone);
   const length = m.duration_min * MINUTE;
-  const overlaps = (start: number) => start < toMs && start + length > fromMs;
+  const overlaps = (start: number) => start < toMs && occurrenceEnd(m, start) > fromMs;
   if (!m.rrule) return overlaps(first) ? [first] : [];
   const time = m.start_local.slice(11, 16);
   const day = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(m.time_zone).toPlainDate();
@@ -65,24 +74,22 @@ export function occurrenceStarts(m: MeetingTime, fromMs: number, toMs: number, l
 // The end of the last occurrence; null for a series without an end.
 export function seriesEndMs(m: MeetingTime): number | null {
   const first = localToMs(m.start_local, m.time_zone);
-  const length = m.duration_min * MINUTE;
-  if (!m.rrule) return first + length;
+  if (!m.rrule) return occurrenceEnd(m, first);
   if (!m.rrule.until && !m.rrule.count) return null;
   const startDate = m.start_local.slice(0, 10);
   const dates = occurrenceDates(startDate, m.rrule, startDate, m.rrule.until ?? "9999-12-31", m.rrule.count ?? 5000, "UTC");
   const last = dates.length ? localToMs(`${dates[dates.length - 1]}T${m.start_local.slice(11, 16)}`, m.time_zone) : first;
-  return Math.max(first, last) + length;
+  return occurrenceEnd(m, Math.max(first, last));
 }
 // The occurrence running at `now`, or the next one (null: none left).
 export function nextOccurrence(m: MeetingTime, now: number, horizonDays = 800): number | null {
-  const length = m.duration_min * MINUTE;
   for (let from = now, i = 0; i < Math.ceil(horizonDays / 30); i++, from += 30 * 86_400_000) {
-    const starts = occurrenceStarts(m, from, from + 30 * 86_400_000, 50).filter((s) => s + length > now);
+    const starts = occurrenceStarts(m, from, from + 30 * 86_400_000, 50).filter((s) => occurrenceEnd(m, s) > now);
     if (starts.length) return starts[0];
   }
   return null;
 }
-export const runningAt = (m: MeetingTime, start: number | null, now: number) => start !== null && start <= now && now < start + m.duration_min * MINUTE;
+export const runningAt = (m: MeetingTime, start: number | null, now: number) => start !== null && start <= now && now < occurrenceEnd(m, start);
 // Whether `start` is one of the series' occurrences.
 export function isOccurrence(m: MeetingTime, start: number) {
   return occurrenceStarts(m, start, start + 1, 5).includes(start);
