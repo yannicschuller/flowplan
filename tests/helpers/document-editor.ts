@@ -31,7 +31,7 @@ const { RemoteSelection } = await import("../../lib/remote-selection");
 const { htmlState } = await import("../../lib/document-server");
 
 export type TestEditor = InstanceType<typeof Editor>;
-function open(doc: Y.Doc): TestEditor {
+export function open(doc: Y.Doc): TestEditor {
   const element = win.document.createElement("div");
   win.document.body.appendChild(element);
   return new Editor({
@@ -91,4 +91,12 @@ export function outline(doc: PMNode): string {
     return `${node.type.name}${title}(${inner.join(node.inlineContent ? "" : ", ")})`;
   };
   return doc.content.content.map(walk).join(" | ");
+}
+// A letter through the handlers of the page (input rules, menus), else typed.
+export function typeText(editor: TestEditor, text: string) {
+  for (const letter of text) {
+    const { from, to } = editor.state.selection;
+    const insert = () => editor.state.tr.insertText(letter, from, to);
+    if (!editor.view.someProp("handleTextInput", (f) => f(editor.view, from, to, letter, insert))) editor.view.dispatch(insert());
+  }
 }
