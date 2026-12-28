@@ -47,6 +47,7 @@ test("nothing goes away without a word", async ({ page }, info) => {
     refusing && (route.request().postData() || "").includes('"row.update"') ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' }) : route.fallback(),
   );
   await row.locator("td").nth(2).click();
+  await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("77");
   await page.keyboard.press("Enter");
   await expect(toast).toContainText("Nicht gespeichert.", { timeout: 20_000 });
