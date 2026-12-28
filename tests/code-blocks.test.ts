@@ -343,9 +343,30 @@ test("a line that stays slow still ends: the first code of a language has a limi
   let now = Date.now(),
     looks = 0;
   t.mock.method(Date, "now", () => (looks++, (now += 300)));
-  const line = `<?php function hello($name) { return "hi"; } ${"$a = 1; ".repeat(500)}`;
+  const line = `<?php function hello($name) { return "hi"; } ${"$a = 1; ".repeat(300)}`;
   const tokens = highlightTokens("php", line)!;
   // Given up within the line, after a few looks – not read to its end.
   assert.ok(looks < 30, `${looks} looks at the clock`);
   assert.ok(!colouredAlone(line, tokens, '"hi"'), JSON.stringify(tokens));
+});
+
+test("a very long line stays without colours, so that no text can freeze the page; the lines around it and long JSON keep theirs", async () => {
+  await Promise.all(["markdown", "javascript", "json", "kdl"].map(loadLanguage));
+  const slow = "*_a ".repeat(12_000);
+  const text = `# One\n${slow}\n# Two`;
+  const start = performance.now();
+  const tokens = highlightTokens("markdown", text)!;
+  // Took 40 seconds; plenty of room for a busy computer.
+  assert.ok(performance.now() - start < 5000);
+  const coloured = (from: number, to: number) => tokens.some((token) => token.from < to && token.to > from);
+  assert.ok(coloured(0, 5) && coloured(text.length - 5, text.length));
+  assert.ok(!coloured(6, 6 + slow.length));
+  // Shown whole.
+  assert.ok(renderCode(text, "markdown").includes(slow));
+  const of = (language: string, piece: string, length: number) => highlightTokens(language, piece.repeat(Math.ceil(length / piece.length)).slice(0, length))!.length;
+  assert.ok(of("javascript", "var a=1;", 3000) > 0);
+  assert.equal(of("javascript", "var a=1;", 3001), 0);
+  assert.ok(of("kdl", 'a "b" ', 1000) > 0);
+  assert.equal(of("kdl", 'a "b" ', 1001), 0);
+  assert.ok(of("json", '{"a":1},', 40_000) > 0);
 });
