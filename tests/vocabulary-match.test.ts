@@ -66,6 +66,25 @@ test("a term's own record is left out; another with the same name is not", () =>
   assert.equal(two.exact(""), null);
 });
 
+test("a name that is a record's title wins over the same name as an alias (#1877)", () => {
+  // Each with the other's title as an alias.
+  const m = matcher({ a: ["Demonostium", "Ingosi"], b: ["Ingosi", "Demonostium"] });
+  assert.deepEqual(found(m, "Demonostium und ingosi"), ["a:Demonostium", "b:ingosi"]);
+  assert.equal(m.exact("INGOSI")?.term.id, "b");
+  // On the record itself: the other one that has the name.
+  assert.deepEqual(found(m, "Ingosi", "b"), ["a:Ingosi"]);
+  // Across vocabularies, also when the alias comes first.
+  const two = compileVocabulary({ vocabularies: [list({ a: ["Service Level", "SLA"], c: ["Stufe", "SLA"] }), { ...list({ b: ["Vertrag", "SLA"], d: ["sla"], e: ["SLA"] }), id: "v2" }] });
+  assert.deepEqual(found(two, "SLA"), ["d:SLA"]);
+  assert.equal(two.exact("sla")?.list.id, "v2");
+  // Two titles: the first; without them the first alias.
+  assert.deepEqual(found(two, "SLA", "d"), ["e:SLA"]);
+  assert.deepEqual(found(matcher({ a: ["Service Level", "SLA"], c: ["Stufe", "SLA"] }), "SLA"), ["a:SLA"]);
+  // A title that cannot be marked is not among the names: its first name is an alias.
+  const short = compileVocabulary({ vocabularies: [{ ...list({}), terms: [{ id: "x", names: ["Token"], untitled: true }, { id: "y", names: ["Token"] }] }] });
+  assert.deepEqual(found(short, "Token"), ["y:Token"]);
+});
+
 test("what is marked at all", () => {
   assert.equal(markable("A"), false);
   assert.equal(markable("数据"), true);

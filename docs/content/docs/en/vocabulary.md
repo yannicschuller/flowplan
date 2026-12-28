@@ -28,7 +28,7 @@ In the same dialog you choose for each vocabulary:
 
 ## See an explanation {since=0.17.0}
 
-Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it. **Open record** takes you to the term. On read-only pages, <kbd>Tab</kbd> also reaches the first place of each term: <kbd>Enter</kbd> goes into the card, <kbd>Esc</kbd> closes it.
+Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it, and page links open in the same window. **Open record** takes you to the term. On read-only pages, <kbd>Tab</kbd> also reaches the first place of each term: <kbd>Enter</kbd> goes into the card, <kbd>Esc</kbd> closes it.
 
 ## Add a term from a text {since=0.17.0}
 
@@ -42,6 +42,7 @@ The explanation goes into the first text property that everyone may read. If the
 
 - **Whole words, everywhere:** every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.
 - **The longest term wins:** “Definition of Done” comes before “Definition”.
+- **Titles before aliases** {since=0.17.1}: if a name is one record's title and another's alias, the record with the title is shown. Two records can therefore name each other as aliases.
 - **Not marked** are links, code, formulas and mentions, the term's own record, and presentations.
 - **Whiteboards:** sticky notes, text elements and the text of shapes.
 

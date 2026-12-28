@@ -8,7 +8,9 @@
 // Cyrillic letters do not matter, vowel signs of Devanagari do.
 //
 // A term is found as a whole word; the longest one wins and matches never
-// overlap. Scripts written without spaces (Chinese, Japanese, Thai …), and
+// overlap. A name several records have belongs to the one whose title it is,
+// also when another one – of this or another vocabulary – has it as an alias
+// (#1877); among equals the first in the list. Scripts written without spaces (Chinese, Japanese, Thai …), and
 // Korean with its attached particles, match inside a run of letters too.
 import { foldChar } from "./diacritics";
 import type { VocabularyAnswer, VocabularyList, VocabularyTerm } from "./vocabulary-mark";
@@ -104,7 +106,8 @@ export const markable = (name: string) => {
   return length >= VOCABULARY_LIMITS.min && name.length <= VOCABULARY_LIMITS.max && /[\p{L}\p{N}]/u.test(name);
 };
 
-type Entry = { list: VocabularyList; term: VocabularyTerm };
+// `title`: the name is the record's own title, not an alias.
+type Entry = { list: VocabularyList; term: VocabularyTerm; title: boolean };
 const charBefore = (text: string, at: number) => {
   if (at <= 0) return "";
   const low = text.charCodeAt(at - 1);
@@ -120,7 +123,7 @@ export function compileVocabulary(answer: Pick<VocabularyAnswer, "vocabularies">
   let size = 0;
   for (const list of answer.vocabularies)
     for (const term of list.terms)
-      for (const name of term.names) {
+      for (const [index, name] of term.names.entries()) {
         if (!markable(name)) continue;
         const folded = foldTerm(name);
         let node = 0;
@@ -130,10 +133,14 @@ export function compileVocabulary(answer: Pick<VocabularyAnswer, "vocabularies">
           if (to === undefined) next.set(key, (to = nodes++));
           node = to;
         }
-        const entry = { list, term };
+        const entry = { list, term, title: index === 0 && !term.untitled };
         const there = ends.get(node);
         if (!there) ends.set(node, [entry]);
-        else if (!there.some((e) => e.term.id === term.id)) there.push(entry);
+        else if (!there.some((e) => e.term.id === term.id)) {
+          // Titles before aliases, each in their order.
+          const alias = entry.title ? there.findIndex((e) => !e.title) : -1;
+          there.splice(alias < 0 ? there.length : alias, 0, entry);
+        }
         size++;
       }
   return {
@@ -162,7 +169,6 @@ export function compileVocabulary(answer: Pick<VocabularyAnswer, "vocabularies">
         for (let j = i; ; ) {
           const there = ends.get(node);
           if (there && f.end[j] && !joined(charBefore(s, j + 1), charAt(s, j + 1))) {
-            // The same name in two vocabularies: the first one's.
             const entry = skip ? there.find((e) => e.term.id !== skip) : there[0];
             if (entry) best = { at: j, entry };
           }
@@ -175,7 +181,7 @@ export function compileVocabulary(answer: Pick<VocabularyAnswer, "vocabularies">
           i++;
           continue;
         }
-        found.push({ from: f.from[i], to: f.to[best.at], ...best.entry });
+        found.push({ from: f.from[i], to: f.to[best.at], list: best.entry.list, term: best.entry.term });
         i = best.at + 1;
       }
       return found;

@@ -21,7 +21,9 @@ export type VocabularyStyle = (typeof VOCABULARY_STYLES)[number];
 export const DEFAULT_VOCABULARY_STYLE: VocabularyStyle = "dotted";
 
 // ---- GET /api/vocabulary ----
-export type VocabularyTerm = { id: string; names: string[]; color?: OptionColor };
+// `names`: the title, then the aliases. `untitled`: the title cannot be marked
+// (too short, too long) and is left out, so all of them are aliases.
+export type VocabularyTerm = { id: string; names: string[]; untitled?: true; color?: OptionColor };
 export type VocabularyList = {
   id: string;
   title: string;

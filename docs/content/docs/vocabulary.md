@@ -28,7 +28,7 @@ Im selben Dialog wählst du für jedes Vokabular:
 
 ## Erklärung ansehen {since=0.17.0}
 
-Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken. **Eintrag öffnen** führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit <kbd>Tab</kbd>: <kbd>Enter</kbd> springt in die Karte, <kbd>Esc</kbd> schließt sie.
+Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. **Eintrag öffnen** führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit <kbd>Tab</kbd>: <kbd>Enter</kbd> springt in die Karte, <kbd>Esc</kbd> schließt sie.
 
 ## Begriff aus einem Text aufnehmen {since=0.17.0}
 
@@ -42,6 +42,7 @@ Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Ha
 
 - **Ganze Wörter, überall:** jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.
 - **Der längste Begriff gewinnt:** „Definition of Done“ geht vor „Definition“.
+- **Titel vor Alias** {since=0.17.1}: Ist ein Name bei einem Eintrag der Titel und bei einem anderen ein Alias, erscheint der Eintrag mit dem Titel. So können zwei Einträge einander als Alias nennen.
 - **Nicht markiert** wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.
 - **Whiteboards:** Haftnotizen, Textfelder und der Text von Formen.
 

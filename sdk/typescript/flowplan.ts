@@ -8635,6 +8635,8 @@ export class FlowplanClient {
       terms: {
         id: string;
         names: string[];
+        /** The title is not among the names (too short or too long): all of them are aliases */
+        untitled?: boolean;
         color?: string;
       }[];
     })[];
@@ -8653,6 +8655,8 @@ export class FlowplanClient {
       terms: {
         id: string;
         names: string[];
+        /** The title is not among the names (too short or too long): all of them are aliases */
+        untitled?: boolean;
         color?: string;
       }[];
     })[];

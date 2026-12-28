@@ -82,6 +82,10 @@ test("switched on: titles and aliases with look, no contents", async () => {
       ],
     },
   ]);
+  // A title of one letter is left out: said so, its names are all aliases (#1877).
+  const short = await row({ title: "K", aliases: ["Kelvin"] });
+  assert.deepEqual((await workspaceVocabulary(owner, wid)).vocabularies[0].terms[2], { id: short, names: ["Kelvin"], untitled: true });
+  await act({ action: "row.delete", pageId: db, rowId: short });
   // A reader adds nothing.
   const seen = (await workspaceVocabulary(viewer, wid)).vocabularies[0];
   assert.equal(seen.add, undefined);

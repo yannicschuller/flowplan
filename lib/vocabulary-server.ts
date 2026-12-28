@@ -97,10 +97,11 @@ export async function workspaceVocabulary(user: Identity, workspaceId: string): 
     for (const row of rows.slice(0, room)) {
       if (!mayRead(row)) continue;
       const cells = cellsOf(row.cells);
-      const names = [titleOf(fields, cells), ...(readAliases ? recordAliases(fields, cells) : [])].filter(markable);
+      const title = titleOf(fields, cells);
+      const names = [title, ...(readAliases ? recordAliases(fields, cells) : [])].filter(markable);
       if (!names.length) continue;
       const own = color && vocabularyColorOf(color, cells[color.id]);
-      terms.push({ id: row.id, names, ...(own ? { color: own } : {}) });
+      terms.push({ id: row.id, names, ...(markable(title) ? {} : { untitled: true as const }), ...(own ? { color: own } : {}) });
     }
     room -= terms.length;
     const unwritable = await unwritableFieldIds(user, page, fields);

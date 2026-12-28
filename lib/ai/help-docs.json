@@ -21041,7 +21041,7 @@
    "heading": "Erklärung ansehen",
    "anchor": "erklaerung-ansehen",
    "paragraphs": [
-    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken. Eintrag öffnen führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
+    "Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. Eintrag öffnen führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit Tab: Enter springt in die Karte, Esc schließt sie."
    ]
   },
   {
@@ -21063,6 +21063,7 @@
    "paragraphs": [
     "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
     "– Der längste Begriff gewinnt: „Definition of Done“ geht vor „Definition“.",
+    "– Titel vor Alias {since=0.17.1}: Ist ein Name bei einem Eintrag der Titel und bei einem anderen ein Alias, erscheint der Eintrag mit dem Titel. So können zwei Einträge einander als Alias nennen.",
     "– Nicht markiert wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.",
     "– Whiteboards: Haftnotizen, Textfelder und der Text von Formen.",
     "Die Markierung ist nur Anzeige. Sie steht nie im Dokument oder im Whiteboard und fehlt deshalb im Verlauf, in Exporten, beim Drucken und auf veröffentlichten Seiten und Freigabelinks. In verschlüsselten Bereichen gibt es weder Vokabulare noch Markierungen."
@@ -43576,7 +43577,7 @@
    "heading": "See an explanation",
    "anchor": "see-an-explanation",
    "paragraphs": [
-    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it. Open record takes you to the term. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
+    "Hover over a marked term, or tap it on a phone or tablet. The card shows the term, its aliases and the explanation; you can click the links in it, and page links open in the same window. Open record takes you to the term. On read-only pages, Tab also reaches the first place of each term: Enter goes into the card, Esc closes it."
    ]
   },
   {
@@ -43598,6 +43599,7 @@
    "paragraphs": [
     "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
     "– The longest term wins: “Definition of Done” comes before “Definition”.",
+    "– Titles before aliases {since=0.17.1}: if a name is one record's title and another's alias, the record with the title is shown. Two records can therefore name each other as aliases.",
     "– Not marked are links, code, formulas and mentions, the term's own record, and presentations.",
     "– Whiteboards: sticky notes, text elements and the text of shapes.",
     "The marks are display only. They are never part of the document or the whiteboard, so they are missing from the history, from exports, in print and on published pages and share links. Encrypted spaces have neither vocabularies nor marks."
