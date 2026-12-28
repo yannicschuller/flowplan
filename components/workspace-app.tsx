@@ -465,6 +465,7 @@ import { boardFillsPage } from "@/lib/whiteboard-title-card";
 import { pageOpen as pageOpenPref, setPageOpenLocal } from "@/lib/page-open-pref-client";
 import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "@/lib/page-open-pref";
 import { OpenAsMenu, openAsLabel } from "./open-as-menu";
+import { useLongPress } from "./long-press";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
 import { formatDateTime, primeClockPref, reportDeviceClock, setClockPrefLocal } from "@/lib/clock";
@@ -2939,20 +2940,57 @@ export default function WorkspaceApp({
   // Appearance, "Seiten öffnen"); the sidebar's tree always opens the page.
   const openPageByClick = (id: string, click?: Parameters<typeof pageClickOpen>[1]) =>
     openPageAs(id, pageClickOpen(pageOpenPref(), click, { beside: besideRoom }) ?? "full");
-  // Right-click on a page of an overview (an element with data-open-page):
-  // the three ways (components/open-as-menu.tsx).
+  // Right-click or a long press on a page of an overview (an element with
+  // data-open-page): the three ways (components/open-as-menu.tsx).
   const [openAsMenu, setOpenAsMenu] = useState<{ x: number; y: number; id: string; title: string; origin: HTMLElement } | null>(null);
+  const openAsFrom = useRef<HTMLElement | null>(null);
+  const pressPage = useLongPress((id, at) => {
+    const origin = openAsFrom.current;
+    if (!origin?.isConnected) return;
+    const box = origin.getBoundingClientRect();
+    setOpenAsMenu({ x: at.x || box.left + 12, y: at.y || box.bottom, id, title: origin.dataset.openTitle || origin.textContent?.trim() || "", origin });
+  });
+  const pressPageRef = useRef(pressPage);
+  pressPageRef.current = pressPage;
   useEffect(() => {
-    const menu = (event: MouseEvent) => {
+    const press = () => pressPageRef.current;
+    const on = (event: Event) => {
       const origin = (event.target as Element | null)?.closest?.<HTMLElement>("[data-open-page]");
       const id = origin?.dataset.openPage;
-      if (!origin || !id || event.defaultPrevented) return;
+      if (!origin || !id || event.defaultPrevented) return null;
+      openAsFrom.current = origin;
+      return press().bind(id);
+    };
+    const menu = (event: MouseEvent) => on(event)?.onContextMenu(event);
+    const down = (event: PointerEvent) => {
+      const page = on(event);
+      if (page) page.onPointerDown(event);
+      else press().cancel();
+    };
+    const move = (event: PointerEvent) => press().bind("").onPointerMove(event);
+    const end = () => press().cancel();
+    const lift = (event: TouchEvent) => on(event)?.onTouchEnd(event);
+    const click = (event: MouseEvent) => {
+      if (!on(event) || !press().swallowed()) return;
       event.preventDefault();
-      const box = origin.getBoundingClientRect();
-      setOpenAsMenu({ x: event.clientX || box.left + 12, y: event.clientY || box.bottom, id, title: origin.dataset.openTitle || origin.textContent?.trim() || "", origin });
+      event.stopPropagation();
     };
     document.addEventListener("contextmenu", menu);
-    return () => document.removeEventListener("contextmenu", menu);
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
+    document.addEventListener("touchend", lift, { passive: false });
+    document.addEventListener("click", click, true);
+    return () => {
+      document.removeEventListener("contextmenu", menu);
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", end);
+      document.removeEventListener("touchend", lift);
+      document.removeEventListener("click", click, true);
+    };
   }, []);
   // `keepNav`: the drawer on phones stays open – a workspace switched in
   // the sidebar shows its pages there to pick one (see switchWorkspace).

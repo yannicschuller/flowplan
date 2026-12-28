@@ -26,6 +26,7 @@ import type { PageSize } from "@/lib/ink/coords";
 import { emptyInk, hasInk, parseInk, type InkDoc } from "@/lib/ink/model";
 import { moduleShown } from "@/lib/feature-modules-client";
 import { recognitionAvailable, recognitionId, recognitionRequest, recognizeInk } from "@/lib/ink/recognition";
+import { useBackLayer } from "./use-back-layer";
 
 // What the pages need to show ink and, while annotating, to take it.
 export type PageInk = {
@@ -377,6 +378,7 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
   const keyHints = useKeyboardHints();
   const placeMenu = useMenuPlacement();
   const { editor, versions } = ann;
+  useBackLayer(!!versions, () => void ann.showVersions());
   return (
     <InkToolbar editor={editor}>
       <span className="ink-status" role="status">

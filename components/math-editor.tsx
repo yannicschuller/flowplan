@@ -13,6 +13,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { mathKeyAction, mathLeaveSide } from "@/lib/math-keys";
 import { COMMENT_SHEET_MAX_WIDTH, placeCommentPopover, placeFixed, unionBox, visibleViewport } from "@/lib/comment-popover-layout";
 import { stopFollowing } from "@/lib/scroll-follow";
+import { useBackLayer } from "./use-back-layer";
 export type MathTarget = {
   type: "mathBlock" | "mathInline";
   expression: string;
@@ -211,6 +212,8 @@ function MathPopover({
     document.addEventListener("pointerdown", down, true);
     return () => document.removeEventListener("pointerdown", down, true);
   }, [anchor]);
+  // As a press elsewhere: the formula is kept.
+  useBackLayer(true, () => outside.current());
   return (
     <section ref={root} className="math-popover" role="dialog" aria-modal={false} aria-label={label}>
       {children}

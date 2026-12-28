@@ -201,7 +201,7 @@
 .nextcloud-embed-image {
   display: block;
   max-width: 100%;
-  max-height: min(720px, 80vh);
+  max-height: min(720px, 80dvh);
   margin: 0 auto;
   object-fit: contain;
 }

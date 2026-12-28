@@ -597,6 +597,7 @@ label.hit-check {
       .record-properties-toggle,
       .record-properties-summary,
       .related-pages-toggle,
+      .outline-toggle,
       .button
     )::after {
     content: "";

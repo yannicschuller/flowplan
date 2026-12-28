@@ -1029,6 +1029,24 @@ a.icon-button {
   padding-bottom: 12px;
   overscroll-behavior: contain;
 }
+/* A window too low for the parts above and below the list (a phone held
+   sideways): the list keeps a height one can use, the whole sidebar
+   scrolls, and the hint about the apps gives way. */
+@media (max-height: 500px) {
+  .sidebar {
+    overflow: hidden auto;
+  }
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+  .sidebar-scroll {
+    flex: 1 0 180px;
+    overscroll-behavior: auto;
+  }
+  .sidebar .install-hint {
+    display: none;
+  }
+}
 /* Entries scrolled into view stay below the sticky filter field – only
    while one is there: the pages' field shows once its button opens it
    (#1374), and without it a click near the top must not move the list
@@ -6691,7 +6709,7 @@ a.cell-link-icon:hover {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   a.cell-link-icon {
     min-width: 32px;
     height: 32px;
@@ -10790,6 +10808,13 @@ time.date-chip::before {
     margin-right: -6px;
   }
 }
+/* The same beside a shared page's text and in a dialog, which measure the
+   window: the button hung over their edge and the page scrolled sideways. */
+@media (min-width: 768px) and (max-width: 960px) {
+  :is(.public-page, .modal.center-page) .outline-toggle {
+    margin-right: -6px;
+  }
+}
 /* Shared and published pages (PublicOutline): the same, around the page. */
 @media (min-width: 901px) {
   .public-page.with-outline .outline-toggle {
@@ -12443,7 +12468,7 @@ tr.order-drop-after > td {
   outline: 0;
 }
 /* Fingers: a wider handle, always hinted at. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .list-title-resizer {
     width: 24px;
     border-color: var(--border);
@@ -13191,9 +13216,11 @@ tr.order-drop-after > td {
   height: 16px;
   cursor: pointer;
 }
+.database-group-header > .icon-button {
+  flex: none;
+}
 .database-group-header .group-toggle {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--text);
@@ -13203,20 +13230,22 @@ tr.order-drop-after > td {
   text-align: left;
 }
 .group-toggle > span:first-of-type {
-  /* The name keeps its width on narrow screens, where the group's
-     checkbox now takes the selection column (#1347); the totals shorten
-     instead. */
-  flex-shrink: 0;
+  /* On narrow screens, where the group's checkbox takes the selection
+     column (#1347), the totals shorten first (.group-summary), then the
+     name – never the buttons after them, which left the screen. */
+  min-width: 0;
   max-width: min(250px, 40vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.group-toggle svg {
+.group-toggle svg,
+.group-toggle > .muted {
   flex-shrink: 0;
 }
 .group-summary {
   display: flex;
+  flex-shrink: 1000;
   gap: 12px;
   flex-wrap: wrap;
   min-width: 0;
@@ -19261,6 +19290,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .whiteboard.wb-layout-dock .wb-shape-menu {
   grid-template-columns: repeat(5, auto);
+  /* As the panels: clear of the card and the corner buttons at the top. */
+  max-height: calc(100% - 128px - var(--wb-inset-top) - var(--wb-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .whiteboard.wb-layout-dock .wb-panel {
   width: min(300px, 100% - 16px);
@@ -23066,6 +23100,9 @@ button.task-assignee {
 }
 /* The picker with the repeat of a task (#810, lib/task-due-picker.ts). */
 .task-due-popover:has(.task-repeat) {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   flex-direction: column;
   align-items: stretch;
   max-width: min(300px, calc(100vw - 16px));
@@ -32819,6 +32856,18 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   padding-top: var(--safe-top);
 }
 
+/* Shared pages have no app shell around them that keeps out of the notch. */
+.public-page {
+  padding-left: max(25px, var(--safe-left));
+  padding-right: max(25px, var(--safe-right));
+}
+@media (max-width: 767.98px) {
+  .public-page {
+    padding-left: max(20px, var(--safe-left));
+    padding-right: max(20px, var(--safe-right));
+  }
+}
+
 /* Dialogs keep out of the safe areas as well. A centred dialog is centred
    in the room between them and never taller or wider than that room (with
    a margin), so its heading and buttons do not slide under the status bar
@@ -34409,11 +34458,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-model-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   width: 100%;
 }
 .ai-model-row input {
-  flex: 1 1 auto;
+  flex: 1 1 160px;
   min-width: 0;
 }
 .ai-model-row button {
@@ -38187,6 +38237,9 @@ td.ai-filled {
 }
 .database-tab-tools {
   display: flex;
+  /* Wider than a small phone (a linked view with filters): two rows. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
   flex: none;
   align-items: center;
   gap: 2px;
@@ -47544,6 +47597,11 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
    CSS build rewrites :dir() into language lists). */
 .document-editor > :is(h1, h2, h3, h4, h5, h6) {
   position: relative;
+}
+/* A heading on the first line stands beside the outline's button (a float),
+   not under it: its arrow at the end of the line lay below the button. */
+.document-editor > :first-child:has(> .heading-fold) {
+  display: flow-root;
 }
 .heading-fold {
   position: absolute;

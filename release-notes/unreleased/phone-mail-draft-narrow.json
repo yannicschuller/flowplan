@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Am Handy: Eine angefangene E-Mail bleibt als Entwurf erhalten, wenn du die App wechselst. Auf schmalen Bildschirmen ragen Knöpfe in Datenbanken, Chat und geteilten Seiten nicht mehr über den Rand.",
+  "en": "On phones: an email you started is kept as a draft when you switch to another app. On narrow screens, buttons in databases, chat and shared pages no longer run over the edge.",
+  "fr": "Sur téléphone : un e-mail commencé reste enregistré comme brouillon lorsque vous changez d’app. Sur les écrans étroits, les boutons des bases de données, du chat et des pages partagées ne dépassent plus du bord.",
+  "zh": "手机上：切换到其他应用时，正在撰写的邮件会保留为草稿。在窄屏幕上，数据库、聊天和共享页面中的按钮不再超出边缘。"
+}

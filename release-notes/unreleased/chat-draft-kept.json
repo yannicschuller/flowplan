@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Chat: Ein getippter, noch nicht gesendeter Text bleibt auf dem Gerät, auch wenn das System die App beendet. In verschlüsselten Bereichen wird nichts gespeichert, beim Abmelden wird er gelöscht.",
+  "en": "Chat: text you typed but have not sent stays on the device, even when the system ends the app. Nothing is stored in encrypted spaces, and signing out deletes it.",
+  "fr": "Chat : un texte saisi mais pas encore envoyé reste sur l’appareil, même si le système ferme l’app. Rien n’est enregistré dans les espaces chiffrés, et la déconnexion l’efface.",
+  "zh": "聊天：已输入但未发送的文字会保留在设备上，即使系统结束了应用。加密空间中不会保存任何内容，退出登录时会删除。"
+}

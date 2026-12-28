@@ -15,6 +15,7 @@ import { flushOpenDocuments } from "@/lib/document-flush";
 import { aiLocale } from "@/lib/i18n";
 import { AiProviderFooter, DeviceAiChip } from "./ai-context";
 import { useLocale, useT } from "./i18n";
+import { useBackLayer } from "./use-back-layer";
 
 type Phase = { step: "working" } | { step: "done"; titles: string[] } | { step: "failed"; message: string };
 
@@ -81,6 +82,7 @@ export function AiTitleSuggest({
     void run();
     return () => controller.current?.abort();
   }, [run]);
+  useBackLayer(true, onClose);
   // Escape and a click outside close it.
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();

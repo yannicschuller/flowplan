@@ -9,6 +9,7 @@ import { followShift, sameSnapshot, scrollSnapshot, useFollowScroll, type Scroll
 import { safeInsets } from "./safe-area";
 import { Modal } from "./ui";
 import { onKeyboardMove, remeasureKeyboard } from "./mobile-tab-bar";
+import { useBackLayer } from "./use-back-layer";
 
 export type SlashItem = SlashCommand & {
   id: string;
@@ -146,6 +147,8 @@ function SlashPopover({
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
   }, [onClose]);
+  // Beside the caret it belongs to the typing; with its own field it is a layer.
+  useBackLayer(search !== undefined, onClose);
   // Placed inside the part of the screen the person sees (lib/caret-popover.ts):
   // with the keyboard open that is the visual viewport above the docked
   // toolbar, below the status bar – placed against innerHeight, the menu lay

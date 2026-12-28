@@ -59,7 +59,7 @@ Das Eingabefeld versteht Markdown wie der Editor: `**fett**`, `_kursiv_`, `` `Co
 - Die Kamera **Clip aufnehmen** nimmt ein kurzes Video auf – deine Kamera, deinen Bildschirm oder beides – und hängt es an, siehe [Video-Clips](#video-clips). {since=0.14.0}
 - Die Uhr neben **Senden** schickt die Nachricht später: Wähle einen Zeitpunkt bis zu einem Jahr voraus. Geplante Nachrichten stehen über dem Eingabefeld und lassen sich bis dahin zurücknehmen. Sie gehen in deinem Namen und nur, wenn du dann noch schreiben darfst.
 
-Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woanders hinwechselst.
+Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woanders hinwechselst. Text ohne Anhänge bleibt auch auf dem Gerät, wenn du die App schließt: bis du ihn sendest oder leerst, höchstens 30 Tage, je Thread getrennt und nur für dein Konto. Beim Abmelden wird er gelöscht, in verschlüsselten Bereichen nie gespeichert. {since=0.17.1}
 
 ## Lesen und ungelesen {since=0.14.0}
 

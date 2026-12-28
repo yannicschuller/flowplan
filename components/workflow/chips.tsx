@@ -11,6 +11,7 @@ import { FILTERS, formatTemplate, parseTemplate, renderText, type FilterArg, typ
 import { useLocale } from "../i18n";
 import { displayContext, showText, useStableT, type T } from "./model";
 import type { PickerContext } from "./template-input";
+import { useBackLayer } from "../use-back-layer";
 
 // The arguments of each filter: kind and name [de, en].
 // i18n-table: 2 – [kind, German, English]
@@ -119,6 +120,7 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector<HTMLElement>("select, input, button")?.focus(), []);
+  useBackLayer(true, onClose);
   const set = (filters: Placeholder["filters"]) => onChange({ ...placeholder, filters });
   // The result with the values of the last test run, where there are some.
   const preview = useMemo(() => {
