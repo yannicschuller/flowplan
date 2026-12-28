@@ -202,8 +202,8 @@ export const WAY_SCENES: Scene[] = [
     // No button for it in the row: the context menu (a long press on phones).
     const more = page.getByRole("menuitem", { name: "Assign …" });
     if (ctx.variant.device === "phone") {
-      await row(page, theirs).getByRole("checkbox").focus();
-      await page.keyboard.press("Shift+F10");
+      // Disabled (no focus) while the new task is still being saved.
+      await row(page, theirs).locator('input[type="checkbox"]:enabled').press("Shift+F10");
     } else await row(page, theirs).locator(".my-task-text").click({ button: "right" });
     await page.waitForTimeout(400);
     await ctx.shot("04-menu", "the task's menu");
@@ -215,7 +215,8 @@ export const WAY_SCENES: Scene[] = [
     await assign.getByRole("combobox").fill("Jonas");
     await page.waitForTimeout(500);
     await ctx.shot("06-assign-found", "the colleague looked for");
-    const option = page.getByRole("option", { name: /Jonas Weber/ }).first();
+    // A task on the private page: listed, but he cannot be chosen there.
+    const option = page.getByRole("option", { name: /Jonas Weber/, disabled: false }).first();
     if (await option.isVisible()) {
       await option.click();
       await button(assign, "Assign").click();
@@ -258,7 +259,7 @@ export const WAY_SCENES: Scene[] = [
     await page.waitForTimeout(800);
     await ctx.shot("02-invited", "invited: what now?");
     const { pending } = (await response.json()) as { pending: { email: string; inviteToken?: string }[] };
-    const copy = button(sheet, /^Copy the invitation link for lena/).first();
+    const copy = button(sheet, /^Copy invitation link for lena/).first();
     await copy.click();
     await page.waitForTimeout(400);
     await ctx.shot("03-copied", "the invitation link copied");

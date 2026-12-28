@@ -391,7 +391,7 @@ test("an admin: live panels on top of the tiles, only what is on, each linked", 
     await expect(panels.first()).toBeVisible({ timeout: 30_000 });
     // Statistics on, AI not set up: the most important first.
     await expect.poll(() => ids(page)).toEqual(["people", "requests", "storage", "errors", "server", "accounts", "signins", "backups", "background"]);
-    for (const id of await ids(page)) await expect(instance.locator(`[data-panel="${id}"] h3 a`)).toHaveAttribute("href", LINKS[id!]);
+    for (const id of await ids(page)) await expect(instance.locator(`[data-panel="${id}"] h2 a`)).toHaveAttribute("href", LINKS[id!]);
     // Each a group named by its title, with a number and a chart that has words.
     // (The chart's own legend is a group with the same name: the panel by its id.)
     // First, across the whole grid: active people and the server's load in one chart.
@@ -400,7 +400,7 @@ test("an admin: live panels on top of the tiles, only what is on, each linked", 
     await expect(people).toHaveAccessibleName(/^Aktive Personen und Serverlast/);
     await expect(people.locator(".vz-legend")).toContainText(/Aktive Personen\s*\d+.*CPU.*%.*RAM.*%/s);
     await expect(people.getByRole("img").first()).toHaveAccessibleName(/Aktive Personen und Serverlast.*CPU und Arbeitsspeicher in % des Limits \(rechts\)/);
-    await expect(people.locator("h3 a")).toHaveAttribute("href", LINKS.people);
+    await expect(people.locator("h2 a")).toHaveAttribute("href", LINKS.people);
     {
       const grid = (await instance.locator(".sv-glance-grid").boundingBox())!;
       const wide = (await people.boundingBox())!;
@@ -410,7 +410,7 @@ test("an admin: live panels on top of the tiles, only what is on, each linked", 
     }
     // Nothing twice: no separate CPU/RAM chart, the server panel shows the disk.
     // (On phones it is past the first four, hidden: its title by text.)
-    await expect(instance.locator('[data-panel="server"] h3')).toHaveText("Server: Speicherplatz");
+    await expect(instance.locator('[data-panel="server"] h2')).toHaveText("Server: Speicherplatz");
     await expect(instance.locator('[data-panel="server"] .vz-legend')).toHaveCount(0);
     await expect(instance.locator('[data-panel="requests"]').getByRole("img").first()).toHaveAccessibleName(/Anfragen pro Minute/);
     // Above the tiles, on phones too.
@@ -448,7 +448,7 @@ test("an admin: live panels on top of the tiles, only what is on, each linked", 
       expect(a).toBeGreaterThan(top);
     }
     // A panel's title opens its section.
-    const accounts = instance.locator('[data-panel="accounts"] h3 a');
+    const accounts = instance.locator('[data-panel="accounts"] h2 a');
     if (mobile) {
       await centre(instance.getByRole("button", { name: "Alle 9 Diagramme" }));
       await instance.getByRole("button", { name: "Alle 9 Diagramme" }).tap();
