@@ -59,12 +59,17 @@ const key = new PluginKey("remoteSelection");
 // later ("selectionchange"). What others write in between made it put the old
 // selection back – in a document just opened its very start, and one wrote in
 // front of the first line. So a caret that is already elsewhere counts.
+// Drawing somebody's caret does the same without a change of the document,
+// also the own one, announced as the editor gets the focus.
 export function clickedSelection(view: EditorView): TextSelection | null {
   const { state, dom } = view;
   if (view.composing || !(state.selection instanceof TextSelection) || dom.ownerDocument.activeElement !== dom) return null;
   const root = view.root as Document & { getSelection?: () => globalThis.Selection | null };
   const at = (root.getSelection?.() ?? dom.ownerDocument.getSelection?.()) || null;
   if (!at?.isCollapsed || !at.focusNode || !dom.contains(at.focusNode)) return null;
+  // The caret ProseMirror itself has set or read last is no click.
+  const heard = (view as unknown as { domObserver?: { currentSelection?: { focusNode: Node | null; focusOffset: number } } }).domObserver?.currentSelection;
+  if (heard && heard.focusNode === at.focusNode && heard.focusOffset === at.focusOffset) return null;
   try {
     const $pos = state.doc.resolve(view.posAtDOM(at.focusNode, at.focusOffset));
     return $pos.parent.isTextblock && (!state.selection.empty || $pos.pos !== state.selection.head) ? TextSelection.create(state.doc, $pos.pos) : null;
@@ -81,12 +86,17 @@ export const RemoteSelection = Extension.create({
     // The selection as relative positions, taken before each Yjs
     // transaction (as y-tiptap does) and dropped after it.
     let before: Relative | null = null;
+    let own: EditorView | null = null;
     return [
       new Plugin({
         key,
         view(view) {
+          own = view;
+          const release = () => {
+            if (own === view) own = null;
+          };
           const doc: Y.Doc | undefined = ySyncPluginKey.getState(view.state)?.doc;
-          if (!doc) return {};
+          if (!doc) return { destroy: release };
           const capture = () => {
             if (before) return;
             const sync = ySyncPluginKey.getState(view.state);
@@ -110,6 +120,7 @@ export const RemoteSelection = Extension.create({
           doc.on("afterAllTransactions", clear);
           return {
             destroy() {
+              release();
               doc.off("beforeAllTransactions", capture);
               doc.off("afterAllTransactions", clear);
               before = null;
@@ -117,6 +128,11 @@ export const RemoteSelection = Extension.create({
           };
         },
         appendTransaction(transactions, _old, state) {
+          // Nothing written and nothing selected, only drawn anew.
+          if (own && transactions.every((tr) => !tr.docChanged && !tr.selectionSet)) {
+            const clicked = clickedSelection(own);
+            return clicked && clicked.$head.doc === state.doc ? state.tr.setSelection(clicked) : null;
+          }
           if (!before) return null;
           // Only changes of others; undo and redo restore their own selection.
           const remote = transactions.some((tr) => {

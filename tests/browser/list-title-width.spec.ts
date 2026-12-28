@@ -203,3 +203,32 @@ test("several choices stay whole in a list, with the date after them", async ({ 
   });
   expect(cut).toEqual([false, false, false, false, false]);
 });
+
+// Longer ones end in "…", the fifth is counted; none is missing without a sign.
+test("long choices in a list are shortened and counted, with the date after them", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "phones stack the properties");
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const { db } = await setup(page, `Lange Themen ${Date.now()}`);
+  const { database } = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  const post = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  const options = ["Öffentlichkeitsarbeit und Kommunikation", "Vertrieb Norddeutschland und Skandinavien", "Einkauf Rohstoffe und Verpackung", "Buchhaltung und Jahresabschluss", "Personal"];
+  await post({ action: "database.update", pageId: db.id, version: database.version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "topics", name: "Themen", type: "multiselect", options }, { id: "due", name: "Fällig", type: "date" }], views: database.views });
+  await post({ action: "row.create", pageId: db.id, cells: { title: "Messe", topics: options, due: "2026-10-15" } });
+  await page.goto(`/#page=${db.id}`);
+  const line = page.locator(".record-list-item", { hasText: "Messe" }).locator(".record-list-properties");
+  await expect(line).toBeVisible({ timeout: 30_000 });
+  await expect(line.locator(".tag")).toHaveCount(4);
+  await expect(line.locator(".tags > .muted")).toHaveText("+1");
+  const inside = await line.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return [...el.querySelectorAll(".tags > *"), el.children[1]].every((part) => {
+      const own = part.getBoundingClientRect();
+      return own.width > 0 && own.right <= box.right + 1 && own.left >= box.left - 1 && (own.top + own.bottom) / 2 < box.bottom && own.top > box.top - 2;
+    });
+  });
+  expect(inside).toBe(true);
+});

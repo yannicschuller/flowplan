@@ -2,7 +2,8 @@
 // the target's title in the document everybody shares; who may not open the
 // target sees "Seite ohne Zugriff" in its place (lib/link-labels.ts). Whatever
 // repeats a document's text elsewhere – the table of contents, the names of
-// blocks – has to take it from here and not from node.textContent.
+// blocks – has to take it from here or from node.textContent, which asks here
+// for each link (the chip's leafText, lib/document-schema.ts).
 //
 // The page knows who may see what (components/page-link-icons-store.tsx) and
 // says so with showLinksAs(); without it the stored text counts.
@@ -18,6 +19,8 @@ export function showLinksAs(text: (href: string, title: string) => string, chang
 // Moves whenever a text may read differently.
 export const shownTextVersion = () => version();
 
+export const shownChipText = (chip: Node) => linkText(String(chip.attrs.href || ""), String(chip.attrs.title || ""));
+
 // Once per node object and version (#1415); most nodes hold no page link.
 const texts = new WeakMap<Node, { text: string; version: number | null }>();
 export function shownText(node: Node): string {
@@ -30,11 +33,7 @@ export function shownText(node: Node): string {
       return !links;
     });
   const at = version();
-  const text = links
-    ? node.textBetween(0, node.content.size, "", (leaf) =>
-        leaf.type.name === PAGE_CHIP ? linkText(String(leaf.attrs.href || ""), String(leaf.attrs.title || "")) : (leaf.type.spec.leafText?.(leaf) ?? ""),
-      )
-    : node.textContent;
+  const text = node.textContent;
   texts.set(node, { text, version: links ? at : null });
   return text;
 }

@@ -78,6 +78,7 @@ import { blockFigcaption, captionAttribute, captionText } from "./block-captions
 import { Tab, Tabs } from "./tabs-block";
 import { Column, Columns } from "./columns-block";
 import { DateChip } from "./date-chip-node";
+import { shownChipText } from "./shown-text";
 import { PLAIN_VIEW, cropAttribute, parseCrop, parseFlip, parseRotation, viewAttrs } from "./image-view";
 export const IMAGE_ALIGNS = ["center", "right"] as const;
 export const imageAlign = (value: unknown): (typeof IMAGE_ALIGNS)[number] | null =>
@@ -1151,9 +1152,11 @@ export const PageLink = Node.create({
     },
     chipTitle(String(node.attrs.title || "")) || "\u200b",
   ],
-  renderText: ({ node }) => String(node.attrs.title || ""),
-  // Its text in textContent and textBetween, as when it was text.
-  extendNodeSchema: (extension) => (extension.name === PAGE_CHIP ? { leafText: (node: PMNode) => String(node.attrs.title || "") } : {}),
+  renderText: ({ node }) => shownChipText(node),
+  // Its text in textContent and textBetween, as when it was text – what this
+  // reader sees of it (lib/shown-text.ts): turned into plain text (a toggle's
+  // title, code, a new page's name) a hidden title would be there for all.
+  extendNodeSchema: (extension) => (extension.name === PAGE_CHIP ? { leafText: shownChipText } : {}),
   addKeyboardShortcuts() {
     // One press passes the chip (no stop on it as a selected node);
     // Backspace and Delete take it whole.

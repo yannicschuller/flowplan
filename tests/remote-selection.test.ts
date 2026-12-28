@@ -134,3 +134,29 @@ test("a click ProseMirror has not heard of yet counts when somebody else writes"
   assert.equal(b.state.selection.$from.index(0), 1, "in the line that was clicked");
   assert.equal(b.state.selection.$from.parentOffset, 0);
 });
+
+// Somebody's caret arrives, or the own one is announced as the editor gets the
+// focus: nothing is written, but drawing it put the old selection back.
+test("a click ProseMirror has not heard of yet counts when a caret is only drawn", async () => {
+  const { b } = await pair("<p>Erste Zeile</p><p></p>", true);
+  b.commands.setTextSelection(1);
+  const line = b.view.dom.querySelectorAll("p")[1];
+  const doc = b.view.dom.ownerDocument;
+  const at = { isCollapsed: true, focusNode: line, focusOffset: 0, anchorNode: line, anchorOffset: 0, rangeCount: 0, collapse() {}, extend() {}, removeAllRanges() {}, addRange() {} };
+  const observer = (b.view as unknown as { domObserver: { currentSelection: { set: (s: unknown) => void } } }).domObserver;
+  Object.defineProperty(doc, "activeElement", { configurable: true, get: () => b.view.dom });
+  const real = doc.getSelection;
+  doc.getSelection = (() => at) as never;
+  try {
+    // What ProseMirror has read itself is no click.
+    observer.currentSelection.set(at);
+    b.view.dispatch(b.state.tr.setMeta("drawn", true));
+    assert.equal(b.state.selection.from, 1);
+    observer.currentSelection.set({ ...at, focusNode: null, anchorNode: null });
+    b.view.dispatch(b.state.tr.setMeta("drawn", true));
+  } finally {
+    doc.getSelection = real;
+    delete (doc as unknown as Record<string, unknown>).activeElement;
+  }
+  assert.equal(b.state.selection.$from.index(0), 1, "in the line that was clicked");
+});
