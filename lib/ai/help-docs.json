@@ -11079,8 +11079,8 @@
    "anchor": "mail-einrichten",
    "paragraphs": [
     "Öffne den Tab Mail in der Seitenleiste (oder Mail öffnen in der Suche). Beim ersten Mal führt Flowplan durch Mail einrichten:",
-    "– Wähle eine Mail-Passphrase – mindestens 10 Zeichen, nicht dein Anmeldepasswort. Ein Hinweis unter dem Feld zeigt, wie stark sie ist; ein Satz aus mehreren Wörtern ist gut zu merken und stark.",
-    "– Flowplan zeigt einmal deinen Wiederherstellungsschlüssel. Kopiere ihn oder lade ihn herunter und bewahre ihn sicher auf, dann bestätige und schließe die Einrichtung ab.",
+    "– Wähle eine Mail-Passphrase – mindestens 10 Zeichen, nicht dein Anmeldepasswort. Ein Satz aus mehreren Wörtern ist gut zu merken und stark.",
+    "– Flowplan zeigt einmal deinen Wiederherstellungsschlüssel. Kopiere ihn oder lade ihn herunter und bewahre ihn sicher auf, dann bestätige.",
     "– Mit Konto hinzufügen verbindest du dein erstes Postfach.",
     "Nach dem Neuladen und nach einer Weile ohne Aktivität ist Mail gesperrt: Die Schlüssel sind dann aus dem Speicher des Browsers verschwunden. Entsperre mit der Passphrase, einem Passkey oder – bei vergessener Passphrase – mit dem Wiederherstellungsschlüssel und einer neuen Passphrase. Nach wie vielen Minuten Mail sich sperrt, stellst du in den Mail-Einstellungen (Zahnrad) ein, Standard sind 30 Minuten. Dort änderst du auch die Passphrase, erzeugst einen neuen Wiederherstellungsschlüssel, fügst einen Passkey zum Entsperren hinzu oder löschst den Tresor.",
     "Schneller entsperren mit Touch ID, Face ID oder Windows Hello: Hat dein Gerät eine eingebaute Anmeldung per Fingerabdruck oder Gesicht, fragt Flowplan nach dem Entsperren mit der Passphrase einmal Nächstes Mal mit … entsperren?. Einrichten legt auf diesem Gerät einen Passkey an, der den Tresor öffnet; danach erscheint auf dem Sperrbildschirm Mit Passkey entsperren. Später fragt beim nächsten Entsperren wieder, Nicht mehr fragen merkt sich das Gerät für dich. Solange kein Passkey eingerichtet ist, führt eine Zeile auf dem Sperrbildschirm zur Einstellung. Der Passkey braucht die PRF-Erweiterung von WebAuthn (die meisten aktuellen Browser können sie); kann er sie nicht, sagt Flowplan das, und die Passphrase bleibt der Weg.",
@@ -11101,13 +11101,22 @@
   {
    "slug": "mail-client",
    "page": "Mail-Client",
+   "heading": "Konten einklappen",
+   "anchor": "konten-einklappen",
+   "paragraphs": [
+    "Ein Klick auf die Überschrift eines Kontos im Tab Mail klappt es ein: Nur Posteingang und geöffneter Ordner bleiben. Andere Ordner wählst du mit … → Ordner beim Einklappen …. Die Zahl neben dem Namen zählt Ungelesene in ausgeblendeten Ordnern. Beides gilt nur für dich, auch bei geteilten Postfächern. Die Ordnerwahl liegt im Tresor; was eingeklappt ist, merkt sich jedes Gerät."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail-Client",
    "heading": "Mails lesen",
    "anchor": "mails-lesen",
    "paragraphs": [
     "Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab Mail und auf dem Handy am Menü. Ältere laden holt weitere. Solange Mail entsperrt ist, kommen neue Mails von selbst dazu.",
-    "Zum Schutz zeigt Flowplan HTML-Mails bereinigt und in einem abgeschotteten Rahmen: Skripte laufen nie, Formulare gibt es nicht, Links öffnen in einem neuen Tab. Externe Bilder sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit Einmal laden oder Immer für diesen Absender lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder, damit sie schnell aufgehen; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten vom Server.",
+    "Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. Externe Bilder sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit Einmal laden oder Immer für diesen Absender lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten.",
     "Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.",
-    "Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder Umschalt+F10) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu Als gelesen markieren, Als Aufgabe …, Als Seite … und Als .eml herunterladen. Bei einer Unterhaltung gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für alle ihre Mails.",
+    "Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder Umschalt+F10) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu Als gelesen markieren, Als Aufgabe …, Als Seite … und Als .eml herunterladen.",
     "Taste",
     "J / K Nächste / vorige Mail",
     "R / A / F Antworten / allen antworten / weiterleiten",
@@ -11120,11 +11129,20 @@
   {
    "slug": "mail-client",
    "page": "Mail-Client",
+   "heading": "Mehrere Mails auswählen",
+   "anchor": "mehrere-mails-auswaehlen",
+   "paragraphs": [
+    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, sonst die offene Mail. Esc hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage. Symbole neben den Mails: siehe Website-Symbole."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail-Client",
    "heading": "Unterhaltungen",
    "anchor": "unterhaltungen",
    "paragraphs": [
     "Antworten stehen mit ihren Vorgängern in einer Zeile, mit der Zahl der Mails und allen Beteiligten. Flowplan erkennt sie an den Kopfzeilen der Mails und, wo der Server es kann, an seiner Gruppierung; sonst gehört eine Antwort („Re:“, „AW:“) mit gleichem Betreff dazu, wenn die Unterhaltung höchstens 14 Tage ruhte.",
-    "Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffnet sie, ein Klick auf den Absender klappt sie zu. Zitierter Text liegt hinter …. Die Leiste einer geöffneten Mail gilt nur für sie; in der Liste und im Rechtsklick-Menü gelten Markieren, Verschieben, Archivieren und Löschen für die ganze Unterhaltung. Als Unterhaltungen anzeigen in den Mail-Einstellungen schaltet das für dich auf diesem Gerät aus."
+    "Geöffnet sind gelesene ältere Mails auf eine Zeile zugeklappt; ein Klick öffnet sie, ein Klick auf den Absender klappt sie zu. Zitierter Text liegt hinter …. Die Leiste einer geöffneten Mail gilt nur für sie; in der Liste und im Rechtsklick-Menü gelten Als gelesen markieren, Markieren, Verschieben, Archivieren und Löschen für die ganze Unterhaltung. Als Unterhaltungen anzeigen in den Mail-Einstellungen schaltet das für dich auf diesem Gerät aus."
    ]
   },
   {
@@ -11260,9 +11278,9 @@
    "anchor": "grenzen",
    "paragraphs": [
     "– Der Mailserver muss TLS 1.3 können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.",
-    "– IMAP nur über Port 993 (TLS), SMTP über 465 (TLS) oder 587 (STARTTLS). Unverschlüsselte Verbindungen gibt es nicht.",
+    "– IMAP nur über Port 993 (TLS), SMTP über 465 (TLS) oder 587 (STARTTLS). Nie unverschlüsselt.",
     "– Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.",
-    "– Mail funktioniert nur, solange Flowplan offen ist – es gibt keinen Abruf im Hintergrund und keine Push-Mitteilungen über den Server. Nur die Desktop-App kann neue Mails auch bei geschlossenem Fenster melden (siehe Benachrichtigungen)."
+    "– Mail funktioniert nur, solange Flowplan offen ist, ohne Abruf im Hintergrund und Push-Mitteilungen über den Server. Nur die Desktop-App kann neue Mails auch bei geschlossenem Fenster melden (siehe Benachrichtigungen)."
    ]
   },
   {
@@ -11271,7 +11289,7 @@
    "heading": "Datenschutz und Relay",
    "anchor": "datenschutz-und-relay",
    "paragraphs": [
-    "Was der Server von deinen Mails sieht, wie der Mail-Tresor deine Konten schützt, KI für Mail, die Anmeldung mit Microsoft und die Grenzen des Relays für Admins: Mail: Datenschutz und Relay."
+    "Was der Server sieht, der Mail-Tresor, KI für Mail, die Anmeldung mit Microsoft und die Grenzen des Relays: Mail: Datenschutz und Relay."
    ]
   },
   {
@@ -11298,8 +11316,23 @@
     "Wann eine Verbindung besteht und wie viele Bytes fließen ja",
     "Mit welchem Mailserver (Hostname) verbunden wird ja, beim Verbindungsaufbau – im Arbeitsspeicher, nicht pro Person gespeichert",
     "Größe des verschlüsselten Tresors ja",
+    "Domains der angezeigten Mails (example.com) nur mit eingeschalteten Website-Symbolen",
     "Die Mailkonten einer Person stehen in ihrem Mail-Tresor: verschlüsselt im Browser mit einer eigenen Mail-Passphrase, die der Server nie erfährt – nicht das Anmeldepasswort, so dass auch ein Admin, der das Passwort zurücksetzt, nichts öffnen kann. Beim Einrichten zeigt Flowplan einmal einen Wiederherstellungsschlüssel; ein Passkey kann den Tresor ebenfalls öffnen. Wer Passphrase und Wiederherstellungsschlüssel verliert, setzt den Tresor zurück und verbindet die Konten neu – die Mails selbst bleiben beim Mailanbieter. Zwischengespeicherte Mails liegen nur auf dem Gerät, ebenfalls verschlüsselt.",
     "> Wie bei verschlüsselten Bereichen gilt: Eine Web-App führt den Code aus, den der Server ausliefert. Gegen eine Instanz, die absichtlich veränderten Code verteilt, schützt die Verschlüsselung nicht. Sie schützt gegen das Mitlesen auf dem Server, in Logs und in Sicherungen. Wer dem Betreiber einer Instanz gar nicht vertraut, verbindet dort keine Mailkonten."
+   ]
+  },
+  {
+   "slug": "mail-privacy",
+   "page": "Mail: Datenschutz und Relay",
+   "heading": "Website-Symbole neben Mails",
+   "anchor": "website-symbole-neben-mails",
+   "paragraphs": [
+    "In den Mail-Einstellungen schaltest du je Mailkonto Website-Symbole neben den Mails zeigen ein (Standard: aus). Vor jeder Zeile stehen dann die Initialen und, sobald es da ist, das Symbol der Website: im Posteingang die des Absenders, in Gesendet die des ersten Empfängers.",
+    "Kein Symboldienst ist beteiligt. Dein Flowplan-Server fragt die Website der Domain selbst, zuerst die genaue Domain (news.example.com), dann die Hauptdomain (example.com). Das bedeutet:",
+    "– Dein Server erfährt die Domains der angezeigten Mails, nicht die Adressen und nichts vom Inhalt. Er schreibt sie nicht ins Protokoll und bewahrt die Symbole 30 Tage verschlüsselt auf, für jede Person getrennt. Schaltest du alle Konten aus, löscht er sie.",
+    "– Die Website sieht eine Anfrage von deinem Server, nicht von dir. Verwendet ein Absender für jeden Empfänger eine eigene Subdomain, kann er daran erkennen, dass seine Mail in der Liste stand.",
+    "– Spam: Für den Spam-Ordner fragt Flowplan nie. Spam, der in einem anderen Ordner landet, löst aber eine Anfrage an seine Domain aus.",
+    "Der Server fragt nur öffentliche Websites über HTTPS und zeichnet jedes Symbol als kleines Bild neu. Hat eine Website keines oder nur eine SVG-Datei, bleiben die Initialen."
    ]
   },
   {
@@ -33712,7 +33745,7 @@
    "anchor": "switching-it-on",
    "paragraphs": [
     "The mail client is off on every instance at first. Admins switch it on under Settings → Instance → Name & version → Mail → Switch on the mail client. Then everyone gets a Mail tab next to Pages, Chat and Calendar and connects their own mail accounts there. Who does not need the tab hides it for themselves in the tab row's menu (right click or long press).",
-    "Switched off, there is no tab, and the server answers every request to the mail client with \"not found\". The environment variable FLOWPLAN_MAIL_CLIENT=off switches it off for good, even when it is on in the settings. Demo accounts never get the mail client, and neither do accounts that still have to set up two-factor sign-in.",
+    "Switched off, there is no tab, and the server answers mail requests with \"not found\". The environment variable FLOWPLAN_MAIL_CLIENT=off switches it off for good, even when it is on in the settings. Demo accounts never get the mail client, and neither do accounts that still have to set up two-factor sign-in.",
     "Mail is also the building block Email: admins switch it off under Settings → Instance → Features of this instance (Features of the instance), owners hide it for their workspace, everyone for themselves under Settings → Features. Hiding deletes nothing."
    ]
   },
@@ -33723,10 +33756,10 @@
    "anchor": "setting-up-mail",
    "paragraphs": [
     "Open the Mail tab in the sidebar (or Open mail in the search). The first time, Flowplan walks you through Set up mail:",
-    "– Choose a mail passphrase – at least 10 characters, not your sign-in password. A hint below the field shows how strong it is; a sentence of several words is easy to remember and strong.",
-    "– Flowplan shows your recovery key once. Copy or download it and keep it safe, then confirm and finish the setup.",
+    "– Choose a mail passphrase – at least 10 characters, not your sign-in password. A sentence of several words is strong and easy to remember.",
+    "– Flowplan shows your recovery key once. Copy or download it and keep it safe, then confirm.",
     "– Add account connects your first mailbox.",
-    "After a reload and after a while without activity, mail is locked: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. How many minutes until mail locks itself is set in the Mail settings (the gear), 30 minutes by default. There you also change the passphrase, create a new recovery key, add a passkey to unlock or delete the vault.",
+    "After a reload and after a while without activity, mail is locked: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. The Mail settings (the gear) set after how long, 30 minutes by default. There you also change the passphrase, create a new recovery key, add a passkey to unlock or delete the vault.",
     "Unlock faster with Touch ID, Face ID or Windows Hello: if your device has a built-in fingerprint or face sign-in, Flowplan asks once after you unlock with the passphrase: Unlock with … next time?. Set up creates a passkey on this device that opens the vault; from then on the lock screen shows Unlock with a passkey. Later asks again next time, Don't ask again is remembered on this device. Until then, a line on the lock screen leads to the setting. Without WebAuthn's PRF extension (most current browsers have it), the passphrase stays the way in.",
     "In the iPhone, iPad and Android app, Face ID, Touch ID or the fingerprint open the vault instead of a passkey: when unlocking with the passphrase, tick Unlock with Face ID in this app from now on, or choose Unlock with Face ID in this app in the mail settings. The app keeps a random key behind the device's biometrics that opens the vault key – the server never sees it. The mail settings list the apps; Remove takes an app's access away. The desktop app from 1.6.0 does the same with Touch ID on a Mac; passkeys can't open the vault there."
    ]
@@ -33745,13 +33778,22 @@
   {
    "slug": "mail-client",
    "page": "Mail client",
+   "heading": "Collapsing accounts",
+   "anchor": "collapsing-accounts",
+   "paragraphs": [
+    "A click on an account's heading in the Mail tab collapses it: only the inbox and the open folder stay. … → Folders when collapsed … picks other folders. The number beside the name counts unread mail in hidden folders. Both apply only to you, also for shared mailboxes. Your vault keeps the choice of folders, each device what is collapsed."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail client",
    "heading": "Reading mail",
    "anchor": "reading-mail",
    "paragraphs": [
-    "The list shows the newest mail first, replies grouped into conversations, with sender, subject, the start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder, on the Mail tab and on phones on the menu. Load older fetches more. While mail is unlocked, new mail comes in by itself.",
-    "To keep you safe, Flowplan shows HTML mail cleaned up and in a sealed-off frame: scripts never run, there are no forms, links open in a new tab. External images are blocked at first, because senders could see when you open the mail. Load once or Always for this sender allows them. Attachments download one by one; pictures show a preview. For large mails (over 1 MB) Flowplan first fetches only the text and the embedded pictures, so they open quickly; bigger attachments come from the server when you download or forward them.",
-    "The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. Whether an opened mail counts as read is set in the mail settings.",
-    "Right-clicking a mail in the list (a long press on phones, the context menu key or Shift+F10 on the keyboard) opens the same actions as a menu without opening the mail, plus Mark as read, As a task …, As a page … and Download as .eml. For a conversation, mark as read, flag, move, archive and delete apply to all its mails.",
+    "The list shows the newest mail first, replies grouped into conversations, with sender, subject, start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder and the Mail tab (phones: the menu). Load older fetches more. New mail comes in by itself while unlocked.",
+    "Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. External images are blocked at first: senders could see when you open it. Load once or Always for this sender allows them. Attachments download one by one; pictures show a preview. For mails over 1 MB Flowplan first fetches only text and embedded pictures; bigger attachments come on download or forwarding.",
+    "The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. The mail settings decide whether an opened mail counts as read.",
+    "Right-clicking a mail in the list (long press on phones, context menu key or Shift+F10) opens the same actions as a menu without opening the mail, plus Mark as read, As a task …, As a page … and Download as .eml.",
     "Key",
     "J / K Next / previous mail",
     "R / A / F Reply / reply all / forward",
@@ -33764,11 +33806,20 @@
   {
    "slug": "mail-client",
    "page": "Mail client",
+   "heading": "Selecting several mails",
+   "anchor": "selecting-several-mails",
+   "paragraphs": [
+    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; by keyboard X and Shift+X. Delete or # deletes the selection, else the open mail; Esc clears it. Flowplan asks before deleting for good. See also: Website icons."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail client",
    "heading": "Conversations",
    "anchor": "conversations",
    "paragraphs": [
-    "Replies share one row with the mails before them, with the count and everyone involved. Flowplan finds them by the mails' headers and, where the server can do it, by its grouping; otherwise a reply (\"Re:\", \"AW:\") with the same subject joins if the conversation rested at most 14 days.",
-    "Opened, read older mails are folded to a line; a click opens one, a click on its sender folds it. Quoted text waits behind …. An open mail's bar acts on that mail only; in the list and the right-click menu, flag, move, archive and delete apply to the whole conversation. Show as conversations in the mail settings turns this off for you on this device."
+    "Replies share one row with the mails before them, with the count and everyone involved. Flowplan finds them by the mails' headers and, if possible, the server's grouping; otherwise a reply (\"Re:\", \"AW:\") with the same subject joins if the conversation rested at most 14 days.",
+    "Opened, read older mails are folded to a line; a click opens one, a click on its sender folds it. Quoted text waits behind …. An open mail's bar acts on that mail only; in the list and the right-click menu, mark as read, flag, move, archive and delete apply to the whole conversation. Show as conversations in the mail settings turns this off for you on this device."
    ]
   },
   {
@@ -33777,8 +33828,8 @@
    "heading": "Writing and sending",
    "anchor": "writing-and-sending",
    "paragraphs": [
-    "Compose opens a window (on phones the whole screen). For To, Cc and Bcc Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. While you write, Flowplan saves the draft in your account's Drafts folder.",
-    "To continue a saved draft, click it in Drafts: it opens in the compose window with its recipients (Bcc too), subject, text and attachments. If it is already open in the reader, use Edit or Enter. The next save replaces the old draft, and sending removes it. Drafts with HTML from other mail programs come in as text.",
+    "Compose opens a window (on phones the whole screen). For To, Cc and Bcc Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. Meanwhile, Flowplan saves the draft in your account's Drafts folder.",
+    "To continue a saved draft, click it in Drafts: it opens in the compose window with its recipients (Bcc too), subject, text and attachments. In the reader, use Edit or Enter. The next save replaces the old draft, sending removes it. HTML drafts from other mail programs come in as text.",
     "After Send (Ctrl/⌘ + Enter) the mail waits a few seconds – 5 by default – and Undo takes it back. Then it goes out over SMTP, and a copy lands in Sent (with Gmail and Microsoft the provider files it itself). The wait is set under Undo send."
    ]
   },
@@ -33850,8 +33901,8 @@
    "heading": "Mail cards in pages",
    "anchor": "mail-cards-in-pages",
    "paragraphs": [
-    "Insert into a page … shows a preview of the card: subject, sender and date. It shows a short excerpt of the text only when you tick it (default: off). Choose a document and Insert – the card lands at the end of the page. Copy puts it on the clipboard, so you paste it anywhere in any page with blocks.",
-    "What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with Open mail (if mail is locked, after unlocking). Everyone else sees only the card with a note that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date."
+    "Insert into a page … shows a preview of the card: subject, sender and date. It shows a short excerpt of the text only when you tick it (default: off). Choose a document and Insert – the card lands at the end of the page. Copy puts it on the clipboard for any page with blocks.",
+    "What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with Open mail (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date."
    ]
   },
   {
@@ -33862,8 +33913,8 @@
    "paragraphs": [
     "Share an account you connected with single people or a whole workspace: … next to the account → Share …. Everyone with access reads the mail, sends as this address, moves and flags mail. Only the person who shared it changes, shares on and deletes it.",
     "Shared mailboxes appear in the Mail tab under Shared mailboxes, with “Shared by …” or “Shared with …”; All inboxes includes them. Mail is sent as the mailbox's address; Flowplan does not store who sent it.",
-    "Shared, too, the server never sees the sign-in data: your browser encrypts the account with a key of the mailbox's own and seals that key for each person's mail vault separately. People without a mail vault get access once they have set up mail and someone with access opens mail. Guests never.",
-    "Manage sharing … removes people. The mailbox then gets a new key right away. But who had it may already know the password: change it at the provider and enter it again under Edit account (with Sign in with Microsoft: sign in again and end old sessions). Stop sharing puts the account back into your vault; members can leave a mailbox.",
+    "Shared, too, the server never sees the sign-in data: your browser encrypts the account with the mailbox's own key and seals that key for each person's mail vault. People without one get access once they have set up mail and someone with access opens mail. Guests never.",
+    "Manage sharing … removes people and gives the mailbox a new key right away. But who had it may already know the password: change it at the provider and enter it again under Edit account (with Sign in with Microsoft: sign in again and end old sessions). Stop sharing puts the account back into your vault; members can leave a mailbox.",
     "Assigning, statuses and internal notes: Team inbox.",
     "Admins switch sharing off under Mail with Allow sharing mailboxes (default: on). Then nothing new is shared; existing shared mailboxes stay until their owners stop sharing."
    ]
@@ -33874,7 +33925,7 @@
    "heading": "Notifications",
    "anchor": "notifications",
    "paragraphs": [
-    "Switch on Announce new mail in the mail settings and allow notifications in the browser. While Flowplan is open and mail is unlocked, the browser announces new mail with sender and subject – put together in the browser, none of it goes to the server. With Do not disturb in the chat the notifications stay quiet.",
+    "Switch on Announce new mail in the mail settings and allow notifications in the browser. While Flowplan is open and mail is unlocked, the browser announces new mail with sender and subject – put together in the browser, not on the server. With Do not disturb in the chat the notifications stay quiet.",
     "In the desktop app (1.6.0 and later) Flowplan also announces new mail while its window is closed or mail is locked: switch on Announce new mail also when Flowplan is closed (only on this Mac/PC) per account in the mail settings. The page then hands this one account's sign-in (IMAP server, user name and password, for Microsoft the sign-in token) straight to the app on this computer, never to the server. The app keeps it encrypted in the system's key store and connects to the mail server itself. While it runs, also only in the menu bar or notification area, it announces new mail with sender and subject; a click opens the mail, and the app icon counts these inboxes' unread mail too. It never loads a mail's content.",
     "It stays quiet during Do not disturb in the chat, the app or the system's Focus, and while Flowplan is open with mail unlocked. Switching it off, Sign out, Delete vault and removing the profile in the app delete the stored sign-in. Without a key store (for example Linux without the Secret Service) it can't be switched on."
    ]
@@ -33903,10 +33954,10 @@
    "heading": "Limits",
    "anchor": "limits",
    "paragraphs": [
-    "– The mail server must support TLS 1.3; older servers that only speak TLS 1.2 can't be connected.",
-    "– IMAP only on port 993 (TLS), SMTP on 465 (TLS) or 587 (STARTTLS). There are no unencrypted connections.",
+    "– The mail server must support TLS 1.3; servers with only TLS 1.2 can't be connected.",
+    "– IMAP only on port 993 (TLS), SMTP on 465 (TLS) or 587 (STARTTLS), never unencrypted.",
     "– You write mail as plain text; HTML mail you read, but answer as text.",
-    "– Mail only works while Flowplan is open, without push notifications through the server. Only the desktop app announces new mail with its window closed (Notifications)."
+    "– Mail only works while Flowplan is open, without push notifications through the server; only the desktop app announces new mail with its window closed (Notifications)."
    ]
   },
   {
@@ -33915,7 +33966,7 @@
    "heading": "Privacy and the relay",
    "anchor": "privacy-and-the-relay",
    "paragraphs": [
-    "What the server sees of your mail, how the mail vault protects your accounts, AI for mail, signing in with Microsoft and the relay's limits for admins: Mail: privacy and the relay."
+    "What the server sees, the mail vault, AI for mail, signing in with Microsoft and the relay's limits: Mail: privacy and the relay."
    ]
   },
   {
@@ -33942,8 +33993,23 @@
     "When a connection is open and how many bytes flow yes",
     "Which mail server (host name) is connected to yes, while connecting – in memory, not stored per person",
     "Size of the encrypted vault yes",
+    "Domains of the messages shown (example.com) only with website icons switched on",
     "A person's mail accounts are kept in their mail vault: encrypted in the browser with a separate mail passphrase the server never learns – not the sign-in password, so even an admin who resets the password cannot open anything. When setting up, Flowplan shows a recovery key once; a passkey can open the vault as well. Who loses both passphrase and recovery key resets the vault and connects the accounts again – the mails themselves stay with the mail provider. Cached mails are kept only on the device, encrypted as well.",
     "> As with encrypted spaces: a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there."
+   ]
+  },
+  {
+   "slug": "mail-privacy",
+   "page": "Mail: privacy and the relay",
+   "heading": "Website icons beside messages",
+   "anchor": "website-icons-beside-messages",
+   "paragraphs": [
+    "In the mail settings you switch on Show website icons beside messages per mail account (default: off). Each row then starts with the initials and, as soon as it is there, the website's icon: the sender's in the inbox, the first recipient's in Sent.",
+    "No icon service is involved. Your Flowplan server asks the domain's own website, first the exact domain (news.example.com), then the main one (example.com). This means:",
+    "– Your server learns the domains of the messages shown, not the addresses and nothing of the content. It does not log them, and it keeps the icons for 30 days, encrypted and separately for each person. When you switch off every account, it deletes them.",
+    "– The website sees a request from your server, not from you. A sender who uses a subdomain of its own for every recipient can tell from it that the mail was in the list.",
+    "– Spam: Flowplan never asks for the spam folder. Spam that lands in another folder does cause a request to its domain.",
+    "The server only asks public websites over HTTPS and draws every icon anew as a small picture. If a website has none, or only an SVG file, the initials stay."
    ]
   },
   {

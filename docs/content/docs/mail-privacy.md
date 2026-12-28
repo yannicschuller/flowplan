@@ -20,11 +20,24 @@ Browser können nicht selbst mit einem Mailserver sprechen. Flowplan leitet die 
 | Wann eine Verbindung besteht und wie viele Bytes fließen | ja |
 | Mit welchem Mailserver (Hostname) verbunden wird | ja, beim Verbindungsaufbau – im Arbeitsspeicher, nicht pro Person gespeichert |
 | Größe des verschlüsselten Tresors | ja |
+| Domains der angezeigten Mails (`example.com`) | nur mit eingeschalteten [Website-Symbolen](#website-symbole-neben-mails) |
 
 Die Mailkonten einer Person stehen in ihrem **Mail-Tresor**: verschlüsselt im Browser mit einer eigenen **Mail-Passphrase**, die der Server nie erfährt – nicht das Anmeldepasswort, so dass auch ein Admin, der das Passwort zurücksetzt, nichts öffnen kann. Beim Einrichten zeigt Flowplan einmal einen **Wiederherstellungsschlüssel**; ein Passkey kann den Tresor ebenfalls öffnen. Wer Passphrase und Wiederherstellungsschlüssel verliert, setzt den Tresor zurück und verbindet die Konten neu – die Mails selbst bleiben beim Mailanbieter. Zwischengespeicherte Mails liegen nur auf dem Gerät, ebenfalls verschlüsselt.
 
 > [!IMPORTANT]
 > Wie bei [verschlüsselten Bereichen](/encrypted-spaces) gilt: Eine Web-App führt den Code aus, den der Server ausliefert. Gegen eine Instanz, die absichtlich veränderten Code verteilt, schützt die Verschlüsselung nicht. Sie schützt gegen das Mitlesen auf dem Server, in Logs und in Sicherungen. Wer dem Betreiber einer Instanz gar nicht vertraut, verbindet dort keine Mailkonten.
+
+## Website-Symbole neben Mails {since=0.17.1}
+
+In den Mail-Einstellungen schaltest du je Mailkonto **Website-Symbole neben den Mails zeigen** ein (Standard: aus). Vor jeder Zeile stehen dann die Initialen und, sobald es da ist, das Symbol der Website: im Posteingang die des Absenders, in **Gesendet** die des ersten Empfängers.
+
+Kein Symboldienst ist beteiligt. Dein Flowplan-Server fragt die Website der Domain selbst, zuerst die genaue Domain (`news.example.com`), dann die Hauptdomain (`example.com`). Das bedeutet:
+
+- **Dein Server** erfährt die Domains der angezeigten Mails, nicht die Adressen und nichts vom Inhalt. Er schreibt sie nicht ins Protokoll und bewahrt die Symbole 30 Tage verschlüsselt auf, für jede Person getrennt. Schaltest du alle Konten aus, löscht er sie.
+- **Die Website** sieht eine Anfrage von deinem Server, nicht von dir. Verwendet ein Absender für jeden Empfänger eine eigene Subdomain, kann er daran erkennen, dass seine Mail in der Liste stand.
+- **Spam**: Für den Spam-Ordner fragt Flowplan nie. Spam, der in einem anderen Ordner landet, löst aber eine Anfrage an seine Domain aus.
+
+Der Server fragt nur öffentliche Websites über HTTPS und zeichnet jedes Symbol als kleines Bild neu. Hat eine Website keines oder nur eine SVG-Datei, bleiben die Initialen.
 
 ## KI für Mail {since=0.16.0}
 

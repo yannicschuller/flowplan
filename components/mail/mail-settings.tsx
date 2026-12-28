@@ -127,6 +127,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
         </label>
         <p className="muted">{t("Absender und Betreff stellt dein Browser zusammen; nichts davon geht an den Server.", "Your browser puts sender and subject together; none of it goes to the server.")}</p>
         {desktopMailWatch() && <DesktopWatchSection runtime={runtime} accounts={snapshot.accounts} />}
+        <SiteIconsSection accounts={snapshot.accounts} on={settings.iconAccounts} onChange={(iconAccounts) => void run("icons", () => runtime.updateSettings({ iconAccounts }))} />
         {settings.remoteSenders.length > 0 && (
           <p>
             {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
@@ -327,6 +328,38 @@ function watchErrorText(error: string | undefined, t: T): string {
 // "Neue Mails auch melden, wenn Flowplan geschlossen ist" (desktop app only,
 // lib/mail-desktop-watch.ts): one switch per account; switched on, the
 // account's sign-in goes to the app on this computer, never to the server.
+// Website icons beside the messages (#1903), per account and off until
+// switched on: says what the server and the websites learn.
+function SiteIconsSection({ accounts, on, onChange }: { accounts: MailAccount[]; on: string[]; onChange: (accounts: string[]) => void }) {
+  const t = useT();
+  if (!accounts.length) return null;
+  const label = t("Website-Symbole neben den Mails zeigen", "Show website icons beside messages");
+  const row = (account: MailAccount, text: string) => (
+    <label key={account.id} className="checkbox-label mail-check">
+      <input type="checkbox" checked={on.includes(account.id)} onChange={(e) => onChange(e.target.checked ? [...on, account.id] : on.filter((id) => id !== account.id))} />
+      {text}
+    </label>
+  );
+  return (
+    <div className="mail-desktop-watch" data-testid="mail-site-icons">
+      {accounts.length === 1 ? (
+        row(accounts[0], label)
+      ) : (
+        <>
+          <p>{label}</p>
+          {accounts.map((account) => row(account, accountLabel(account)))}
+        </>
+      )}
+      <p className="muted">
+        {t(
+          "Dein Flowplan-Server fragt dafür die Website des Absenders (in „Gesendet“: des Empfängers) nach ihrem Symbol. Sie sieht eine Anfrage vom Server, nicht von dir, und weder die Adresse noch die Mail. Der Server erfährt die Domains der angezeigten Mails.",
+          "For this, your Flowplan server asks the sender's website (in “Sent”: the recipient's) for its icon. The website sees a request from the server, not from you, and neither the address nor the mail. The server learns the domains of the messages shown.",
+        )}
+      </p>
+    </div>
+  );
+}
+
 function DesktopWatchSection({ runtime, accounts }: { runtime: MailRuntime; accounts: MailAccount[] }) {
   const t = useT();
   const status = useDesktopWatch(runtime);

@@ -11512,6 +11512,55 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
     },
   },
+  // Several rows chosen, with the bar at the end of the list (#1902).
+  {
+    id: "mail-selected",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: several messages selected",
+    devices: ["desktop"],
+    e2eBuild: true,
+    realTime: true,
+    covers: MAIL_FILES,
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const rows = page.locator(".mail-list .mail-row > a");
+      await rows.first().click({ modifiers: ["ControlOrMeta"] });
+      await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
+      await page.locator(".mail-chosen").waitFor();
+    },
+  },
+  // Website icons beside the messages (#1903): one icon, the others with
+  // their initials. Switched on in the browser only – the vault is not
+  // saved – and the icons are answered here.
+  {
+    id: "mail-site-icons",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: website icons beside messages",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/row-avatar.tsx", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.route("**/api/mail/vault", async (route) => {
+        const body = route.request().method() === "PUT" ? (route.request().postDataJSON() as { baseVersion: number | null }) : null;
+        if (body) await route.fulfill({ json: { version: (body.baseVersion ?? 0) + 1, updatedAt: Date.now() } });
+        else await route.fallback();
+      });
+      const icon = `data:image/png;base64,${diagramPng(64, 64).toString("base64")}`;
+      await page.route("**/api/mail/icons", async (route) => {
+        const { domains } = route.request().postDataJSON() as { domains: string[] };
+        await route.fulfill({ json: { icons: Object.fromEntries(domains.map((d) => [d, d === "partner.test" ? icon : null])), pending: [] } });
+      });
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      const settings = dialog(page, "Mail settings");
+      await settings.getByLabel("Show website icons beside messages").check();
+      await page.keyboard.press("Escape");
+      await settings.waitFor({ state: "detached" });
+      await page.locator(".mail-row-avatar img").first().waitFor();
+    },
+  },
   {
     id: "mail-reader",
     instanceSettings: MAIL_ON,
@@ -12055,6 +12104,62 @@ const mailScenes: Scene[] = [
       await page.getByRole("tab", { name: "Mail" }).click();
       await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
       await page.getByText("Shared by Grace Hopper").waitFor();
+    },
+  },
+  // Collapsed accounts (#1911): one's own to "Sent", so the unread mail of
+  // the hidden inbox counts beside its name; the shared one to its inbox.
+  // Chosen in the browser only – the vault is not saved.
+  {
+    id: "mail-collapsed",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: collapsed accounts in the Mail tab",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["lib/mail-app/sidebar-folders.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.route("**/api/mail/vault", async (route) => {
+        const body = route.request().method() === "PUT" ? (route.request().postDataJSON() as { baseVersion: number | null }) : null;
+        // The key pair for shared mailboxes is stored as always.
+        if (body && choosing) await route.fulfill({ json: { version: (body.baseVersion ?? 0) + 1, updatedAt: Date.now() } });
+        else await route.fallback();
+      });
+      let choosing = false;
+      await routeGallerySharedMailbox(page, ctx);
+      await openGalleryMail(page, ctx);
+      if (ctx.phone) await openDrawer(page);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).nth(1).waitFor({ timeout: 20_000 });
+      choosing = true;
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Folders when collapsed …" }).click();
+      const folders = dialog(page, "Folders when collapsed");
+      await folders.getByLabel("Sent").check();
+      await folders.getByLabel("Inbox").uncheck();
+      await folders.getByRole("button", { name: "Save" }).click();
+      await folders.waitFor({ state: "detached" });
+      for (const heading of await page.locator(".mail-sidebar .ui-section-header-label").all()) await heading.click();
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).first().waitFor({ state: "detached" });
+    },
+  },
+  {
+    id: "mail-collapsed-folders",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: choose the folders of a collapsed account",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/collapsed-folders-dialog.tsx", "lib/mail-app/sidebar-folders.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      if (ctx.phone) await openDrawer(page);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).waitFor({ timeout: 20_000 });
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).click();
+      await page.getByRole("menuitem", { name: "Folders when collapsed …" }).click();
+      const folders = dialog(page, "Folders when collapsed");
+      await folders.getByLabel("Sent").check();
     },
   },
   // The team inbox of a shared mailbox (#1442, docs/specs/mail.md "Team

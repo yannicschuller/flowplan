@@ -316,6 +316,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // unless the target has one of its own (then the target's stays). It is
   // not bound to the account, so its passphrase still opens it.
   "mail_vault.user_id": "move",
+  // Website icons beside mail (#1903): keyed to the source, fetched again.
+  "mail_icons.user_id": "drop",
   // Shared mailboxes (lib/mail-shares.ts): ownership, access and the sealed
   // keys move along (a sealed key is not bound to the account id); where
   // both had one, the target's stays.
