@@ -240,13 +240,13 @@ test("#921: rights – viewers, read tokens, locked and encrypted databases; hid
   await run(
     "UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?",
     JSON.stringify([...stored.fields, secret]),
-    JSON.stringify([{ ...first, filters: [{ field: "salary", op: "gt", value: "1000" }] }, ...stored.views.slice(1)]),
+    JSON.stringify([{ ...first, filters: [{ field: "salary", op: "gt", value: "1000000000000" }] }, ...stored.views.slice(1)]),
     db,
   );
   const listed = await ok(benWrite, "query_database", { databaseId: db });
   const shown = listed.views.find((v: { id: string }) => v.id === first.id);
   assert.equal(shown.hiddenConditions, 1);
-  assert.equal(JSON.stringify(shown).includes("1000"), false);
+  assert.equal(JSON.stringify(shown).includes("1000000000000"), false);
   await refused(benWrite, "set_view", { databaseId: db, view: first.id, filters: [{ property: "Gehalt", op: "gt", value: "5" }] }, /Gehalt/);
   const status = (await fields(db)).find((f) => f.type === "select")!;
   await ok(benWrite, "set_view", { databaseId: db, view: first.id, filters: [{ property: status.name, op: "eq", value: status.options![0] }] });
