@@ -1,7 +1,7 @@
 // Conditional formats between the file's XML, the engine and Flowplan's own
 // rules (own.ts). Rules the engine cannot show stay in the file as they are
 // and are no rules here.
-import type { CfRuleInput, Cfvo, Color, Dxf, Icon, IconThreshold, Model } from "@ironcalc/wasm";
+import type { CfRuleInput, Cfvo, Color, Dxf, Icon, IconThreshold, Model, PeriodType, ValueOperator } from "@ironcalc/wasm";
 import { areaName, areaOf, cellName, type Area } from "./refs";
 import { corner, some } from "./own";
 import type { RuleBody } from "./op";
@@ -31,7 +31,10 @@ export function addRules(model: Model, i: number, rules: RuleBody[]) {
 const [GREEN, YELLOW, RED, GREY] = ["#8CB354", "#F8CD3D", "#EC5753", "#808080"];
 const same = (icon: Icon, ...colours: string[]): [Icon, string][] => colours.map((colour) => [icon, colour]);
 // From the lowest to the highest, by the name in files.
-export const ICONS: Record<string, [Icon, string][]> = {
+interface IconSets {
+  [name: string]: [Icon, string][];
+}
+export const ICONS: IconSets = {
   "3Arrows": [["ArrowDown", RED], ["ArrowRight", YELLOW], ["ArrowUp", GREEN]],
   "3ArrowsGray": [["ArrowDown", GREY], ["ArrowRight", GREY], ["ArrowUp", GREY]],
   "3Flags": same("Flag", RED, YELLOW, GREEN),
@@ -48,8 +51,9 @@ export const ICONS: Record<string, [Icon, string][]> = {
   "5ArrowsGray": [["ArrowDown", GREY], ["ArrowAngleDown", GREY], ["ArrowRight", GREY], ["ArrowAngleUp", GREY], ["ArrowUp", GREY]],
 };
 export const iconSet = (name: string): IconThreshold[] => ICONS[name].map(([icon, color], n, all) => ({ icon, color, cfvo: { Percent: Math.round((n * 100) / all.length) }, is_strict: true }));
-export function iconSetName(thresholds: IconThreshold[]): { name: string; reversed: boolean } {
-  const key = (list: { icon: Icon; color: Color }[]) => list.map((t) => `${t.icon}${t.color}`).join();
+type IconSetName = { name: string; reversed: boolean };
+export function iconSetName(thresholds: IconThreshold[]): IconSetName {
+  const key = (list: { icon: Icon; color: Color }[]) => list.map((t) => `${t.icon}${String(t.color)}`).join();
   const [there, back] = [key(thresholds), key([...thresholds].reverse())];
   for (const [name, list] of Object.entries(ICONS)) {
     const own = key(list.map(([icon, color]) => ({ icon, color })));
@@ -60,8 +64,8 @@ export function iconSetName(thresholds: IconThreshold[]): { name: string; revers
 
 // ---- Reading ----
 
-const OPERATORS: Record<string, string> = { equal: "Equal", notEqual: "NotEqual", greaterThan: "GreaterThan", greaterThanOrEqual: "GreaterThanOrEqual", lessThan: "LessThan", lessThanOrEqual: "LessThanOrEqual", between: "Between", notBetween: "NotBetween" };
-const PERIODS: Record<string, string> = { yesterday: "Yesterday", today: "Today", tomorrow: "Tomorrow", last7Days: "Last7Days", lastWeek: "LastWeek", thisWeek: "ThisWeek", nextWeek: "NextWeek", lastMonth: "LastMonth", thisMonth: "ThisMonth", nextMonth: "NextMonth" };
+const OPERATORS = new Map<string, ValueOperator>([["equal", "Equal"], ["notEqual", "NotEqual"], ["greaterThan", "GreaterThan"], ["greaterThanOrEqual", "GreaterThanOrEqual"], ["lessThan", "LessThan"], ["lessThanOrEqual", "LessThanOrEqual"], ["between", "Between"], ["notBetween", "NotBetween"]]);
+const PERIODS = new Map<string, PeriodType>([["yesterday", "Yesterday"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["last7Days", "Last7Days"], ["lastWeek", "LastWeek"], ["thisWeek", "ThisWeek"], ["nextWeek", "NextWeek"], ["lastMonth", "LastMonth"], ["thisMonth", "ThisMonth"], ["nextMonth", "NextMonth"]]);
 // null: shown without this rule; the file keeps it.
 export function ruleOf(tag: Tag, dxfs: Dxf[]): CfRuleInput | null {
   const { type, operator, text, rank, percent, bottom, aboveAverage, timePeriod } = tag.at;
@@ -77,8 +81,10 @@ export function ruleOf(tag: Tag, dxfs: Dxf[]): CfRuleInput | null {
     return t.at.type === "num" && Number.isFinite(n) ? { Number: n } : { Formula: String(t.at.val) };
   };
   switch (type) {
-    case "cellIs":
-      return OPERATORS[operator] && formulas[0] ? ({ type: "CellIs", operator: OPERATORS[operator], formula: formulas[0], formula2: formulas[1] ?? null, ...common } as CfRuleInput) : null;
+    case "cellIs": {
+      const compared = OPERATORS.get(operator);
+      return compared && formulas[0] ? { type: "CellIs", operator: compared, formula: formulas[0], formula2: formulas[1] ?? null, ...common } : null;
+    }
     case "expression":
       return formulas[0] ? { type: "Formula", formula: formulas[0], ...common } : null;
     case "containsText":
@@ -102,8 +108,10 @@ export function ruleOf(tag: Tag, dxfs: Dxf[]): CfRuleInput | null {
       return { type: yes(bottom) ? "Bottom10" : "Top10", rank: +(rank ?? 10), percent: yes(percent), ...common };
     case "aboveAverage":
       return { type: aboveAverage === "0" ? "BelowAverage" : "AboveAverage", ...common };
-    case "timePeriod":
-      return PERIODS[timePeriod] ? ({ type: "TimePeriod", time_period: PERIODS[timePeriod], date1: null, date2: null, ...common } as CfRuleInput) : null;
+    case "timePeriod": {
+      const period = PERIODS.get(timePeriod);
+      return period ? { type: "TimePeriod", time_period: period, date1: null, date2: null, ...common } : null;
+    }
     case "colorScale": {
       const scale = child(tag, "colorScale"),
         colours = children(scale, "color");
@@ -139,7 +147,7 @@ export function dxfXml({ font, fill, border, num_fmt }: Dxf): string {
   const lines = side("left") + side("right") + side("top") + side("bottom");
   return `<dxf>${letters ? `<font>${letters}</font>` : ""}${num_fmt ? `<numFmt numFmtId="${num_fmt.num_fmt_id}" formatCode="${escape(num_fmt.format_code)}"/>` : ""}${fill?.color ? `<fill><patternFill patternType="solid">${colour("fgColor", fill.color)}${colour("bgColor", fill.color)}</patternFill></fill>` : ""}${lines ? `<border>${lines}</border>` : ""}</dxf>`;
 }
-const swapped = (list: Record<string, string>) => Object.fromEntries(Object.entries(list).map(([a, b]) => [b, a]));
+const nameIn = <T>(list: Map<string, T>, value: T) => [...list].find(([, own]) => own === value)?.[0];
 const limitXml = (v: Cfvo | null, otherwise: "min" | "max", formula: (text: string) => string, more = ""): string => {
   const [type, value] = !v || v === "Min" || v === "Max" ? [v ? v.toLowerCase() : otherwise, ""] : "Number" in v ? ["num", v.Number] : "Percent" in v ? ["percent", v.Percent] : "Percentile" in v ? ["percentile", v.Percentile] : ["formula", formula(v.Formula)];
   return `<cfvo type="${type}"${value === "" ? "" : ` val="${escape(String(value))}"`}${more}/>`;
@@ -156,7 +164,7 @@ export function ruleXml({ areas, rule }: RuleBody, priority: number, formula: (t
   };
   switch (rule.type) {
     case "CellIs":
-      return write(`type="cellIs" operator="${swapped(OPERATORS)[rule.operator]}"`, [rule.formula, ...(rule.formula2 === null ? [] : [rule.formula2])].map(formula));
+      return write(`type="cellIs" operator="${nameIn(OPERATORS, rule.operator)}"`, [rule.formula, ...(rule.formula2 === null ? [] : [rule.formula2])].map(formula));
     case "Formula":
       return write('type="expression"', [formula(rule.formula)]);
     case "Text": {
@@ -169,7 +177,7 @@ export function ruleXml({ areas, rule }: RuleBody, priority: number, formula: (t
       return write('type="cellIs" operator="equal"', [v]);
     }
     case "TimePeriod":
-      return write(`type="timePeriod" timePeriod="${swapped(PERIODS)[rule.time_period] ?? "today"}"`, [periodFormula(rule.time_period, cell)]);
+      return write(`type="timePeriod" timePeriod="${nameIn(PERIODS, rule.time_period) ?? "today"}"`, [periodFormula(rule.time_period, cell)]);
     case "DuplicateValues":
       return write('type="duplicateValues"');
     case "UniqueValues":

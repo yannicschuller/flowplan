@@ -2,14 +2,18 @@
 // spreadsheets (read.ts, write.ts). Works in the browser and in Node.
 import { crc32 } from "@/modules/shared/stored-zip";
 
+export type Bytes = Uint8Array<ArrayBuffer>;
 export type Parts = Map<string, Uint8Array>;
+const inMemory = (data: Uint8Array): data is Bytes => data.buffer instanceof ArrayBuffer;
+// As a Blob takes them: a copy only of shared memory.
+export const blobPart = (data: Uint8Array): Bytes => (inMemory(data) ? data : data.slice());
 // Unpacked, a file may be this large; a small archive can hold far more.
 const LIMIT = 400 * 1024 * 1024;
 const text = new TextDecoder();
 export const bytesOf = (value: string) => new TextEncoder().encode(value);
 
 async function through(data: Uint8Array, stream: CompressionStream | DecompressionStream, limit = Infinity): Promise<Uint8Array> {
-  const reader = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream as ReadableWritablePair<Uint8Array, Uint8Array<ArrayBuffer>>).getReader();
+  const reader = new Blob([blobPart(data)]).stream().pipeThrough(stream).getReader();
   const parts: Uint8Array[] = [];
   let size = 0;
   for (;;) {
@@ -99,12 +103,23 @@ export async function zip(parts: Parts): Promise<Uint8Array[]> {
 
 // ---- XML ----
 
-export type Tag = { name: string; at: Record<string, string>; in: Tag[]; text: string };
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-export const unescape = (s: string) => (s.includes("&") ? s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (hex || dec ? String.fromCodePoint(Math.min(0x10ffff, parseInt(hex ?? dec, hex ? 16 : 10))) : (ENTITIES[name] ?? all))) : s);
-export const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
-export function attributes(s: string): Record<string, string> {
-  const out: Record<string, string> = {};
+export interface Attributes {
+  [name: string]: string;
+}
+export type Tag = { name: string; at: Attributes; in: Tag[]; text: string };
+const ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
+export const unescape = (s: string) => (s.includes("&") ? s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (hex || dec ? String.fromCodePoint(Math.min(0x10ffff, parseInt(hex ?? dec, hex ? 16 : 10))) : (ENTITIES.get(name) ?? all))) : s);
+// Characters no XML may hold.
+const UNWRITABLE = new RegExp(String.raw`[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]`, "g");
+export const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!).replace(UNWRITABLE, "");
+export function attributes(s: string): Attributes {
+  const out: Attributes = {};
   for (const m of s.matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) out[m[1]] = unescape(m[2] ?? m[3]);
   return out;
 }
@@ -135,7 +150,8 @@ export function unprefixed(xml: string): string {
   return root ? xml.replaceAll(`<${root[1]}:`, "<").replaceAll(`</${root[1]}:`, "</").replace(`xmlns:${root[1]}=`, "xmlns=") : xml;
 }
 // The root's own tag, and what is directly in it, word for word.
-export function pieces(xml: string): { head: string; root: string; parts: { name: string; raw: string }[] } {
+export type Pieces = { head: string; root: string; parts: { name: string; raw: string }[] };
+export function pieces(xml: string): Pieces {
   const parts: { name: string; raw: string }[] = [];
   let head = "",
     root = "",

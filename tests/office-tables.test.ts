@@ -25,7 +25,8 @@ function start() {
   const model = new Model("x", "en", "UTC", "en");
   model.renameSheet(0, "Sheet1");
   for (let r = 1; r <= 12; r++) for (let c = 1; c <= 5; c++) model.setUserInput(0, r, c, c === 5 ? `=SUM(A${r}:D${r})` : c === 4 ? `t${r % 4}` : String((r * 7) % 12));
-  return { bytes: model.toBytes(), info: { ids: ["s1"], dims: { s1: [12, 5] as [number, number] }, trace: [], order: EMPTY } };
+  const info: Workbook["info"] = { ids: ["s1"], dims: { s1: [12, 5] }, trace: [], order: EMPTY };
+  return { bytes: model.toBytes(), info };
 }
 // Everybody's changes in one order; `hear` is how far each has got.
 class Net {
@@ -72,8 +73,13 @@ const all = (s: Session) => {
   return [...out, ...lists, JSON.stringify(s.live.info.rules)].join("\n");
 };
 const RED = { fill: { color: "#FFC7CE" }, font: { b: true, color: "#9C0006" } };
-const above = (n: string, areas: Area[]) => ({ areas, rule: { type: "CellIs", operator: "GreaterThan", formula: n, formula2: null, format: RED, stop_if_true: false } as CfRuleInput });
-const shift = (k: Shift["k"], at: number, n = 1): Op => ({ k, s: "s1", at, n, name: "Sheet1" });
+const above = (n: string, areas: Area[]) => {
+  const rule: CfRuleInput = { type: "CellIs", operator: "GreaterThan", formula: n, formula2: null, format: RED, stop_if_true: false };
+  return { areas, rule };
+};
+const formulaOf = (rule: CfRuleInput) => ("formula" in rule ? rule.formula : null);
+const moving = (k: Shift["k"], at: number, n = 1): Shift => ({ k, s: "s1", at, n, name: "Sheet1" });
+const shift = (k: Shift["k"], at: number, n = 1): Op => moving(k, at, n);
 const type = (r: number, c: number, t: string): Op => ({ k: "in", s: "s1", r, c, t, l: "en" });
 const fill = (s: Session, r: number, c: number) => s.live.model.getCellStyle(0, r, c).style.fill.color ?? "";
 const joinedBytes = (list: Uint8Array[]) => new Uint8Array(Buffer.concat(list));
@@ -87,13 +93,13 @@ test("areas: cut out, joined, and rules that follow their cells", () => {
   // Without its first row the formula speaks of the next one.
   const next = after(own, shift("dr", 2, 2), name).rules!.s1[0];
   assert.deepEqual(next.areas, [[2, 1, 4, 1]]);
-  assert.equal((next.rule as { formula: string }).formula, "$B2>$D$7");
+  assert.equal(formulaOf(next.rule), "$B2>$D$7");
   assert.equal(after(own, shift("dr", 1, 9), name).rules!.s1, undefined);
   // Pasted elsewhere in the sheet: the same rule for more cells.
   const pasted = after(own, { k: "paste", s: "s1", a: [2, 3, 3, 3], from: "s1", fa: [2, 1, 3, 1], cells: [], cut: false, l: "en" }, name).rules!.s1;
   assert.deepEqual(pasted.map((rule) => rule.areas), [[[2, 1, 6, 1], [2, 3, 3, 3]]]);
   const undo = restoring("s1", own, { rules: { s1: pasted } });
-  assert.deepEqual(undo.reduce((now, op) => after(now, op, name), { rules: { s1: pasted } } as Own), own);
+  assert.deepEqual(undo.reduce<Own>((now, op) => after(now, op, name), { rules: { s1: pasted } }), own);
 });
 
 test("conditional formats: made, changed, taken back, and kept with their cells", () => {
@@ -121,7 +127,7 @@ test("conditional formats: made, changed, taken back, and kept with their cells"
   a.undo();
   a.undo();
   net.all();
-  assert.equal((a.live.info.rules!.s1[0].rule as { formula: string }).formula, "5.5");
+  assert.equal(formulaOf(a.live.info.rules!.s1[0].rule), "5.5");
   a.undo();
   b.undo();
   net.all();
@@ -148,7 +154,7 @@ test("somebody else's change of a rule is not undone with the own one", () => {
   net.all();
   a.undo();
   net.all();
-  assert.equal((a.live.info.rules!.s1[0].rule as { formula: string }).formula, "9");
+  assert.equal(formulaOf(a.live.info.rules!.s1[0].rule), "9");
   assert.equal(all(a), all(b));
 });
 
@@ -160,7 +166,7 @@ const X14 = 'xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9
 const relationships = (...list: [string, string, string][]) => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${OFFICE}/${type}" Target="${target}"/>`).join("")}</Relationships>`;
 async function file(sheet: string, second = "") {
   const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
-  const parts: Record<string, string> = {
+  const parts = {
     "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${type}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${type}worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${type}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${type}styles+xml"/></Types>`,
     "_rels/.rels": relationships(["rId1", "officeDocument", "xl/workbook.xml"]),
     "xl/workbook.xml": `<workbook ${MAIN}><sheets><sheet name="Kosten" sheetId="1" r:id="rId1"/><sheet name="Listen" sheetId="2" r:id="rId3"/></sheets></workbook>`,
@@ -215,13 +221,14 @@ test("rules of a file: shown, kept word for word, changed and written", async ()
   if (process.env.OUT) (await import("node:fs")).writeFileSync(`${process.env.OUT}/rules.xlsx`, bytes);
   const again = await openFile(bytes);
   assert.deepEqual(again.info.rules!.s1.map((r) => r.rule.type), ["TimePeriod", "Formula", "DataBar", "ColorScale", "Bottom10", "DuplicateValues", "Text", "CellIs"]);
-  assert.deepEqual((again.info.rules!.s1[7].rule as { format: unknown }).format, { font: { b: true, color: "#9C0006" }, fill: { color: "#FFC7CE" } });
+  const { rule } = again.info.rules!.s1[7];
+  assert.deepEqual("format" in rule && rule.format, { font: { b: true, color: "#9C0006" }, fill: { color: "#FFC7CE" } });
 });
 
 // ---- Sorting ----
 
-const boom = (error: unknown) => {
-  throw error;
+const boom = (cause: unknown) => {
+  throw cause;
 };
 // A workbook of these cells, looked at in German.
 function sheetOf(rows: string[][], prepare: (m: Model) => void = () => {}) {
@@ -253,7 +260,7 @@ test("sorting: rows move with their looks, formulas, dates and links, and back",
     (m) => {
       bold(m, 3, 1);
       for (let r = 2; r <= 7; r++) format(m, r, 4, "mmm-yy");
-      m.setCellLink(0, 2, 1, { type: "External", target: "https://example.org" } as never);
+      m.setCellLink(0, 2, 1, { type: "External", target: "https://example.org" });
     },
   );
   select([1, 1, 7, 5], 1, 2);
@@ -313,9 +320,10 @@ test("sorting: what belongs together, headings, and what cannot be sorted", () =
 test("sorting beside others: rows that came or went, and their own changes", () => {
   const op: Op = { k: "sort", s: "s1", a: [2, 1, 5, 2], order: [3, 1, 0, 2] };
   const names = () => "Sheet1";
-  assert.deepEqual((fit(op, shift("ir", 4, 2) as Shift, names) as typeof op).order, [5, 1, 2, 3, 0, 4]);
-  assert.deepEqual(fit(op, shift("dr", 1, 2) as Shift, names), { ...op, a: [1, 1, 3, 2], order: [2, 0, 1] });
-  assert.deepEqual(fit(op, shift("dr", 3) as Shift, names), { ...op, a: [2, 1, 4, 2], order: [2, 0, 1] });
+  const wider = fit(op, moving("ir", 4, 2), names);
+  assert.deepEqual(wider && "order" in wider && wider.order, [5, 1, 2, 3, 0, 4]);
+  assert.deepEqual(fit(op, moving("dr", 1, 2), names), { ...op, a: [1, 1, 3, 2], order: [2, 0, 1] });
+  assert.deepEqual(fit(op, moving("dr", 3), names), { ...op, a: [2, 1, 4, 2], order: [2, 0, 1] });
   assert.equal(spare(op, { s: "s1", a: [4, 2, 4, 2] }), op);
   assert.equal(spare(op, { s: "s1", a: [4, 2, 4, 2], sorted: true }), null);
   const net = new Net(),
@@ -468,7 +476,7 @@ test("dropdown lists of a file: both kinds are read and written, other checks st
 test("a database becomes cells: numbers, dates, texts that look like something else, one step to undo", () => {
   const F = (id: string, type: Field["type"], more: Partial<Field> = {}): Field => ({ id, name: id, type, ...more });
   const fields = [F("title", "text"), F("Preis", "number", { format: "eur" }), F("Anteil", "number", { format: "percent" }), F("Am", "date", { format: "eu" }), F("Um", "date"), F("Fertig", "checkbox"), F("2026", "select"), F("Zeit", "time"), F("Gewicht", "number", { unit: "kg" }), F("Summe", "formula"), F("Weg", "text")];
-  const view = { id: "v", name: "V", type: "table", filters: [], sorts: [], hiddenFields: ["Weg"], fieldOrder: ["title", "Preis"] } as unknown as View;
+  const view: View = { id: "v", name: "V", type: "table", filters: [], sorts: [], hiddenFields: ["Weg"], fieldOrder: ["title", "Preis"] };
   const columns = columnsOf(view, fields);
   assert.deepEqual(columns.map((f) => f.id), ["title", "Preis", "Anteil", "Am", "Um", "Fertig", "2026", "Zeit", "Gewicht", "Summe"]);
   const csv = databaseCsv(
@@ -477,8 +485,8 @@ test("a database becomes cells: numbers, dates, texts that look like something e
     [
       { cells: { title: "=1+1", Preis: 1234.5, Anteil: 0.125, Am: "2026-02-03", Um: "2026-02-03T08:30:00Z", Fertig: true, "2026": "007", Zeit: 95400, Gewicht: 2.25, Summe: 3 } },
       { cells: { title: "Zwei, \"und\"\nmehr", Preis: -2, Anteil: null, Am: "", Um: "2026-07-03", Fertig: false, "2026": "wahr", Zeit: 0, Gewicht: 1, Summe: 4.5 } },
-    ] as never,
-    { untitled: "", unavailable: "" } as never,
+    ],
+    { untitled: "", unavailable: "" },
   );
   const data = table(csv, columns, "de", "Europe/Berlin");
   assert.deepEqual([data.rows, data.total], [2, 2]);
@@ -528,8 +536,8 @@ test("three people with rules and sorting end with the same workbook, and undo e
         name = s.live.name("s1");
       if (i > 10) return { k: "list", s: "s1", a: area(), list: rand() < 0.2 ? null : { formula: rand() < 0.5 ? '"x,y"' : `$A$${n(9)}:$A$12`, strict: "stop" } };
       if (i <= 2) return type(n(12), n(5), String(n(99)));
-      if (i === 3) return { ...(shift(rand() < 0.5 ? "ir" : "dr", n(9), n(2)) as Shift), name };
-      if (i === 4) return { ...(shift(rand() < 0.5 ? "ic" : "dc", n(4)) as Shift), name };
+      if (i === 3) return { ...moving(rand() < 0.5 ? "ir" : "dr", n(9), n(2)), name };
+      if (i === 4) return { ...moving(rand() < 0.5 ? "ic" : "dc", n(4)), name };
       if (i <= 6) return { k: "rule", s: "s1", id: `r${n(3)}`, rule: rand() < 0.2 ? null : { areas: [area(), area()], rule: rand() < 0.5 ? above(String(n(9)), []).rule : { type: "Formula", formula: `$A${n(9)}>B${n(9)}`, format: RED, stop_if_true: false } }, at: n(3) - 1 };
       if (i <= 8) {
         const a = area(),
@@ -568,7 +576,8 @@ test("three people with rules and sorting end with the same workbook, and undo e
     for (let i = 0; i < 12; i++) {
       const r = n(6),
         order = Array.from({ length: 5 }, (_, y) => y).sort(() => rand() - 0.5);
-      s.change([[{ k: "sort", s: "s1", a: [r, 1, r + 4, 5], order } as Op, type(n(12), 1, "7"), shift(rand() < 0.5 ? "dr" : "ir", n(9)), { k: "rule", s: "s1", id: `r${n(3)}`, rule: above("3", [[r, 1, r + 3, 2]]) } as Op, { k: "list", s: "s1", a: [r, 2, r + 2, n(4) + 1], list: { formula: rand() < 0.5 ? '"x,y"' : `A${n(5)}:A9`, strict: "stop" } } as Op, { k: "fill", s: "s1", a: [r, 1, r, 4], to: r + 4, by: "rows" } as Op, { k: "paste", s: "s1", a: [r, 6, r + 1, 7], from: "s1", fa: [n(9), 2, 0, 3], cells: [], cut: rand() < 0.4, l: "en" } as Op].map((op) => (op.k === "paste" ? { ...op, fa: [op.fa[0], 2, op.fa[0] + 1, 3] as Area } : op))[n(7) - 1]]);
+      const some: Op[] = [{ k: "sort", s: "s1", a: [r, 1, r + 4, 5], order }, type(n(12), 1, "7"), shift(rand() < 0.5 ? "dr" : "ir", n(9)), { k: "rule", s: "s1", id: `r${n(3)}`, rule: above("3", [[r, 1, r + 3, 2]]) }, { k: "list", s: "s1", a: [r, 2, r + 2, n(4) + 1], list: { formula: rand() < 0.5 ? '"x,y"' : `A${n(5)}:A9`, strict: "stop" } }, { k: "fill", s: "s1", a: [r, 1, r, 4], to: r + 4, by: "rows" }, { k: "paste", s: "s1", a: [r, 6, r + 1, 7], from: "s1", fa: [n(9), 2, 0, 3], cells: [], cut: rand() < 0.4, l: "en" }];
+      s.change([some.map((op): Op => (op.k === "paste" ? { ...op, fa: [op.fa[0], 2, op.fa[0] + 1, 3] } : op))[n(7) - 1]]);
     }
     while (s.canUndo) s.undo();
     assert.equal(all(s), before, `seed ${seed}`);

@@ -1,29 +1,28 @@
 "use client";
 // The form for a dropdown list: which cells, what to choose from, and what
 // happens to other values.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { listHere, LONGEST, typedList, typedValues } from "./lists";
 import type { List, ListBody, Op } from "./op";
-import { areaName, type Area } from "./refs";
+import { areaName } from "./refs";
 import { corner, placedList } from "./own";
-import { areasOf, Field, Panel, showWrong, useAreas } from "./panel";
-import { Terms } from "./terms";
+import { areasOf, chosenOf, Field, Panel, showWrong, useAreas, useTerms } from "./panel";
 import type { SheetView } from "./view";
 
 // "A2:A9" stays there for every cell; whole formulas are taken as they are.
 const fixed = (text: string) => (areasOf(text.replace(/^=/, "").replace(/^.*!/, "")) ? text.replace(/(^|[:!=])([A-Z]{1,3})(\d*)(?=:|$)/gi, (_, before: string, column: string, row: string) => `${before}$${column.toUpperCase()}${row && `$${row}`}`) : text);
 const MOST = 100;
+const STRICT: List["strict"][] = ["stop", "warning", "information", "none"];
 
 export function ListPanel({ view, close }: { view: SheetView; close: () => void }) {
   const t = useT();
   // The one of the chosen cell, if it has one.
   const [old] = useState<List | null>(() => listHere(view)),
     [s] = useState(view.sheet);
-  const terms = useMemo(() => new Terms(view), [view]);
-  useEffect(() => () => terms.free(), [terms]);
+  const terms = useTerms(view);
   const range = useAreas(view, old?.areas);
   const [own] = useState(() => (old ? typedValues(old.formula) : [])),
     [by, setBy] = useState<"values" | "cells">(own ? "values" : "cells"),
@@ -48,15 +47,14 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
   const save = () => {
     setTried(true);
     showWrong(form.current);
-    if (!places || (by === "values" ? wrongValues : !formula) || view.book.index(s) < 0) return;
-    const { areas, ...rest } = old ?? { areas: places, more: { allowBlank: "1" } };
-    void areas;
-    const body: ListBody = { ...rest, formula: by === "values" ? typedList(entered) : (formula as string), strict };
+    const made = by === "cells" ? formula : !wrongValues && typedList(entered);
+    if (!places || !made || view.book.index(s) < 0) return;
+    const { areas: _areas, ...rest } = old ?? { areas: places, more: { allowBlank: "1" } };
+    const body: ListBody = { ...rest, formula: made, strict };
     const ops: Op[] = (old?.areas ?? []).map((a) => ({ k: "list", s, a, list: null }));
     // Formulas are seen from the first cell of all.
     for (const a of places) {
-      const { areas: only, ...here } = placedList({ ...body, areas: places }, [a]);
-      void only;
+      const { areas: _only, ...here } = placedList({ ...body, areas: places }, [a]);
       ops.push({ k: "list", s, a, list: here });
     }
     view.run(ops);
@@ -66,7 +64,8 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
     view.run((places ?? old!.areas).map((a) => ({ k: "list", s, a, list: null })));
     close();
   };
-  const first = places && areaName([...corner(places), ...corner(places)] as Area);
+  const [row, column] = places ? corner(places) : [1, 1],
+    first = places && areaName([row, column, row, column]);
   return (
     <Panel
       title={t("Auswahlliste", "Dropdown list")}
@@ -92,7 +91,7 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
           <input type="text" value={range.text} spellCheck={false} autoCapitalize="characters" onChange={(event) => range.setText(event.target.value)} />
         </Field>
         <Field label={t("Zur Auswahl stehen", "Choose from")}>
-          <Select value={by} onChange={(event) => setBy(event.target.value as typeof by)}>
+          <Select value={by} onChange={(event) => setBy(event.target.value === "cells" ? "cells" : "values")}>
             <option value="values">{t("Eigene Werte", "Own values")}</option>
             <option value="cells">{t("Aus Zellen", "From cells")}</option>
           </Select>
@@ -107,7 +106,7 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
           </Field>
         )}
         <Field label={t("Andere Werte", "Other values")}>
-          <Select value={strict} onChange={(event) => setStrict(event.target.value as List["strict"])}>
+          <Select value={strict} onChange={(event) => setStrict(chosenOf(STRICT, event.target.value, strict))}>
             <option value="stop">{t("Ablehnen", "Refuse")}</option>
             <option value="warning">{t("Erlauben, mit Hinweis", "Allow, with a note")}</option>
             {strict === "information" && <option value="information">{t("Erlauben, mit Information", "Allow, with information")}</option>}

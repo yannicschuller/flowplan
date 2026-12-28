@@ -10,15 +10,16 @@ import { asKind, blockOf, guess, MOST_SERIES, seriesCount, seriesOf, type Block,
 import { Cells } from "./chart-data";
 import { useCharts, useChosen } from "./chart-layer";
 import { foreignText, kindName } from "./chart-names";
-import { isRound } from "./chart-xml";
-import { COLORS } from "./charts";
-import type { Kind, Legend, Source, Spec } from "./op";
-import { areasOf, Field, Panel, shortName, Tick } from "./panel";
+import { isRound, LEGENDS } from "./chart-xml";
+import { COLORS, plain } from "./charts";
+import type { Kind, Source, Spec } from "./op";
+import { areasOf, chosenOf, Field, Panel, shortName, Tick } from "./panel";
 import { quoted } from "./refs";
 import { ColourButton } from "./toolbar";
 import type { SheetView } from "./view";
 
 const KINDS: Kind[] = ["column", "bar", "line", "area", "pie", "doughnut", "scatter"];
+const GROUPINGS: Grouping[] = ["", "stacked", "percent"];
 // Colours one by one only for as many as somebody would choose.
 const PICKED = 12;
 
@@ -69,23 +70,21 @@ export function ChartPanel({ view, close }: { view: SheetView; close: () => void
         </>
       }
     >
-      {chart.spec.kind === "other" ? <p className="sheet-panel-text">{foreignText(chart.spec, t)}</p> : <Form key={`${of.s}:${chart.id}`} view={view} version={version} spec={chart.spec} set={(spec) => view.run([{ k: "chart", s: of.s, id: chart.id, spec: JSON.parse(JSON.stringify(spec)) as Spec }])} />}
+      {chart.spec.kind === "other" ? <p className="sheet-panel-text">{foreignText(chart.spec, t)}</p> : <Form key={`${of.s}:${chart.id}`} view={view} version={version} spec={chart.spec} kind={chart.spec.kind} set={(spec) => view.run([{ k: "chart", s: of.s, id: chart.id, spec: plain(spec) }])} />}
     </Panel>
   );
 }
 
-function Form({ view, version, spec, set }: { view: SheetView; version: string; spec: Spec; set: (spec: Spec) => void }) {
+function Form({ view, version, spec, kind, set }: { view: SheetView; version: string; spec: Spec; kind: Kind; set: (spec: Spec) => void }) {
   const t = useT(),
-    kind = spec.kind as Kind,
     round = isRound(kind),
     group: Grouping = spec.group ?? "";
   const { words, names, pieces, block } = useMemo(() => {
-    void version;
     const cells = new Cells(view.book, false),
       names = spec.series.slice(0, PICKED).map((one) => cells.text(one.name)),
       all = isRound(spec.kind) ? cells.chart({ ...spec, series: spec.series.slice(0, 1) }).series[0] : undefined;
     const words = (one: Source | undefined) => (one ? cells.text(one) || (one.f === undefined && one.text === undefined && spec.series.length === 1 ? names[0] : "") : "");
-    return { words: { title: words(spec.title), x: words(spec.x?.title), y: words(spec.y?.title) }, names, pieces: all ? all.val.texts.slice(0, PICKED).map((_, i) => all.cat?.texts[i] || String(i + 1)) : [], block: blockOf(view, spec) };
+    return { version, words: { title: words(spec.title), x: words(spec.x?.title), y: words(spec.y?.title) }, names, pieces: all ? all.val.texts.slice(0, PICKED).map((_, i) => all.cat?.texts[i] || String(i + 1)) : [], block: blockOf(view, spec) };
   }, [view, version, spec]);
   const [wrong, setWrong] = useState("");
   const rangeText = block ? `${block.s === view.sheet ? "" : `${quoted(view.book.name(block.s))}!`}${shortName(block.a)}` : "";
@@ -121,7 +120,7 @@ function Form({ view, version, spec, set }: { view: SheetView; version: string; 
   return (
     <form className="sheet-form" onSubmit={(event) => event.preventDefault()}>
       <Field label={t("Art", "Kind")}>
-        <Select value={kind} onChange={(event) => set(asKind(spec, event.target.value as Kind, group))}>
+        <Select value={kind} onChange={(event) => set(asKind(spec, chosenOf(KINDS, event.target.value, kind), group))}>
           {KINDS.map((one) => (
             <option key={one} value={one}>
               {kindName({ kind: one }, t)}
@@ -131,7 +130,7 @@ function Form({ view, version, spec, set }: { view: SheetView; version: string; 
       </Field>
       {!round && kind !== "scatter" && (spec.series.length > 1 || group) && (
         <Field label={t("Datenreihen", "Data series")}>
-          <Select value={group} onChange={(event) => set(asKind(spec, kind, event.target.value as Grouping))}>
+          <Select value={group} onChange={(event) => set(asKind(spec, kind, chosenOf(GROUPINGS, event.target.value, group)))}>
             <option value="">{kind === "column" || kind === "bar" ? t("Nebeneinander", "Side by side") : t("Einzeln", "Separate")}</option>
             <option value="stacked">{t("Gestapelt", "Stacked")}</option>
             <option value="percent">{t("Gestapelt auf 100 %", "Stacked to 100%")}</option>
@@ -149,7 +148,7 @@ function Form({ view, version, spec, set }: { view: SheetView; version: string; 
           {block && (
             <>
               <Field label={t("Eine Datenreihe ist", "One series is")}>
-                <Select value={block.by} onChange={(event) => fill({ ...block, by: event.target.value as Block["by"] })}>
+                <Select value={block.by} onChange={(event) => fill({ ...block, by: event.target.value === "rows" ? "rows" : "columns" })}>
                   <option value="columns">{t("Eine Spalte", "A column")}</option>
                   <option value="rows">{t("Eine Zeile", "A row")}</option>
                 </Select>
@@ -168,7 +167,7 @@ function Form({ view, version, spec, set }: { view: SheetView; version: string; 
         <Text value={words.title} onDone={(text) => set({ ...spec, title: text.trim() ? { text } : undefined })} />
       </Field>
       <Field label={t("Legende", "Legend")}>
-        <Select value={spec.legend ?? ""} onChange={(event) => set({ ...spec, legend: (event.target.value || undefined) as Legend | undefined })}>
+        <Select value={spec.legend ?? ""} onChange={(event) => set({ ...spec, legend: LEGENDS.find((one) => one === event.target.value) })}>
           <option value="">{t("Keine", "None")}</option>
           <option value="b">{t("Unten", "Bottom")}</option>
           <option value="r">{t("Rechts", "Right")}</option>

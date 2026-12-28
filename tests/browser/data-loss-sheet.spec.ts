@@ -5,7 +5,7 @@ import { officeEditor } from "./data-loss-office";
 // The spreadsheet editor (modules/office/ui/sheet-editor.tsx): one cell. The
 // shared table of disturbances: ./data-loss.ts.
 const name = (page: Page) => page.getByRole("textbox", { name: "Zelle, zu der es geht" });
-const content = (page: Page) => page.locator(".sheet-grid .ic-formula-bar-editor-wrapper textarea");
+const content = (page: Page) => page.locator(".office-sheet-grid .ic-formula-bar-editor-wrapper textarea");
 async function goTo(page: Page, cell: string) {
   await name(page).fill(cell);
   await name(page).press("Enter");
@@ -20,7 +20,7 @@ const reads = (page: Page, cell: string, text: string | RegExp) =>
 dataLossTests(
   "Spreadsheet",
   officeEditor("sheet", {
-    ready: (page) => expect(page.locator(".office-screen[data-shown] .sheet-grid canvas")).toBeVisible({ timeout: 30_000 }),
+    ready: (page) => expect(page.locator(".office-screen[data-shown] .office-sheet-grid canvas")).toBeVisible({ timeout: 30_000 }),
     type: async (page, text, typed) => {
       await goTo(page, "B2");
       await page.keyboard.type(text);

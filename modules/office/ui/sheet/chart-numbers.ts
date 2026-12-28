@@ -1,7 +1,7 @@
 // Numbers beside a chart's lines, written by a cell's number format. Only
 // what axes need: digits, thousands, percent, currency signs, dates and
 // times; what a format says beyond that is left out.
-const LOCALE: Record<string, string> = { de: "de-DE", en: "en-US", fr: "fr-FR", es: "es-ES", it: "it-IT" };
+const LOCALE = new Map([["de", "de-DE"], ["en", "en-US"], ["fr", "fr-FR"], ["es", "es-ES"], ["it", "it-IT"]]);
 const DAY = 86_400_000;
 // Making a formatter takes longer than writing a thousand numbers with it.
 const formats = new Map<string, Intl.NumberFormat>();
@@ -20,7 +20,7 @@ const bare = (format: string) => format.replace(/"[^"]*"|\\.|\[[^\]]*\]|_.|\*./g
 export const isDate = (format: string) => /[ymdhs]/i.test(bare(format.split(";")[0])) && !/general/i.test(format);
 
 export function writeNumber(value: number, format: string, language: string): string {
-  const locale = LOCALE[language] ?? language;
+  const locale = LOCALE.get(language) ?? language;
   if (!format || /^general$/i.test(format)) {
     const size = Math.abs(value);
     if (size && (size >= 1e12 || size < 1e-6)) return value.toExponential(2).replace(/\.?0+e/, "e").replace("e", "E").replace(".", language === "en" ? "." : ",");
@@ -44,7 +44,7 @@ function number(value: number, section: string, locale: string): string {
     minimumIntegerDigits: Math.max(1, (whole.match(/0/g) ?? []).length),
     minimumFractionDigits: Math.min(20, (part.match(/0/g) ?? []).length),
     maximumFractionDigits: Math.min(20, part.replace(/[^#0?]/g, "").length),
-    ...(scientific ? { notation: "scientific" } : {}),
+    ...(scientific && { notation: "scientific" }),
   }).format(Math.abs(value));
   let out = "",
     done = false;

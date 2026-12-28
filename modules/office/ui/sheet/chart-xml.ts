@@ -18,16 +18,18 @@ export const isBar = (kind: Spec["kind"]) => kind === "column" || kind === "bar"
 // ---- Colors ----
 
 // "accent1" → "#4472C4", from the file's theme.
-export type Theme = Record<string, string>;
+export interface Theme {
+  [name: string]: string;
+}
 export function themeColors(xml: string): Theme {
   const scheme = child(child(parse(xml || "<a/>"), "themeElements"), "clrScheme"),
     out: Theme = {};
   for (const one of scheme?.in ?? []) out[one.name] = `#${(child(one, "srgbClr")?.at.val ?? child(one, "sysClr")?.at.lastClr ?? "000000").toUpperCase()}`;
-  const plain: Theme = { dk1: "#000000", lt1: "#FFFFFF", dk2: "#44546A", lt2: "#E7E6E6", accent1: "#4472C4", accent2: "#ED7D31", accent3: "#A5A5A5", accent4: "#FFC000", accent5: "#5B9BD5", accent6: "#70AD47", hlink: "#0563C1", folHlink: "#954F72" };
+  const plain = { dk1: "#000000", lt1: "#FFFFFF", dk2: "#44546A", lt2: "#E7E6E6", accent1: "#4472C4", accent2: "#ED7D31", accent3: "#A5A5A5", accent4: "#FFC000", accent5: "#5B9BD5", accent6: "#70AD47", hlink: "#0563C1", folHlink: "#954F72" };
   const all = { ...plain, ...out };
   return { ...all, tx1: all.dk1, bg1: all.lt1, tx2: all.dk2, bg2: all.lt2 };
 }
-const NAMED: Theme = { black: "#000000", white: "#FFFFFF", red: "#FF0000", green: "#008000", blue: "#0000FF", yellow: "#FFFF00", gray: "#808080", grey: "#808080", orange: "#FFA500" };
+const NAMED = new Map([["black", "#000000"], ["white", "#FFFFFF"], ["red", "#FF0000"], ["green", "#008000"], ["blue", "#0000FF"], ["yellow", "#FFFF00"], ["gray", "#808080"], ["grey", "#808080"], ["orange", "#FFA500"]]);
 const two = (n: number) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0").toUpperCase();
 // Lighter and darker, as the format says it: of the luminance, or mixed.
 function changed(hex: string, tag: Tag): string {
@@ -52,7 +54,7 @@ function changed(hex: string, tag: Tag): string {
 }
 function colorIn(tag: Tag | undefined, theme: Theme): string | undefined {
   for (const one of tag?.in ?? []) {
-    const hex = one.name === "srgbClr" ? `#${one.at.val}` : one.name === "schemeClr" ? theme[one.at.val] : one.name === "sysClr" ? `#${one.at.lastClr ?? "000000"}` : one.name === "prstClr" ? NAMED[one.at.val] : undefined;
+    const hex = one.name === "srgbClr" ? `#${one.at.val}` : one.name === "schemeClr" ? theme[one.at.val] : one.name === "sysClr" ? `#${one.at.lastClr ?? "000000"}` : one.name === "prstClr" ? NAMED.get(one.at.val) : undefined;
     if (hex && /^#[\da-f]{6}$/i.test(hex)) return changed(hex.toUpperCase(), one);
   }
   return undefined;
@@ -77,14 +79,16 @@ const automatic = (n: number, theme: Theme): string => {
 
 const on = (tag: Tag | undefined, missing = false) => (tag ? !["0", "false"].includes(tag.at.val ?? "1") : missing);
 const number = (tag: Tag | undefined) => (tag && Number.isFinite(Number(tag.at.val)) ? Number(tag.at.val) : undefined);
-const KINDS: Record<string, Kind> = { barChart: "column", lineChart: "line", areaChart: "area", pieChart: "pie", doughnutChart: "doughnut", scatterChart: "scatter" };
-const OTHERS: Record<string, Foreign> = { bar3DChart: "3d", line3DChart: "3d", area3DChart: "3d", pie3DChart: "3d", surfaceChart: "surface", surface3DChart: "surface", radarChart: "radar", stockChart: "stock", bubbleChart: "bubble", ofPieChart: "ofPie" };
+const KINDS = new Map<string, Kind>([["barChart", "column"], ["lineChart", "line"], ["areaChart", "area"], ["pieChart", "pie"], ["doughnutChart", "doughnut"], ["scatterChart", "scatter"]]);
+const OTHERS = new Map<string, Foreign>([["bar3DChart", "3d"], ["line3DChart", "3d"], ["area3DChart", "3d"], ["pie3DChart", "3d"], ["surfaceChart", "surface"], ["surface3DChart", "surface"], ["radarChart", "radar"], ["stockChart", "stock"], ["bubbleChart", "bubble"], ["ofPieChart", "ofPie"]]);
+
+export const LEGENDS: Legend[] = ["r", "l", "t", "b", "tr"];
 
 function sourceOf(tag: Tag | undefined): Source | undefined {
   if (!tag) return undefined;
   const ref = tag.in.find((one) => /^(str|num|multiLvlStr)Ref$/.test(one.name)),
     literal = tag.in.find((one) => /^(str|num)Lit$/.test(one.name)),
-    cache = ref?.in.find((one) => /Cache$/.test(one.name)) ?? literal;
+    cache = ref?.in.find((one) => one.name.endsWith("Cache")) ?? literal;
   const f = ref ? (child(ref, "f")?.text.trim() ?? "") : undefined,
     format = child(cache, "formatCode")?.text;
   // Values with cells in this file come from there.
@@ -95,9 +99,9 @@ function sourceOf(tag: Tag | undefined): Source | undefined {
     values: (string | number | null)[] = Array(Math.min(32000, number(child(cache, "ptCount")) ?? points.length)).fill(null);
   for (const pt of points) {
     const v = child(pt, "v")?.text ?? "";
-    if (+pt.at.idx < values.length) values[+pt.at.idx] = /^num/.test(cache!.name) ? (Number.isFinite(Number(v)) && v !== "" ? Number(v) : null) : v;
+    if (+pt.at.idx < values.length) values[+pt.at.idx] = cache!.name.startsWith("num") ? (Number.isFinite(Number(v)) && v !== "" ? Number(v) : null) : v;
   }
-  return { ...(f ? { f } : {}), values, ...(format && !/^general$/i.test(format) ? { format } : {}) };
+  return { ...(f && { f }), values, ...(format && !/^general$/i.test(format) && { format }) };
 }
 const words = (rich: Tag | undefined): string | undefined =>
   rich &&
@@ -108,7 +112,7 @@ const titleOf = (tag: Tag | undefined): Source | undefined => tag && (sourceOf(c
 function labelsOf(tag: Tag | undefined): Labels | undefined {
   if (!tag) return undefined;
   if (on(child(tag, "delete"))) return {};
-  return { ...(on(child(tag, "showVal")) ? { value: true } : {}), ...(on(child(tag, "showPercent")) ? { percent: true } : {}), ...(on(child(tag, "showCatName")) ? { category: true } : {}), ...(on(child(tag, "showSerName")) ? { series: true } : {}) };
+  return { ...(on(child(tag, "showVal")) && { value: true }), ...(on(child(tag, "showPercent")) && { percent: true }), ...(on(child(tag, "showCatName")) && { category: true }), ...(on(child(tag, "showSerName")) && { series: true }) };
 }
 const sized = (tag: Tag | undefined): number | undefined => {
   for (const p of children(tag, "p")) {
@@ -117,9 +121,12 @@ const sized = (tag: Tag | undefined): number | undefined => {
   }
   return undefined;
 };
-const clean = <T extends object>(one: T): T => Object.fromEntries(Object.entries(one).filter(([, v]) => v !== undefined)) as T;
+const clean = <T extends object>(one: T): T => {
+  for (const [name, value] of Object.entries(one)) if (value === undefined) Reflect.deleteProperty(one, name);
+  return one;
+};
 
-function axisOf(tag: Tag, other: Tag | undefined): Axis {
+function axisOf(tag: Tag): Axis {
   const scaling = child(tag, "scaling"),
     format = child(tag, "numFmt"),
     place = child(tag, "tickLblPos")?.at.val,
@@ -149,15 +156,15 @@ export function readChart(xml: string, theme: Theme): Spec {
   const chart = child(root, "chart"),
     area = child(chart, "plotArea"),
     title = titleOf(child(chart, "title"));
-  const groups = (area?.in ?? []).filter((one) => /Chart$/.test(one.name)),
-    axes = (area?.in ?? []).filter((one) => /Ax$/.test(one.name)),
+  const groups = (area?.in ?? []).filter((one) => one.name.endsWith("Chart")),
+    axes = (area?.in ?? []).filter((one) => one.name.endsWith("Ax")),
     group = groups[0];
   if (!group) return foreign("unknown", title);
   if (groups.length > 1) return foreign(groups.some((one) => one.name === "stockChart") ? "stock" : "combo", title);
-  if (child(chart, "view3D") || OTHERS[group.name] || !KINDS[group.name]) return foreign(OTHERS[group.name] ?? (KINDS[group.name] ? "3d" : "unknown"), title);
+  let kind = KINDS.get(group.name);
+  if (child(chart, "view3D") || OTHERS.has(group.name) || !kind) return foreign(OTHERS.get(group.name) ?? (KINDS.has(group.name) ? "3d" : "unknown"), title);
   if (child(group, "upDownBars") || unlessBare(child(group, "hiLowLines"), theme)) return foreign("stock", title);
   if (axes.some((one) => child(child(one, "scaling"), "logBase"))) return foreign("log", title);
-  let kind = KINDS[group.name];
   if (kind === "column" && child(group, "barDir")?.at.val === "bar") kind = "bar";
   const lines = isLine(kind),
     round = isRound(kind);
@@ -203,10 +210,10 @@ export function readChart(xml: string, theme: Theme): Spec {
     kind,
     group: grouping === "stacked" ? "stacked" : grouping === "percentStacked" ? "percent" : undefined,
     title: title ?? (series.length === 1 && !on(child(chart, "autoTitleDeleted")) ? {} : undefined),
-    legend: legend ? ((["r", "l", "t", "b", "tr"].includes(side) ? side : "r") as Legend) : undefined,
+    legend: legend ? (LEGENDS.find((one) => one === side) ?? "r") : undefined,
     unnamed: unnamed.length ? unnamed : undefined,
-    x: round || !x ? undefined : axisOf(x, y),
-    y: round || !y ? undefined : axisOf(y, x),
+    x: round || !x ? undefined : axisOf(x),
+    y: round || !y ? undefined : axisOf(y),
     series,
     gap: isBar(kind) ? (number(child(group, "gapWidth")) ?? 150) : undefined,
     overlap: isBar(kind) ? number(child(group, "overlap")) || undefined : undefined,
@@ -224,7 +231,7 @@ export function readChart(xml: string, theme: Theme): Spec {
   });
 }
 // The one its points are along, and the one of their values.
-function axesOf(group: Tag, axes: Tag[], kind: Kind): [Tag | undefined, Tag | undefined] {
+function axesOf(group: Tag, axes: Tag[], kind: Spec["kind"]): [Tag | undefined, Tag | undefined] {
   const [first, second] = children(group, "axId").map((id) => axes.find((one) => child(one, "axId")?.at.val === id.at.val));
   const turned = kind === "scatter" ? /^[lr]$/.test(child(first, "axPos")?.at.val ?? "") : first?.name === "valAx";
   return turned ? [second, first] : [first, second];
@@ -270,7 +277,7 @@ const lineXml = ({ color = COLORS[0], line, width = 2.25 }: Series) => (line ===
 const dotsXml = ({ color = COLORS[0], marker }: Series, symbol = "circle") => (marker ? `<c:marker><c:symbol val="${symbol}"/><c:size val="6"/><c:spPr>${solid(color)}<a:ln>${solid(color)}</a:ln></c:spPr></c:marker>` : '<c:marker><c:symbol val="none"/></c:marker>');
 // Pieces without a color of their own have Flowplan's in other programs, too.
 const pointsXml = (one: Series, kind: Spec["kind"], count: number) =>
-  Object.entries({ ...(isRound(kind) ? Object.fromEntries(Array.from({ length: Math.min(count, 500) }, (_, i) => [i, COLORS[i % COLORS.length]])) : {}), ...one.points })
+  Object.entries({ ...(isRound(kind) && Object.fromEntries(Array.from({ length: Math.min(count, 500) }, (_, i) => [i, COLORS[i % COLORS.length]]))), ...one.points })
     .filter(([i]) => +i < count)
     .map(([i, color]) => `<c:dPt><c:idx val="${i}"/>${isBar(kind) ? '<c:invertIfNegative val="0"/>' : ""}<c:bubble3D val="0"/><c:spPr>${solid(color)}${isRound(kind) ? '<a:ln w="19050"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill></a:ln>' : ""}</c:spPr></c:dPt>`)
     .join("");
@@ -291,17 +298,19 @@ function seriesXml(one: Series, n: number, spec: Spec, data: ChartData): string 
   ];
   return `<c:ser>${parts.join("")}</c:ser>`;
 }
-const TAGS: Record<Kind, string> = { column: "barChart", bar: "barChart", line: "lineChart", area: "areaChart", pie: "pieChart", doughnut: "doughnutChart", scatter: "scatterChart" };
+const TAGS = { column: "barChart", bar: "barChart", line: "lineChart", area: "areaChart", pie: "pieChart", doughnut: "doughnutChart", scatter: "scatterChart" } satisfies Record<Kind, string>;
+// What is not drawn here is not written either.
+const tagOf = (kind: Spec["kind"]) => (kind === "other" ? "" : TAGS[kind]);
 type Ids = [string, string];
 const NEW: Ids = ["500000001", "500000002"];
 const GROUPING = ({ group, kind }: Spec) => (group === "stacked" ? "stacked" : group === "percent" ? "percentStacked" : isBar(kind) ? "clustered" : "standard");
 function groupXml(spec: Spec, series: string[], ids: Ids): string {
-  const kind = spec.kind as Kind,
+  const { kind } = spec,
     grouping = GROUPING(spec);
   const head = isBar(kind) ? `<c:barDir val="${kind === "bar" ? "bar" : "col"}"/><c:grouping val="${grouping}"/>` : kind === "line" || kind === "area" ? `<c:grouping val="${grouping}"/>` : kind === "scatter" ? '<c:scatterStyle val="lineMarker"/>' : "";
   const angle = `<c:firstSliceAng val="${spec.angle ?? 0}"/>`;
   const tail = isBar(kind) ? `<c:gapWidth val="${spec.gap ?? 80}"/>${spec.overlap ? `<c:overlap val="${spec.overlap}"/>` : ""}` : kind === "line" ? '<c:marker val="1"/>' : kind === "pie" ? angle : kind === "doughnut" ? `${angle}<c:holeSize val="${spec.hole ?? 60}"/>` : "";
-  return `<c:${TAGS[kind]}>${head}${flag("varyColors", isRound(kind) || !!spec.varied)}${series.join("")}${labelsXml(spec.labels)}${tail}${isRound(kind) ? "" : ids.map((id) => `<c:axId val="${id}"/>`).join("")}</c:${TAGS[kind]}>`;
+  return `<c:${tagOf(kind)}>${head}${flag("varyColors", isRound(kind) || !!spec.varied)}${series.join("")}${labelsXml(spec.labels)}${tail}${isRound(kind) ? "" : ids.map((id) => `<c:axId val="${id}"/>`).join("")}</c:${tagOf(kind)}>`;
 }
 const gridXml = `<c:majorGridlines><c:spPr><a:ln w="9525">${GREY}</a:ln></c:spPr></c:majorGridlines>`;
 const formatXml = (axis: Axis, along: boolean, { group }: Spec) => {
@@ -344,18 +353,17 @@ function edit(raw: string, change: (parts: Part[]) => Part[]): string {
   return `${head}${root}${next.map((p) => p.raw).join("")}</${tag}>`;
 }
 // What comes after what in the format; elsewhere a file counts as broken.
-const ORDER = Object.fromEntries(
-  Object.entries({
-    chart: "title autoTitleDeleted pivotFmts view3D floor sideWall backWall plotArea legend plotVisOnly dispBlanksAs extLst",
-    series: "idx order tx spPr invertIfNegative pictureOptions marker explosion dPt dLbls trendline errBars cat xVal val yVal smooth shape extLst",
-    axis: "axId scaling delete axPos majorGridlines minorGridlines title numFmt majorTickMark minorTickMark tickLblPos spPr txPr crossAx crosses crossesAt crossBetween auto lblOffset majorUnit extLst",
-    legend: "legendPos legendEntry layout overlay spPr txPr extLst",
-    title: "tx layout overlay spPr txPr extLst",
-    look: "xfrm custGeom prstGeom noFill solidFill gradFill blipFill pattFill grpFill ln effectLst effectDag scene3d sp3d extLst",
-    line: "noFill solidFill gradFill pattFill prstDash custDash round bevel miter headEnd tailEnd extLst",
-    scaling: "logBase orientation max min extLst",
-  }).map(([key, list]) => [key, list.split(" ")]),
-) as Record<"chart" | "series" | "axis" | "legend" | "title" | "look" | "line" | "scaling", string[]>;
+const names = (list: string) => list.split(" ");
+const ORDER = {
+  chart: names("title autoTitleDeleted pivotFmts view3D floor sideWall backWall plotArea legend plotVisOnly dispBlanksAs extLst"),
+  series: names("idx order tx spPr invertIfNegative pictureOptions marker explosion dPt dLbls trendline errBars cat xVal val yVal smooth shape extLst"),
+  axis: names("axId scaling delete axPos majorGridlines minorGridlines title numFmt majorTickMark minorTickMark tickLblPos spPr txPr crossAx crosses crossesAt crossBetween auto lblOffset majorUnit extLst"),
+  legend: names("legendPos legendEntry layout overlay spPr txPr extLst"),
+  title: names("tx layout overlay spPr txPr extLst"),
+  look: names("xfrm custGeom prstGeom noFill solidFill gradFill blipFill pattFill grpFill ln effectLst effectDag scene3d sp3d extLst"),
+  line: names("noFill solidFill gradFill pattFill prstDash custDash round bevel miter headEnd tailEnd extLst"),
+  scaling: names("logBase orientation max min extLst"),
+};
 // In its place; "": without it.
 function put(parts: Part[], of: keyof typeof ORDER, name: string, raw: string): Part[] {
   const i = find(parts, name),
@@ -367,7 +375,7 @@ function put(parts: Part[], of: keyof typeof ORDER, name: string, raw: string): 
   return [...rest.slice(0, at), { name, raw }, ...rest.slice(at)];
 }
 const inside = (parts: Part[], name: string, change: (raw: string) => string) => parts.map((p) => (bareName(p.name) === name ? { ...p, raw: change(p.raw) } : p));
-const differs = (one: unknown, two: unknown) => JSON.stringify(one) !== JSON.stringify(two);
+const differs = <T>(one: T, two: T) => JSON.stringify(one) !== JSON.stringify(two);
 const FILLS = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const words1 = (shown: string): Points => ({ numbers: [null], texts: [shown], format: "" });
 
@@ -396,7 +404,7 @@ export function patchChart(xml: string, old: Spec, now: Spec, data: ChartData): 
                   raw: edit(p.raw, (inner) =>
                     inner.flatMap((q) => {
                       if (!/(str|num)Cache$/.test(q.name)) return [q];
-                      const isNumber = /numCache$/.test(q.name);
+                      const isNumber = q.name.endsWith("numCache");
                       if (isNumber && as === "either" && points.numbers.some((n, i) => n === null && points.texts[i] !== "")) return [];
                       const cache = parse(q.raw),
                         was = new Map(children(cache, "pt").map((pt) => [+pt.at.idx, child(pt, "v")?.text ?? ""])),
@@ -440,10 +448,11 @@ export function patchChart(xml: string, old: Spec, now: Spec, data: ChartData): 
       if (differs(was.name, one.name)) parts = put(parts, "series", "tx", own(nameXml(one.name, of?.name ?? "")));
       else if (one.name?.f !== undefined) parts = inside(parts, "tx", (tx) => filled(tx, words1(of?.name ?? ""), "texts"));
       const [along, values] = now.kind === "scatter" ? ["xVal", "yVal"] : ["cat", "val"];
-      for (const [name, before, after, points, as] of [
+      const sources: [string, Source | undefined, Source | undefined, Points | null, As][] = [
         [along, was.cat, one.cat, of?.cat ?? null, "either"],
         [values, was.val, one.val, of?.val ?? null, "numbers"],
-      ] as [string, Source | undefined, Source | undefined, Points | null, As][])
+      ];
+      for (const [name, before, after, points, as] of sources)
         parts = differs(before, after) ? put(parts, "series", name, after ? own(`<c:${name}>${sourceXml(after, points, as)}</c:${name}>`) : "") : inside(parts, name, (one) => filled(one, points, as));
       if (differs([was.line, was.smooth, !!was.marker], [one.line, one.smooth, !!one.marker]) && line) {
         if (was.line !== one.line) parts = put(parts, "series", "spPr", own(lineXml(one)));
@@ -473,16 +482,16 @@ export function patchChart(xml: string, old: Spec, now: Spec, data: ChartData): 
     });
   const plot = (raw: string): string =>
     edit(raw, (parts) => {
-      const isAxis = (p: Part) => /Ax$/.test(p.name),
-        group = parts.find((p) => /Chart$/.test(p.name))!,
+      const isAxis = (p: Part) => p.name.endsWith("Ax"),
+        group = parts.find((p) => p.name.endsWith("Chart"))!,
         axes = parts.filter(isAxis);
       const [x, y] = axesOf(
           parse(group.raw),
           axes.map((p) => parse(p.raw)),
-          old.kind as Kind,
+          old.kind,
         ).map((tag) => child(tag, "axId")?.at.val),
         id = (p: Part) => child(parse(p.raw), "axId")?.at.val;
-      const again = TAGS[now.kind as Kind] !== TAGS[old.kind as Kind],
+      const again = tagOf(now.kind) !== tagOf(old.kind),
         fits = !isRound(now.kind) && x !== undefined && y !== undefined && (now.kind === "scatter") === (old.kind === "scatter"),
         ids: Ids = fits ? [x, y] : NEW;
       const lines = axes.map((p) => (id(p) === x ? { ...p, raw: oneAxis(p.raw, old.x ?? {}, now.x ?? {}, true, data.x) } : id(p) === y ? { ...p, raw: oneAxis(p.raw, old.y ?? {}, now.y ?? {}, false, data.y) } : p));

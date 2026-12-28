@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // Flowplan's own spreadsheet editor (modules/office/ui/sheet-editor.tsx),
 // without an office server: a workbook made in the folder, typed into, there
 // again after a reload, and seen by a second person who has it open.
 
+const withId = z.object({ id: z.string() });
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function goTo(page: Page, cell: string) {
@@ -13,7 +16,7 @@ async function goTo(page: Page, cell: string) {
   await name.press("Enter");
   await expect(name).not.toBeFocused();
 }
-const content = (page: Page) => page.locator(".sheet-grid .ic-formula-bar-editor-wrapper textarea");
+const content = (page: Page) => page.locator(".office-sheet-grid .ic-formula-bar-editor-wrapper textarea");
 async function write(page: Page, cell: string, text: string) {
   await goTo(page, cell);
   await page.keyboard.type(text);
@@ -25,7 +28,7 @@ async function reads(page: Page, cell: string, text: string) {
     await expect(content(page)).toHaveValue(text, { timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
 }
-const ready = (page: Page) => expect(page.locator(".office-screen[data-shown] .sheet-grid canvas")).toBeVisible({ timeout: 30_000 });
+const ready = (page: Page) => expect(page.locator(".office-screen[data-shown] .office-sheet-grid canvas")).toBeVisible({ timeout: 30_000 });
 const saved = (page: Page) => expect(page.locator(".office-state")).toHaveAttribute("data-state", "saved", { timeout: 30_000 });
 
 // A new workbook in a folder of its own.
@@ -33,7 +36,7 @@ async function workbook(page: Page, project: string) {
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -43,12 +46,11 @@ async function workbook(page: Page, project: string) {
   const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `Tabellen ${project}${Date.now()}` });
   const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "sheet", name: "Kosten" } });
   expect(made.ok(), await made.text()).toBe(true);
-  const file = (await made.json()) as { id: string };
+  const file = withId.parse(await made.json());
   return { file, boot, command, end: () => command({ action: "page.delete", pageId: id }) };
 }
 
 test("a workbook is made, written, saved and shared with a second person", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
   const { file, end } = await workbook(page, info.project.name);
   await page.goto(`/#office/${file.id}`);
   await ready(page);
@@ -57,15 +59,15 @@ test("a workbook is made, written, saved and shared with a second person", async
   await write(page, "A3", "=SUMME(A1:A2)");
   await reads(page, "A3", "=SUMME(A1:A2)");
   // One place per row to change its height (sheet/handles.ts).
-  const places = await page.locator(".sheet-grid .row-resize-handle").evaluateAll((all) => all.map((el) => (el as HTMLElement).style.top));
+  const places = await page.locator(".office-sheet-grid .row-resize-handle").evaluateAll((all) => all.map((el) => el instanceof HTMLElement && el.style.top));
   expect(places.length).toBeGreaterThan(8);
   expect(new Set(places).size).toBe(places.length);
   // The frame of a cell is as wide and high as the cell (and lies on its
   // lines), also after the selection has moved.
   await goTo(page, "B2");
   await expect(async () => {
-    const frame = (await page.locator(".sheet-grid .ic-worksheet-cell-outline").boundingBox())!,
-      head = (await page.locator(".sheet-grid .column-header", { hasText: /^B$/ }).boundingBox())!;
+    const frame = (await page.locator(".office-sheet-grid .ic-worksheet-cell-outline").boundingBox())!,
+      head = (await page.locator(".office-sheet-grid .column-header", { hasText: /^B$/ }).boundingBox())!;
     expect(Math.abs(frame.x - head.x)).toBeLessThanOrEqual(2);
     expect(Math.abs(frame.x + frame.width - head.x - head.width)).toBeLessThanOrEqual(2);
   }).toPass({ timeout: 5_000 });
@@ -131,7 +133,6 @@ test("text from an input method goes into a cell that is only selected", async (
 });
 
 test("conditional formatting: a rule is made, changed, undone and there after a reload", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { file, end } = await workbook(page, info.project.name);
   await page.goto(`/#office/${file.id}`);
   await ready(page);
@@ -169,7 +170,6 @@ test("conditional formatting: a rule is made, changed, undone and there after a 
 });
 
 test("sorting keeps the heading and moves whole rows, search finds and replaces", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { file, end } = await workbook(page, info.project.name);
   await page.goto(`/#office/${file.id}`);
   await ready(page);
@@ -209,7 +209,6 @@ test("sorting keeps the heading and moves whole rows, search finds and replaces"
 });
 
 test("a dropdown list is made, chosen from with the keyboard and refuses other values", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { file, end } = await workbook(page, info.project.name);
   await page.goto(`/#office/${file.id}`);
   await ready(page);
@@ -248,10 +247,9 @@ test("a dropdown list is made, chosen from with the keyboard and refuses other v
 });
 
 test("a Flowplan database is written into the sheet from the chosen cell on", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { file, boot, command, end } = await workbook(page, info.project.name);
   const title = `Rechnungen ${info.project.name}${Date.now()}`;
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, title, kind: "database", databaseKind: "empty" })) as { id: string };
+  const db = withId.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, title, kind: "database", databaseKind: "empty" }));
   const { database } = await (await page.request.get(`/api/pages/${db.id}`)).json();
   await command({
     action: "database.update",
@@ -286,7 +284,6 @@ test("a Flowplan database is written into the sheet from the chosen cell on", as
 });
 
 test("a chart is made from cells, changed in its panel, moved with the keys and there after a reload", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { file, end } = await workbook(page, info.project.name);
   await page.goto(`/#office/${file.id}`);
   await ready(page);
@@ -305,7 +302,7 @@ test("a chart is made from cells, changed in its panel, moved with the keys and 
   const chart = page.getByRole("group", { name: "Liniendiagramm: Umsatz. Nord, Süd" });
   await expect(chart).toBeFocused();
   // Moved with the keys, and back.
-  const left = () => chart.evaluate((el) => (el as HTMLElement).style.left);
+  const left = () => chart.evaluate((el) => el instanceof HTMLElement && el.style.left);
   const before = await left();
   await page.keyboard.press("ArrowRight");
   await expect.poll(left).not.toBe(before);
@@ -327,11 +324,10 @@ test("a chart is made from cells, changed in its panel, moved with the keys and 
 });
 
 test("a workbook downloads as CSV, OpenDocument and pages for a PDF", async ({ page }, info) => {
-  test.setTimeout(120_000);
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -344,7 +340,7 @@ test("a workbook downloads as CSV, OpenDocument and pages for a PDF", async ({ p
   await page.addInitScript(() => {
     window.print = () => {};
   });
-  await page.goto(`/#office/${((await made.json()) as { id: string }).id}`);
+  await page.goto(`/#office/${withId.parse(await made.json()).id}`);
   await ready(page);
   const pick = async (item: RegExp) => {
     await page.getByRole("button", { name: "Herunterladen" }).click();
@@ -375,7 +371,6 @@ test("a workbook downloads as CSV, OpenDocument and pages for a PDF", async ({ p
 });
 
 test("a cell still being written survives a reload, and a new version from outside takes nothing away", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { file, end } = await workbook(page, info.project.name);
   const blank = await (await page.request.get(`/api/files/${file.id}`)).body();
   await page.goto(`/#office/${file.id}`);

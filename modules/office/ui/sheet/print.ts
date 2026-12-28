@@ -10,7 +10,7 @@ import { TooLarge } from "../types";
 import { escapeHtml, fontFaces, PLAIN_LINKS, printDocumentOf } from "../print-view";
 import { chartsData } from "./chart-data";
 import { drawChart, inkOn, written } from "./chart-draw";
-import { describe, foreignText } from "./chart-names";
+import { chartName, foreignText } from "./chart-names";
 import { placeAt, rectOf } from "./charts";
 import { tr } from "@/modules/i18n/locale-tag";
 import { measure, POINT, type SheetView } from "./view";
@@ -78,8 +78,9 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
   // Charts lie over their cells, which have to be there for that.
   const sizes = { row: (n: number) => m.getRowHeight(i, n), column: (n: number) => m.getColumnWidth(i, n) };
   const charts = (view.book.info.charts?.[view.book.info.ids[i]] ?? []).flatMap((chart) => {
-    const rect = rectOf(chart.at, sizes);
-    return rect.w >= 1 && rect.h >= 1 ? [{ chart, rect, ...(placeAt(rect, sizes) as { from: number[]; to: number[] }) }] : [];
+    const rect = rectOf(chart.at, sizes),
+      { from, to = from } = placeAt(rect, sizes);
+    return rect.w >= 1 && rect.h >= 1 ? [{ chart, rect, from, to }] : [];
   });
   const used = extent(view, i, cell, takes);
   if (!used && !charts.length) return null;
@@ -176,7 +177,7 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
         paper = spec.paper && spec.paper !== "none" ? spec.paper.slice(0, 7) : "#ffffff",
         css = `left: ${px(rect.x - before(widths, c))}; top: ${px(rect.y - before(heights, r))}; width: ${px(rect.w)}; height: ${px(rect.h)}; z-index: 1; color: ${inkOn(spec.paper) || "#1b1c20"}${spec.paper === "none" ? "" : `; background: ${paper}; outline: 0.5px solid #d9d9d9; outline-offset: -0.5px`}`;
       const inside = written(drawChart(spec, data.get(chart)!, { width: rect.w, height: rect.h, language: view.language, paper, ink: "", point: POINT, foreign: foreignText(spec, tr), hints: false }));
-      pictures.set(`${r}:${c}`, `${pictures.get(`${r}:${c}`) ?? ""}<svg class="${look(css)}" viewBox="0 0 ${+rect.w.toFixed(2)} ${+rect.h.toFixed(2)}" role="img" aria-label="${escapeHtml(describe(spec, data.get(chart)!, tr))}">${inside}</svg>`);
+      pictures.set(`${r}:${c}`, `${pictures.get(`${r}:${c}`) ?? ""}<svg class="${look(css)}" viewBox="0 0 ${+rect.w.toFixed(2)} ${+rect.h.toFixed(2)}" role="img" aria-label="${escapeHtml(chartName(spec, data.get(chart)!, tr))}">${inside}</svg>`);
     }
   }
 
@@ -299,7 +300,7 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
       else kept.push([Math.max(from[0], (last?.[1] ?? 0) + 1), to[0]]);
     }
     const out: { keep: boolean; list: number[] }[] = [];
-    let of: unknown = null;
+    let of: [number, number] | null = null;
     for (const r of list) {
       const keep = kept.find(([a, b]) => r >= a && r <= b) ?? null;
       if (!out.length || keep !== of) out.push({ keep: !!keep, list: [] });
@@ -358,7 +359,8 @@ function bar({ value, axis_position: axis, is_gradient, positive_color, negative
 
 // The symbols of conditional formatting, on 24 by 24.
 const ROUND = "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0";
-const SIGNS: Record<Icon, [path: string, stroke?: number]> = {
+type Sign = [path: string, stroke?: number];
+const SIGNS = {
   ArrowUp: ["m5 12 7-7 7 7M12 19V5", 2],
   ArrowRight: ["M5 12h14m-7-7 7 7-7 7", 2],
   ArrowDown: ["M12 5v14m7-7-7 7-7-7", 2],
@@ -379,9 +381,10 @@ const SIGNS: Record<Icon, [path: string, stroke?: number]> = {
   ThumbsDown: ["M17 14V2M9 18.1 10 14H4a2 2 0 0 1-2-2.500l2.5-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3l-5 8a3 3 0 0 1-3-3.900Z", 1.5],
   TriangleUpFilled: ["M12 3 23 21H1Z"],
   TriangleDownFilled: ["M12 21 1 3h22Z"],
-};
+} satisfies Record<Icon, Sign>;
 function sign(icon: Icon, color: string, size: number, n: number, look: (css: string) => string, px: (n: number) => string): string {
-  const [path, stroke] = SIGNS[icon] ?? SIGNS.Circle;
+  const drawn: Sign = SIGNS[icon] ?? SIGNS.Circle,
+    [path, stroke] = drawn;
   const name = look(`left: ${px(3 + n * size)}; top: calc(50% - ${px(size / 2)}); width: ${px(size)}; height: ${px(size)}; ${stroke ? `fill: none; stroke: ${color || "#000"}; stroke-width: ${stroke}` : `fill: ${color || "#000"}`}`);
   return `<svg class="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 }

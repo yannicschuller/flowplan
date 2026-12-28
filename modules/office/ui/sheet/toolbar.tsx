@@ -40,7 +40,7 @@ import {
   TextUnderline,
   Trash,
 } from "@phosphor-icons/react";
-import type { BorderArea, BorderStyle, BorderType } from "@ironcalc/wasm";
+import { BorderStyle, BorderType } from "@ironcalc/wasm";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadRecentColors, rememberColor } from "@/modules/notebooks/ink/presets";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -49,7 +49,7 @@ import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
-import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
+import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type FormatKind, type Money, type Quick } from "./actions";
 import { shortName, type Shown } from "./panel";
 import { columnName } from "./refs";
 import { sort, sorting, type Refusal, type Sorting } from "./sort";
@@ -66,6 +66,7 @@ export type Grid = {
   write: (text: string) => void;
 };
 
+const MONEY: Money[] = ["€", "$", "£", "CHF"];
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
 // Rows: greys, strong, light, dark.
 const COLOURS = [
@@ -75,6 +76,12 @@ const COLOURS = [
   ["#5C1010", "#7F1D17", "#8A3407", "#7A5A00", "#476A0C", "#1B5427", "#075260", "#12468A", "#3B2580", "#7A1739"],
 ];
 
+// Where a menu without a button opens.
+export const placeAt = (el: HTMLElement | null, { x, y }: { x: number; y: number }) => {
+  if (!el) return;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+};
 export const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
 
 export function Menu({ label, trigger, children, className = "", grid, align: side = "start", open, onOpen, title }: { label: string; title?: string; trigger: ReactNode; children: ReactNode; className?: string; grid?: Grid; align?: "start" | "end"; open?: boolean; onOpen?: (open: boolean) => void }) {
@@ -193,7 +200,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     look = view.look(r, c),
     language = view.language,
     hex = (colour: Parameters<typeof view.live.resolveColor>[0]) => (colour ? view.live.resolveColor(colour) : "");
-  const [line, setLine] = useState<{ style: string; colour: string }>({ style: "thin", colour: "#000000" });
+  const [line, setLine] = useState({ style: BorderStyle.Thin, colour: "#000000" });
   const stay = (event: { preventDefault: () => void }) => event.preventDefault();
   // A tool pressed: what is being written goes in first.
   const tool = (label: string, icon: ReactNode, act: () => void, more: { pressed?: boolean; disabled?: boolean; shortcut?: string } = {}) => (
@@ -218,7 +225,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     </button>
   );
   const kind = kindOf(look.num_fmt);
-  const kinds: Record<string, string> = {
+  const kinds = {
     general: t("Standard", "General"),
     number: t("Zahl", "Number"),
     currency: t("Währung", "Currency"),
@@ -227,12 +234,23 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     time: t("Uhrzeit", "Time"),
     text: t("Text", "Text"),
     other: t("Eigenes Format", "Custom format"),
-  };
+  } satisfies Record<FormatKind, string>;
   const across = look.alignment?.horizontal ?? "general",
     down = look.alignment?.vertical ?? "bottom";
   const Across = across === "center" ? TextAlignCenter : across === "right" ? TextAlignRight : TextAlignLeft,
     Down = down === "top" ? AlignTop : down === "center" ? AlignCenterVertical : AlignBottom;
-  const border = (type: string) => view.border({ type: type as BorderType, item: { style: line.style as BorderStyle, color: line.colour } } as BorderArea);
+  const border = (type: keyof typeof BorderType) => view.border({ type: BorderType[type], item: { style: line.style, color: line.colour } });
+  const acrossWays: [string, ReactNode, string][] = [
+    ["general", <TextT key="i" />, t("Automatisch", "Automatic")],
+    ["left", <TextAlignLeft key="i" />, t("Links", "Left")],
+    ["center", <TextAlignCenter key="i" />, t("Zentriert", "Centred")],
+    ["right", <TextAlignRight key="i" />, t("Rechts", "Right")],
+  ];
+  const downWays: [string, ReactNode, string][] = [
+    ["top", <AlignTop key="i" />, t("Oben", "Top")],
+    ["center", <AlignCenterVertical key="i" />, t("Mitte", "Middle")],
+    ["bottom", <AlignBottom key="i" />, t("Unten", "Bottom")],
+  ];
   const ice = frozen(view),
     joined = merged(view),
     modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : t("Strg+", "Ctrl+");
@@ -267,7 +285,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           {kinds.percent}
         </Item>
         <Label>{kinds.currency}</Label>
-        {(["€", "$", "£", "CHF"] as Money[]).map((sign) => (
+        {MONEY.map((sign) => (
           <Item key={sign} checked={kind === "currency" && look.num_fmt.includes(sign)} hint={sign} onSelect={() => formatted(view, money(sign, language))}>
             {sign === "€" ? t("Euro", "Euro") : sign === "$" ? t("Dollar", "Dollar") : sign === "£" ? t("Pfund", "Pound") : t("Schweizer Franken", "Swiss franc")}
           </Item>
@@ -324,11 +342,11 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
         <Label>{t("Linie", "Line")}</Label>
         {(
           [
-            ["thin", t("Dünn", "Thin")],
-            ["medium", t("Mittel", "Medium")],
-            ["thick", t("Dick", "Thick")],
-            ["double", t("Doppelt", "Double")],
-            ["dotted", t("Gepunktet", "Dotted")],
+            [BorderStyle.Thin, t("Dünn", "Thin")],
+            [BorderStyle.Medium, t("Mittel", "Medium")],
+            [BorderStyle.Thick, t("Dick", "Thick")],
+            [BorderStyle.Double, t("Doppelt", "Double")],
+            [BorderStyle.Dotted, t("Gepunktet", "Dotted")],
           ] as const
         ).map(([style, label]) => (
           <Item key={style} keep checked={line.style === style} onSelect={() => setLine({ ...line, style })}>
@@ -354,27 +372,14 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
       </Menu>
       <span className="sheet-rule" aria-hidden />
       <Menu grid={grid} label={t("Ausrichtung waagerecht", "Horizontal alignment")} trigger={opener(t("Ausrichtung waagerecht", "Horizontal alignment"), <Across />)}>
-        {(
-          [
-            ["general", <TextT key="i" />, t("Automatisch", "Automatic")],
-            ["left", <TextAlignLeft key="i" />, t("Links", "Left")],
-            ["center", <TextAlignCenter key="i" />, t("Zentriert", "Centred")],
-            ["right", <TextAlignRight key="i" />, t("Rechts", "Right")],
-          ] as [string, ReactNode, string][]
-        ).map(([value, icon, label]) => (
+        {acrossWays.map(([value, icon, label]) => (
           <Item key={value} icon={icon} checked={across === value} onSelect={() => align(view, "horizontal", value)}>
             {label}
           </Item>
         ))}
       </Menu>
       <Menu grid={grid} label={t("Ausrichtung senkrecht", "Vertical alignment")} trigger={opener(t("Ausrichtung senkrecht", "Vertical alignment"), <Down />)}>
-        {(
-          [
-            ["top", <AlignTop key="i" />, t("Oben", "Top")],
-            ["center", <AlignCenterVertical key="i" />, t("Mitte", "Middle")],
-            ["bottom", <AlignBottom key="i" />, t("Unten", "Bottom")],
-          ] as [string, ReactNode, string][]
-        ).map(([value, icon, label]) => (
+        {downWays.map(([value, icon, label]) => (
           <Item key={value} icon={icon} checked={down === value} onSelect={() => align(view, "vertical", value)}>
             {label}
           </Item>
@@ -543,8 +548,8 @@ function Tint({ colour, icon }: { colour: string; icon: ReactNode }) {
   );
 }
 // A cell and which of its lines are meant.
-const LINES: Record<string, string> = { All: "M40 40h176v176H40zM128 40v176M40 128h176", Outer: "M40 40h176v176H40z", Inner: "M128 40v176M40 128h176", None: "", Top: "M40 40h176", Bottom: "M40 216h176", Left: "M40 40v176", Right: "M216 40v176" };
-function Lines({ of }: { of: string }) {
+const LINES = { All: "M40 40h176v176H40zM128 40v176M40 128h176", Outer: "M40 40h176v176H40z", Inner: "M128 40v176M40 128h176", None: "", Top: "M40 40h176", Bottom: "M40 216h176", Left: "M40 40v176", Right: "M216 40v176" };
+function Lines({ of }: { of: keyof typeof LINES }) {
   return (
     <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M40 40h176v176H40zM128 40v176M40 128h176" strokeWidth="12" strokeDasharray="1 28" opacity="0.7" />

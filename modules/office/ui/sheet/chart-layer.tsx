@@ -2,17 +2,18 @@
 // The charts of the open sheet, over the grid: drawn at their cells, cut off
 // at the headings and at frozen rows and columns, chosen, moved and resized
 // with a pointer, a finger or the keys. Moving the selection of cells only
-// asks where the grid is, nothing is drawn again (view.onPlace).
-import { createElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+// asks where the grid is, nothing is drawn again (view.follow).
+import { createElement, memo, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import type { Book } from "./book";
 import { MIN, placeAt, rectOf, type Rect, type Sizes } from "./charts";
 import type { Chart } from "./op";
 import { Cells, NOTHING, type ChartData } from "./chart-data";
-import { drawChart, inkOn, type Node } from "./chart-draw";
-import { describe, foreignText } from "./chart-names";
+import { drawChart, inkOn, isWords, type Node } from "./chart-draw";
+import { chartName, foreignText } from "./chart-names";
 import { FROZEN, HEAD_X, HEAD_Y, POINT, type SheetView } from "./view";
 
 // ---- What there is ----
@@ -25,13 +26,15 @@ const versionOf = (view: SheetView) => {
   if (!numbers.has(view.book)) numbers.set(view.book, ++next);
   return `${numbers.get(view.book)}:${view.book.changes}:${view.sheet}`;
 };
-export function useCharts(view: SheetView): { charts: Chart[]; version: string } {
+type Now = { charts: Chart[]; version: string };
+export function useCharts(view: SheetView): Now {
   const version = useSyncExternalStore(
     view.subscribe,
     () => versionOf(view),
     () => versionOf(view),
   );
-  return { charts: view.book.info.charts?.[view.sheet] ?? [], version };
+  // Another one with each version, whatever the charts are.
+  return useMemo(() => ({ charts: view.book.info.charts?.[view.sheet] ?? [], version }), [view, version]);
 }
 export const useChosen = (view: SheetView) =>
   useSyncExternalStore(
@@ -46,7 +49,7 @@ export const useChosen = (view: SheetView) =>
 function useData(view: SheetView, charts: Chart[], version: string): Map<string, ChartData> {
   const [data, setData] = useState<{ sheet: string; all: Map<string, ChartData> }>({ sheet: "", all: new Map() }),
     last = useRef(data);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const { sheet } = view;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = (exact: boolean) => {
@@ -89,7 +92,7 @@ function sums(size: (n: number) => number) {
   };
 }
 
-const elements = (nodes: (Node | string)[]): ReactNode[] => nodes.map((one, key) => (typeof one === "string" ? one : createElement(one[0], { key, ...Object.fromEntries(Object.entries(one[1]).map(([name, value]) => [name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()), value])) }, ...(one[2].length ? elements(one[2]) : []))));
+const elements = (nodes: (Node | string)[]): ReactNode[] => nodes.map((one, key) => (isWords(one) ? one : createElement(one[0], { key, ...Object.fromEntries(Object.entries(one[1]).map(([name, value]) => [name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()), value])) }, ...(one[2].length ? elements(one[2]) : []))));
 export const Picture = memo(function Picture({ chart, data, width, height, language, name, foreign }: { chart: Chart; data: ChartData; width: number; height: number; language: string; name: string; foreign: string }) {
   const { spec } = chart,
     ink = inkOn(spec.paper);
@@ -102,6 +105,7 @@ export const Picture = memo(function Picture({ chart, data, width, height, langu
 });
 
 type Pull = { id: string; how: string; x: number; y: number; from: Rect; rect: Rect; moved: boolean };
+const WAYS = new Map([["arrowleft", [-1, 0]], ["arrowright", [1, 0]], ["arrowup", [0, -1]], ["arrowdown", [0, 1]]]);
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 function pulled(from: Rect, how: string, dx: number, dy: number): Rect {
   if (how === "move") return { ...from, x: Math.max(0, from.x + dx), y: Math.max(0, from.y + dy) };
@@ -121,7 +125,8 @@ function pulled(from: Rect, how: string, dx: number, dy: number): Rect {
 
 export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetView; readOnly: boolean; editing: boolean; edit: () => void; leave: () => void }) {
   const t = useT(),
-    { charts, version } = useCharts(view),
+    now = useCharts(view),
+    { charts, version } = now,
     chosen = useChosen(view),
     data = useData(view, charts, version),
     layer = useRef<HTMLDivElement>(null);
@@ -132,11 +137,10 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
     setPull(pull);
   };
   const { rows, columns, frozen, sizes } = useMemo(() => {
-    void version;
     const i = view.index,
       m = view.live,
       sizes: Sizes = { row: (n) => m.getRowHeight(i, n), column: (n) => m.getColumnWidth(i, n) };
-    return { rows: sums(sizes.row), columns: sums(sizes.column), sizes, frozen: { rows: m.getFrozenRowsCount(i), columns: m.getFrozenColumnsCount(i) } };
+    return { version, rows: sums(sizes.row), columns: sums(sizes.column), sizes, frozen: { rows: m.getFrozenRowsCount(i), columns: m.getFrozenColumnsCount(i) } };
   }, [view, version]);
   const ice = { x: columns(frozen.columns + 1), y: rows(frozen.rows + 1) },
     gap = { x: frozen.columns ? FROZEN : 0, y: frozen.rows ? FROZEN : 0 };
@@ -152,18 +156,15 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
     ...(frozen.rows && frozen.columns ? [{ key: "corner", left: 0, top: 0, wide: ice.x, tall: ice.y, x: false, y: false }] : []),
   ];
   const inPane = (pane: (typeof panes)[number], rect: Rect) => (pane.x ? rect.x + rect.w > ice.x : rect.x < ice.x) && (pane.y ? rect.y + rect.h > ice.y : rect.y < ice.y);
-  const latest = useRef({ rows, columns, far, frozen });
-  useLayoutEffect(() => {
-    latest.current = { rows, columns, far, frozen };
-  });
-  // How far the grid is scrolled.
-  useLayoutEffect(() => {
+  // How far the grid is scrolled: moves the charts along, unless they are
+  // where they should be.
+  const { x: right, y: bottom } = far;
+  useLayoutSync(() => {
+    const el = layer.current;
+    if (!el) return;
     let last = "";
     const follow = () => {
-      const el = layer.current;
-      if (!el) return;
-      const { rows, columns, far, frozen } = latest.current,
-        { top_row, left_column } = view.live.getSelectedView(),
+      const { top_row, left_column } = view.live.getSelectedView(),
         [r, c] = [Math.max(frozen.rows + 1, top_row), Math.max(frozen.columns + 1, left_column)];
       const now = `${r}:${c}`;
       if (now === last) return;
@@ -174,20 +175,20 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
         while (at < n && sum(at) <= end) at = Math.min(n, at + 64);
         return sum(at);
       };
-      el.style.setProperty("--sheet-x", `${-until(columns, c, far.x)}px`);
-      el.style.setProperty("--sheet-y", `${-until(rows, r, far.y)}px`);
+      el.style.setProperty("--sheet-x", `${-until(columns, c, right)}px`);
+      el.style.setProperty("--sheet-y", `${-until(rows, r, bottom)}px`);
     };
     follow();
-    return view.onPlace(follow);
-  }, [view, version, pull, charts]);
+    return view.follow(follow);
+  }, [view, frozen, columns, rows, right, bottom]);
 
   // The one that is chosen has the focus, unless a panel or menu has it.
-  useEffect(() => {
-    if (!chosen) return;
+  useLayoutSync(() => {
+    if (!chosen || !now.charts.some((chart) => chart.id === chosen)) return;
     const el = document.activeElement;
-    if (el && el !== document.body && !el.closest(".sheet-grid")) return;
+    if (el && el !== document.body && !el.closest(".office-sheet-grid")) return;
     layer.current?.querySelector<HTMLElement>(`[data-chart="${CSS.escape(chosen)}"][tabindex]`)?.focus({ preventScroll: true });
-  }, [chosen, version]);
+  }, [chosen, now]);
 
   const put = (chart: Chart, rect: Rect) => view.run([{ k: "chart", s: view.sheet, id: chart.id, at: placeAt(rect, sizes, !chart.at.to) }]);
   const remove = (chart: Chart) => {
@@ -196,8 +197,8 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
     leave();
   };
   // The grid lies beneath: what scrolls over a chart scrolls the grid.
-  const scroll = (dx: number, dy: number) => layer.current?.closest(".sheet-body")?.querySelector(".sheet-grid .ic-worksheet-wrapper")?.scrollBy(dx, dy);
-  useEffect(() => {
+  const scroll = (dx: number, dy: number) => layer.current?.closest(".sheet-body")?.querySelector(".office-sheet-grid .ic-worksheet-wrapper")?.scrollBy(dx, dy);
+  useSubscription(() => {
     const el = layer.current;
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey) return;
@@ -211,8 +212,9 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
   const finger = useRef<{ x: number; y: number; far: boolean } | null>(null);
 
   const down = (event: PointerEvent<HTMLElement>, chart: Chart, rect: Rect) => {
-    if (event.button !== 0 || !event.isPrimary || (event.target as HTMLElement).closest(".sheet-chart-tools")) return;
-    const how = (event.target as HTMLElement).dataset.pull ?? "move";
+    const { target } = event;
+    if (event.button !== 0 || !event.isPrimary || (target instanceof Element && target.closest(".sheet-chart-tools"))) return;
+    const how = (target instanceof HTMLElement && target.dataset.pull) || "move";
     event.currentTarget.setPointerCapture(event.pointerId);
     // A finger scrolls, unless the chart is chosen already.
     if (readOnly || (event.pointerType === "touch" && chosen !== chart.id)) {
@@ -252,7 +254,7 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
   const keys = (event: KeyboardEvent<HTMLElement>, chart: Chart, rect: Rect) => {
     if (event.target !== event.currentTarget) return;
     const key = event.key.toLowerCase(),
-      way = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] } as Record<string, [number, number]>)[key];
+      way = WAYS.get(key);
     const mine = () => {
       event.preventDefault();
       event.stopPropagation();
@@ -299,7 +301,7 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
               {shown.map(({ chart, rect }) => {
                 if (!inPane(pane, rect)) return null;
                 const of = data.get(chart.id) ?? NOTHING,
-                  name = describe(chart.spec, of, t),
+                  name = chartName(chart.spec, of, t),
                   on = chosen === chart.id,
                   // One of its parts is the chart, the others only its look.
                   main = panes.find((one) => inPane(one, rect)) === pane;

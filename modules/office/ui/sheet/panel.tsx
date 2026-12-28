@@ -1,20 +1,21 @@
 "use client";
 // A panel beside the grid (on phones: over its lower half) for things that
 // take more than a menu. The grid stays usable, e.g. to choose cells.
-import { cloneElement, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useId, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { ArrowLeft, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import { areaName, areaOf, LAST_COLUMN, LAST_ROW, type Area } from "./refs";
+import { Terms } from "./terms";
 import type { SheetView } from "./view";
 
 export type Shown = "rules" | "list" | "database" | "chart";
 
+// Whoever opens it, or goes on to its next page, reads on from here.
+const arrive = (head: HTMLHeadingElement | null) => head?.focus({ preventScroll: true });
 export function Panel({ title, back, close, children, foot }: { title: string; back?: () => void; close: () => void; children: ReactNode; foot?: ReactNode }) {
-  const t = useT(),
-    head = useRef<HTMLHeadingElement>(null);
-  // Whoever opens it, or goes on to its next page, reads on from here.
-  useEffect(() => head.current?.focus({ preventScroll: true }), [title]);
+  const t = useT();
   return (
     <aside
       className="sheet-panel"
@@ -27,7 +28,7 @@ export function Panel({ title, back, close, children, foot }: { title: string; b
     >
       <header>
         {back && <IconButton size="sm" icon={<ArrowLeft />} label={t("Zurück", "Back")} onClick={back} />}
-        <h2 ref={head} tabIndex={-1}>
+        <h2 key={title} ref={arrive} tabIndex={-1}>
           {title}
         </h2>
         <IconButton size="sm" icon={<X />} label={t("Schließen", "Close")} onClick={close} />
@@ -80,6 +81,14 @@ export function areasOf(text: string): Area[] | null {
     out.push(a);
   }
   return out.length ? out : null;
+}
+// What a Select says was chosen, as one of what it offers.
+export const chosenOf = <T extends string>(offered: readonly T[], value: string, otherwise: T): T => offered.find((one) => one === value) ?? otherwise;
+// The formulas of a form, for as long as it is open.
+export function useTerms(view: SheetView): Terms {
+  const terms = useMemo(() => new Terms(view), [view]);
+  useSubscription(() => terms.lend(), [terms]);
+  return terms;
 }
 // The cells something is for: those selected, until somebody types others.
 export function useAreas(view: SheetView, fixed?: Area[]) {

@@ -1,8 +1,9 @@
 "use client";
 // Search and replace, between the tools and the grid: it covers no cells.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowsLeftRight, CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { nextHit, replaceAll, replaced, search, type Hit, type Search } from "./find";
@@ -23,33 +24,56 @@ export function FindBar({ view, replace, readOnly, close }: { view: SheetView; r
   const [at, setAt] = useState<number | null>(null);
   const [done, setDone] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const what: Search = { query, exact, whole, formulas, everywhere };
-  const key = JSON.stringify(what),
-    sheet = everywhere ? "" : view.sheet;
+  const sheet = everywhere ? "" : view.sheet,
+    what = useMemo<Search & { sheet: string }>(() => ({ query, exact, whole, formulas, everywhere, sheet }), [query, exact, whole, formulas, everywhere, sheet]);
   const look = useCallback(() => {
-    const found = search(view, JSON.parse(key) as Search);
+    const found = search(view, what);
     setHits(found);
     return found;
-  }, [view, key]);
-  useEffect(() => {
+  }, [view, what]);
+  // Something else is looked for, or somewhere else.
+  const [asked, setAsked] = useState(what);
+  if (asked !== what) {
+    setAsked(what);
     setDone("");
     setAt(null);
+  }
+  const [wanted, setWanted] = useState(replace);
+  if (wanted !== replace) {
+    setWanted(replace);
+    if (replace) setReplacing(true);
+  }
+  useSubscription(() => {
     const timer = setTimeout(look, 150);
     return () => clearTimeout(timer);
-  }, [look, sheet]);
+  }, [look]);
   // Cells change under it, also by others.
-  const changes = view.book.changes;
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const found = look();
-      setAt((now) => (now === null || now < found.length ? now : null));
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [look, changes, view.book]);
-  useEffect(() => {
+  useSubscription(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined,
+      { book } = view,
+      { changes } = book;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const found = look();
+        setAt((now) => (now === null || now < found.length ? now : null));
+      }, 400);
+    };
+    soon();
+    const stop = view.subscribe(() => {
+      if (view.book === book && book.changes === changes) return;
+      ({ book } = view);
+      ({ changes } = book);
+      soon();
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [look, view]);
+  useLayoutSync(() => {
     input.current?.select();
-    if (replace) setReplacing(true);
-  }, [replace]);
+  }, []);
   const show = (hit: Hit) => view.go(hit.s, [hit.r, hit.c, hit.r, hit.c]);
   const next = (back = false) => {
     const found = look();

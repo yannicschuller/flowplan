@@ -12,7 +12,10 @@ export function gatherHandles(host: HTMLElement) {
   const insert = area.insertBefore;
   let waiting: HTMLElement[] = [];
   area.insertBefore = function <T extends Node>(node: T, before: Node | null): T {
-    if (!(node instanceof HTMLElement) || !node.classList.contains("row-resize-handle")) return insert.call(area, node, before) as T;
+    if (!(node instanceof HTMLElement) || !node.classList.contains("row-resize-handle")) {
+      insert.call(area, node, before);
+      return node;
+    }
     const last = waiting.at(-1);
     if (!last)
       queueMicrotask(() => {

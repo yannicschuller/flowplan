@@ -6,11 +6,12 @@ import { chartTextWidth, fitChartText } from "@/modules/ui/chart-text";
 import { contrast } from "@/modules/appearance/workspace-theme";
 import { COLORS } from "./charts";
 import type { Axis, Legend, Spec } from "./op";
-import type { ChartData, Points, SeriesData } from "./chart-data";
+import { isNumber, type ChartData, type Points, type SeriesData } from "./chart-data";
 import { dateOf, dayOf, writeNumber } from "./chart-numbers";
 import { isBar, isLine, isRound } from "./chart-xml";
 
 export type Node = [tag: string, attributes: Record<string, string | number>, children: (Node | string)[]];
+export const isWords = (one: Node | string): one is string => typeof one === "string";
 export type Look = {
   width: number;
   height: number;
@@ -30,7 +31,7 @@ type Box = { x: number; y: number; w: number; h: number };
 const PAD = 10,
   FEW = 400;
 const n2 = (n: number) => Math.round(n * 100) / 100;
-const node = (tag: string, attributes: Record<string, string | number | undefined>, ...children: (Node | string | null)[]): Node => [tag, Object.fromEntries(Object.entries(attributes).filter(([, v]) => v !== undefined).map(([k, v]) => [k, typeof v === "number" ? n2(v) : v!])), children.filter((one) => one !== null)];
+const node = (tag: string, attributes: Record<string, string | number | undefined>, ...children: (Node | string | null)[]): Node => [tag, Object.fromEntries(Object.entries(attributes).filter(([, v]) => v !== undefined).map(([k, v]) => [k, isNumber(v) ? n2(v) : v!])), children.filter((one) => one !== null)];
 
 // Text on a chart's own paper, whatever the sheet around it looks like.
 export const inkOn = (paper: string | undefined) => (!paper || paper === "none" || paper.length > 7 ? "" : contrast(paper, "#ffffff") > contrast(paper, "#1b1c20") ? "#ffffff" : "#1b1c20");
@@ -89,15 +90,15 @@ function slotsOf(spec: Spec, data: ChartData, language: string): Slots {
     }
   }
   const own = spec.x?.format;
-  return { count, at: Array.from({ length: count }, (_, i) => i), labels: Array.from({ length: count }, (_, i) => (own && typeof cat?.numbers[i] === "number" && !Number.isNaN(cat.numbers[i]) ? writeNumber(cat.numbers[i], own, language) : (cat?.texts[i] ?? (cat ? "" : String(i + 1))))) };
+  return { count, at: Array.from({ length: count }, (_, i) => i), labels: Array.from({ length: count }, (_, i) => (own && isNumber(cat?.numbers[i]) && !Number.isNaN(cat.numbers[i]) ? writeNumber(cat.numbers[i], own, language) : (cat?.texts[i] ?? (cat ? "" : String(i + 1))))) };
 }
 
 // Of stacked series: from where to where each value goes.
 // Columns below 0 have a stack of their own, lines and areas only add up.
 function stacked(series: SeriesData[], group: Spec["group"], bars: boolean): [number, number][][] {
   const count = Math.max(0, ...series.map((one) => one.val.numbers.length)),
-    up = Array(count).fill(0) as number[],
-    down = Array(count).fill(0) as number[],
+    up = Array<number>(count).fill(0),
+    down = Array<number>(count).fill(0),
     whole = Array.from({ length: count }, (_, i) => series.reduce((sum, one) => sum + Math.abs(one.val.numbers[i] || 0), 0));
   return series.map((one) =>
     Array.from({ length: count }, (_, i) => {
@@ -451,7 +452,7 @@ function plot(spec: Spec, data: ChartData, look: Look, box: Box, size: number, c
         if (color !== "none" && length > 0.05) {
           const w = Math.max(0.5, wide),
             d = lying ? `M${n2(Math.min(p, q))} ${n2(begin)}h${n2(length)}v${n2(w)}h${n2(-length)}Z` : `M${n2(begin)} ${n2(Math.min(p, q))}h${n2(w)}v${n2(length)}h${n2(-w)}Z`;
-          if (few) inner.push(node("path", { d, ...paint(color), ...(parts && w > 6 ? { stroke: look.paper, "stroke-width": 1 } : {}) }, hint(look, said(s, i))));
+          if (few) inner.push(node("path", { d, ...paint(color), ...(parts && w > 6 && { stroke: look.paper, "stroke-width": 1 }) }, hint(look, said(s, i))));
           else paths.set(color, (paths.get(color) ?? "") + d);
         }
         const middle = begin + wide / 2;
@@ -536,4 +537,4 @@ function curved(run: { x: number; y: number }[]): string {
 }
 
 const escaped = (words: string) => words.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-export const written = (nodes: (Node | string)[]): string => nodes.map((one) => (typeof one === "string" ? escaped(one) : `<${one[0]}${Object.entries(one[1]).map(([k, v]) => ` ${k}="${escaped(String(v))}"`).join("")}>${written(one[2])}</${one[0]}>`)).join("");
+export const written = (nodes: (Node | string)[]): string => nodes.map((one) => (isWords(one) ? escaped(one) : `<${one[0]}${Object.entries(one[1]).map(([k, v]) => ` ${k}="${escaped(String(v))}"`).join("")}>${written(one[2])}</${one[0]}>`)).join("");

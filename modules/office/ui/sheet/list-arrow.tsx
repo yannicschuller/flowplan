@@ -2,8 +2,9 @@
 // The arrow beside a chosen cell with a dropdown list, and the list itself.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { CaretDown } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { choices, listHere, type Choice } from "./lists";
 import type { Op } from "./op";
 import { Item, Menu, type Grid } from "./toolbar";
@@ -23,7 +24,7 @@ export function ListArrow({ view, grid }: { view: SheetView; grid: Grid }) {
 function Arrow({ view, grid, t }: { view: SheetView; grid: Grid; t: ReturnType<typeof useT> }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     const place = () => {
       const el = button.current;
       if (!el) return;
@@ -38,18 +39,16 @@ function Arrow({ view, grid, t }: { view: SheetView; grid: Grid; t: ReturnType<t
       el.style.transform = `translate(${left}px, ${box.top + (box.height - (el.offsetHeight || 24)) / 2}px)`;
     };
     place();
-    return view.onPlace(place);
+    return view.follow(place);
   }, [view]);
-  useEffect(() => {
-    view.openList = () => {
-      grid.settle();
-      setOpen(true);
-      return true;
-    };
-    return () => {
-      view.openList = () => false;
-    };
-  }, [view, grid]);
+  useSubscription(
+    () =>
+      view.opensList(() => {
+        grid.settle();
+        setOpen(true);
+      }),
+    [view, grid],
+  );
   return (
     <div className="sheet-overlay">
       <Menu

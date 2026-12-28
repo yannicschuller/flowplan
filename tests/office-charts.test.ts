@@ -10,7 +10,7 @@ import { Session } from "@/modules/office/ui/sheet/session";
 import { SheetView } from "@/modules/office/ui/sheet/view";
 import { chartsData, type ChartData } from "@/modules/office/ui/sheet/chart-data";
 import { drawChart, scaleOf, written, type Look } from "@/modules/office/ui/sheet/chart-draw";
-import { asKind, blockOf, guess, newChart, seriesOf } from "@/modules/office/ui/sheet/chart-form";
+import { asKind, blockOf, guess, newChart, seriesOf, type Block } from "@/modules/office/ui/sheet/chart-form";
 import { writeNumber } from "@/modules/office/ui/sheet/chart-numbers";
 import { chartXml, patchChart, readChart, themeColors } from "@/modules/office/ui/sheet/chart-xml";
 import { placeAt, rectOf, shiftedPlace } from "@/modules/office/ui/sheet/charts";
@@ -29,7 +29,8 @@ function start(info: Partial<Workbook["info"]> = {}) {
   model.renameSheet(0, "Sales 1");
   CELLS.forEach((row, r) => row.forEach((text, c) => text && model.setUserInput(0, r + 1, c + 1, text)));
   model.updateRangeStyle({ sheet: 0, row: 4, column: 2, width: 1, height: 1 }, "num_fmt", "0.0");
-  return { bytes: model.toBytes(), info: { ids: ["s1"], dims: { s1: [4, 4] as [number, number] }, trace: [], order: { past: [], behind: {} }, rules: {}, lists: {}, charts: {}, drawn: true as const, ...info } };
+  const whole: Workbook["info"] = { ids: ["s1"], dims: { s1: [4, 4] }, trace: [], order: { past: [], behind: {} }, rules: {}, lists: {}, charts: {}, drawn: true, ...info };
+  return { bytes: model.toBytes(), info: whole };
 }
 class Net {
   log: { from: string; data: Uint8Array }[] = [];
@@ -81,19 +82,21 @@ const dataOf = (s: Session, chart: Chart) => chartsData(s.live, [chart]).get(cha
 // A file with these charts, each in an anchor of a drawing with a picture.
 const C = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',
   TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const SHAPE = '<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>7</xdr:colOff><xdr:row>30</xdr:row><xdr:rowOff>9</xdr:rowOff></xdr:from><xdr:ext cx="90000" cy="80000"/><xdr:sp macro=""><xdr:nvSpPr><xdr:cNvPr id="77" name="Box"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr/></xdr:sp><xdr:clientData/></xdr:oneCellAnchor>';
+const BOX = '<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>7</xdr:colOff><xdr:row>30</xdr:row><xdr:rowOff>9</xdr:rowOff></xdr:from><xdr:ext cx="90000" cy="80000"/><xdr:sp macro=""><xdr:nvSpPr><xdr:cNvPr id="77" name="Box"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr/></xdr:sp><xdr:clientData/></xdr:oneCellAnchor>';
 async function fileWith(xmls: string[]): Promise<Uint8Array> {
   const first = start(),
-    made = await writeFile({ ...(await openFile(await blank(first))), info: first.info, bytes: first.bytes });
+    made = await writeFile({ ...(await openFile(await blank())), info: first.info, bytes: first.bytes });
   const parts = await unzip(new Uint8Array(await made.arrayBuffer())),
     sheet = [...parts.keys()].find((name) => /^xl\/worksheets\/[^/]+\.xml$/.test(name))!,
     ways = sheet.replace("worksheets/", "worksheets/_rels/") + ".rels";
-  const put = (name: string, xml: string) => void parts.set(name, bytesOf(xml));
+  const put = (name: string, xml: string) => {
+    parts.set(name, bytesOf(xml));
+  };
   put(sheet, read(parts, sheet).replace(/<\/worksheet>\s*$/, `<drawing xmlns:r="${TYPE}" r:id="rIdD"/></worksheet>`));
   put(ways, `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdD" Type="${TYPE}/drawing" Target="../drawings/drawing5.xml"/></Relationships>`);
   put(
     "xl/drawings/drawing5.xml",
-    `<?xml version="1.0"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${SHAPE}${xmls.map((_, i) => `<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>5</xdr:col><xdr:colOff>9525</xdr:colOff><xdr:row>${i * 10}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${i * 10 + 9}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="Chart ${i}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart ${C} r:id="rId${i + 1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join("")}</xdr:wsDr>`,
+    `<?xml version="1.0"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${BOX}${xmls.map((_, i) => `<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>5</xdr:col><xdr:colOff>9525</xdr:colOff><xdr:row>${i * 10}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${i * 10 + 9}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="Chart ${i}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart ${C} r:id="rId${i + 1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join("")}</xdr:wsDr>`,
   );
   put("xl/drawings/_rels/drawing5.xml.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${xmls.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${TYPE}/chart" Target="../charts/chart${i + 1}.xml"/>`).join("")}</Relationships>`);
   xmls.forEach((xml, i) => {
@@ -103,10 +106,10 @@ async function fileWith(xmls: string[]): Promise<Uint8Array> {
   });
   const more = [["/xl/drawings/drawing5.xml", "application/vnd.openxmlformats-officedocument.drawing+xml"], ...xmls.flatMap((_, i) => [[`/xl/charts/chart${i + 1}.xml`, "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"], [`/xl/charts/style${i + 1}.xml`, "application/vnd.ms-office.chartstyle+xml"]])];
   put("[Content_Types].xml", read(parts, "[Content_Types].xml").replace("</Types>", `${more.map(([name, type]) => `<Override PartName="${name}" ContentType="${type}"/>`).join("")}</Types>`));
-  return new Uint8Array(Buffer.concat((await zip(parts)) as Uint8Array[]));
+  return new Uint8Array(Buffer.concat(await zip(parts)));
 }
 // The smallest file there is, for its parts.
-async function blank(_: unknown): Promise<Uint8Array> {
+async function blank(): Promise<Uint8Array> {
   const parts = new Map<string, Uint8Array>(
     Object.entries({
       "[Content_Types].xml": '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
@@ -116,7 +119,7 @@ async function blank(_: unknown): Promise<Uint8Array> {
       "xl/worksheets/sheet1.xml": '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>',
     }).map(([name, xml]) => [name, bytesOf(xml)]),
   );
-  return new Uint8Array(Buffer.concat((await zip(parts)) as Uint8Array[]));
+  return new Uint8Array(Buffer.concat(await zip(parts)));
 }
 const partsOf = async (file: Blob) => unzip(new Uint8Array(await file.arrayBuffer()));
 const reopened = async (file: Blob) => openFile(new Uint8Array(await file.arrayBuffer()));
@@ -125,7 +128,7 @@ const chartParts = (parts: Map<string, Uint8Array>) => [...parts.keys()].filter(
 function sound(parts: Map<string, Uint8Array>) {
   const types = read(parts, "[Content_Types].xml");
   for (const name of parts.keys()) {
-    if (/\.rels$/.test(name)) {
+    if (name.endsWith(".rels")) {
       const from = name.replace("_rels/", "").replace(/\.rels$/, "").split("/").slice(0, -1);
       for (const [, target] of read(parts, name).matchAll(/Target="([^"]+)"(?![^>]*External)/g)) {
         const path = target.startsWith("/") ? target.slice(1) : target.split("/").reduce((at, step) => (step === ".." ? at.slice(0, -1) : [...at, step]), from).join("/");
@@ -146,7 +149,7 @@ test("where a chart is: by its cells, and along with rows and columns", () => {
   assert.deepEqual(rect, { x: 100, y: 130, w: 370, h: 245 });
   assert.deepEqual(rectOf(placeAt(rect, sizes), sizes), rect);
   assert.deepEqual(rectOf(placeAt(rect, sizes, true), sizes), rect);
-  const by = (k: Shift["k"], at: number, n: number) => ({ k, s: "s1", at, n, name: "x" }) as Shift;
+  const by = (k: Shift["k"], at: number, n: number): Shift => ({ k, s: "s1", at, n, name: "x" });
   assert.deepEqual(shiftedPlace(AT, by("ir", 3, 2)).from, [8, 2, 5, 10]);
   assert.deepEqual(shiftedPlace(AT, by("ir", 8, 2)).to, [18, 6, 0, 20]);
   assert.deepEqual(shiftedPlace(AT, by("ic", 40, 2)), AT);
@@ -282,12 +285,13 @@ test("a new chart from the selection, and back to its range", () => {
   assert.deepEqual(formulas(made), ["'Sales 1'!$B$2:$B$4", "'Sales 1'!$C$2:$C$4"]);
   assert.equal(made.spec.legend, "b");
   // Rows as series, no heading, one column only.
-  for (const block of [
-    { ...found.block, by: "rows" as const },
-    { ...found.block, a: [2, 2, 4, 3] as [number, number, number, number], heading: false, names: false },
-    { ...found.block, a: [1, 2, 4, 2] as [number, number, number, number], names: false },
-    { ...found.block, heading: false, a: [2, 1, 4, 3] as [number, number, number, number], by: "rows" as const },
-  ])
+  const blocks: Block[] = [
+    { ...found.block, by: "rows" },
+    { ...found.block, a: [2, 2, 4, 3], heading: false, names: false },
+    { ...found.block, a: [1, 2, 4, 2], names: false },
+    { ...found.block, heading: false, a: [2, 1, 4, 3], by: "rows" },
+  ];
+  for (const block of blocks)
     assert.deepEqual(blockOf(view, { kind: "line", series: seriesOf(view, block, "line") }), block);
   // Series from here and there are no block.
   assert.equal(blockOf(view, { kind: "line", series: [SPEC.series[0], { val: { f: "'Sales 1'!$D$1:$D$3" } }] }), null);
@@ -305,7 +309,7 @@ test("a new chart in a file: complete, and read as it was made", async () => {
     const spec = asKind(SPEC, kind, "");
     s.change([{ k: "chart", s: "s1", id: kind, at: AT, spec: kind === "pie" ? { ...spec, series: spec.series.slice(0, 1) } : spec }]);
   }
-  const work: Workbook = { ...(await openFile(await blank(0))), bytes: s.live.model.toBytes(), info: { ...s.live.info, order: { past: [], behind: {} } } as Workbook["info"] };
+  const work: Workbook = { ...(await openFile(await blank())), bytes: s.live.model.toBytes(), info: { ...s.live.info, order: { past: [], behind: {} } } };
   const file = await writeFile(work),
     parts = await partsOf(file);
   sound(parts);
@@ -342,14 +346,15 @@ test("a file's own charts stay as they are, except for what is changed", async (
 
   const s = new Session(engine, work.bytes, work.info, "en", 0, "a", () => {}),
     of = s.live.info.ids[0];
-  s.change([
+  const ops: Op[] = [
     { k: "chart", s: of, id: bars.id, spec: { ...bars.spec, title: { text: "Mine" }, series: [{ ...bars.spec.series[0], color: "#00AA00" }] } },
     { k: "chart", s: of, id: cubes.id, at: { ...cubes.at, from: [40, 1, 0, 0], to: [50, 4, 0, 0] } },
     { k: "in", s: of, r: 2, c: 2, t: "999", l: "en" },
     add("new"),
     { k: "copy", s: "s9", of },
-  ].map((op) => ("s" in op && op.s === "s1" ? { ...op, s: of } : op)) as Op[]);
-  const next = { ...work, bytes: s.live.model.toBytes(), info: { ...work.info, ...s.live.info } as Workbook["info"] },
+  ];
+  s.change(ops.map((op) => ("s" in op && op.s === "s1" ? { ...op, s: of } : op)));
+  const next = { ...work, bytes: s.live.model.toBytes(), info: { ...work.info, ...s.live.info } },
     out = await partsOf(await writeFile(next));
   sound(out);
   const one = read(out, "xl/charts/chart1.xml");
@@ -357,7 +362,7 @@ test("a file's own charts stay as they are, except for what is changed", async (
   for (const kept of ["<a:t>Mine</a:t>", 'sz="1800" i="1"', "<c:trendline>", '<a:glow rad="5"/>', '<x:own xmlns:x="urn:x"/>', '<a:ln w="77"/>', '<a:srgbClr val="00AA00">', "<c:v>999</c:v>"]) assert.ok(one.includes(kept), kept);
   assert.equal(read(out, "xl/charts/chart2.xml"), CUBES);
   const drawn = read(out, drawing);
-  assert.ok(drawn.includes(SHAPE));
+  assert.ok(drawn.includes(BOX));
   assert.match(drawn, /<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>0<\/xdr:col><xdr:colOff>0<\/xdr:colOff><xdr:row>39<\/xdr:row>/);
   assert.equal(chartParts(out).length, 6);
   const again = await reopened(await writeFile(next)),
@@ -367,18 +372,16 @@ test("a file's own charts stay as they are, except for what is changed", async (
   assert.equal(second[0].spec.series[0].val.f, "'Sales 1 (1)'!$B$2:$B$4");
 
   // Without the charts the shape is still there; without that, no drawing.
-  s.change(s.live.info.charts![of].map((chart) => ({ k: "chart", s: of, id: chart.id, gone: true }) as Op));
+  s.change(s.live.info.charts![of].map((chart): Op => ({ k: "chart", s: of, id: chart.id, gone: true })));
   s.change([{ k: "drop", s: "s9" }]);
-  const less = await partsOf(await writeFile({ ...work, bytes: s.live.model.toBytes(), info: { ...work.info, ...s.live.info } as Workbook["info"] }));
+  const less = await partsOf(await writeFile({ ...work, bytes: s.live.model.toBytes(), info: { ...work.info, ...s.live.info } }));
   sound(less);
   assert.deepEqual(chartParts(less), []);
-  assert.ok(read(less, drawing).includes(SHAPE));
+  assert.ok(read(less, drawing).includes(BOX));
   assert.doesNotMatch(read(less, "[Content_Types].xml"), /charts/);
   // Someone with an older Flowplan does not know them: they stay.
-  const { drawn: _, charts: __, ...old } = work.info;
-  void _;
-  void __;
-  assert.deepEqual(chartParts(await partsOf(await writeFile({ ...work, info: old as Workbook["info"] }))), ["xl/charts/chart1.xml", "xl/charts/chart2.xml"]);
+  const { drawn: _drawn, charts: _charts, ...old } = work.info;
+  assert.deepEqual(chartParts(await partsOf(await writeFile({ ...work, info: old }))), ["xl/charts/chart1.xml", "xl/charts/chart2.xml"]);
 });
 
 test("a line chart of LibreOffice is a line chart: its high-low lines are not drawn", () => {

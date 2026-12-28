@@ -19,7 +19,8 @@ function start() {
   model.renameSheet(0, "Sheet1");
   for (let r = 1; r <= 12; r++) for (let c = 1; c <= 5; c++) model.setUserInput(0, r, c, c === 5 ? `=SUM(A${r}:D${r})` : String(r * 10 + c));
   model.setUserInput(0, 13, 5, "=SUM(E1:E12)");
-  return { bytes: model.toBytes(), info: { ...EMPTY, dims: { s1: [13, 5] as [number, number] } } };
+  const info: SessionInfo = { ...EMPTY, dims: { s1: [13, 5] } };
+  return { bytes: model.toBytes(), info };
 }
 // A server that puts everything in one order, and people on slow lines.
 class Net {
@@ -63,7 +64,7 @@ const type = (r: number, c: number, t: string, l = "en"): Op => ({ k: "in", s: "
 const row = (k: Shift["k"], n: number, count = 1): Op => ({ k, s: "s1", at: n, n: count, name: "Sheet1" });
 
 test("references follow inserted and deleted rows, strings and other sheets do not", () => {
-  const by = (k: Shift["k"], n: number, count = 1) => row(k, n, count) as Shift;
+  const by = (k: Shift["k"], n: number, count = 1): Shift => ({ k, s: "s1", at: n, n: count, name: "Sheet1" });
   assert.equal(shiftFormula('=SUM(A1:A5)+$B$3&"A3"+Other!A3+LOG10(3)', "Sheet1", by("ir", 3, 2)), '=SUM(A1:A7)+$B$5&"A3"+Other!A3+LOG10(3)');
   assert.equal(shiftFormula("=A3+'Sheet1'!A4", "Else", by("dr", 4)), "=A3+#REF!");
   assert.equal(shiftFormula("=SUM(A3:A9)", "Sheet1", by("dr", 2, 3)), "=SUM(A2:A6)");
@@ -204,17 +205,18 @@ test("three people at once always end with the same workbook", () => {
           sheets = person.s.live.info.ids,
           s = sheets[random(sheets.length)],
           name = person.s.live.name(s);
+        const put = (r: number, c: number, t: string): Op => ({ k: "in", s, r, c, t, l: "en" });
         const shift = (k: Shift["k"], n: number): Op => ({ k, s, at: n, n: 1 + random(3), name });
         changes++;
-        if (what < 5) person.s.change([{ ...type(r, c, String(random(999))), s } as Op]);
-        else if (what < 7) person.s.change([{ ...type(r, c, `=SUM(A${1 + random(9)}:B${9 + random(5)})+Sheet1!C${1 + random(9)}`), s } as Op]);
+        if (what < 5) person.s.change([put(r, c, String(random(999)))]);
+        else if (what < 7) person.s.change([put(r, c, `=SUM(A${1 + random(9)}:B${9 + random(5)})+Sheet1!C${1 + random(9)}`)]);
         else if (what === 7) person.s.change([shift("ir", r)]);
         else if (what === 8) person.s.change([shift("dr", r)]);
         else if (what === 9) person.s.change([shift(random(2) ? "ic" : "dc", c)]);
         else if (what === 10) person.s.change([{ k: "style", s, a: [r, c, r + 3, c + 1], p: "font.b", v: "true" }]);
         else if (what === 11) person.s.change([{ k: "clear", s, a: [r, c, r + 1, c + 2], what: "all" }]);
         else if (what === 12 && sheets.length < 4) person.s.change([{ k: "add", s: `${person.s.me}${i}`, name: "New" }]);
-        else if (what === 13) person.s.change([shift("ir", r), { ...type(r, 1, "in the new row"), s } as Op]);
+        else if (what === 13) person.s.change([shift("ir", r), put(r, 1, "in the new row")]);
         else if (random(2)) person.s.undo();
         else person.s.redo();
       } else if (dice < 65) net.order();
@@ -253,7 +255,7 @@ const MAIN = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" 
 const OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const relationships = (...list: [string, string, string][]) => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${OFFICE}/${type}" Target="${target}"/>`).join("")}</Relationships>`;
 async function workbook() {
-  const parts: Record<string, string> = {
+  const parts = {
     "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>`,
     "_rels/.rels": relationships(["rId1", "officeDocument", "xl/workbook.xml"]),
     "xl/workbook.xml": `<workbook ${MAIN}><sheets><sheet name="Kosten" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Alles">Kosten!$B$2:$B$4</definedName></definedNames></workbook>`,

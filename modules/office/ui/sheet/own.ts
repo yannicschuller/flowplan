@@ -48,8 +48,9 @@ export const corner = (areas: Area[]): [number, number] => [Math.min(...areas.ma
 
 // ---- Rules ----
 
+const computed = (v: Cfvo | null): v is Extract<Cfvo, { Formula: string }> => v !== null && typeof v === "object" && "Formula" in v;
 export function ruleFormulas(rule: CfRuleInput, change: (formula: string) => string): CfRuleInput {
-  const limit = <T extends Cfvo | null>(v: T): T => (v && typeof v === "object" && "Formula" in v ? ({ Formula: change(v.Formula) } as T) : v);
+  const limit = (v: Cfvo): Cfvo => (computed(v) ? { Formula: change(v.Formula) } : v);
   switch (rule.type) {
     case "CellIs":
       return { ...rule, formula: change(rule.formula), formula2: rule.formula2 === null ? null : change(rule.formula2) };
@@ -60,7 +61,7 @@ export function ruleFormulas(rule: CfRuleInput, change: (formula: string) => str
     case "IconSet":
       return { ...rule, thresholds: rule.thresholds.map((t) => ({ ...t, cfvo: limit(t.cfvo) })) };
     case "DataBar":
-      return { ...rule, min: limit(rule.min), max: limit(rule.max) };
+      return { ...rule, min: rule.min && limit(rule.min), max: rule.max && limit(rule.max) };
     default:
       return rule;
   }
@@ -120,7 +121,8 @@ function added(lists: List[], more: List): List[] {
 }
 type ListOp = Extract<Op, { k: "list" }>;
 export function fitList(op: ListOp, own: string, by: Structural): ListOp | null {
-  const next = shifted({ formula: "", strict: "none", ...op.list, areas: [op.a] } as List, own, by, op.s === by.s, changeList);
+  const nothing: ListBody = { formula: "", strict: "none" };
+  const next = shifted<List>({ ...nothing, ...op.list, areas: [op.a] }, own, by, op.s === by.s, changeList);
   if (!next) return null;
   const { areas, ...list } = next;
   return { ...op, a: areas[0], list: op.list && list };
@@ -129,14 +131,13 @@ export function fitList(op: ListOp, own: string, by: Structural): ListOp | null 
 export const spareList = (op: ListOp, a: Area): ListOp[] =>
   without(op.a, a).map((rest) => {
     if (!op.list) return { ...op, a: rest };
-    const { areas, ...list } = placedList({ ...op.list, areas: [op.a] }, [rest]);
-    void areas;
+    const { areas: _areas, ...list } = placedList({ ...op.list, areas: [op.a] }, [rest]);
     return { ...op, a: rest, list };
   });
 
 // ---- Records ----
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 // Everything of the sheets after a record; the same object where nothing
 // changed. `name`: how a sheet is called (before the record).
 export function after(own: Own, op: Op, name: (s: string) => string): Own {
@@ -201,7 +202,9 @@ function rulesAfter(own: Own, op: Op, name: (s: string) => string): Own {
   }
   const kept = <T>(all: Record<string, T[]>) => Object.fromEntries(Object.entries(all).filter(([, list]) => list.length));
   const chosen = kept(lists);
-  return { ...own, rules: kept(rules), ...(own.lists || Object.keys(chosen).length ? { lists: chosen } : {}) };
+  const next: Own = { ...own, rules: kept(rules) };
+  if (own.lists || Object.keys(chosen).length) next.lists = chosen;
+  return next;
 }
 // What a filled area takes along: what holds in the whole width of its source.
 function filled(op: Extract<Op, { k: "fill" }>) {
@@ -234,8 +237,7 @@ function pasteRules(rules: Record<string, Rule[]>, from: string, fa: Area, s: st
   for (const { rule, areas } of came) {
     const there = areas.map(([a, b, c, d]): Area => [a + dr, b + dc, c + dr, d + dc]);
     // As it would be, had it been made there.
-    const { src, ...made } = placedRule(placedRule(rule, areas), there);
-    void src;
+    const { src: _src, ...made } = placedRule(placedRule(rule, areas), there);
     const at = list.findIndex((one) => one.id === rule.id || same(placedRule(one, there).rule, made.rule));
     if (at >= 0 && same(placedRule(list[at], there).rule, made.rule)) {
       const wider = there.reduce(joined, list[at].areas);
@@ -276,8 +278,7 @@ function restoredLists(s: string, mine: List[], theirs: List[]): Op[] {
     ...theirs.flatMap((list) => beyond(list, mine).map((a): Op => ({ k: "list", s, a, list: null }))),
     ...mine.flatMap((list) =>
       beyond(list, theirs).map((a): Op => {
-        const { areas, ...body } = placedList(list, [a]);
-        void areas;
+        const { areas: _areas, ...body } = placedList(list, [a]);
         return { k: "list", s, a, list: body };
       }),
     ),

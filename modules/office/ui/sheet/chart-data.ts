@@ -10,6 +10,7 @@ export type SeriesData = { name: string; cat: Points | null; val: Points };
 export type ChartData = { series: SeriesData[]; title: string; x: string; y: string };
 export const NOTHING: ChartData = { series: [], title: "", x: "", y: "" };
 
+export const isNumber = (v: string | number | null | undefined): v is number => typeof v === "number";
 // More points than this nobody can tell apart.
 const MOST = 32_000;
 type Range = { s: string; a: Area };
@@ -77,7 +78,7 @@ export class Cells {
       this.copy = this.book.engine.fromBytes(this.book.model.toBytes(), "en");
       this.copy.setLocale("en");
     }
-    const key = `${i}:${a}`;
+    const key = `${i}:${a.join()}`;
     if (!this.plain.has(key)) {
       this.plain.add(key);
       for (let n = this.copy.getConditionalFormattingList(i).length; n > 0; n--) this.copy.deleteConditionalFormatting(i, 0);
@@ -89,7 +90,7 @@ export class Cells {
   points(one: Source, hidden: boolean): Points {
     if (one.values || one.f === undefined) {
       const values = one.values ?? [];
-      return { numbers: values.map((v) => (typeof v === "number" ? v : null)), texts: values.map((v) => (v === null ? "" : typeof v === "number" && this.book.language !== "en" ? String(v).replace(".", ",") : String(v))), format: one.format ?? "" };
+      return { numbers: values.map((v) => (isNumber(v) ? v : null)), texts: values.map((v) => (v === null ? "" : isNumber(v) && this.book.language !== "en" ? String(v).replace(".", ",") : String(v))), format: one.format ?? "" };
     }
     const m = this.book.model,
       out: Points = { numbers: [], texts: [], format: "" };

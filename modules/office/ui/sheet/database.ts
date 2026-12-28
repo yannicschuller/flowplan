@@ -66,7 +66,7 @@ export function columnFrom(field: Field, texts: string[], language: string, zone
   // As many digits as there are, where the property names none.
   const digits = (times = 1, most = 10) => field.decimals ?? Math.min(most, Math.max(0, ...filled.slice(0, 1000).map((text) => String(+(+text * times).toFixed(10)).split(".")[1]?.length ?? 0)));
   const code = (whole: string, n: number) => (n ? `${whole}.${"0".repeat(n)}` : whole);
-  const currency = Object.hasOwn(currencies, field.format ?? "") ? currencies[field.format as keyof typeof currencies][1] : null,
+  const currency = Object.entries(currencies).find(([format]) => format === field.format)?.[1][1] ?? null,
     unit = fieldUnit(field);
   let format: string | undefined;
   if (currency) {
@@ -79,9 +79,10 @@ export function columnFrom(field: Field, texts: string[], language: string, zone
   else if (field.decimals !== undefined) format = code(field.format === "plain" ? "0" : "#,##0", field.decimals);
   return { name, cells: texts, format };
 }
+type Records = { columns: Column[]; rows: number; total: number };
 // The CSV: a heading, then the records; as many as fit.
-export function table(csv: string, fields: Field[], language: string, zone?: string): { columns: Column[]; rows: number; total: number } {
-  const lines = (Papa.parse<string[]>(csv.replace(/^\ufeff/, ""), { skipEmptyLines: false }).data as string[][]).slice(1);
+export function table(csv: string, fields: Field[], language: string, zone?: string): Records {
+  const lines = Papa.parse<string[]>(csv.replace(/^\ufeff/, ""), { skipEmptyLines: false }).data.slice(1);
   // A last line break is no record.
   while (lines.length && lines[lines.length - 1].length < fields.length && !lines[lines.length - 1].join("")) lines.pop();
   const rows = Math.min(lines.length, MOST_ROWS, Math.floor(MOST_CELLS / fields.length));

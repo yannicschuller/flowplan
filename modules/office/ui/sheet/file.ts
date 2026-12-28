@@ -3,8 +3,9 @@
 // of the xlsx the engine does not know (read.ts): whoever joins later can
 // write the file, too.
 import { Model } from "@ironcalc/wasm";
+import { z } from "zod";
 import { Book, type Engine } from "./book";
-import { unzip, zip } from "./package";
+import { blobPart, unzip, zip } from "./package";
 import { readXlsx, type Kept, type Loss, type Unseen } from "./read";
 import type { SessionInfo } from "./session";
 import { writeXlsx } from "./write";
@@ -23,6 +24,14 @@ export const engine: Engine = {
 
 export type Workbook = { bytes: Uint8Array; info: SessionInfo; kept: Kept; unseen: Unseen[]; losses: Loss[] };
 type Head = { v: 1; info: SessionInfo; kept: Omit<Kept, "parts">; unseen: Unseen[]; losses: Loss[]; model: number };
+// What the state of a session has to have; the rest of it is read as it is.
+const envelope = z.object({
+  v: z.literal(1),
+  info: z.object({ ids: z.array(z.string()), order: z.object({ past: z.array(z.object({ q: z.number() })) }) }),
+  kept: z.object({ base: z.object({ size: z.number(), name: z.string() }) }),
+  model: z.number(),
+});
+const stateHead = z.custom<Head>((value) => envelope.safeParse(value).success);
 
 export async function openFile(data: Uint8Array): Promise<Workbook> {
   const { model, info, kept, unseen, losses } = await readXlsx(data, () => new Model("Workbook", "en", "UTC", "en"));
@@ -31,7 +40,7 @@ export async function openFile(data: Uint8Array): Promise<Workbook> {
   return { bytes, info: { ...info, order: { past: [], behind: {} } }, kept, unseen, losses };
 }
 
-const through = async (data: Uint8Array, stream: CompressionStream | DecompressionStream) => new Uint8Array(await new Response(new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream)).arrayBuffer());
+const through = async (data: Uint8Array, stream: CompressionStream | DecompressionStream) => new Uint8Array(await new Response(new Blob([blobPart(data)]).stream().pipeThrough(stream)).arrayBuffer());
 const zipped = new WeakMap<Kept, Promise<Uint8Array>>();
 export async function packState({ bytes, info, kept, unseen, losses }: Workbook): Promise<Uint8Array> {
   const { parts, ...rest } = kept;
@@ -46,7 +55,7 @@ export async function packState({ bytes, info, kept, unseen, losses }: Workbook)
 }
 export async function unpackState(state: Uint8Array): Promise<Workbook> {
   const size = new DataView(state.buffer, state.byteOffset).getUint32(0),
-    head = JSON.parse(new TextDecoder().decode(state.subarray(4, 4 + size))) as Head,
+    head = stateHead.parse(JSON.parse(new TextDecoder().decode(state.subarray(4, 4 + size)))),
     at = 4 + size;
   const [bytes, parts] = await Promise.all([through(state.subarray(at, at + head.model), new DecompressionStream("deflate-raw")), unzip(state.slice(at + head.model))]);
   return { bytes, info: head.info, kept: { ...head.kept, parts }, unseen: head.unseen, losses: head.losses };
@@ -67,7 +76,7 @@ export async function writeFile({ bytes, info, kept, unseen }: Workbook): Promis
   const book = Book.open(engine, bytes, info, "en");
   try {
     const parts = await writeXlsx(book, kept, () => new Promise((done) => setTimeout(done)), !unseen.includes("dropdowns"));
-    return new Blob(parts as Uint8Array<ArrayBuffer>[], { type: XLSX });
+    return new Blob(parts.map(blobPart), { type: XLSX });
   } finally {
     book.free();
   }

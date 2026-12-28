@@ -1,26 +1,27 @@
 "use client";
 // Over the grid: where the others are, and what was cut.
-import { useEffect, useRef } from "react";
+import { useMemo, useRef } from "react";
+import { z } from "zod";
 import type { OfficePeer } from "@/modules/office/office-channel";
+import type { JsonValue } from "@/modules/shared/json-value";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { cursorColor } from "@/modules/document-model/cursor-protocol";
-import type { Area } from "./refs";
 import type { SheetView } from "./view";
 
-export type Presence = { s: string; a: Area };
-export const presenceOf = (data: unknown): Presence | null => {
-  const { s, a } = (data ?? {}) as Partial<Presence>;
-  return typeof s === "string" && Array.isArray(a) && a.length === 4 && a.every((n) => Number.isInteger(n) && n > 0) ? { s, a } : null;
-};
+const line = z.number().int().positive(),
+  presence = z.object({ s: z.string(), a: z.tuple([line, line, line, line]) });
+export const presenceOf = (data: JsonValue) => presence.safeParse(data).data ?? null;
 
 export function Overlay({ view, peers }: { view: SheetView; peers: OfficePeer[] }) {
   const layer = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const places = useMemo(() => new Map(peers.map((peer) => [peer.client, presenceOf(peer.data)])), [peers]);
+  useSubscription(() => {
     const place = () => {
       const el = layer.current;
       if (!el) return;
-      for (const box of el.children as HTMLCollectionOf<HTMLElement>) {
-        const peer = peers.find((p) => p.client === box.dataset.client),
-          where = box.dataset.client ? presenceOf(peer?.data) : view.cut;
+      for (const box of el.children) {
+        if (!(box instanceof HTMLElement)) continue;
+        const where = box.dataset.client ? places.get(box.dataset.client) : view.cut;
         const at = where && where.s === view.sheet ? view.box(where.a) : null;
         box.hidden = !at;
         if (!at) continue;
@@ -33,8 +34,8 @@ export function Overlay({ view, peers }: { view: SheetView; peers: OfficePeer[] 
       }
     };
     place();
-    return view.onPlace(place);
-  }, [view, peers]);
+    return view.follow(place);
+  }, [view, places]);
   return (
     <div className="sheet-overlay" ref={layer} aria-hidden>
       <div className="sheet-cut" hidden />

@@ -5,6 +5,7 @@ import type { Model } from "@ironcalc/wasm";
 import { LAST_COLUMN, LAST_ROW } from "./refs";
 import { unmarked, type SheetView } from "./view";
 
+type Read = { content: string; type: number; shown: string };
 export class Terms {
   private model: Model | null = null;
   private of = "";
@@ -22,7 +23,7 @@ export class Terms {
     this.model!.setLanguage(language);
     this.model!.setLocale(language);
   }
-  private input(text: string, from: string, to: string): { content: string; type: number; shown: string } {
+  private input(text: string, from: string, to: string): Read {
     const m = this.scratch(),
       i = this.view.index,
       cell = { sheet: i, row: LAST_ROW, column: LAST_COLUMN, width: 1, height: 1 };
@@ -54,7 +55,11 @@ export class Terms {
     if (text) return text[1].replace(/""/g, '"');
     return this.view.language === "en" ? `=${formula}` : unmarked(this.input(`=${formula}`, "en", this.view.language).content);
   }
-  free() {
+  // For somebody who works with it: what gives its copy back.
+  lend(): () => void {
+    return () => this.free();
+  }
+  private free() {
     this.model?.free();
     this.model = null;
   }

@@ -46,14 +46,15 @@ export const themeOf = (parts: Parts): Theme => {
 
 // `others`: there are pictures or shapes; `hidden`: charts nobody could take
 // by themselves, e.g. in a group of shapes.
-export function readCharts(parts: Parts, path: string, theme: Theme): { charts: Chart[]; others: boolean; hidden: boolean } {
+type Found = { charts: Chart[]; others: boolean; hidden: boolean };
+export function readCharts(parts: Parts, path: string, theme: Theme): Found {
   const drawing = [...relations(parts, path).values()].find((way) => way.type === "drawing")?.target,
-    out = { charts: [] as Chart[], others: false, hidden: false };
+    out: Found = { charts: [], others: false, hidden: false };
   if (!drawing || !parts.has(drawing)) return out;
   const ways = relations(parts, drawing);
   let left = [...ways.values()].filter((way) => /^chart/i.test(way.type)).length;
   for (const anchor of parse(read(parts, drawing)).in) {
-    if (!/Anchor$/.test(anchor.name)) continue;
+    if (!anchor.name.endsWith("Anchor")) continue;
     const way = ways.get(chartId(anchor));
     if (!way || way.external || !parts.has(way.target)) {
       out.others = true;
@@ -142,7 +143,9 @@ export function writeCharts(book: Book, parts: Parts, frames: Record<string, Fra
   if (!all) return;
   const theme = themeOf(parts),
     text = (path: string) => read(parts, path),
-    put = (path: string, xml: string) => void parts.set(path, bytesOf(xml));
+    put = (path: string, xml: string) => {
+      parts.set(path, bytesOf(xml));
+    };
   const drawingOf = (frame: Frame) => {
     if (!frame.relations) return null;
     const way = [...relations(new Map([[relationsPath(frame.path), bytesOf(frame.relations)]]), frame.path)].find(([, one]) => one.type === "drawing");

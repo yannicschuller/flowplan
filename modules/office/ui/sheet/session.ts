@@ -4,7 +4,8 @@
 // in the same way, so all end with the same workbook. What a person did
 // themselves shows at once: it is taken back and put on top again when
 // somebody else's change arrives before their own has its place.
-import { Book, Broken, type BookInfo, type Engine, type Undo } from "./book";
+import { z } from "zod";
+import { Book, Broken, isLate, type BookInfo, type Engine, type Undo } from "./book";
 import type { ChartOp, Op } from "./op";
 import { spareList } from "./own";
 import { cross, spare, touched } from "./ops";
@@ -16,13 +17,16 @@ type Past = { q: number; w: string; ops: Structural[] };
 // that moved lately, and for everybody writing what they do not know yet.
 export type Order = { past: Past[]; behind: Record<string, Past[]> };
 export type SessionInfo = BookInfo & { order: Order };
+type Captured = { bytes: Uint8Array; info: SessionInfo };
 // Further back than this nobody's change is fitted any more.
 const PAST = 300;
 
 type Pending = { o: Op[] };
-type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area; sorted?: boolean } } | { rule: { s: string; id: string } } | { list: { s: string; a: Area } } | { chart: { s: string; id: string; at: boolean; spec: boolean } })[]; shape: Structural[]; at: { s: string; a: Area } | null };
-const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-export const decodeMessage = (data: Uint8Array) => JSON.parse(new TextDecoder().decode(data)) as Message;
+type Step = Undo & { after: ({ ops: Structural[] } | { area: { s: string; a: Area; sorted?: boolean } } | { rule: { s: string; id: string } } | { list: { s: string; a: Area } } | { chart: { s: string; id: string; at: boolean; spec: boolean } })[]; moves: Structural[]; at: { s: string; a: Area } | null };
+const envelope = z.object({ v: z.literal(1), w: z.string(), b: z.number(), o: z.array(z.object({ k: z.string(), s: z.string() })) });
+const sent = z.custom<Message>((value) => envelope.safeParse(value).success);
+const encode = (value: Message) => new TextEncoder().encode(JSON.stringify(value));
+export const decodeMessage = (data: Uint8Array) => sent.parse(JSON.parse(new TextDecoder().decode(data)));
 
 export class Session {
   live: Book;
@@ -72,8 +76,8 @@ export class Session {
     }
     this.steps++;
     this.pending.push({ o: ops });
-    this.send(encode({ v: 1, w: this.me, b: this.seq, o: ops } satisfies Message));
-    return undo && { ...undo, after: [], shape: undo.parts.flatMap((part) => (typeof part === "function" ? [] : part.filter(structural))), at: ops.map(touched).find(Boolean) ?? null };
+    this.send(encode({ v: 1, w: this.me, b: this.seq, o: ops }));
+    return undo && { ...undo, after: [], moves: undo.parts.flatMap((part) => (isLate(part) ? [] : part.filter(structural))), at: ops.map(touched).find(Boolean) ?? null };
   }
   get canUndo() {
     return this.undos.length > 0;
@@ -101,7 +105,7 @@ export class Session {
     return null;
   }
   private resolve(step: Step): Op[] {
-    let ops = step.parts.flatMap((part) => (typeof part === "function" ? part() : part));
+    let ops = step.parts.flatMap((part) => (isLate(part) ? part() : part));
     for (const later of step.after) {
       if ("ops" in later) ops = cross(ops, later.ops, this.live.name).ops;
       else if ("rule" in later) ops = ops.filter((op) => op.k !== "rule" || op.s !== later.rule.s || op.id !== later.rule.id);
@@ -127,10 +131,10 @@ export class Session {
       const step = steps[i];
       if (moves.length) {
         step.after.push({ ops: moves });
-        moves = cross(step.shape, moves, this.live.name).theirs;
+        moves = cross(step.moves, moves, this.live.name).theirs;
       }
       for (const area of areas) step.after.push({ area: { ...area } });
-      for (const by of step.shape)
+      for (const by of step.moves)
         if (by.k !== "name")
           for (const area of areas) {
             const a = area.s === by.s ? movedArea(area.a, by) : area.a;
@@ -256,7 +260,7 @@ export class Session {
     return bytes;
   }
   // The workbook up to `seq`; what is still on its way is not in it.
-  capture(): { bytes: Uint8Array; info: SessionInfo } {
+  capture(): Captured {
     if (this.pending.length) {
       const sure = (this.sure ??= this.replay());
       return { bytes: sure.model.toBytes(), info: structuredClone({ ...sure.info, order: this.order }) };
@@ -278,7 +282,7 @@ export class Session {
   }
   // The workbook as this person sees it, for a file of their own: with what
   // is still on its way. Never the room's state.
-  now(): { bytes: Uint8Array; info: SessionInfo } {
+  now(): Captured {
     return { bytes: this.live.model.toBytes(), info: structuredClone({ ...this.live.info, order: this.order }) };
   }
   // As it looks now, the own changes on their way included.
@@ -294,7 +298,9 @@ export class Session {
 // Of a chart only what nobody else has changed since goes back.
 function spareChart(op: ChartOp, later: { at: boolean; spec: boolean }): ChartOp[] {
   const { at, spec, ...rest } = op,
-    left = { ...(at && !later.at ? { at } : {}), ...(spec && !later.spec ? { spec } : {}) };
+    left: Pick<ChartOp, "at" | "spec"> = {};
+  if (at && !later.at) left.at = at;
+  if (spec && !later.spec) left.spec = spec;
   return op.gone || !Object.keys(left).length ? [] : [{ ...rest, ...left }];
 }
 
@@ -323,8 +329,8 @@ function follow(book: Book, ops: Op[]) {
     const one = (n: number, by = op) => movedSpan(n, n, by)?.[0] ?? by.at;
     const [r1, c1, r2, c2] = view.range;
     const normal: Area = [Math.min(r1, r2), Math.min(c1, c2), Math.max(r1, r2), Math.max(c1, c2)];
-    const range = movedArea(normal, op) ?? (row ? [op.at, normal[1], op.at, normal[3]] : [normal[0], op.at, normal[2], op.at]);
+    const range: Area = movedArea(normal, op) ?? (row ? [op.at, normal[1], op.at, normal[3]] : [normal[0], op.at, normal[2], op.at]);
     const cell: [number, number] = row ? [one(view.row), view.column] : [view.row, one(view.column)];
-    show(book, op.s, cell, range as Area, row ? [view.top_row > 1 ? one(view.top_row) : 1, view.left_column] : [view.top_row, view.left_column > 1 ? one(view.left_column) : 1]);
+    show(book, op.s, cell, range, row ? [view.top_row > 1 ? one(view.top_row) : 1, view.left_column] : [view.top_row, view.left_column > 1 ? one(view.left_column) : 1]);
   }
 }

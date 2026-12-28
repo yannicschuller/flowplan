@@ -7,7 +7,7 @@ import type { CellStyle } from "@ironcalc/wasm";
 import { read, utils, write } from "xlsx";
 import { tr } from "@/modules/i18n/locale-tag";
 import type { OfficeExport } from "../types";
-import { bytesOf, read as readPart, unzip, zip } from "./package";
+import { blobPart, bytesOf, read as readPart, unzip, zip } from "./package";
 import type { SheetView } from "./view";
 
 const MOST = 100_000;
@@ -57,7 +57,8 @@ async function packed(xlsx: Blob, sheets: Sheet[], styles: Styles): Promise<Offi
         if (cell.t === "e") Object.assign(cell, { t: "s", v: cell.w ?? "#N/A" });
       }
   });
-  const parts = await unzip(new Uint8Array(write(book, { bookType: "ods", type: "array" }) as ArrayBuffer));
+  const made: ArrayBuffer = write(book, { bookType: "ods", type: "array" }),
+    parts = await unzip(new Uint8Array(made));
   const from = await unzip(bytes),
     content = readPart(parts, "content.xml");
   if (!content) throw new Error("ods");
@@ -82,11 +83,11 @@ async function packed(xlsx: Blob, sheets: Sheet[], styles: Styles): Promise<Offi
   const lost = [
     sheets.some((sheet) => sheet.rules) && tr("die Regeln der bedingten Formatierung", "the rules of the conditional formatting"),
     sheetXml.some((xml) => xml.includes("<dataValidation ")) && tr("die Auswahllisten", "the dropdown lists"),
-    names.some((name) => /^xl\/charts\//.test(name)) && tr("die Diagramme", "the charts"),
-    names.some((name) => /^xl\/media\//.test(name)) && tr("die Bilder", "the pictures"),
-  ].filter((one) => typeof one === "string");
+    names.some((name) => name.startsWith("xl/charts/")) && tr("die Diagramme", "the charts"),
+    names.some((name) => name.startsWith("xl/media/")) && tr("die Bilder", "the pictures"),
+  ].filter((one) => one !== false);
   return {
-    file: new Blob((await zip(whole)) as Uint8Array<ArrayBuffer>[], { type: "application/vnd.oasis.opendocument.spreadsheet" }),
+    file: new Blob((await zip(whole)).map(blobPart), { type: "application/vnd.oasis.opendocument.spreadsheet" }),
     extension: "ods",
     note: lost.length ? tr(`In der OpenDocument-Datei fehlen: ${lost.join(", ")}.`, `The OpenDocument file is without: ${lost.join(", ")}.`) : undefined,
   };
@@ -131,6 +132,7 @@ export function withLooks(xml: string, sheets: Pick<Sheet, "hidden" | "widths" |
 }
 
 const escaped = (text: string) => text.replace(/[&<>"]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[sign]!);
+const ALONG = new Map([["left", "start"], ["center", "center"], ["centerContinuous", "center"], ["right", "end"], ["justify", "justify"]]);
 function cellStyle({ fill, font, border, alignment, num_fmt }: CellStyle, hex: (color: CellStyle["font"]["color"]) => string, styles: Styles): string {
   const line = (side: "left" | "right" | "top" | "bottom") => {
     const one = border[side];
@@ -138,7 +140,7 @@ function cellStyle({ fill, font, border, alignment, num_fmt }: CellStyle, hex: (
     const thick = one.style === "thick" ? "2.25pt" : one.style === "double" ? "2.25pt" : one.style.startsWith("medium") ? "1.5pt" : "0.75pt";
     return ` fo:border-${side}="${thick} ${one.style === "double" ? "double" : one.style === "dotted" ? "dotted" : /dash/i.test(one.style) ? "dashed" : "solid"} ${hex(one.color) || "#000000"}"`;
   };
-  const across = ({ left: "start", center: "center", centerContinuous: "center", right: "end", justify: "justify" } as Record<string, string>)[alignment?.horizontal ?? ""];
+  const across = ALONG.get(alignment?.horizontal ?? "");
   const cell = `${fill.color ? ` fo:background-color="${hex(fill.color)}"` : ""}${line("left")}${line("right")}${line("top")}${line("bottom")}${alignment?.wrap_text ? ' fo:wrap-option="wrap"' : ""}${alignment?.vertical === "top" ? ' style:vertical-align="top"' : alignment?.vertical === "center" ? ' style:vertical-align="middle"' : ' style:vertical-align="bottom"'}${across ? ' style:text-align-source="fix"' : ""}`;
   const ink = hex(font.color);
   // "Inter" in 12 points is what the grid gives a cell without a font.
@@ -164,7 +166,7 @@ function cellStyle({ fill, font, border, alignment, num_fmt }: CellStyle, hex: (
 
 // ---- Number formats ----
 
-const COLORS: Record<string, string> = { black: "#000000", red: "#ff0000", green: "#00ff00", blue: "#0000ff", yellow: "#ffff00", magenta: "#ff00ff", cyan: "#00ffff", white: "#ffffff" };
+const COLORS = new Map([["black", "#000000"], ["red", "#ff0000"], ["green", "#00ff00"], ["blue", "#0000ff"], ["yellow", "#ffff00"], ["magenta", "#ff00ff"], ["cyan", "#00ffff"], ["white", "#ffffff"]]);
 // "#,##0.00 "€";[Red]-#,##0.00" as OpenDocument says it.
 export function odfFormat(code: string, name: string): string {
   if (/^general$/i.test(code)) return "";
@@ -205,7 +207,7 @@ function one(section: string, name: string, more: string, maps = ""): string {
     else if (token.startsWith("\\") && token.length > 1) words += token[1];
     else if (/^_./.test(token)) words += " ";
     else if (/^\*./.test(token)) continue;
-    else if (/^\[\$/.test(token)) words += token.slice(2, -1).replace(/-[\da-f]+$/i, "");
+    else if (token.startsWith("[$")) words += token.slice(2, -1).replace(/-[\da-f]+$/i, "");
     else if ((date || time) && (/^[ymdhs]+(\.0+)?$/.test(unit) || /^s+\.0+$/.test(unit))) {
       at++;
       if (token.startsWith("[")) beyond = true;
@@ -213,10 +215,10 @@ function one(section: string, name: string, more: string, maps = ""): string {
       if (unit[0] === "y") add(`<number:year${style(unit.length > 2)}/>`);
       else if (unit[0] === "d") add(unit.length > 2 ? `<number:day-of-week${style(unit.length > 3)}/>` : `<number:day${style(unit.length > 1)}/>`);
       else if (unit[0] === "h") add(`<number:hours${style(unit.length > 1)}/>`);
-      else if (unit[0] === "s") add(`<number:seconds${style(/^ss/.test(unit))}${unit.includes(".") ? ` number:decimal-places="${unit.split(".")[1].length}"` : ""}/>`);
+      else if (unit[0] === "s") add(`<number:seconds${style(unit.startsWith("ss"))}${unit.includes(".") ? ` number:decimal-places="${unit.split(".")[1].length}"` : ""}/>`);
       else if (minutes || beyond) add(`<number:minutes${style(unit.length > 1)}/>`);
       else add(unit.length > 2 ? `<number:month number:textual="true"${style(unit.length > 3)}/>` : `<number:month${style(unit.length > 1)}/>`);
-    } else if (/^\[/.test(token)) color ||= COLORS[unit] ?? "";
+    } else if (token.startsWith("[")) color ||= COLORS.get(unit) ?? "";
     else if (/^(am\/pm|a\/p)$/.test(low)) add("<number:am-pm/>");
     else if (low === "general") add('<number:number number:min-integer-digits="1"/>');
     else if (token === "@") add("<number:text-content/>");

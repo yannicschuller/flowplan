@@ -2,7 +2,7 @@
 // its sheet and what it shows. Read from a file's own XML and written back
 // into it (chart-xml.ts), filled with the cells' values (chart-data.ts) and
 // drawn (chart-draw.ts). Pure functions, no engine here.
-import type { Chart, Corner, Op, Place, Source, Spec } from "./op";
+import type { Chart, ChartOp, Corner, Op, Place, Source, Spec } from "./op";
 import { isShift, LAST_COLUMN, LAST_ROW, movedSpan, retargeted, shiftFormula, type Area, type Structural } from "./refs";
 
 // Colors for new charts: told apart by most people in this order, on light
@@ -12,13 +12,20 @@ export const COLORS = ["#257DE0", "#F47230", "#00A888", "#E09A00", "#E06A9B", "#
 // ---- What it speaks of ----
 
 const source = <T extends Source | undefined>(one: T, change: (f: string) => string): T => (one?.f === undefined ? one : { ...one, f: change(one.f) });
-export const withFormulas = (spec: Spec, change: (f: string) => string): Spec => ({
-  ...spec,
-  ...(spec.title ? { title: source(spec.title, change) } : {}),
-  ...(spec.x ? { x: { ...spec.x, ...(spec.x.title ? { title: source(spec.x.title, change) } : {}) } } : {}),
-  ...(spec.y ? { y: { ...spec.y, ...(spec.y.title ? { title: source(spec.y.title, change) } : {}) } } : {}),
-  series: spec.series.map((one) => ({ ...one, ...(one.name ? { name: source(one.name, change) } : {}), ...(one.cat ? { cat: source(one.cat, change) } : {}), val: source(one.val, change) })),
-});
+const titled = <T extends { title?: Source }>(one: T, change: (f: string) => string): T => (one.title ? { ...one, title: source(one.title, change) } : { ...one });
+export function withFormulas(spec: Spec, change: (f: string) => string): Spec {
+  const out = titled(spec, change);
+  if (out.x) out.x = titled(out.x, change);
+  if (out.y) out.y = titled(out.y, change);
+  out.series = spec.series.map((series) => {
+    const one = { ...series };
+    if (one.name) one.name = source(one.name, change);
+    if (one.cat) one.cat = source(one.cat, change);
+    one.val = source(one.val, change);
+    return one;
+  });
+  return out;
+}
 
 // ---- Rows and columns that come and go ----
 
@@ -41,15 +48,13 @@ export function shiftedPlace(place: Place, by: Structural): Place {
     i = by.k === "ir" || by.k === "dr" ? 0 : 1;
   if (to[i] > from[i] || (to[i] === from[i] && to[i + 2] > from[i + 2])) return { ...place, from, to };
   // All its cells are gone; it stays as large as it was made.
-  const { to: gone, ...rest } = place;
-  void gone;
+  const { to: _gone, ...rest } = place;
   return { ...rest, from };
 }
-export const shiftedChart = <T extends { at?: Place; spec?: Spec }>(chart: T, own: string, by: Structural, mine: boolean): T => ({
-  ...chart,
-  ...(chart.at && mine ? { at: shiftedPlace(chart.at, by) } : {}),
-  ...(chart.spec ? { spec: withFormulas(chart.spec, (f) => shiftFormula(f, own, by)) } : {}),
-});
+export const shiftedChart = <T extends { at?: Place; spec?: Spec }>(chart: T, own: string, by: Structural, mine: boolean): T => {
+  const there = chart.at && mine ? { ...chart, at: shiftedPlace(chart.at, by) } : { ...chart };
+  return chart.spec ? { ...there, spec: withFormulas(chart.spec, (f) => shiftFormula(f, own, by)) } : there;
+};
 
 // ---- Records ----
 
@@ -66,8 +71,7 @@ export function chartsAfter(all: All, op: Op, name: (s: string) => string): All 
     case "copy":
       return all[op.of] ? { ...all, [op.s]: structuredClone(all[op.of]) } : all;
     case "drop": {
-      const { [op.s]: gone, ...rest } = all;
-      void gone;
+      const { [op.s]: _gone, ...rest } = all;
       all = rest;
       return each((chart) => ({ ...chart, spec: withFormulas(chart.spec, (f) => retargeted(f, name(op.s), () => null)) }));
     }
@@ -84,18 +88,24 @@ export function chartsAfter(all: All, op: Op, name: (s: string) => string): All 
       if (op.gone) {
         if (at < 0) return all;
         list.splice(at, 1);
-      } else if (at >= 0) list[at] = { ...list[at], ...(op.at ? { at: op.at } : {}), ...(op.spec ? { spec: op.spec } : {}) };
-      else if (op.at && op.spec) list.splice(Math.min(list.length, op.z ?? list.length), 0, { id: op.id, at: op.at, spec: op.spec, ...(op.src === undefined ? {} : { src: op.src }) });
-      else return all;
-      const { [op.s]: old, ...rest } = all;
-      void old;
+      } else if (at >= 0) {
+        const chart = { ...list[at] };
+        if (op.at) chart.at = op.at;
+        if (op.spec) chart.spec = op.spec;
+        list[at] = chart;
+      } else if (op.at && op.spec) {
+        const chart: Chart = { id: op.id, at: op.at, spec: op.spec };
+        if (op.src !== undefined) chart.src = op.src;
+        list.splice(Math.min(list.length, op.z ?? list.length), 0, chart);
+      } else return all;
+      const { [op.s]: _old, ...rest } = all;
       return list.length ? { ...all, [op.s]: list } : rest;
     }
     default:
       return all;
   }
 }
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 // The records that make a sheet's charts `mine` again where they are `theirs`.
 export function restoredCharts(s: string, mine: Chart[] = [], theirs: Chart[] = []): Op[] {
   if (mine === theirs || same(mine, theirs)) return [];
@@ -103,8 +113,16 @@ export function restoredCharts(s: string, mine: Chart[] = [], theirs: Chart[] = 
   mine.forEach((chart, z) => {
     const there = theirs.find((one) => one.id === chart.id),
       { id, at, spec, src } = chart;
-    if (!there) out.push({ k: "chart", s, id, at, spec, z, ...(src === undefined ? {} : { src }) });
-    else if (!same(there, chart)) out.push({ k: "chart", s, id, ...(same(there.at, at) ? {} : { at }), ...(same(there.spec, spec) ? {} : { spec }) });
+    if (!there) {
+      const op: ChartOp = { k: "chart", s, id, at, spec, z };
+      if (src !== undefined) op.src = src;
+      out.push(op);
+    } else if (!same(there, chart)) {
+      const op: ChartOp = { k: "chart", s, id };
+      if (!same(there.at, at)) op.at = at;
+      if (!same(there.spec, spec)) op.spec = spec;
+      out.push(op);
+    }
   });
   return out;
 }
@@ -142,8 +160,12 @@ function cornerOf(x: number, y: number, { row, column }: Sizes, last: boolean): 
   return [r, c, dy, dx];
 }
 // The same kind of place there. `free`: whether it grows with its cells.
+// As the records carry it: without what is undefined, and with nothing shared.
+export const plain = <T>(one: T): T => JSON.parse(JSON.stringify(one));
 export const placeAt = (rect: Rect, sizes: Sizes, free = false): Place => {
   const x = Math.max(0, rect.x),
     y = Math.max(0, rect.y);
-  return { from: cornerOf(x, y, sizes, false), ...(free ? {} : { to: cornerOf(x + rect.w, y + rect.h, sizes, true) }), size: [round(rect.w), round(rect.h)] };
+  const from = cornerOf(x, y, sizes, false),
+    size: Place["size"] = [round(rect.w), round(rect.h)];
+  return free ? { from, size } : { from, to: cornerOf(x + rect.w, y + rect.h, sizes, true), size };
 };

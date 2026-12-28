@@ -1,13 +1,16 @@
 // Cells on the clipboard: as Flowplan's own record, as a table for Excel,
 // mails and documents, and as text; and back from tables of Excel,
 // LibreOffice, Google Sheets and web pages, and from text and CSV.
-import type { BorderStyle, CellStyle, Color } from "@ironcalc/wasm";
+import { BorderStyle, type CellStyle, type Color, type HorizontalAlignment, type VerticalAlignment } from "@ironcalc/wasm";
+import { z } from "zod";
 import type { ClipCell, Op } from "./op";
-import { LAST_COLUMN, LAST_ROW, type Area } from "./refs";
+import { inBlock, LAST_COLUMN, LAST_ROW, type Area } from "./refs";
 import type { SheetView } from "./view";
 
 export const CELLS = "application/x-flowplan-cells";
 type Clip = { v: 1; id: string; file: string; s: string; a: Area; l: string; cells: [number, [number, ClipCell][]][]; values: [number, number, string][]; merged: Area[] };
+const envelope = z.object({ v: z.literal(1), id: z.string(), file: z.string(), s: z.string(), a: z.tuple([z.number(), z.number(), z.number(), z.number()]), l: z.string(), cells: z.array(z.unknown()), values: z.array(z.unknown()), merged: z.array(z.unknown()) });
+const clipped = z.custom<Clip>((value) => envelope.safeParse(value).success);
 export type Clipping = { text: string; html: string; cells: string };
 const MOST = 200_000;
 
@@ -34,7 +37,7 @@ export function copyCells(view: SheetView, file: string, cut: boolean): Clipping
         content = m.getCellContent(i, r, c),
         shown = m.getFormattedCellValue(i, r, c),
         array = content ? m.getCellArrayStructure(i, r, c) : "SingleCell";
-      const spill = typeof array === "object" && ("DynamicChild" in array || "ArrayChild" in array);
+      const spill = inBlock(array) && ("DynamicChild" in array || "ArrayChild" in array);
       line.push([c, { text: spill ? "" : content, style, is_spill: spill }]);
       if (spill || content.startsWith("=")) {
         const n = number(r, c);
@@ -75,14 +78,15 @@ function cssOf(style: CellStyle, hex: (colour: Color) => string, number: boolean
 }
 
 export type Pasted = { get: (type: string) => string };
+export type Pasting = { ops: Op[]; a: Area };
 // What pasting changes; `values`: only what the cells say.
-export function pasteCells(view: SheetView, file: string, from: Pasted, values = false): { ops: Op[]; a: Area } | null {
+export function pasteCells(view: SheetView, file: string, from: Pasted, values = false): Pasting | null {
   const { s, a } = view.selection();
   const own = from.get(CELLS);
   if (own) {
     try {
-      const clip = JSON.parse(own) as Clip;
-      if (clip.v === 1) return ownCells(view, file, clip, s, a, values);
+      const clip = clipped.safeParse(JSON.parse(own));
+      if (clip.success) return ownCells(view, file, clip.data, s, a, values);
     } catch {}
   }
   const html = from.get("text/html"),
@@ -124,12 +128,12 @@ const covered = (a: Area, height: number, width: number): Area => {
     end = list[list.length - 1];
   return [a[0], a[1], Math.min(LAST_ROW, end[0] + height - 1), Math.min(LAST_COLUMN, end[1] + width - 1)];
 };
-function ownCells(view: SheetView, file: string, clip: Clip, s: string, a: Area, values: boolean): { ops: Op[]; a: Area } {
+function ownCells(view: SheetView, file: string, clip: Clip, s: string, a: Area, values: boolean): Pasting {
   const height = clip.a[2] - clip.a[0] + 1,
     width = clip.a[3] - clip.a[1] + 1,
     here = clip.file === file && view.book.index(clip.s) >= 0,
     cut = here && !values && view.cut?.id === clip.id;
-  const places = cut ? ([[a[0], a[1]]] as [number, number][]) : tiles(a, height, width);
+  const places: [number, number][] = cut ? [[a[0], a[1]]] : tiles(a, height, width);
   if (values) {
     const known = new Map(clip.values.map(([r, c, text]) => [`${r}:${c}`, text]));
     const t = clip.cells.map(([r, line]) => line.map(([c, cell]) => known.get(`${r}:${c}`) ?? cell.text));
@@ -208,7 +212,7 @@ function tableOf(html: string, view: SheetView): Table | null {
     const texts: string[] = (out.rows[r] ??= []),
       looks: (CellStyle | null)[] = (out.styles[r] ??= []);
     let c = 0;
-    for (const td of [...tr.cells]) {
+    for (const td of Array.from(tr.cells)) {
       while (taken.has(`${r}:${c}`)) texts[c++] ??= "";
       const [h, w] = [Math.min(td.rowSpan || 1, table.rows.length - r), Math.min(td.colSpan || 1, 200)];
       if (h > 1 || w > 1) {
@@ -233,19 +237,30 @@ function tableOf(html: string, view: SheetView): Table | null {
   const width = Math.max(0, ...out.rows.map((row) => row.length));
   return width ? { ...out, rows: out.rows.map((row) => Array.from({ length: width }, (_, i) => row[i] ?? "")) } : null;
 }
+// What Google Sheets says about a cell: its number is under "3".
+const sheetsValue = z.object({ "3": z.number() });
 const sheetsNumber = (value: string | null) => {
   try {
-    const n = value ? (JSON.parse(value) as Record<string, unknown>)["3"] : null;
-    return typeof n === "number" ? String(n) : null;
+    const said = value ? sheetsValue.safeParse(JSON.parse(value)) : null;
+    return said?.success ? String(said.data["3"]) : null;
   } catch {
     return null;
   }
 };
+// Stands for a new line while the spaces are tidied up.
+const BREAKS = new RegExp(String.raw` ?\u0001 ?`, "g");
 function wordsOf(td: Element): string {
   for (const br of td.querySelectorAll("br")) br.replaceWith("\u0001");
   for (const block of td.querySelectorAll("p,div,li")) if (block.nextElementSibling) block.append("\u0001");
-  return (td.textContent ?? "").replace(/[\s\u00a0]+/g, " ").replace(/ ?\u0001 ?/g, "\n").trim();
+  return (td.textContent ?? "").replace(/[\s\u00a0]+/g, " ").replace(BREAKS, "\n").trim();
 }
+const ACROSS: HorizontalAlignment[] = ["left", "center", "right", "justify"];
+const LINES = new Map([
+  ["double", BorderStyle.Double],
+  ["dotted", BorderStyle.Dotted],
+  ["dashed", BorderStyle.MediumDashed],
+]);
+const thick = (px: number) => (px > 2.4 ? BorderStyle.Thick : px > 1.4 ? BorderStyle.Medium : BorderStyle.Thin);
 function lookOf(css: Map<string, string>, td: HTMLTableCellElement, blank: CellStyle, office: boolean): CellStyle | null {
   const style = structuredClone(blank);
   let any = false;
@@ -263,8 +278,11 @@ function lookOf(css: Map<string, string>, td: HTMLTableCellElement, blank: CellS
   const align = /^(left|center|right|justify)/.exec(css.get("text-align") ?? "")?.[1],
     vertical = /^(top|middle|center)/.exec(css.get("vertical-align") ?? "")?.[1],
     wraps = office && /normal|pre-wrap/.test(css.get("white-space") ?? "") && (td.textContent ?? "").length > 0 && /pre-wrap|normal/.test(td.getAttribute("style") ?? "");
-  if ((align && align !== "left") || (vertical && vertical !== "bottom" && office) || wraps)
-    set(() => (style.alignment = { horizontal: (align ?? "general") as never, vertical: (vertical === "top" ? "top" : vertical ? "center" : "bottom") as never, wrap_text: !!wraps }));
+  if ((align && align !== "left") || (vertical && vertical !== "bottom" && office) || wraps) {
+    const horizontal = ACROSS.find((one) => one === align) ?? "general",
+      down: VerticalAlignment = vertical === "top" ? "top" : vertical ? "center" : "bottom";
+    set(() => (style.alignment = { horizontal, vertical: down, wrap_text: !!wraps }));
+  }
   if (!office) return any ? style : null;
   const colour = colourOf(css.get("color")),
     paper = colourOf(css.get("background-color") ?? css.get("background"));
@@ -281,17 +299,17 @@ function lookOf(css: Map<string, string>, td: HTMLTableCellElement, blank: CellS
       kind = /solid|dashed|dotted|double/.exec(m ?? "")?.[0];
     if (!m || !px || !+px[1] || !kind) continue;
     const width = +px[1] * (px[2] === "pt" ? 4 / 3 : 1);
-    set(() => (style.border[side] = { style: (kind === "double" ? "double" : kind === "dotted" ? "dotted" : kind === "dashed" ? "mediumdashed" : width > 2.4 ? "thick" : width > 1.4 ? "medium" : "thin") as BorderStyle, color: colourOf(m.replace(px[0], "").replace(kind, "")) || "#000000" }));
+    set(() => (style.border[side] = { style: LINES.get(kind) ?? thick(width), color: colourOf(m.replace(px[0], "").replace(kind, "")) || "#000000" }));
   }
   const format = formatOf(css.get("mso-number-format")) ?? formatOf(/;([^;]*;)?([^;]+)$/.exec(td.getAttribute("sdnum") ?? "")?.[2]);
   if (format && format !== "general") set(() => (style.num_fmt = format));
   return any ? style : null;
 }
-const NAMED: Record<string, string> = { general: "general", standard: "#,##0.00", fixed: "0.00", percent: "0.00%", "short date": "dd.mm.yyyy", "medium date": "d. mmm yy", "short time": "hh:mm", "long time": "hh:mm:ss", scientific: "0.00E+00", "\\@": "@" };
+const NAMED = new Map([["general", "general"], ["standard", "#,##0.00"], ["fixed", "0.00"], ["percent", "0.00%"], ["short date", "dd.mm.yyyy"], ["medium date", "d. mmm yy"], ["short time", "hh:mm"], ["long time", "hh:mm:ss"], ["scientific", "0.00E+00"], ["\\@", "@"]]);
 function formatOf(text: string | undefined): string | null {
   if (!text) return null;
   const raw = text.replace(/^["']|["']$/g, "");
-  const named = NAMED[raw.toLowerCase()];
+  const named = NAMED.get(raw.toLowerCase());
   if (named) return named;
   const code = raw.replace(/\\(?=[^\\])/g, "").replace(/^\[\$-[\w]+\]/, "");
   return /^[\s#0?,.%@;:"$€£\-+()/\\_*[\]a-zA-Z]+$/.test(code) && /[#0?dmyhs]/i.test(code) ? code : null;

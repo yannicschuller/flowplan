@@ -1,9 +1,9 @@
 // Dropdown lists between files, what people see and what they type.
 import type { Model } from "@ironcalc/wasm";
-import { areaOf, relativeFormula, type Area } from "./refs";
+import { areaOf, inBlock, relativeFormula, type Area } from "./refs";
 import { corner, listAt } from "./own";
 import type { List } from "./op";
-import { child, escape, type Tag } from "./package";
+import { child, escape, type Attributes, type Tag } from "./package";
 import { bare } from "./xml-values";
 import { areaList, areaNames } from "./rules";
 import type { Book } from "./book";
@@ -11,6 +11,7 @@ import type { Book } from "./book";
 // ---- Files ----
 
 const OWN = new Set(["type", "sqref", "errorStyle", "showErrorMessage", "uid"]);
+const STYLES: List["strict"][] = ["stop", "warning", "information"];
 // null: another kind of validation, or cells nobody can read: it only stays.
 export function listOf(tag: Tag): List | null {
   if (tag.at.type !== "list") return null;
@@ -20,10 +21,16 @@ export function listOf(tag: Tag): List | null {
   if (!formula || !areas.length) return null;
   const more = Object.fromEntries(Object.entries(tag.at).filter(([name]) => !OWN.has(name) && !name.includes(":")));
   const stops = tag.at.showErrorMessage === "1" || tag.at.showErrorMessage === "true";
-  return { areas, formula: bare(formula), strict: stops ? ((tag.at.errorStyle as List["strict"]) ?? "stop") : "none", ...(Object.keys(more).length ? { more } : {}) };
+  const list: List = { areas, formula: bare(formula), strict: stops ? (STYLES.find((style) => style === tag.at.errorStyle) ?? "stop") : "none" };
+  if (Object.keys(more).length) list.more = more;
+  return list;
 }
 export function listXml({ areas, formula, strict, more = {} }: List, spelled: (formula: string) => string): string {
-  const at = { ...(strict === "warning" || strict === "information" ? { errorStyle: strict } : {}), ...more, ...(strict === "none" ? {} : { showErrorMessage: "1" }), sqref: areaNames(areas) };
+  const at: Attributes = {};
+  if (strict === "warning" || strict === "information") at.errorStyle = strict;
+  Object.assign(at, more);
+  if (strict !== "none") at.showErrorMessage = "1";
+  at.sqref = areaNames(areas);
   return `<dataValidation type="list"${Object.entries(at)
     .map(([name, value]) => ` ${name}="${escape(value)}"`)
     .join("")}><formula1>${escape(spelled(formula))}</formula1></dataValidation>`;
@@ -61,7 +68,7 @@ export function choices(view: ListView, list: List, r: number, c: number): Choic
     m.setUserInput(i, y, x, `=${formula}`);
     m.evaluate();
     const array = m.getCellArrayStructure(i, y, x),
-      [w, h] = typeof array !== "string" && "DynamicAnchor" in array ? array.DynamicAnchor : [1, 1];
+      [w, h] = inBlock(array) && "DynamicAnchor" in array ? array.DynamicAnchor : [1, 1];
     m.setLanguage(view.language);
     m.setLocale(view.language);
     if (m.getCellType(i, y, x) === 16) return [];

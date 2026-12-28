@@ -29,7 +29,7 @@ export const foreignName = (what: Foreign | undefined, t: T): string =>
   })[what ?? "unknown"];
 export const foreignText = (spec: Spec, t: T) => (spec.kind === "other" ? t(`${foreignName(spec.what, t)}: hier nicht zu sehen, bleibt in der Datei erhalten.`, `${foreignName(spec.what, t)}: not shown here, stays in the file.`) : "");
 // "Column chart: Sales by region. North, South", for whoever does not see it.
-export function describe(spec: Spec, data: ChartData, t: T): string {
+export function chartName(spec: Spec, data: ChartData, t: T): string {
   const title = data.title.trim(),
     names = data.series.map((one) => one.name).filter((name) => name && name !== title);
   const kind = spec.kind === "other" ? foreignName(spec.what, t) : kindName(spec, t);

@@ -1,5 +1,6 @@
 // Search and replace over the cells of a sheet or of all of them.
 import type { Op } from "./op";
+import { inBlock } from "./refs";
 import { unmarked, type SheetView } from "./view";
 
 export type Search = { query: string; exact: boolean; whole: boolean; formulas: boolean; everywhere: boolean };
@@ -59,15 +60,16 @@ export function replaced(view: SheetView, { s, r, c }: Hit, what: Search, by: st
   if (!matcher(what)(text)) return null;
   // A part of a filled range has no content of its own.
   const array = m.getCellArrayStructure(i, r, c);
-  if (typeof array !== "string" && !("DynamicAnchor" in array)) return null;
+  if (inBlock(array) && !("DynamicAnchor" in array)) return null;
   // A time that is not shown would be lost.
   if (!formula && m.getCellType(i, r, c) === 1 && !text.includes(":") && !/^-?[\d.,\s]+$/.test(text) && !Number.isInteger(Number(view.book.exact(i, r, c).replace(",", ".")))) return null;
   if (what.whole) return quote + by;
   const wanted = what.query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return quote + text.replace(new RegExp(wanted, what.exact ? "gu" : "giu"), () => by);
 }
+type Replaced = { done: number; kept: number };
 // All of them as one step; how many, and how many had to stay.
-export function replaceAll(view: SheetView, hits: Hit[], what: Search, by: string): { done: number; kept: number } {
+export function replaceAll(view: SheetView, hits: Hit[], what: Search, by: string): Replaced {
   const lines = new Map<string, { s: string; c: number; cells: [number, string][] }>();
   let done = 0;
   for (const hit of hits) {

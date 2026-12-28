@@ -1,35 +1,37 @@
 "use client";
 // The conditional formats of a sheet: all of them in the order they count,
 // and the form to make or change one. Each change is a record (ops.ts).
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowUp, CaretDown, Plus, Trash } from "@phosphor-icons/react";
-import type { CfRuleInput, Color, Dxf } from "@ironcalc/wasm";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ArrowUp, Plus, Trash } from "@phosphor-icons/react";
+import type { CfRuleInput, Color, Dxf, PeriodType } from "@ironcalc/wasm";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { holds, newId } from "./own";
 import type { Rule } from "./op";
-import { Field, Panel, shortNames, showWrong, Tick, useAreas } from "./panel";
+import { chosenOf, Field, Panel, shortNames, showWrong, Tick, useAreas, useTerms } from "./panel";
 import { BARS, draftOf, fresh, LOOKS, ruleOfDraft, scaled, SCALES, TEXTS, VALUES, type Draft, type Kind, type Limit } from "./rule-form";
 import { ICONS } from "./rules";
-import { Terms } from "./terms";
-import { ColourButton, swatch } from "./toolbar";
+import type { Terms } from "./terms";
+import { ColourButton } from "./toolbar";
 import type { SheetView } from "./view";
 
 type T = ReturnType<typeof useT>;
 const DATES = ["Today", "Yesterday", "Tomorrow", "Last7Days", "ThisWeek", "LastWeek", "NextWeek", "ThisMonth", "LastMonth", "NextMonth"] as const;
-const dates = (t: T): Record<string, string> => ({
-  Today: t("heute", "today"),
-  Yesterday: t("gestern", "yesterday"),
-  Tomorrow: t("morgen", "tomorrow"),
-  Last7Days: t("in den letzten 7 Tagen", "in the last 7 days"),
-  ThisWeek: t("diese Woche", "this week"),
-  LastWeek: t("letzte Woche", "last week"),
-  NextWeek: t("nächste Woche", "next week"),
-  ThisMonth: t("diesen Monat", "this month"),
-  LastMonth: t("letzten Monat", "last month"),
-  NextMonth: t("nächsten Monat", "next month"),
-});
+const dates = (t: T) =>
+  new Map<PeriodType, string>([
+    ["Today", t("heute", "today")],
+    ["Yesterday", t("gestern", "yesterday")],
+    ["Tomorrow", t("morgen", "tomorrow")],
+    ["Last7Days", t("in den letzten 7 Tagen", "in the last 7 days")],
+    ["ThisWeek", t("diese Woche", "this week")],
+    ["LastWeek", t("letzte Woche", "last week")],
+    ["NextWeek", t("nächste Woche", "next week")],
+    ["ThisMonth", t("diesen Monat", "this month")],
+    ["LastMonth", t("letzten Monat", "last month")],
+    ["NextMonth", t("nächsten Monat", "next month")],
+  ]);
+const LIMITS: Limit["by"][] = ["edge", "number", "percent", "percentile", "formula"];
 const groups = (t: T): [string, [Kind, string][]][] => [
   [
     t("Wert der Zelle", "Cell value"),
@@ -103,9 +105,9 @@ function describe(draft: Draft, t: T): string {
       .find(([kind]) => kind === draft.kind)?.[1] ?? "",
   );
   if (draft.kind === "between" || draft.kind === "outside") return t(`${name} ${draft.a} und ${draft.b}`, `${name} ${draft.a} and ${draft.b}||condition`);
-  if (draft.kind in VALUES) return `${name} ${draft.a}`;
-  if (draft.kind in TEXTS) return `${name}: ${draft.a}`;
-  if (draft.kind === "date") return `${name} ${dates(t)[draft.period] ?? ""}`;
+  if (VALUES.has(draft.kind)) return `${name} ${draft.a}`;
+  if (TEXTS.has(draft.kind)) return `${name}: ${draft.a}`;
+  if (draft.kind === "date") return `${name} ${dates(t).get(draft.period) ?? ""}`;
   if (draft.kind === "formula") return draft.a;
   if (draft.kind === "top" || draft.kind === "bottom") return `${name}: ${draft.rank}${draft.percent ? " %" : ""}`;
   return name;
@@ -122,29 +124,34 @@ const dressed = (look: Dxf, hex: (color: Color) => string) => (el: HTMLElement |
   el.style.fontStyle = look.font?.i ? "italic" : "";
   el.style.textDecoration = [look.font?.u && "underline", look.font?.strike && "line-through"].filter(Boolean).join(" ");
 };
-const graded = (colors: string[]) => (el: HTMLElement | null) => void (el && (el.style.backgroundImage = `linear-gradient(to right, ${colors.join(", ")})`));
-const barred = (color: string) => (el: HTMLElement | null) => void (el && (el.style.backgroundImage = `linear-gradient(to right, ${color} 65%, ${PAPER.fill} 65%)`));
+const graded = (colors: string[]) => (el: HTMLElement | null) => {
+  if (el) el.style.backgroundImage = `linear-gradient(to right, ${colors.join(", ")})`;
+};
+const barred = (color: string) => (el: HTMLElement | null) => {
+  if (el) el.style.backgroundImage = `linear-gradient(to right, ${color} 65%, ${PAPER.fill} 65%)`;
+};
+const isHex = (color: Color): color is string => typeof color === "string";
+const SIGNS = new Map([
+  ["ArrowUp", "M8 2l5 6h-3v6H6V8H3z"],
+  ["ArrowDown", "M8 14l5-6h-3V2H6v6H3z"],
+  ["ArrowRight", "M14 8L8 3v3H2v4h6v3z"],
+  ["ArrowAngleUp", "M13 3v8l-2.5-2.5L5 14l-3-3 5.500-5.500L5 3z"],
+  ["ArrowAngleDown", "M13 13V5l-2.500 2.500L5 2 2 5l5.500 5.500L5 13z"],
+  ["Circle", "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z"],
+  ["Rhombus", "M8 1l7 7-7 7-7-7z"],
+  ["TriangleUpFilled", "M8 2l7 12H1z"],
+  ["Flag", "M3 1v14h2v-5h9l-3-4 3-4H3z"],
+  ["Check", "M2 8l2-2 3 3 6-6 2 2-8 8z"],
+  ["Cross", "M3 5l2-2 3 3 3-3 2 2-3 3 3 3-2 2-3-3-3 3-2-2 3-3z"],
+  ["Exclamation", "M6 1h4l-.8 9H6.800zM6.500 12h3v3h-3z"],
+]);
 function Signs({ name, reversed }: { name: string; reversed: boolean }) {
   const list = reversed ? [...ICONS[name]].reverse() : ICONS[name];
-  const shapes: Record<string, string> = {
-    ArrowUp: "M8 2l5 6h-3v6H6V8H3z",
-    ArrowDown: "M8 14l5-6h-3V2H6v6H3z",
-    ArrowRight: "M14 8L8 3v3H2v4h6v3z",
-    ArrowAngleUp: "M13 3v8l-2.5-2.5L5 14l-3-3 5.500-5.500L5 3z",
-    ArrowAngleDown: "M13 13V5l-2.500 2.500L5 2 2 5l5.500 5.500L5 13z",
-    Circle: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z",
-    Rhombus: "M8 1l7 7-7 7-7-7z",
-    TriangleUpFilled: "M8 2l7 12H1z",
-    Flag: "M3 1v14h2v-5h9l-3-4 3-4H3z",
-    Check: "M2 8l2-2 3 3 6-6 2 2-8 8z",
-    Cross: "M3 5l2-2 3 3 3-3 2 2-3 3 3 3-2 2-3-3-3 3-2-2 3-3z",
-    Exclamation: "M6 1h4l-.8 9H6.800zM6.500 12h3v3h-3z",
-  };
   return (
     <span className="sheet-signs" aria-hidden>
       {list.map(([icon, color], n) => (
-        <svg key={n} viewBox="0 0 16 16" fill={typeof color === "string" ? color : undefined}>
-          <path d={shapes[icon]} />
+        <svg key={n} viewBox="0 0 16 16" fill={isHex(color) ? color : undefined}>
+          <path d={SIGNS.get(icon)} />
         </svg>
       ))}
     </span>
@@ -165,8 +172,7 @@ function Sample({ draft, hex, children }: { draft: Draft; hex: (color: Color) =>
 export function RulesPanel({ view, close }: { view: SheetView; close: () => void }) {
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
-  const terms = useMemo(() => new Terms(view), [view]);
-  useEffect(() => () => terms.free(), [terms]);
+  const terms = useTerms(view);
   // One of the list, or a new one.
   const [open, setOpen] = useState<Rule | "new" | null>(null);
   const s = view.sheet,
@@ -214,7 +220,7 @@ export function RulesPanel({ view, close }: { view: SheetView; close: () => void
     </Panel>
   );
 }
-const bodyOf = ({ areas, rule, src }: Rule) => ({ areas, rule, ...(src === undefined ? {} : { src }) });
+const bodyOf = ({ areas, rule, src }: Rule) => ({ areas, rule, ...(src !== undefined && { src }) });
 
 function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView; rule: Rule | null; start: Draft; terms: Terms; hex: (color: Color) => string; back: () => void; close: () => void }) {
   const t = useT();
@@ -227,7 +233,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
   const set = (change: Partial<Draft>) => setDraft((now) => ({ ...now, ...change }));
   const { kind } = draft,
     shows = !["scale", "bar", "icons"].includes(kind),
-    value = kind in VALUES;
+    value = VALUES.has(kind);
   const save = () => {
     setTried(true);
     showWrong(form.current);
@@ -235,10 +241,10 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
     if (!made || view.book.index(s) < 0) return;
     const still = view.book.info.rules?.[s]?.find((one) => one.id === rule?.id);
     const same = still && JSON.stringify(still.rule) === JSON.stringify(made);
-    view.run([{ k: "rule", s, id: rule?.id ?? newId(), rule: { areas: range.areas!, rule: made, ...(same && still.src !== undefined ? { src: still.src } : {}) } }]);
+    view.run([{ k: "rule", s, id: rule?.id ?? newId(), rule: { areas: range.areas!, rule: made, ...(same && still.src !== undefined && { src: still.src }) } }]);
     back();
   };
-  const wrong = (typed: string) => tried && (!typed.trim() ? t("Hier fehlt noch ein Wert.", "A value is missing here.") : kind in TEXTS || terms.english(kind === "formula" ? typed.trim().replace(/^(?!=)/, "=") : typed) !== null ? false : t("Diese Formel stimmt nicht.", "This formula is not right."));
+  const wrong = (typed: string) => tried && (!typed.trim() ? t("Hier fehlt noch ein Wert.", "A value is missing here.") : TEXTS.has(kind) || terms.english(kind === "formula" ? typed.trim().replace(/^(?!=)/, "=") : typed) !== null ? false : t("Diese Formel stimmt nicht.", "This formula is not right."));
   const bad = tried && (!range.areas || !ruleOfDraft(draft, (typed) => terms.english(typed)));
   const color = (label: string, value: string, empty: string, pick: (color: string) => void) => <ColourButton label={label} value={value} empty={empty} pick={pick} />;
   const { look } = draft;
@@ -275,7 +281,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
           <input type="text" value={range.text} spellCheck={false} autoCapitalize="characters" onChange={(event) => range.setText(event.target.value)} />
         </Field>
         <Field label={t("Regel", "Rule")}>
-          <Select value={kind} onChange={(event) => set({ kind: event.target.value as Kind })}>
+          <Select value={kind} onChange={(event) => set({ kind: chosenOf(groups(t).flatMap(([, list]) => list.map(([one]) => one)), event.target.value, kind) })}>
             {groups(t).map(([name, list]) => (
               <optgroup key={name} label={name}>
                 {list.map(([one, label]) => (
@@ -287,8 +293,8 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
             ))}
           </Select>
         </Field>
-        {(value || kind in TEXTS) && (
-          <Field label={kind in TEXTS ? t("Text", "Text") : kind === "between" || kind === "outside" ? t("Von", "From") : t("Wert", "Value")} hint={value ? t("Zahl, Text, Datum oder Formel, z. B. =$D$1", "Number, text, date or formula, e.g. =$D$1") : undefined} wrong={wrong(draft.a)}>
+        {(value || TEXTS.has(kind)) && (
+          <Field label={TEXTS.has(kind) ? t("Text", "Text") : kind === "between" || kind === "outside" ? t("Von", "From") : t("Wert", "Value")} hint={value ? t("Zahl, Text, Datum oder Formel, z. B. =$D$1", "Number, text, date or formula, e.g. =$D$1") : undefined} wrong={wrong(draft.a)}>
             <input type="text" value={draft.a} spellCheck={false} onChange={(event) => set({ a: event.target.value })} />
           </Field>
         )}
@@ -304,10 +310,10 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
         )}
         {kind === "date" && (
           <Field label={t("Zeitraum", "Period")}>
-            <Select value={draft.period} onChange={(event) => set({ period: event.target.value as Draft["period"] })}>
+            <Select value={draft.period} onChange={(event) => set({ period: chosenOf(DATES, event.target.value, draft.period) })}>
               {DATES.map((one) => (
                 <option key={one} value={one}>
-                  {upper(dates(t)[one])}
+                  {upper(dates(t).get(one) ?? "")}
                 </option>
               ))}
             </Select>
@@ -336,7 +342,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
               const change = (next: Partial<Draft["points"][number]>) => set({ points: draft.points.map((one, i) => (i === n ? { ...one, ...next } : one)) });
               return (
                 <div key={n} className="sheet-point" role="group" aria-label={name}>
-                  <Select aria-label={name} value={point.limit.by} onChange={(event) => change({ limit: { by: event.target.value as Limit["by"], value: event.target.value === "edge" ? "" : point.limit.value || "50" } })}>
+                  <Select aria-label={name} value={point.limit.by} onChange={(event) => change({ limit: { by: chosenOf(LIMITS, event.target.value, point.limit.by), value: event.target.value === "edge" ? "" : point.limit.value || "50" } })}>
                     {(!n || last) && <option value="edge">{name}</option>}
                     {limits.map(([by, label]) => (
                       <option key={by} value={by}>
@@ -390,7 +396,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
                 </button>
               ))}
             </div>
-            <div className="sheet-letters">
+            <div className="office-sheet-letters">
               <button type="button" aria-label={t("Fett", "Bold")} aria-pressed={!!look.font?.b} onClick={() => letters({ b: look.font?.b ? undefined : true })}>
                 <b>B</b>
               </button>

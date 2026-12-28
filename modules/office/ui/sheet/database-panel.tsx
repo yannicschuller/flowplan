@@ -1,9 +1,10 @@
 "use client";
 // Choosing a Flowplan database and the view whose columns and records are
 // written into the sheet.
-import { useContext, useEffect, useMemo, useState } from "react";
-import type { Page, View, Field as Property } from "@/modules/shared/types";
+import { useCallback, useContext, useMemo, useState } from "react";
+import type { View, Field as Property } from "@/modules/shared/types";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
+import type { PageRef } from "@/modules/database-model/database-labels";
 import { DatabaseLabelsContext, DatabaseOptions, useDatabaseGroups } from "@/modules/database-model/ui/database-picker";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { fetchExport } from "@/modules/document-model/ui/export-fetch";
@@ -11,6 +12,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { windowUrl } from "@/modules/databases/ui/row-window";
 import { Select } from "@/modules/ui/ui/select";
 import { api, showNotice } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { columnsOf, insert, MOST_ROWS, occupied, placeFor, table } from "./database";
 import { areaName } from "./refs";
@@ -21,31 +23,33 @@ type Schema = { id: string; fields: Property[]; views: View[] };
 // Views that are not a list of records.
 const OTHER: View["type"][] = ["form", "flowlet"];
 
+type Answer = { database?: { fields: Property[]; views: View[] }; encrypted?: unknown };
+// The workspace's pages come here as they are, although only their names are promised.
+const isDatabase = (page: PageRef) => "kind" in page && page.kind === "database";
+
 export function DatabasePanel({ view, close }: { view: SheetView; close: () => void }) {
   const t = useT();
   const { pages } = useContext(DatabaseLabelsContext);
-  const databases = useMemo(() => pages.filter((page) => (page as Page).kind === "database"), [pages]),
+  const databases = useMemo(() => pages.filter(isDatabase), [pages]),
     groups = useDatabaseGroups(databases);
   const [id, setId] = useState(""),
     [schema, setSchema] = useState<Schema | null>(null),
     [viewId, setViewId] = useState(""),
     [problem, setProblem] = useState(""),
     [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!id) return;
-    const stop = new AbortController();
-    api<{ database?: { fields: Property[]; views: View[] }; encrypted?: unknown }>(`/api/pages/${id}?rows=window`, undefined, {}, stop.signal)
-      .then(({ database, encrypted }) => {
-        if (stop.signal.aborted || !database) return;
-        // The server can't read those, and a file would hold them in the open.
-        if (encrypted) return setProblem(t("Datenbanken aus Ende-zu-Ende-verschlüsselten Bereichen lassen sich nicht einfügen.", "Databases of end-to-end encrypted spaces can't be inserted."));
-        const views = database.views.filter((one) => !OTHER.includes(one.type));
-        setSchema({ id, fields: database.fields, views });
-        setViewId((views.find((one) => one.default) ?? views[0])?.id ?? "");
-      })
-      .catch((error: Error) => !stop.signal.aborted && setProblem(error.message));
-    return () => stop.abort();
-  }, [id, t]);
+  const load = useCallback(async (signal: AbortSignal) => (id ? api<Answer>(`/api/pages/${id}?rows=window`, undefined, {}, signal) : null), [id]);
+  useAbortableTask(load, {
+    onSuccess(answer) {
+      if (!answer?.database) return;
+      const { database, encrypted } = answer;
+      // The server can't read those, and a file would hold them in the open.
+      if (encrypted) return setProblem(t("Datenbanken aus Ende-zu-Ende-verschlüsselten Bereichen lassen sich nicht einfügen.", "Databases of end-to-end encrypted spaces can't be inserted."));
+      const views = database.views.filter((one) => !OTHER.includes(one.type));
+      setSchema({ id, fields: database.fields, views });
+      setViewId((views.find((one) => one.default) ?? views[0])?.id ?? "");
+    },
+    onError: (error) => setProblem(error.message),
+  });
   const chosen = schema?.id === id ? schema : null;
   const from = chosen?.views.find((one) => one.id === viewId);
   const put = async () => {
@@ -83,12 +87,15 @@ export function DatabasePanel({ view, close }: { view: SheetView; close: () => v
       title={t("K-Note-Datenbank einfügen", "Insert K-Note database")}
       close={close}
       foot={
-        <Button variant="primary" disabled={!from || busy} onClick={() => void put()}>
+        <Button variant="primary" disabled={!from || busy} onClick={() => put().catch(console.error)}>
           {busy ? t("Wird eingefügt …", "Inserting …") : t("Einfügen", "Insert")}
         </Button>
       }
     >
-      <form className="sheet-form" onSubmit={(event) => (event.preventDefault(), void put())}>
+      <form className="sheet-form" onSubmit={(event) => {
+          event.preventDefault();
+          put().catch(console.error);
+        }}>
         {databases.length ? (
           <Field label={t("Datenbank", "Database")} wrong={problem}>
             <Select

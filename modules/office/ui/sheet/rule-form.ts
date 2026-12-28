@@ -2,10 +2,11 @@
 import type { CfRuleInput, Cfvo, Color, ColorScaleThreshold, Dxf, PeriodType, TextOperator, ValueOperator } from "@ironcalc/wasm";
 import { iconSet, iconSetName } from "./rules";
 
-export const VALUES: Record<string, ValueOperator> = { gt: "GreaterThan", ge: "GreaterThanOrEqual", lt: "LessThan", le: "LessThanOrEqual", eq: "Equal", ne: "NotEqual", between: "Between", outside: "NotBetween" };
-export const TEXTS: Record<string, TextOperator> = { contains: "Contains", lacks: "DoesNotContain", begins: "BeginsWith", ends: "EndsWith" };
-const PLAIN = { duplicates: "DuplicateValues", unique: "UniqueValues", blank: "Blanks", filled: "NotBlanks", errors: "Errors", fine: "NoErrors", above: "AboveAverage", below: "BelowAverage" } as const;
-export type Kind = keyof typeof PLAIN | "gt" | "ge" | "lt" | "le" | "eq" | "ne" | "between" | "outside" | "contains" | "lacks" | "begins" | "ends" | "date" | "top" | "bottom" | "scale" | "bar" | "icons" | "formula";
+export const VALUES = new Map<Kind, ValueOperator>([["gt", "GreaterThan"], ["ge", "GreaterThanOrEqual"], ["lt", "LessThan"], ["le", "LessThanOrEqual"], ["eq", "Equal"], ["ne", "NotEqual"], ["between", "Between"], ["outside", "NotBetween"]]);
+export const TEXTS = new Map<Kind, TextOperator>([["contains", "Contains"], ["lacks", "DoesNotContain"], ["begins", "BeginsWith"], ["ends", "EndsWith"]]);
+type Plain = "DuplicateValues" | "UniqueValues" | "Blanks" | "NotBlanks" | "Errors" | "NoErrors" | "AboveAverage" | "BelowAverage";
+const PLAIN = new Map<Kind, Plain>([["duplicates", "DuplicateValues"], ["unique", "UniqueValues"], ["blank", "Blanks"], ["filled", "NotBlanks"], ["errors", "Errors"], ["fine", "NoErrors"], ["above", "AboveAverage"], ["below", "BelowAverage"]]);
+export type Kind = "duplicates" | "unique" | "blank" | "filled" | "errors" | "fine" | "above" | "below" | "gt" | "ge" | "lt" | "le" | "eq" | "ne" | "between" | "outside" | "contains" | "lacks" | "begins" | "ends" | "date" | "top" | "bottom" | "scale" | "bar" | "icons" | "formula";
 export type Limit = { by: "edge" | "number" | "percent" | "percentile" | "formula"; value: string };
 export type Draft = {
   kind: Kind;
@@ -42,11 +43,12 @@ export const LOOKS: Dxf[] = [
   { font: { b: true } },
 ];
 const edge: Limit = { by: "edge", value: "" };
-const points = (colors: string[]) => colors.map((color, n) => ({ limit: n && n < colors.length - 1 ? ({ by: "percentile", value: "50" } as Limit) : edge, color }));
+const middle: Limit = { by: "percentile", value: "50" };
+const points = (colors: string[]) => colors.map((color, n) => ({ limit: n && n < colors.length - 1 ? middle : edge, color }));
 export const scaled = (colors: string[], old: Draft["points"]): Draft["points"] => (old.length === colors.length ? old.map((point, n) => ({ ...point, color: colors[n] })) : points(colors));
 export const fresh = (): Draft => ({ kind: "gt", a: "", b: "", period: "Today", rank: "10", percent: false, look: LOOKS[0], stop: false, points: points(SCALES[0]), bar: BARS[0], icons: "3TrafficLights1", reversed: false, values: true });
 
-const key = <T extends string>(list: Record<string, T>, value: T) => Object.keys(list).find((k) => list[k] === value) as Kind;
+const kindIn = <T extends string>(list: Map<Kind, T>, value: T) => [...list].find(([, own]) => own === value)?.[0];
 type Say = (formula: string) => string;
 const limitOf = (v: Cfvo, say: Say): Limit => (v === "Min" || v === "Max" ? edge : "Number" in v ? { by: "number", value: say(String(v.Number)) } : "Percent" in v ? { by: "percent", value: say(String(v.Percent)) } : "Percentile" in v ? { by: "percentile", value: say(String(v.Percentile)) } : { by: "formula", value: say(v.Formula) });
 // `typed`: a formula as a person types it (terms.ts).
@@ -56,9 +58,9 @@ export function draftOf(rule: CfRuleInput, typed: Say, hex: (color: Color) => st
   if ("format" in rule) Object.assign(draft, { look: rule.format, stop: rule.stop_if_true });
   switch (rule.type) {
     case "CellIs":
-      return { ...draft, kind: key(VALUES, rule.operator), a: typed(rule.formula), b: rule.formula2 === null ? "" : typed(rule.formula2) };
+      return { ...draft, kind: kindIn(VALUES, rule.operator) ?? draft.kind, a: typed(rule.formula), b: rule.formula2 === null ? "" : typed(rule.formula2) };
     case "Text":
-      return rule.operator in { Contains: 1, DoesNotContain: 1, BeginsWith: 1, EndsWith: 1 } ? { ...draft, kind: key(TEXTS, rule.operator), a: rule.value } : { ...draft, kind: "eq", a: rule.value };
+      return rule.operator in { Contains: 1, DoesNotContain: 1, BeginsWith: 1, EndsWith: 1 } ? { ...draft, kind: kindIn(TEXTS, rule.operator) ?? draft.kind, a: rule.value } : { ...draft, kind: "eq", a: rule.value };
     case "TimePeriod":
       return { ...draft, kind: "date", period: rule.time_period };
     case "Formula":
@@ -78,7 +80,7 @@ export function draftOf(rule: CfRuleInput, typed: Say, hex: (color: Color) => st
     case "IconRating":
       return { ...draft, kind: "icons" };
     default:
-      return { ...draft, kind: Object.keys(PLAIN).find((k) => PLAIN[k as keyof typeof PLAIN] === rule.type) as Kind };
+      return { ...draft, kind: kindIn(PLAIN, rule.type) ?? draft.kind };
   }
 }
 // null: something is missing or is no formula. `english`: what somebody
@@ -86,14 +88,17 @@ export function draftOf(rule: CfRuleInput, typed: Say, hex: (color: Color) => st
 export function ruleOfDraft(draft: Draft, english: (typed: string) => string | null): CfRuleInput | null {
   const { kind, was } = draft,
     common = { format: draft.look, stop_if_true: draft.stop };
-  if (kind in VALUES) {
+  const operator = VALUES.get(kind),
+    said = TEXTS.get(kind),
+    plain = PLAIN.get(kind);
+  if (operator) {
     const formula = english(draft.a),
       two = kind === "between" || kind === "outside",
       formula2 = two ? english(draft.b) : null;
-    return formula === null || (two && formula2 === null) ? null : { type: "CellIs", operator: VALUES[kind], formula, formula2, ...common };
+    return formula === null || (two && formula2 === null) ? null : { type: "CellIs", operator, formula, formula2, ...common };
   }
-  if (kind in TEXTS) return draft.a ? { type: "Text", operator: TEXTS[kind], value: draft.a, ...common } : null;
-  if (kind in PLAIN) return { type: PLAIN[kind as keyof typeof PLAIN], ...common };
+  if (said) return draft.a ? { type: "Text", operator: said, value: draft.a, ...common } : null;
+  if (plain) return { type: plain, ...common };
   switch (kind) {
     case "date":
       return { type: "TimePeriod", time_period: draft.period, date1: null, date2: null, ...common };
@@ -115,8 +120,10 @@ export function ruleOfDraft(draft: Draft, english: (typed: string) => string | n
       }
       return { type: "ColorScale", thresholds };
     }
-    case "bar":
-      return { type: "DataBar", min: "Min", max: "Max", negative_color: "#FF0000", is_gradient: true, ...(was?.type === "DataBar" ? was : {}), positive_color: draft.bar, show_value: draft.values };
+    case "bar": {
+      const bar = { type: "DataBar", min: "Min", max: "Max", negative_color: "#FF0000", is_gradient: true } as const;
+      return { ...bar, ...(was?.type === "DataBar" ? was : bar), positive_color: draft.bar, show_value: draft.values };
+    }
     case "icons": {
       const before = was?.type === "IconSet" ? iconSetName(was.thresholds) : null;
       if (was?.type === "IconSet" && before!.name === draft.icons && before!.reversed === draft.reversed) return { ...was, show_value: draft.values };

@@ -3,9 +3,10 @@
 // – charts, pictures, comments, rules, tables, pivot tables, print settings –
 // is taken over from there, moved along with the rows and columns that came
 // and went since.
+import { z } from "zod";
 import type { CellStyle, CfRuleInput, Color, Dxf } from "@ironcalc/wasm";
-import { areaName, areaOf, cellName, columnName, LAST_COLUMN, LAST_ROW, movedArea, movedSpan, shiftFormula, type Area, type Structural } from "./refs";
-import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, zip, type Parts } from "./package";
+import { areaName, areaOf, cellName, columnName, inBlock, LAST_COLUMN, LAST_ROW, movedArea, movedSpan, shiftFormula, type Area, type Structural } from "./refs";
+import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, zip, type Attributes, type Parts } from "./package";
 import { borderName, BUILT_IN, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
 import { colourOf } from "./xml-values";
 import type { Book } from "./book";
@@ -97,7 +98,7 @@ class Looks {
     while (this.groups.fills.length < 2) this.groups.fills.push(`<fill><patternFill patternType="${this.groups.fills.length ? "gray125" : "none"}"/></fill>`);
     if (!this.groups.borders.length) this.groups.borders.push("<border><left/><right/><top/><bottom/><diagonal/></border>");
     this.xfs = [list("cellXfs")[0] ?? '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
-    for (const [id, code] of Object.entries(BUILT_IN)) if (!this.formats.has(code)) this.formats.set(code, +id);
+    for (const [id, code] of BUILT_IN) if (!this.formats.has(code)) this.formats.set(code, id);
     for (const raw of this.groups.numFmts) {
       const at = attributes(raw);
       this.next = Math.max(this.next, +at.numFmtId + 1);
@@ -148,7 +149,11 @@ class Looks {
       this.formats.set(style.num_fmt, (format = this.next++));
       this.groups.numFmts.push(`<numFmt numFmtId="${format}" formatCode="${escape(style.num_fmt)}"/>`);
     }
-    const align = { ...(a?.horizontal && a.horizontal !== "general" ? { horizontal: a.horizontal } : {}), ...(a?.vertical && a.vertical !== "bottom" ? { vertical: a.vertical } : {}), ...(a?.wrap_text ? { wrapText: "1" } : {}), ...extra?.align };
+    const align: Attributes = {};
+    if (a?.horizontal && a.horizontal !== "general") align.horizontal = a.horizontal;
+    if (a?.vertical && a.vertical !== "bottom") align.vertical = a.vertical;
+    if (a?.wrap_text) align.wrapText = "1";
+    Object.assign(align, extra?.align);
     const list = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => ` ${k}="${escape(v)}"`).join("");
     const inner = (Object.keys(align).length ? `<alignment${list(align)}/>` : "") + (extra?.protect ? `<protection${list(extra.protect)}/>` : "");
     const xf = `<xf numFmtId="${format}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="${extra?.xf ?? 0}"${format ? ' applyNumberFormat="1"' : ""} applyFont="1"${fill ? ' applyFill="1"' : ""}${border ? ' applyBorder="1"' : ""}${Object.keys(align).length ? ' applyAlignment="1"' : ""}${extra?.protect ? ' applyProtection="1"' : ""}${style.quote_prefix ? ' quotePrefix="1"' : ""}${inner ? `>${inner}</xf>` : "/>"}`;
@@ -159,11 +164,12 @@ class Looks {
   }
   toString() {
     const group = (name: string, list: string[]) => (list.length ? `<${name} count="${list.length}">${list.join("")}</${name}>` : "");
-    const own: Record<string, string> = { ...Object.fromEntries(Object.entries(this.groups).map(([name, list]) => [name, group(name, list)])), cellXfs: group("cellXfs", this.xfs) };
+    const own = new Map(Object.entries(this.groups).map(([name, list]) => [name, group(name, list)]));
+    own.set("cellXfs", group("cellXfs", this.xfs));
     const old = Object.fromEntries(this.xml.parts.map((p) => [p.name, p.raw]));
-    if (this.dxfs?.length) own.dxfs = group("dxfs", this.dxfs);
+    if (this.dxfs?.length) own.set("dxfs", group("dxfs", this.dxfs));
     old.cellStyleXfs ??= '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>';
-    return DECLARATION + this.xml.root + ["numFmts", "fonts", "fills", "borders", "cellStyleXfs", "cellXfs", "cellStyles", "dxfs", "tableStyles", "colors", "extLst"].map((name) => own[name] ?? old[name] ?? "").join("") + "</styleSheet>";
+    return DECLARATION + this.xml.root + ["numFmts", "fonts", "fills", "borders", "cellStyleXfs", "cellXfs", "cellStyles", "dxfs", "tableStyles", "colors", "extLst"].map((name) => own.get(name) ?? old[name] ?? "").join("") + "</styleSheet>";
   }
 }
 
@@ -213,13 +219,13 @@ function comments(xml: string, by: Structural): string {
 function boxes(xml: string, by: Structural): string {
   if (by.k === "name") return xml;
   const rows = by.k === "ir" || by.k === "dr";
-  return xml.replace(/<v:shape\s[\s\S]*?<\/v:shape>/g, (shape) => {
-    const at = new RegExp(`<x:${rows ? "Row" : "Column"}>(\\d+)</x:${rows ? "Row" : "Column"}>`).exec(shape);
-    if (!at) return shape;
+  return xml.replace(/<v:shape\s[\s\S]*?<\/v:shape>/g, (drawn) => {
+    const at = new RegExp(`<x:${rows ? "Row" : "Column"}>(\\d+)</x:${rows ? "Row" : "Column"}>`).exec(drawn);
+    if (!at) return drawn;
     const span = movedSpan(+at[1] + 1, +at[1] + 1, by);
     if (!span) return "";
     const d = span[0] - 1 - +at[1];
-    return shape.replace(at[0], at[0].replace(at[1], String(+at[1] + d))).replace(/<x:Anchor>([^<]*)<\/x:Anchor>/, (_, list: string) => {
+    return drawn.replace(at[0], at[0].replace(at[1], String(+at[1] + d))).replace(/<x:Anchor>([^<]*)<\/x:Anchor>/, (_, list: string) => {
       const n = list.split(",").map(Number);
       for (const i of rows ? [2, 6] : [0, 4]) n[i] = Math.max(0, n[i] + d);
       return `<x:Anchor>${n.join(", ")}</x:Anchor>`;
@@ -307,7 +313,9 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
   const m = book.model,
     parts: Parts = new Map(kept.parts);
   const text = (path: string) => read(parts, path),
-    put = (path: string, xml: string) => void parts.set(path, bytesOf(xml));
+    put = (path: string, xml: string) => {
+      parts.set(path, bytesOf(xml));
+    };
   const office = [...relations(parts, "").values()].find((r) => r.type === "officeDocument")?.target ?? "xl/workbook.xml",
     folder = office.slice(0, office.lastIndexOf("/") + 1);
   const links = relations(parts, office);
@@ -435,7 +443,7 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
           style = s ? ` s="${s}"` : "";
         const open = `<c r="${cellName(r, c)}"${style}`;
         const array = content ? m.getCellArrayStructure(i, r, c) : "SingleCell";
-        const child = typeof array === "object" && ("DynamicChild" in array || "ArrayChild" in array);
+        const child = inBlock(array) && ("DynamicChild" in array || "ArrayChild" in array);
         const formula = content.startsWith("=") && !child;
         if (!content) {
           if (s === xf && s) continue;
@@ -446,8 +454,8 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
         let f = "",
           more = "";
         if (formula) {
-          const anchor = typeof array === "object" ? ("DynamicAnchor" in array ? array.DynamicAnchor : "ArrayAnchor" in array ? array.ArrayAnchor : null) : null;
-          const fixed = typeof array === "object" && "ArrayAnchor" in array;
+          const anchor = inBlock(array) ? ("DynamicAnchor" in array ? array.DynamicAnchor : "ArrayAnchor" in array ? array.ArrayAnchor : null) : null;
+          const fixed = inBlock(array) && "ArrayAnchor" in array;
           const [w, h] = anchor ?? [1, 1];
           if (fixed || w > 1 || h > 1 || wants(content)) {
             if (!fixed) {
@@ -561,23 +569,28 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
   const named = [
     ...modelNames.map((n) => {
       const old = definedNames.find((d) => d.name.toLowerCase() === n.name.toLowerCase() && (d.scope === null ? undefined : book.index(d.scope)) === n.scope);
-      return { at: { ...(old ? (JSON.parse(old.raw) as Record<string, string>) : {}), name: n.name }, scope: n.scope, text: fileFormula(n.formula.replace(/^=/, "")) };
+      const at: Attributes = { ...(old && savedAttributes(old.raw)), name: n.name };
+      return { at, scope: n.scope, text: fileFormula(n.formula.replace(/^=/, "")) };
     }),
     // Print areas and what else the engine did not take.
     ...definedNames
       .filter((d) => !modelNames.some((n) => n.name.toLowerCase() === d.name.toLowerCase() && n.scope === (d.scope === null ? undefined : book.index(d.scope))))
       .filter((d) => (d.scope === null || (d.scope !== "" && book.index(d.scope) >= 0)) && !(d.name.startsWith("_xlnm.") && d.text.includes("#REF!")))
-      .map((d) => ({ at: JSON.parse(d.raw) as Record<string, string>, scope: d.scope === null ? undefined : book.index(d.scope), text: d.text })),
+      .map((d) => ({ at: savedAttributes(d.raw), scope: d.scope === null ? undefined : book.index(d.scope), text: d.text })),
   ].map(({ at, scope, text: value }) => {
-    delete (at as Record<string, string>).localSheetId;
+    delete at.localSheetId;
     return `<definedName${Object.entries(at).map(([k, v]) => ` ${k}="${escape(v)}"`).join("")}${scope === undefined ? "" : ` localSheetId="${places.indexOf(sheets[scope].id)}"`}>${escape(value)}</definedName>`;
   });
   const front = places.indexOf(sheets[firstShown(sheets)].id);
-  const own: Record<string, string> = { sheets: `<sheets>${list.join("")}</sheets>`, definedNames: named.length ? `<definedNames>${named.join("")}</definedNames>` : "", calcPr: '<calcPr calcId="191029" fullCalcOnLoad="1"/>' };
-  const bookParts = book_.parts.filter((p) => !(p.name in own)).map((p) => (p.name === "bookViews" ? { ...p, raw: p.raw.replace(/\s(activeTab|firstSheet)="\d+"/g, "").replace(/<workbookView\b/, `<workbookView activeTab="${front}"`) } : p));
+  const own = new Map([
+    ["sheets", `<sheets>${list.join("")}</sheets>`],
+    ["definedNames", named.length ? `<definedNames>${named.join("")}</definedNames>` : ""],
+    ["calcPr", '<calcPr calcId="191029" fullCalcOnLoad="1"/>'],
+  ]);
+  const bookParts = book_.parts.filter((p) => !own.has(p.name)).map((p) => (p.name === "bookViews" ? { ...p, raw: p.raw.replace(/\s(activeTab|firstSheet)="\d+"/g, "").replace(/<workbookView\b/, `<workbookView activeTab="${front}"`) } : p));
   const order = "fileVersion fileSharing workbookPr workbookProtection bookViews sheets functionGroups externalReferences definedNames calcPr oleSize customWorkbookViews pivotCaches".split(" ");
   const position = (name: string) => order.indexOf(name) + 1 || (name.includes(":") ? 3.5 : 99);
-  const whole = [...bookParts, ...Object.entries(own).map(([name, raw]) => ({ name, raw }))].map((p, n) => ({ ...p, n })).sort((a, b) => position(a.name) - position(b.name) || a.n - b.n);
+  const whole = [...bookParts, ...[...own].map(([name, raw]) => ({ name, raw }))].map((p, n) => ({ ...p, n })).sort((a, b) => position(a.name) - position(b.name) || a.n - b.n);
   put(office, `${DECLARATION}${book_.root}${whole.map((p) => p.raw).join("")}</workbook>`);
 
   // Only what something still points at stays in the file.
@@ -593,7 +606,7 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
       }
   };
   visit("");
-  for (const path of [...parts.keys()]) if (!reached.has(path)) parts.delete(path);
+  for (const path of parts.keys()) if (!reached.has(path)) parts.delete(path);
   const types = parse(text("[Content_Types].xml"));
   const overrides = new Map(children(types, "Override").map((t) => [t.at.PartName.replace(/^\//, ""), t.at.ContentType]));
   for (const { path } of Object.values(frames)) overrides.set(path, `${TYPES}worksheet+xml`);
@@ -607,6 +620,9 @@ export async function writeXlsx(book: Book, kept: Kept, pause: () => Promise<voi
   );
   return zip(parts);
 }
+// What read.ts noted down of a name in the file.
+const noted = z.record(z.string(), z.string());
+const savedAttributes = (raw: string): Attributes => noted.parse(JSON.parse(raw));
 const firstShown = (sheets: { hidden: boolean }[]) => Math.max(0, sheets.findIndex((s) => !s.hidden));
 const relationsXml = (list: Record<string, string>[]) => `${DECLARATION}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((at) => `<Relationship ${Object.entries(at).map(([k, v]) => `${k}="${escape(v)}"`).join(" ")}/>`).join("")}</Relationships>`;
 const relationsOf = (frame: Frame, parts: Parts) => (frame.relations ? [...relations(new Map([...parts, [relationsPath(frame.path), bytesOf(frame.relations)]]), frame.path).values()].filter((w) => !w.external) : []);

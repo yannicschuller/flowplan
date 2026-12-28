@@ -3,39 +3,50 @@
 // up to.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowLeft, ArrowRight, CaretDown, Copy, EyeSlash, List, Palette, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import { badName, freeName, totals } from "./actions";
-import { Colours, Item, Line, Menu, menuHost, type Grid } from "./toolbar";
+import { Colours, Item, Line, Menu, menuHost, placeAt, type Grid } from "./toolbar";
 import type { SheetView } from "./view";
 
 export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; readOnly: boolean }) {
   const t = useT();
-  const version = useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
+  useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const sheets = view.book.sheets(),
     shown = sheets.filter((sheet) => !sheet.hidden),
+    count = sheets.length,
     here = view.sheet;
   const [naming, setNaming] = useState<string | null>(null),
     [menu, setMenu] = useState<{ id: string; x: number; y: number; colours?: boolean } | null>(null);
   const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [here, sheets.length]);
+  useLayoutSync(() => {
+    if (count) strip.current?.querySelector(`[role="tab"][data-sheet="${CSS.escape(here)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [here, count]);
   // Only once the selection rests: it may be large.
   const [sum, setSum] = useState<ReturnType<typeof totals>>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        setSum(totals(view));
-      } catch {
-        setSum(null);
-      }
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [version, view]);
+  useSubscription(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          setSum(totals(view));
+        } catch {
+          setSum(null);
+        }
+      }, 150);
+    };
+    soon();
+    const stop = view.subscribe(soon);
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [view]);
   const add = () => {
     grid.settle();
     const s = crypto.randomUUID().slice(0, 8);
@@ -70,7 +81,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
           </Item>
         ))}
       </Menu>
-      <div className="sheet-tabs" role="tablist" aria-label={t("Blätter", "Sheets||table")} ref={strip}>
+      <div className="office-sheet-tabs" role="tablist" aria-label={t("Blätter", "Sheets||table")} ref={strip}>
         {shown.map((sheet, i) =>
           naming === sheet.id ? (
             <Naming
@@ -89,7 +100,8 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
               key={sheet.id}
               type="button"
               role="tab"
-              className="sheet-tab"
+              className="office-sheet-tab"
+              data-sheet={sheet.id}
               aria-selected={sheet.id === here}
               tabIndex={sheet.id === here ? 0 : -1}
               ref={(el) => el?.style.setProperty("--sheet-swatch", sheet.color ? view.live.resolveColor(sheet.color) : "transparent")}
@@ -114,7 +126,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
               <span>{sheet.name}</span>
               {sheet.id === here && !readOnly && (
                 <CaretDown
-                  className="sheet-tab-more"
+                  className="office-sheet-tab-more"
                   aria-hidden
                   onClick={(event) => {
                     event.stopPropagation();
@@ -147,7 +159,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
       {menu && chosen && (
         <Dropdown.Root key={`${menu.x}:${menu.y}`} open modal={false} onOpenChange={(isOpen) => !isOpen && setMenu(null)}>
           <Dropdown.Trigger asChild>
-            <span className="context-anchor" ref={(el) => void (el && ((el.style.left = `${menu.x}px`), (el.style.top = `${menu.y}px`)))} aria-hidden="true" />
+            <span className="context-anchor" ref={(el) => placeAt(el, menu)} aria-hidden="true" />
           </Dropdown.Trigger>
           <Dropdown.Portal container={menuHost()}>
             <MenuContent
@@ -215,7 +227,7 @@ function Naming({ name, label, problem, done }: { name: string; label: string; p
     over.current = true;
     done(value);
   };
-  useEffect(() => {
+  useSubscription(() => {
     // The menu that opened it gives the focus back first.
     const timer = setTimeout(() => {
       field.current?.focus();

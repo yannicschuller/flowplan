@@ -8,7 +8,7 @@
 import { shiftedChart } from "./charts";
 import type { Op } from "./op";
 import { fitList, shiftedRule } from "./own";
-import { moved, movedArea, movedSpan, rows, shiftFormula, structural, type Area, type Shift, type Structural } from "./refs";
+import { isShift, moved, movedArea, movedSpan, rows, shiftFormula, structural, type Area, type Shift, type Structural } from "./refs";
 
 // ---- Fitting one change to another ----
 
@@ -118,15 +118,13 @@ function fitCells(op: Extract<Op, { k: "cells" }>, by: Shift): Op | null {
   const row = rows(by.k),
     first = row ? op.r : op.c,
     size = row ? op.t.length : (op.t[0]?.length ?? 0);
-  const line = <T>(m: T[][], gap: T): T[][] => {
-    const cut = (list: T[], empty: () => T) => {
-      const at = Math.max(0, by.at - first);
-      if (by.k === "ir" || by.k === "ic") return by.at <= first ? list : [...list.slice(0, at), ...Array.from({ length: at < size ? by.n : 0 }, empty), ...list.slice(at)];
-      return list.filter((_, i) => first + i < by.at || first + i >= by.at + by.n);
-    };
-    return row ? (cut(m as unknown as T[], () => (m[0] ?? []).map(() => gap) as unknown as T) as unknown as T[][]) : m.map((list) => cut(list, () => gap));
+  const cut = <T>(list: T[], empty: () => T) => {
+    const at = Math.max(0, by.at - first);
+    if (by.k === "ir" || by.k === "ic") return by.at <= first ? list : [...list.slice(0, at), ...Array.from({ length: at < size ? by.n : 0 }, empty), ...list.slice(at)];
+    return list.filter((_, i) => first + i < by.at || first + i >= by.at + by.n);
   };
-  const t = line(op.t, null as string | null),
+  const line = <T>(m: T[][], gap: T): T[][] => (row ? cut(m, () => (m[0] ?? []).map(() => gap)) : m.map((list) => cut(list, () => gap)));
+  const t = line<string | null>(op.t, null),
     y = line(op.y, -1);
   if (!t.length || !t[0].length) return null;
   const ahead = by.k === "ir" || by.k === "ic" ? (by.at <= first ? by.n : 0) : -Math.max(0, Math.min(first, by.at + by.n) - by.at);
@@ -155,11 +153,12 @@ export function refit(by: Structural, op: Op, names: (s: string) => string): Str
     ];
   }
   const rest = fit(by, op, names);
-  return rest ? [rest as Shift] : [];
+  return rest && isShift(rest) ? [rest] : [];
 }
+type Crossed = { ops: Op[]; theirs: Structural[] };
 // Changes of one's own past those of somebody else they did not know, each
 // what it has to be after the other.
-export function cross(ops: Op[], theirs: Structural[], names: (s: string) => string): { ops: Op[]; theirs: Structural[] } {
+export function cross(ops: Op[], theirs: Structural[], names: (s: string) => string): Crossed {
   const out: Op[] = [];
   let left = theirs;
   for (const op of ops) {

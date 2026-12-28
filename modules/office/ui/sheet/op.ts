@@ -1,7 +1,7 @@
 // What a workbook has besides the engine's cells – charts, conditional
 // formats, dropdown lists – and the records that change it (ops.ts). Types only.
 import type { Area, Rename, Shift } from "./refs";
-import type { BorderArea, CellStyle, CfRuleInput } from "@ironcalc/wasm";
+import type { BorderArea, CellStyle, CfRuleInput, Link } from "@ironcalc/wasm";
 
 // A corner: row, column (from 1) and how far into that cell, down and right,
 // in the engine's pixels.
@@ -120,7 +120,7 @@ export type Op =
   | { k: "unmerge"; s: string; a: Area }
   | { k: "freeze"; s: string; by: "rows" | "columns"; n: number }
   | { k: "grid"; s: string; on: boolean }
-  | { k: "link"; s: string; r: number; c: number; link: unknown }
+  | { k: "link"; s: string; r: number; c: number; link: Link | null }
   | { k: "add"; s: string; name: string }
   | { k: "copy"; s: string; of: string }
   | { k: "drop"; s: string }

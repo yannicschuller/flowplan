@@ -1,10 +1,10 @@
 // A workbook in IronCalc's engine, changed only through the records of
 // ops.ts: the same records in the same order give the same workbook for
 // everybody. Also works out what undoes a record. No interface here.
-import type { CellStyle, Model } from "@ironcalc/wasm";
+import type { CellStyle, CfRule, CfRuleInput, Color, Dxf, Model } from "@ironcalc/wasm";
 import { touched } from "./ops";
 import type { Op, Own, Rule } from "./op";
-import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativeFormula, retargeted, shiftFormula, type Area, type Shift } from "./refs";
+import { edged, inBlock, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativeFormula, retargeted, shiftFormula, type Area, type Shift } from "./refs";
 import { after, holds, restoring } from "./own";
 import { withFormulas } from "./charts";
 import { addRules, areaList } from "./rules";
@@ -21,7 +21,8 @@ export const LANGUAGES = ["en", "de", "fr", "es", "it"];
 const UNDO_CELLS = 400_000;
 
 export class Broken extends Error {}
-const crashed = (error: unknown) => error instanceof WebAssembly.RuntimeError || /recursive use of an object|null pointer/.test(String(error));
+const crashed = (cause: unknown) => cause instanceof WebAssembly.RuntimeError || /recursive use of an object|null pointer/.test(String(cause));
+type Looks = { getCellStyle: (i: number, r: number, c: number) => { style: CellStyle } };
 
 export class Book {
   constructor(
@@ -46,7 +47,7 @@ export class Book {
   // is the look without them, for looks that are kept or handed on. Only the
   // cells they are for need it: one or a few by way of the engine's
   // clipboard, many from a copy of the workbook without the rules.
-  looks(s: string): { getCellStyle: (i: number, r: number, c: number) => { style: CellStyle } } {
+  looks(s: string): Looks {
     const rules = this.info.rules?.[s] ?? [];
     if (!rules.length) return this.model;
     let few = 0;
@@ -183,15 +184,15 @@ export class Book {
     });
   }
   // The rules of a session begun before they had names.
-  private counted(): Record<string, Rule[]> {
-    const out: Record<string, Rule[]> = {},
+  private counted(): NonNullable<Own["rules"]> {
+    const out: NonNullable<Own["rules"]> = {},
       m = this.model;
     if (!this.info.ids.some((_, i) => m.getConditionalFormattingList(i).length)) return out;
     if (this.language !== "en") this.speak("en");
     this.info.ids.forEach((s, i) => {
       const list = m.getConditionalFormattingList(i).map(({ index, range, cf_rule }): Rule => {
         const format = m.getDxfForConditionalFormatting(i, index);
-        return { id: `r${index}`, areas: areaList(range), rule: { ...cf_rule, ...(format ? { format } : {}) } as Rule["rule"] };
+        return { id: `r${index}`, areas: areaList(range), rule: withLook(cf_rule, format ?? {}) };
       });
       if (list.length) out[s] = list;
     });
@@ -270,7 +271,7 @@ export class Book {
       case "paste": {
         this.select(i, op.a);
         const data = new Map(op.cells.map(([r, line]) => [r, new Map(line)]));
-        return m.pasteFromClipboard(Math.max(0, this.index(op.from)), op.fa, data as never, op.cut && this.index(op.from) >= 0);
+        return m.pasteFromClipboard(Math.max(0, this.index(op.from)), op.fa, data, op.cut && this.index(op.from) >= 0);
       }
       case "fill":
         return op.by === "rows" ? m.autoFillRows(box(op.a), op.to) : m.autoFillColumns(box(op.a), op.to);
@@ -289,23 +290,27 @@ export class Book {
       case "grid":
         return m.setShowGridLines(i, op.on);
       case "link":
-        return op.link ? m.setCellLink(i, op.r, op.c, op.link as never) : m.deleteCellLink(i, op.r, op.c);
+        return op.link ? m.setCellLink(i, op.r, op.c, op.link) : m.deleteCellLink(i, op.r, op.c);
       case "ir":
         m.insertRows(i, op.at, op.n);
         this.names(op);
-        return void this.info.trace.push(op);
+        this.info.trace.push(op);
+        return;
       case "ic":
         m.insertColumns(i, op.at, op.n);
         this.names(op);
-        return void this.info.trace.push(op);
+        this.info.trace.push(op);
+        return;
       case "dr":
         this.cutting(op, () => m.deleteRows(i, op.at, op.n));
         this.names(op);
-        return void this.info.trace.push(op);
+        this.info.trace.push(op);
+        return;
       case "dc":
         this.cutting(op, () => m.deleteColumns(i, op.at, op.n));
         this.names(op);
-        return void this.info.trace.push(op);
+        this.info.trace.push(op);
+        return;
       case "add": {
         if (i >= 0) return;
         const at = m.getSelectedSheet();
@@ -336,7 +341,8 @@ export class Book {
       case "name": {
         const from = m.getWorksheetsProperties()[i].name;
         this.rename(i, op.to);
-        return void this.info.trace.push({ ...op, from, to: m.getWorksheetsProperties()[i].name });
+        this.info.trace.push({ ...op, from, to: m.getWorksheetsProperties()[i].name });
+        return;
       }
       case "colour":
         return m.setSheetColor(i, op.v || undefined);
@@ -387,7 +393,7 @@ export class Book {
       });
     });
     const to = new Map(order.map((from, y) => [from, y]));
-    for (const { row, column, dynamic, ...link } of links) if (!dynamic) m.setCellLink(i, r1 + to.get(row - r1)!, column, link as never);
+    for (const { row, column, dynamic, ...link } of links) if (!dynamic) m.setCellLink(i, r1 + to.get(row - r1)!, column, link);
     look.forEach((keys, x) => {
       for (let y = 0; y < order.length; y++) {
         const from = y,
@@ -433,8 +439,8 @@ export class Book {
           const at = sheet.id !== op.s ? [r, c] : op.k === "dr" ? [moved(r, op), c] : [r, moved(c, op)];
           if (at[0] === null || at[1] === null) continue;
           const array = m.getCellArrayStructure(i, r, c);
-          if (typeof array !== "string" && ("DynamicChild" in array || "ArrayChild" in array)) continue;
-          mended.push({ i, r: at[0], c: at[1], t: shiftFormula(text, sheet.name, op), array: typeof array !== "string" && "ArrayAnchor" in array ? array.ArrayAnchor : null });
+          if (inBlock(array) && ("DynamicChild" in array || "ArrayChild" in array)) continue;
+          mended.push({ i, r: at[0], c: at[1], t: shiftFormula(text, sheet.name, op), array: inBlock(array) && "ArrayAnchor" in array ? array.ArrayAnchor : null });
         }
     });
     go();
@@ -486,7 +492,7 @@ export class Book {
       for (const op of ops) {
         const before = this.before(op);
         if (before === null) possible = false;
-        if (this.one(op) && before) back.unshift(...before.filter((part) => typeof part === "function" || part.length));
+        if (this.one(op) && before) back.unshift(...before.filter((part) => isLate(part) || part.length));
       }
     } finally {
       this.settle();
@@ -575,8 +581,10 @@ export class Book {
           const px = size(n),
             from = n;
           while (n < to && size(n + 1) === px) n++;
-          if (px) parts.push({ k: "hide", s, by: across ? "columns" : "rows", from, to: n, on: false }, ...(op.k === "hide" ? [] : [{ k: across ? "width" : "height", s, from, to: n, px } as Op]));
-          else parts.push({ k: "hide", s, by: across ? "columns" : "rows", from, to: n, on: true });
+          if (px) {
+            parts.push({ k: "hide", s, by: across ? "columns" : "rows", from, to: n, on: false });
+            if (op.k !== "hide") parts.push({ k: across ? "width" : "height", s, from, to: n, px });
+          } else parts.push({ k: "hide", s, by: across ? "columns" : "rows", from, to: n, on: true });
         }
         return [parts];
       }
@@ -644,7 +652,7 @@ export class Book {
     const text = this.exact(i, r, c);
     if (!text) return "";
     const array = this.model.getCellArrayStructure(i, r, c);
-    if (typeof array === "string" || "DynamicAnchor" in array) return text;
+    if (!inBlock(array) || "DynamicAnchor" in array) return text;
     // Filled by a formula elsewhere.
     if ("DynamicChild" in array) return "";
     if ("ArrayAnchor" in array) arrays.push({ k: "array", s, a: [r, c, r + array.ArrayAnchor[1] - 1, c + array.ArrayAnchor[0] - 1], t: text, l: this.language });
@@ -716,8 +724,22 @@ export class Book {
 }
 
 // What takes a change back, in this order. A part may be worked out late.
-export type Undo = { parts: (Op[] | (() => Op[]))[] };
+type Part = Op[] | (() => Op[]);
+export type Undo = { parts: Part[] };
+export const isLate = (part: Part): part is () => Op[] => typeof part === "function";
 
+// The engine's rule as it takes one: those that color cells have a look.
+const withLook = (rule: CfRule, format: Dxf): CfRuleInput => {
+  switch (rule.type) {
+    case "ColorScale":
+    case "DataBar":
+    case "IconSet":
+    case "IconRating":
+      return rule;
+    default:
+      return { ...rule, format };
+  }
+};
 const dropRules = (model: Model, i: number) => {
   for (let n = model.getConditionalFormattingList(i).length; n > 0; n--) model.deleteConditionalFormatting(i, 0);
 };
@@ -730,7 +752,7 @@ export function movable(m: Model, i: number, a: Area): "merged" | "filled" | tru
     for (const c of m.getColumnsWithData(i, r)) {
       if (c < a[1] || c > a[3]) continue;
       const array = m.getCellArrayStructure(i, r, c);
-      if (typeof array !== "string" && !("DynamicAnchor" in array && array.DynamicAnchor.every((n) => n === 1))) return "filled";
+      if (inBlock(array) && !("DynamicAnchor" in array && array.DynamicAnchor.every((n) => n === 1))) return "filled";
     }
   return true;
 }
@@ -738,8 +760,14 @@ export function movable(m: Model, i: number, a: Area): "merged" | "filled" | tru
 function styleValue(style: CellStyle, path: string): string {
   const [group, key] = path.split(".");
   if (group === "num_fmt") return style.num_fmt;
-  const from = (style as unknown as Record<string, Record<string, unknown> | undefined>)[group] ?? {};
-  const value = key === "size" || key === "size_delta" ? from.sz : from[key];
+  const parts = new Map<string, Partial<CellStyle["font"] | CellStyle["border"] | CellStyle["alignment"]>>([
+    ["font", style.font],
+    ["fill", style.fill],
+    ["border", style.border],
+    ["alignment", style.alignment],
+  ]);
+  const from = new Map<string, Color | boolean | number | CellStyle["border"]["left"]>(Object.entries(parts.get(group) ?? {}));
+  const value = from.get(key === "size" || key === "size_delta" ? "sz" : key);
   if (value === undefined || value === null) return group === "alignment" ? (key === "horizontal" ? "general" : key === "vertical" ? "bottom" : "false") : key === "color" ? "" : "false";
   return Array.isArray(value) ? JSON.stringify(value) : String(value);
 }

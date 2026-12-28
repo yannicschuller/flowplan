@@ -50,9 +50,10 @@ export function catchTyping(host: HTMLElement): () => void {
   };
   // As if the person had begun with an empty cell.
   const open = (event: Event) => {
-    if (!waiting(event.target)) return;
+    const { target } = event;
+    if (!(target instanceof HTMLTextAreaElement) || !waiting(target)) return;
     if (event instanceof InputEvent && !isText(event.inputType)) return event.preventDefault();
-    (event.target as HTMLTextAreaElement).value = "";
+    target.value = "";
     pass("Backspace");
     begun = event.type === "compositionstart";
   };

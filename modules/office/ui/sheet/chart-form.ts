@@ -3,7 +3,7 @@
 import type { SheetView } from "./view";
 import { areaName, quoted, type Area } from "./refs";
 import { newId } from "./own";
-import { COLORS, placeAt, type Sizes } from "./charts";
+import { COLORS, placeAt, plain, type Sizes } from "./charts";
 import type { Chart, Kind, Series, Source, Spec } from "./op";
 import { rangesOf } from "./chart-data";
 import { isDate } from "./chart-numbers";
@@ -34,16 +34,16 @@ export function seriesOf(view: SheetView, { s, a: [r1, c1, r2, c2], heading, nam
       was = old[n] ?? old[0];
     const { points, color } = old[n] ?? {};
     list.push({
-      ...(was?.labels ? { labels: was.labels } : {}),
-      ...(was?.line ? { line: was.line } : {}),
-      ...(was?.marker || (!was && kind === "scatter") ? { marker: true as const } : {}),
-      ...(was?.smooth ? { smooth: true as const } : {}),
-      ...(was?.width ? { width: was.width } : {}),
-      ...(!was && kind === "scatter" ? { line: "none" as const } : {}),
+      ...(was?.labels && { labels: was.labels }),
+      ...(was?.line && { line: was.line }),
+      ...((was?.marker || (!was && kind === "scatter")) && { marker: true as const }),
+      ...(was?.smooth && { smooth: true as const }),
+      ...(!!was?.width && { width: was.width }),
+      ...(!was && kind === "scatter" ? { line: "none" as const } : undefined),
       color: color ?? COLORS[n % COLORS.length],
-      ...(points ? { points } : {}),
-      ...(name ? { name: source(name) } : {}),
-      ...(cat ? { cat: source(cat) } : {}),
+      ...(points && { points }),
+      ...(name && { name: source(name) }),
+      ...(cat && { cat: source(cat) }),
       val: source(val),
     });
   };
@@ -103,46 +103,44 @@ export function guess(view: SheetView): { block: Block; kind: Kind } | null {
   // Texts above numbers; numbers next to an empty corner are headings, too (years).
   const corner = text(r1, c1) === "" && r2 > r1 && c2 > c1;
   let top = r2 > r1 && (heading(view, area) || corner);
-  const body = (c: number) => some(r1 + (top ? 1 : 0), r2);
-  const names = c2 > c1 && (corner || body(c1).some((r) => (text(r, c1) !== "" && !numeric(r, c1)) || (numeric(r, c1) && dated(r, c1))));
+  const body = () => some(r1 + (top ? 1 : 0), r2);
+  const names = c2 > c1 && (corner || body().some((r) => (text(r, c1) !== "" && !numeric(r, c1)) || (numeric(r, c1) && dated(r, c1))));
   if (!top && names && r2 > r1) top = some(c1 + 1, c2).every((c) => text(r1, c) !== "" && !numeric(r1, c));
   // Columns of texts at its end are notes, not values.
-  while (c2 > c1 + (names ? 1 : 0) && !body(c2).some((r) => numeric(r, c2))) c2--;
+  while (c2 > c1 + (names ? 1 : 0) && !body().some((r) => numeric(r, c2))) c2--;
   area = [r1, c1, r2, c2];
   const rows = r2 - r1 + (top ? 0 : 1),
     columns = c2 - c1 + (names ? 0 : 1);
   if (!some(r1 + (top ? 1 : 0), r2).some((r) => some(c1 + (names ? 1 : 0), c2).some((c) => numeric(r, c)))) return null;
   const by = columns > rows ? "rows" : "columns",
     // Days follow each other: a line.
-    days = by === "columns" ? names && body(c1).every((r) => text(r, c1) === "" || dated(r, c1)) : top && some(c1 + 1, c2).every((c) => numeric(r1, c) && dated(r1, c));
+    days = by === "columns" ? names && body().every((r) => text(r, c1) === "" || dated(r, c1)) : top && some(c1 + 1, c2).every((c) => numeric(r1, c) && dated(r1, c));
   return { block: { s, a: area, heading: top, names, by }, kind: days ? "line" : "column" };
 }
 
 // The same chart as another kind: what does not fit that one goes.
 export function asKind(spec: Spec, kind: Kind, group: Grouping): Spec {
-  const { group: was, overlap, varied, edge, labels, ...rest } = spec,
+  const { group: _was, overlap, varied: _varied, edge, labels, ...rest } = spec,
     bars = kind === "column" || kind === "bar",
     stacks = bars || kind === "area" || kind === "line",
     dots = kind === "scatter" && spec.kind !== "scatter";
-  void was;
-  void varied;
   const stacked = stacks && group !== "";
   return {
     ...rest,
     kind,
-    ...(stacked ? { group: group as "stacked" | "percent" } : {}),
-    ...(bars && stacked ? { overlap: 100 } : bars && !spec.group && overlap !== undefined ? { overlap } : {}),
-    ...(kind === "area" ? { edge: true as const } : edge && kind === "line" ? { edge } : {}),
-    ...(labels ? { labels: isRound(kind) ? { percent: true } : { value: true } } : {}),
-    ...(isRound(kind) || rest.x ? {} : { x: {} }),
-    ...(isRound(kind) ? {} : { y: { ...(rest.y ?? { grid: true }), ...(spec.group === "percent" && group !== "percent" && rest.y?.format === "0%" ? { format: undefined } : {}) } }),
-    series: spec.series.map(({ line, marker, smooth, width, ...one }) => (dots ? { ...one, line: "none", marker: true } : isLine(kind) && isLine(spec.kind) && kind === spec.kind ? { ...one, line, marker, smooth, width } : one)).map((one) => JSON.parse(JSON.stringify(one)) as Series),
+    ...(stacked && { group }),
+    ...(bars && stacked ? { overlap: 100 } : bars && !spec.group && overlap !== undefined && { overlap }),
+    ...(kind === "area" ? { edge: true as const } : edge && kind === "line" && { edge }),
+    ...(labels && { labels: isRound(kind) ? { percent: true } : { value: true } }),
+    ...(!isRound(kind) && !rest.x && { x: {} }),
+    ...(!isRound(kind) && { y: { ...(rest.y ?? { grid: true }), ...(spec.group === "percent" && group !== "percent" && rest.y?.format === "0%" && { format: undefined }) } }),
+    series: spec.series.map(({ line, marker, smooth, width, ...one }): Series => (dots ? { ...one, line: "none", marker: true } : isLine(kind) && isLine(spec.kind) && kind === spec.kind ? { ...one, line, marker, smooth, width } : one)).map((one) => plain(one)),
   };
 }
 export function newChart(view: SheetView, { block, kind }: { block: Block; kind: Kind }): Chart {
   const series = seriesOf(view, block, kind),
     several = series.length > 1;
-  const spec: Spec = { kind, ...(several ? { legend: "b" as const } : series[0]?.name ? { title: {} } : {}), x: {}, y: { grid: true }, series, gap: 80 };
+  const spec: Spec = { kind, ...(several ? { legend: "b" as const } : series[0]?.name && { title: {} }), x: {}, y: { grid: true }, series, gap: 80 };
   const i = view.index,
     m = view.live,
     sizes: Sizes = { row: (n) => m.getRowHeight(i, n), column: (n) => m.getColumnWidth(i, n) };

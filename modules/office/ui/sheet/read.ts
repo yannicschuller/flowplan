@@ -4,9 +4,9 @@
 // not know stays behind as the file's own XML (Kept) and goes back into it
 // when it is written (write.ts). The same file gives the same workbook in
 // every browser: people who open it at once each read it themselves.
-import type { CellStyle, Color, Dxf, Model } from "@ironcalc/wasm";
-import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./refs";
-import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Parts, type Tag } from "./package";
+import { BorderStyle, type CellStyle, type Color, type Dxf, type HorizontalAlignment, type Link, type Model, type VerticalAlignment } from "@ironcalc/wasm";
+import { areaOf, columnNumber, inBlock, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./refs";
+import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Attributes, type Parts, type Tag } from "./package";
 import type { BookInfo } from "./book";
 import { rectOf } from "./charts";
 import { readCharts, themeOf } from "./chart-file";
@@ -17,7 +17,7 @@ import { bare, colourOf } from "./xml-values";
 
 // What a look has beyond the engine's: under a number in the font's family,
 // which the engine keeps with the cell wherever it goes.
-export type Extra = { align?: Record<string, string>; protect?: Record<string, string>; fill?: string; shown?: string; xf?: string; family?: number };
+export type Extra = { align?: Attributes; protect?: Attributes; fill?: string; shown?: string; xf?: string; family?: number };
 export const EXTRA = 1000;
 export type KeptSheet = { path: string; rows: Record<number, string>; columns: Record<number, string> };
 export type Kept = {
@@ -42,31 +42,72 @@ export const columnWidth = (px: number) => Math.round(((px / 1.1 - 5) / 7) * 100
 
 // 14 and 22 are dates as each country writes them; the "@" tells them from a
 // format somebody chose.
-const FORMATS: Record<number, string> = {
-  0: "general", 1: "0", 2: "0.00", 3: "#,##0", 4: "#,##0.00", 9: "0%", 10: "0.00%", 11: "0.00E+00", 12: "# ?/?", 13: "# ??/??", 14: "dd.mm.yyyy;@", 15: "d-mmm-yy", 16: "d-mmm", 17: "mmm-yy",
-  18: "h:mm AM/PM", 19: "h:mm:ss AM/PM", 20: "h:mm", 21: "h:mm:ss", 22: "dd.mm.yyyy hh:mm;@", 37: "#,##0 ;(#,##0)", 38: "#,##0 ;[Red](#,##0)", 39: "#,##0.00;(#,##0.00)", 40: "#,##0.00;[Red](#,##0.00)",
-  44: '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', 45: "mm:ss", 46: "[h]:mm:ss", 47: "mmss.0", 48: "##0.0E+0", 49: "@",
-};
-export const BUILT_IN = FORMATS;
+export const BUILT_IN = new Map([
+  [0, "general"],
+  [1, "0"],
+  [2, "0.00"],
+  [3, "#,##0"],
+  [4, "#,##0.00"],
+  [9, "0%"],
+  [10, "0.00%"],
+  [11, "0.00E+00"],
+  [12, "# ?/?"],
+  [13, "# ??/??"],
+  [14, "dd.mm.yyyy;@"],
+  [15, "d-mmm-yy"],
+  [16, "d-mmm"],
+  [17, "mmm-yy"],
+  [18, "h:mm AM/PM"],
+  [19, "h:mm:ss AM/PM"],
+  [20, "h:mm"],
+  [21, "h:mm:ss"],
+  [22, "dd.mm.yyyy hh:mm;@"],
+  [37, "#,##0 ;(#,##0)"],
+  [38, "#,##0 ;[Red](#,##0)"],
+  [39, "#,##0.00;(#,##0.00)"],
+  [40, "#,##0.00;[Red](#,##0.00)"],
+  [44, '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)'],
+  [45, "mm:ss"],
+  [46, "[h]:mm:ss"],
+  [47, "mmss.0"],
+  [48, "##0.0E+0"],
+  [49, "@"],
+]);
 
 const on = (tag: Tag | undefined) => !!tag && !["0", "false", "none"].includes(tag.at.val ?? "1");
-const BORDERS: Record<string, string> = { hair: "dotted", dashed: "mediumdashed", dashDot: "mediumdashdot", dashDotDot: "mediumdashdotdot", mediumDashed: "mediumdashed", mediumDashDot: "mediumdashdot", mediumDashDotDot: "mediumdashdotdot", slantDashDot: "slantdashdot" };
-export const borderName = (style: string) => Object.entries(BORDERS).find(([name, own]) => own === style && !["hair", "dashed", "dashDot", "dashDotDot"].includes(name))?.[0] ?? style;
-const styleName = (style: string) => BORDERS[style] ?? style;
+const BORDERS = new Map([
+  ["thin", BorderStyle.Thin],
+  ["medium", BorderStyle.Medium],
+  ["thick", BorderStyle.Thick],
+  ["double", BorderStyle.Double],
+  ["dotted", BorderStyle.Dotted],
+  ["hair", BorderStyle.Dotted],
+  ["dashed", BorderStyle.MediumDashed],
+  ["dashDot", BorderStyle.MediumDashDot],
+  ["dashDotDot", BorderStyle.MediumDashDotDot],
+  ["mediumDashed", BorderStyle.MediumDashed],
+  ["mediumDashDot", BorderStyle.MediumDashDot],
+  ["mediumDashDotDot", BorderStyle.MediumDashDotDot],
+  ["slantDashDot", BorderStyle.SlantDashDot],
+]);
+export const borderName = (style: BorderStyle) => [...BORDERS].find(([name, own]) => own === style && !["hair", "dashed", "dashDot", "dashDotDot"].includes(name))?.[0] ?? style;
+const ACROSS: HorizontalAlignment[] = ["general", "left", "center", "right", "fill", "justify", "centerContinuous", "distributed"];
+const DOWN: VerticalAlignment[] = ["top", "center", "bottom", "justify", "distributed"];
 function border(tag: Tag | undefined): CellStyle["border"] {
-  const out: Record<string, unknown> = {};
-  for (const side of ["left", "right", "top", "bottom"]) {
-    const line = child(tag, side) ?? child(tag, side === "left" ? "start" : side === "right" ? "end" : "-");
-    if (line?.at.style && line.at.style !== "none") out[side] = { style: styleName(line.at.style), color: colourOf(child(line, "color")) };
+  const out: CellStyle["border"] = {};
+  for (const side of ["left", "right", "top", "bottom"] as const) {
+    const line = child(tag, side) ?? child(tag, side === "left" ? "start" : side === "right" ? "end" : "-"),
+      style = BORDERS.get(line?.at.style ?? "none");
+    if (style) out[side] = { style, color: colourOf(child(line, "color")) };
   }
-  return out as CellStyle["border"];
+  return out;
 }
 
 type Looks = { styles: CellStyle[]; dxfs: Dxf[]; extras: Extra[]; base: Kept["base"] };
 function looks(parts: Parts, path: string): Looks {
   const root = parse(read(parts, path));
   const formats = new Map(children(child(root, "numFmts"), "numFmt").map((t) => [t.at.numFmtId, t.at.formatCode]));
-  const format = (id: string | undefined) => (formats.get(id ?? "0") ?? FORMATS[+(id ?? 0)] ?? "general").replace(/^general$/i, "general");
+  const format = (id: string | undefined) => (formats.get(id ?? "0") ?? BUILT_IN.get(+(id ?? 0)) ?? "general").replace(/^general$/i, "general");
   const raw = read(parts, path);
   const rawFills = pieces(pieces(raw).parts.find((p) => p.name === "fills")?.raw ?? "<a/>").parts.map((p) => p.raw);
   const list = (group: string, name: string) => children(child(root, group), name);
@@ -102,7 +143,7 @@ function looks(parts: Parts, path: string): Looks {
       family = EXTRA + at;
     }
     const colour = colourOf(child(font, "color"));
-    return JSON.parse(JSON.stringify({
+    const look: CellStyle = {
       read_only: false,
       quote_prefix: xf.at.quotePrefix === "1" || xf.at.quotePrefix === "true",
       num_fmt: format(xf.at.numFmtId),
@@ -119,8 +160,10 @@ function looks(parts: Parts, path: string): Looks {
         color: colour,
       },
       border: border(borders[+(xf.at.borderId ?? 0)]),
-      ...(horizontal || vertical || wrapText ? { alignment: { horizontal: horizontal ?? "general", vertical: vertical ?? "bottom", wrap_text: wrapText === "1" || wrapText === "true" } as CellStyle["alignment"] } : {}),
-    }));
+    };
+    if (horizontal || vertical || wrapText)
+      look.alignment = { horizontal: ACROSS.find((one) => one === horizontal) ?? "general", vertical: DOWN.find((one) => one === vertical) ?? "bottom", wrap_text: wrapText === "1" || wrapText === "true" };
+    return JSON.parse(JSON.stringify(look));
   });
   const dxfs = list("dxfs", "dxf").map((dxf): Dxf => {
     const font = child(dxf, "font"),
@@ -128,12 +171,12 @@ function looks(parts: Parts, path: string): Looks {
       lines = child(dxf, "border"),
       number = child(dxf, "numFmt");
     const flag = (name: string) => (child(font, name) ? on(child(font, name)) : undefined);
-    return {
-      ...(font ? { font: { b: flag("b"), i: flag("i"), u: flag("u"), strike: flag("strike"), color: colourOf(child(font, "color")) } } : {}),
-      ...(pattern ? { fill: { color: colourOf(child(pattern, "bgColor")) ?? colourOf(child(pattern, "fgColor")) } } : {}),
-      ...(lines ? { border: border(lines) as Dxf["border"] } : {}),
-      ...(number ? { num_fmt: { num_fmt_id: +number.at.numFmtId, format_code: number.at.formatCode } } : {}),
-    };
+    const look: Dxf = {};
+    if (font) look.font = { b: flag("b"), i: flag("i"), u: flag("u"), strike: flag("strike"), color: colourOf(child(font, "color")) };
+    if (pattern) look.fill = { color: colourOf(child(pattern, "bgColor")) ?? colourOf(child(pattern, "fgColor")) };
+    if (lines) look.border = border(lines);
+    if (number) look.num_fmt = { num_fmt_id: +number.at.numFmtId, format_code: number.at.formatCode };
+    return look;
   });
   return { styles, dxfs, extras, base };
 }
@@ -168,8 +211,21 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
   const theme = child(child(parse(read(parts, part("theme"))), "themeElements"), "clrScheme");
   if (theme) {
     const colour = (name: string) => `#${(child(child(theme, name), "srgbClr")?.at.val ?? child(child(theme, name), "sysClr")?.at.lastClr ?? "000000").toUpperCase()}`;
-    const names = ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink"];
-    model.setTheme({ name: theme.at.name ?? "Office", ...Object.fromEntries(names.map((n) => [n, colour(n)])), fol_hlink: colour("folHlink") } as never);
+    model.setTheme({
+      name: theme.at.name ?? "Office",
+      dk1: colour("dk1"),
+      lt1: colour("lt1"),
+      dk2: colour("dk2"),
+      lt2: colour("lt2"),
+      accent1: colour("accent1"),
+      accent2: colour("accent2"),
+      accent3: colour("accent3"),
+      accent4: colour("accent4"),
+      accent5: colour("accent5"),
+      accent6: colour("accent6"),
+      hlink: colour("hlink"),
+      fol_hlink: colour("folHlink"),
+    });
   }
   const rich: Record<string, string> = {};
   const strings = pieces(read(parts, part("sharedStrings")) || "<sst/>").parts.filter((p) => p.name === "si").map(({ raw }) => {
@@ -187,7 +243,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
   if (!sheets.length) throw new Error("sheets");
   if (sheets.length < all.length) unseen.add("sheets");
   // Named first: a formula may speak of a sheet further back.
-  sheets.forEach(({ tag }, i) => {
+  sheets.forEach((_, i) => {
     if (i) model.newSheet();
     // Not one of the names still to come.
     model.renameSheet(i, `${i}_flowplan`);
@@ -195,7 +251,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
   });
   sheets.forEach(({ tag }, i) => model.renameSheet(i, tag.at.name));
   for (const tag of children(child(book, "definedNames"), "definedName")) {
-    const scope = tag.at.localSheetId === undefined ? null : sheets.indexOf(all[+tag.at.localSheetId] as (typeof sheets)[number]);
+    const scope = tag.at.localSheetId === undefined ? null : sheets.findIndex((one) => one === all[+tag.at.localSheetId]);
     const text = tag.text.trim();
     kept.names.push({ name: tag.at.name, scope: scope === null ? null : (info.ids[scope] ?? ""), raw: JSON.stringify(tag.at), text });
     if (tag.at.name.startsWith("_xlnm.") || scope === -1) continue;
@@ -349,7 +405,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
     after.push(() => {
       for (const [row, column, text] of plainCells) {
         const array = model.getCellArrayStructure(i, row, column);
-        if (typeof array === "string" || !("DynamicAnchor" in array) || (array.DynamicAnchor[0] === 1 && array.DynamicAnchor[1] === 1)) continue;
+        if (!inBlock(array) || !("DynamicAnchor" in array) || (array.DynamicAnchor[0] === 1 && array.DynamicAnchor[1] === 1)) continue;
         const { style } = model.getCellStyle(i, row, column);
         model.setUserInput(i, row, column, `=${intersect(text)}`);
         model.setSelectedSheet(i);
@@ -383,7 +439,8 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
       if (a && (target || at.location))
         after.push(() => {
           const { style } = model.getCellStyle(i, a[0], a[1]);
-          attempt(() => model.setCellLink(i, a[0], a[1], (target ? { type: "External", target, tooltip: at.tooltip ?? null } : { type: "Internal", location: at.location, tooltip: at.tooltip ?? null }) as never));
+          const link: Link = target ? { type: "External", target, tooltip: at.tooltip ?? null } : { type: "Internal", location: at.location, tooltip: at.tooltip ?? null };
+          attempt(() => model.setCellLink(i, a[0], a[1], link));
           model.setSelectedSheet(i);
           model.setSelectedCell(a[0], a[1]);
           model.onPasteStyles([[style]]);

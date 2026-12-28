@@ -5,7 +5,11 @@
 // Rows and columns count from 1; an area is
 // [first row, first column, last row, last column].
 
+import type { CellArrayStructure } from "@ironcalc/wasm";
+
 export type Area = [number, number, number, number];
+// A cell that belongs to a block one formula fills.
+export const inBlock = (array: CellArrayStructure): array is Exclude<CellArrayStructure, "SingleCell"> => typeof array !== "string";
 // Rows and columns that came or went: what other changes have to give way to.
 export type Shift = { k: "ir" | "ic" | "dr" | "dc"; s: string; at: number; n: number; name: string };
 export type Rename = { k: "name"; s: string; from: string; to: string };
@@ -61,7 +65,7 @@ const bounded = ([a, b, c, d]: Area): Area | null => {
 };
 // Strings and quoted names are stepped over; a reference may name its sheet.
 const REFERENCE =
-  /"(?:[^"]|"")*"|(?<![\p{L}\p{N}_.$:\]\\!'])((?:'(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?(?:(\$?[A-Z]{1,3})(\$?\d{1,7})(?::(\$?[A-Z]{1,3})(\$?\d{1,7}))?|(\$?[A-Z]{1,3}):(\$?[A-Z]{1,3})|(\$?\d{1,7}):(\$?\d{1,7}))(?![\p{L}\p{N}_.(!\[])|'(?:[^']|'')*'|\[[^\]]*\]/giu;
+  /"(?:[^"]|"")*"|(?<![\p{L}\p{N}_.$:\]\\!'])((?:'(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?(?:(\$?[A-Z]{1,3})(\$?\d{1,7})(?::(\$?[A-Z]{1,3})(\$?\d{1,7}))?|(\$?[A-Z]{1,3}):(\$?[A-Z]{1,3})|(\$?\d{1,7}):(\$?\d{1,7}))(?![\p{L}\p{N}_.(![])|'(?:[^']|'')*'|\[[^\]]*\]/giu;
 type Found = { sheet: string | null; from: [string, string]; to: [string, string] | null };
 // Hands every reference to `change`: [column, row] with their $ signs, "" for
 // a whole column's rows or a whole row's columns. null: it points nowhere now.
@@ -133,17 +137,22 @@ export function edged(text: string, own: string, by: Shift): boolean {
   return found;
 }
 // "=SUM(Team!#REF!)" as the engine takes it in a language.
-const NOWHERE: Record<string, string> = { de: "#BEZUG!", es: "#¡REF!", it: "#RIF!" };
-export const nowhere = (text: string, language: string) => (text.startsWith("=") && text.includes("#REF!") ? text.replace(/("(?:[^"]|"")*")|(?:(?:'(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?#REF!/gu, (_, string) => string ?? NOWHERE[language] ?? "#REF!") : text);
+const NOWHERE = new Map([
+  ["de", "#BEZUG!"],
+  ["es", "#¡REF!"],
+  ["it", "#RIF!"],
+]);
+export const nowhere = (text: string, language: string) => (text.startsWith("=") && text.includes("#REF!") ? text.replace(/("(?:[^"]|"")*")|(?:(?:'(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?#REF!/gu, (_, string) => string ?? NOWHERE.get(language) ?? "#REF!") : text);
+const beyond = (n: number, last: number) => n < 1 || n > last;
 // The same formula some rows down and columns to the right: a shared one.
 // `near`: only what it says of its own sheet moves.
 export function relativeFormula(text: string, dr: number, dc: number, near = false): string {
   if (!dr && !dc) return text;
   const go = ([c, r]: [string, string]): [string, string] | null => {
-    const nc = c === "" || c.startsWith("$") ? c : columnNumber(c) + dc,
-      nr = r === "" || r.startsWith("$") ? r : +r + dr;
-    if ((typeof nc === "number" && (nc < 1 || nc > LAST_COLUMN)) || (typeof nr === "number" && (nr < 1 || nr > LAST_ROW))) return null;
-    return [typeof nc === "number" ? columnName(nc) : nc, String(nr)];
+    const nc = c === "" || c.startsWith("$") ? null : columnNumber(c) + dc,
+      nr = r === "" || r.startsWith("$") ? null : +r + dr;
+    if ((nc !== null && beyond(nc, LAST_COLUMN)) || (nr !== null && beyond(nr, LAST_ROW))) return null;
+    return [nc === null ? c : columnName(nc), nr === null ? r : String(nr)];
   };
   return references(text, (f) => {
     if (near && f.sheet) return f;

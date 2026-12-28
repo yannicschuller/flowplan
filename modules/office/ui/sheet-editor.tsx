@@ -4,7 +4,7 @@
 // record (sheet/ops.ts) that goes through the server's order
 // (sheet/session.ts), so several people can write at once; xlsx files are
 // read and written here in the browser (sheet/read.ts, sheet/write.ts).
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { init, IronCalc, type IronCalcHandle } from "@ironcalc/workbook";
 import "@ironcalc/workbook/style.css";
 import "@/modules/office/ui/office-sheet.css";
@@ -15,6 +15,7 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { showNotice } from "@/modules/ui/ui/ui";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import type { OfficeEditorProps } from "./types";
 import { clear, freeze, frozen, hidden, hide, insert, remove, toggle } from "./sheet/actions";
 import { LANGUAGES } from "./sheet/book";
@@ -33,7 +34,7 @@ import { Tabs } from "./sheet/tabs";
 import { gatherHandles } from "./sheet/handles";
 import { notePen } from "./sheet/pen";
 import { sheetFormats } from "./sheet/formats";
-import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
+import { Item, Line, menuHost, placeAt, Toolbar, type Grid } from "./sheet/toolbar";
 import { catchTyping, waiting } from "./sheet/typing";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
@@ -42,16 +43,96 @@ const Charts = lazy(() => import("./sheet/chart-layer").then((m) => ({ default: 
 const ChartPanel = lazy(() => import("./sheet/chart-panel").then((m) => ({ default: m.ChartPanel })));
 
 type Open = { view: SheetView; unseen: Unseen[] };
-const LIBRARY: Record<string, string> = { en: "en-US", de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };
+const LIBRARY = new Map([
+  ["en", "en-US"],
+  ["de", "de-DE"],
+  ["fr", "fr-FR"],
+  ["es", "es-ES"],
+  ["it", "it-IT"],
+]);
 
 // The engine and the grid's few texts, once per page (app/ironcalc).
-let loading: Promise<unknown> | null = null;
-function loadEngine(): Promise<unknown> {
+type Loading = ReturnType<typeof init>;
+let loading: Loading | null = null;
+function loadEngine(): Loading {
   loading ??= init({ module_or_path: "/ironcalc/wasm_bg.wasm" }).catch((error) => {
     loading = null;
     throw error;
   });
   return loading;
+}
+
+type Told = {
+  register: OfficeEditorProps["register"];
+  lost: (losses: Loss[]) => void;
+  opened: (open: Open) => void;
+  peers: (peers: OfficePeer[]) => void;
+  trouble: () => void;
+  fail: (cause: unknown) => void;
+};
+// Opens the workbook for one person and keeps it in step with everybody
+// else's; gives what ends that.
+function openSession(start: OfficeEditorProps["start"], channel: OfficeEditorProps["channel"], language: string, me: string, tell: Told): () => void {
+  let current = true,
+    session: Session | null = null;
+  const stops: (() => void)[] = [];
+  const open = async () => {
+    try {
+      // The grid also draws without its font.
+      const [book] = await Promise.all([loadEngine().then(() => ("state" in start ? unpackState(start.state) : openFile(new Uint8Array(start.file)))), Promise.allSettled([document.fonts?.load('14px "Instrument Sans"')])]);
+      if (!current) return;
+      const { kept, unseen, losses } = book;
+      const trouble = (cause: unknown) => {
+        console.error(cause);
+        tell.trouble();
+      };
+      const own = new Session(engine, book.bytes, book.info, language, channel.seq, me + channel.client, (data) => channel.push(data));
+      session = own;
+      const view = new SheetView(own, language, trouble);
+      const capture = (): Workbook => ({ ...own.capture(), kept, unseen, losses }),
+        copy = () => writeFile({ ...own.now(), kept, unseen, losses });
+      stops.push(
+        channel.on("update", ({ seq, mine, data }) => {
+          try {
+            view.receive(seq, mine, data);
+          } catch (error) {
+            tell.fail(error);
+          }
+        }),
+        channel.on("peers", (list) => tell.peers(list.filter((peer) => peer.client !== channel.client))),
+      );
+      tell.register({
+        flush(all) {
+          if (all) view.settle();
+        },
+        copy,
+        capture() {
+          const now = capture();
+          return { state: packState(now), file: () => writeFile(now) };
+        },
+        formats: sheetFormats(view, copy),
+      });
+      if (losses.length) tell.lost(losses);
+      tell.opened({ view, unseen });
+    } catch (error) {
+      if (current) tell.fail(error);
+    }
+  };
+  open().catch(console.error);
+  return () => {
+    current = false;
+    tell.register(null);
+    // The last changes come back first (office-screen.tsx, register), and
+    // the grid may draw once more while it goes.
+    const gone = session;
+    channel
+      .settled()
+      .then(() => {
+        stops.forEach((stop) => stop());
+        setTimeout(() => gone?.free(), 1000);
+      })
+      .catch(console.error);
+  };
 }
 
 export default function SheetEditor(props: OfficeEditorProps) {
@@ -62,80 +143,82 @@ export default function SheetEditor(props: OfficeEditorProps) {
   const [open, setOpen] = useState<Open | null>(null),
     [failure, setFailure] = useState<unknown>(null);
   const [peers, setPeers] = useState<OfficePeer[]>([]);
-  const latest = useRef({ t, onError, onLosses, ready, register });
-  useEffect(() => {
-    latest.current = { t, onError, onLosses, ready, register };
-  });
+  const registers = useEffectEvent(register),
+    shows = useEffectEvent(ready),
+    troubles = useEffectEvent(() => onError(t("Diese Änderung hat nicht geklappt.", "This change did not work."))),
+    loses = useEffectEvent((losses: Loss[]) => onLosses(losses.map((loss) => lossName(loss, t))));
   // The screen shows what to do instead.
   if (failure) throw failure;
 
-  useEffect(() => {
-    let current = true,
-      session: Session | null = null;
-    const stops: (() => void)[] = [];
-    void (async () => {
-      try {
-        const [book] = await Promise.all([loadEngine().then(() => ("state" in start ? unpackState(start.state) : openFile(new Uint8Array(start.file)))), document.fonts?.load('14px "Instrument Sans"').catch(() => null)]);
-        if (!current) return;
-        const { kept, unseen, losses } = book;
-        const trouble = (error: unknown) => {
-          console.error(error);
-          latest.current.onError(latest.current.t("Diese Änderung hat nicht geklappt.", "This change did not work."));
-        };
-        session = new Session(engine, book.bytes, book.info, language, channel.seq, me.id + channel.client, (data) => channel.push(data));
-        const view = new SheetView(session, language, trouble);
-        const capture = (): Workbook => ({ ...session!.capture(), kept, unseen, losses }),
-          copy = () => writeFile({ ...session!.now(), kept, unseen, losses });
-        stops.push(
-          channel.on("update", ({ seq, mine, data }) => {
-            try {
-              view.receive(seq, mine, data);
-            } catch (error) {
-              setFailure(error);
-            }
-          }),
-          channel.on("peers", (list) => setPeers(list.filter((peer) => peer.client !== channel.client))),
-        );
-        latest.current.register({
-          flush(all) {
-            if (all) view.settle();
-          },
-          copy,
-          capture() {
-            const now = capture();
-            return { state: packState(now), file: () => writeFile(now) };
-          },
-          formats: sheetFormats(view, copy),
-        });
-        if (losses.length) latest.current.onLosses(losses.map((loss) => lossName(loss, latest.current.t)));
-        setOpen({ view, unseen });
-        latest.current.ready();
-      } catch (error) {
-        if (current) setFailure(error);
-      }
-    })();
-    return () => {
-      current = false;
-      latest.current.register(null);
-      // The last changes come back first (office-screen.tsx, register), and
-      // the grid may draw once more while it goes.
-      const gone = session;
-      void channel.settled().then(() => {
-        stops.forEach((stop) => stop());
-        setTimeout(() => gone?.free(), 1000);
-      });
-    };
-    // One file, one session: the rest is read when it is needed.
-  }, [start, channel, language, me.id]);
+  // One file, one session: the rest is read when it is needed.
+  useSubscription(
+    () =>
+      openSession(start, channel, language, me.id, {
+        register: (handle) => registers(handle),
+        lost: (losses) => loses(losses),
+        opened(next) {
+          setOpen(next);
+          shows();
+        },
+        peers: setPeers,
+        trouble: () => troubles(),
+        fail: setFailure,
+      }),
+    [start, channel, language, me.id],
+  );
 
   return open ? <Editor key={language} {...open} peers={peers} file={opened.file.id} channel={channel} readOnly={readOnly} dark={dark} /> : null;
 }
 const lossName = (loss: Loss, t: ReturnType<typeof useT>) => (loss === "calculated" ? t("berechnete Datentabellen", "calculated data tables") : t("Schutz einzelner Formeln", "the protection of some formulas"));
 
+// The grid for the tools around it: its focus and what is being written.
+function gridOf(host: HTMLElement | null, writing: () => HTMLTextAreaElement | null): Grid {
+  const root = () => host?.querySelector<HTMLElement>(".ic-workbook-container") ?? null;
+  let begun: string | null = null;
+  return {
+    settle: () => writing()?.blur(),
+    focus() {
+      const el = root();
+      el?.focus({ preventScroll: true });
+      const text = begun;
+      begun = null;
+      if (!el || text === null) return;
+      // As if the person began with "=".
+      el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "=", bubbles: true, cancelable: true }));
+      requestAnimationFrame(() => {
+        const field = host?.querySelector<HTMLTextAreaElement>(".ic-worksheet-editor-wrapper textarea");
+        if (!field) return;
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
+        field.setSelectionRange(text.length, text.length);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.focus({ preventScroll: true });
+      });
+    },
+    write(text) {
+      begun = text;
+    },
+  };
+}
+
 function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & { peers: OfficePeer[]; file: string; channel: OfficeEditorProps["channel"]; readOnly: boolean; dark: boolean }) {
   const t = useT();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const library = useRef<IronCalcHandle>(null);
+  const writing = useCallback(() => {
+    const el = document.activeElement;
+    return el instanceof HTMLTextAreaElement && host?.contains(el) && !waiting(el) ? el : null;
+  }, [host]);
+  // Leaving the field is what the library takes over at; in a window that
+  // has lost the focus itself the browser does not say so.
+  useSubscription(
+    () =>
+      view.writes(
+        () => !!writing(),
+        () => writing()?.dispatchEvent(new FocusEvent("focusout", { bubbles: true })),
+      ),
+    [view, writing],
+  );
+  const grid = useMemo(() => gridOf(host, writing), [host, writing]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [noted, setNoted] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -150,14 +233,14 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   const show = (what: Shown) => {
     if (what !== "chart") return setShown(what);
     // Made from the cells that are chosen, then changed in its panel.
-    void import("./sheet/chart-form").then(({ guess, newChart }) => {
+    import("./sheet/chart-form").then(({ guess, newChart }) => {
       const from = guess(view);
       if (!from) return showNotice(t("Markiere zuerst Zellen mit Zahlen.", "Select cells with numbers first."));
       const { id, at, spec } = newChart(view, from);
       view.run([{ k: "chart", s: view.sheet, id, at, spec }]);
       view.pick(id);
       setShown("chart");
-    });
+    }).catch(console.error);
   };
   const charted = useSyncExternalStore(
     view.subscribe,
@@ -165,66 +248,30 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     () => false,
   );
   const last = useRef<Clipping | null>(null);
-  view.readOnly = readOnly;
-  view.offered = ({ strict, more }) => showNotice(more?.error || (strict === "stop" ? t("Diese Zelle nimmt nur Werte aus ihrer Liste.", "This cell only takes values from its list.") : t("Der Wert steht nicht in der Liste dieser Zelle.", "The value is not in the list of this cell.")));
-  view.dark = dark;
+  view.adopt({
+    readOnly,
+    offered: ({ strict, more }) => showNotice(more?.error || (strict === "stop" ? t("Diese Zelle nimmt nur Werte aus ihrer Liste.", "This cell only takes values from its list.") : t("Der Wert steht nicht in der Liste dieser Zelle.", "The value is not in the list of this cell."))),
+    dark,
+  });
 
-  const grid = useMemo<Grid>(() => {
-    const root = () => host?.querySelector<HTMLElement>(".ic-workbook-container") ?? null;
-    const writing = () => {
-      const el = document.activeElement;
-      return el instanceof HTMLTextAreaElement && host?.contains(el) && !waiting(el) ? el : null;
-    };
-    let begun: string | null = null;
-    view.writing = () => !!writing();
-    // Leaving the field is what the library takes over at; in a window that
-    // has lost the focus itself the browser does not say so.
-    view.settle = () => writing()?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-    return {
-      settle: () => writing()?.blur(),
-      focus() {
-        const el = root();
-        el?.focus({ preventScroll: true });
-        const text = begun;
-        begun = null;
-        if (!el || text === null) return;
-        // As if the person began with "=".
-        el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "=", bubbles: true, cancelable: true }));
-        requestAnimationFrame(() => {
-          const field = host?.querySelector<HTMLTextAreaElement>(".ic-worksheet-editor-wrapper textarea");
-          if (!field) return;
-          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
-          field.setSelectionRange(text.length, text.length);
-          field.dispatchEvent(new Event("input", { bubbles: true }));
-          field.focus({ preventScroll: true });
-        });
-      },
-      write(text) {
-        begun = text;
-      },
-    };
-  }, [host, view]);
-
-  useEffect(() => (host && !readOnly ? catchTyping(host) : undefined), [host, readOnly]);
+  useSubscription(() => (host && !readOnly ? catchTyping(host) : () => {}), [host, readOnly]);
 
   // The grid draws itself again after a key it knows, and this one does
   // nothing else (view.ts). Rendering it anew would throw away what is being
   // written in a cell.
-  useEffect(() => {
-    if (!host) return;
-    library.current?.setLanguage(LIBRARY[view.language] ?? "en-US");
-    view.redraw = () => {
+  useSubscription(() => {
+    if (!host) return () => {};
+    library.current?.setLanguage(LIBRARY.get(view.language) ?? "en-US");
+    const undrawn = view.draws(() => {
       const root = host.querySelector(".ic-workbook-container");
       if (!root || view.still) return;
       gatherHandles(host);
       notePen(host);
-      view.still = true;
-      root.dispatchEvent(new window.KeyboardEvent("keydown", { key: "PageUp", bubbles: true, cancelable: true }));
-      view.still = false;
-    };
-    view.font = getComputedStyle(host).getPropertyValue("--palette-sheet-default-cell-font-family").trim() || "sans-serif";
+      view.quietly(() => root.dispatchEvent(new window.KeyboardEvent("keydown", { key: "PageUp", bubbles: true, cancelable: true })));
+    });
+    view.writtenIn(getComputedStyle(host).getPropertyValue("--palette-sheet-default-cell-font-family").trim() || "sans-serif");
     // Others moved the cell somebody writes in: its field goes along.
-    const along = view.onPlace(() => {
+    const along = view.follow(() => {
       const field = host.querySelector<HTMLElement>(".ic-worksheet-editor-wrapper");
       if (!field) return;
       field.style.translate = "";
@@ -238,7 +285,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     const measure = () => {
       const area = host.querySelector(".ic-worksheet-wrapper");
       if (!area) return;
-      view.size = { width: area.clientWidth, height: area.clientHeight };
+      view.measured(area.clientWidth, area.clientHeight);
       view.redraw();
       view.tell();
     };
@@ -249,7 +296,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     return () => {
       watch.disconnect();
       along();
-      view.redraw = () => {};
+      undrawn();
     };
   }, [host, view, grid]);
   useEffect(() => {
@@ -257,7 +304,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   }, [view, dark]);
 
   // Where this person is, for the others.
-  useEffect(() => {
+  useSubscription(() => {
     let timer: ReturnType<typeof setTimeout> | undefined,
       told = "";
     const tell = () => {
@@ -315,9 +362,11 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     try {
       for (const item of await navigator.clipboard.read()) for (const type of item.types) if (type.startsWith("text/")) data.set(type, await (await item.getType(type)).text());
     } catch {
-      const text = await navigator.clipboard.readText().catch(() => null);
-      if (text === null && !last.current) return;
-      data.set("text/plain", text ?? last.current!.text);
+      // Not allowed either: what was copied here last.
+      const [asked] = await Promise.allSettled([navigator.clipboard.readText()]);
+      const text = asked.status === "fulfilled" ? asked.value : last.current?.text;
+      if (text === undefined) return;
+      data.set("text/plain", text);
     }
     paste({ get: (type) => data.get(type) ?? "" }, values);
   };
@@ -337,13 +386,14 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       // What there is; once more: everything.
       const { s, a } = view.selection(),
         [rows, columns] = view.book.size(s),
-        used = areaName([1, 1, Math.max(1, rows), Math.max(1, columns)]);
+        used = areaName([1, 1, Math.max(1, rows), Math.max(1, columns)]),
+        end: [number, number] = areaName(a) === used || !rows ? [LAST_ROW, LAST_COLUMN] : [rows, Math.max(1, columns)];
       view.live.setSelectedCell(1, 1);
-      view.live.setSelectedRange(1, 1, ...((areaName(a) === used || !rows ? [LAST_ROW, LAST_COLUMN] : [rows, Math.max(1, columns)]) as [number, number]));
+      view.live.setSelectedRange(1, 1, ...end);
       view.redraw();
       view.tell();
     } else if (event.key === "Escape" && view.cut) {
-      view.cut = null;
+      view.uncut();
       view.place();
     } else if (readOnly) return;
     else if (mod && !event.shiftKey && !event.altKey && key === "5") {
@@ -353,7 +403,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       if (view.openList()) mine();
     } else if (mod && event.shiftKey && key === "v") {
       mine();
-      void pasteFromMenu(true);
+      pasteFromMenu(true).catch(console.error);
     } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       mine();
       const { r, c } = view.selection(),
@@ -363,6 +413,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     }
   };
 
+  const searchField = () => host?.closest(".sheet-editor")?.querySelector<HTMLInputElement>(".sheet-find input");
   const shortcuts = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (view.still || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || (key !== "f" && (key !== "h" || readOnly || event.metaKey))) return;
@@ -370,7 +421,12 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     event.stopPropagation();
     grid.settle();
     setFinding(key === "h" ? "replace" : "find");
-    host?.closest(".sheet-editor")?.querySelector<HTMLInputElement>(".sheet-find input")?.select();
+    searchField()?.select();
+  };
+  const find = () => {
+    setFinding("find");
+    // Another way to look for it: what is written there is chosen again.
+    if (finding === "replace") searchField()?.select();
   };
   const context = (event: MouseEvent) => {
     release();
@@ -383,7 +439,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   };
   const menuAt = (target: EventTarget, x: number, y: number) => {
     const area = host?.querySelector(".ic-worksheet-wrapper")?.getBoundingClientRect();
-    if (!area || inCell(target) || !(target as HTMLElement).closest(".ic-worksheet-wrapper")) return false;
+    if (!area || inCell(target) || !(target instanceof Element) || !target.closest(".ic-worksheet-wrapper")) return false;
     const { r, c } = view.cellAt(x - area.left, y - area.top),
       { a } = view.selection();
     if (!r && !c) return true;
@@ -417,7 +473,10 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   const over = useRef("");
   const still = (event: PointerEvent) => {
     const area = event.buttons === 1 && !inCell(event.target) && host?.querySelector(".ic-worksheet-wrapper")?.getBoundingClientRect();
-    if (!area) return void (over.current = "");
+    if (!area) {
+      over.current = "";
+      return;
+    }
     const { r, c } = view.cellAt(event.clientX - area.left, event.clientY - area.top),
       { s, a } = view.selection(),
       now = r && c ? [s, r, c, ...a].join() : "";
@@ -429,7 +488,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) release();
   };
 
-  const names: Record<Unseen, string> = {
+  const names = {
     charts: t("Diagramme", "charts"),
     pictures: t("Bilder und Formen", "pictures and shapes"),
     comments: t("Kommentare", "comments"),
@@ -437,7 +496,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     dropdowns: t("Auswahllisten", "dropdown lists"),
     sheets: t("Diagrammblätter", "chart sheets"),
     tables: t("Filter von Tabellen", "table filters"),
-  };
+  } satisfies Record<Unseen, string>;
   const component = useMemo(() => host && <IronCalc ref={library} model={view.model} rootContainer={host} canEdit={!readOnly} />, [host, view, readOnly]);
   return (
     <div className="sheet-editor" data-readonly={readOnly || undefined} onKeyDownCapture={shortcuts}>
@@ -445,7 +504,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           spares elements of this class. */}
       {!readOnly && (
         <div className="ic-border-picker sheet-part">
-          <Toolbar view={view} grid={grid} show={show} find={() => setFinding("find")} />
+          <Toolbar view={view} grid={grid} show={show} find={find} />
         </div>
       )}
       {unseen.length > 0 && !noted && (
@@ -476,7 +535,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
             <NameBox view={view} grid={grid} />
           </div>
           <div
-            className="sheet-grid"
+            className="office-sheet-grid"
             ref={setHost}
             onCopyCapture={(event) => copy(event, false)}
             onCutCapture={(event) => copy(event, true)}
@@ -534,7 +593,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
       {menu && (
         <Dropdown.Root key={`${menu.x}:${menu.y}`} open modal={false} onOpenChange={(isOpen) => !isOpen && setMenu(null)}>
           <Dropdown.Trigger asChild>
-            <span className="context-anchor" ref={(el) => void (el && ((el.style.left = `${menu.x}px`), (el.style.top = `${menu.y}px`)))} aria-hidden="true" />
+            <span className="context-anchor" ref={(el) => placeAt(el, menu)} aria-hidden="true" />
           </Dropdown.Trigger>
           <Dropdown.Portal container={menuHost()}>
             <MenuContent
@@ -580,10 +639,10 @@ function CellMenu({ view, readOnly, command, paste }: { view: SheetView; readOnl
       <Item icon={<Copy />} hint={`${modifier}C`} onSelect={later(() => command("copy"))}>
         {t("Kopieren", "Copy")}
       </Item>
-      <Item icon={<Clipboard />} hint={`${modifier}V`} onSelect={() => void paste()}>
+      <Item icon={<Clipboard />} hint={`${modifier}V`} onSelect={() => paste().catch(console.error)}>
         {t("Einfügen", "Paste")}
       </Item>
-      <Item icon={<ClipboardText />} onSelect={() => void paste(true)}>
+      <Item icon={<ClipboardText />} onSelect={() => paste(true).catch(console.error)}>
         {t("Nur Werte einfügen", "Paste values only")}
       </Item>
       <Line />
