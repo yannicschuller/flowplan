@@ -2,7 +2,7 @@
 // The download at the top of Flowplan's own editors: the file itself, and
 // what else its editor makes of what is open (types.ts, formats). Before the
 // editor is there, the button downloads the stored file at once.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { CircleNotch, DownloadSimple, FileCsv, FileDoc, FileHtml, FileMd, FilePdf, FilePpt, FileTxt, FileXls, Images, Table } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -24,11 +24,8 @@ export function DownloadMenu({ file, editor, copy }: { file: OpenedOffice["file"
   const t = useT();
   const [formats, setFormats] = useState<OfficeFormats | null>(null),
     [busy, setBusy] = useState(false);
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => void (here.current = false);
-  }, []);
+  // Gone with the menu itself.
+  const here = useRef<HTMLButtonElement>(null);
   const label = t("Herunterladen", "Download");
   const names: [OfficeFormat, string, ReactNode, string][] = [
     ["pdf", "PDF", <FilePdf key="i" aria-hidden />, t("über den Druckdialog", "through the print dialog")],
@@ -74,18 +71,18 @@ export function DownloadMenu({ file, editor, copy }: { file: OpenedOffice["file"
         if (!open) return setFormats(null);
         const now = editor()?.formats;
         if (now) setFormats(now);
-        else void copy();
+        else copy().catch(console.error);
       }}
     >
       <Dropdown.Trigger asChild>
-        <button type="button" className="icon-button" disabled={!file || busy} aria-busy={busy || undefined} aria-label={label} title={label}>
+        <button ref={here} type="button" className="icon-button" disabled={!file || busy} aria-busy={busy || undefined} aria-label={label} title={label}>
           {busy ? <CircleNotch size={18} className="spin" aria-hidden /> : <DownloadSimple size={18} />}
         </button>
       </Dropdown.Trigger>
       {formats && (
         <Dropdown.Portal container={file?.kind === "sheet" ? menuHost() : undefined}>
           <MenuContent className="dropdown office-download" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={label}>
-            <Dropdown.Item className="dropdown-item" onSelect={() => void copy()}>
+            <Dropdown.Item className="dropdown-item" onSelect={copy}>
               {ownIcon}
               <span>{own}</span>
               <span className="dropdown-hint">.{file?.extension}</span>
@@ -94,7 +91,7 @@ export function DownloadMenu({ file, editor, copy }: { file: OpenedOffice["file"
             {names
               .filter(([id]) => formats[id])
               .map(([id, name, icon, hint]) => (
-                <Dropdown.Item key={id} className="dropdown-item" onSelect={() => void make(id)}>
+                <Dropdown.Item key={id} className="dropdown-item" onSelect={() => make(id)}>
                   {icon}
                   <span>{name}</span>
                   <span className="dropdown-hint">{hint}</span>

@@ -10,7 +10,6 @@ import type { ChannelUpdate } from "@/modules/office/office-channel";
 import { DocSync, pack, unpack } from "@/modules/office/office-doc-sync";
 import { EditorState, Plugin, type Transaction } from "prosemirror-state";
 import { record, replay, type Recorded } from "@/modules/office/ui/document/view";
-import type { DocView } from "@/modules/office/ui/document/core";
 import { keepEndnotes, repairDocument, type DocJson } from "@/modules/office/office-doc-repair";
 import { docxLosses, pictureIn, zipEntries } from "@/modules/office/office-doc-losses";
 import { orderedStyles, styleName } from "@/modules/office/office-doc-format";
@@ -55,11 +54,17 @@ class Window {
   held = 0;
   hold(work: Promise<unknown>) {
     this.held++;
-    void work.finally(() => void this.held--);
+    work
+      .finally(() => {
+        this.held--;
+      })
+      .catch(console.error);
   }
   on(_event: "update", listener: (update: ChannelUpdate) => void) {
     this.hear.add(listener);
-    return () => void this.hear.delete(listener);
+    return () => {
+      this.hear.delete(listener);
+    };
   }
 }
 const text = (doc: Y.Doc) => doc.getText("t");
@@ -68,22 +73,28 @@ const text = (doc: Y.Doc) => doc.getText("t");
 async function person(room: Room, state: Uint8Array | null = null, long = 0) {
   const channel = new Window(room);
   const own: string[] = [];
+  let started: DocSync | null = null;
   const me = {
     channel,
     own,
     seeds: 0,
     doc: new Y.Doc(),
-    sync: null as unknown as DocSync,
+    get sync() {
+      assert.ok(started);
+      return started;
+    },
     type(words: string) {
       me.sync.touch();
       own.push(words);
       text(me.doc).insert(0, words);
     },
   };
-  me.sync = await DocSync.from(
+  started = await DocSync.from(
     {
       channel,
-      onOwnSeed: () => void (own.length = 0),
+      onOwnSeed: () => {
+        own.length = 0;
+      },
       onSeed: () => {
         me.seeds++;
         const again = me.sync.document(true);
@@ -212,7 +223,9 @@ test("changes taken along to another view: every letter, though the library adds
   // As the library does it: letters without a run get one.
   const wrap = new Plugin({
     appendTransaction: (_all, _old, { tr, doc }) => {
-      doc.firstChild!.forEach((node, at) => void (node.isText && tr.replaceWith(at + 1, at + 1 + node.nodeSize, schema.node("run", null, [node]))));
+      doc.firstChild!.forEach((node, at) => {
+        if (node.isText) tr.replaceWith(at + 1, at + 1 + node.nodeSize, schema.node("run", null, [node]));
+      });
       return tr.docChanged ? tr : null;
     },
   });
@@ -235,7 +248,7 @@ test("changes taken along to another view: every letter, though the library adds
   const from = view(),
     to = view(),
     steps: Recorded = [];
-  const as = (core: typeof from) => ({ core: () => core }) as unknown as Pick<DocView, "core">;
+  const as = (core: typeof from) => ({ core: () => core });
   record(as(from), steps, () => true);
   for (const letter of "Wort") from.view.dispatch(from.state.tr.insertText(letter, from.state.doc.firstChild!.childCount ? from.state.doc.content.size - 2 : 1));
   assert.equal(from.state.doc.textContent, "Wort");
@@ -243,7 +256,7 @@ test("changes taken along to another view: every letter, though the library adds
   assert.equal(to.state.doc.textContent, "Wort");
   // What has no place there any more is told, the rest is made.
   const { make, json } = steps[0][0];
-  assert.equal(replay(as(to), [[{ make, json: { ...(json as object), from: 900, to: 900 } }], steps[1]]), false);
+  assert.equal(replay(as(to), [[{ make, json: { ...json, from: 900, to: 900 } }], steps[1]]), false);
   assert.notEqual(to.state.doc.textContent, "Wort");
 });
 

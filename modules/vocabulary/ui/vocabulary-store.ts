@@ -47,7 +47,7 @@ export function configureVocabulary(next: { workspaceId: string | null; marks: b
       loaded = null;
       notify();
     }
-    if (workspace) void refreshVocabulary();
+    if (workspace) refreshVocabulary().catch(console.error);
   }
 }
 
@@ -82,14 +82,13 @@ function refreshIn(delay: number) {
   if (timer) return;
   timer = setTimeout(() => {
     timer = null;
-    void refreshVocabulary();
+    refreshVocabulary().catch(console.error);
   }, delay);
 }
 if (typeof window !== "undefined")
   window.addEventListener("flowplan:workspace-changed", (event) => {
     if (!workspace) return;
-    const detail = (event as CustomEvent<unknown>).detail;
-    const named = Array.isArray(detail) ? detail : [];
+    const named: string[] = event instanceof CustomEvent && Array.isArray(event.detail) ? event.detail : [];
     if (loaded?.answer.vocabularies.some((v) => named.includes(v.id))) {
       if (timer) clearTimeout(timer);
       timer = null;
@@ -99,7 +98,9 @@ if (typeof window !== "undefined")
 
 export function subscribeVocabulary(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 // What marks terms now, or null: none loaded, or switched off by the person.
 export const vocabularyMatcher = () => (marks && loaded?.matcher.size ? loaded.matcher : null);
@@ -152,11 +153,13 @@ export function markVocabulary(root: HTMLElement, skip?: string): () => void {
     undo();
     undo = () => {};
     if (!matcher) return;
-    void import("./vocabulary-dom").then(({ decorateVocabulary }) => {
-      if (stop || vocabularyMatcher() !== matcher) return;
-      undo();
-      undo = decorateVocabulary(root, matcher, skip);
-    });
+    import("./vocabulary-dom")
+      .then(({ decorateVocabulary }) => {
+        if (stop || vocabularyMatcher() !== matcher) return;
+        undo();
+        undo = decorateVocabulary(root, matcher, skip);
+      })
+      .catch((error) => console.error("Vocabulary marks", error));
   };
   draw();
   const unsubscribe = subscribeVocabulary(draw);

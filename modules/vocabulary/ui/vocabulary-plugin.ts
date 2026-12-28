@@ -68,7 +68,7 @@ export function vocabularyPlugin(skip?: string, source: () => VocabularyMatcher 
     return { marks: marks.remove(drop).add(doc, add), left };
   };
   const apply = (tr: Transaction, old: State): State => {
-    const meta = tr.getMeta(vocabularyPluginKey) as "read" | "reset" | undefined;
+    const meta: "read" | "reset" | undefined = tr.getMeta(vocabularyPluginKey);
     if (meta === "reset") {
       matcher = source();
       known = new WeakMap();

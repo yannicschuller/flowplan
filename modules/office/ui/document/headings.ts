@@ -5,12 +5,21 @@ import type { DocCore } from "./core";
 
 // `start`: where its words begin, behind the borders of what holds them.
 export type Heading = { pos: number; start: number; level: number; text: string; id: string };
-type Properties = { styleId?: string; outlineLvl?: number };
-type Node = { type: { name: string }; attrs: { sdBlockId?: string; paraId?: string; paragraphProperties?: Properties }; textContent: string; isText?: boolean } & Tree;
-type Tree = { descendants: (each: (node: Node, pos: number) => boolean) => void };
+export type Properties = { styleId?: string; outlineLvl?: number; outlineLevel?: number };
+type Attributes = { sdBlockId?: string; paraId?: string; paragraphProperties?: Properties };
+type Styled = { converter?: Pick<NonNullable<DocCore["converter"]>, "linkedStyles"> };
+interface Piece {
+  type: { name: string };
+  attrs: Attributes;
+  textContent: string;
+  isText?: boolean;
+  descendants(each: (node: Piece, pos: number) => boolean): void;
+}
+type Read = Styled & { state: { doc: Pick<Piece, "descendants"> } };
+const isNumber = (value: number | undefined): value is number => typeof value === "number";
 
 // Style id → level (1 to 9), for the file's paragraph styles called `name` n.
-export function levels(core: DocCore, name: "heading" | "toc") {
+export function levels(core: Styled, name: "heading" | "toc") {
   const found = new Map<string, number>();
   for (const { id, definition } of core.converter?.linkedStyles ?? []) {
     const level = Number(new RegExp(`^${name} ([1-9])$`, "i").exec(definition?.attrs?.name?.trim() ?? "")?.[1]);
@@ -18,15 +27,15 @@ export function levels(core: DocCore, name: "heading" | "toc") {
   }
   return found;
 }
-export function headings(core: DocCore, each?: (properties: Properties, level: number) => void): Heading[] {
+export function headings(core: Read, each?: (properties: Properties, level: number) => void): Heading[] {
   const styles = levels(core, "heading");
   const found: Heading[] = [];
-  (core.state.doc as unknown as Tree).descendants((node, pos) => {
+  core.state.doc.descendants((node, pos) => {
     const { type, attrs, textContent } = node;
     if (type.name === "tableOfContents") return false;
     if (type.name !== "paragraph") return true;
     const { styleId = "", outlineLvl } = attrs.paragraphProperties ?? {};
-    const level = typeof outlineLvl === "number" && outlineLvl < 9 ? outlineLvl + 1 : (styles.get(styleId) ?? Number(/^heading([1-9])$/i.exec(styleId)?.[1] ?? 0));
+    const level = isNumber(outlineLvl) && outlineLvl < 9 ? outlineLvl + 1 : (styles.get(styleId) ?? Number(/^heading([1-9])$/i.exec(styleId)?.[1] ?? 0));
     const text = level ? textContent.replace(/\s+/g, " ").trim() : "";
     if (text) {
       let start = 0;

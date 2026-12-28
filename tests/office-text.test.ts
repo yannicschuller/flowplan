@@ -7,7 +7,8 @@ import { emptyFooter, footerNumbers, withNumbers, type XmlNode } from "@/modules
 import { cm, fits, fromCm, inOrder, MARGINS, marginsOf, PAPERS, paperOf, readCm, turned } from "@/modules/office/office-doc-page";
 import { textFirst, writePart } from "@/modules/office/ui/document/shared";
 import { headings } from "@/modules/office/ui/document/headings";
-import type { DocCore } from "@/modules/office/ui/document/core";
+import { Schema } from "@tiptap/pm/model";
+import { EditorState, Plugin, PluginKey } from "@tiptap/pm/state";
 
 const PATTERN = "Seite # von ##";
 const text = (node: XmlNode): string => (node.type === "text" ? (node.text ?? "") : (node.elements ?? []).map(text).join(""));
@@ -73,12 +74,13 @@ test("a section's setup is written in the order Word wants", () => {
 });
 
 test("headings by the style's name, not its id", () => {
-  const node = (styleId: string | undefined, textContent: string, more = {}) => ({ type: { name: "paragraph" }, attrs: { sdBlockId: textContent, paragraphProperties: { styleId, ...more } }, textContent, descendants: (each: (node: unknown, pos: number) => void) => each({ isText: true }, 1) });
+  type Each = Parameters<Parameters<typeof headings>[0]["state"]["doc"]["descendants"]>[0];
+  const node = (styleId: string | undefined, textContent: string, more = {}) => ({ type: { name: "paragraph" }, attrs: { sdBlockId: textContent, paragraphProperties: { styleId, ...more } }, textContent, descendants: (each: Each) => each({ type: { name: "text" }, attrs: {}, textContent, isText: true, descendants: () => {} }, 1) });
   const nodes = [node("berschrift1", "Eins"), node("berschrift2", " "), node(undefined, "Text"), node("Heading2", "Zwei"), node(undefined, "Drei", { outlineLvl: 2 }), node("berschrift1", "Vier", { outlineLvl: 9 })];
   const core = {
     converter: { linkedStyles: [{ id: "berschrift1", type: "paragraph", definition: { attrs: { name: "heading 1" } } }, { id: "berschrift2", type: "paragraph", definition: { attrs: { name: "heading 2" } } }] },
-    state: { doc: { descendants: (each: (node: unknown, pos: number) => void) => nodes.forEach((n, i) => each(n, i)) } },
-  } as unknown as DocCore;
+    state: { doc: { descendants: (each: Each) => nodes.forEach((n, i) => each(n, i)) } },
+  };
   assert.deepEqual(headings(core).map(({ level, text }) => [level, text]), [[1, "Eins"], [2, "Zwei"], [3, "Drei"], [1, "Vier"]]);
   assert.equal(headings(core)[1].start, 3 + 2);
 });
@@ -88,7 +90,7 @@ test("a part that comes together with text is told after the text", () => {
     mine = new Y.Doc();
   textFirst(mine);
   const seen: string[] = [];
-  mine.getMap("parts").observe((event) => seen.push(`${[...event.changes.keys.keys()]} ${mine.getText("text").toString()}`));
+  mine.getMap("parts").observe((event) => seen.push(`${[...event.changes.keys.keys()].join()} ${mine.getText("text").toString()}`));
   mine.on("afterTransaction", () => seen.push("transaction"));
   theirs.transact(() => {
     theirs.getMap("parts").set("word/footnotes.xml", { v: 1 });
@@ -107,7 +109,9 @@ test("a written part reaches everybody and this window as well, and can be undon
   textFirst(doc);
   const origin = {};
   const undo = new Y.UndoManager([doc.getMap("parts")], { trackedOrigins: new Set([origin]) });
-  const core = { state: { plugins: [{ key: "y-undo$", spec: { key: { getState: () => ({ undoManager: undo }) } } }] } } as unknown as DocCore;
+  const schema = new Schema({ nodes: { doc: { content: "text*" }, text: {} } });
+  const held = new Plugin({ key: new PluginKey<{ undoManager: Y.UndoManager }>("y-undo"), state: { init: () => ({ undoManager: undo }), apply: (_, same) => same } });
+  const core = { state: EditorState.create({ schema, plugins: [held] }) };
   const heard: boolean[] = [];
   doc.getMap("parts").observe((_, transaction) => heard.push(transaction.local));
   writePart(doc, core, "word/footer1.xml", emptyFooter());

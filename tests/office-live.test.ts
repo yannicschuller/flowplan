@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-office-live-"));
 process.env.APP_URL = "http://flowplan.test";
@@ -35,7 +36,7 @@ const live = await import("../modules/office/office-live");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, uid, name, `${uid}@example.test`);
-  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false } as unknown as Identity;
+  return { id: uid, name, email: "", disabled: 0, created_at: "", groups: [], isAdmin: false };
 }
 const owner = await person("Olga"),
   editor = await person("Emil"),
@@ -45,7 +46,7 @@ const wid = await createWorkspace(owner.id, "Office");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const folder = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Ordner", kind: "folder" })) as { id: string }).id;
+const folder = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Ordner", kind: "folder" })).id;
 const sheet = async (name: string) => (await newOfficeFile(owner, { pageId: folder, kind: "sheet", name })).id;
 const incoming = (more = "") => {
   mkdirSync(incomingDir(uploadsDir()), { recursive: true });
@@ -119,9 +120,9 @@ test("two saves on their way at once: the file is never older than what the room
 });
 
 test("who reads the file through another page does not learn of the page it lies on", async () => {
-  const hidden = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
-  const secret = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: hidden, title: "Geheimer Ordner", kind: "folder" })) as { id: string }).id;
-  const shown = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Offen", kind: "document" })) as { id: string }).id;
+  const hidden = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const secret = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: hidden, title: "Geheimer Ordner", kind: "folder" })).id;
+  const shown = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Offen", kind: "document" })).id;
   const file = (await newOfficeFile(owner, { pageId: secret, kind: "document", name: "Verlinkt" })).id;
   await run("INSERT INTO file_links(file_id,page_id,created_by,created_at) VALUES(?,?,?,?)", file, shown, owner.id, 1);
   await run("UPDATE pages SET cover=? WHERE id=?", `/api/files/${file}`, shown);
@@ -291,15 +292,20 @@ test("a file another program holds is only shown, until it is free again", async
 });
 
 test("whoever may not read the file any more hears nothing of the next change", async () => {
-  const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
-  const place = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Umzug", kind: "folder" })) as { id: string }).id;
+  const space = createdResult(await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })).id;
+  const place = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Umzug", kind: "folder" })).id;
   const file = (await newOfficeFile(owner, { pageId: place, kind: "sheet", name: "Entzug" })).id;
   const { room } = await live.openOfficeLive(owner, file),
     g = room!.generation;
   let asked = 0;
   const check = async () => {
     asked++;
-    return !!(await live.officeStillOpen(editor, file, g, false).catch(() => null));
+    try {
+      return !!(await live.officeStillOpen(editor, file, g, false));
+    } catch {
+      // Not to be read any more.
+      return false;
+    }
   };
   const b = listen(file, { check });
   let told = 0;

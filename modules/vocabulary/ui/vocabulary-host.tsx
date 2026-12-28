@@ -10,13 +10,18 @@
 // explanation is asked for then (GET /api/vocabulary/{database}/{record})
 // and drawn by the app's read-only document.
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { ArrowSquareOut, BookOpenText } from "@phosphor-icons/react";
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
+import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { openModeOf, requestOpen } from "@/modules/settings-kit/open-place";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { VOCABULARY_ATTRIBUTE, type VocabularyExplanation } from "@/modules/shared/vocabulary-mark";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { layerHost } from "@/modules/ui/ui/layer-host";
 import { safeInsets } from "@/modules/ui/ui/safe-area";
@@ -30,6 +35,7 @@ const MARK = `[${VOCABULARY_ATTRIBUTE}]`;
 const OPEN_AFTER = 350;
 const CLOSE_AFTER = 200;
 const KEEP = 60_000;
+const askedTerm = z.object({ text: z.string() });
 
 // The app's read-only document, given by the shell: the documents show marks of
 // vocabularies themselves.
@@ -38,18 +44,14 @@ type DocumentView = ComponentType<{ html: string; className?: string; pageId?: s
 export function VocabularyHost({ Document }: { Document: DocumentView }) {
   const [term, setTerm] = useState<string | null>(null);
   const [used, setUsed] = useState(false);
-  useEffect(() => {
-    const add = (event: Event) => {
-      const text = (event as CustomEvent<{ text?: unknown }>).detail?.text;
-      if (typeof text !== "string" || !text) return;
-      const there = knownTerm(text);
-      if (there) return openTerm(there.list.id, there.term.id);
-      setUsed(true);
-      setTerm(text);
-    };
-    window.addEventListener(ADD_TERM_EVENT, add);
-    return () => window.removeEventListener(ADD_TERM_EVENT, add);
-  }, []);
+  useWindowListener(ADD_TERM_EVENT, (event) => {
+    const text = event instanceof CustomEvent ? askedTerm.safeParse(event.detail).data?.text : undefined;
+    if (!text) return;
+    const there = knownTerm(text);
+    if (there) return openTerm(there.list.id, there.term.id);
+    setUsed(true);
+    setTerm(text);
+  });
   return (
     <>
       <VocabularyCard Document={Document} />
@@ -65,7 +67,7 @@ function VocabularyCard({ Document }: { Document: DocumentView }) {
   const current = useRef<HTMLElement | null>(null);
   const cache = useRef(new Map<string, { at: number; data: VocabularyExplanation }>());
   const close = useRef<() => void>(() => {});
-  useEffect(() => {
+  useSubscription(() => {
     let opening: ReturnType<typeof setTimeout> | null = null;
     let closing: ReturnType<typeof setTimeout> | null = null;
     let press: { target: HTMLElement; x: number; y: number; at: number } | null = null;
@@ -102,12 +104,12 @@ function VocabularyCard({ Document }: { Document: DocumentView }) {
           if (current.current === target) setShown({ target, key, data });
         } catch (e) {
           cache.current.delete(key);
-          if (current.current === target) setShown({ target, key, data: null, error: (e as Error).message });
+          if (current.current === target) setShown({ target, key, data: null, error: errorMessage(e) });
         }
       }, delay);
     };
     const markOf = (node: EventTarget | null) => {
-      const mark = (node as Element | null)?.closest?.<HTMLElement>(MARK) ?? null;
+      const mark = elementOf(node)?.closest<HTMLElement>(MARK) ?? null;
       return mark && !mark.closest(".vocabulary-preview") ? mark : null;
     };
     const inCard = (node: EventTarget | null) => !!card.current && node instanceof Node && card.current.contains(node);
@@ -137,7 +139,7 @@ function VocabularyCard({ Document }: { Document: DocumentView }) {
       if (mark && mark === event.target && mark.matches(":focus-visible")) return show(mark, OPEN_AFTER);
       // The editor around the term taking the focus (the first tap into it)
       // leaves the card open.
-      if (current.current && !inCard(event.target) && !(event.target as Node).contains(current.current)) hide();
+      if (current.current && !inCard(event.target) && !nodeOf(event.target)?.contains(current.current)) hide();
     };
     const key = (event: KeyboardEvent) => {
       const mark = markOf(event.target);
@@ -200,7 +202,7 @@ function VocabularyCard({ Document }: { Document: DocumentView }) {
     box.style.setProperty("--vocabulary-top", `${Math.round(up ? rect.top - 6 - height : last.bottom + 6)}px`);
     box.style.setProperty("--vocabulary-left", `${Math.round(Math.max(8, Math.min(rect.left, window.innerWidth - box.offsetWidth - 8)))}px`);
   }, []);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const box = card.current;
     if (!shown || !box) return;
     place();

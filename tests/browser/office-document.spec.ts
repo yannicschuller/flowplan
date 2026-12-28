@@ -8,6 +8,8 @@ import { zipEntries } from "../../modules/office/office-doc-losses";
 // else reads and writes along at the same time.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+// Opening the editor, two people and saving the file take their time.
+test.describe.configure({ timeout: 180_000 });
 // The pages as they are drawn; what is typed goes to a hidden field.
 const pages = (tab: Page) => tab.locator(".office-doc-view[data-shown]");
 
@@ -22,11 +24,10 @@ async function visitor(browser: Browser, page: Page) {
 }
 
 test("a text document: made in a folder, written by two people", async ({ page: tab, browser }, info) => {
-  test.setTimeout(150_000);
   tab.context().setDefaultTimeout(15_000);
   await tab.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await tab.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await tab.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -89,7 +90,7 @@ async function fresh(tab: Page, info: TestInfo, title: string) {
   tab.context().setDefaultTimeout(15_000);
   await tab.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await tab.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await tab.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -135,7 +136,6 @@ const insert = async (tab: Page, item: string) => {
 const saved = { timeout: 90_000, intervals: [2000] };
 
 test("a text document: a menu stays open when somebody else begins to write", async ({ page: tab, browser }, info) => {
-  test.setTimeout(120_000);
   const doc = await fresh(tab, info, "Menü");
   const other = await visitor(browser, tab);
   await other.goto(tab.url());
@@ -154,7 +154,6 @@ test("a text document: a menu stays open when somebody else begins to write", as
 });
 
 test("a text document: table of contents", async ({ page: tab }, info) => {
-  test.setTimeout(180_000);
   const { file, done } = await fresh(tab, info, "Verzeichnis");
   await chapters(tab, ["Lage", "Ausblick"]);
   await insert(tab, "Inhaltsverzeichnis");
@@ -170,7 +169,6 @@ test("a text document: table of contents", async ({ page: tab }, info) => {
 });
 
 test("a text document: page setup for everybody and in the file", async ({ page: tab, browser }, info) => {
-  test.setTimeout(180_000);
   const { file, done } = await fresh(tab, info, "Querformat");
   await tab.keyboard.type("Breite Tabelle");
   const other = await visitor(browser, tab);
@@ -201,7 +199,6 @@ test("a text document: page setup for everybody and in the file", async ({ page:
 });
 
 test("a text document: footnotes written, changed and deleted", async ({ page: tab, browser }, info) => {
-  test.setTimeout(180_000);
   const { file, done } = await fresh(tab, info, "Fußnoten");
   await tab.keyboard.type("Eine Behauptung");
   const other = await visitor(browser, tab);
@@ -232,7 +229,6 @@ test("a text document: footnotes written, changed and deleted", async ({ page: t
 });
 
 test("a text document: outline to jump with", async ({ page: tab }, info) => {
-  test.setTimeout(120_000);
   const { done } = await fresh(tab, info, "Gliederung");
   await chapters(tab, ["Lage"]);
   for (let i = 0; i < 2; i++) await insert(tab, "Seitenumbruch (Strg+↵)");
@@ -262,11 +258,10 @@ test("a text document: outline to jump with", async ({ page: tab }, info) => {
 });
 
 test("a text document downloads in other formats, with what is only just typed", async ({ page }, info) => {
-  test.setTimeout(120_000);
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -279,7 +274,8 @@ test("a text document downloads in other formats, with what is only just typed",
   await page.addInitScript(() => {
     window.print = () => {};
   });
-  await page.goto(`/#office/${((await made.json()) as { id: string }).id}`);
+  const angebot: { id: string } = await made.json();
+  await page.goto(`/#office/${angebot.id}`);
   await ready(page);
   const pick = async (item: RegExp) => {
     await page.getByRole("button", { name: "Herunterladen" }).click();

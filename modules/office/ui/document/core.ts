@@ -1,25 +1,28 @@
 // What is used of the library behind a text document (view.ts opens it).
-import type { Marked } from "./replaced";
-import type { DocJson, repairDocument } from "@/modules/office/office-doc-repair";
+import type { DocJson } from "@/modules/office/office-doc-repair";
 import type { XmlNode } from "@/modules/office/office-doc-footer";
 import type { SuperDoc } from "superdoc";
 import type { SuperDocUI, SuperDocUIState } from "superdoc/ui";
 import type { Doc } from "yjs";
+import type { Schema } from "@tiptap/pm/model";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import type { PageMargins, PageSize } from "@/modules/office/office-doc-page";
+import type { JsonMembers, JsonValue } from "@/modules/shared/json-value";
 
-export type SearchState = { matches: unknown[]; activeMatchIndex: number };
-type LinkedStyle = { id: string; type: string; definition?: { attrs?: { name?: string } } };
-export type CommentRow = { commentId?: string; importedId?: string; parentCommentId?: string; trackedChange?: boolean; resolvedTime?: unknown; [field: string]: unknown };
+export type SearchMatch = { from: number; to: number };
+export type SearchState = { matches: SearchMatch[]; activeMatchIndex: number };
+type LinkedStyle = { id: string; type: string; definition?: { attrs?: { name?: string; outlineLevel?: number | null } } };
+export type Notes = { id: string; content?: DocJson[] }[];
+export type CommentRow = { commentId?: string; importedId?: string; parentCommentId?: string; trackedChange?: boolean; resolvedTime?: number | string | null; [field: string]: JsonValue | undefined };
 // What is used of the editor behind it (its types are looser than this).
-export type Step = { toJSON: () => unknown; constructor: { fromJSON: (schema: unknown, json: unknown) => unknown } };
-export type Transaction = { docChanged: boolean; steps: Step[]; step: (step: unknown) => Transaction; setSelection: (selection: unknown) => Transaction; setMeta: (key: string, value: unknown) => Transaction };
+type Heard = { transaction: { transaction: Transaction }; update: object };
+type Done = { success: boolean };
 type PageStyles = { pageSize?: Record<string, number>; pageMargins?: Record<string, number> };
-export type DocNode = Marked & { textContent: string; check: () => void };
 export type DocCore = {
   commands: {
     setSearchSession: (query: string, options: { caseSensitive?: boolean; ignoreDiacritics?: boolean; searchModel?: "visible" }) => SearchState;
     clearSearchSession: () => void;
-    goToSearchResult: (match: unknown) => boolean;
+    goToSearchResult: (match: SearchMatch) => boolean;
     nextSearchMatch: () => SearchState;
     previousSearchMatch: () => SearchState;
     replaceSearchMatch: (text: string) => SearchState;
@@ -30,18 +33,19 @@ export type DocCore = {
     unsetLink: () => boolean;
     setLinkedStyle: (style: LinkedStyle) => boolean;
     setTextSelection: (at: { from: number; to: number }) => boolean;
-  } & Record<string, (...args: never[]) => unknown>;
-  converter?: { getSchema: (editor: unknown) => DocJson | null; exportToDocx: (json: DocJson, ...rest: unknown[]) => unknown; linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; commentAuthorSource?: { names?: Set<string> }; convertedXml?: Record<string, XmlNode>; pageStyles?: PageStyles; bodySectPr?: unknown };
-  state: { tr: Transaction; doc: DocNode; plugins: { key: string; spec: { filterTransaction?: (...args: unknown[]) => boolean } }[]; selection: { from: number; to: number; empty: boolean; toJSON: () => unknown } };
-  schema: Parameters<typeof repairDocument>[1] & { nodeFromJSON: (json: DocJson) => DocNode };
-  view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void; state: DocCore["state"] };
+  };
+  converter?: { getSchema: (editor: DocCore) => DocJson | null; exportToDocx: <Rest extends (object | string | boolean | undefined)[]>(json: DocJson, ...rest: Rest) => Promise<string> | string; linkedStyles?: LinkedStyle[]; comments?: CommentRow[]; footnotes?: Notes; endnotes?: Notes; commentAuthorSource?: { names?: Set<string> }; convertedXml?: Record<string, XmlNode>; pageStyles?: PageStyles; bodySectPr?: JsonMembers | null };
+  state: EditorState;
+  schema: Schema;
+  view: { dispatch: (tr: Transaction) => void; dom: HTMLElement; focus: () => void };
   doc: { info: (input: Record<string, never>) => { counts: { words: number; characters?: number } } } & PageApi & TocApi & NotesApi;
-  storage?: { tableOfContents?: { pageMap?: Map<string, number> | null; pageMapDoc?: unknown } };
+  getJSON: () => DocJson;
+  storage?: { image?: { media?: Record<string, string> }; tableOfContents?: { pageMap?: Map<string, number> | null; pageMapDoc?: EditorState["doc"] } };
   presentationEditor?: { scrollToPositionAsync: (pos: number, options: { block?: "start" | "center"; behavior?: "auto" | "smooth" }) => Promise<boolean>; getActiveStoryLocator?: () => { storyType: string; noteId?: string } | null; exitActiveStorySurface?: () => void; setZoom?: (factor: number) => void };
-  exportDocx: (options: { exportXmlOnly: boolean }) => Promise<unknown>;
-  on: (event: string, listener: (payload: never) => void) => void;
-  emit: (event: string, payload: object) => void;
-  off: (event: string, listener: (payload: never) => void) => void;
+  exportDocx: (options: { exportXmlOnly: boolean }) => Promise<Blob | string | null | undefined>;
+  on: <Name extends keyof Heard>(event: Name, listener: (payload: Heard[Name]) => void) => void;
+  emit: (event: "commentsUpdate", payload: Record<string, never>) => void;
+  off: <Name extends keyof Heard>(event: Name, listener: (payload: Heard[Name]) => void) => void;
 };
 export type DocView = {
   superdoc: SuperDoc;
@@ -58,7 +62,11 @@ export type DocView = {
   removeComment: (id: string) => void;
   destroy: () => void;
 };
-export const inNote = (core: DocCore) => /note$/.test(core.presentationEditor?.getActiveStoryLocator?.()?.storyType ?? "");
+// The library's own types are looser, and wider: what is there of it is asked
+// once, here. (Asking for "commands" this way does not make them.)
+const MEMBERS = ["commands", "state", "schema", "on", "off"];
+export const isCore = <T>(editor: T): editor is T & DocCore => editor instanceof Object && MEMBERS.every((name) => name in editor);
+export const inNote = (core: DocCore) => (core.presentationEditor?.getActiveStoryLocator?.()?.storyType ?? "").endsWith("note");
 
 export type Refs = { default?: string; first?: string; even?: string };
 type Address = { kind: "section"; sectionId: string };
@@ -66,9 +74,9 @@ export type Section = { address: Address; pageSetup?: Partial<PageSize>; margins
 export type PageApi = {
   sections: {
     list: () => { items: Section[] };
-    setPageSetup: (input: { target: Address; width: number; height: number; orientation: "portrait" | "landscape" }) => unknown;
-    setPageMargins: (input: { target: Address } & PageMargins) => unknown;
-    setHeaderFooterRef: (input: { target: Address; kind: "footer"; variant: keyof Refs; refId: string }) => unknown;
+    setPageSetup: (input: { target: Address; width: number; height: number; orientation: "portrait" | "landscape" }) => Done;
+    setPageMargins: (input: { target: Address } & PageMargins) => Done;
+    setHeaderFooterRef: (input: { target: Address; kind: "footer"; variant: keyof Refs; refId: string }) => Done;
   };
   headerFooters: { parts: { create: (input: { kind: "footer"; sourceRefId?: string }) => { success: boolean; refId?: string }; list: (input: { kind: "footer" }) => { items: { refId: string; partPath: string }[] } } };
 };
@@ -76,7 +84,7 @@ export type PageApi = {
 type TocAddress = { kind: "block"; nodeType: "tableOfContents"; nodeId: string };
 export type Block = { kind: "block"; nodeType: "paragraph" | "heading" | "listItem"; nodeId: string };
 export type TocApi = {
-  toc: { list: () => { items: { address: TocAddress }[] }; update: (input: { target: TocAddress; mode: "all" | "pageNumbers" }) => unknown; remove: (input: { target: TocAddress }) => unknown };
+  toc: { list: () => { items: { address: TocAddress }[] }; update: (input: { target: TocAddress; mode: "all" | "pageNumbers" }) => Done; remove: (input: { target: TocAddress }) => Done };
   create: { tableOfContents: (input: { at: { kind: "documentStart" } | { kind: "before"; target: Block }; config: { rightAlignPageNumbers: boolean } }) => { success: boolean } };
 };
 

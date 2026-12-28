@@ -1,15 +1,13 @@
 import type { DocView } from "./core";
 
 type Piece = { from: number; to: number; href: string | null };
-type Node = { isText: boolean; text?: string; nodeSize: number; marks: readonly { type: { name: string }; attrs: Record<string, unknown> }[]; descendants: (each: (node: Node, pos: number) => void) => void };
-type Place = { pos: number; depth: number; node: (depth: number) => Node & { type: { name: string } }; start: (depth: number) => number };
 
 // The link the caret stands in or at the edge of (a click on a link ends up
 // there), over all the pieces its text is made of. The library itself only
 // knows one when the caret is truly inside.
 export function linkAround(view: DocView): { from: number; to: number; href: string } | null {
   const { selection } = view.core().state;
-  const at = (selection as unknown as { $from: Place }).$from;
+  const at = selection.$from;
   let depth = at.depth;
   while (depth > 0 && at.node(depth).type.name !== "paragraph") depth--;
   if (!depth) return null;

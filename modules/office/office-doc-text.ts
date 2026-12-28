@@ -2,7 +2,8 @@
 // editor holds (modules/office/ui/document/formats.ts). Tracked changes count
 // as accepted: what was inserted is in, what was deleted is not. Headers,
 // footers and comments stay out. Pure, no library.
-import type { DocJson } from "./office-doc-repair";
+import type { DocJson, DocMark } from "./office-doc-repair";
+import { jsonMembers, type JsonValue } from "@/modules/shared/json-value";
 
 export type DocSource = {
   doc: DocJson;
@@ -24,10 +25,11 @@ type Cell = { cs: number; rs: number; fill?: string; in: Block[] };
 type Block = Paragraph | { kind: "table"; lines: boolean; rows: Cell[][] };
 type Read = { blocks: Block[]; notes: Block[][] };
 
-type Fields = Record<string, unknown>;
-const fields = (value: unknown): Fields => (value && typeof value === "object" ? (value as Fields) : {});
-const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
-const hex = (value: unknown) => {
+type Field = JsonValue | undefined;
+const isWords = (value: Field): value is string => typeof value === "string" && !!value;
+const isNumber = (value: Field): value is number => typeof value === "number";
+const text = (value: Field) => (isWords(value) ? value : undefined);
+const hex = (value: Field) => {
   const found = /^#?([\da-f]{6})$/i.exec(String(value ?? ""));
   return found ? `#${found[1].toLowerCase()}` : undefined;
 };
@@ -55,10 +57,9 @@ function read(source: DocSource): Read {
     }
     return at;
   };
-  type Mark = { type: string; attrs?: Fields };
-  const looks = (marks: unknown[] | undefined): Look | null => {
+  const looks = (marks: DocMark[] | undefined): Look | null => {
     const look: Look = {};
-    for (const { type, attrs = {} } of (marks ?? []) as Mark[]) {
+    for (const { type, attrs = {} } of marks ?? []) {
       if (type === "trackDelete") return null;
       const on = attrs.value !== false && attrs.value !== "0";
       if (type === "bold") look.b = on;
@@ -66,7 +67,7 @@ function read(source: DocSource): Read {
       else if (type === "strike") look.s = on;
       else if (type === "underline") look.u = attrs.underlineType !== "none";
       else if (type === "highlight") look.hl = hex(attrs.color);
-      else if (type === "link") look.href = address(text(attrs.href) ?? (text(attrs.anchor) && `#${attrs.anchor}`));
+      else if (type === "link") look.href = address(text(attrs.href) ?? (isWords(attrs.anchor) ? `#${attrs.anchor}` : undefined));
       else if (type === "textStyle") {
         const base = attrs.vertAlign;
         if (base === "subscript" || base === "superscript") look.base = base === "subscript" ? "sub" : "sup";
@@ -101,17 +102,17 @@ function read(source: DocSource): Read {
         inline(node.content, out, boxes);
       } else if (node.type === "image") {
         const src = source.picture(String(attrs.src ?? "")),
-          size = fields(attrs.size);
+          size = jsonMembers(attrs.size);
         if (src && !attrs.hidden) out.push({ src, alt: text(attrs.alt) ?? "", w: Number(size.width) || undefined, h: Number(size.height) || undefined });
       } else if (node.content?.some((child) => child.type === "paragraph" || child.type === "table")) boxes.push(...blocks(node.content));
       else if (node.content) inline(node.content, out, boxes);
-      else if (/^math/.test(node.type) && text(attrs.textContent)) add(String(attrs.textContent));
+      else if (node.type.startsWith("math") && text(attrs.textContent)) add(String(attrs.textContent));
       else if (node.type === "fieldAnnotation" && text(attrs.displayLabel)) add(String(attrs.displayLabel));
     }
   };
   const paragraph = (node: DocJson): Block[] => {
     const attrs = node.attrs ?? {},
-      own = fields(attrs.paragraphProperties),
+      own = jsonMembers(attrs.paragraphProperties),
       style = text(own.styleId) ? source.style(String(own.styleId)) : undefined,
       name = style?.name?.toLowerCase() ?? "";
     const parts: Inline[] = [],
@@ -120,29 +121,29 @@ function read(source: DocSource): Read {
     // Deleted as a whole, only not accepted yet.
     if (node.content?.length && !parts.length && !boxes.length && JSON.stringify(node.content).includes('"trackDelete"')) return [];
     const p: Paragraph = { kind: "p", in: parts };
-    const outline = typeof own.outlineLvl === "number" && own.outlineLvl < 9 ? own.outlineLvl : (style?.outline ?? (/^heading (\d)$/.exec(name)?.[1] ? Number(name.slice(8)) - 1 : null));
+    const outline = isNumber(own.outlineLvl) && own.outlineLvl < 9 ? own.outlineLvl : (style?.outline ?? (/^heading (\d)$/.exec(name)?.[1] ? Number(name.slice(8)) - 1 : null));
     if (name === "title") p.level = 1;
     else if (outline !== null && outline < 9) p.level = Math.min(6, outline + 1);
     if (/^(intense )?quote$/.test(name)) p.quote = true;
     const align = String(own.justification ?? "");
     if (/^(center|right|end|both|distribute)$/.test(align)) p.align = align === "end" ? "right" : align === "both" || align === "distribute" ? "justify" : align;
-    const list = fields(attrs.listRendering);
+    const list = jsonMembers(attrs.listRendering);
     if (Array.isArray(list.path) && list.path.length && p.level === undefined) {
-      const level = Number(fields(own.numberingProperties).ilvl);
+      const level = Number(jsonMembers(own.numberingProperties).ilvl);
       // Word's own styles for lists within lists are lists of their own.
       const within = Number(/^list (?:bullet|number) (\d)$/.exec(name)?.[1] ?? 1) - 1;
       p.list = { depth: Number.isFinite(level) ? level : within + list.path.length - 1, sign: String(list.markerText ?? ""), at: Number(list.path.at(-1)) || 1, ordered: list.numberingType !== "bullet" };
-    } else if (Array.isArray(list.path) && text(list.markerText) && list.numberingType !== "bullet") parts.unshift({ t: `${list.markerText} ` });
+    } else if (Array.isArray(list.path) && isWords(list.markerText) && list.numberingType !== "bullet") parts.unshift({ t: `${list.markerText} ` });
     return [p, ...boxes];
   };
   const table = (node: DocJson): Block => {
-    const lines = Object.values(fields(node.attrs?.borders)).some((line) => fields(line).val && !/^(none|nil)$/.test(String(fields(line).val)));
+    const lines = Object.values(jsonMembers(node.attrs?.borders)).some((line) => jsonMembers(line).val && !/^(none|nil)$/.test(String(jsonMembers(line).val)));
     const rows = (node.content ?? [])
       .filter((row) => row.type === "tableRow")
       .map((row) =>
         (row.content ?? []).filter((cell) => cell.type === "tableCell" || cell.type === "tableHeader").map((cell): Cell => {
           const attrs = cell.attrs ?? {};
-          return { cs: Number(attrs.colspan) || 1, rs: Number(attrs.rowspan) || 1, fill: hex(fields(attrs.background).color), in: blocks(cell.content ?? []) };
+          return { cs: Number(attrs.colspan) || 1, rs: Number(attrs.rowspan) || 1, fill: hex(jsonMembers(attrs.background).color), in: blocks(cell.content ?? []) };
         }),
       );
     return { kind: "table", lines, rows };

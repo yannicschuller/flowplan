@@ -10,7 +10,8 @@ import { VOCABULARY_LIMITS } from "@/modules/shared/vocabulary-mark";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { errorMessage } from "@/modules/platform/error-message";
+import { api, Modal, reportError } from "@/modules/ui/ui/ui";
 import { addableVocabularies, knownTerm, openTerm, refreshVocabulary } from "./vocabulary-store";
 
 const LAST = "flowplan:vocabulary-last";
@@ -55,14 +56,14 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
         openTerm(there.list.id, there.term.id);
         return;
       }
-      const cells: Record<string, string> = { [list.field]: name.trim() };
+      const cells = { [list.field]: name.trim() };
       if (list.text && text.trim()) cells[list.text] = escapeInline(text.trim());
       const made = await api<{ id: string }>("/api/command", { action: "row.create", pageId: list.id, cells });
       try {
         localStorage.setItem(LAST, list.id);
       } catch {}
       onClose();
-      void refreshVocabulary();
+      refreshVocabulary().catch(reportError);
       if (open) openTerm(list.id, made.id);
       else
         showToast({
@@ -70,7 +71,7 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
           action: { label: t("Öffnen", "Open"), run: () => openTerm(list.id, made.id) },
         });
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
       setBusy(false);
     }
   };
@@ -93,7 +94,7 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
           if (known) {
             onClose();
             openTerm(known.list.id, known.term.id);
-          } else void add(false);
+          } else add(false).catch(reportError);
         }}
       >
         <label className="vocabulary-field">
@@ -143,7 +144,7 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
             </>
           ) : (
             <>
-              <button type="button" className="button" disabled={busy} onClick={() => void add(true)}>
+              <button type="button" className="button" disabled={busy} onClick={() => { add(true).catch(reportError); }}>
                 {t("Hinzufügen und öffnen", "Add and open")}
               </button>
               <button className="button primary" disabled={busy}>

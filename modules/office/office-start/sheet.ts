@@ -14,6 +14,8 @@ const INK = "1F2933",
   QUIET = "5B6770";
 type Look = { b?: boolean; size?: number; ink?: string; bg?: string; nf?: string; al?: "left" | "center" | "right"; wrap?: boolean; line?: "thin" | "medium"; over?: boolean; gap?: boolean };
 type Value = string | number | { f: string; v: string | number };
+const isNumber = (value: Value): value is number => typeof value === "number";
+const isText = (value: Value): value is string => typeof value === "string";
 
 class Sheet {
   private cells = new Map<number, Map<number, [Value | null, number]>>();
@@ -55,15 +57,15 @@ class Sheet {
     const [, letter, row] = /^([A-Z])(\d+)$/.exec(at)!;
     const cells = this.cells.get(+row) ?? new Map<number, [Value | null, number]>();
     this.cells.set(+row, cells);
-    values.forEach((value, i) => cells.set(letter.charCodeAt(0) - 65 + i, [value, this.look(typeof look === "function" ? look(i) : look)]));
+    values.forEach((value, i) => cells.set(letter.charCodeAt(0) - 65 + i, [value, this.look(look instanceof Function ? look(i) : look)]));
   }
   parts(): Parts {
     const cell = (at: string, value: Value | null, style: number) => {
       const s = ` r="${at}" s="${style}"`;
       if (value === null) return `<c${s}/>`;
-      if (typeof value === "number") return `<c${s}><v>${value}</v></c>`;
-      if (typeof value === "string") return `<c${s} t="s"><v>${this.no(this.texts, value)}</v></c>`;
-      return `<c${s}${typeof value.v === "string" ? ' t="str"' : ""}><f>${xmlText(value.f)}</f><v>${typeof value.v === "string" ? xmlText(value.v) : value.v}</v></c>`;
+      if (isNumber(value)) return `<c${s}><v>${value}</v></c>`;
+      if (isText(value)) return `<c${s} t="s"><v>${this.no(this.texts, value)}</v></c>`;
+      return `<c${s}${isText(value.v) ? ' t="str"' : ""}><f>${xmlText(value.f)}</f><v>${isText(value.v) ? xmlText(value.v) : value.v}</v></c>`;
     };
     const rows = [...this.cells]
       .sort(([a], [b]) => a - b)
@@ -108,7 +110,7 @@ export function budget(word: Words, today: Date): Parts {
     SUM_IN = FIRST + income.length,
     COSTS = SUM_IN + 3,
     SUM_OUT = COSTS + costs.length;
-  const [pi, ai, po, ao] = [income, costs].flatMap((list) => [1, 2].map((c) => sum(list.map((row) => row[c] as number))));
+  const [pi, ai, po, ao] = [income, costs].flatMap((list) => ([1, 2] as const).map((c) => sum(list.map((row) => row[c]))));
   s.put("A1", [`${word("Budget", "Budget")} ${today.getUTCFullYear()}`], TITLE);
   s.heights.set(1, 34);
   s.put("A2", [word("Beispielzahlen: Trag deine eigenen unter Geplant und Ist ein, der Rest rechnet mit.", "Sample figures: enter your own under Planned and Actual, the rest adds up.")], HINT);
@@ -206,7 +208,7 @@ export function invoice(word: Words, today: Date): Parts {
     const r = TOP + 1 + i,
       item = items[i],
       amount = item ? +(item[1] * item[3]).toFixed(2) : "";
-    if (typeof amount === "number") subtotal = +(subtotal + amount).toFixed(2);
+    if (isNumber(amount)) subtotal = +(subtotal + amount).toFixed(2);
     s.put(`A${r}`, [{ f: `IF(B${r}="","",ROW()-${TOP})`, v: item ? i + 1 : "" }], { ...ROW, al: "left" });
     s.put(`B${r}`, [item?.[0] ?? null, item?.[1] ?? null, item?.[2] ?? null, item?.[3] ?? null], (c) => ({ ...ROW, bg: FIELD, nf: c === 3 ? nf : undefined, al: c === 1 || c === 3 ? "right" : "left", gap: c === 2 }));
     s.put(`F${r}`, [{ f: `IF(OR(C${r}="",E${r}=""),"",ROUND(C${r}*E${r},2))`, v: amount }], { ...ROW, nf, al: "right" });

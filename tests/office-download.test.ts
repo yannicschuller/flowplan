@@ -5,18 +5,20 @@ import init, { Model } from "@ironcalc/wasm";
 import { read, utils, write } from "xlsx";
 import { sheetCsv } from "@/modules/office/ui/sheet/csv";
 import { bookOds, odfFormat } from "@/modules/office/ui/sheet/ods";
-import { openFile, writeFile, type Workbook } from "@/modules/office/ui/sheet/file";
+import { openFile, writeFile } from "@/modules/office/ui/sheet/file";
 import { read as part, unzip } from "@/modules/office/ui/sheet/package";
 import { Session } from "@/modules/office/ui/sheet/session";
 import { SheetView } from "@/modules/office/ui/sheet/view";
+import type { DocMark } from "@/modules/office/office-doc-repair";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import { docHtml, docMarkdown, docText, type DocSource } from "@/modules/office/office-doc-text";
 
 type Json = DocSource["doc"];
-const run = (text: string, ...marks: (string | Record<string, unknown>)[]): Json => ({ type: "run", content: [{ type: "text", text, marks: marks.map((m) => (typeof m === "string" ? { type: m } : m)) }] }) as Json;
-const p = (content: Json[], attrs: Record<string, unknown> = {}): Json => ({ type: "paragraph", attrs, content });
+const run = (text: string, ...marks: ("bold" | "italic" | DocMark)[]): Json => ({ type: "run", content: [{ type: "text", text, marks: marks.map((m) => (m === "bold" || m === "italic" ? { type: m } : m)) }] });
+const p = (content: Json[], attrs: JsonMembers = {}): Json => ({ type: "paragraph", attrs, content });
 const styled = (styleId: string) => ({ paragraphProperties: { styleId } });
 const item = (sign: string, path: number[], ilvl: number, numberingType = "bullet") => ({ paragraphProperties: { numberingProperties: { ilvl, numId: 1 } }, listRendering: { markerText: sign, path, numberingType } });
-const cell = (text: string, attrs: Record<string, unknown> = {}): Json => ({ type: "tableCell", attrs: { colspan: 1, rowspan: 1, ...attrs }, content: [p([run(text)])] });
+const cell = (text: string, attrs: JsonMembers = {}): Json => ({ type: "tableCell", attrs: { colspan: 1, rowspan: 1, ...attrs }, content: [p([run(text)])] });
 const source = (...content: Json[]): DocSource => ({
   doc: { type: "doc", content },
   style: (id) => ({ Titel: { name: "Title" }, berschrift2: { name: "heading 2", outline: 1 }, Zitat: { name: "Quote" } })[id],
@@ -104,8 +106,8 @@ await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.w
 const engine = { fromBytes: (bytes: Uint8Array, language: string) => Model.fromBytes(bytes, language) };
 async function table(language: string) {
   const model = new Model("x", "en", "UTC", "en");
-  const cells: Record<string, string> = { "1:1": "Posten; Art", "1:2": "Preis", "2:1": "'=1+1", "2:2": "1234.5", "3:1": "'+49 30", "3:2": "=B2/3", "4:1": "-", "4:2": "-0.195", "5:1": "=1/0", "5:2": "46000" };
-  for (const [at, text] of Object.entries(cells)) model.setUserInput(0, ...(at.split(":").map(Number) as [number, number]), text);
+  const rows = [["Posten; Art", "Preis"], ["'=1+1", "1234.5"], ["'+49 30", "=B2/3"], ["-", "-0.195"], ["=1/0", "46000"]];
+  rows.forEach((cells, r) => cells.forEach((text, c) => model.setUserInput(0, r + 1, c + 1, text)));
   const style = (r: number, path: string, value: string) => model.updateRangeStyle({ sheet: 0, row: r, column: 2, width: 1, height: 1 }, path, value);
   style(2, "num_fmt", '#,##0.00 "€"');
   style(3, "num_fmt", "0.0");
@@ -116,7 +118,7 @@ async function table(language: string) {
   model.setUserInput(1, 1, 1, "geheim");
   model.hideSheet(1);
   model.setSelectedSheet(0);
-  const info = { ids: ["s1", "s2"], dims: { s1: [5, 2], s2: [1, 1] } as Record<string, [number, number]>, trace: [], order: { past: [], behind: {} } };
+  const info: ConstructorParameters<typeof Session>[2] = { ids: ["s1", "s2"], dims: { s1: [5, 2], s2: [1, 1] }, trace: [], order: { past: [], behind: {} } };
   const session = new Session(engine, model.toBytes(), info, language, 0, "a", () => {});
   return new SheetView(session, language, (error) => assert.fail(String(error)));
 }
@@ -128,8 +130,9 @@ test("CSV is what a spreadsheet of the language reads, and runs nothing", async 
 
 test("OpenDocument keeps values, formulas, looks and what is hidden", async () => {
   const view = await table("de"),
-    base = await openFile(new Uint8Array(write({ SheetNames: ["Sheet1"], Sheets: { Sheet1: utils.aoa_to_sheet([["x"]]) } }, { type: "array" }) as ArrayBuffer));
-  const made = await bookOds(view, () => writeFile({ ...base, ...view.session.capture() } as Workbook));
+    stored: ArrayBuffer = write({ SheetNames: ["Sheet1"], Sheets: { Sheet1: utils.aoa_to_sheet([["x"]]) } }, { type: "array" }),
+    base = await openFile(new Uint8Array(stored));
+  const made = await bookOds(view, () => writeFile({ ...base, ...view.session.capture() }));
   assert.ok("file" in made);
   const bytes = new Uint8Array(await made.file.arrayBuffer()),
     book = read(bytes);

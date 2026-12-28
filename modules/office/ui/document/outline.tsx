@@ -1,10 +1,11 @@
 "use client";
 // The headings of a text document beside its pages (on a phone over their
 // lower half): where one is, and a way to get somewhere else.
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { headings, type Heading } from "./headings";
 import type { DocView } from "./core";
 
@@ -29,9 +30,9 @@ export function Outline({ view, stage, phone, close }: { view: DocView; stage: R
   // until somebody scrolls.
   const chosen = useRef(0);
 
-  useEffect(() => {
+  useSubscription(() => {
     const el = stage.current;
-    if (!el) return;
+    if (!el) return () => {};
     const editor = view.core();
     let frame = 0,
       timer: ReturnType<typeof setTimeout> | undefined,
@@ -42,14 +43,18 @@ export function Outline({ view, stage, phone, close }: { view: DocView; stage: R
       const at = topOf(el);
       if (at !== null) setCurrent(known.findLast(({ pos }) => pos <= at)?.id ?? null);
     };
-    const later = () => void (frame ||= requestAnimationFrame(mark));
+    const later = () => {
+      frame ||= requestAnimationFrame(mark);
+    };
     const read = () => {
       timer = undefined;
       known = headings(editor);
       setAll((before) => (JSON.stringify(before) === JSON.stringify(known) ? before : known));
       later();
     };
-    const changed = () => void (timer ??= setTimeout(read, 400));
+    const changed = () => {
+      timer ??= setTimeout(read, 400);
+    };
     later();
     el.addEventListener("scroll", later, { passive: true });
     editor.on("update", changed);
@@ -61,8 +66,8 @@ export function Outline({ view, stage, phone, close }: { view: DocView; stage: R
     };
   }, [view, stage]);
   // The marked one stays in sight in a long list.
-  useEffect(() => {
-    list.current?.querySelector('[aria-current="location"]')?.scrollIntoView({ block: "nearest" });
+  useLayoutSync(() => {
+    if (current) list.current?.querySelector('[aria-current="location"]')?.scrollIntoView({ block: "nearest" });
   }, [current]);
 
   const jump = async ({ id, start }: Heading) => {
@@ -85,7 +90,7 @@ export function Outline({ view, stage, phone, close }: { view: DocView; stage: R
         <ul ref={list}>
           {all.map((heading) => (
             <li key={heading.id}>
-              <button type="button" data-level={Math.min(heading.level - least + 1, 5)} aria-current={heading.id === current ? "location" : undefined} title={heading.text} onClick={() => void jump(heading)}>
+              <button type="button" data-level={Math.min(heading.level - least + 1, 5)} aria-current={heading.id === current ? "location" : undefined} title={heading.text} onClick={() => jump(heading)}>
                 {heading.text}
               </button>
             </li>

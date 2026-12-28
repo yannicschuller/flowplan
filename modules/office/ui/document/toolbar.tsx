@@ -1,7 +1,7 @@
 "use client";
 // The toolbar of text documents, made of Flowplan's parts. Every button
 // shows what the library says about the caret's place (`commands`).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowCounterClockwise,
@@ -49,7 +49,9 @@ import { pictureFor } from "./picture";
 
 export type ToolbarAsk = "link";
 type Id = Parameters<DocView["ui"]["toolbar"]["execute"]>[0];
-const execute = (view: DocView, id: Id, payload?: unknown) => (view.ui.toolbar.execute as (id: Id, payload?: unknown) => boolean)(id, payload);
+// Those that need nothing more said.
+type Plain = Exclude<Id, "font-size" | "font-family" | "text-color" | "highlight-color" | "link" | "text-align" | "line-height" | "linked-style" | "zoom" | "document-mode" | "table-insert">;
+const isText = <T,>(value: T): value is T & string => typeof value === "string";
 const COLS = 8,
   ROWS = 6;
 
@@ -79,8 +81,8 @@ export function Toolbar({
   const ctrl = t("Strg", "Ctrl");
   const keyed = (name: string, key: string) => shortcutLabel(name, key, ctrl);
   const off = (id: Id) => !view || !!commands[id]?.disabled;
-  const tool = (id: Id, label: string, icon: ReactNode, toggle = false) => (
-    <IconButton key={id} icon={icon} label={label} disabled={off(id)} pressed={toggle ? !!commands[id]?.active : undefined} onMouseDown={keepCaret} onClick={() => run((v) => execute(v, id))} />
+  const tool = (id: Plain, label: string, icon: ReactNode, toggle = false) => (
+    <IconButton key={id} icon={icon} label={label} disabled={off(id)} pressed={toggle ? !!commands[id]?.active : undefined} onMouseDown={keepCaret} onClick={() => run((v) => v.ui.toolbar.execute(id))} />
   );
   const end = (
     <div className="office-doc-group office-doc-tools-end">
@@ -168,7 +170,7 @@ function StyleSelect({ view, value, disabled, run }: { view: DocView | null; val
       value={known}
       onChange={(event) => {
         const style = styles.find((s) => s.id === event.target.value);
-        if (style) run((v) => execute(v, "linked-style", style));
+        if (style) run((v) => v.ui.toolbar.execute("linked-style", style));
       }}
     >
       {styles.map((style) => (
@@ -189,7 +191,7 @@ function FontSelects({ view, commands, disabled, run }: { view: DocView | null; 
   const sizes = FONT_SIZES.includes(size) || !size ? FONT_SIZES : [...FONT_SIZES, size].sort((a, b) => a - b);
   return (
     <>
-      <Select className="office-doc-select office-doc-font" aria-label={t("Schriftart", "Font")} title={t("Schriftart", "Font")} disabled={disabled} value={family} onChange={(event) => run((v) => execute(v, "font-family", event.target.value))}>
+      <Select className="office-doc-select office-doc-font" aria-label={t("Schriftart", "Font")} title={t("Schriftart", "Font")} disabled={disabled} value={family} onChange={(event) => run((v) => v.ui.toolbar.execute("font-family", event.target.value))}>
         {!family && <option value="">{t("Verschieden", "Mixed")}</option>}
         {fonts.map((font) => (
           <option key={font} value={font} data-font={font}>
@@ -197,7 +199,7 @@ function FontSelects({ view, commands, disabled, run }: { view: DocView | null; 
           </option>
         ))}
       </Select>
-      <Select className="office-doc-select office-doc-size" aria-label={t("Schriftgröße", "Font size")} title={t("Schriftgröße", "Font size")} disabled={disabled} value={size ? String(size) : ""} onChange={(event) => run((v) => execute(v, "font-size", `${event.target.value}pt`))}>
+      <Select className="office-doc-select office-doc-size" aria-label={t("Schriftgröße", "Font size")} title={t("Schriftgröße", "Font size")} disabled={disabled} value={size ? String(size) : ""} onChange={(event) => run((v) => v.ui.toolbar.execute("font-size", `${event.target.value}pt`))}>
         {!size && <option value="">–</option>}
         {sizes.map((n) => (
           <option key={n} value={String(n)}>
@@ -211,7 +213,7 @@ function FontSelects({ view, commands, disabled, run }: { view: DocView | null; 
 
 function Colors({ id, label, none, colors, icon, value, disabled, run }: { id: "text-color" | "highlight-color"; label: string; none: string; colors: { color: string; de: string; en: string }[]; icon: ReactNode; value: unknown; disabled: boolean; run: Run }) {
   const t = useT();
-  const current = typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+  const current = isText(value) && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
   return (
     <span className="office-doc-color" ref={(el) => {
         if (current) el?.style.setProperty("--picked", current);
@@ -219,12 +221,12 @@ function Colors({ id, label, none, colors, icon, value, disabled, run }: { id: "
       }}
     >
       <Menu label={label} icon={icon} disabled={disabled} wide>
-        <Item onSelect={() => run((v) => execute(v, id, "none"))} checked={!current}>
+        <Item onSelect={() => run((v) => v.ui.toolbar.execute(id, "none"))} checked={!current}>
           {none}
         </Item>
         <div className="office-doc-swatches">
           {colors.map((c) => (
-            <Dropdown.Item key={c.color} asChild onSelect={() => run((v) => execute(v, id, c.color))}>
+            <Dropdown.Item key={c.color} asChild onSelect={() => run((v) => v.ui.toolbar.execute(id, c.color))}>
               <button type="button" className="office-doc-swatch" aria-label={t(c.de, c.en)} title={t(c.de, c.en)} data-active={current === c.color || undefined} ref={(el) => el?.style.setProperty("--swatch", c.color)} />
             </Dropdown.Item>
           ))}
@@ -245,7 +247,7 @@ function Align({ value, disabled, run }: { value: string; disabled: boolean; run
   return (
     <Menu label={t("Ausrichtung", "Alignment")} icon={(all.find(([id]) => id === value) ?? all[0])[2]} disabled={disabled}>
       {all.map(([id, name, icon]) => (
-        <Item key={id} icon={icon} checked={id === value} onSelect={() => run((v) => execute(v, "text-align", id))}>
+        <Item key={id} icon={icon} checked={id === value} onSelect={() => run((v) => v.ui.toolbar.execute("text-align", id))}>
           {name}
         </Item>
       ))}
@@ -259,7 +261,7 @@ function Spacing({ value, disabled, run }: { value: number; disabled: boolean; r
   return (
     <Menu label={t("Zeilenabstand", "Line spacing")} icon={<ArrowsInLineVertical />} disabled={disabled}>
       {LINE_SPACINGS.map((n) => (
-        <Item key={n} checked={Math.abs(value - n) < 0.02} onSelect={() => run((v) => execute(v, "line-height", n))}>
+        <Item key={n} checked={Math.abs(value - n) < 0.02} onSelect={() => run((v) => v.ui.toolbar.execute("line-height", n))}>
           {n.toLocaleString(locale, { minimumFractionDigits: 1 })}
         </Item>
       ))}
@@ -272,7 +274,7 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [found, setFound] = useState("");
-  const before = open ? found : typeof href === "string" ? href : "";
+  const before = open ? found : isText(href) ? href : "";
   const look = useCallback(() => {
     const link = (view && linkAround(view)?.href) || "";
     setFound(link);
@@ -282,20 +284,20 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
   const change = (v: DocView, target: string | null) => {
     const link = v.core().state.selection.empty ? linkAround(v) : null;
     if (link) v.core().commands.setTextSelection({ from: link.from, to: link.to });
-    execute(v, "link", { href: target });
+    v.ui.toolbar.execute("link", { href: target });
   };
   const input = useRef<HTMLInputElement>(null);
   const show = (next: boolean) => {
     if (next) look();
     setOpen(next);
   };
-  const seen = useRef(asked);
-  useEffect(() => {
-    if (!asked || asked === seen.current) return;
-    seen.current = asked;
+  // Asked for with the keys.
+  const [seen, setSeen] = useState(asked);
+  if (asked && asked !== seen) {
+    setSeen(asked);
     look();
     setOpen(true);
-  }, [asked, look]);
+  }
   const apply = () => {
     const typed = text.trim();
     setOpen(false);
@@ -386,8 +388,8 @@ function Tables({ commands, disabled, run }: { commands: Commands; disabled: boo
   const t = useT();
   const [size, setSize] = useState({ rows: 0, cols: 0 });
   const inside = commands["table-delete"] && !commands["table-delete"].disabled;
-  const item = (id: Id, name: string, icon?: ReactNode, danger = false) => (
-    <Item icon={icon} disabled={!!commands[id]?.disabled} danger={danger} onSelect={() => run((v) => execute(v, id))}>
+  const item = (id: Plain, name: string, icon?: ReactNode, danger = false) => (
+    <Item icon={icon} disabled={!!commands[id]?.disabled} danger={danger} onSelect={() => run((v) => v.ui.toolbar.execute(id))}>
       {name}
     </Item>
   );
@@ -420,7 +422,7 @@ function Tables({ commands, disabled, run }: { commands: Commands; disabled: boo
               asChild
               onFocus={() => setSize({ rows, cols })}
               onPointerEnter={() => setSize({ rows, cols })}
-              onSelect={() => run((v) => execute(v, "table-insert", { rows, cols }))}
+              onSelect={() => run((v) => v.ui.toolbar.execute("table-insert", { rows, cols }))}
             >
               <button type="button" aria-label={t(`${rows} Zeilen, ${cols} Spalten`, `${rows} rows, ${cols} columns`)} data-on={(rows <= size.rows && cols <= size.cols) || undefined} />
             </Dropdown.Item>

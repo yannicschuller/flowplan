@@ -7,6 +7,7 @@
 // term's name nor that there is one. Databases in encrypted spaces are no
 // vocabularies: the server cannot read them.
 import { DomUtils, parseDocument } from "htmlparser2";
+import { z } from "zod";
 import { recordAliases, aliasField } from "@/modules/shared/aliases";
 import { HttpError } from "@/modules/platform/http-error";
 import { settingsSchema } from "@/modules/database-model/database-settings-schema";
@@ -22,6 +23,7 @@ import { rowRoleResolver } from "@/modules/record-access/row-access";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { VOCABULARY_LIMITS, vocabularyColorField, vocabularyColorOf, type VocabularyAnswer, type VocabularyExplanation, type VocabularyList, type VocabularySettings } from "@/modules/document-model/vocabulary";
 import { markable } from "@/modules/shared/vocabulary-match";
+import { anyNumber, storedObject } from "@/modules/shared/stored-object";
 
 type VocabularyPage = { page: Page; fields: Field[]; settings: VocabularySettings; role: NonNullable<Awaited<ReturnType<typeof pageRole>>> };
 
@@ -32,7 +34,7 @@ async function readableVocabulary(user: Identity, page: Page, stored: { fields: 
   if (!settings) return null;
   const role = await pageRole(user, page);
   if (!role || (await journalLocked(user, page)) || (await isEncryptedPage(page))) return null;
-  const fields = JSON.parse(stored.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse(stored.fields || "[]");
   return fields.length ? { page, fields, settings, role } : null;
 }
 function vocabularyOf(settings: string) {
@@ -51,7 +53,7 @@ const candidates = async (workspaceId: string) =>
 async function vocabularies(user: Identity, workspaceId: string) {
   const out: VocabularyPage[] = [];
   for (const { db_fields, db_settings, ...page } of await candidates(workspaceId)) {
-    const found = await readableVocabulary(user, page as Page, { fields: db_fields, settings: db_settings });
+    const found = await readableVocabulary(user, page, { fields: db_fields, settings: db_settings });
     if (found) out.push(found);
   }
   return out;
@@ -60,17 +62,18 @@ async function vocabularies(user: Identity, workspaceId: string) {
 // nothing of this.
 export const hasVocabulary = async (user: Identity, workspaceId: string) => (await vocabularies(user, workspaceId)).length > 0;
 
-const cellsOf = (raw: unknown): Record<string, unknown> => {
+type Cells = z.infer<typeof storedObject>;
+const cellsOf = (raw: string): Cells => {
   try {
-    const cells = typeof raw === "string" ? JSON.parse(raw) : raw;
-    return cells && typeof cells === "object" ? (cells as Record<string, unknown>) : {};
+    return storedObject.safeParse(JSON.parse(raw)).data ?? {};
   } catch {
     return {};
   }
 };
-const titleOf = (fields: Field[], cells: Record<string, unknown>) => {
-  const title = cells[fields[0].id];
-  return typeof title === "string" || typeof title === "number" ? String(title).replace(/\s+/g, " ").trim() : "";
+const titleCell = z.union([z.string(), anyNumber]);
+const titleOf = (fields: Field[], cells: Cells) => {
+  const title = titleCell.safeParse(cells[fields[0].id]);
+  return title.success ? String(title.data).replace(/\s+/g, " ").trim() : "";
 };
 
 // Every term this person may read, compactly: no contents, no other
@@ -99,7 +102,7 @@ export async function workspaceVocabulary(user: Identity, workspaceId: string): 
       const names = [titleOf(fields, cells), ...(readAliases ? recordAliases(fields, cells) : [])].filter(markable);
       if (!names.length) continue;
       const own = color && vocabularyColorOf(color, cells[color.id]);
-      terms.push({ id: row.id, names, ...(own ? { color: own } : {}) });
+      terms.push({ id: row.id, names, ...(!!own && { color: own }) });
     }
     room -= terms.length;
     const unwritable = await unwritableFieldIds(user, page, fields);
@@ -110,14 +113,14 @@ export async function workspaceVocabulary(user: Identity, workspaceId: string): 
       id: page.id,
       title: page.title,
       style: settings.style,
-      ...(settings.color ? { color: settings.color } : {}),
-      ...(add ? { add: true as const } : {}),
+      ...(!!settings.color && { color: settings.color }),
+      ...(add && { add: true as const }),
       field: fields[0].id,
-      ...(text ? { text: text.id } : {}),
+      ...(!!text && { text: text.id }),
       terms,
     });
   }
-  return { vocabularies: lists, ...(truncated ? { truncated: true as const } : {}) };
+  return { vocabularies: lists, ...(truncated && { truncated: true as const }) };
 }
 
 const MISSING = "Begriff nicht gefunden.";
@@ -152,13 +155,13 @@ export async function vocabularyExplanation(user: Identity, pageId: string, rowI
   const content = firstBlocks(row.html ?? row.content ?? "");
   // Files renamed since show their current name, for files the person may read.
   const live = content.html.trim()
-    ? await withLiveFileNames(content.html, { workspaceId: page.workspace_id, readable: async (fileId) => !!(await readableFile(user, fileId).catch(() => null)) })
+    ? await withLiveFileNames(content.html, { workspaceId: page.workspace_id, readable: async (fileId) => !!(await readableFile(user, fileId)) })
     : "";
   const preview = live ? documentPreview(live) : null;
-  if (preview?.hasContent) return { ...answer, html: preview.html, ...(content.truncated ? { truncated: true as const } : {}) };
+  if (preview?.hasContent) return { ...answer, html: preview.html, ...(content.truncated && { truncated: true as const }) };
   for (const field of fields.slice(1)) {
-    const value = field.type === "text" && !hidden.has(field.id) ? cells[field.id] : undefined;
-    if (typeof value === "string" && value.trim()) return { ...answer, text: value };
+    const value = field.type === "text" && !hidden.has(field.id) ? z.string().safeParse(cells[field.id]).data : undefined;
+    if (value?.trim()) return { ...answer, text: value };
   }
   return answer;
 }

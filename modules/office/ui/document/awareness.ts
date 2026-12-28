@@ -4,15 +4,17 @@
 import type { Doc } from "yjs";
 import type { OfficeChannel, OfficePeer } from "@/modules/office/office-channel";
 import { cursorColor } from "@/modules/document-model/cursor-protocol";
+import { jsonMembers, type JsonMembers, type JsonValue } from "@/modules/shared/json-value";
 
-type State = Record<string, unknown> & { user?: { name: string; color: string }; cursor?: unknown };
 type Changes = { added: number[]; updated: number[]; removed: number[] };
-type Listener = (changes: Changes, origin: unknown) => void;
+type Origin = "local" | "remote";
+type Listener = (changes: Changes, origin: Origin) => void;
+const isNumber = (value: JsonValue | undefined): value is number => typeof value === "number";
 const TELL_MS = 150;
 
 export class OfficeAwareness {
   readonly clientID: number;
-  states = new Map<number, State>();
+  states = new Map<number, JsonMembers>();
   meta = new Map<number, { clock: number; lastUpdated: number }>();
   private listeners = new Map<string, Set<Listener>>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -29,11 +31,11 @@ export class OfficeAwareness {
   off(event: string, listener: Listener) {
     this.listeners.get(event)?.delete(listener);
   }
-  private emit(changes: Changes, origin: unknown) {
+  private emit(changes: Changes, origin: Origin) {
     if (!changes.added.length && !changes.updated.length && !changes.removed.length) return;
-    for (const event of ["change", "update"]) for (const listener of [...(this.listeners.get(event) ?? [])]) listener(changes, origin);
+    for (const event of ["change", "update"]) for (const listener of Array.from(this.listeners.get(event) ?? [])) listener(changes, origin);
   }
-  private put(client: number, state: State | null): keyof Changes | null {
+  private put(client: number, state: JsonMembers | null): keyof Changes | null {
     const before = this.states.get(client);
     if (!state) {
       this.meta.delete(client);
@@ -50,7 +52,7 @@ export class OfficeAwareness {
   getStates() {
     return this.states;
   }
-  setLocalState(state: State | null) {
+  setLocalState(state: JsonMembers | null) {
     const change = this.put(this.clientID, state);
     if (!change) return;
     this.emit({ added: [], updated: [], removed: [], [change]: [this.clientID] }, "local");
@@ -60,7 +62,7 @@ export class OfficeAwareness {
       this.channel.setPresence({ doc: this.clientID, cursor: this.show ? (own?.cursor ?? null) : null });
     }, TELL_MS);
   }
-  setLocalStateField(field: string, value: unknown) {
+  setLocalStateField(field: string, value: JsonValue) {
     const state = this.getLocalState();
     if (state) this.setLocalState({ ...state, [field]: value });
   }
@@ -68,13 +70,13 @@ export class OfficeAwareness {
     const changes: Changes = { added: [], updated: [], removed: [] };
     const here = new Set<number>([this.clientID]);
     for (const { user, data } of peers) {
-      const { doc, cursor } = (data ?? {}) as { doc?: unknown; cursor?: unknown };
-      if (typeof doc !== "number" || doc === this.clientID) continue;
+      const { doc, cursor } = jsonMembers(data);
+      if (!isNumber(doc) || doc === this.clientID) continue;
       here.add(doc);
       const change = this.put(doc, { user: { name: user.name, color: cursorColor(user.id) }, cursor: cursor ?? null });
       if (change) changes[change].push(doc);
     }
-    for (const client of [...this.states.keys()]) if (!here.has(client) && this.put(client, null)) changes.removed.push(client);
+    for (const client of Array.from(this.states.keys())) if (!here.has(client) && this.put(client, null)) changes.removed.push(client);
     this.emit(changes, "remote");
   }
   destroy() {

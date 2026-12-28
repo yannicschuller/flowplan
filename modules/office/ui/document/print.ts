@@ -49,7 +49,7 @@ async function settled(root: HTMLElement): Promise<HTMLElement[]> {
 }
 // Without the frame it has on the screen.
 function bare(page: HTMLElement): HTMLElement {
-  const copy = page.cloneNode(true) as HTMLElement;
+  const copy = document.importNode(page, true);
   copy.style.setProperty("border-color", "transparent");
   copy.style.setProperty("box-shadow", "none");
   copy.style.setProperty("margin", "0");

@@ -12,15 +12,15 @@ const FILES = {
   slides: ["pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
 } as const;
 type Parts = {
-  ready: (page: Page) => Promise<unknown>;
-  type: (page: Page, text: string, typed: Typed) => Promise<unknown>;
-  shows: (page: Page, text: string) => Promise<unknown>;
-  together: (page: Page, other: Page) => Promise<unknown>;
+  ready: (page: Page) => Promise<void>;
+  type: (page: Page, text: string, typed: Typed) => Promise<void>;
+  shows: (page: Page, text: string) => Promise<void>;
+  together: (page: Page, other: Page) => Promise<void>;
 };
 // Everything written in an office file, as one text.
 function words(file: Buffer) {
   return zipEntries(file)
-    .filter((e) => /\.xml$/.test(e.name))
+    .filter((e) => e.name.endsWith(".xml"))
     .map((e) => {
       const from = e.at + 30 + file.readUInt16LE(e.at + 26) + file.readUInt16LE(e.at + 28),
         data = file.subarray(from, from + e.size);
@@ -33,7 +33,7 @@ export const officeEditor = (kind: keyof typeof FILES, parts: Parts) => async (s
   const folder = await createPage(server, "folder", "Verlust Office", { parentId: null });
   const made = await server.request.post("/api/office/new", { headers: { origin }, data: { pageId: folder.id, kind, name: "Datei" } });
   expect(made.ok(), await made.text()).toBe(true);
-  const { id } = (await made.json()) as { id: string };
+  const { id }: { id: string } = await made.json();
   const [extension, mimeType] = FILES[kind];
   // Another file with the same content: the ZIP's comment makes it one (the
   // same bytes would be no new version).
@@ -65,7 +65,7 @@ export const officeEditor = (kind: keyof typeof FILES, parts: Parts) => async (s
       expect(upload.ok(), await upload.text()).toBe(true);
       await expect(page.locator(".office-note[role=alert]")).toContainText("Deine steht jetzt unter ihren Versionen", { timeout: 30_000 });
       await back();
-      const { versions } = (await (await server.request.get(`/api/files/${id}/versions`)).json()) as { versions: { url: string; id: string | null }[] };
+      const { versions }: { versions: { url: string; id: string | null }[] } = await (await server.request.get(`/api/files/${id}/versions`)).json();
       const texts = await Promise.all(versions.filter((v) => v.id).map(async (v) => words(await (await server.request.get(v.url)).body())));
       expect(texts.some((all) => all.includes(text)), `${versions.length} versions`).toBe(true);
     },

@@ -15,9 +15,13 @@ import ru from "./texts/ru.json";
 import zh from "./texts/zh.json";
 import zhHant from "./texts/zh-Hant.json";
 
-export const OFFICE_START_TEXTS: Record<Exclude<TextLocale, "de" | "en">, Record<string, string>> = { es, fr, hi, ja, pl, pt, ru, zh, "zh-Hant": zhHant };
+interface Texts {
+  [english: string]: string;
+}
+type StartTexts = { [locale in Exclude<TextLocale, "de" | "en">]: Texts };
+export const OFFICE_START_TEXTS: StartTexts = { es, fr, hi, ja, pl, pt, ru, zh, "zh-Hant": zhHant };
 // Where the American text is another one, not only spelled differently.
-const AMERICAN: Record<string, string> = { "[Town, postcode]": "[City, state, ZIP code]" };
+const AMERICAN: Texts = { "[Town, postcode]": "[City, state, ZIP code]" };
 
 // How a language writes: dates as in its country, amounts with a currency only
 // where the language stands for one (a wrong one on an invoice is worse than
@@ -25,7 +29,8 @@ const AMERICAN: Record<string, string> = { "[Town, postcode]": "[City, state, ZI
 const DAY_FIRST = "dd/mm/yyyy",
   PLAIN = "#,##0.00";
 type Way = { date: string; money: string; asian?: string; complex?: string };
-const WAYS: Record<TextLocale, Way> = {
+type Ways = { [locale in TextLocale]: Way };
+const WAYS: Ways = {
   de: { date: "dd.mm.yyyy", money: `${PLAIN}\\ "€"` },
   en: { date: "yyyy-mm-dd", money: PLAIN },
   es: { date: DAY_FIRST, money: PLAIN },

@@ -3,8 +3,6 @@
 import { oneStep } from "./shared";
 import { inNote, type DocCore, type DocView } from "./core";
 
-type Tree = { nodesBetween: (from: number, to: number, each: (node: { type: { name: string }; attrs: { id?: string | number } }) => void) => void; textBetween: (from: number, to: number) => string; content: { size: number } };
-
 // Behind the caret; of a selection, behind its end.
 export function insertNote(view: DocView, text: string) {
   const core = view.core();
@@ -19,13 +17,12 @@ export function noteAt(core: DocCore): string | null {
     const { storyType, noteId } = core.presentationEditor!.getActiveStoryLocator!()!;
     return storyType === "footnote" ? (noteId ?? null) : null;
   }
-  const { selection, doc } = core.state,
-    tree = doc as unknown as Tree;
+  const { selection, doc } = core.state;
   // The mark is in a run of its own: two borders on the way there.
-  for (const [from, to] of selection.empty ? [[Math.max(0, selection.from - 3), selection.from], [selection.from, Math.min(tree.content.size, selection.from + 3)]] : [[selection.from, selection.to]]) {
+  for (const [from, to] of selection.empty ? [[Math.max(0, selection.from - 3), selection.from], [selection.from, Math.min(doc.content.size, selection.from + 3)]] : [[selection.from, selection.to]]) {
     let found: string | null = null;
-    if (selection.empty && tree.textBetween(from, to)) continue;
-    tree.nodesBetween(from, to, ({ type, attrs }) => {
+    if (selection.empty && doc.textBetween(from, to)) continue;
+    doc.nodesBetween(from, to, ({ type, attrs }) => {
       if (type.name === "footnoteReference" && attrs.id !== undefined) found = String(attrs.id);
     });
     if (found) return found;

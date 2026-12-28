@@ -1,6 +1,7 @@
 import { notFound, redirect } from "@tanstack/react-router"
 import { currentUser } from "@/modules/auth/auth"
 import { serverT } from "@/modules/auth/i18n-server"
+import { HttpError } from "@/modules/platform/http-error"
 import { extensionOf } from "@/modules/files/file-kinds"
 import { officeHash, officePageUrl, ownOfficeEdits } from "@/modules/files/office-edit"
 import { officeServer } from "@/modules/office/office-server"
@@ -18,7 +19,10 @@ export async function officeData(id: string) {
   // Without an office server: K-Note's own editor, in the app, for the files
   // it can open. The page says why any other does not open.
   if (!(await officeServer()) && (await instanceSettings()).officeEditors) {
-    const found = await officeAccess(user, id).catch(() => null)
+    const found = await officeAccess(user, id).catch((cause: unknown) => {
+      if (!(cause instanceof HttpError)) console.error("[office] Could not read the file's access:", cause)
+      return null
+    })
     if (found && ownOfficeEdits(extensionOf(found.file.name || ""))) throw redirect({ href: "/" + officeHash(id), statusCode: 307 })
   }
   return { title: (await serverT())("Office-Editor", "Office editor") }

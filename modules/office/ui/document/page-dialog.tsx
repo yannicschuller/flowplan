@@ -2,20 +2,23 @@
 // "Seite einrichten": paper, margins and page numbers, for the whole
 // document or, where a file has several, the section with the caret.
 import { useId, useState, type FormEvent } from "react";
+import { z } from "zod";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { Select } from "@/modules/ui/ui/select";
 import { DialogFooter, Segmented, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
-import type { FooterNumbers, NumberPlace } from "@/modules/office/office-doc-footer";
+import type { FooterNumbers } from "@/modules/office/office-doc-footer";
 import { cm, fits, MARGINS, marginsOf, PAPERS, paperOf, readCm, turned, type PageMargins } from "@/modules/office/office-doc-page";
 import { backToText, type Run } from "./menu";
 import { changeSetup, readSetup, type SectionSetup, type SetupChange } from "./page";
 import type { DocView } from "./core";
 
 type Side = keyof PageMargins;
+const eachSide = <T,>(of: (side: Side) => T) => ({ top: of("top"), bottom: of("bottom"), left: of("left"), right: of("right") });
 const SIDES: Side[] = ["top", "bottom", "left", "right"];
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const placeSchema = z.enum(["left", "center", "right"]);
+const same = <T extends PageMargins | FooterNumbers>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
 export function PageDialog({ view, run, onClose }: { view: DocView; run: Run; onClose: () => void }) {
   const t = useT();
@@ -33,7 +36,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
   const locale = useLocale();
   const id = useId();
   const now = sections[current];
-  const typed = (margins: PageMargins) => Object.fromEntries(SIDES.map((side) => [side, cm(margins[side]).toLocaleString(locale, { maximumFractionDigits: 2, useGrouping: false })])) as Record<Side, string>;
+  const typed = (margins: PageMargins) => eachSide((side) => cm(margins[side]).toLocaleString(locale, { maximumFractionDigits: 2, useGrouping: false }));
   const [section, setSection] = useState<number | null>(sections.length > 1 ? current : null);
   const [paper, setPaper] = useState<string>(paperOf(now.size)?.id ?? "");
   const [landscape, setLandscape] = useState(now.size.width > now.size.height);
@@ -42,8 +45,8 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
 
   const start = typed(now.margins);
   // A field nobody touched keeps its exact value.
-  const read = SIDES.map((side) => [side, fields[side] === start[side] ? now.margins[side] : readCm(fields[side])] as const);
-  const margins = read.every(([, value]) => value !== null) ? (Object.fromEntries(read) as PageMargins) : null;
+  const { top, bottom, left, right } = eachSide((side) => (fields[side] === start[side] ? now.margins[side] : readCm(fields[side])));
+  const margins: PageMargins | null = top === null || bottom === null || left === null || right === null ? null : { top, bottom, left, right };
   const size = turned(PAPERS.find((p) => p.id === paper) ?? now.size, landscape);
   const problem = !margins ? t("Gib die Ränder in Zentimetern an, zum Beispiel 2,5.", "Enter the margins in centimetres, for example 2.5.") : !fits(size, margins) ? t("So bleibt kein Platz für den Text. Nimm kleinere Ränder.", "This leaves no room for the text. Use smaller margins.") : "";
   const preset = margins && marginsOf(margins)?.id;
@@ -60,7 +63,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
     onClose();
     if (Object.keys(change).length) apply(change, section);
   };
-  const names: Record<Side, string> = { top: t("Oben", "Top"), bottom: t("Unten", "Bottom"), left: t("Links", "Left"), right: t("Rechts", "Right") };
+  const names = { top: t("Oben", "Top"), bottom: t("Unten", "Bottom"), left: t("Links", "Left"), right: t("Rechts", "Right") };
   return (
     <form className="office-doc-page-form" onSubmit={submit} noValidate>
       {sections.length > 1 && (
@@ -138,7 +141,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
             value={numbers === "own" ? "own" : (numbers?.place ?? "none")}
             onChange={(event) => {
               const { value } = event.target;
-              setNumbers(value === "none" ? null : value === "own" ? "own" : { place: value as NumberPlace, total: typeof numbers === "object" && !!numbers?.total });
+              setNumbers(value === "none" ? null : value === "own" ? "own" : { place: placeSchema.parse(value), total: numbers !== "own" && !!numbers?.total });
             }}
           >
             {now.numbers === "own" ? <option value="own">{t("Eigene", "Custom")}</option> : <option value="none">{t("Keine", "None")}</option>}

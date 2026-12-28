@@ -29,6 +29,7 @@
 // Everything kept counts: updates for who made them, the state for who sent
 // it, both for the workspace (modules/admin/user-limits.ts, modules/admin/instance-ops.ts).
 import { rmSync } from "node:fs";
+import { z } from "zod";
 import { all, id, lockFor, one, run, transaction } from "@/modules/platform/db";
 import { allow } from "@/modules/platform/action-limits";
 import { HttpError } from "@/modules/platform/http-error";
@@ -48,6 +49,7 @@ import { OFFICE_TEXTS } from "@/modules/instance/office-server-address";
 import { OFFICE_REFUSALS, officeAccess, type OfficeAccess } from "./office-sessions";
 import { enforceUserStorage } from "@/modules/admin/user-limits";
 import type { Identity } from "@/modules/shared/types";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 
 export const OFFICE_LIVE_TEXTS = {
   gone: "Von dieser Datei gibt es inzwischen eine neue Fassung. Öffne sie neu, um weiterzuarbeiten.",
@@ -188,9 +190,9 @@ export async function openOfficeLive(user: Identity, fileId: string, view = fals
     file: { id: fileId, name: latest.name || "", extension: extensionOf(latest.name || ""), kind, version: Number(latest.version), size: Number(latest.size || 0), ...opened.rescue },
     page: await pageShown(user, page),
     mode: edit && !opened.busy ? "edit" : "view",
-    ...(opened.busy ? { busy: OFFICE_LIVE_TEXTS.busy } : {}),
-    ...(opened.rescue ? { rescue: true } : {}),
-    ...(opened.lost ? { note: OFFICE_LIVE_TEXTS.lost } : {}),
+    ...(!!opened.busy && { busy: OFFICE_LIVE_TEXTS.busy }),
+    ...(!!opened.rescue && { rescue: true as const }),
+    ...(!!opened.lost && { note: OFFICE_LIVE_TEXTS.lost }),
     room: opened.room ? roomView(opened.room) : null,
   };
 }
@@ -274,7 +276,7 @@ export async function pushOfficeUpdate(user: Identity, fileId: string, update: N
       seq: done.seq,
       client: update.client,
       user: user.id,
-      ...(update.data.length <= INLINE_BYTES ? { data: update.data.toString("base64") } : {}),
+      ...(update.data.length <= INLINE_BYTES && { data: update.data.toString("base64") }),
     });
   return { seq: done.seq };
 }
@@ -351,14 +353,17 @@ export async function saveOfficeFile(user: Identity, fileId: string, generation:
 
 // ---- Who is there --------------------------------------------------------
 
-type Signal =
-  | { type: "update"; generation: string; seq: number; client: string; user: string; data?: string }
-  | { type: "presence"; client: string; user: { id: string; name: string }; data: unknown }
-  | { type: "saved"; generation: string; seq: number; version: number }
-  | { type: "room"; generation: string }
+const signalSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("update"), generation: z.string(), seq: z.number(), client: z.string(), user: z.string(), data: z.string().optional() }),
+  z.object({ type: z.literal("presence"), client: z.string(), user: z.object({ id: z.string(), name: z.string() }), data: parsedJson }),
+  z.object({ type: z.literal("saved"), generation: z.string(), seq: z.number(), version: z.number() }),
+  z.object({ type: z.literal("room"), generation: z.string() }),
   // `generation` null: for those who look at a file nobody edits; `version`
   // is the new one.
-  | { type: "gone"; generation: string | null; version?: number };
+  z.object({ type: z.literal("gone"), generation: z.string().nullable(), version: z.number().optional() }),
+]);
+type Signal = z.infer<typeof signalSchema>;
+const busSchema = z.object({ fileId: z.string(), message: signalSchema });
 type Listener = { client: string; send: (event: string) => void } & StreamOptions & { stamp?: string; asked?: { stamp: string; may: Promise<boolean> } };
 type StreamOptions = {
   // May the person still read the file? Asked again when rights changed; a
@@ -369,7 +374,8 @@ type StreamOptions = {
   left?: () => void;
 };
 type Hub = { listeners: Map<string, Set<Listener>>; bus?: boolean };
-const hub = ((globalThis as { flowplanOfficeLive?: Hub }).flowplanOfficeLive ??= { listeners: new Map() } as Hub);
+const runtime: typeof globalThis & { flowplanOfficeLive?: Hub } = globalThis;
+const hub: Hub = (runtime.flowplanOfficeLive ??= { listeners: new Map() });
 // Everything that says who may read the file: its place, and the versions the
 // database moves with every change of permissions, memberships and accounts
 // (modules/platform/cache-versions.ts), whichever instance made it.
@@ -421,8 +427,8 @@ export function watchOffice(fileId: string, client: string, send: Listener["send
   if (!hub.bus) {
     hub.bus = true;
     onBus("office", (payload) => {
-      const { fileId: id, message } = payload as { fileId: string; message: Signal };
-      void deliver(id, message).catch((error) => console.error("Office signal failed", error));
+      const { fileId: id, message } = busSchema.parse(payload);
+      deliver(id, message).catch((error) => console.error("Office signal failed", error));
     });
   }
   const listener: Listener = { client, send, ...options };
@@ -432,7 +438,9 @@ export function watchOffice(fileId: string, client: string, send: Listener["send
     if (!set.delete(listener)) return;
     if (!set.size && hub.listeners.get(fileId) === set) hub.listeners.delete(fileId);
     // It may only have lost its connection: a moment to come back.
-    if (listener.editing) setTimeout(() => void freeLock(fileId).catch(() => {}), AWAY_MS).unref?.();
+    if (listener.editing) setTimeout(() => {
+      freeLock(fileId).catch((error) => console.error("Office lock not released", error));
+    }, AWAY_MS).unref?.();
   };
 }
 // Another version took the file's place, wherever it came from: a room that
@@ -481,7 +489,7 @@ export async function leaveOffice(user: Identity, fileId: string, client: string
 }
 // Where somebody is in the file (a cell, a cursor, a slide): told to the
 // others, never stored. `data` null: gone.
-export async function tellOfficePresence(user: Identity, fileId: string, client: string, data: unknown) {
+export async function tellOfficePresence(user: Identity, fileId: string, client: string, data: JsonValue) {
   await access(user, fileId);
   await signal(fileId, { type: "presence", client, user: { id: user.id, name: user.name }, data });
 }

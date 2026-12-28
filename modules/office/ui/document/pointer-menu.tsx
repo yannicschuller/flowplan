@@ -3,28 +3,31 @@
 // there (the library paints it), so cut, copy, paste, comment, link and what
 // belongs to a tracked change are Flowplan's. Shift + right click keeps the
 // browser's.
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ChatCircle, Check, ClipboardText, Copy, LinkSimple, Scissors, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import { elementOf } from "@/modules/ui/dom-target";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import type { Commands, DocView } from "./core";
+import type { Run } from "./menu";
 import { noteAt, removeNote } from "./notes";
 import { inText } from "./view";
 
-export function PointerMenu({ view, stage, commands, run, comment, link }: { view: DocView; stage: RefObject<HTMLDivElement | null>; commands: Commands; run: (act: (view: DocView) => unknown, focus?: boolean) => void; comment: () => void; link: () => void }) {
+export function PointerMenu({ view, stage, commands, run, comment, link }: { view: DocView; stage: RefObject<HTMLDivElement | null>; commands: Commands; run: Run; comment: () => void; link: () => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [empty, setEmpty] = useState(true);
   const [note, setNote] = useState<string | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const el = stage.current;
-    if (!el) return;
+    if (!el) return () => {};
     const show = (event: MouseEvent) => {
-      if (event.shiftKey || !(event.target as Element).closest(".office-doc-view") || window.matchMedia("(pointer: coarse)").matches) return;
+      if (event.shiftKey || !elementOf(event.target)?.closest(".office-doc-view") || window.matchMedia("(pointer: coarse)").matches) return;
       event.preventDefault();
       anchor.current?.style.setProperty("left", `${event.clientX}px`);
       anchor.current?.style.setProperty("top", `${event.clientY}px`);
@@ -73,7 +76,7 @@ export function PointerMenu({ view, stage, commands, run, comment, link }: { vie
           <Dropdown.Item className="dropdown-item" disabled={empty} onSelect={() => clipboard("copy")}>
             <Copy /> {t("Kopieren", "Copy")}
           </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={() => void paste()}>
+          <Dropdown.Item className="dropdown-item" onSelect={paste}>
             <ClipboardText /> {t("Einfügen", "Paste")}
           </Dropdown.Item>
           <Dropdown.Separator className="office-doc-line" />

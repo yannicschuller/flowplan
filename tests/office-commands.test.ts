@@ -2,15 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lazyCommands } from "../modules/office/ui/document/commands";
 
+interface Commands {
+  [name: string]: (n?: number) => boolean;
+}
+// What asks only whether there is one.
+const ask = ({ commands }: { commands: Commands }) => commands.bold;
 // SuperDoc's `editor.commands` (modules/office/ui/document/commands.ts).
 function editor() {
   const calls: string[] = [];
   let made = 0;
   class Editor {
     extensionService = {};
-    get commands() {
+    get commands(): Commands {
       const look = ++made;
-      return { bold: (n: number) => calls.push(`bold ${n} @${look}`) > 0, italic: () => calls.push(`italic @${look}`) > 0 } as Record<string, (n?: number) => boolean>;
+      return { bold: (n?: number) => calls.push(`bold ${String(n)} @${look}`) > 0, italic: () => calls.push(`italic @${look}`) > 0 };
     }
   }
   const one = new Editor();
@@ -20,9 +25,9 @@ function editor() {
 
 test("asking for a command does not make all of them", () => {
   const { one, made } = editor();
-  assert.equal(typeof one.commands.bold, "function");
+  assert.ok(typeof one.commands.bold === "function");
   for (let i = 0; i < 100; i++) {
-    assert.equal(typeof one.commands.bold, "function");
+    assert.ok(typeof one.commands.bold === "function");
     assert.equal(one.commands.missing, undefined);
     assert.ok("italic" in one.commands && !("missing" in one.commands));
   }
@@ -33,7 +38,7 @@ test("asking for a command does not make all of them", () => {
 
 test("a call reaches the command, and one look is one transaction", () => {
   const { one, calls } = editor();
-  void one.commands.bold;
+  ask(one);
   const { commands } = one;
   assert.equal(commands.bold(3), true);
   assert.equal(commands.italic(), true);
@@ -45,8 +50,8 @@ test("asked for twice it stays as it is, and holds for every editor", () => {
   const { one, other, made } = editor();
   lazyCommands(one);
   lazyCommands(other);
-  void one.commands.bold;
-  void other.commands.bold;
-  void other.commands.bold;
+  ask(one);
+  ask(other);
+  ask(other);
   assert.equal(made(), 2);
 });

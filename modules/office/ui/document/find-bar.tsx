@@ -1,12 +1,15 @@
 "use client";
 // Search (and replace) in a text document, over the pages at the top.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowsLeftRight, CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
-import type { DocView } from "./core";
+import { htmlElementOf } from "@/modules/ui/dom-target";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import type { DocView, SearchMatch } from "./core";
+import type { Run } from "./menu";
 
-export function FindBar({ view, initial, replace, readOnly, run, close }: { view: DocView; initial: string; replace: boolean; readOnly: boolean; run: (act: (view: DocView) => unknown, focus?: boolean) => void; close: () => void }) {
+export function FindBar({ view, initial, replace, readOnly, run, close }: { view: DocView; initial: string; replace: boolean; readOnly: boolean; run: Run; close: () => void }) {
   const t = useT();
   const [query, setQuery] = useState(initial);
   const [other, setOther] = useState("");
@@ -17,7 +20,7 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
   const input = useRef<HTMLInputElement>(null);
   // Found, but none shown yet: the next step goes to the first one.
   const [fresh, setFresh] = useState(true);
-  const matches = useRef<unknown[]>([]);
+  const matches = useRef<SearchMatch[]>([]);
   const replacedAt = useRef(0);
   const search = useCallback(() => {
     const { commands } = view.core();
@@ -29,13 +32,18 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
     setFound({ count: matches.current.length, at: 0 });
     setFresh(true);
   }, [view, query, exact]);
-  useEffect(() => {
+  // Something else is looked for: what was replaced before says nothing of it.
+  const [sought, setSought] = useState({ view, query, exact });
+  if (sought.view !== view || sought.query !== query || sought.exact !== exact) {
+    setSought({ view, query, exact });
     setReplaced(null);
+  }
+  useSubscription(() => {
     const timer = setTimeout(search, 120);
     return () => clearTimeout(timer);
   }, [search]);
   // The text changes under it, also by others.
-  useEffect(() => {
+  useSubscription(() => {
     const editor = view.core();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const later = () => {
@@ -49,7 +57,7 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
       editor.off("update", later);
     };
   }, [view, search]);
-  useEffect(() => {
+  useSubscription(() => {
     input.current?.select();
     return () => {
       try {
@@ -61,7 +69,7 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
   }, [view]);
   // The library takes the caret to the match; typing goes on here.
   const stay = (act: () => void) => {
-    const from = document.activeElement as HTMLElement | null;
+    const from = htmlElementOf(document.activeElement);
     act();
     from?.focus();
   };

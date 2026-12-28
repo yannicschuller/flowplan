@@ -1,6 +1,6 @@
 // A tracked replacement: the library only gives its text as it stands in the
 // document, the old directly before the new. Which is which say the marks.
-type Node = { isText?: boolean; text?: string; marks: readonly { type: { name: string }; attrs: Record<string, unknown> }[] };
+type Node = { isText?: boolean; text?: string; marks: readonly { type: { name: string }; attrs: { readonly id?: string } }[] };
 export type Marked = { descendants: (look: (node: Node) => void) => void };
 
 export function replaced(doc: Marked, id: string): { deletedText: string; insertedText: string } | null {

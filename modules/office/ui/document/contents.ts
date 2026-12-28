@@ -2,13 +2,10 @@
 // The library makes the entries from the headings; what it gets wrong is put
 // right here (where the page numbers end, levels the file has no style for).
 import { twips } from "@/modules/office/office-doc-page";
-import { headings, levels } from "./headings";
+import type { Node } from "@tiptap/pm/model";
+import { headings, levels, type Properties } from "./headings";
 import { oneStep } from "./shared";
 import type { Block, DocCore, DocView } from "./core";
-
-type Paragraph = { type: { name: string }; attrs: Record<string, unknown> & { sdBlockId?: string; paragraphProperties?: Record<string, unknown> & { styleId?: string; tabStops?: unknown[] } }; nodeSize: number };
-type Tree = Paragraph & { forEach: (each: (node: Tree, offset: number) => void) => void };
-type Editable = { setNodeMarkup: (pos: number, type: undefined, attrs: unknown) => unknown; removeMark: (from: number, to: number, mark: unknown) => unknown; docChanged: boolean };
 
 const INDENT = 220;
 // Layout runs after the change; the numbers are known once it has.
@@ -25,8 +22,8 @@ const laidOut = (core: DocCore) =>
 
 // Word's table is often inside a control of its own.
 function tables(core: DocCore) {
-  const found: { toc: Tree; at: number }[] = [];
-  (core.state.doc as unknown as { descendants: (each: (node: Tree, pos: number) => boolean) => void }).descendants((toc, at) => {
+  const found: { toc: Node; at: number }[] = [];
+  core.state.doc.descendants((toc, at) => {
     if (toc.type.name === "tableOfContents") found.push({ toc, at });
     return toc.type.name === "documentPartObject";
   });
@@ -36,8 +33,8 @@ function neaten(core: DocCore) {
   const last = core.doc.sections.list().items.at(-1);
   const width = twips((last?.pageSetup?.width ?? 8.5) - (last?.margins?.left ?? 1) - (last?.margins?.right ?? 1));
   const styles = new Map([...levels(core, "toc")].map(([id, level]) => [level, id]));
-  const tr = core.state.tr as typeof core.state.tr & Editable;
-  const { bold } = (core.schema as unknown as { marks: Record<string, unknown> }).marks;
+  const { tr } = core.state,
+    { bold } = core.schema.marks;
   for (const { toc, at } of tables(core)) {
     // Bold is how the headings look, not something said about these words.
     tr.removeMark(at, at + toc.nodeSize, bold);
@@ -47,8 +44,8 @@ function neaten(core: DocCore) {
       if (!level) return;
       const next = {
         ...properties,
-        ...(properties.tabStops ? { tabStops: [{ tab: { tabType: "right", pos: width, leader: "dot" } }] } : {}),
-        ...(styles.has(level) ? { styleId: styles.get(level) } : level > 1 ? { indent: { left: (level - 1) * INDENT } } : {}),
+        ...(!!properties.tabStops && { tabStops: [{ tab: { tabType: "right", pos: width, leader: "dot" } }] }),
+        ...(styles.has(level) ? { styleId: styles.get(level) } : level > 1 && { indent: { left: (level - 1) * INDENT } }),
       };
       if (JSON.stringify(next) !== JSON.stringify(properties)) tr.setNodeMarkup(at + 1 + offset, undefined, { ...entry.attrs, paragraphProperties: next });
     });
@@ -62,7 +59,7 @@ function neaten(core: DocCore) {
 function withHeadings<T>(view: DocView, act: () => T): T {
   const core = view.core(),
     mode = view.ui.document.getSnapshot().mode;
-  const lent: object[] = [];
+  const lent: Properties[] = [];
   if (mode === "suggesting") view.ui.document.setMode("editing");
   headings(core, (properties, level) => {
     if (/heading\s*[1-6]/i.test(properties.styleId ?? "") || Object.hasOwn(properties, "outlineLevel")) return;
@@ -73,7 +70,7 @@ function withHeadings<T>(view: DocView, act: () => T): T {
     return act();
   } finally {
     if (mode === "suggesting") view.ui.document.setMode(mode);
-    for (const properties of lent) delete (properties as { outlineLevel?: number }).outlineLevel;
+    for (const properties of lent) delete properties.outlineLevel;
   }
 }
 
@@ -84,7 +81,7 @@ export async function insertContents(view: DocView) {
   const core = view.core();
   const { from } = core.state.selection;
   let nodeId = "";
-  (core.state.doc as unknown as Tree).forEach((node, offset) => {
+  core.state.doc.forEach((node, offset) => {
     if (offset < from && node.type.name === "paragraph" && node.attrs.sdBlockId) nodeId = node.attrs.sdBlockId;
   });
   const make = (at: { kind: "documentStart" } | { kind: "before"; target: Block }) => core.doc.create.tableOfContents({ at, config: { rightAlignPageNumbers: true } }).success;

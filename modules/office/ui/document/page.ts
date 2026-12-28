@@ -10,17 +10,16 @@ export type SectionSetup = { size: PageSize; margins: PageMargins; numbers: Foot
 export type SetupChange = { paper?: PageSize; landscape?: boolean; margins?: PageMargins; numbers?: PageNumbers | null };
 
 // A paragraph carries the setup of the section it ends.
-type Walk = { nodesBetween: (from: number, to: number, each: (node: { type: { name: string }; nodeSize: number; attrs: { paragraphProperties?: { sectPr?: unknown } } }, pos: number) => boolean | void) => void };
 const sectionAt = (core: DocCore) => {
   const at = core.state.selection.from;
   let index = 0;
-  (core.state.doc as unknown as Walk).nodesBetween(0, at, (node, pos) => {
+  core.state.doc.nodesBetween(0, at, (node, pos) => {
     if (node.type.name === "paragraph" && node.attrs.paragraphProperties?.sectPr && pos + node.nodeSize <= at) index++;
   });
   return index;
 };
 // (The library takes a list without anything in it for a mistake.)
-const footers = (core: DocCore) => new Map((!Object.keys(core.converter?.convertedXml ?? {}).some((name) => /^word\/footer/.test(name)) ? [] : core.doc.headerFooters.parts.list({ kind: "footer" }).items).map(({ refId, partPath }) => [refId, partPath]));
+const footers = (core: DocCore) => new Map((!Object.keys(core.converter?.convertedXml ?? {}).some((name) => name.startsWith("word/footer")) ? [] : core.doc.headerFooters.parts.list({ kind: "footer" }).items).map(({ refId, partPath }) => [refId, partPath]));
 // Without a footer of its own a section shows the one before.
 const footerOf = (sections: Section[], index: number, variant: keyof Refs) => {
   for (let i = index; i >= 0; i--) if (sections[i].footerRefs?.[variant]) return { refId: sections[i].footerRefs![variant]!, own: i === index };
@@ -28,7 +27,8 @@ const footerOf = (sections: Section[], index: number, variant: keyof Refs) => {
 };
 const partOf = (core: DocCore, paths: Map<string, string>, refId: string | undefined) => (refId ? core.converter?.convertedXml?.[paths.get(refId) ?? ""] : undefined);
 
-export function readSetup(view: DocView): { sections: SectionSetup[]; current: number } {
+type DocumentSetup = { sections: SectionSetup[]; current: number };
+export function readSetup(view: DocView): DocumentSetup {
   const core = view.core();
   const { items } = core.doc.sections.list();
   const paths = footers(core);
@@ -51,7 +51,10 @@ export function changeSetup(view: DocView, change: SetupChange, section: number 
   const count = list().length;
   const wanted = Array.from({ length: count }, (_, i) => i).filter((i) => section === null || i === section);
   // The text's own steps can be undone as they are.
-  const set = (index: number, act: () => unknown) => void (index === count - 1 ? undoable(shared, core, act) : act());
+  const set = (index: number, act: () => void) => {
+    if (index === count - 1) undoable(shared, core, act);
+    else act();
+  };
   oneStep(core, () => {
     for (const index of wanted) {
       const { address: target, pageSetup } = list()[index];
@@ -70,7 +73,7 @@ export function changeSetup(view: DocView, change: SetupChange, section: number 
       if (path) writePart(shared, core, path, data(core.converter?.convertedXml?.[path] ?? emptyFooter()));
     };
     const create = (index: number, variant: keyof Refs, sourceRefId?: string) => {
-      const { refId } = core.doc.headerFooters.parts.create({ kind: "footer", ...(sourceRefId ? { sourceRefId } : {}) });
+      const { refId } = core.doc.headerFooters.parts.create({ kind: "footer", ...(!!sourceRefId && { sourceRefId }) });
       if (refId) set(index, () => core.doc.sections.setHeaderFooterRef({ target: list()[index].address, kind: "footer", variant, refId }));
       return refId;
     };

@@ -7,7 +7,7 @@ import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import type { DocView } from "./core";
 
-export type Run = (act: (view: DocView) => unknown, focus?: boolean) => void;
+export type Run = <T>(act: (view: DocView) => T, focus?: boolean) => void;
 
 // The caret (and on phones the keyboard) stays where it is.
 export const keepCaret = (event: { preventDefault: () => void }) => event.preventDefault();

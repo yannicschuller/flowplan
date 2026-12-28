@@ -44,14 +44,14 @@ export function readCm(text: string): number | null {
 
 // The library adds what is new at the end of a section's setup; Word wants
 // the order of the standard and may refuse the file.
-type Setup = { elements?: { name?: string }[] };
+type Setup = { elements: { name?: string }[] };
+const isSetup = <S>(setup: S): setup is S & Setup => setup instanceof Object && "elements" in setup && Array.isArray(setup.elements);
 const ORDER = "headerReference footerReference footnotePr endnotePr type pgSz pgMar paperSrc pgBorders lnNumType pgNumType cols formProt vAlign noEndnote titlePg textDirection bidi rtlGutter docGrid printerSettings sectPrChange".split(" ");
 export function inOrder<S>(setup: S): S {
-  const { elements } = (setup ?? {}) as Setup;
-  if (!elements) return setup;
+  if (!isSetup(setup)) return setup;
   const rank = ({ name }: { name?: string }) => {
     const at = ORDER.indexOf((name ?? "").replace(/^w:/, ""));
     return at < 0 ? ORDER.length : at;
   };
-  return { ...setup, elements: [...elements].sort((a, b) => rank(a) - rank(b)) };
+  return { ...setup, elements: [...setup.elements].sort((a, b) => rank(a) - rank(b)) };
 }

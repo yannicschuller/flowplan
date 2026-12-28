@@ -2,12 +2,14 @@
 // Comments and tracked changes of a text document, beside the pages (on a
 // phone over their lower half). The library keeps them in the docx, so Word
 // shows the same.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowUUpLeft, Check, CheckCircle, PencilLine, Trash, X } from "@phosphor-icons/react";
 import type { CommentsSlice, SelectionCapture, TrackChangesSlice } from "superdoc/ui";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import type { Run } from "./menu";
 import { replaced } from "./replaced";
 import { isComment } from "./view";
 import type { DocView } from "./core";
@@ -16,14 +18,14 @@ export type NewComment = { capture: SelectionCapture; text: string };
 type Comment = CommentsSlice["items"][number];
 type Change = TrackChangesSlice["items"][number];
 
-export function Review({ view, me, readOnly, run, draft, endDraft, close }: { view: DocView; me: { name: string }; readOnly: boolean; run: (act: (view: DocView) => unknown, focus?: boolean) => void; draft: NewComment | null; endDraft: () => void; close: () => void }) {
+export function Review({ view, me, readOnly, run, draft, endDraft, close }: { view: DocView; me: { name: string }; readOnly: boolean; run: Run; draft: NewComment | null; endDraft: () => void; close: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [comments, setComments] = useState<Comment[]>([]);
   const [changes, setChanges] = useState<Change[]>([]);
   const [active, setActive] = useState<string[]>([]);
   const [resolved, setResolved] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     const { ui } = view;
     const stops = [
       ui.comments.observe((slice) => setComments(slice.items)),
@@ -55,7 +57,9 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
   );
   // A space alone would look like nothing.
   const said = (text: string) => (text.trim() ? text : t("Leerzeichen", "a space"));
-  const show = (id: string, kind: "comments" | "trackChanges") => void Promise.resolve(view.ui[kind].scrollTo(id)).catch(() => {});
+  const show = (id: string, kind: "comments" | "trackChanges") => {
+    Promise.resolve(view.ui[kind].scrollTo(id)).catch((error) => console.warn("The place in the text was not found", error));
+  };
   const thread = ({ root, replies }: (typeof threads)[number]) => (
     <li key={root.id} className="office-doc-note" data-active={active.includes(root.id) || undefined}>
       <button type="button" className="office-doc-quote" onClick={() => show(root.id, "comments")}>
@@ -180,7 +184,7 @@ function Compose({ quote, send, cancel }: { quote?: string; send: (text: string)
   const t = useT();
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => area.current?.focus(), []);
+  useLayoutSync(() => area.current?.focus(), []);
   const submit = () => {
     if (text.trim()) send(text.trim());
   };

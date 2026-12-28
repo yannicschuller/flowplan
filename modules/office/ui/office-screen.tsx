@@ -7,10 +7,11 @@
 // into the file itself, which only a browser can: a window that closes before
 // that asks. The editors are parts of their own
 // (modules/office/ui/types.ts), loaded when a file of their kind opens.
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, CloudArrowUp, CloudSlash, DownloadSimple, FileDoc, FilePpt, FileXls, FolderOpen, WarningCircle, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, downloadBlob } from "@/modules/ui/ui/ui";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { showToast } from "@/modules/ui/ui/toast";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { askToStay, isOffline, OfficeChannel, OfficeError, officeContent, openOffice, type ChannelStatus, type OfficePeer } from "@/modules/office/office-channel";
@@ -75,10 +76,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
   const running = useRef<Promise<void> | null>(null);
   const heard = useRef(0);
   const mounted = useRef<OfficeChannel | null>(null);
-  const title = useRef(onTitle);
-  useEffect(() => {
-    title.current = onTitle;
-  });
+  const entitle = useEffectEvent((name: string | null, page: Place["page"]) => onTitle?.(name, page));
 
   // Everything of this window that is not in the file yet, now. The own
   // changes are on their way out first, so what is captured is exactly the
@@ -118,12 +116,12 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
   useEffect(() => {
     let current = true,
       channel: OfficeChannel | null = null;
-    void (async () => {
+    const open = async () => {
       try {
         const opened = await openOffice(fileId, fresh);
         if (!current) return;
         setPlace({ name: opened.file.name, page: opened.page });
-        title.current?.(opened.file.name, opened.page);
+        entitle(opened.file.name, opened.page);
         const edit = opened.mode === "edit";
         const made = (channel = new OfficeChannel(fileId, opened.room?.generation ?? null, edit, opened.file.version));
         saved.current = opened.room?.savedSeq ?? 0;
@@ -140,7 +138,8 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
         setWaiting(isOffline(error));
         setFailed(serverMessage(error instanceof Error ? error.message : String(error)));
       }
-    })();
+    };
+    open().catch(console.error);
     return () => {
       current = false;
       mounted.current = null;
@@ -151,22 +150,24 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
       // Another version came first: this one joins the earlier ones.
       left?.on("gone", () => {
         if (!editor || !left.pending) return;
-        void editor
-          .copy()
-          .then((file) => left.keep(file))
-          .catch(() => false)
-          .then((kept) =>
-            kept
-              ? showToast({ text: t("Von dieser Datei gibt es inzwischen eine neue Fassung. Deine steht jetzt unter ihren Versionen.", "There is a new version of this file now. Yours is among its versions.") })
-              : showToast({ tone: "error", text: t("Deine letzten Eingaben in der Office-Datei konnten nicht gespeichert werden.", "Your last changes to the Office file could not be saved.") }),
-          );
+        const keepOwn = async () => {
+          let kept = false;
+          try {
+            kept = await left.keep(await editor.copy());
+          } catch (error) {
+            console.error(error);
+          }
+          if (kept) showToast({ text: t("Von dieser Datei gibt es inzwischen eine neue Fassung. Deine steht jetzt unter ihren Versionen.", "There is a new version of this file now. Yours is among its versions.") });
+          else showToast({ tone: "error", text: t("Deine letzten Eingaben in der Office-Datei konnten nicht gespeichert werden.", "Your last changes to the Office file could not be saved.") });
+        };
+        keepOwn().catch(console.error);
       });
       left?.close();
-      title.current?.(null, null);
+      entitle(null, null);
     };
   }, [fileId, fresh, t]);
-  useEffect(() => {
-    if (!waiting) return;
+  useSubscription(() => {
+    if (!waiting) return () => {};
     const again = () => navigator.onLine && reopen(fresh);
     const timer = setInterval(again, AGAIN_MS);
     window.addEventListener("online", again);
@@ -192,8 +193,8 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
     }
   }, [loaded]);
 
-  useEffect(() => {
-    if (!loaded) return;
+  useSubscription(() => {
+    if (!loaded) return () => {};
     const { channel, opened } = loaded;
     // What somebody is just writing counts, too: is there anything that will
     // not get to the server any more?
@@ -224,7 +225,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
           name = now.name;
           page = now.page;
           setPlace({ name, page });
-          title.current?.(name, page);
+          entitle(name, page);
         }
         // Free again: to be written in.
         if (opened.busy && now.canEdit && now.free) reopen();
@@ -238,15 +239,15 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
         const left = stuck();
         if ((why === "reload" && !left) || (why === "gone" && opened.busy)) return reopen();
         setOver({ why: why === "reload" ? "gone" : why, reason });
-        if (why === "gone") void keep();
+        if (why === "gone") keep().catch(console.error);
       }),
     ];
     return () => stops.forEach((stop) => stop());
   }, [loaded, reopen, keep]);
 
   // Saves after a pause; the latest change starts the wait again.
-  useEffect(() => {
-    if (!loaded?.channel.editing || !shown) return;
+  useSubscription(() => {
+    if (!loaded?.channel.editing || !shown) return () => {};
     const { channel } = loaded;
     let last = channel.mySeq,
       since = Date.now();
@@ -259,23 +260,26 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
       // What an earlier session left unsaved, too, and what the others did
       // not save.
       const unsaved = channel.seq > saved.current && (channel.mySeq > saved.current || !peers.length || Date.now() - heard.current >= LEFT_MS);
-      if (!unsaved) return void (changedAt.current = 0);
+      if (!unsaved) {
+        changedAt.current = 0;
+        return;
+      }
       if (Date.now() - since >= IDLE_MS || (changedAt.current && Date.now() - changedAt.current >= LONGEST_MS)) {
         changedAt.current = 0;
         since = Date.now();
-        void save();
+        save().catch(console.error);
       }
     }, 1000);
     return () => clearInterval(timer);
   }, [loaded, shown, over, peers.length, save]);
   // Another tab, another app: saved while there is time.
-  useEffect(() => {
+  useSubscription(() => {
     const channel = loaded?.channel;
-    if (!channel) return;
+    if (!channel) return () => {};
     const hidden = () => {
       if (document.visibilityState !== "hidden") return;
       handle.current?.flush(true);
-      void save();
+      save().catch(console.error);
     };
     // What has not reached the server would be lost, and what is not in the
     // file yet would be missing there until somebody opens it again.
@@ -285,7 +289,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
       if (!channel.pending && (over || channel.seq <= saved.current || (channel.mySeq <= saved.current && peers.length))) return;
       channel.asking();
       askToStay(event);
-      if (!over) void save();
+      if (!over) save().catch(console.error);
     };
     const gone = () => {
       handle.current?.flush(true);
@@ -304,7 +308,10 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
   const copy = useCallback(async () => {
     const editor = handle.current;
     if (!loaded) return;
-    if (!editor) return void window.open(`/api/files/${fileId}?download=1`, "_self");
+    if (!editor) {
+      window.open(`/api/files/${fileId}?download=1`, "_self");
+      return;
+    }
     try {
       // Everything they see, whether or not it has reached the server.
       editor.flush(true);
@@ -329,7 +336,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
           { state, file } = before.capture();
         await channel.store(seq, await state, await file());
       };
-      void (channel.pending ? channel.flush().then(write) : write()).catch(() => {});
+      (channel.pending ? channel.flush().then(write) : write()).catch((error) => console.warn("The last changes are not in the file yet", error));
     },
     [loaded],
   );
@@ -362,7 +369,10 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
     [reopen],
   );
   const ready = useCallback(() => {
-    if (loaded?.opened.rescue) return void rescue(loaded.channel);
+    if (loaded?.opened.rescue) {
+      rescue(loaded.channel).catch(console.error);
+      return;
+    }
     setShown(true);
     loaded?.channel.start().catch((error) => setProblem(serverMessage(error instanceof Error ? error.message : String(error))));
   }, [loaded, rescue]);
@@ -457,7 +467,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
               : t("Du hast keinen Zugriff mehr auf diese Datei.", "You no longer have access to this file.")}
           </span>
           {(status.pending > 0 || saving !== "saved") && (
-            <Button onClick={() => void copy()}>{t("Meine Fassung herunterladen", "Download my version")}</Button>
+            <Button onClick={copy}>{t("Meine Fassung herunterladen", "Download my version")}</Button>
           )}
           {over.why !== "revoked" && (
             <Button variant="primary" onClick={() => reopen(opened?.rescue)}>
@@ -470,13 +480,13 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
         <div className="office-note" data-tone="warn" role="alert">
           <WarningCircle size={18} aria-hidden />
           <span>{problem}</span>
-          <Button onClick={() => void copy()}>{t("Kopie herunterladen", "Download a copy")}</Button>
+          <Button onClick={copy}>{t("Kopie herunterladen", "Download a copy")}</Button>
           <Button
             variant="primary"
             onClick={() => {
               setProblem(null);
               loaded?.channel.retry();
-              void save();
+              save().catch(console.error);
             }}
           >
             <ArrowClockwise size={16} aria-hidden /> {t("Erneut versuchen", "Try again")}
@@ -518,8 +528,8 @@ class Crashed extends Component<{ fallback: ReactNode; children: ReactNode; onCr
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  componentDidCatch(error: unknown) {
-    console.error(error);
+  componentDidCatch(cause: unknown) {
+    console.error(cause);
     this.props.onCrash();
   }
   render() {

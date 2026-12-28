@@ -28,7 +28,7 @@ const PACK_BYTES = 4096,
 export type DocMessage = { seed: boolean; data: Uint8Array };
 
 const through = async (data: Uint8Array, stream: CompressionStream | DecompressionStream) =>
-  new Uint8Array(await new Response(new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream)).arrayBuffer());
+  new Uint8Array(await new Response(new Blob([data.buffer instanceof ArrayBuffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data)]).stream().pipeThrough(stream)).arrayBuffer());
 const headed = (head: number, data: Uint8Array) => {
   const out = new Uint8Array(data.length + 1);
   out[0] = head;
@@ -59,7 +59,7 @@ type Options = {
   onSeed: () => void;
   // This window's own is the one that counts.
   onOwnSeed?: () => void;
-  onError?: (error: unknown) => void;
+  onError?: (cause: unknown) => void;
 };
 
 export class DocSync {
@@ -104,7 +104,9 @@ export class DocSync {
     this.work = this.work
       .then(async () => this.apply(await unpack(update.data), update.mine))
       .catch((error) => this.options.onError?.(error))
-      .finally(() => void this.queued--);
+      .finally(() => {
+        this.queued--;
+      });
     // It may be the seed that counts instead of the own one.
     if (!this.seed) this.options.channel.hold?.(this.work);
   }
@@ -159,9 +161,9 @@ export class DocSync {
       this.held = [];
       pack({ seed: true, data: seed })
         .then((packed) => this.ownSeed === seed && (this.packedSeed = packed))
-        .catch(() => {});
+        .catch((error) => console.warn("The document goes out unpacked", error));
     }
-    const hear = (update: Uint8Array, origin: unknown) => {
+    const hear = (update: Uint8Array, origin: Y.Transaction["origin"]) => {
       if (origin === REMOTE || this.live !== doc) return;
       this.held.push(update);
       if (this.touched) this.soon();

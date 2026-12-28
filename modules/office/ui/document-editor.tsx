@@ -4,7 +4,7 @@
 // Who begins, what is sent when and what later ones start from:
 // modules/office/office-doc-sync.ts. When somebody else's document counts instead of the
 // one shown, a second view opens behind it and takes its place once ready.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { OfficeEditorProps } from "./types";
 import { officeContent } from "@/modules/office/office-channel";
 import { DocSync } from "@/modules/office/office-doc-sync";
@@ -13,6 +13,7 @@ import { cursorColor } from "@/modules/document-model/cursor-protocol";
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useMedia } from "@/modules/ui/ui/use-media";
 import { OfficeAwareness } from "./document/awareness";
 import { exportDocx, inText, openView, record, replay, sameSelection, type Recorded } from "./document/view";
@@ -111,12 +112,12 @@ export default function DocumentEditor(props: OfficeEditorProps) {
           },
           copy: () => {
             const made = exportDocx(whole ?? next);
-            saving = made.catch(() => {});
+            saving = Promise.allSettled([made]);
             return made;
           },
           capture: () => {
             const made = exportDocx(whole ?? next);
-            saving = made.catch(() => {});
+            saving = Promise.allSettled([made]);
             return { state: room!.state(), file: () => made };
           },
           formats: documentFormats(next),
@@ -173,7 +174,7 @@ export default function DocumentEditor(props: OfficeEditorProps) {
           console.error(error);
           lost();
         }));
-    void next(async () => {
+    next(async () => {
       if (!opened.room) {
         await mount(null);
         return ready();
@@ -193,12 +194,12 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       const bytes: ArrayBuffer = file ?? (await (await stored(opened.file)).arrayBuffer());
       file = bytes;
       if (over) return;
-      if (!readOnly) void docxLosses(new Uint8Array(bytes), t).then((losses) => over || onLosses(losses));
+      if (!readOnly) docxLosses(new Uint8Array(bytes), t).then((losses) => over || onLosses(losses)).catch(console.error);
       // Somebody has begun, but there is no state yet: it comes as updates.
       if (!room.seeded && opened.room.lastSeq > 0) return ready();
       await mount(room);
       ready();
-    });
+    }).catch(console.error);
     return () => {
       over = true;
       if (!readOnly) shown?.keepNote();
@@ -212,23 +213,28 @@ export default function DocumentEditor(props: OfficeEditorProps) {
       register(null);
       // The last changes come back first (office-screen.tsx, register), and a
       // file that is just being made of it needs it a moment longer.
-      void channel.settled().then(() =>
-        setTimeout(() => {
-          room?.stop();
-          void saving.finally(() => {
-            drop(last);
-            if (whole !== last) drop(whole);
-          });
-        }),
-      );
+      channel
+        .settled()
+        .then(() =>
+          setTimeout(() => {
+            room?.stop();
+            saving
+              .finally(() => {
+                drop(last);
+                if (whole !== last) drop(whole);
+              })
+              .catch(console.error);
+          }),
+        )
+        .catch(console.error);
       setView(null);
     };
   }, []);
 
   // Everything the person does to the document from here on is a change of
   // theirs; what the library does by itself while opening it is not.
-  useEffect(() => {
-    if (readOnly) return;
+  useSubscription(() => {
+    if (readOnly) return () => {};
     const events = ["beforeinput", "paste", "cut", "drop", "compositionstart", "keydown"] as const;
     let pause: ReturnType<typeof setTimeout> | undefined;
     const hear = (event: Event) => {

@@ -11,6 +11,7 @@ import { VOCABULARY_STYLES, vocabularyClass, vocabularyColorField, type Vocabula
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
+import { reportError } from "@/modules/ui/ui/ui";
 import { SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { refreshVocabulary } from "./vocabulary-store";
 
@@ -23,7 +24,7 @@ export function DatabaseVocabulary({
   fields: Field[];
   vocabulary: VocabularySettings | undefined;
   editable: boolean;
-  save: (patch: Record<string, unknown>) => Promise<boolean>;
+  save: (patch: { vocabulary: VocabularySettings | null }) => Promise<boolean>;
 }) {
   const t = useT();
   // What was chosen until the database comes back with it.
@@ -31,16 +32,16 @@ export function DatabaseVocabulary({
   const now = draft && draft.base === vocabulary ? (draft.next ?? undefined) : vocabulary;
   const change = async (next: VocabularySettings | null) => {
     setDraft({ base: vocabulary, next });
-    if (await save({ vocabulary: next })) void refreshVocabulary();
+    if (await save({ vocabulary: next })) refreshVocabulary().catch(reportError);
     else setDraft(null);
   };
-  const styles: Record<VocabularyStyle, string> = {
+  const styles = {
     background: t("Hintergrund", "Background"),
     solid: t("Durchgezogene Linie", "Solid line"),
     dashed: t("Gestrichelte Linie", "Dashed line"),
     dotted: t("Gepunktete Linie", "Dotted line"),
     wavy: t("Wellenlinie", "Wavy line"),
-  };
+  } satisfies Record<VocabularyStyle, string>;
   const candidates = mentionColorCandidates(fields);
   const colorField = vocabularyColorField(fields, now);
   return (
@@ -60,7 +61,7 @@ export function DatabaseVocabulary({
         }
         checked={!!now}
         disabled={!editable}
-        onChange={(on) => void change(on ? { style: "dotted" } : null)}
+        onChange={(on) => { change(on ? { style: "dotted" } : null).catch(reportError); }}
       />
       {now && (
         <>
@@ -69,7 +70,7 @@ export function DatabaseVocabulary({
             <div className="vocabulary-styles">
               {VOCABULARY_STYLES.map((style) => (
                 <label key={style} data-active={now.style === style || undefined}>
-                  <input type="radio" name="vocabulary-style" checked={now.style === style} onChange={() => void change({ ...now, style })} />
+                  <input type="radio" name="vocabulary-style" checked={now.style === style} onChange={() => { change({ ...now, style }).catch(reportError); }} />
                   <span className={vocabularyClass(style, now.color)}>{styles[style]}</span>
                 </label>
               ))}
@@ -89,7 +90,9 @@ export function DatabaseVocabulary({
                     aria-label={name}
                     title={name}
                     className={`option-swatch vocabulary-color${color ? ` opt-${color}` : ""}`}
-                    onClick={() => now.color !== color && void change({ style: now.style, ...(now.colorField ? { colorField: now.colorField } : {}), ...(color ? { color } : {}) })}
+                    onClick={() => {
+                      if (now.color !== color) change({ style: now.style, ...(!!now.colorField && { colorField: now.colorField }), ...(!!color && { color }) }).catch(reportError);
+                    }}
                   />
                 );
               })}
@@ -103,7 +106,7 @@ export function DatabaseVocabulary({
                 value={colorField?.id ?? ""}
                 onChange={(e) => {
                   const { colorField: _old, ...rest } = now;
-                  void change(e.target.value ? { ...rest, colorField: e.target.value } : rest);
+                  change(e.target.value ? { ...rest, colorField: e.target.value } : rest).catch(reportError);
                 }}
               >
                 <option value="">{t("Alle in derselben Farbe", "All in the same colour")}</option>

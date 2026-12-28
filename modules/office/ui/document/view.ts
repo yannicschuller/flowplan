@@ -3,13 +3,17 @@
 // window and menus stay off, Flowplan's own drive it through `ui` and the
 // editor's commands.
 import { Map as YMap, type Doc } from "yjs";
+import type { Node, Schema } from "@tiptap/pm/model";
+import type { EditorState, PluginSpec, Selection, Transaction } from "@tiptap/pm/state";
+import type { Step } from "@tiptap/pm/transform";
+import { jsonMembers, type JsonMembers, type JsonValue } from "@/modules/shared/json-value";
 import type { SuperDoc } from "superdoc";
 import { keepEndnotes, repairDocument, type DocJson } from "@/modules/office/office-doc-repair";
 import { inOrder } from "@/modules/office/office-doc-page";
 import type { OfficeAwareness } from "./awareness";
 import { lazyCommands } from "./commands";
 import { followUndo, textFirst } from "./shared";
-import { inNote, type CommentRow, type DocCore, type DocNode, type DocView, type Step, type Transaction } from "./core";
+import { inNote, isCore, type CommentRow, type DocCore, type DocView } from "./core";
 
 export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -33,13 +37,17 @@ type ViewOptions = {
   // tracked changes look accepted.
   printed?: boolean;
 };
+type Taken = { read: ReturnType<typeof careful> | null };
+// The classes behind a selection and a step are the library's own copies.
+const isSelectionClass = <T>(made: T): made is T & Pick<typeof Selection, "atStart"> => made instanceof Function && "atStart" in made;
+const isStepClass = <T>(made: T): made is T & typeof Step => made instanceof Function && "fromJSON" in made;
 export async function openView({ host, file, room, me, color, readOnly, phone, label, printed }: ViewOptions): Promise<DocView> {
   const [{ SuperDoc }, { createSuperDocUI }] = await Promise.all([import("superdoc"), import("superdoc/ui")]);
   const element = host.appendChild(document.createElement("div"));
   element.className = "office-doc-view";
   if (room) textFirst(room.doc);
   const gate = provider(room?.awareness);
-  let read = null as ReturnType<typeof careful> | null;
+  const taken: Taken = { read: null };
   const superdoc = await new Promise<SuperDoc>((done, failed) => {
     const made: SuperDoc = new SuperDoc({
       selector: element,
@@ -64,13 +72,14 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
         whiteboard: false,
         links: { popoverResolver: () => ({ type: "none" }) },
         trackChanges: printed ? { visible: true, mode: "final" } : { visible: true },
-        ...(room ? { collaboration: { ydoc: room.doc, provider: gate as never } } : {}),
-      } as never,
+        ...(!!room && { collaboration: { ydoc: room.doc, provider: gate } }),
+      },
       onEditorCreate: ({ editor }) => {
         lazyCommands(editor);
-        if (read || !room) return;
-        read = careful(editor as unknown as DocCore);
+        if (taken.read || !room) return;
         try {
+          if (!isCore(editor)) throw new Error("The editor is not as expected.");
+          taken.read = careful(editor);
           gate.open();
         } catch (error) {
           failed(error);
@@ -85,25 +94,31 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
       },
     });
   });
-  const core = () => superdoc.activeEditor as unknown as DocCore;
+  const current = () => (isCore(superdoc.activeEditor) ? superdoc.activeEditor : null);
+  const core = (): DocCore => {
+    const editor = current();
+    if (!editor) throw new Error("There is no editor.");
+    return editor;
+  };
   try {
-    read?.verify(core());
+    taken.read?.verify(core());
   } catch (error) {
     superdoc.destroy();
     element.remove();
     throw error;
   }
-  const ui = createSuperDocUI({ superdoc: superdoc as never });
+  const ui = createSuperDocUI({ superdoc });
   core().view.dom.setAttribute("aria-label", label);
   // The caret begins at the top; at the end, as the library has it, the first
   // change somebody else makes would scroll there.
   const { state, view } = core();
-  const { atStart } = state.selection.constructor as unknown as { atStart: (doc: unknown) => unknown };
-  view.dispatch(state.tr.setSelection(atStart(state.doc)).setMeta("addToHistory", false));
+  const kind = state.selection.constructor;
+  if (!isSelectionClass(kind)) throw new Error("The selection is not as expected.");
+  view.dispatch(state.tr.setSelection(kind.atStart(state.doc)).setMeta("addToHistory", false));
   if (room) followUndo(room.doc, core());
   // The library knows one set of pages per document id: once the view shown
   // before is gone, zooming would reach none.
-  const unzoom = ui.zoom.observe(({ value }) => core()?.presentationEditor?.setZoom?.(value / 100));
+  const unzoom = ui.zoom.observe(({ value }) => current()?.presentationEditor?.setZoom?.(value / 100));
   const converter = core().converter;
   let onlyNotes = false;
   if (converter) {
@@ -118,9 +133,9 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
   // The library tells the others (and its own export) of new comments only.
   const change = (id: string, how: ((row: CommentRow) => CommentRow) | null) => {
     if (!room) return;
-    const shared = room.doc.getArray<YMap<unknown>>("comments");
+    const shared = room.doc.getArray<YMap<CommentRow[string]>>("comments");
     room.doc.transact(() => {
-      const rows = shared.toJSON() as CommentRow[];
+      const rows: CommentRow[] = shared.toJSON();
       const root = rows.find((row) => row.commentId === id || row.importedId === id);
       const names = [id, root?.commentId, root?.importedId];
       for (let i = rows.length - 1; i >= 0; i--) {
@@ -143,7 +158,7 @@ export async function openView({ host, file, room, me, color, readOnly, phone, l
       if (!inNote(core()) || !document.activeElement?.textContent?.trim()) return;
       // Its first step, before anything is made of the text.
       onlyNotes = true;
-      void core().exportDocx({ exportXmlOnly: true });
+      core().exportDocx({ exportXmlOnly: true }).catch((error) => console.error("A footnote was not taken over", error));
       onlyNotes = false;
     },
     settleComment(id, resolved) {
@@ -185,7 +200,7 @@ function provider(awareness?: OfficeAwareness) {
     destroy() {},
     open() {
       this.synced = this.isSynced = true;
-      for (const listener of [...waiting]) listener(true);
+      for (const listener of Array.from(waiting)) listener(true);
       waiting.clear();
     },
   };
@@ -197,8 +212,8 @@ function provider(awareness?: OfficeAwareness) {
 function careful(editor: DocCore) {
   const converter = editor.converter!;
   const make = converter.getSchema.bind(converter);
-  let expected: DocNode | null = null;
-  const filters = editor.state.plugins.map(({ spec }) => [spec, spec.filterTransaction] as const).filter(([, filter]) => filter);
+  let expected: Node | null = null;
+  const filters = editor.state.plugins.map(({ spec }): [PluginSpec<unknown>, PluginSpec<unknown>["filterTransaction"]] => [spec, spec.filterTransaction]).filter(([, filter]) => filter);
   converter.getSchema = (from) => {
     const json = make(from);
     if (!json) return json;
@@ -217,17 +232,19 @@ function careful(editor: DocCore) {
   };
 }
 
+const isNumber = (value: JsonValue | undefined): value is number => typeof value === "number";
 function sectionsInOrder(json: DocJson): DocJson {
-  const { bodySectPr, paragraphProperties } = (json.attrs ?? {}) as { bodySectPr?: unknown; paragraphProperties?: { sectPr?: unknown } };
-  const attrs = bodySectPr ? { ...json.attrs, bodySectPr: inOrder(bodySectPr) } : paragraphProperties?.sectPr ? { ...json.attrs, paragraphProperties: { ...paragraphProperties, sectPr: inOrder(paragraphProperties.sectPr) } } : json.attrs;
-  return { ...json, ...(attrs ? { attrs } : {}), ...(json.content ? { content: json.content.map(sectionsInOrder) } : {}) };
+  const { bodySectPr } = json.attrs ?? {},
+    paragraphProperties = jsonMembers(json.attrs?.paragraphProperties);
+  const attrs = bodySectPr ? { ...json.attrs, bodySectPr: inOrder(bodySectPr) } : paragraphProperties.sectPr ? { ...json.attrs, paragraphProperties: { ...paragraphProperties, sectPr: inOrder(paragraphProperties.sectPr) } } : json.attrs;
+  return { ...json, ...(!!attrs && { attrs }), ...(!!json.content && { content: json.content.map(sectionsInOrder) }) };
 }
 // Paper and margins somebody else has set are shown, but written with those
 // the file had when it was opened here.
 function paperAsShown({ converter, doc }: DocCore) {
   const last = doc.sections.list().items.at(-1);
   if (!converter?.pageStyles || !last) return;
-  const known = (values: object = {}) => Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === "number")) as Record<string, number>;
+  const known = (values: JsonMembers = {}) => Object.fromEntries(Object.entries(values).flatMap(([side, value]) => (isNumber(value) ? [[side, value] as const] : [])));
   converter.bodySectPr = inOrder(converter.bodySectPr);
   const { width, height } = known(last.pageSetup);
   Object.assign((converter.pageStyles.pageSize ??= {}), known({ width, height }));
@@ -238,12 +255,13 @@ function paperAsShown({ converter, doc }: DocCore) {
 // library answers with (`ui.comments`) knows only this window's and the
 // file's. It is brought up to date here with every change.
 function followComments(doc: Doc, core: () => DocCore) {
-  const shared = doc.getArray<{ toJSON: () => CommentRow }>("comments");
+  const shared = doc.getArray<YMap<CommentRow[string]>>("comments");
   const take = () => {
     const converter = core().converter;
     if (!converter) return;
     const list = (converter.comments ??= []);
-    const rows = (shared.toJSON() as CommentRow[]).filter((row) => row.commentId && (!row.trackedChange || row.parentCommentId));
+    const all: CommentRow[] = shared.toJSON();
+    const rows = all.filter((row) => row.commentId && (!row.trackedChange || row.parentCommentId));
     const same = (a: CommentRow, b: CommentRow) => a.commentId === b.commentId || (!!a.importedId && a.importedId === b.importedId);
     for (let i = list.length - 1; i >= 0; i--) if ((!list[i].trackedChange || list[i].parentCommentId) && !rows.some((row) => same(row, list[i]))) list.splice(i, 1);
     for (const row of rows) {
@@ -274,7 +292,7 @@ export async function exportDocx({ superdoc, core }: DocView): Promise<Blob> {
   // A name that is already in the file (one's own from yesterday) would get a
   // number behind it.
   core().converter?.commentAuthorSource?.names?.clear();
-  const made = (await superdoc.export({ exportType: ["docx"], triggerDownload: false })) as Blob | undefined;
+  const made: Blob | undefined = await superdoc.export({ exportType: ["docx"], triggerDownload: false });
   if (!made?.size) throw new Error("export");
   return made.type === DOCX ? made : new Blob([made], { type: DOCX });
 }
@@ -282,17 +300,23 @@ export async function exportDocx({ superdoc, core }: DocView): Promise<Blob> {
 // Transaction by transaction: only the person's own steps are heard of, not
 // what the library adds to each (the first letter in an empty paragraph gets
 // a run around it), and the next one counts on that.
-export type Recorded = { make: Step["constructor"]; json: unknown }[][];
-export function record(view: Pick<DocView, "core">, into: Recorded, counts: () => boolean): () => void {
+type Recording = { schema: Schema; state: EditorState; view: Pick<DocCore["view"], "dispatch"> };
+type Hearing = { [does in "on" | "off"]: (event: "transaction", listener: (payload: { transaction: Transaction }) => void) => void };
+const madeBy = ({ constructor: made }: Step): typeof Step => {
+  if (!isStepClass(made)) throw new Error("The step is not as expected.");
+  return made;
+};
+export type Recorded = { make: typeof Step; json: JsonMembers }[][];
+export function record(view: { core: () => Hearing }, into: Recorded, counts: () => boolean): () => void {
   const editor = view.core();
   const hear = ({ transaction }: { transaction: Transaction }) => {
-    if (transaction.docChanged && counts()) into.push(transaction.steps.map((step) => ({ make: step.constructor, json: step.toJSON() })));
+    if (transaction.docChanged && counts()) into.push(transaction.steps.map((step) => ({ make: madeBy(step), json: step.toJSON() })));
   };
-  editor.on("transaction", hear as never);
-  return () => editor.off("transaction", hear as never);
+  editor.on("transaction", hear);
+  return () => editor.off("transaction", hear);
 }
 // False: something did not fit any more and is missing, which is told.
-export function replay(view: Pick<DocView, "core">, transactions: Recorded): boolean {
+export function replay(view: { core: () => Recording }, transactions: Recorded): boolean {
   let all = true;
   for (const steps of transactions) {
     const { state, schema, view: pm } = view.core();
@@ -313,7 +337,7 @@ export function replay(view: Pick<DocView, "core">, transactions: Recorded): boo
 // own command for it also takes the focus: from an open menu, which closes
 // then, although only somebody else wrote.
 export function sameSelection(from: Pick<DocCore, "state">, { state, view }: Pick<DocCore, "state" | "view">) {
-  const { fromJSON } = Object.getPrototypeOf(state.selection.constructor) as { fromJSON?: (doc: unknown, json: unknown) => unknown };
+  const { fromJSON }: { fromJSON?: typeof Selection.fromJSON } = Object.getPrototypeOf(state.selection.constructor);
   try {
     if (fromJSON) view.dispatch(state.tr.setSelection(fromJSON(state.doc, from.state.selection.toJSON())).setMeta("addToHistory", false));
   } catch {

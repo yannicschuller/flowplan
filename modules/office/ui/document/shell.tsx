@@ -1,7 +1,7 @@
 "use client";
 // What is around the pages of a text document: the toolbar, search, the
 // column with comments and changes, and the line with words and zoom.
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { Minus, Plus } from "@phosphor-icons/react";
 import type { SuperDocUIState } from "superdoc/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -10,6 +10,9 @@ import { useMedia } from "@/modules/ui/ui/use-media";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
+import { elementOf } from "@/modules/ui/dom-target";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { inText, isComment } from "./view";
 import type { Commands, DocView } from "./core";
 import { Toolbar, type ToolbarAsk } from "./toolbar";
@@ -63,8 +66,8 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
   const [asked, setAsked] = useState<{ what: ToolbarAsk; at: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!view) return;
+  useSubscription(() => {
+    if (!view) return () => {};
     const { ui, core } = view;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const count = () => {
@@ -75,7 +78,9 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
         setCounts(null);
       }
     };
-    const later = () => void (timer ??= setTimeout(count, 700));
+    const later = () => {
+      timer ??= setTimeout(count, 700);
+    };
     count();
     const editor = core();
     editor.on("update", later);
@@ -93,10 +98,10 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
 
   // An on-screen keyboard: the pages end above it (iOS only makes the visible
   // part smaller, not the layout), and the line being written stays in view.
-  useEffect(() => {
+  useSubscription(() => {
     const el = stage.current,
       port = window.visualViewport;
-    if (!view || !el || !port || readOnly) return;
+    if (!view || !el || !port || readOnly) return () => {};
     let frame = 0;
     const fit = () => {
       cancelAnimationFrame(frame);
@@ -118,7 +123,7 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
   // A command of the toolbar: the person's own change, and the caret goes on
   // where it was.
   const run = useCallback(
-    (act: (view: DocView) => unknown, focus = true) => {
+    <T,>(act: (view: DocView) => T, focus = true) => {
       if (!view) return;
       touch();
       act(view);
@@ -140,10 +145,10 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
     setDraft({ capture, text: capture.quotedText.trim() });
   }, [view, showReview]);
 
-  useEffect(() => {
-    if (!view) return;
-    const keys = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || (event.target as Element | null)?.closest?.("[role=dialog]")) return;
+  useWindowListener(
+    "keydown",
+    (event) => {
+      if (!view || !(event.metaKey || event.ctrlKey) || elementOf(event.target)?.closest("[role=dialog]")) return;
       const key = event.key.toLowerCase();
       let act: (() => void) | null = null;
       if (key === "f" && !event.altKey && !event.shiftKey) act = () => find();
@@ -154,10 +159,9 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
       event.preventDefault();
       event.stopPropagation();
       act();
-    };
-    window.addEventListener("keydown", keys, true);
-    return () => window.removeEventListener("keydown", keys, true);
-  }, [view, readOnly, find, comment]);
+    },
+    true,
+  );
 
   const total = notes.comments + notes.changes;
   const zoomTo = (step: number) => {

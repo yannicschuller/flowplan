@@ -8,7 +8,7 @@ import type { OfficeOffer } from "@/modules/shared/office-formats";
 // another office server makes its files in OpenDocument's formats.
 export function useOfficeStarts(offer: OfficeOffer | null | undefined) {
   const t = useT();
-  const names: Record<OfficeStart, string> = {
+  const names = {
     letter: t("Brief", "Letter"),
     minutes: t("Protokoll", "Meeting minutes"),
     quote: t("Angebot", "Price quote"),
@@ -17,6 +17,6 @@ export function useOfficeStarts(offer: OfficeOffer | null | undefined) {
     invoice: t("Rechnung", "Invoice"),
     pitch: t("Pitch", "Pitch"),
     status: t("Statusbericht", "Status report"),
-  };
+  } satisfies Record<OfficeStart, string>;
   return (kind: OfficeKind): { id: OfficeStart | null; name: string }[] => (offer?.newFormat === "ooxml" ? [{ id: null, name: t("Leer", "Blank") }, ...officeStarts(kind).map((id) => ({ id, name: names[id] }))] : []);
 }

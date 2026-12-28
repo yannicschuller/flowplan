@@ -17,11 +17,12 @@ const place = ([x, y, w, h]: Box, tag = "a:xfrm") => `<${tag}><a:off x="${x}" y=
 const block = (id: number, at: Box, fill: string, form = "rect") =>
   `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Shape ${id}"/><p:cNvSpPr/><p:nvPr userDrawn="1"/></p:nvSpPr><p:spPr>${place(at)}<a:prstGeom prst="${form}"><a:avLst/></a:prstGeom>${scheme(fill)}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>`;
 type Line = [text: string, size: number, ink: string, bold?: boolean];
+type Card = { fill: string; lines: Line[] };
 const card = (lang: string, id: number, at: Box, fill: string, lines: Line[]) =>
   `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Card ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${place(at)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom>${scheme(fill)}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr lIns="228600" tIns="228600" rIns="228600" bIns="228600" anchor="t"/><a:lstStyle/>${lines
     .map(([text, size, ink, bold]) => `<a:p><a:pPr algn="l"><a:spcAft><a:spcPts val="600"/></a:spcAft></a:pPr><a:r><a:rPr lang="${lang}" sz="${size}"${bold ? ' b="1"' : ""}>${scheme(ink)}${FACE}</a:rPr><a:t>${xmlText(text)}</a:t></a:r></a:p>`)
     .join("")}</p:txBody></p:sp>`;
-const cards = (lang: string, list: { fill: string; lines: Line[] }[], top: number, height: number) => {
+const cards = (lang: string, list: Card[], top: number, height: number) => {
   const gap = 304800,
     w = Math.round((INNER_WIDE - gap * (list.length - 1)) / list.length);
   return list.map(({ fill, lines }, i) => card(lang, 10 + i, [INNER + i * (w + gap), top, w, height], fill, lines)).join("");
@@ -68,8 +69,8 @@ function design(word: Words, colours: Record<string, string>, first: { place: Pl
 
 export function pitch(word: Words): Parts {
   const { lang } = word.form;
-  const step = (n: string, name: string, text: string) => ({ fill: "bg2", lines: [[n, 3200, "accent1", true], [name, 2000, "tx2", true], [text, 1600, "tx1"]] as Line[] });
-  const figure = (number: string, text: string, fill: string, ink: string) => ({ fill, lines: [[number, 4400, ink, true], [text, 1800, ink]] as Line[] });
+  const step = (n: string, name: string, text: string): Card => ({ fill: "bg2", lines: [[n, 3200, "accent1", true], [name, 2000, "tx2", true], [text, 1600, "tx1"]] });
+  const figure = (number: string, text: string, fill: string, ink: string): Card => ({ fill, lines: [[number, 4400, ink, true], [text, 1800, ink]] });
   return design(
     word,
     { dk1: "222B3A", dk2: "1B2A49", lt2: "EEF2F8", accent1: "2F5DA8", accent2: "E39A2D", accent3: "4F8A8B", accent4: "B8506B", accent5: "7A89A6", accent6: "5B8C5A", hlink: "2F5DA8", folHlink: "6B5B95" },
@@ -93,7 +94,7 @@ export function pitch(word: Words): Parts {
 
 export function status(word: Words): Parts {
   const { lang } = word.form;
-  const light = (name: string, state: string, fill: string) => ({ fill, lines: [[name, 1800, "bg1"], [state, 2800, "bg1", true], [word("[Ein Satz dazu]", "[One sentence about it]"), 1600, "bg1"]] as Line[] });
+  const light = (name: string, state: string, fill: string): Card => ({ fill, lines: [[name, 1800, "bg1"], [state, 2800, "bg1", true], [word("[Ein Satz dazu]", "[One sentence about it]"), 1600, "bg1"]] });
   return design(
     word,
     { dk1: "24302E", dk2: "173F3B", lt2: "EDF4F2", accent1: "1F6F63", accent2: "D08A1D", accent3: "B24A38", accent4: "3E6E9E", accent5: "8F5E12", accent6: "6A8F3C", hlink: "1F6F63", folHlink: "6B5B95" },

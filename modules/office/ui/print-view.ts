@@ -64,8 +64,8 @@ export function usedStyles(elements: Element[]): string {
         if (rule instanceof CSSStyleRule) return said(rule.selectorText) ? rule.cssText : "";
         if (rule instanceof CSSFontFaceRule) return faces.push(rule) && "";
         if (rule instanceof CSSMediaRule) return matchMedia(rule.conditionText).matches ? walk(rule.cssRules) : "";
-        if (!("cssRules" in rule) || rule instanceof CSSKeyframesRule) return "";
-        const inner = walk((rule as CSSGroupingRule).cssRules);
+        if (!("cssRules" in rule) || !(rule.cssRules instanceof CSSRuleList) || rule instanceof CSSKeyframesRule) return "";
+        const inner = walk(rule.cssRules);
         return inner && `${rule.cssText.slice(0, rule.cssText.indexOf("{"))}{${inner}}`;
       })
       .filter(Boolean)

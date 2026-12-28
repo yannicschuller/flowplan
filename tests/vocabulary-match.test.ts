@@ -10,6 +10,7 @@ import { generateJSON } from "@tiptap/html";
 import { EditorState } from "@tiptap/pm/state";
 import { Slice } from "@tiptap/pm/model";
 import { createRequire } from "node:module";
+import { z } from "zod";
 import { documentExtensions } from "../modules/document-model/document-schema";
 import { compileVocabulary, foldTerm, markable } from "../modules/shared/vocabulary-match";
 import { markSpans } from "../modules/vocabulary/vocabulary-spans";
@@ -17,7 +18,8 @@ import { vocabularyPlugin, vocabularyPluginKey } from "../modules/vocabulary/ui/
 import { decorateVocabulary } from "../modules/vocabulary/ui/vocabulary-dom";
 import type { VocabularyList } from "../modules/document-model/vocabulary";
 
-const { JSDOM } = createRequire(import.meta.url)("jsdom") as { JSDOM: new (html: string) => { window: Window } };
+const { JSDOM }: { JSDOM: new (html: string) => { window: Window } } = createRequire(import.meta.url)("jsdom");
+const decorated = z.object({ type: z.object({ attrs: z.record(z.string(), z.string()) }) });
 const list = (terms: Record<string, string[]>, more: Partial<VocabularyList> = {}): VocabularyList => ({
   id: "v1",
   title: "Glossar",
@@ -118,7 +120,7 @@ test("the editor marks text only, and the document stays the same", () => {
   e.send("read");
   assert.deepEqual(e.marks(), ["API", "Service Level", "API"]);
   assert.equal(JSON.stringify(e.get().doc.toJSON()), before);
-  const deco = vocabularyPluginKey.getState(e.get())!.marks.find()[0] as unknown as { type: { attrs: Record<string, string> } };
+  const deco = decorated.parse(vocabularyPluginKey.getState(e.get())!.marks.find()[0]);
   assert.deepEqual(deco.type.attrs, { class: "vocabulary-mark vocabulary-dotted", "data-vocabulary": "v1:api" });
 });
 

@@ -7,6 +7,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import type { JsonMembers } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-vocabulary-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -18,10 +20,10 @@ const { htmlState } = await import("../modules/document-model/document-server");
 const { rowDocumentData } = await import("../modules/document-model/row-document");
 const { databaseSettings } = await import("../modules/databases/database-settings-store");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await account("Olga"),
   viewer = await account("Vera"),
@@ -30,11 +32,11 @@ const owner = await account("Olga"),
 const wid = await createWorkspace(owner.id, "Wissen");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
-const act = async (input: Record<string, unknown>, as = owner) => (await command(as, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(input: Input, as = owner) => await command(as, input);
 await act({ action: "member.guest", workspaceId: wid, userId: guest.id, guest: true });
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const newDatabase = async (title: string, fields: Field[]) => {
-  const pageId = ((await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "database" })) as { id: string }).id;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, title, kind: "database" })).id;
   const d = await database(pageId);
   await act({ action: "database.update", pageId, version: d.version, fields, views: d.views });
   return pageId;
@@ -47,11 +49,11 @@ const fields: Field[] = [
   { id: "aliases", name: "Aliasse", type: "aliases" },
 ];
 const db = await newDatabase("Glossar", fields);
-const row = async (cells: Record<string, unknown>) => ((await act({ action: "row.create", pageId: db, cells })) as { id: string }).id;
+const row = async (cells: JsonMembers) => createdResult(await act({ action: "row.create", pageId: db, cells })).id;
 const sla = await row({ title: "SLA", aliases: ["Service Level", "X"], area: "Recht", internal: "Nur für uns", definition: "Eine **Zusage**" });
 const secret = await row({ title: "Projekt Falke", definition: "Geheim" });
 await row({ title: "Q" });
-const settings = async (vocabulary: unknown, as = owner) => act({ action: "database.settings", pageId: db, settings: { vocabulary } }, as);
+const settings = async <Setting>(vocabulary: Setting, as = owner) => act({ action: "database.settings", pageId: db, settings: { vocabulary } }, as);
 const names = async (as: Identity) => (await workspaceVocabulary(as, wid)).vocabularies.flatMap((v) => v.terms.map((t) => t.names[0]));
 
 test("no vocabulary: nothing to load", async () => {

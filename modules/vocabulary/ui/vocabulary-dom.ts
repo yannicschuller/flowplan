@@ -19,21 +19,21 @@ const INLINE = new Set(["A", "ABBR", "B", "BDI", "CODE", "DEL", "EM", "I", "INS"
 type Run = { text: string; nodes: { node: Text; at: number }[] };
 // The text of each block, its links and code as characters no term has.
 function runs(root: HTMLElement): Run[] {
+  const { Text, Element } = root.ownerDocument.defaultView ?? globalThis;
   const out: Run[] = [];
   let run: Run = { text: "", nodes: [] };
   const end = () => {
     if (run.nodes.length) out.push(run);
     run = { text: "", nodes: [] };
   };
-  const walk = (parent: Element) => {
+  const walk = (parent: ParentNode) => {
     for (const child of parent.childNodes) {
-      if (child.nodeType === 3) {
-        const node = child as Text;
-        if (!node.data) continue;
-        run.nodes.push({ node, at: run.text.length });
-        run.text += node.data;
-      } else if (child.nodeType === 1) {
-        const el = child as Element;
+      if (child instanceof Text) {
+        if (!child.data) continue;
+        run.nodes.push({ node: child, at: run.text.length });
+        run.text += child.data;
+      } else if (child instanceof Element) {
+        const el = child;
         const inline = INLINE.has(el.tagName);
         if (el.matches(HIDDEN)) run.text += HIDDEN_CHARACTER;
         else if (el.matches(SKIP)) {

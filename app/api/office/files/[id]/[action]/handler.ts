@@ -17,6 +17,7 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
 import { receiveBody } from "@/modules/files/multipart-stream";
 import { leaveOffice, MAX_STATE_BYTES, MAX_UPDATE_BYTES, OFFICE_LIVE_TEXTS, officeState, officeStillOpen, officeUpdates, openOfficeLive, pushOfficeUpdate, saveOfficeFile, storeOfficeState, tellOfficePresence, watchOffice, type OfficeNow } from "@/modules/office/office-live";
+import { storedObject } from "@/modules/shared/stored-object";
 import { readBodyLimited, readJsonLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { uploadsDir } from "@/modules/platform/storage";
@@ -32,11 +33,11 @@ const PING_MS = 15_000;
 const seqOf = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const opOf = z.string().regex(/^[\w-]{1,80}$/);
 const missing = () => new HttpError(404, "Nicht gefunden.");
-const refused = (e: unknown) => {
-  if (e instanceof z.ZodError || e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
-  if (!(e instanceof HttpError)) console.error(e);
-  const gone = e instanceof HttpError && e.message === OFFICE_LIVE_TEXTS.gone;
-  return Response.json({ error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.", ...(gone ? { gone: true } : {}) }, { status: e instanceof HttpError ? e.status : serverError(e), headers });
+const refused = (cause: unknown) => {
+  if (cause instanceof z.ZodError || cause instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
+  if (!(cause instanceof HttpError)) console.error(cause);
+  const gone = cause instanceof HttpError && cause.message === OFFICE_LIVE_TEXTS.gone;
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden.", ...(gone && { gone: true }) }, { status: cause instanceof HttpError ? cause.status : serverError(cause), headers });
 };
 
 export const GET = withRequestLocale(async (req: Request, { params }: Context) => {
@@ -95,7 +96,7 @@ async function live(req: Request, user: Identity, id: string, query: URLSearchPa
           if (!(error instanceof HttpError) || error.status >= 500) return false;
           if (!over)
             try {
-              send(`data: ${JSON.stringify({ type: "revoked", ...(error.status === 409 ? { error: error.message } : {}) })}\n\n`);
+              send(`data: ${JSON.stringify({ type: "revoked", ...(error.status === 409 && { error: error.message }) })}\n\n`);
             } catch {}
           stop();
         }
@@ -109,10 +110,12 @@ async function live(req: Request, user: Identity, id: string, query: URLSearchPa
         },
       });
       const forget = onShutdown(() => stop());
-      const ping = setInterval(() => void check(), PING_MS);
+      const ping = setInterval(() => {
+        check().catch(console.error);
+      }, PING_MS);
       // Rights, memberships or the file's folder changed: asked right away.
       const unfollow = watchChanges(({ trees, pages }) => {
-        if (trees.has("*") || (pageId && pages.has(pageId))) void check();
+        if (trees.has("*") || (pageId && pages.has(pageId))) check().catch(console.error);
       });
       stop = () => {
         over = true;
@@ -152,7 +155,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       return new Response(null, { status: 204, headers });
     }
     if (action === "presence") {
-      const { data } = z.object({ data: z.unknown() }).parse(await readJsonLimited(req, 32 * 1024));
+      const { data } = storedObject.parse(await readJsonLimited(req, 32 * 1024));
       await tellOfficePresence(user, id, z.uuid().parse(query.get("client")), data ?? null);
       return new Response(null, { status: 204, headers });
     }

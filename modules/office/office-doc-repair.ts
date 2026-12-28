@@ -3,7 +3,10 @@
 // text it showed last. Alone it shows such a document all the same, but on
 // its way through Yjs every node that does not fit is deleted, with
 // everything around it. So it is made to fit before that.
-export type DocJson = { type: string; attrs?: Record<string, unknown>; marks?: unknown[]; text?: string; content?: DocJson[] };
+import type { JsonMembers } from "@/modules/shared/json-value";
+
+export type DocMark = { type: string; attrs?: JsonMembers };
+export type DocJson = { type: string; attrs?: JsonMembers; marks?: DocMark[]; text?: string; content?: DocJson[] };
 type NodeType = { isLeaf: boolean; isBlock: boolean; inlineContent: boolean };
 type Schema = { nodes: Record<string, NodeType | undefined> };
 
@@ -30,8 +33,7 @@ export function repairDocument(json: DocJson, schema: Schema): DocJson {
 export function keepEndnotes(json: DocJson): DocJson {
   if (json.type === "endnoteReference") {
     const { id, customMarkFollows } = json.attrs ?? {};
-    const attributes: Record<string, string> = { "w:id": String(id) };
-    if (customMarkFollows) attributes["w:customMarkFollows"] = "1";
+    const attributes = { "w:id": String(id), ...(!!customMarkFollows && { "w:customMarkFollows": "1" }) };
     return { type: "passthroughInline", attrs: { originalName: "w:endnoteReference", originalXml: { type: "element", name: "w:endnoteReference", attributes, elements: [] } } };
   }
   return json.content ? { ...json, content: json.content.map(keepEndnotes) } : json;

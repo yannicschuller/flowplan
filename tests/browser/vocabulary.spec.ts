@@ -10,14 +10,16 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page, name: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const create = async (title: string, kind: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind })).id as string;
+  const create = async (title: string, kind: string) => {
+    const { id }: { id: string } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind });
+    return id;
+  };
   const db = await create(`Glossar ${name}`, "database");
   const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
   await command({
@@ -33,7 +35,7 @@ async function setup(page: Page, name: string) {
   });
   // A word of its own per run: other runs share the demo workspace.
   const term = `Quarzflug${name.replace(/\W/g, "")}`;
-  const row = (await command({ action: "row.create", pageId: db, cells: { title: term, definition: "Ein **leises** Verfahren", aliases: [`${term}en`] } })).id as string;
+  const { id: row }: { id: string } = await command({ action: "row.create", pageId: db, cells: { title: term, definition: "Ein **leises** Verfahren", aliases: [`${term}en`] } });
   const doc = await create(`Vokabular Text ${name}`, "document");
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${doc}`)).json()).generation;
@@ -89,12 +91,13 @@ test("terms are marked, explained, added from a selection and hidden again", asy
   // A selection becomes a term.
   const word = editor.locator("p", { hasText: "Nebelkern" });
   await word.evaluate((p) => {
-    const text = p.firstChild as Text;
+    const text = p.firstChild;
+    if (!(text instanceof Text)) throw new Error("no text");
     const at = text.data.indexOf("Nebelkern");
     const range = document.createRange();
     range.setStart(text, at);
     range.setEnd(text, at + 9);
-    (p.closest(".ProseMirror") as HTMLElement).focus();
+    p.closest<HTMLElement>(".ProseMirror")!.focus();
     const selection = getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
@@ -121,7 +124,7 @@ test("terms are marked, explained, added from a selection and hidden again", asy
   await dialog.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(editor.locator("[data-vocabulary]", { hasText: "Nebelkern" })).toBeVisible({ timeout: 30_000 });
-  const rows = (await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, unknown> }[];
+  const { rows }: { rows: { cells: { title?: string; definition?: string } }[] } = await (await page.request.get(`/api/pages/${db}`)).json();
   expect(rows.find((r) => r.cells.title === "Nebelkern")?.cells.definition).toBe("Der Kern im Nebel");
 
   // The stored document knows nothing of the marks.
@@ -145,7 +148,11 @@ test("terms are marked, explained, added from a selection and hidden again", asy
   await page.goto(`/#page=${doc}`);
   await page.reload();
   await expect(editor).toContainText(term);
-  await page.waitForResponse((r) => r.url().includes("/api/vocabulary?"), { timeout: 5_000 }).catch(() => {});
+  try {
+    await page.waitForResponse((r) => r.url().includes("/api/vocabulary?"), { timeout: 5_000 });
+  } catch {
+    // It has come already, or none is asked for.
+  }
   await expect(editor.locator("[data-vocabulary]")).toHaveCount(0);
   await command({ action: "profile.vocabularyMarks", vocabularyMarks: true });
   // Other runs and specs in this workspace: no vocabulary left behind.

@@ -11,8 +11,9 @@ let log: { seq: number; client: string; user: string; data: string; op: string }
   answer: ((action: string) => Response | undefined) | null = null,
   beacons: { url: string; body: Blob }[] = [];
 const asked: string[] = [];
-globalThis.fetch = (async (input: string, init?: { body?: Blob }) => {
+globalThis.fetch = async (request, init) => {
   if (!online) throw new TypeError("Failed to fetch");
+  const input = String(request);
   const url = new URL(input, "http://x"),
     action = url.pathname.split("/").at(-1)!,
     query = url.searchParams;
@@ -23,13 +24,13 @@ globalThis.fetch = (async (input: string, init?: { body?: Blob }) => {
     const op = query.get("op")!,
       known = log.find((u) => u.op === op);
     if (known) return Response.json({ seq: known.seq });
-    log.push({ seq: log.length + 1, client: query.get("client")!, user: "u", op, data: Buffer.from(await init!.body!.arrayBuffer()).toString("base64") });
+    log.push({ seq: log.length + 1, client: query.get("client")!, user: "u", op, data: Buffer.from(await new Response(init?.body).arrayBuffer()).toString("base64") });
     return Response.json({ seq: log.length });
   }
   if (action === "updates") return Response.json({ updates: log.filter((u) => u.seq > Number(query.get("after"))), lastSeq: log.length });
   if (action === "save") return Response.json({ version: 3, savedSeq: Number(query.get("seq")), kept: true });
   return Response.json({});
-}) as never;
+};
 class Source {
   static readonly CLOSED = 2;
   static last: Source;
@@ -41,14 +42,14 @@ class Source {
   close() {
     this.readyState = 2;
   }
-  say(message: object) {
+  say<Message>(message: Message) {
     this.onmessage!({ data: JSON.stringify(message) });
   }
 }
-globalThis.EventSource = Source as never;
+Object.defineProperty(globalThis, "EventSource", { configurable: true, writable: true, value: Source });
 const page = new EventTarget();
-globalThis.addEventListener = page.addEventListener.bind(page) as never;
-globalThis.removeEventListener = page.removeEventListener.bind(page) as never;
+globalThis.addEventListener = page.addEventListener.bind(page);
+globalThis.removeEventListener = page.removeEventListener.bind(page);
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: { sendBeacon: (url: string, body: Blob) => beacons.push({ url, body }) } });
 beforeEach(() => {
   log = [];
@@ -60,11 +61,14 @@ beforeEach(() => {
 const bytes = (text: string) => new TextEncoder().encode(text);
 const soon = (ms = 20) => new Promise((done) => setTimeout(done, ms));
 const closing = () => page.dispatchEvent(new Event("beforeunload", { cancelable: true }));
-const lastWords = async (i = 0) => (JSON.parse(await beacons[i].body.text()) as { updates: { op: string; data: string }[] }).updates.map((u) => atob(u.data));
+const lastWords = async (i = 0) => {
+  const { updates }: { updates: { op: string; data: string }[] } = JSON.parse(await beacons[i].body.text());
+  return updates.map((u) => atob(u.data));
+};
 
 test("addresses are built without URLSearchParams.size, which older browsers do not have", async (t) => {
   const size = Object.getOwnPropertyDescriptor(URLSearchParams.prototype, "size")!;
-  delete (URLSearchParams.prototype as { size?: number }).size;
+  Reflect.deleteProperty(URLSearchParams.prototype, "size");
   t.after(() => Object.defineProperty(URLSearchParams.prototype, "size", size));
   const channel = new OfficeChannel(FILE, ROOM, true);
   channel.push(bytes("one"));
@@ -108,7 +112,12 @@ test("an editor that is still making the changes to send holds the goodbye up", 
   channel.on("update", () => log.length === 1 && channel.hold(new Promise<void>((done) => (made = done)).then(() => channel.push(bytes("again")))));
   channel.close();
   let settled = false;
-  void channel.settled().then(() => (settled = true));
+  channel
+    .settled()
+    .then(() => {
+      settled = true;
+    })
+    .catch(console.error);
   await soon();
   assert.deepEqual([channel.pending, settled, beacons.length], [1, false, 0]);
   assert.equal(closing(), false, "the browser asks");
