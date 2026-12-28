@@ -75,3 +75,13 @@ export const parseOfficeHash = (hash: string) => /^#?office\/([0-9a-f-]{36})$/i.
 
 // The page with the editor (app/office/[id]/page.tsx).
 export const officePageUrl = (fileId: string) => `/office/${fileId}`;
+// The same with the place it is opened from ("#page=…"), for a window that
+// cannot close: the phone apps show the page in the window Flowplan is in,
+// and closing goes back there (#1891). The time makes every address a new
+// one: a window told to show the address it was last told does nothing.
+export const officePageFrom = (fileId: string, place: string, now = Date.now()) => `${officePageUrl(fileId)}#${new URLSearchParams({ from: place, at: now.toString(36) })}`;
+// Where closing goes then: always an address of the workspace itself.
+export const officeWayBack = (hash: string) => {
+  const from = new URLSearchParams(hash.replace(/^#/, "")).get("from");
+  return from?.startsWith("#") ? `/${from}` : "/";
+};

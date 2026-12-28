@@ -167,6 +167,55 @@ test("a file is edited in a tab of its own, by two people, and becomes one versi
     await useOffice("");
   }
 });
+
+// The phone apps have one window: a new tab loads in it, and it cannot close.
+test("in a window that cannot close, both ways to close lead back to the folder (#1891)", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const { command, folder, upload, useOffice } = await setup(page);
+  await useOffice(office.url);
+  try {
+    const id = await folder(`Zurück ${info.project.name}${Date.now()}`);
+    await upload(id, "Brief.docx", "Hallo");
+    await page.addInitScript(() => {
+      window.close = () => {};
+      window.open = (url) => {
+        location.assign(String(url));
+        return {} as Window;
+      };
+      // After the page's own listeners, as the app takes over the link.
+      window.addEventListener("click", (e) => {
+        const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[target="_blank"]');
+        if (!link) return;
+        e.preventDefault();
+        location.assign(link.href);
+      });
+    });
+    await page.goto(`/#page=${id}`);
+    const inFolder = async () => {
+      await expect(page.getByRole("button", { name: "Aktionen für Brief.docx" })).toBeVisible({ timeout: 20_000 });
+      expect(new URL(page.url()).hash).toBe(`#page=${id}`);
+    };
+    const shown = () => expect(page.getByRole("heading", { name: "Brief.docx" })).toBeVisible({ timeout: 20_000 });
+
+    // From the menu, closed in the editor.
+    await page.getByRole("button", { name: "Aktionen für Brief.docx" }).click();
+    await page.getByRole("menuitem", { name: "Bearbeiten", exact: true }).click();
+    await shown();
+    await (await editorFrame(page)).getByRole("button", { name: "Schließen im Editor" }).click();
+    await inFolder();
+
+    // From the preview, closed in Flowplan's bar.
+    await page.getByRole("link", { name: "Brief.docx" }).click();
+    await page.getByRole("dialog", { name: "Brief.docx" }).getByRole("link", { name: "Brief.docx bearbeiten" }).click();
+    await shown();
+    await page.locator(".office-page-bar").getByRole("button", { name: "Schließen" }).click();
+    await inFolder();
+    await command({ action: "page.delete", pageId: id });
+  } finally {
+    await useOffice("");
+  }
+});
+
 // The same account in a browser of its own.
 async function visitor(browser: Browser, page: Page) {
   const context = await browser.newContext({ baseURL: origin, locale: "de-DE", viewport: page.viewportSize() });

@@ -14,7 +14,7 @@ process.env.APP_URL = "http://flowplan.test";
 for (const name of ["OFFICE_SERVER_URL", "OFFICE_SERVER_INTERNAL_URL", "OFFICE_WOPI_URL", "OFFICE_ALLOW_PRIVATE"]) delete process.env[name];
 const office = await import("../lib/office-server");
 const { proofKey, proofValid, ticksOf, msOfTicks, PROOF_MAX_AGE_MS } = await import("../lib/office-proof");
-const { officeModeFor, newOfficeKinds } = await import("../lib/office-edit");
+const { officeModeFor, newOfficeKinds, officePageFrom, officeWayBack } = await import("../lib/office-edit");
 const { blankOfficeFile } = await import("../lib/office-blank");
 const { saveInstanceSettings, instanceSettings } = await import("../lib/instance-settings");
 const { contentSecurityPolicy, proxy } = await import("../proxy");
@@ -189,4 +189,18 @@ test("empty files: complete packages of their kind", async () => {
     for (const m of text.matchAll(/Target="([^"]+)"/g)) assert.ok(text.includes(m[1].split("/").pop()!), `${extension}: ${m[1]}`);
     if (extension !== "xlsx" && extension !== "ods") assert.equal(officeKindOf(`x.${extension}`), extension);
   }
+});
+
+test("the editor's page knows the way back, and only into the workspace (#1891)", () => {
+  const id = "0b8f6c1e-1111-4222-8333-444455556666";
+  const back = (address: string) => officeWayBack(new URL(address, "https://flowplan.test").hash);
+  const record = `#page=${id}&row=${id}&full=1`;
+  assert.equal(back(officePageFrom(id, record)), `/${record}`);
+  assert.equal(new URL(officePageFrom(id, record), "https://flowplan.test").pathname, `/office/${id}`);
+  // Opened again, it is another address.
+  assert.notEqual(officePageFrom(id, record, 1), officePageFrom(id, record, 2));
+  // From the start, or by its plain link.
+  assert.equal(back(officePageFrom(id, "")), "/");
+  assert.equal(back(`/office/${id}`), "/");
+  for (const from of ["https://example.org", "//example.org", "/api/auth/logout", "javascript:alert(1)"]) assert.equal(back(officePageFrom(id, from)), "/");
 });
