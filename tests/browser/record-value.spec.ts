@@ -14,10 +14,10 @@ async function setup(page: Page) {
     return response.json();
   };
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  // Letters only, so the search finds this run's record alone.
+  // Letters only, and in no page title, so the search finds this run's record alone.
   const name = `Bruecke${Array.from({ length: 8 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("")}`;
   const at = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const db = (await command({ action: "page.create", ...at, title: `Projekte ${name}`, kind: "database" })).id as string;
+  const db = (await command({ action: "page.create", ...at, title: "Projekte", kind: "database" })).id as string;
   const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
   await command({
     action: "database.update",
@@ -31,7 +31,7 @@ async function setup(page: Page) {
     ],
   });
   const row = (await command({ action: "row.create", pageId: db, cells: { title: name, status: "Offen", city: "Hamburg" } })).id as string;
-  const doc = (await command({ action: "page.create", ...at, title: `Bericht ${name}`, kind: "document" })).id as string;
+  const doc = (await command({ action: "page.create", ...at, title: "Bericht", kind: "document" })).id as string;
   // The workspace search knows the record.
   await expect
     .poll(async () => ((await (await page.request.get(`/api/search?workspace=${boot.workspace.id}&kind=row&q=${name}`)).json()) as unknown[]).length, { timeout: 30_000 })
