@@ -7,7 +7,7 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CornersOut, Notepad, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
-import { enterFullscreen, fullscreenElement, leaveFullscreen } from "@/lib/fullscreen";
+import { enterFullscreen, fullscreenElement, leaveFullscreen, watchFullscreen } from "@/lib/fullscreen";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { Deck, Slide } from "./model";
 import { slideText } from "./model";
@@ -103,13 +103,11 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
     if (!presenter) enterFullscreen(el);
     // Escape in full screen only ends that; the presentation ends with it,
     // unless the presenter's window is there: opening it takes the full
-    // screen away. Any change that leaves no full screen counts: with Escape
-    // while it still opens, Safari tells only of the end, and no key comes.
-    const screen = () => {
-      const is = !!fullscreenElement();
-      setFull(is);
-      if (!is && !now.current.beside) now.current.close();
-    };
+    // screen away.
+    const unwatch = watchFullscreen((full) => {
+      setFull(!!full);
+      if (!full && !now.current.beside) now.current.close();
+    });
     const key = (event: KeyboardEvent) => {
       const { go, close, jump, last } = now.current;
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) {
@@ -133,11 +131,10 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
       event.preventDefault();
       event.stopPropagation();
     };
-    document.addEventListener("fullscreenchange", screen);
     window.addEventListener("keydown", key, true);
     return () => {
       watch.disconnect();
-      document.removeEventListener("fullscreenchange", screen);
+      unwatch();
       window.removeEventListener("keydown", key, true);
       leaveFullscreen();
       before?.focus?.({ preventScroll: true });

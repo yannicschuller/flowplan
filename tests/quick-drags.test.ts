@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { Window } from "happy-dom";
 import type { NotebookLink, NotebookTape } from "../lib/notebook-organize-model";
-import type { InkImage, InkItem } from "../lib/ink/model";
+import type { InkDoc, InkImage, InkItem } from "../lib/ink/model";
 import type { WhiteboardItem } from "../lib/whiteboard-model";
 import type { El, Slide } from "../components/office/slides/model";
 
@@ -60,6 +60,8 @@ const { FramesPanel } = await import("../components/whiteboard/frames-panel");
 const { ImageFrame } = await import("../components/ink/ink-picture");
 const { default: Canvas } = await import("../components/office/slides/canvas");
 const { default: Present } = await import("../components/office/slides/present");
+const { Presentation } = await import("../components/presentation");
+const { NotebookPresentation } = await import("../components/notebook/notebook-presentation");
 const { default: Rail } = await import("../components/office/slides/rail");
 
 async function mount(element: React.ReactElement) {
@@ -176,4 +178,22 @@ test("a presentation: Escape while full screen still opens ends it", async () =>
   await act(async () => void document.dispatchEvent(new Event("fullscreenchange")));
   assert.equal(closed, 1);
   await view.done();
+});
+
+test("a document and a notebook presented: Escape while full screen still opens ends it, a refusal does not (#730)", async () => {
+  let closed = 0;
+  const onClose = () => void closed++;
+  const paper = { paper: "blank" as never, layout: null };
+  for (const element of [
+    h(Presentation, { html: "<h1>A</h1>", title: "A", onClose }),
+    h(NotebookPresentation, { pageId: "p", title: "A", sheets: [{ id: "s1" } as never], sizes: new Map([["s1", size]]), layouts: new Map([["s1", paper]]), doc: { format: "flowplan-ink", version: 1, unit: "pt", pages: {} } as InkDoc, start: "s1", follow: null, onPoint: () => () => {}, onFollowLink: () => {}, onClose }),
+  ]) {
+    closed = 0;
+    const view = await mount(element);
+    await act(async () => void document.dispatchEvent(new Event("fullscreenerror")));
+    assert.equal(closed, 0);
+    await act(async () => void document.dispatchEvent(new Event("fullscreenchange")));
+    assert.equal(closed, 1);
+    await view.done();
+  }
 });
