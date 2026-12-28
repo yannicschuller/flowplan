@@ -313,14 +313,6 @@
       "note": "Read publicPluginIds from document-model/public-plugins, where the fork checks which block extensions can appear on public pages. Check response structures before reading plugin fields. Sync ee1381b1: The manifest change is typed as zod's loose input instead of an open dictionary."
     },
     {
-      "from": "tests/ai-markdown.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-markdown.test.ts"
-      ],
-      "note": "Allow Tailwind utilities alongside the ai-md-code class while checking the code block and copy button structure."
-    },
-    {
       "from": "tests/browser/a11y-state-names.spec.ts",
       "names": [],
       "to": [
@@ -1126,14 +1118,6 @@
       "note": "Layout: the whiteboard change helpers moved from modules/mcp/mcp-whiteboard.ts to modules/whiteboards/whiteboard-change.ts (redirects.json); redirect-imports.mjs re-points named imports only, not a namespace import's member (wb.*). Japanese default: the test pins German content. Use createdResult to verify a string id on page.create results while keeping each original object. Combine the shared type imports and infer the rejected operation result while preserving the board and moderator checks."
     },
     {
-      "from": "tests/calls-features.test.ts",
-      "names": [],
-      "to": [
-        "tests/calls-features.test.ts"
-      ],
-      "note": "Fork-added tests or assertions (upstream's stay): 631cec3b3 refactor(calls): in-call features, guest links, rings, clips, page shares, history and app tokens use the Drizzle query builder. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in calls-features act input while preserving fields for comment.create, space.create, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it. Validate conversation and meeting results and require the encrypted-page join so a failed join cannot bypass caption privacy checks. Sync 2778fd2c: act parses its answer."
-    },
-    {
       "from": "tests/capture-improve.test.ts",
       "names": [],
       "to": [
@@ -1718,22 +1702,6 @@
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): d60bcfc97 refactor(mcp): the module's SQL is the Drizzle query builder. Require a string action in mcp-blocks act input while preserving fields for page.create, space.create. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP text parts, document facts, workspace guest flags and record text. Validate fixture creation IDs before use. Await journal creation directly before testing date mentions."
     },
     {
-      "from": "tests/mcp-files.test.ts",
-      "names": [],
-      "to": [
-        "tests/mcp-files.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on space.create results while keeping each original object. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP upload data, optional file pages and the tool catalogue. Keep refusal assertions independent of argument details."
-    },
-    {
-      "from": "tests/mcp-properties.test.ts",
-      "names": [],
-      "to": [
-        "tests/mcp-properties.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Drop the redundant cast because TypeScript already infers Field[]. Remove the redundant cast through unknown for the ID returned by create_record while retaining the target type. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP property changes and deletions separately from page and record responses. Validate database fields, query records and tool metadata. Validate persisted row cells and snapshot fields before checking property values and deletion history."
-    },
-    {
       "from": "tests/mcp-whiteboard.test.ts",
       "names": [],
       "to": [
@@ -1870,14 +1838,6 @@
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
     },
     {
-      "from": "tests/notion-api-import.test.ts",
-      "names": [],
-      "to": [
-        "tests/notion-api-import.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the page size only when it is numeric. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Register planned responses with an explicit undefined return and exit after optional socket destruction. Use startsWith for literal string checks in place of anchored regular expressions. Type the paginated Notion fixtures, preserve raw page sizes and relation checks, and poll jobs after each running response. Fork tests added at the end for the Notion import below a page (parentId, parent checks, report page placement, a parent trashed during the crawl, database mode refused) and for a repeated or empty pagination cursor (cursor_loop); the Fault data type widened to JSON for the cursor fixtures; a beforeAnswer hook runs a change while Notion is read."
-    },
-    {
       "from": "tests/notion-export-relations.test.ts",
       "names": [],
       "to": [
@@ -1908,14 +1868,6 @@
         "tests/obsidian-vault.test.ts"
       ],
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Validate stored vault field metadata before checking imported column types, options and cells."
-    },
-    {
-      "from": "tests/offline-assets.test.ts",
-      "names": [],
-      "to": [
-        "tests/offline-assets.test.ts"
-      ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1d2c797e3 fix(offline): the stored page counts only with its whole catalogue."
     },
     {
       "from": "tests/oidc-linking.test.ts",
@@ -12003,16 +11955,6 @@
       "note": "Tailwind (U4+): the meeting block's own parts (header, chips, recording line, status, tabs, ask panel, assignees, transcript switches, find and replace, menu icons and fields, attendee and event pickers, citation popover, audio, consent check) are utilities in modules/meetings/ui. Kept (not converted): the rules for the document content inside the block (tabs by data-tab, transcript segments and their labels, hidden lines, the open transcript's frame, .meeting-part h3), sup.meeting-cite with .meeting-cite-button (the chip is runtime DOM), .meeting-panel p and .meeting-answer > :first-child (the AI answer's Markdown), .meeting-menu .block-menu-* and .block-menu-content (the block menu of modules/documents), .meeting-popover (modules/ui), .meeting-quota.warn (shared with .voice-quota.warn), the settings rules (.meetings-note, .meeting-languages*, .meeting-settings*), the keyframes meeting-pulse and meeting-spin (animate-meeting-* in tailwind.css), the box .meeting-block with its @media (max-width: 640px) padding (a published or shared page draws the block without its node view, as a plain div.meeting-block from meeting-schema.ts renderHTML). Kept class names: meeting-block, meeting-show-hidden, meeting-transcript-open, meeting-panel, meeting-answer, meeting-menu, meeting-quota for those rules; meeting-head, meeting-head-row, meeting-meta, meeting-guest, meeting-status, meeting-status-done, meeting-error-detail, meeting-assignees, meeting-find-count, meeting-mic-only-hint, meeting-tabs, meeting-cite-popover for browser specs and document-block-controls.tsx; meeting-more and meeting-audio for code (querySelector, closest); meeting-record-state and meeting-notice for the style-snapshot states. The chrome rule of globals.css: no-select where -actions/-chip classes went. A utility always wins: button:hover lost to the old .meeting-event background → hover:[background:var(--hover)]; button:disabled's cursor beat the old cursor: pointer → disabled:cursor-not-allowed; the block's paragraphs (hints, notices, error detail, empty lines) carry no margin utilities, so .document-editor p and the nesting rules (li p, blockquote p, callout, toggle, table cell) decide as before; input:focus/textarea:focus coloured the picker search's and the menu field's border → focus:border-ring; the `font` shorthands reset font-variant-ligatures → [font-variant-ligatures:normal]; the title's `border: 0` → [border:0]. The 16px search on a phone sheet stays 1rem (no zoom on iOS); .modal textarea (16px below 768px) beat .meeting-menu-field → max-phone:[.modal_&]:text-[1rem]; .modal p.muted (13px) beat the picker's empty and loading lines → [.modal_&]:text-md. Scale: 13px → text-md, 12.5px → text-sm-plus, 12px → text-sm, 11.5px → text-xs-plus, 14px → text-base, 15px → text-lg, 9.5px → 0.59375rem; radius 10px → rounded-md, 12/8/7/6/3px rem, 50% → rounded-[50%]; @media (max-width: 640px) → meeting-narrow (≤ 40rem). tests/browser/hints-errors-focus.spec.ts measures the capture hint with CAPTURE_HINT of meeting-parts.ts (its own entry). In meeting-block.tsx, .meeting-block .meeting-add-person overrides the .meeting-chip radius. Keep only rounded-[50%] on Add attendees."
     },
     {
-      "from": "tests/single-instance.test.ts",
-      "names": [
-        "(module scope)"
-      ],
-      "to": [
-        "tests/single-instance.test.ts"
-      ],
-      "note": "Fork fix 980a444 (modules/platform/cluster/single-instance.ts creates flowplan_meta before reading it): an added PostgreSQL test, the first check on a database without flowplan_meta yet takes the lock and does not fail. Upstream's tests are unchanged; port an upstream edit keeping the added test. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.error with node:test spies that still log, and let console.log print, instead of replacing them (no-test-doubles)."
-    },
-    {
       "from": "app/study.css",
       "names": [
         ".study-overview",
@@ -13804,14 +13746,6 @@
       "note": "Untangle (templates): the refused delete by another workspace used a stale version and passed by the version check; it now sends the current version and expects 403 for delete and update (the fix of templateManageRefusal). The refused page.create with a template no longer shared names the refusal it expects. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful template.save commands with createdResult before reading it. Create the owner's independent workspace in the same order without retaining its unused ID."
     },
     {
-      "from": "tests/template-drafts.test.ts",
-      "names": [],
-      "to": [
-        "tests/template-drafts.test.ts"
-      ],
-      "note": "Untangle (templates): expireTemplateDrafts is imported from modules/documents/trash.ts (redirects.json). The refused requirePage calls name the 403 they expect. Require a string action in template-drafts act input while preserving fields for page.create, template.save, template.draft and other commands. Check original draft replies, metadata and stored document and database payloads and retain exact resume reply equality."
-    },
-    {
       "from": "modules/api/api.ts",
       "names": [
         "command"
@@ -15592,14 +15526,6 @@
         "tests/chat-files.test.ts"
       ],
       "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Layers (files upward edges): imports follow files that moved out of modules/files: upload-request, file-pages, media-reuse and file-records → modules/databases, file-duplicates → modules/whiteboards. Use createdResult to verify a string id on chat.channel.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Remove the redundant cast through unknown for the message ID and attachments in chat.send results while retaining the target type. Require a string action in chat-files act input while preserving fields for space.create, chat.channel.create, chat.channel.update and other commands. Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or redacted nonnumeric fallback. Infer upload results and validate attachment responses separately from API validation errors."
-    },
-    {
-      "from": "tests/chat-settings.test.ts",
-      "names": [],
-      "to": [
-        "tests/chat-settings.test.ts"
-      ],
-      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Check complete fixtures against Identity without casting or changing their fields. Require a string action in chat-settings act input while preserving fields for chat.channel.leave, chat.channel.admins, chat.react and other commands. Validate rejection status and message separately, preserving the nullish Zod 400 or default 500 fallback. Validate channel, admin, snooze and export results while preserving invalid input and permission checks. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/chat-slack-import.test.ts",
@@ -21168,14 +21094,6 @@
       "note": "Local main keeps its test imports after module splits (modules/document-model/document-sche, modules/document-model/linked-paste, modules/documents/linked-paste). Only import paths and grouping differ. Require a string action in linked-block-options act input while preserving fields for linked.command, page.duplicate, template.save and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Type linked views, check raw HTML node arrays and use source page metadata for the public embed. Use typed fixtures and narrow returned values instead of unchecked casts."
     },
     {
-      "from": "tests/linked-databases.test.ts",
-      "names": [],
-      "to": [
-        "tests/linked-databases.test.ts"
-      ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-schema, modules/document-model/linked-paste, modules/documents/linked-paste). Only import paths and grouping differ. Require a string action in linked-databases act input while preserving fields for row.create, linked.command, grant.set and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it. Type linked views and retain each mutation payload, including invalid actions and stale versions."
-    },
-    {
       "from": "tests/list-move-editor.test.ts",
       "names": [
         "editorOf"
@@ -21998,14 +21916,6 @@
       "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
     },
     {
-      "from": "tests/browser/compact-header.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/compact-header.spec.ts"
-      ],
-      "note": "Wait for the desktop Appearance submenu before clicking it. On phones the compact header switch already appears in the sheet. Expect the K-Note display name or fork link in the user interface. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Kompakter Kopf is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu. Sync 2fbe7c77: K-Note's switch is in the Sub 'Darstellung & Layout': searchPageMenu, then menuLevel(page, 'Darstellung & Layout')."
-    },
-    {
       "from": "tests/calendar.test.ts",
       "names": [],
       "to": [
@@ -22185,14 +22095,6 @@
       "note": "Expect the K-Note display name or fork link in the user interface."
     },
     {
-      "from": "tests/browser/admin-push.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/admin-push.spec.ts"
-      ],
-      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
-    },
-    {
       "from": "tests/browser/diagnostics-copy.spec.ts",
       "names": [],
       "to": [
@@ -22303,14 +22205,6 @@
         "tests/browser/update-notice.spec.ts"
       ],
       "note": "Expect the K-Note display name or fork link in the user interface. Sync 2fbe7c77: Phones check upstream's list (.sv-side-home); desktop K-Note's .sv-start-setup."
-    },
-    {
-      "from": "tests/browser/onboarding.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/onboarding.spec.ts"
-      ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Sync f8bbb720: the four-step introduction is in, only the product name differs."
     },
     {
       "from": "tests/browser/record-quick-edits.spec.ts",
@@ -26955,28 +26849,6 @@
     {
       "from": "app/globals.css",
       "names": [
-        ".chart-measures"
-      ],
-      "to": [
-        "modules/databases/ui/database-chart.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".chart-measure"
-      ],
-      "to": [
-        "modules/databases/ui/database-chart.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
         ".board-add-group-actions"
       ],
       "to": [
@@ -28539,19 +28411,6 @@
         "modules/settings/ui/admin/push.tsx",
         "modules/settings/ui/admin/sftp-backup.tsx",
         "modules/settings/ui/admin/storage.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".admin-text-actions"
-      ],
-      "to": [
-        "modules/settings/ui/admin/parts.tsx",
-        "modules/settings/ui/admin/flowlets.tsx",
-        "modules/settings/ui/admin/nextcloud-servers.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -30367,17 +30226,6 @@
       "from": "app/import-wizard.css",
       "names": [
         ".import-wizard-running"
-      ],
-      "to": [
-        "modules/import-export/ui/import-wizard.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/import-wizard.css",
-      "names": [
-        ".import-wizard-progress"
       ],
       "to": [
         "modules/import-export/ui/import-wizard.tsx"
@@ -36429,14 +36277,6 @@
       "note": "Verify the packaged Tesseract worker binaries. Import the bundled worker directly so its exported core selector supplies the type."
     },
     {
-      "from": "tests/offline-assets.test.ts",
-      "names": [],
-      "to": [
-        "tests/offline-assets.test.ts"
-      ],
-      "note": "Validate the standalone Start asset manifest and missing assets. Await fixture cache writes before testing app and service worker storage. Type worker asset and catalogue operations, retain quota and fetch fixtures, and pass the abort signal through stalled downloads."
-    },
-    {
       "from": "tests/pg-schema-file.test.ts",
       "names": [],
       "to": [
@@ -40409,14 +40249,6 @@
       "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in database-recently-updated act input while preserving fields for page.create, row.create, row.update and other commands. Check the raw page and row creation IDs before measuring update, trash and restore timestamps."
     },
     {
-      "from": "tests/database-relations.test.ts",
-      "names": [],
-      "to": [
-        "tests/database-relations.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on row.create, space.create results while keeping each original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Keep every rollup case in typed tuples and narrow raw page results before checking access and archive restoration."
-    },
-    {
       "from": "tests/date-filter-zones.test.ts",
       "names": [],
       "to": [
@@ -42514,14 +42346,6 @@
       "note": "Use return types to check View values without casts. Remove the redundant cast through unknown for Row while retaining the target type. row() takes Row[\"cells\"] and fills the created and updated fields, so the fixture is a complete Row."
     },
     {
-      "from": "tests/chunked-upload.test.ts",
-      "names": [],
-      "to": [
-        "tests/chunked-upload.test.ts"
-      ],
-      "note": "Remove the redundant cast through unknown for the global chunked upload hook while retaining the target type. Use a guarded spread to include the room callback only for the upload purpose. Run set, delete and push in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise the invalid upload purpose as a raw request, validate Blob parts and response sizes and observe cancellation at the original 50 ms cutoff."
-    },
-    {
       "from": "tests/cluster-shared-state.test.ts",
       "names": [],
       "to": [
@@ -42778,14 +42602,6 @@
         "tests/undo.test.ts"
       ],
       "note": "Use variable annotations to check Database[\"fields\"] values without casts. Remove the redundant cast through unknown for the Bootstrap, matchMedia and element stubs while retaining the target type. Set the React act flag and the window and global media query handlers explicitly. Run showUndo, press and showToast in block callbacks and return undefined explicitly to preserve the inferred return type. Use the installed Happy DOM window for KeyboardEvent without double assertions. Page, Row and Bootstrap fixtures are complete objects, matchMedia is happy-dom's own instead of a stand-in (no-test-doubles), and the happy-dom window is closed after the test. The window is closed by an after hook registered after the last top-level await: Node 26 runs the file's after hooks once the tests registered so far end, even while the file still awaits its imports, which closed the window before the toast test and left focus on <body>."
-    },
-    {
-      "from": "tests/upload-progress.test.ts",
-      "names": [],
-      "to": [
-        "tests/upload-progress.test.ts"
-      ],
-      "note": "Remove the redundant cast through unknown for the mocked upload progress, response, error and abort handlers while retaining the target type. Implement the XMLHttpRequest event and upload contracts to check actual progress callbacks, failures and cancellation."
     },
     {
       "from": "tests/whiteboard-942-connect.test.ts",
@@ -44488,22 +44304,6 @@
         "tests/dashboard-metric.test.ts"
       ],
       "note": "Require a string action in dashboard-metric act input while preserving fields for page.create, database.update, row.create. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
-    },
-    {
-      "from": "tests/dashboard.test.ts",
-      "names": [],
-      "to": [
-        "tests/dashboard.test.ts"
-      ],
-      "note": "Require a string action in dashboard act input while preserving fields for dashboard.save, page.update, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Check dashboard tile payloads and use the existing Markdown request schema for export. Verify the unread count is finite after the existing numeric schema check."
-    },
-    {
-      "from": "tests/database-chart.test.ts",
-      "names": [],
-      "to": [
-        "tests/database-chart.test.ts"
-      ],
-      "note": "Require a string action in database-chart act input while preserving fields for page.create, database.update, row.create and other commands. Use typed aggregate cases and verify the created chart source ID."
     },
     {
       "from": "tests/database-feed.test.ts",
@@ -73861,14 +73661,6 @@
       "note": "no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
-      "from": "tests/browser/push-test.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/push-test.spec.ts"
-      ],
-      "note": "no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
-    },
-    {
       "from": "app/calls-media/[file]/route.ts",
       "names": [
         "FILES",
@@ -77589,14 +77381,6 @@
       "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: upstream's order of the formats is in; the test runs with fixedToolbarTest because K-Note's fixed toolbar is opt-in. The formats are checked in K-Note's order, type first, without the reaction button."
     },
     {
-      "from": "tests/browser/full-width-pages.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/full-width-pages.spec.ts"
-      ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize a typed width log before sampling and require it when reading the frames. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Volle Breite is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu. Sync 2fbe7c77: K-Note's switch is in the Sub 'Darstellung & Layout': searchPageMenu, then menuLevel(page, 'Darstellung & Layout')."
-    },
-    {
       "from": "tests/browser/text-menu-calc-copy.spec.ts",
       "names": [],
       "to": [
@@ -78696,14 +78480,6 @@
       "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
     },
     {
-      "from": "tests/browser/column-header-menu.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/column-header-menu.spec.ts"
-      ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog."
-    },
-    {
       "from": "tests/browser/comments-module.spec.ts",
       "names": [
         "(module scope)"
@@ -79048,14 +78824,6 @@
       "names": [],
       "to": [
         "tests/browser/service-desk.spec.ts"
-      ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
-    },
-    {
-      "from": "tests/browser/settings-confirmations.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/settings-confirmations.spec.ts"
       ],
       "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
     },
@@ -86036,14 +85804,6 @@
       "note": "The fork updates mcp-text-colors.test to validate values before consuming them."
     },
     {
-      "from": "tests/meeting-call-running.test.ts",
-      "names": [],
-      "to": [
-        "tests/meeting-call-running.test.ts"
-      ],
-      "note": "The fork updates meeting-call-running.test to check declared types at their source."
-    },
-    {
       "from": "tests/mobile-widgets-1147.test.ts",
       "names": [],
       "to": [
@@ -86364,14 +86124,6 @@
       "note": "Exercise the public fullscreen contract with concrete standard and WebKit document and element doubles."
     },
     {
-      "from": "tests/upload-progress.test.ts",
-      "names": [],
-      "to": [
-        "tests/upload-progress.test.ts"
-      ],
-      "note": "The fork updates upload-progress.test to use inferred types and checked values at the assertion sites."
-    },
-    {
       "from": "tests/monitoring-views.test.ts",
       "names": [],
       "to": [
@@ -86402,14 +86154,6 @@
         "tests/browser/admin-operations.spec.ts"
       ],
       "note": "The fork updates admin-operations.spec to validate values before consuming them. Open the folded operations group only on mobile because desktop Settings lists the sections directly."
-    },
-    {
-      "from": "tests/browser/admin-push.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/admin-push.spec.ts"
-      ],
-      "note": "The fork updates admin-push.spec to validate values before consuming them."
     },
     {
       "from": "tests/browser/affine-backlinks.spec.ts",
@@ -86626,14 +86370,6 @@
         "tests/browser/collection-load-more.spec.ts"
       ],
       "note": "The fork updates collection-load-more.spec to validate values before consuming them."
-    },
-    {
-      "from": "tests/browser/column-header-menu.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/column-header-menu.spec.ts"
-      ],
-      "note": "The fork updates column-header-menu.spec to validate values before consuming them. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog."
     },
     {
       "from": "tests/browser/columns-block.spec.ts",
@@ -88370,14 +88106,6 @@
         "tests/browser/workspace.spec.ts"
       ],
       "note": "The fork updates workspace.spec to validate values before consuming them. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). The share panel has Erweitert (unfolds the links) instead of the Links tab and no Fertig button. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\". The relation's header click opens the column menu, then \"Eigenschaft bearbeiten\". The grouped table test uses escapeViewSettings after sorting groups because Escape first returns to the panel root on desktop. \"Eine Idee festhalten\" opens a new untitled page at once, without the dialog."
-    },
-    {
-      "from": "tests/browser/admin-push.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/admin-push.spec.ts"
-      ],
-      "note": "Keep all health tiles while changing only the mocked relay status in the response. Check the folded services group and relay hostname in the mobile sidebar while desktop Settings uses a flat list of section names."
     },
     {
       "from": "tests/browser/date-reminders.spec.ts",
@@ -90770,14 +90498,6 @@
       "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop overview at #settings/overview now opens inside the settings dialog with its own navigation (Linux visual workflow). Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
-      "from": "tests/visual/__screenshots__/settings-workspace.png",
-      "names": [],
-      "to": [
-        "tests/visual/__screenshots__/settings-workspace.png"
-      ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow). Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
-    },
-    {
       "from": "tests/visual/__screenshots__/sign-in.png",
       "names": [],
       "to": [
@@ -90832,14 +90552,6 @@
         "tests/browser/sidebar-tabs.spec.ts"
       ],
       "note": "The fork's default Home tab has no Startseite row; the spec checks that the Home tab chosen again opens #home and chosen from the Meetings tab only switches tabs. The inbox is a button of the sidebar's top row, not a shortcut row of the Home tab. The sidebar tabs are buttons as wide as their names: no equal-width check. The calendar tab shows the week strip (group \"Woche\") unless the month was opened, so the spec looks for it instead of .sidebar-month-grid."
-    },
-    {
-      "from": "tests/ai-dashboards.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-dashboards.test.ts"
-      ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. sanitizeDashboardProposal cases pass their input through dashboardAnswerSchema; the status helper uses instanceof HttpError."
     },
     {
       "from": "tests/api-ticket-import.test.ts",
@@ -90904,14 +90616,6 @@
         "tests/browser/table-zebra.spec.ts"
       ],
       "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters."
-    },
-    {
-      "from": "tests/clock-everywhere-1276.test.ts",
-      "names": [],
-      "to": [
-        "tests/clock-everywhere-1276.test.ts"
-      ],
-      "note": "The fork keeps a fixed 24-hour clock and its own date format (sync 80bc1288): every 12-hour expectation reads the fork's 24-hour output, the timeFormats picker, its column widths and the formatDateValueHere checks are dropped, meetingWhen comes from modules/shared/when-text.ts, the report-once check reads modules/app-shell/ui/preferences/use-shell-preferences.ts; the device clock storage, endpoints, OpenAPI and migration checks stay. Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound."
     },
     {
       "from": "tests/form-rich-text.test.ts",
@@ -95938,14 +95642,6 @@
       "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. Writing the computed next step is expected to be refused instead of any error being swallowed."
     },
     {
-      "from": "tests/title-save.test.ts",
-      "names": [],
-      "to": [
-        "tests/title-save.test.ts"
-      ],
-      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. onTitle is async, as the fork's SaveTitle."
-    },
-    {
       "from": "tests/voice-note-insert.test.ts",
       "names": [],
       "to": [
@@ -96079,14 +95775,6 @@
         "tests/browser/settings-load.spec.ts"
       ],
       "note": "Review of sync 0b56ce93: waits for the section's link; K-Note's settings are a dialog without the heading."
-    },
-    {
-      "from": "tests/title-save.test.ts",
-      "names": [],
-      "to": [
-        "tests/title-save.test.ts"
-      ],
-      "note": "Review of sync 0b56ce93: one more test: only the newest title's answer counts."
     },
     {
       "from": "tests/device-captions.test.ts",
@@ -100658,14 +100346,6 @@
       "note": "People have the locale de (the default here is ja); typed answers."
     },
     {
-      "from": "tests/appointments.test.ts",
-      "names": [],
-      "to": [
-        "tests/appointments.test.ts"
-      ],
-      "note": "Lint: typed answers, no casts."
-    },
-    {
       "from": "tests/appointments-caldav.test.ts",
       "names": [],
       "to": [
@@ -100920,14 +100600,6 @@
         "tests/tree-upload.test.ts"
       ],
       "note": "A folder entry fails with a DOMException, as in the browser."
-    },
-    {
-      "from": "tests/browser/appointments.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/appointments.spec.ts"
-      ],
-      "note": "No own time limits; the second server is awaited with expect.poll. The dialogs are found beside the settings dialog, and the bookings are read after a reload."
     },
     {
       "from": "tests/browser/offline-unsent.spec.ts",
@@ -104519,14 +104191,6 @@
         "tests/office-editing.test.ts"
       ],
       "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
-    },
-    {
-      "from": "tests/office-server.test.ts",
-      "names": [],
-      "to": [
-        "tests/office-server.test.ts"
-      ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. The address rules are in modules/instance/office-server-address.ts, the proxy is routeHttp."
     },
     {
       "from": "tests/relation-default-filter.test.ts",
@@ -108352,29 +108016,6 @@
       "note": "Sync fd6f308e: JsonMembers and zod (uploadedFile) instead of unknown and casts; SECTION_COVERS is a Map; covers name the fork's files."
     },
     {
-      "from": "app/ui-theme.css",
-      "names": [
-        ".main-nav-tabs",
-        ".main-nav-tabs > button",
-        ".main-nav-tabs > button:first-child",
-        ".main-nav-tabs .main-nav-label"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Sync fd6f308e: K-Note owns the sidebar; the sheet is gone."
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".menu-switch"
-      ],
-      "to": [
-        "modules/ui/ui/menu-switch.tsx"
-      ],
-      "note": "Sync fd6f308e: Tailwind: utilities on MenuSwitch."
-    },
-    {
       "from": "modules/office/ui/sheet/ops.ts",
       "names": [
         "rows",
@@ -108516,6 +108157,978 @@
         "modules/document-model/ui/export-fetch.ts"
       ],
       "note": "Decode failed export responses before downloading or printing, with a localized fallback."
+    },
+    {
+      "from": "tests/ai-markdown.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-markdown.test.ts"
+      ],
+      "note": "Allow Tailwind utilities alongside the ai-md-code class while checking the code block and copy button structure. Sync fd6f308e: upstream's class pattern for the copy button is taken; the code block keeps accepting Tailwind utilities beside ai-md-code."
+    },
+    {
+      "from": "tests/appointments.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments.test.ts"
+      ],
+      "note": "Lint: typed answers, no casts. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. fails() takes the text of the refusal, as upstream's."
+    },
+    {
+      "from": "tests/calls-features.test.ts",
+      "names": [],
+      "to": [
+        "tests/calls-features.test.ts"
+      ],
+      "note": "Fork-added tests or assertions (upstream's stay): 631cec3b3 refactor(calls): in-call features, guest links, rings, clips, page shares, history and app tokens use the Drizzle query builder. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in calls-features act input while preserving fields for comment.create, space.create, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful space.create, page.create commands with createdResult before reading it. Validate conversation and meeting results and require the encrypted-page join so a failed join cannot bypass caption privacy checks. Sync 2778fd2c: act parses its answer. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions."
+    },
+    {
+      "from": "tests/chunked-upload.test.ts",
+      "names": [],
+      "to": [
+        "tests/chunked-upload.test.ts"
+      ],
+      "note": "Remove the redundant cast through unknown for the global chunked upload hook while retaining the target type. Use a guarded spread to include the room callback only for the upload purpose. Run set, delete and push in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise the invalid upload purpose as a raw request, validate Blob parts and response sizes and observe cancellation at the original 50 ms cutoff. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. The kept completions are z.JSONType (null when none)."
+    },
+    {
+      "from": "tests/clock-everywhere-1276.test.ts",
+      "names": [],
+      "to": [
+        "tests/clock-everywhere-1276.test.ts"
+      ],
+      "note": "The fork keeps a fixed 24-hour clock and its own date format (sync 80bc1288): every 12-hour expectation reads the fork's 24-hour output, the timeFormats picker, its column widths and the formatDateValueHere checks are dropped, meetingWhen comes from modules/shared/when-text.ts, the report-once check reads modules/app-shell/ui/preferences/use-shell-preferences.ts; the device clock storage, endpoints, OpenAPI and migration checks stay. Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound. Sync fd6f308e: the source checks read modules/publishing/public-value.ts as upstream's; every expected time stays 24-hour and every date K-Note's."
+    },
+    {
+      "from": "tests/dashboard.test.ts",
+      "names": [],
+      "to": [
+        "tests/dashboard.test.ts"
+      ],
+      "note": "Require a string action in dashboard act input while preserving fields for dashboard.save, page.update, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Check dashboard tile payloads and use the existing Markdown request schema for export. Verify the unread count is finite after the existing numeric schema check. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions."
+    },
+    {
+      "from": "tests/database-relations.test.ts",
+      "names": [],
+      "to": [
+        "tests/database-relations.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on row.create, space.create results while keeping each original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Keep every rollup case in typed tuples and narrow raw page results before checking access and archive restoration. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions."
+    },
+    {
+      "from": "tests/mcp-files.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-files.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on space.create results while keeping each original object. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP upload data, optional file pages and the tool catalogue. Keep refusal assertions independent of argument details. Sync fd6f308e: upstream's word for a locked page (read-only) is taken."
+    },
+    {
+      "from": "tests/mcp-properties.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-properties.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Drop the redundant cast because TypeScript already infers Field[]. Remove the redundant cast through unknown for the ID returned by create_record while retaining the target type. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP property changes and deletions separately from page and record responses. Validate database fields, query records and tool metadata. Validate persisted row cells and snapshot fields before checking property values and deletion history. Sync fd6f308e: text to number stores the number, and upstream's word for a locked page (read-only) is taken."
+    },
+    {
+      "from": "tests/meeting-call-running.test.ts",
+      "names": [],
+      "to": [
+        "tests/meeting-call-running.test.ts"
+      ],
+      "note": "The fork updates meeting-call-running.test to check declared types at their source. Sync fd6f308e: upstream's check of guestsShown in meeting-view.tsx is taken."
+    },
+    {
+      "from": "tests/notion-api-import.test.ts",
+      "names": [],
+      "to": [
+        "tests/notion-api-import.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the page size only when it is numeric. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Register planned responses with an explicit undefined return and exit after optional socket destruction. Use startsWith for literal string checks in place of anchored regular expressions. Type the paginated Notion fixtures, preserve raw page sizes and relation checks, and poll jobs after each running response. Fork tests added at the end for the Notion import below a page (parentId, parent checks, report page placement, a parent trashed during the crawl, database mode refused) and for a repeated or empty pagination cursor (cursor_loop); the Fault data type widened to JSON for the cursor fixtures; a beforeAnswer hook runs a change while Notion is read. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. The fork's tests for the import below a page and the pagination cursor stay."
+    },
+    {
+      "from": "tests/office-server.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-server.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. The address rules are in modules/instance/office-server-address.ts, the proxy is routeHttp. Sync fd6f308e: upstream's officeEditors setting is taken; typed setup stays."
+    },
+    {
+      "from": "tests/offline-assets.test.ts",
+      "names": [],
+      "to": [
+        "tests/offline-assets.test.ts"
+      ],
+      "note": "Fork-added tests or assertions (upstream's stay): 1d2c797e3 fix(offline): the stored page counts only with its whole catalogue. Validate the standalone Start asset manifest and missing assets. Await fixture cache writes before testing app and service worker storage. Type worker asset and catalogue operations, retain quota and fetch fixtures, and pass the abort signal through stalled downloads. Sync fd6f308e: upstream's versionLabel cases are taken."
+    },
+    {
+      "from": "tests/single-instance.test.ts",
+      "names": [],
+      "to": [
+        "tests/single-instance.test.ts"
+      ],
+      "note": "Fork fix 980a444 (modules/platform/cluster/single-instance.ts creates flowplan_meta before reading it): an added PostgreSQL test, the first check on a database without flowplan_meta yet takes the lock and does not fail. Upstream's tests are unchanged; port an upstream edit keeping the added test. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.error with node:test spies that still log, and let console.log print, instead of replacing them (no-test-doubles). Sync fd6f308e: upstream now has the same test of a first start on an empty database (flowplan_meta renamed away); it replaces nothing of the fork's, both run on PostgreSQL only."
+    },
+    {
+      "from": "tests/title-save.test.ts",
+      "names": [],
+      "to": [
+        "tests/title-save.test.ts"
+      ],
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. onTitle is async, as the fork's SaveTitle. Review of sync 0b56ce93: one more test: only the newest title's answer counts. Sync fd6f308e: upstream's test of a title on its way when the page goes is taken; answers are typed."
+    },
+    {
+      "from": "tests/ai-dashboards.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-dashboards.test.ts"
+      ],
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. sanitizeDashboardProposal cases pass their input through dashboardAnswerSchema; the status helper uses instanceof HttpError. Sync fd6f308e: upstream's new proposal cases pass through dashboardAnswerSchema.parse."
+    },
+    {
+      "from": "tests/chat-settings.test.ts",
+      "names": [],
+      "to": [
+        "tests/chat-settings.test.ts"
+      ],
+      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Check complete fixtures against Identity without casting or changing their fields. Require a string action in chat-settings act input while preserving fields for chat.channel.leave, chat.channel.admins, chat.react and other commands. Validate rejection status and message separately, preserving the nullish Zod 400 or default 500 fallback. Validate channel, admin, snooze and export results while preserving invalid input and permission checks. The exact version is checked in db-driver.test.ts. Keep the feature checks without the redundant lower bound. Sync fd6f308e: upstream's new cases are taken with typed answers."
+    },
+    {
+      "from": "tests/database-chart.test.ts",
+      "names": [],
+      "to": [
+        "tests/database-chart.test.ts"
+      ],
+      "note": "Require a string action in database-chart act input while preserving fields for page.create, database.update, row.create and other commands. Use typed aggregate cases and verify the created chart source ID. Sync fd6f308e: a week in a chart label reads 2024-01-08 whatever the property's date format (K-Note's one date format)."
+    },
+    {
+      "from": "tests/linked-databases.test.ts",
+      "names": [],
+      "to": [
+        "tests/linked-databases.test.ts"
+      ],
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-schema, modules/document-model/linked-paste, modules/documents/linked-paste). Only import paths and grouping differ. Require a string action in linked-databases act input while preserving fields for row.create, linked.command, grant.set and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it. Type linked views and retain each mutation payload, including invalid actions and stale versions. Sync fd6f308e: upstream's new case with a typed change."
+    },
+    {
+      "from": "tests/template-drafts.test.ts",
+      "names": [],
+      "to": [
+        "tests/template-drafts.test.ts"
+      ],
+      "note": "Untangle (templates): expireTemplateDrafts is imported from modules/documents/trash.ts (redirects.json). The refused requirePage calls name the 403 they expect. Require a string action in template-drafts act input while preserving fields for page.create, template.save, template.draft and other commands. Check original draft replies, metadata and stored document and database payloads and retain exact resume reply equality. Sync fd6f308e: upstream's new cases are taken with typed answers."
+    },
+    {
+      "from": "tests/upload-progress.test.ts",
+      "names": [],
+      "to": [
+        "tests/upload-progress.test.ts"
+      ],
+      "note": "Remove the redundant cast through unknown for the mocked upload progress, response, error and abort handlers while retaining the target type. Implement the XMLHttpRequest event and upload contracts to check actual progress callbacks, failures and cancellation. The fork updates upload-progress.test to use inferred types and checked values at the assertion sites. Sync fd6f308e: upstream's test of an upload sent again under its Idempotency-Key is taken with the fork's typed XMLHttpRequest."
+    },
+    {
+      "from": "tests/browser/admin-push.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/admin-push.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked). The fork updates admin-push.spec to validate values before consuming them. Keep all health tiles while changing only the mocked relay status in the response. Check the folded services group and relay hostname in the mobile sidebar while desktop Settings uses a flat list of section names. Sync fd6f308e: a busy button keeps its label (upstream), found as \"Erreichbarkeit prüfen\" with aria-busy; not run."
+    },
+    {
+      "from": "tests/browser/appointments.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/appointments.spec.ts"
+      ],
+      "note": "No own time limits; the second server is awaited with expect.poll. The dialogs are found beside the settings dialog, and the bookings are read after a reload. Sync fd6f308e: upstream's steps for a new type closed without saving are taken; not run."
+    },
+    {
+      "from": "tests/browser/column-header-menu.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/column-header-menu.spec.ts"
+      ],
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. The fork updates column-header-menu.spec to validate values before consuming them. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. Sync fd6f308e: \"Filter\" in K-Note's header menu stands for upstream's \"Add filter\": it opens the filter row with the panel of that condition, a column that has a condition opens it again instead of getting a second one, and on phones it is the sheet \"Filter\"; not run."
+    },
+    {
+      "from": "tests/browser/compact-header.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/compact-header.spec.ts"
+      ],
+      "note": "Wait for the desktop Appearance submenu before clicking it. On phones the compact header switch already appears in the sheet. Expect the K-Note display name or fork link in the user interface. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Kompakter Kopf is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu. Sync 2fbe7c77: K-Note's switch is in the Sub 'Darstellung & Layout': searchPageMenu, then menuLevel(page, 'Darstellung & Layout'). Sync fd6f308e: upstream's switch is a menuitemcheckbox too now; the fork's way through \"Darstellung & Layout\" stays."
+    },
+    {
+      "from": "tests/browser/full-width-pages.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/full-width-pages.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize a typed width log before sampling and require it when reading the frames. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Volle Breite is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu. Sync 2fbe7c77: K-Note's switch is in the Sub 'Darstellung & Layout': searchPageMenu, then menuLevel(page, 'Darstellung & Layout'). Sync fd6f308e: upstream's switch is a menuitemcheckbox too now; the fork's way through \"Darstellung & Layout\" stays."
+    },
+    {
+      "from": "tests/browser/onboarding.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/onboarding.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Sync f8bbb720: the four-step introduction is in, only the product name differs. Sync fd6f308e: upstream's theme step is taken; the built-in look is called K-Note instead of Flowplan; not run."
+    },
+    {
+      "from": "tests/browser/push-test.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/push-test.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. Sync fd6f308e: a busy button keeps its label (upstream), checked with aria-busy; the held route stays; not run."
+    },
+    {
+      "from": "tests/browser/settings-confirmations.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-confirmations.spec.ts"
+      ],
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync fd6f308e: copy buttons confirm themselves (#1844), as upstream's; the typed command helper stays; not run."
+    },
+    {
+      "from": "tests/completion-undo.test.ts",
+      "names": [],
+      "to": [
+        "tests/completion-undo.test.ts"
+      ],
+      "note": "Sync fd6f308e: Pins German with enterContentLocale(\"de\"): upstream's expected texts are German, the fork's default is Japanese."
+    },
+    {
+      "from": "tests/helpers/render-database.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/render-database.ts"
+      ],
+      "note": "Sync fd6f308e: Draws the fork's DatabaseView: the hook replaces modules/ui/ui/lazy-view.ts (the fork's next/dynamic; without it every lazy view is a placeholder and the rights checks pass on nothing), host-registration fills the UI slots, a QueryClientProvider stands around it."
+    },
+    {
+      "from": "tests/mail-soon.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-soon.test.ts"
+      ],
+      "note": "Sync fd6f308e: startMailWorker takes the function that queues the weekly digests as an argument in the fork; the test passes one that queues none."
+    },
+    {
+      "from": "tests/number-reading.test.ts",
+      "names": [],
+      "to": [
+        "tests/number-reading.test.ts"
+      ],
+      "note": "Sync fd6f308e: The source check walks modules/ (without the ui folders) and names the fork's files that read a number of their own, the reader modules/shared/read-number.ts among them."
+    },
+    {
+      "from": "tests/office-start.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-start.test.ts"
+      ],
+      "note": "Sync fd6f308e: The fork offers Japanese: its tag and typeface are in the expected list."
+    },
+    {
+      "from": "tests/office-typing.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-typing.test.ts"
+      ],
+      "note": "Sync fd6f308e: The mocked answer carries id, name and pageId, which the fork's answer schema checks."
+    },
+    {
+      "from": "tests/property-type-matrix.test.ts",
+      "names": [],
+      "to": [
+        "tests/property-type-matrix.test.ts"
+      ],
+      "note": "Sync fd6f308e: Pins German with enterContentLocale(\"de\"); a date reads 2026-12-01 in K-Note's interface whatever the property's format; public pages, displays and widgets keep localized dates."
+    },
+    {
+      "from": "tests/property-types-server.test.ts",
+      "names": [],
+      "to": [
+        "tests/property-types-server.test.ts"
+      ],
+      "note": "Sync fd6f308e: The expected date text is K-Note's."
+    },
+    {
+      "from": "tests/property-types-views.test.ts",
+      "names": [],
+      "to": [
+        "tests/property-types-views.test.ts"
+      ],
+      "note": "Sync fd6f308e: A date reads 2026-12-01 in every view, so only a stored time counts as raw."
+    },
+    {
+      "from": "tests/rights/personal-settings.ts",
+      "names": [],
+      "to": [
+        "tests/rights/personal-settings.ts"
+      ],
+      "note": "Sync fd6f308e: Adds the fork's commands profile.sidebarLayout and profile.sidebarLayoutState."
+    },
+    {
+      "from": "tests/rights/routes-lists.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-lists.ts"
+      ],
+      "note": "Sync fd6f308e: Adds the fork's GET navigation/section (recents, favorites)."
+    },
+    {
+      "from": "tests/rights/routes-pages.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-pages.ts"
+      ],
+      "note": "Sync fd6f308e: Adds the fork's GET navigation and GET navigation/ancestors."
+    },
+    {
+      "from": "tests/rights/routes-writes.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-writes.ts"
+      ],
+      "note": "Sync fd6f308e: Adds the fork's POST bookmarks/check."
+    },
+    {
+      "from": "tests/stale-database.test.ts",
+      "names": [],
+      "to": [
+        "tests/stale-database.test.ts"
+      ],
+      "note": "Sync fd6f308e: Source checks read the fork's paths under modules/<m>/ui; the allowed places are the fork's."
+    },
+    {
+      "from": "tests/storage-counting.test.ts",
+      "names": [],
+      "to": [
+        "tests/storage-counting.test.ts"
+      ],
+      "note": "Sync fd6f308e: The walk covers modules/, a stored file is found as a Drizzle insert into files or avatars as well, and the writers are the fork's files (chat-recording.ts, contact-photo.ts); the contact photo is JPEG bytes."
+    },
+    {
+      "from": "tests/zod-no-eval.test.ts",
+      "names": [],
+      "to": [
+        "tests/zod-no-eval.test.ts"
+      ],
+      "note": "Sync fd6f308e: The switch is set by ZOD_CONFIG_SCRIPT and the import order of src/client.tsx (TanStack Start) instead of instrumentation-client.ts."
+    },
+    {
+      "from": "tests/zip-import-languages.test.ts",
+      "names": [],
+      "to": [
+        "tests/zip-import-languages.test.ts"
+      ],
+      "note": "Sync fd6f308e: The heading of the Markdown export names K-Note."
+    },
+    {
+      "from": "tests/visual/__screenshots__/settings-workspace.png",
+      "names": [],
+      "to": [
+        "tests/visual/__screenshots__/settings-workspace.png"
+      ],
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow). Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's. Sync fd6f308e: K-Note's baseline stays; the settings screen needs a new one after the merge."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/navigation/use-address-navigation.ts",
+        "modules/app-shell/ui/navigation/use-places.ts",
+        "modules/app-shell/ui/page-view/shell-screens.tsx",
+        "modules/app-shell/ui/screen.ts"
+      ],
+      "note": "Sync fd6f308e: the address #office/ and the office screen are a place of usePlaces (officeFile, officeShown, officeTitle); ShellScreens draws OfficeScreen."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/new-page/use-new-page-draft.ts",
+        "modules/app-shell/ui/new-page/new-page-dialogs.tsx"
+      ],
+      "note": "Sync fd6f308e: a new office file: newOffice and newOfficeStart are in the draft hook; leaveOffice() resets them on closing, on choosing a kind and on opening the template gallery (upstream leaves them set, so a later kind would make an office file)."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/top-bar/shell-top-bar.tsx",
+        "modules/app-shell/ui/page-context-menu.tsx"
+      ],
+      "note": "Sync fd6f308e: trash, icon and cover are hidden while reading (#1836, #1837); switches are CheckboxItem with MenuSwitch and shortcuts use Key in K-Note's menus."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/preferences/use-shell-preferences.ts",
+        "modules/app-shell/ui/dialogs/page-dialogs.tsx"
+      ],
+      "note": "Sync fd6f308e: the vocabulary: configureVocabulary in the preferences hook, VocabularyHost beside the page dialogs."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/shell-data/use-protected-pages.ts",
+        "modules/app-shell/ui/shell-data/use-workspace-view.ts",
+        "modules/app-shell/ui/page-selection/use-page-selection.tsx",
+        "modules/app-shell/ui/shortcuts/use-shortcuts.tsx",
+        "modules/app-shell/ui/sidebar-tab-preload.ts"
+      ],
+      "note": "Sync fd6f308e: upstream's changes to these parts are in the fork's hooks; useShortcuts takes `places`."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/page-tree-row.tsx",
+        "modules/app-shell/ui/sidebar/favorites-section.tsx",
+        "modules/app-shell/ui/sidebar/recents-section.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-spaces.tsx",
+        "modules/app-shell/ui/page-view/page-screen.tsx"
+      ],
+      "note": "Sync fd6f308e: the rows' rights and labels are in the fork's sidebar sections. K-Note's compact sidebar, its Customize menu and its independent tabs stay; .main-nav-label already cuts a long name, so upstream's .main-nav-tabs rules (app/ui-theme.css) need no port."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-actions.ts",
+      "names": [
+        "completeTask"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-actions.ts"
+      ],
+      "note": "Sync fd6f308e: the un-tick check reads the stored cells with storedCells (requireRow answers their JSON text)."
+    },
+    {
+      "from": "modules/onboarding/ui/onboarding.tsx",
+      "names": [
+        "Onboarding"
+      ],
+      "to": [
+        "modules/onboarding/ui/onboarding.tsx"
+      ],
+      "note": "Sync fd6f308e: upstream's theme choice; the person's own theme is read with themeFileSchema instead of an assertion; the built-in look is K-Note."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".chart-measures"
+      ],
+      "to": [
+        "modules/databases/ui/chart-measures.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".chart-measure"
+      ],
+      "to": [
+        "modules/databases/ui/chart-measures.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/import-wizard.css",
+      "names": [
+        ".import-wizard-progress"
+      ],
+      "to": [
+        "modules/import-export/ui/import-running.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".admin-text-actions"
+      ],
+      "to": [
+        "modules/settings/ui/admin/mail.tsx",
+        "modules/settings/ui/admin/office-server.tsx"
+      ],
+      "note": "Tailwind: utilities where the class is used; TextActions of modules/ui/ui/form-primitives.tsx has them as its default.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".dropdown-hint + .menu-switch",
+        ".menu-switch",
+        ".menu-switch > span",
+        ".menu-switch[data-on]",
+        ".menu-switch[data-on] > span"
+      ],
+      "to": [
+        "modules/ui/ui/menu-switch.tsx"
+      ],
+      "note": "Tailwind: utilities on MenuSwitch and its knob."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".record-list-item > button:not(.row-order-handle):not(.row-timer), .public-list .record-list-item",
+        ".record-list-item > button:has(> .record-list-properties:empty), .public-list .record-list-item:has(> .record-list-properties:empty)",
+        ".record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer)",
+        "@media (max-width: 600px) › .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer), .public-list .record-list-item",
+        "@container main (max-width: 600px) › .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer), .public-list .record-list-item"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync fd6f308e: the same rules with the fork's .record-list-body among the selectors (a row's parts are in one element there)."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        "html",
+        ".data-table-scroll, .table-hscroll, .board",
+        ":where(.modal, .modal *)"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync fd6f308e: K-Note has no scrollbar colours or widths of its own, so upstream's translucent thumb and its exceptions (#1835) have nothing to change."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".issue-sync-repos",
+        ".issue-sync-repo",
+        ".issue-sync-repo input",
+        ".issue-sync-repos-note"
+      ],
+      "to": [
+        "modules/issues/ui/issue-sync-database.tsx"
+      ],
+      "note": "Tailwind: the list of repositories is utilities."
+    },
+    {
+      "from": "app/new-page-dialog.css",
+      "names": [
+        ".np-group",
+        ".np-types.np-office"
+      ],
+      "to": [
+        "app/new-page-dialog.css"
+      ],
+      "note": "Tailwind: utilities on the office kinds of modules/documents/ui/new-page-dialog.tsx."
+    },
+    {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "importBusy"
+      ],
+      "to": [
+        "app/api/[...path]/handler.ts"
+      ],
+      "note": "Sync fd6f308e: Request handling without Next: Response.json."
+    },
+    {
+      "from": "modules/ai/ui/ai-results.tsx",
+      "names": [
+        "AiResultsPanel"
+      ],
+      "to": [
+        "modules/ai/ui/ai-results.tsx"
+      ],
+      "note": "Sync fd6f308e: React rules: the request runs through useSubscription and ignores a stale answer."
+    },
+    {
+      "from": "modules/calls/ui/call-stage.tsx",
+      "names": [
+        "PersonTile"
+      ],
+      "to": [
+        "modules/calls/ui/call-stage.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: utilities instead of the call-tile classes."
+    },
+    {
+      "from": "modules/database-model/database-groups.ts",
+      "names": [
+        "configuredGroups"
+      ],
+      "to": [
+        "modules/database-model/database-groups.ts"
+      ],
+      "note": "Sync fd6f308e: The fork leaves out groups the view hides before the check for empty ones."
+    },
+    {
+      "from": "modules/database-model/field-format.ts",
+      "names": [
+        "formulaDateText"
+      ],
+      "to": [
+        "modules/database-model/field-format.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: the cell type instead of unknown."
+    },
+    {
+      "from": "modules/database-model/ui/collection-editor.tsx",
+      "names": [
+        "DateEditor",
+        "PropEditor"
+      ],
+      "to": [
+        "modules/database-model/ui/collection-editor.tsx"
+      ],
+      "note": "Sync fd6f308e: Lint: values of selects are checked, not asserted; the number field has its width as a utility."
+    },
+    {
+      "from": "modules/database-model/view-type.ts",
+      "names": [
+        "viewTypePatch"
+      ],
+      "to": [
+        "modules/database-model/view-type.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: no conditional empty spreads."
+    },
+    {
+      "from": "modules/documents/page-transfer.ts",
+      "names": [
+        "StoredDatabase",
+        "ownAccess"
+      ],
+      "to": [
+        "modules/documents/page-transfer.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: stored fields and rows are read typed (zod), so StoredDatabase is not needed. Same rule: anything but empty or inherit is own access."
+    },
+    {
+      "from": "modules/documents/query-block-server.ts",
+      "names": [
+        "runQueryBlock"
+      ],
+      "to": [
+        "modules/documents/query-block-server.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: the raw configuration is JSON, not unknown."
+    },
+    {
+      "from": "modules/documents/version-history.ts",
+      "names": [
+        "startRetentionWorker"
+      ],
+      "to": [
+        "modules/documents/version-history.ts"
+      ],
+      "note": "Sync fd6f308e: Module layers: the features' clean-ups (file versions, chat messages, recordings) come in as featureTasks from instrumentation.ts."
+    },
+    {
+      "from": "modules/feature-modules/feature-assistant/questions.ts",
+      "names": [
+        "QUESTIONS"
+      ],
+      "to": [
+        "modules/feature-modules/feature-assistant/questions.ts"
+      ],
+      "note": "Sync fd6f308e: K-Note in the texts."
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "names": [
+        "ReplaceOptions"
+      ],
+      "to": [
+        "modules/file-versions/file-versions.ts"
+      ],
+      "note": "Sync fd6f308e: Fork fix: begin() runs first in the transaction, so an older office save never replaces a newer one (tests/office-live.test.ts)."
+    },
+    {
+      "from": "modules/home/ui/dashboard-ai.tsx",
+      "names": [
+        "ICONS",
+        "DashboardAiDialog"
+      ],
+      "to": [
+        "modules/home/ui/dashboard-ai.tsx"
+      ],
+      "note": "Sync fd6f308e: Lint: typed request and errors."
+    },
+    {
+      "from": "modules/math/function-plot.ts",
+      "names": [
+        "mountPlot"
+      ],
+      "to": [
+        "modules/math/function-plot.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: no assertion on the last input."
+    },
+    {
+      "from": "modules/notifications/messengers.ts",
+      "names": [
+        "kindTitles"
+      ],
+      "to": [
+        "modules/notifications/messengers.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: satisfies instead of a wide type."
+    },
+    {
+      "from": "modules/onboarding/ui/onboarding-import.tsx",
+      "names": [
+        "TermsTable"
+      ],
+      "to": [
+        "modules/onboarding/ui/onboarding-import.tsx"
+      ],
+      "note": "Sync fd6f308e: K-Note in the texts; utilities beside the classes."
+    },
+    {
+      "from": "modules/publishing/ui/domain-wizard.tsx",
+      "names": [
+        "CheckStep"
+      ],
+      "to": [
+        "modules/publishing/ui/domain-wizard.tsx"
+      ],
+      "note": "Sync fd6f308e: K-Note in the texts; utilities beside the classes."
+    },
+    {
+      "from": "modules/screens/ui/database-feed.tsx",
+      "names": [
+        "DatabaseFeed"
+      ],
+      "to": [
+        "modules/screens/ui/database-feed.tsx"
+      ],
+      "note": "Sync fd6f308e: React rules: the limit starts over with the selection while rendering, not in an effect; typed props."
+    },
+    {
+      "from": "modules/screens/ui/database-phone.tsx",
+      "names": [
+        "PhoneTools"
+      ],
+      "to": [
+        "modules/screens/ui/database-phone.tsx"
+      ],
+      "note": "Sync fd6f308e: React rules: useLayoutSync scrolls to the chip of the view that is shown; utilities beside the classes."
+    },
+    {
+      "from": "modules/screens/ui/database-tool-panels.tsx",
+      "names": [
+        "DatabaseToolPanels"
+      ],
+      "to": [
+        "modules/screens/ui/database-tool-panels.tsx"
+      ],
+      "note": "Sync fd6f308e: Lint: typed actions."
+    },
+    {
+      "from": "modules/screens/ui/time-report.tsx",
+      "names": [
+        "TimeReport"
+      ],
+      "to": [
+        "modules/screens/ui/time-report.tsx"
+      ],
+      "note": "Sync fd6f308e: React rules: loading through a subscription with an abort signal."
+    },
+    {
+      "from": "modules/settings-kit/ui/setup-wizard-parts.tsx",
+      "names": [
+        "CopyValue",
+        "CopyBlock"
+      ],
+      "to": [
+        "modules/settings-kit/ui/setup-wizard-parts.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: utilities beside the classes."
+    },
+    {
+      "from": "modules/settings/ui/admin/image-library.tsx",
+      "names": [
+        "KeyForm"
+      ],
+      "to": [
+        "modules/settings/ui/admin/image-library.tsx"
+      ],
+      "note": "Sync fd6f308e: The fork's admin save hooks; no second save while one runs."
+    },
+    {
+      "from": "modules/settings/ui/admin/mail-client.tsx",
+      "names": [
+        "HostList"
+      ],
+      "to": [
+        "modules/settings/ui/admin/mail-client.tsx"
+      ],
+      "note": "Sync fd6f308e: The fork's admin save hooks: a draft survives a reload of the same value."
+    },
+    {
+      "from": "modules/settings/ui/admin/nextcloud-servers.tsx",
+      "names": [
+        "NextcloudServers"
+      ],
+      "to": [
+        "modules/settings/ui/admin/nextcloud-servers.tsx"
+      ],
+      "note": "Sync fd6f308e: The draft is kept beside the stored value, without an effect; K-Note in the texts."
+    },
+    {
+      "from": "modules/settings/ui/admin/parts.tsx",
+      "names": [
+        "Pager"
+      ],
+      "to": [
+        "modules/settings/ui/admin/parts.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: utilities beside the classes."
+    },
+    {
+      "from": "modules/settings/ui/backup-target-wizard.tsx",
+      "names": [
+        "TestStep",
+        "SummaryStep"
+      ],
+      "to": [
+        "modules/settings/ui/backup-target-wizard.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: utilities beside the classes."
+    },
+    {
+      "from": "modules/shared/page-properties.ts",
+      "names": [
+        "matchesPropertyFilter"
+      ],
+      "to": [
+        "modules/shared/page-properties.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: a JSON value instead of unknown."
+    },
+    {
+      "from": "modules/ui/ui/menu-switch.tsx",
+      "names": [
+        "MenuSwitch"
+      ],
+      "to": [
+        "modules/ui/ui/menu-switch.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: utilities instead of the rules of app/globals.css."
+    },
+    {
+      "from": "modules/whiteboards/ui/item-tools.tsx",
+      "names": [
+        "ItemTools"
+      ],
+      "to": [
+        "modules/whiteboards/ui/item-tools.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: the class strings of arrange-styles.ts."
+    },
+    {
+      "from": "modules/workflows/ui/config-form.tsx",
+      "names": [
+        "KEY_TEXT",
+        "TYPE_KEY_TEXT",
+        "ENUM_TEXT",
+        "NO_RESOURCES",
+        "NO_ITEMS"
+      ],
+      "to": [
+        "modules/workflows/ui/config-form.tsx"
+      ],
+      "note": "Sync fd6f308e: Lint: named label type; useOffered answers without data as empty lists, so the shared empty constants are not needed."
+    },
+    {
+      "from": "modules/workflows/ui/use-databases.ts",
+      "names": [
+        "Answer"
+      ],
+      "to": [
+        "modules/workflows/ui/use-databases.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: rows are typed as Row."
+    },
+    {
+      "from": "modules/workspaces/ui/subspace-menu.tsx",
+      "names": [
+        "SubspaceMenu"
+      ],
+      "to": [
+        "modules/workspaces/ui/subspace-menu.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: the anchor is utilities."
+    },
+    {
+      "from": "modules/workspaces/workspace-live.ts",
+      "names": [
+        "watchers"
+      ],
+      "to": [
+        "modules/workspaces/workspace-live.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: the global holder is typed once."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "makeGlossary"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Sync fd6f308e: Lint: JSON members instead of unknown."
+    },
+    {
+      "from": "modules/issues/issue-sync.ts",
+      "names": [
+        "wantedRepos",
+        "repositoryTaken",
+        "repositoryLabels",
+        "labelsInput",
+        "sqlTime"
+      ],
+      "to": [
+        "modules/issues/issue-connections.ts"
+      ],
+      "note": "Untangle: connections and mappings are in issue-connections.ts (query builder; times as the builder takes them)."
+    },
+    {
+      "from": "modules/issues/issue-sync.ts",
+      "names": [
+        "repositoryFor"
+      ],
+      "to": [
+        "modules/issues/issue-sync.ts"
+      ],
+      "note": "Fork fix: a record whose option stands for two repositories goes to none of them (tests/issue-sync-repos.test.ts)."
+    },
+    {
+      "from": "modules/home/dashboard.ts",
+      "names": [
+        "readableSource"
+      ],
+      "to": [
+        "modules/document-model/dashboard-tiles.ts"
+      ],
+      "note": "Module layers: shared by the start page, displays and the AI."
     }
   ]
 }

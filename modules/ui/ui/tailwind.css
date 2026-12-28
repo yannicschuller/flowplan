@@ -1924,7 +1924,7 @@
 @source "../../encrypted-folders/ui";
 /* Links that collect files, the office editor, the network drive. */
 @source "../../collect/ui";
-@source "../../office/ui";
+@source "../../office/ui/office-page.tsx";
 @source "../../files/ui/office-edit-link.tsx";
 @source "../../settings/ui/admin/office-server.tsx";
 @source "../../settings/ui/user/drive.tsx";
@@ -1943,6 +1943,8 @@
 @source "../../settings/ui/user/appointments.tsx";
 /* Changes that are only on this device. */
 @source "../../unsent/ui";
+/* The switch of a menu entry. */
+@source "../../ui/ui/menu-switch.tsx";
 @theme inline reference {
   --color-unsent: color-mix(in srgb, var(--warn) 14%, var(--bg));
   --color-unsent-hover: color-mix(in srgb, var(--warn) 24%, var(--bg));
@@ -2181,7 +2183,7 @@
 @source inline("[background:var(--comment-swatch,_#f8d664)] [background:var(--drop-container)]");
 @source inline("[background:var(--issue-color)] [background:var(--mark-bg)] [background:var(--modal-bg,_var(--bg))]");
 @source inline("[background:var(--raised,_var(--bg))] [background:var(--secondary)] [background:var(--sidebar)]");
-@source inline("[background:var(--swatch)] [background:var(--timeline-today,var(--blue))]");
+@source inline("[background:var(--timeline-today,var(--blue))]");
 @source inline("[border-block:theme(--spacing-fixed-1)_solid_var(--border)]");
 @source inline("[border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--blue)_25%,_var(--border))]");
 @source inline("[border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--border)_60%,_transparent)]");
@@ -2310,11 +2312,11 @@
 @source inline("grid-cols-[theme(--spacing-fixed-96)_minmax(0,_1fr)] grid-rows-[repeat(7,_auto)] h-(--mark)");
 @source inline("h-(--sidebar-list-icon-size) h-(--tape-h) h-[0] h-[calc(var(--expand-view-h,_1)_*_100%)]");
 @source inline("h-[min(72vh,theme(--spacing-fixed-760))] h-[var(--tape-h)] h-fixed-1 h-fixed-10 h-fixed-102 h-fixed-11");
-@source inline("h-fixed-12 h-fixed-130 h-fixed-140 h-fixed-15 h-fixed-150 h-fixed-16 h-fixed-18 h-fixed-180 h-fixed-20");
-@source inline("h-fixed-22 h-fixed-23 h-fixed-24 h-fixed-3 h-fixed-34 h-fixed-36 h-fixed-38 h-fixed-4 h-fixed-40");
-@source inline("h-fixed-44 h-fixed-48 h-fixed-52 h-fixed-56 h-fixed-6 h-fixed-62 h-fixed-64 h-fixed-84 h-fixed-9");
-@source inline("inset-[0] isolate justify-self-center leading-fixed-15 leading-fixed-17 leading-fixed-18");
-@source inline("left-(--list-title-edge) left-(--tape-x) left-[0] left-[50%]");
+@source inline("h-fixed-12 h-fixed-130 h-fixed-140 h-fixed-15 h-fixed-150 h-fixed-18 h-fixed-180 h-fixed-20 h-fixed-22");
+@source inline("h-fixed-23 h-fixed-24 h-fixed-3 h-fixed-34 h-fixed-36 h-fixed-38 h-fixed-4 h-fixed-40 h-fixed-44");
+@source inline("h-fixed-48 h-fixed-52 h-fixed-56 h-fixed-6 h-fixed-62 h-fixed-64 h-fixed-84 h-fixed-9 inset-[0] isolate");
+@source inline("justify-self-center leading-fixed-15 leading-fixed-17 leading-fixed-18 left-(--list-title-edge)");
+@source inline("left-(--tape-x) left-[0] left-[50%]");
 @source inline("left-[calc(theme(--spacing-fixed-12)+(100%-theme(--spacing-fixed-24))*var(--t))]");
 @source inline("left-[calc(var(--expand-view-x,_0.5)_*_100%)] left-[calc(var(--timeline-label)+theme(--spacing-fixed-6))]");
 @source inline("left-[var(--dot-x,_0)] left-[var(--frame-left,_0)] left-fixed-12 left-fixed-6 left-fixed-8");
@@ -2390,7 +2392,7 @@
 @source inline("max-w-[calc(100vw-theme(--spacing-fixed-16))] max-w-[min(40ch,100%)]");
 @source inline("max-w-[min(theme(--spacing-fixed-360),100%)] max-w-fixed-120 max-w-fixed-180 max-w-fixed-220");
 @source inline("max-w-fixed-240 max-w-fixed-320 max-w-fixed-420 max-w-fixed-440 max-w-fixed-46 max-w-fixed-480");
-@source inline("max-w-fixed-520 max-w-fixed-560 max-w-fixed-720 max-w-fixed-760 mb-fixed-24 mb-fixed-26 mb-fixed-6");
+@source inline("max-w-fixed-520 max-w-fixed-560 max-w-fixed-720 max-w-fixed-760 mb-[0] mb-fixed-24 mb-fixed-26 mb-fixed-6");
 @source inline("me-fixed-2 me-fixed-4 min-h-[0] min-h-[175mm] min-h-[calc(1.5em+theme(--spacing-fixed-20))]");
 @source inline("min-h-fixed-130 min-h-fixed-150 min-h-fixed-168 min-h-fixed-180 min-h-fixed-22 min-h-fixed-26");
 @source inline("min-h-fixed-30 min-h-fixed-32 min-h-fixed-320 min-h-fixed-34 min-h-fixed-36 min-h-fixed-38 min-h-fixed-40");
@@ -2548,6 +2550,6 @@
 @source inline("w-[min(theme(--spacing-fixed-300),calc(100vw-theme(--spacing-fixed-32)))]");
 @source inline("w-[min(theme(--spacing-fixed-320),100%)] w-[min(theme(--spacing-fixed-560),_100%)] w-fixed-1 w-fixed-11");
 @source inline("w-fixed-110 w-fixed-12 w-fixed-16 w-fixed-160 w-fixed-18 w-fixed-180 w-fixed-2 w-fixed-20 w-fixed-22");
-@source inline("w-fixed-24 w-fixed-250 w-fixed-28 w-fixed-30 w-fixed-32 w-fixed-34 w-fixed-36 w-fixed-38 w-fixed-4");
-@source inline("w-fixed-40 w-fixed-44 w-fixed-48 w-fixed-52 w-fixed-56 w-fixed-58 w-fixed-72 w-fixed-84 w-fixed-9");
-@source inline("w-fixed-960 whitespace-pre-line z-0 z-231 z-41 z-50 z-70 z-[calc(var(--z-viewer)+10)]");
+@source inline("w-fixed-24 w-fixed-250 w-fixed-30 w-fixed-32 w-fixed-34 w-fixed-36 w-fixed-38 w-fixed-4 w-fixed-40");
+@source inline("w-fixed-44 w-fixed-48 w-fixed-52 w-fixed-56 w-fixed-58 w-fixed-72 w-fixed-84 w-fixed-9 w-fixed-960");
+@source inline("whitespace-pre-line z-0 z-231 z-41 z-50 z-70 z-[calc(var(--z-viewer)+10)]");

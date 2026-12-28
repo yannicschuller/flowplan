@@ -286,10 +286,10 @@ export function NewPageDialog({
         </div>
         {officeKinds.length > 0 && (
           <div className="w-[min(100%,theme(--spacing-fixed-438))] self-center">
-            <p className="np-group" id="np-office">
+            <p className="np-group mx-fixed-2 mt-fixed-12 mb-fixed-8 text-sm font-semibold text-muted-foreground" id="np-office">
               {t("Office", "Office||documents")}
             </p>
-            <div className="np-types np-office display-grid gap-fixed-6" role="radiogroup" aria-labelledby="np-office" aria-describedby="np-desc" onKeyDown={arrows}>
+            <div className="np-types np-office display-grid grid-cols-3 gap-fixed-6" role="radiogroup" aria-labelledby="np-office" aria-describedby="np-desc" onKeyDown={arrows}>
               {officeKinds.map((id, i) => {
                 const type = officeTypes[id];
                 return (

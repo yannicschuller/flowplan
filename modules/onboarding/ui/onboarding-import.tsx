@@ -17,7 +17,7 @@ export function SourcePicker({ value, disabled, onChange }: { value: OnboardingS
   const t = useT();
   const options: { id: OnboardingSource; name: string }[] = [...MIGRATION_SOURCES.map((s) => ({ id: s.id, name: s.name })), { id: "fresh", name: t("Neu anfangen", "Start fresh") }];
   return (
-    <div className="onboarding-sources display-grid gap-fixed-8 mt-fixed-14" role="radiogroup" aria-label={t("Woher kommst du?", "Where are you coming from?")}>
+    <div className="onboarding-sources" role="radiogroup" aria-label={t("Woher kommst du?", "Where are you coming from?")}>
       {options.map((o) => (
         <label key={o.id} className="onboarding-source" data-active={value === o.id || undefined} data-fresh={o.id === "fresh" || undefined}>
           <input type="radio" name="onboarding-source" value={o.id} checked={value === o.id} disabled={disabled} onChange={() => onChange(o.id)} />

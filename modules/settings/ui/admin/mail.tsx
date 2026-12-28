@@ -185,7 +185,7 @@ function GivenUp({ failures }: { failures: MailFailures }) {
   };
   const open = failures.openTotal;
   const buttons = (f: MailFailure) => (
-    <span className="admin-text-actions">
+    <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
       <ConfirmButton className="text-button" disabled={busy} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry", id: f.id })}>
         {t("Erneut senden", "Send again")}
       </ConfirmButton>
@@ -212,7 +212,7 @@ function GivenUp({ failures }: { failures: MailFailures }) {
       )}
       actions={
         open > 0 ? (
-          <span className="admin-text-actions">
+          <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
             <ConfirmButton className="button" disabled={busy} icon={<ArrowClockwise size={16} aria-hidden />} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry" })}>
               {open > 1 ? t("Alle erneut senden", "Send all again") : t("Erneut senden", "Send again")}
             </ConfirmButton>

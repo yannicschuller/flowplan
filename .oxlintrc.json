@@ -1235,7 +1235,7 @@
       }
     },
     {
-      "files": ["modules/office/ui/**", "modules/files/ui/office-edit-link.tsx", "modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/user/drive.tsx"],
+      "files": ["modules/office/ui/office-page.tsx", "modules/files/ui/office-edit-link.tsx", "modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/user/drive.tsx"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
@@ -1286,7 +1286,7 @@
       }
     },
     {
-      "files": ["modules/folders/ui/**", "modules/encrypted-folders/ui/**", "modules/file-versions/ui/**", "modules/unsent/ui/**"],
+      "files": ["modules/folders/ui/**", "modules/encrypted-folders/ui/**", "modules/file-versions/ui/**", "modules/unsent/ui/**", "modules/ui/ui/menu-switch.tsx"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
@@ -1295,7 +1295,7 @@
               "icon-button", "field-error", "segmented", "sr-only", "ui-button", "ui-button-secondary", "ui-icon-button", "ui-size-sm",
               "folder-page-link", "folder-file-link", "folder-picture", "folder-date", "folder-effects", "as-tiles",
               "folder-tree-upload", "folder-tree-summary", "folder-tree-names", "folder-tree-notes", "file-page-uploads", "file-page-uploads-head",
-              "upload-placeholder-status", "file-version", "file-version-notes", "unsent-note-button", "unsent-list"
+              "upload-placeholder-status", "file-version", "file-version-notes", "unsent-note-button", "unsent-list", "menu-switch", "group/switch"
             ]
           }
         ],

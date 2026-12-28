@@ -497,7 +497,6 @@
   {"from":"app/onboarding-migrate.css","selector":".onboarding-guide","to":["modules/onboarding/ui/onboarding-import.tsx"],"properties":["margin-top","padding","background"]},
   {"from":"app/onboarding-migrate.css","selector":".onboarding-light","to":["modules/onboarding/ui/onboarding-admin.tsx"],"properties":["width","height","border-radius"]},
   {"from":"app/onboarding-migrate.css","selector":".onboarding-sample","to":["modules/onboarding/ui/onboarding.tsx"],"properties":["display","gap","align-items","margin-top","padding"]},
-  {"from":"app/onboarding-migrate.css","selector":".onboarding-sources","to":["modules/onboarding/ui/onboarding-import.tsx"],"properties":["display","gap","margin-top"]},
   {"from":"app/onboarding-migrate.css","selector":".onboarding-terms-mark","to":["modules/onboarding/ui/onboarding-import.tsx"],"properties":["width"]},
   {"from":"app/onboarding-migrate.css","selector":".onboarding-terms-wrap","to":["modules/onboarding/ui/onboarding-import.tsx"],"properties":["max-height","overflow","margin-top"]},
   {"from":"modules/ui/ui/option-colors.css","selector":".option-color-button","to":["modules/databases/ui/option-color-list.tsx"],"properties":["display","align-items","gap","max-width","padding"]},

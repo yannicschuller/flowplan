@@ -24169,6 +24169,10 @@ h3 .block-reactions {
   grid-template-columns: 140px 150px minmax(0, 1fr) auto;
   gap: 6px;
 }
+.record-time-add > .field-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 /* The record can open in a narrow side panel even on a wide screen. */
 @container (max-width: 500px) {
   .record-time-add {
