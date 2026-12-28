@@ -107,27 +107,27 @@ test("rules: an editor's placeholders do not read hidden properties", async () =
   const pid = await newDatabase(guarded);
   const rule = onDone([{ type: "set", field: "note", value: "{{$trigger.record.fields | json}}" }]);
   await rules(emil, pid, [rule]);
-  const rid = await newRow(olga, pid, { title: "A", salary: "4711", status: "Open" });
+  const rid = await newRow(olga, pid, { title: "A", salary: "Lohn 4711", status: "Open" }); // With letters: a random id can hold any four digits.
   await update(emil, pid, rid, { status: "Done" });
   let note = (await cells(rid)).note as string;
   assert.match(note, /Done/);
-  assert.doesNotMatch(note, /4711/);
+  assert.doesNotMatch(note, /Lohn/);
   // The trigger's other values: what the record had before.
   const stored = (await databaseSettings(pid)).automations![0];
   const trigger = automationToGraph(stored, pid, guarded).nodes[0].id;
   await rules(emil, pid, [onDone([{ type: "set", field: "note", value: `{{${trigger} | json}}` }])]);
   await update(emil, pid, rid, { status: "Open" });
-  await update(olga, pid, rid, { status: "Done", salary: "4712" });
+  await update(olga, pid, rid, { status: "Done", salary: "Lohn 4712" });
   note = (await cells(rid)).note as string;
   assert.match(note, /Done/);
-  assert.doesNotMatch(note, /471[12]|salary/);
+  assert.doesNotMatch(note, /Lohn|salary/);
   // Messages of notifications as well.
   await rules(emil, pid, [onDone([{ type: "notify", to: emil.id, message: "Neu: {{$trigger.record.fields.salary}}" }])]);
   await update(emil, pid, rid, { status: "Open" });
   await update(emil, pid, rid, { status: "Done" });
   const notes = await all<{ body: string }>("SELECT body FROM notifications WHERE user_id=? AND kind='automation'", emil.id);
   assert.ok(notes.length);
-  assert.ok(notes.every((n) => !/471/.test(n.body)));
+  assert.ok(notes.every((n) => !/Lohn/.test(n.body)));
 });
 
 test("rules: the owner's own rule may use them, also when an editor triggers it", async () => {
