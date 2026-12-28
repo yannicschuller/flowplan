@@ -15054,7 +15054,8 @@
    "anchor": "flowplans-eigene-editoren-beta",
    "paragraphs": [
     "Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel und PowerPoint können. Was sie nicht anzeigen, bleibt in der Datei. Ginge beim Speichern etwas verloren, steht es vor der ersten Änderung über der Datei.",
-    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. Gespeichert heißt: Es steht in der Datei. Schließt du den Tab vorher, fragt der Browser nach. Schließt du ihn trotzdem, kommen die Änderungen in die Datei, sobald jemand sie wieder im Editor zum Bearbeiten öffnet."
+    "Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. Gespeichert heißt: Es steht in der Datei. Schließt du den Tab vorher, fragt der Browser nach. Schließt du ihn trotzdem, kommen die Änderungen in die Datei, sobald jemand sie wieder im Editor zum Bearbeiten öffnet.",
+    "Alle Werkzeuge stehen in einer Zeile. Auf dem Handy oder in einem schmalen Fenster stehen die ohne Platz unter Weitere Werkzeuge (⋯)."
    ]
   },
   {
@@ -37616,7 +37617,8 @@
    "anchor": "flowplan-s-own-editors-beta",
    "paragraphs": [
     "The editors are new. They do the usual things, not everything Word, Excel and PowerPoint can do. What they don't show stays in the file. If saving would lose something, a note above the file says so before your first change.",
-    "At the top you see whether everything is saved and who else is in the file. Saved means it is in the file. If you close the tab before that, the browser asks first. If you close it anyway, the changes get into the file as soon as someone opens it for editing in the editor again."
+    "At the top you see whether everything is saved and who else is in the file. Saved means it is in the file. If you close the tab before that, the browser asks first. If you close it anyway, the changes get into the file as soon as someone opens it for editing in the editor again.",
+    "All tools are in one row. On a phone or in a narrow window, those without room are under More tools (⋯)."
    ]
   },
   {

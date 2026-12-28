@@ -146,7 +146,7 @@ function openDocument({ opened, start, channel, me, readOnly, register, ready, o
         const doc = room.document(true),
           awareness = new OfficeAwareness(doc, channel, false),
           place = document.body.appendChild(document.createElement("div"));
-        place.className = "office-doc office-doc-print";
+        place.className = "office-doc-print";
         place.setAttribute("aria-hidden", "true");
         place.inert = true;
         const opened = await openView({ host: place, file: file!, room: { doc, awareness }, me, color, readOnly: false, phone: false, label: "" }).catch((error) => {

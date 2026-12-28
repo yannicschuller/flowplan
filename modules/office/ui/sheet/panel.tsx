@@ -12,13 +12,20 @@ import type { SheetView } from "./view";
 
 export type Shown = "rules" | "list" | "database" | "chart";
 
+// What every form in a panel is made of: its fields are as high as each
+// other, inputs and Selects alike, and take their text from around them.
+const CAPTION = "text-sm font-medium text-secondary-text",
+  ROW_TEXT = "text-md font-normal text-foreground tasks-field-touch:text-field";
+export const FORM = "display-grid gap-3",
+  CONTROL = "h-(--control-md) py-0 tasks-field-touch:h-11";
+
 // Whoever opens it, or goes on to its next page, reads on from here.
 const arrive = (head: HTMLHeadingElement | null) => head?.focus({ preventScroll: true });
 export function Panel({ title, back, close, children, foot }: { title: string; back?: () => void; close: () => void; children: ReactNode; foot?: ReactNode }) {
   const t = useT();
   return (
     <aside
-      className="sheet-panel"
+      className="flex min-h-0 w-80 flex-none flex-col border-s border-border bg-background text-md max-phone:absolute max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-4 max-phone:max-h-3/5 max-phone:w-auto max-phone:rounded-t-(--radius-lg) max-phone:border-s-0 max-phone:border-t max-phone:shadow-raised"
       aria-label={title}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -26,29 +33,30 @@ export function Panel({ title, back, close, children, foot }: { title: string; b
         (back ?? close)();
       }}
     >
-      <header>
-        {back && <IconButton size="sm" icon={<ArrowLeft />} label={t("Zurück", "Back")} onClick={back} />}
-        <h2 key={title} ref={arrive} tabIndex={-1}>
+      <header className={`flex flex-none items-center gap-1 py-2 pe-2 ${back ? "ps-2" : "ps-4"}`}>
+        {back && <IconButton size="sm" className="tasks-field-touch:size-11" icon={<ArrowLeft />} label={t("Zurück", "Back")} onClick={back} />}
+        <h2 key={title} ref={arrive} tabIndex={-1} className="m-0 flex-1 text-base font-semibold outline-none">
           {title}
         </h2>
-        <IconButton size="sm" icon={<X />} label={t("Schließen", "Close")} onClick={close} />
+        <IconButton size="sm" className="tasks-field-touch:size-11" icon={<X />} label={t("Schließen", "Close")} onClick={close} />
       </header>
-      <div className="sheet-panel-body">{children}</div>
-      {foot && <footer>{foot}</footer>}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-4">{children}</div>
+      {foot && <footer className="flex flex-none justify-end gap-2 border-t border-border px-4 py-3 tasks-field-touch:*:h-11">{foot}</footer>}
     </aside>
   );
 }
-export function Field({ label, hint, wrong, children }: { label: string; hint?: string; wrong?: string | false; children: ReactElement<{ "aria-describedby"?: string; "aria-invalid"?: boolean }> }) {
+export const Note = ({ children }: { children: ReactNode }) => <p className="m-0 mb-3 text-secondary-text">{children}</p>;
+export function Field({ label, hint, wrong, children }: { label: string; hint?: string; wrong?: string | false; children: ReactElement<{ className?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }> }) {
   const id = useId(),
     more = wrong || hint;
   return (
-    <div className="sheet-field">
-      <label>
-        <span>{label}</span>
-        {cloneElement(children, { "aria-describedby": more ? id : undefined, "aria-invalid": wrong ? true : undefined })}
+    <div className="display-grid min-w-0 gap-1">
+      <label className={`m-0 display-grid min-w-0 gap-1 ${ROW_TEXT}`}>
+        <span className={CAPTION}>{label}</span>
+        {cloneElement(children, { className: children.type === "textarea" ? undefined : CONTROL, "aria-describedby": more ? id : undefined, "aria-invalid": wrong ? true : undefined })}
       </label>
       {more && (
-        <small id={id} data-wrong={wrong ? "" : undefined} role={wrong ? "alert" : undefined}>
+        <small id={id} className="data-wrong:text-danger" data-wrong={wrong ? "" : undefined} role={wrong ? "alert" : undefined}>
           {more}
         </small>
       )}
@@ -63,10 +71,28 @@ export const showWrong = (form: HTMLElement | null) =>
   });
 export function Tick({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
   return (
-    <label className="sheet-tick">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    <label className="m-0 flex flex-row items-start gap-2 leading-snug font-normal tasks-field-touch:min-h-11 tasks-field-touch:items-center">
+      <input type="checkbox" className="m-0 mt-0.5 tasks-field-touch:mt-0" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>{children}</span>
     </label>
+  );
+}
+
+// Several fields under one name.
+export function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset className="m-0 display-grid min-w-0 gap-3 border-0 p-0">
+      <legend className={`mb-1 p-0 ${CAPTION}`}>{label}</legend>
+      {children}
+    </fieldset>
+  );
+}
+// Fields side by side; `label` says what they are together.
+export function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className={`flex items-center gap-2 ${ROW_TEXT}`}>
+      {children}
+    </div>
   );
 }
 

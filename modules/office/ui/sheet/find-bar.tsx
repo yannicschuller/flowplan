@@ -9,6 +9,9 @@ import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { nextHit, replaceAll, replaced, search, type Hit, type Search } from "./find";
 import type { SheetView } from "./view";
 
+const ROW = "flex min-h-(--control-md) min-w-75 max-w-110 flex-1 items-center gap-1 max-phone:max-w-none",
+  FIELD = "h-(--control-md) min-w-0 flex-1 py-0 text-md tasks-field-touch:h-11 tasks-field-touch:text-field";
+
 export function FindBar({ view, replace, readOnly, close }: { view: SheetView; replace: boolean; readOnly: boolean; close: () => void }) {
   // The compiler would keep what is read from the workbook: it is always the same object.
   "use no memo";
@@ -108,13 +111,20 @@ export function FindBar({ view, replace, readOnly, close }: { view: SheetView; r
     input.current?.focus();
   };
   const option = (on: boolean, set: (on: boolean) => void, sign: string, label: string) => (
-    <button type="button" className="sheet-find-option" aria-pressed={on} aria-label={label} title={label} onClick={() => set(!on)}>
+    <button
+      type="button"
+      className="h-(--control-sm) flex-none px-2 py-0 text-sm font-semibold text-secondary-text aria-pressed:bg-blue-light aria-pressed:text-primary tasks-field-touch:h-11 tasks-field-touch:min-w-11"
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      onClick={() => set(!on)}
+    >
       {sign}
     </button>
   );
   return (
     <div
-      className="sheet-find"
+      className="flex flex-none flex-wrap items-start gap-x-4 gap-y-2 border-b border-border bg-background px-3 py-2 max-phone:gap-y-1 max-phone:px-2"
       role="search"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -122,12 +132,13 @@ export function FindBar({ view, replace, readOnly, close }: { view: SheetView; r
         close();
       }}
     >
-      <div className="sheet-find-row">
-        {!readOnly && <IconButton size="sm" icon={<ArrowsLeftRight />} label={t("Ersetzen", "Replace")} pressed={replacing} onClick={() => setReplacing((on) => !on)} />}
+      <div className={ROW}>
+        {!readOnly && <IconButton size="sm" className="tasks-field-touch:size-11" icon={<ArrowsLeftRight />} label={t("Ersetzen", "Replace")} pressed={replacing} onClick={() => setReplacing((on) => !on)} />}
         <input
           ref={input}
           autoFocus
           type="text"
+          className={FIELD}
           value={query}
           placeholder={t("In der Tabelle suchen", "Find in the spreadsheet")}
           aria-label={t("In der Tabelle suchen", "Find in the spreadsheet")}
@@ -138,17 +149,18 @@ export function FindBar({ view, replace, readOnly, close }: { view: SheetView; r
             next(event.shiftKey);
           }}
         />
-        <span className="sheet-find-count" role="status">
+        <span className="flex-none text-sm text-secondary-text tabular-nums" role="status">
           {done || (!query ? "" : !hits.length ? t("Nichts gefunden", "Nothing found") : at === null || at >= hits.length ? String(hits.length) : t(`${at + 1} von ${hits.length}`, `${at + 1} of ${hits.length}`))}
         </span>
-        <IconButton size="sm" icon={<CaretUp />} label={t("Vorheriger Treffer", "Previous match")} disabled={!hits.length} onClick={() => next(true)} />
-        <IconButton size="sm" icon={<CaretDown />} label={t("Nächster Treffer", "Next match")} disabled={!hits.length} onClick={() => next()} />
-        <IconButton size="sm" icon={<X />} label={t("Suche schließen", "Close the search")} onClick={close} />
+        <IconButton size="sm" className="tasks-field-touch:size-11" icon={<CaretUp />} label={t("Vorheriger Treffer", "Previous match")} disabled={!hits.length} onClick={() => next(true)} />
+        <IconButton size="sm" className="tasks-field-touch:size-11" icon={<CaretDown />} label={t("Nächster Treffer", "Next match")} disabled={!hits.length} onClick={() => next()} />
+        <IconButton size="sm" className="tasks-field-touch:size-11" icon={<X />} label={t("Suche schließen", "Close the search")} onClick={close} />
       </div>
       {replacing && !readOnly && (
-        <div className="sheet-find-row">
+        <div className={ROW}>
           <input
             type="text"
+            className={FIELD}
             value={other}
             placeholder={t("Ersetzen durch", "Replace with")}
             aria-label={t("Ersetzen durch", "Replace with")}
@@ -159,15 +171,15 @@ export function FindBar({ view, replace, readOnly, close }: { view: SheetView; r
               one();
             }}
           />
-          <Button size="sm" disabled={!hits.length} onClick={one}>
+          <Button size="sm" className="tasks-field-touch:h-11" disabled={!hits.length} onClick={one}>
             {t("Ersetzen", "Replace")}
           </Button>
-          <Button size="sm" disabled={!hits.length} onClick={all}>
+          <Button size="sm" className="tasks-field-touch:h-11" disabled={!hits.length} onClick={all}>
             {t("Alle ersetzen", "Replace all")}
           </Button>
         </div>
       )}
-      <div className="sheet-find-row sheet-find-options">
+      <div className="flex min-h-(--control-md) flex-none flex-wrap items-center gap-1 max-phone:w-full">
         {option(exact, setExact, "Aa", t("Groß- und Kleinschreibung beachten", "Match case"))}
         {option(whole, setWhole, t("Ganze Zelle", "Whole cell"), t("Nur ganze Zellen", "Whole cells only"))}
         {option(formulas, setFormulas, t("Formeln", "Formulas"), t("Auch in Formeln", "In formulas, too"))}

@@ -10,8 +10,10 @@ import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { showToast } from "@/modules/ui/ui/toast";
 import { downloadBlob } from "@/modules/ui/ui/ui";
+import { IconButton } from "@/modules/ui/ui/ui-kit";
 import type { OpenedOffice } from "@/modules/office/office-live";
 import { menuHost } from "./menu-host";
+import { Item, Line } from "./tools";
 import { TooLarge, type OfficeEditorHandle, type OfficeFormat, type OfficeFormats } from "./types";
 
 const OWN = {
@@ -74,28 +76,22 @@ export function DownloadMenu({ file, editor, copy }: { file: OpenedOffice["file"
         else copy().catch(console.error);
       }}
     >
-      <Dropdown.Trigger asChild>
-        <button ref={here} type="button" className="icon-button" disabled={!file || busy} aria-busy={busy || undefined} aria-label={label} title={label}>
-          {busy ? <CircleNotch size={18} className="spin" aria-hidden /> : <DownloadSimple size={18} />}
-        </button>
+      <Dropdown.Trigger ref={here} asChild>
+        <IconButton label={label} icon={busy ? <CircleNotch className="spin" aria-hidden /> : <DownloadSimple />} disabled={!file || busy} aria-busy={busy || undefined} />
       </Dropdown.Trigger>
       {formats && (
         <Dropdown.Portal container={file?.kind === "sheet" ? menuHost() : undefined}>
-          <MenuContent className="dropdown office-download" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={label}>
-            <Dropdown.Item className="dropdown-item" onSelect={copy}>
-              {ownIcon}
-              <span>{own}</span>
-              <span className="dropdown-hint">.{file?.extension}</span>
-            </Dropdown.Item>
-            <Dropdown.Separator className="dropdown-separator" />
+          <MenuContent className="dropdown" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={label}>
+            <Item icon={ownIcon} hint={`.${file?.extension}`} onSelect={copy}>
+              {own}
+            </Item>
+            <Line />
             {names
               .filter(([id]) => formats[id])
               .map(([id, name, icon, hint]) => (
-                <Dropdown.Item key={id} className="dropdown-item" onSelect={() => make(id)}>
-                  {icon}
-                  <span>{name}</span>
-                  <span className="dropdown-hint">{hint}</span>
-                </Dropdown.Item>
+                <Item key={id} icon={icon} hint={hint} onSelect={() => make(id)}>
+                  {name}
+                </Item>
               ))}
           </MenuContent>
         </Dropdown.Portal>

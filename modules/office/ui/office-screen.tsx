@@ -8,18 +8,19 @@
 // that asks. The editors are parts of their own
 // (modules/office/ui/types.ts), loaded when a file of their kind opens.
 import { Component, lazy, Suspense, useCallback, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowClockwise, ArrowSquareOut, CheckCircle, CloudArrowUp, CloudSlash, DownloadSimple, FileDoc, FilePpt, FileXls, FolderOpen, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowClockwise, CheckCircle, CloudArrowUp, CloudSlash, DownloadSimple, FileDoc, FilePpt, FileXls, FolderOpen, WarningCircle, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, downloadBlob } from "@/modules/ui/ui/ui";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { showToast } from "@/modules/ui/ui/toast";
-import { Button } from "@/modules/ui/ui/ui-kit";
+import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { askToStay, isOffline, OfficeChannel, OfficeError, officeContent, openOffice, type ChannelStatus, type OfficePeer } from "@/modules/office/office-channel";
 import { cursorColor } from "@/modules/document-model/cursor-protocol";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { OfficeNow, OpenedOffice } from "@/modules/office/office-live";
 import { DownloadMenu } from "./download";
+import { Failed, Loading, Note } from "./frame";
 import type { OfficeEditorHandle, OfficeEditorProps } from "./types";
 import "@/modules/office/ui/office.css";
 
@@ -398,20 +399,20 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
 
   if (failed || left)
     return (
-      <div className="office-screen">
-        <div className="office-failed" role="alert">
-          <WarningCircle size={24} aria-hidden />
-          <p>{waiting ? t("Keine Verbindung. Die Datei öffnet sich, sobald du wieder online bist.", "No connection. The file opens as soon as you are online again.") : (failed ?? t("In dieser Datei fehlen Änderungen aus dem Editor: Eine neue Fassung kam, bevor sie gespeichert waren. Sie lassen sich hier gerade nicht als Version sichern.", "This file lacks changes from the editor: a new version came before they were saved. They cannot be kept as a version here right now."))}</p>
-          <div className="office-failed-actions">
-            <a className="button" href={`/api/files/${fileId}?download=1`}>
-              <DownloadSimple size={16} aria-hidden /> {t("Herunterladen", "Download")}
-            </a>
-            {left && <Button onClick={() => reopen(true)}>{t("Ohne diese Änderungen öffnen", "Open without these changes")}</Button>}
-            <Button variant="primary" onClick={() => reopen(fresh)}>
-              {t("Erneut versuchen", "Try again")}
-            </Button>
-          </div>
-        </div>
+      <div className="office-screen flex h-full min-h-0 flex-col bg-background text-foreground">
+        <Failed
+          actions={
+            <>
+              <DownloadLink fileId={fileId} />
+              {left && <Button onClick={() => reopen(true)}>{t("Ohne diese Änderungen öffnen", "Open without these changes")}</Button>}
+              <Button variant="primary" onClick={() => reopen(fresh)}>
+                {t("Erneut versuchen", "Try again")}
+              </Button>
+            </>
+          }
+        >
+          {waiting ? t("Keine Verbindung. Die Datei öffnet sich, sobald du wieder online bist.", "No connection. The file opens as soon as you are online again.") : (failed ?? t("In dieser Datei fehlen Änderungen aus dem Editor: Eine neue Fassung kam, bevor sie gespeichert waren. Sie lassen sich hier gerade nicht als Version sichern.", "This file lacks changes from the editor: a new version came before they were saved. They cannot be kept as a version here right now."))}
+        </Failed>
       </div>
     );
   const opened = loaded?.opened;
@@ -428,101 +429,99 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
           ? [t("Gespeichert", "Saved"), <CheckCircle key="i" size={16} aria-hidden />]
           : [t("Wird gespeichert …", "Saving …"), <CloudArrowUp key="i" size={16} aria-hidden />];
   return (
-    <div className="office-screen" data-kind={opened?.file.kind} data-shown={shown || undefined} data-saving={editing ? saving : undefined}>
-      <div className="office-bar">
-        <Icon size={20} weight="duotone" aria-hidden />
-        <h1>{place?.name ?? t("Wird geöffnet …", "Opening …")}</h1>
-        <span className="office-beta" title={t("Dieser Editor ist neu. Die Fassung von vorher bleibt in den Versionen der Datei.", "This editor is new. The version from before stays among the file's versions.")}>
+    <div className="office-screen flex h-full min-h-0 flex-col bg-background text-foreground" data-kind={opened?.file.kind} data-shown={shown || undefined} data-saving={editing ? saving : undefined}>
+      <div className="office-bar flex min-h-11 flex-none items-center gap-2 border-b border-border ps-4 pe-3 max-phone:ps-3 max-phone:pe-2">
+        <Icon size={20} weight="duotone" className="flex-none text-primary" aria-hidden />
+        <h1 className="m-0 min-w-0 truncate text-base font-semibold">{place?.name ?? t("Wird geöffnet …", "Opening …")}</h1>
+        <span className="flex-none rounded-full border border-border px-2 text-sm text-secondary-text max-phone:hidden" title={t("Dieser Editor ist neu. Die Fassung von vorher bleibt in den Versionen der Datei.", "This editor is new. The version from before stays among the file's versions.")}>
           {t("Beta", "Beta")}
         </span>
-        {opened && !editing && <span className="office-mode">{t("Nur ansehen", "View only")}</span>}
+        {opened && !editing && <span className="office-mode flex-none rounded-full border border-border px-2 text-sm text-secondary-text">{t("Nur ansehen", "View only")}</span>}
         {state && (
-          <span className="office-state" role="status" data-state={status.offline ? "offline" : saving} title={state[0]}>
+          <span className="office-state flex min-w-0 items-center gap-1 text-sm whitespace-nowrap text-muted-foreground data-[state=failed]:text-warn data-[state=offline]:text-warn [&>svg]:flex-none" role="status" data-state={status.offline ? "offline" : saving} title={state[0]}>
             {state[1]}
-            <span>{state[0]}</span>
+            {/* On a phone the symbol says it; the words are its title. */}
+            <span className={status.offline ? "truncate" : "truncate max-phone:hidden"}>{state[0]}</span>
           </span>
         )}
-        <span className="office-bar-end">
+        <span className="ms-auto flex flex-none items-center gap-1">
           {others.slice(0, 4).map((user) => (
-            <span key={user.id} className="office-peer" ref={(el) => el?.style.setProperty("--peer", cursorColor(user.id))} title={user.name}>
+            <span key={user.id} className="flex rounded-full outline-2 outline-solid [&+&]:ms-1" ref={(el) => el?.style.setProperty("outline-color", cursorColor(user.id))} title={user.name}>
               <Avatar name={user.name} userId={user.id} small />
             </span>
           ))}
-          {others.length > 4 && <span className="office-peers-more">+{others.length - 4}</span>}
+          {others.length > 4 && <span className="text-sm text-secondary-text">+{others.length - 4}</span>}
           {place?.page && (
-            <a className="icon-button" href={pageLocationHash({ pageId: place.page.id })} aria-label={t("Zum Ordner", "Go to the folder")} title={place.page.title || t("Zum Ordner", "Go to the folder")}>
+            <a className="ui-icon-button ui-size-md" href={pageLocationHash({ pageId: place.page.id })} aria-label={t("Zum Ordner", "Go to the folder")} title={place.page.title || t("Zum Ordner", "Go to the folder")}>
               <FolderOpen size={18} />
             </a>
           )}
           <DownloadMenu file={opened && place ? { ...opened.file, name: place.name } : undefined} editor={() => handle.current} copy={copy} />
         </span>
       </div>
-      {opened?.busy && <p className="office-note">{serverMessage(opened.busy)}</p>}
-      {opened?.note && <p className="office-note">{serverMessage(opened.note)}</p>}
+      {opened?.busy && <Note>{serverMessage(opened.busy)}</Note>}
+      {opened?.note && <Note>{serverMessage(opened.note)}</Note>}
       {editing && !crashed && losses.length > 0 && (
-        <div className="office-note" data-tone="warn" role="note">
-          <WarningCircle size={18} aria-hidden />
-          <span>
-            {t(`Beim Speichern gehen verloren: ${losses.join(", ")}. Die Fassung von jetzt bleibt in den Versionen der Datei.`, `Saving loses: ${losses.join(", ")}. The current version stays among the file's versions.`)}
-          </span>
-          <button type="button" className="icon-button" onClick={() => setLosses([])} aria-label={t("Hinweis schließen", "Close this note")}>
-            <X size={16} />
-          </button>
-        </div>
+        <Note warn role="note" actions={<IconButton size="sm" className="tasks-field-touch:size-11" icon={<X />} label={t("Hinweis schließen", "Close this note")} onClick={() => setLosses([])} />}>
+          {t(`Beim Speichern gehen verloren: ${losses.join(", ")}. Die Fassung von jetzt bleibt in den Versionen der Datei.`, `Saving loses: ${losses.join(", ")}. The current version stays among the file's versions.`)}
+        </Note>
       )}
       {over && (
-        <div className="office-note" data-tone="warn" role="alert">
-          <WarningCircle size={18} aria-hidden />
-          <span>
-            {over.why === "gone" && kept
-              ? t("Von dieser Datei gibt es inzwischen eine neue Fassung. Deine steht jetzt unter ihren Versionen.", "There is a new version of this file now. Yours is among its versions.")
-              : over.why === "gone"
+        <Note
+          warn
+          role="alert"
+          actions={
+            <>
+              {(status.pending > 0 || saving !== "saved") && <Button onClick={copy}>{t("Meine Fassung herunterladen", "Download my version")}</Button>}
+              {over.why !== "revoked" && (
+                <Button variant="primary" onClick={() => reopen(opened?.rescue)}>
+                  {t("Neu öffnen", "Open again")}
+                </Button>
+              )}
+            </>
+          }
+        >
+          {over.why === "gone" && kept
+            ? t("Von dieser Datei gibt es inzwischen eine neue Fassung. Deine steht jetzt unter ihren Versionen.", "There is a new version of this file now. Yours is among its versions.")
+            : over.why === "gone"
               ? t("Von dieser Datei gibt es inzwischen eine neue Fassung. Öffne sie neu, um weiterzuarbeiten.", "There is a new version of this file now. Open it again to go on.")
               : over.why === "readOnly"
-              ? t("Du kannst diese Datei nur noch ansehen.", "You can only view this file now.")
-              : over.reason
-              ? serverMessage(over.reason)
-              : t("Du hast keinen Zugriff mehr auf diese Datei.", "You no longer have access to this file.")}
-          </span>
-          {(status.pending > 0 || saving !== "saved") && (
-            <Button onClick={copy}>{t("Meine Fassung herunterladen", "Download my version")}</Button>
-          )}
-          {over.why !== "revoked" && (
-            <Button variant="primary" onClick={() => reopen(opened?.rescue)}>
-              {t("Neu öffnen", "Open again")}
-            </Button>
-          )}
-        </div>
+                ? t("Du kannst diese Datei nur noch ansehen.", "You can only view this file now.")
+                : over.reason
+                  ? serverMessage(over.reason)
+                  : t("Du hast keinen Zugriff mehr auf diese Datei.", "You no longer have access to this file.")}
+        </Note>
       )}
       {!over && problem && (
-        <div className="office-note" data-tone="warn" role="alert">
-          <WarningCircle size={18} aria-hidden />
-          <span>{problem}</span>
-          <Button onClick={copy}>{t("Kopie herunterladen", "Download a copy")}</Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setProblem(null);
-              loaded?.channel.retry();
-              save().catch(console.error);
-            }}
-          >
-            <ArrowClockwise size={16} aria-hidden /> {t("Erneut versuchen", "Try again")}
-          </Button>
-        </div>
+        <Note
+          warn
+          role="alert"
+          actions={
+            <>
+              <Button onClick={copy}>{t("Kopie herunterladen", "Download a copy")}</Button>
+              <Button
+                variant="primary"
+                icon={<ArrowClockwise aria-hidden />}
+                onClick={() => {
+                  setProblem(null);
+                  loaded?.channel.retry();
+                  save().catch(console.error);
+                }}
+              >
+                {t("Erneut versuchen", "Try again")}
+              </Button>
+            </>
+          }
+        >
+          {problem}
+        </Note>
       )}
-      <div className="office-body">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         {loaded && Editor && (
           <Crashed
             onCrash={() => (loaded.opened.rescue ? setLeft(true) : setCrashed(true))}
             fallback={
-              <div className="office-failed" role="alert">
-                <WarningCircle size={24} aria-hidden />
-                <p>{t("Diese Datei lässt sich hier nicht darstellen. An ihr hat sich nichts geändert.", "This file cannot be shown here. Nothing about it has changed.")}</p>
-                <a className="button" href={`/api/files/${fileId}?download=1`}>
-                  <ArrowSquareOut size={16} aria-hidden /> {t("Herunterladen", "Download")}
-                </a>
-              </div>
+              <Failed actions={<DownloadLink fileId={fileId} />}>{t("Diese Datei lässt sich hier nicht darstellen. An ihr hat sich nichts geändert.", "This file cannot be shown here. Nothing about it has changed.")}</Failed>
             }
           >
             <Suspense fallback={null}>
@@ -530,14 +529,18 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
             </Suspense>
           </Crashed>
         )}
-        {!shown && !crashed && (
-          <div className="office-loading" role="status">
-            <span className="office-loading-bar" aria-hidden />
-            <span>{t("Editor wird geladen …", "Loading the editor …")}</span>
-          </div>
-        )}
+        {!shown && !crashed && <Loading>{t("Editor wird geladen …", "Loading the editor …")}</Loading>}
       </div>
     </div>
+  );
+}
+
+function DownloadLink({ fileId }: { fileId: string }) {
+  const t = useT();
+  return (
+    <a className="ui-button ui-button-secondary ui-size-md no-underline" href={`/api/files/${fileId}?download=1`}>
+      <DownloadSimple aria-hidden /> <span className="ui-button-label">{t("Herunterladen", "Download")}</span>
+    </a>
   );
 }
 

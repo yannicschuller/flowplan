@@ -7,7 +7,9 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { choices, listHere, type Choice } from "./lists";
 import type { Op } from "./op";
-import { Item, Menu, type Grid } from "./toolbar";
+import { Item } from "../tools";
+import { Menu, type Grid } from "./menu";
+import { OVER_CELLS } from "./overlay";
 import type { SheetView } from "./view";
 
 // More than this nobody reads through; typing finds them all the same.
@@ -52,18 +54,24 @@ function Arrow({ view, grid, t }: { view: SheetView; grid: Grid; t: ReturnType<t
     [view, grid],
   );
   return (
-    <div className="sheet-overlay">
+    <div className={`z-2 ${OVER_CELLS}`}>
       <Menu
         grid={grid}
         open={open}
         onOpen={setOpen}
         label={t("Liste öffnen", "Open the list")}
         title={t("Auswahlliste", "Dropdown list")}
-        className="sheet-choose"
+        width="content"
         align="end"
         trigger={
-          <button type="button" ref={button} className="sheet-arrow" tabIndex={-1} aria-label={t("Liste öffnen", "Open the list")}>
-            <CaretDown aria-hidden />
+          <button
+            type="button"
+            ref={button}
+            className="pointer-events-auto absolute top-0 left-0 size-5.5 scale-none rounded-(--radius-sm) border border-border bg-background p-0 text-secondary-text hover:bg-hover hover:text-foreground data-[state=open]:bg-blue-light data-[state=open]:text-primary tasks-field-touch:size-8 tasks-field-touch:after:absolute tasks-field-touch:after:-inset-1.75 tasks-field-touch:after:content-[''] [&[hidden]]:hidden"
+            tabIndex={-1}
+            aria-label={t("Liste öffnen", "Open the list")}
+          >
+            <CaretDown className="size-3" aria-hidden />
           </button>
         }
       >

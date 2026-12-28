@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { z } from "zod";
 import type { JsonMembers } from "../../modules/shared/json-value";
+import { officeTool } from "./office-tools";
 
 // Flowplan's own spreadsheet editor (modules/office/ui/sheet-editor.tsx),
 // without an office server: a workbook made in the folder, typed into, there
@@ -86,7 +87,7 @@ test("a workbook is made, written, saved and shared with a second person", async
   await write(other, "B1", "Hallo");
   await reads(page, "B1", "Hallo");
   // A menu stays open while somebody else writes and the grid draws itself.
-  await page.getByRole("button", { name: "Funktionen", exact: true }).click();
+  await (await officeTool(page, "Funktionen")).click();
   const menu = page.getByRole("menu", { name: "Funktionen" });
   await expect(menu).toBeVisible();
   expect(await menu.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
@@ -99,7 +100,7 @@ test("a workbook is made, written, saved and shared with a second person", async
   await reads(page, "C1", "Welt");
   // A row above: what the others wrote moves along.
   await goTo(other, "A1");
-  await other.getByRole("button", { name: "Zeilen und Spalten" }).click();
+  await (await officeTool(other, "Zeilen und Spalten")).click();
   await other.getByRole("menuitem", { name: "Zeile darüber einfügen" }).click();
   await reads(page, "A4", "=SUMME(A2:A3)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -109,9 +110,9 @@ test("a workbook is made, written, saved and shared with a second person", async
 });
 
 const tools = (page: Page) => page.getByRole("toolbar", { name: "Werkzeuge der Tabelle" });
-// The menu of data tools; on phones the toolbar scrolls to it.
+// The menu of data tools.
 async function data(page: Page, item: RegExp) {
-  await tools(page).getByRole("button", { name: "Daten", exact: true }).click();
+  await (await officeTool(page, "Daten")).click();
   await page.getByRole("menuitem", { name: item }).click();
 }
 
@@ -175,7 +176,7 @@ test("sorting keeps the heading and moves whole rows, search finds and replaces"
   await ready(page);
   for (const [cell, text] of [["A1", "Name"], ["B1", "Menge"], ["A2", "Birne"], ["B2", "3"], ["A3", "Apfel"], ["B3", "1"]]) await write(page, cell, text);
   await goTo(page, "B2");
-  await tools(page).getByRole("button", { name: "Daten", exact: true }).click();
+  await (await officeTool(page, "Daten")).click();
   await expect(page.getByText("A1:B3 nach Spalte B")).toBeVisible();
   await expect(page.getByRole("menuitemcheckbox", { name: "Erste Zeile ist Überschrift" })).toBeChecked();
   await page.getByRole("menuitem", { name: "Aufsteigend sortieren" }).click();

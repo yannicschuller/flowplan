@@ -81,23 +81,30 @@ export function Outline({ view, stage, phone, close }: { view: DocView; stage: R
   };
   const least = Math.min(...all.map(({ level }) => level));
   return (
-    <nav className="office-doc-outline" aria-label={t("Gliederung", "Outline")}>
-      <header>
-        <h2>{t("Gliederung", "Outline")}</h2>
+    <nav className="office-doc-outline flex min-h-0 w-64 flex-none flex-col border-r border-border bg-background max-phone:absolute max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-3 max-phone:max-h-3/5 max-phone:w-auto max-phone:rounded-t-(--radius-lg) max-phone:border-t max-phone:border-r-0 max-phone:shadow-md pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11" aria-label={t("Gliederung", "Outline")}>
+      <header className="flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4">
+        <h2 className="m-0 text-base font-semibold">{t("Gliederung", "Outline")}</h2>
         <IconButton size="sm" icon={<X />} label={t("Schließen", "Close")} onClick={close} />
       </header>
       {all.length ? (
-        <ul ref={list}>
+        <ul ref={list} className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain px-2 pt-0 pb-4">
           {all.map((heading) => (
             <li key={heading.id}>
-              <button type="button" data-level={Math.min(heading.level - least + 1, 5)} aria-current={heading.id === current ? "location" : undefined} title={heading.text} onClick={() => jump(heading)}>
+              <button
+                type="button"
+                className={`block min-h-(--control-sm) w-full truncate rounded-(--radius-sm) px-2 py-1 text-left text-md data-[level=1]:font-medium data-[level=2]:pl-6 data-[level=3]:pl-10 data-[level=4]:pl-14 data-[level=5]:pl-18 ${heading.id === current ? "bg-blue-light text-primary" : heading.level === least ? "text-foreground" : "text-secondary-text"}`}
+                data-level={Math.min(heading.level - least + 1, 5)}
+                aria-current={heading.id === current ? "location" : undefined}
+                title={heading.text}
+                onClick={() => jump(heading)}
+              >
                 {heading.text}
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p>{t("Hier stehen die Überschriften. Gib einer Zeile das Format „Überschrift 1“, dann erscheint sie.", "The headings are listed here. Give a line the style “Heading 1” and it appears.")}</p>
+        <p className="mx-4 my-2 text-md leading-normal text-secondary-text">{t("Hier stehen die Überschriften. Gib einer Zeile das Format „Überschrift 1“, dann erscheint sie.", "The headings are listed here. Give a line the style “Heading 1” and it appears.")}</p>
       )}
     </nav>
   );

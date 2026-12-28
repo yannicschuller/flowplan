@@ -7,7 +7,7 @@ import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { htmlElementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import type { DocView, SearchMatch } from "./core";
-import type { Run } from "./menu";
+import type { Run } from "./run";
 
 export function FindBar({ view, initial, replace, readOnly, run, close }: { view: DocView; initial: string; replace: boolean; readOnly: boolean; run: Run; close: () => void }) {
   const t = useT();
@@ -111,7 +111,7 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
   };
   return (
     <div
-      className="office-doc-find"
+      className="absolute top-3 right-4 left-3 z-3 ml-auto display-grid max-w-110 gap-2 rounded-(--radius-lg) border border-border bg-background p-2 shadow-md max-phone:inset-x-2 max-phone:top-2 max-phone:max-w-none pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11"
       role="search"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -119,45 +119,49 @@ export function FindBar({ view, initial, replace, readOnly, run, close }: { view
         leave();
       }}
     >
-      <div className="office-doc-find-row">
-        {!readOnly && (
-          <IconButton size="sm" icon={<ArrowsLeftRight />} label={t("Ersetzen", "Replace")} pressed={replacing} onClick={() => setReplacing((on) => !on)} />
-        )}
-        <input
-          ref={input}
-          autoFocus
-          type="text"
-          value={query}
-          placeholder={t("Im Dokument suchen", "Find in the document")}
-          aria-label={t("Im Dokument suchen", "Find in the document")}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            next(event.shiftKey);
-          }}
-        />
-        <span className="office-doc-find-count" role="status">
-          {replaced !== null
-            ? t(`${replaced} ersetzt`, `${replaced} replaced`)
-            : query
-              ? found.count
-                ? fresh
-                  ? String(found.count)
-                  : t(`${found.at + 1} von ${found.count}`, `${found.at + 1} of ${found.count}`)
-                : t("Nichts gefunden", "Nothing found")
-              : ""}
-        </span>
-        <button type="button" className="office-doc-case" aria-pressed={exact} aria-label={t("Groß- und Kleinschreibung beachten", "Match case")} title={t("Groß- und Kleinschreibung beachten", "Match case")} onClick={() => setExact((on) => !on)}>
-          Aa
-        </button>
-        <IconButton size="sm" icon={<CaretUp />} label={t("Vorheriger Treffer", "Previous match")} disabled={!found.count} onClick={() => next(true)} />
-        <IconButton size="sm" icon={<CaretDown />} label={t("Nächster Treffer", "Next match")} disabled={!found.count} onClick={() => next()} />
-        <IconButton size="sm" icon={<X />} label={t("Suche schließen", "Close the search")} onClick={leave} />
+      <div className="flex items-center gap-1 max-phone:flex-wrap">
+        <div className="flex min-w-0 flex-1 items-center gap-1 max-phone:basis-full">
+          {!readOnly && (
+            <IconButton size="sm" icon={<ArrowsLeftRight />} label={t("Ersetzen", "Replace")} pressed={replacing} onClick={() => setReplacing((on) => !on)} />
+          )}
+          <input
+            ref={input}
+            className="h-(--control-md) min-w-0 flex-1 text-md max-phone:text-field pointer-coarse:h-11 pointer-coarse:text-field"
+            autoFocus
+            type="text"
+            value={query}
+            placeholder={t("Im Dokument suchen", "Find in the document")}
+            aria-label={t("Im Dokument suchen", "Find in the document")}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              next(event.shiftKey);
+            }}
+          />
+        </div>
+        <div className="flex flex-none items-center gap-1 max-phone:w-full max-phone:justify-end">
+          <span className="flex-none text-sm text-secondary-text tabular-nums max-phone:mr-auto max-phone:pl-2" role="status">
+            {replaced !== null
+              ? t(`${replaced} ersetzt`, `${replaced} replaced`)
+              : query
+                ? found.count
+                  ? fresh
+                    ? String(found.count)
+                    : t(`${found.at + 1} von ${found.count}`, `${found.at + 1} of ${found.count}`)
+                  : t("Nichts gefunden", "Nothing found")
+                : ""}
+          </span>
+          <IconButton size="sm" icon={<span className="text-sm font-semibold">Aa</span>} label={t("Groß- und Kleinschreibung beachten", "Match case")} pressed={exact} onClick={() => setExact((on) => !on)} />
+          <IconButton size="sm" icon={<CaretUp />} label={t("Vorheriger Treffer", "Previous match")} disabled={!found.count} onClick={() => next(true)} />
+          <IconButton size="sm" icon={<CaretDown />} label={t("Nächster Treffer", "Next match")} disabled={!found.count} onClick={() => next()} />
+          <IconButton size="sm" icon={<X />} label={t("Suche schließen", "Close the search")} onClick={leave} />
+        </div>
       </div>
       {replacing && (
-        <div className="office-doc-find-row">
+        <div className="flex items-center gap-1">
           <input
+            className="h-(--control-md) min-w-0 flex-1 text-md max-phone:text-field pointer-coarse:h-11 pointer-coarse:text-field"
             type="text"
             value={other}
             placeholder={t("Ersetzen durch", "Replace with")}

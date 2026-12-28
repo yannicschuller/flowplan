@@ -13,6 +13,7 @@ import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { elementOf } from "@/modules/ui/dom-target";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { Loading } from "../frame";
 import { inText, isComment } from "./view";
 import type { Commands, DocView } from "./core";
 import { Toolbar, type ToolbarAsk } from "./toolbar";
@@ -169,7 +170,7 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
     view.ui.zoom.set(Math.min(300, Math.max(25, Math.round((zoom.value + step) / 10) * 10)));
   };
   return (
-    <div className="office-doc" data-phone={phone || undefined}>
+    <div className="flex min-h-0 flex-1 flex-col" data-phone={phone || undefined}>
       <Toolbar
         view={view}
         commands={commands}
@@ -181,19 +182,18 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
         find={() => find()}
         comment={comment}
       />
-      <div className="office-doc-main">
+      <div className="relative flex min-h-0 flex-1">
         {view && outlined && <Outline key={sheet ? "sheet" : "column"} view={view} stage={stage} phone={sheet} close={() => showOutline(false)} />}
-        <div className="office-doc-stage" ref={stage}>
-          <div className="office-doc-host" ref={host} />
-          {!view && (
-            <div className="office-loading" role="status">
-              <span className="office-loading-bar" aria-hidden />
-              <span>{t("Dokument wird geöffnet …", "Opening the document …")}</span>
-            </div>
-          )}
+        <div className="relative flex min-w-0 flex-1">
+          <div className="office-doc-stage relative min-w-0 flex-1 overflow-auto bg-surface dark:bg-sidebar" ref={stage}>
+            <div className="office-doc-host relative min-h-full py-6 max-phone:py-3" ref={host} />
+            {!view && (
+              <Loading>{t("Dokument wird geöffnet …", "Opening the document …")}</Loading>
+            )}
+          </div>
+          {view && finding && <FindBar key={`${finding.replace}`} view={view} initial={finding.text} replace={finding.replace && !readOnly} readOnly={readOnly} run={run} close={() => setFinding(null)} />}
         </div>
         {view && !readOnly && <PointerMenu view={view} stage={stage} commands={commands} run={run} comment={comment} link={() => setAsked({ what: "link", at: Date.now() })} />}
-        {view && finding && <FindBar key={`${finding.replace}`} view={view} initial={finding.text} replace={finding.replace && !readOnly} readOnly={readOnly} run={run} close={() => setFinding(null)} />}
         {view && review && (
           <Review
             view={view}
@@ -209,14 +209,14 @@ export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocVi
           />
         )}
       </div>
-      <div className="office-doc-foot">
+      <div className="flex min-h-(--control-md) flex-none items-center gap-4 border-t border-border pr-3 pl-4 text-sm text-secondary-text pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
         <span>{counts ? (counts.words === 1 ? t("1 Wort", "1 word") : t(`${counts.words} Wörter`, `${counts.words} words`)) : ""}</span>
-        {commands["document-mode"]?.value === "suggesting" && <span className="office-doc-suggesting">{t("Änderungen werden verfolgt", "Changes are tracked")}</span>}
-        <span className="office-doc-zoom">
+        {commands["document-mode"]?.value === "suggesting" && <span className="text-primary">{t("Änderungen werden verfolgt", "Changes are tracked")}</span>}
+        <span className="ml-auto flex items-center">
           <IconButton size="sm" icon={<Minus />} label={t("Verkleinern", "Zoom out")} disabled={!zoom || zoom.value <= 25} onClick={() => zoomTo(-10)} />
           <button
             type="button"
-            className="office-doc-zoom-value"
+            className="h-(--control-sm) min-w-12 rounded-(--radius-sm) p-0 tabular-nums"
             disabled={!view}
             onClick={() => (zoom?.mode === "fit-width" ? view?.ui.zoom.set(100) : view?.ui.zoom.setMode("fit-width"))}
             title={zoom?.mode === "fit-width" ? t("Originalgröße", "Actual size") : t("An die Breite anpassen", "Fit to width")}

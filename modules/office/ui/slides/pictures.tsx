@@ -16,7 +16,8 @@ const LONGEST_MS = 30_000;
 
 async function drawn<T>({ deck, emu, picture }: Source, use: (slides: { element: HTMLElement; number: number }[]) => Promise<T> | T): Promise<T> {
   const host = document.createElement("div");
-  host.className = "os-out-of-sight";
+  // Laid out, not seen.
+  host.className = "pointer-events-none position-fixed top-0 -left-[1250rem]";
   host.setAttribute("aria-hidden", "true");
   host.inert = true;
   document.body.append(host);

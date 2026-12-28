@@ -10,7 +10,10 @@ import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import { badName, freeName, totals } from "./actions";
-import { Colours, Item, Line, Menu, menuHost, placeAt, type Grid } from "./toolbar";
+import { menuHost } from "../menu-host";
+import { ink } from "../tool-colours";
+import { Item, Line } from "../tools";
+import { Colours, Menu, placeAt, type Grid } from "./menu";
 import type { SheetView } from "./view";
 
 export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; readOnly: boolean }) {
@@ -65,9 +68,9 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
   const chosen = menu && sheets.find((sheet) => sheet.id === menu.id),
     at = chosen ? sheets.indexOf(chosen) : 0;
   return (
-    <div className="sheet-foot">
-      {!readOnly && <IconButton size="sm" label={t("Neues Blatt", "New sheet")} icon={<Plus />} onClick={add} />}
-      <Menu grid={grid} label={t("Alle Blätter", "All sheets")} trigger={<IconButton size="sm" label={t("Alle Blätter", "All sheets")} icon={<List />} />}>
+    <div className="flex min-h-(--control-lg) flex-none items-center gap-1 border-t border-border bg-background ps-2 pe-3 max-phone:pe-2 tasks-field-touch:min-h-12">
+      {!readOnly && <IconButton size="sm" className="tasks-field-touch:size-11" label={t("Neues Blatt", "New sheet")} icon={<Plus />} onClick={add} />}
+      <Menu grid={grid} label={t("Alle Blätter", "All sheets")} trigger={<IconButton size="sm" className="tasks-field-touch:size-11" label={t("Alle Blätter", "All sheets")} icon={<List />} />}>
         {sheets.map((sheet) => (
           <Item
             key={sheet.id}
@@ -83,7 +86,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
           </Item>
         ))}
       </Menu>
-      <div className="office-sheet-tabs" role="tablist" aria-label={t("Blätter", "Sheets||table")} ref={strip}>
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t("Blätter", "Sheets||table")} ref={strip}>
         {shown.map((sheet, i) =>
           naming === sheet.id ? (
             <Naming
@@ -102,11 +105,11 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
               key={sheet.id}
               type="button"
               role="tab"
-              className="office-sheet-tab"
+              className="relative h-(--control-sm) flex-none gap-1 px-3 text-md whitespace-nowrap text-secondary-text after:absolute after:inset-x-2 after:bottom-px after:h-0.75 after:rounded-full after:bg-(--office-ink) after:content-[''] hover:text-foreground focus-visible:-outline-offset-2 aria-selected:bg-blue-light aria-selected:font-semibold aria-selected:text-primary tasks-field-touch:h-11 tasks-field-touch:min-w-11"
               data-sheet={sheet.id}
               aria-selected={sheet.id === here}
               tabIndex={sheet.id === here ? 0 : -1}
-              ref={(el) => el?.style.setProperty("--sheet-swatch", sheet.color ? view.live.resolveColor(sheet.color) : "transparent")}
+              ref={ink(sheet.color && view.live.resolveColor(sheet.color))}
               onClick={() => open(sheet.id)}
               onDoubleClick={() => !readOnly && setNaming(sheet.id)}
               onContextMenu={(event) => {
@@ -128,7 +131,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
               <span>{sheet.name}</span>
               {sheet.id === here && !readOnly && (
                 <CaretDown
-                  className="office-sheet-tab-more"
+                  className="-me-2 box-content size-2.5 px-1 py-2 tasks-field-touch:-ms-2 tasks-field-touch:-me-3 tasks-field-touch:p-4.25"
                   aria-hidden
                   onClick={(event) => {
                     event.stopPropagation();
@@ -142,7 +145,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
         )}
       </div>
       {sum && sum.count > 0 && (
-        <p className="sheet-sum" aria-live="off">
+        <p className="m-0 flex flex-none gap-4 text-sm text-secondary-text tabular-nums max-phone:*:not-first:hidden [&_b]:font-semibold [&_b]:text-foreground" aria-live="off">
           {sum.numbers > 1 && (
             <>
               <span>
@@ -165,7 +168,7 @@ export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; re
           </Dropdown.Trigger>
           <Dropdown.Portal container={menuHost()}>
             <MenuContent
-              className={`dropdown sheet-menu${menu.colours ? " sheet-menu-colours" : ""}`}
+              className={menu.colours ? "dropdown w-72 max-phone:w-auto" : "dropdown min-w-50"}
               side="top"
               align="start"
               sideOffset={4}
@@ -240,7 +243,7 @@ function Naming({ name, label, problem, done }: { name: string; label: string; p
   return (
     <input
       ref={field}
-      className="sheet-naming"
+      className="h-(--control-sm) flex-none px-2 py-0 text-md aria-invalid:border-danger tasks-field-touch:h-11 tasks-field-touch:text-field"
       aria-label={label}
       aria-invalid={!!wrong}
       title={wrong ?? undefined}

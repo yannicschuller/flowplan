@@ -1,8 +1,7 @@
 "use client";
-// The toolbar of text documents, made of Flowplan's parts. Every button
+// The toolbar of text documents (modules/office/ui/tools.tsx). Every button
 // shows what the library says about the caret's place (`commands`).
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowCounterClockwise,
   ArrowClockwise,
@@ -15,10 +14,12 @@ import {
   ListBullets,
   ListNumbers,
   MagnifyingGlass,
+  Paragraph,
   PencilLine,
   Plus,
   Ruler,
   Table,
+  TextAa,
   TextAlignCenter,
   TextAlignJustify,
   TextAlignLeft,
@@ -29,21 +30,24 @@ import {
   TextItalic,
   TextOutdent,
   TextStrikethrough,
+  TextT,
   TextTSlash,
   TextUnderline,
   Trash,
   TreeStructure,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { Select } from "@/modules/ui/ui/select";
-import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
+import { Button, CountBadge } from "@/modules/ui/ui/ui-kit";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { FONT_SIZES, FONTS, HIGHLIGHTS, LINE_SPACINGS, orderedStyles, styleName, TEXT_COLORS } from "@/modules/office/office-doc-format";
+import { SizeGrid, Swatches, Tinted } from "../tool-colours";
+import { IN_MORE, Item, Line, Tool, ToolBar, ToolMenu, ToolSelect, type ToolGroup } from "../tools";
 import type { Commands, DocView } from "./core";
-import { InsertMenu } from "./insert-menu";
+import { InsertMenu, NoteDialog } from "./insert-menu";
+import { insertNote } from "./notes";
 import { linkAround } from "./link";
-import { Item, keepCaret, Menu, type Run } from "./menu";
-import { shortcutLabel } from "./keys";
+import type { Run } from "./run";
+import { shortcut } from "./keys";
 import { PageDialog } from "./page-dialog";
 import { pictureFor } from "./picture";
 
@@ -52,8 +56,8 @@ type Id = Parameters<DocView["ui"]["toolbar"]["execute"]>[0];
 // Those that need nothing more said.
 type Plain = Exclude<Id, "font-size" | "font-family" | "text-color" | "highlight-color" | "link" | "text-align" | "line-height" | "linked-style" | "zoom" | "document-mode" | "table-insert">;
 const isText = <T,>(value: T): value is T & string => typeof value === "string";
-const COLS = 8,
-  ROWS = 6;
+// The tools bring the focus back to the text themselves (run()).
+const WAY = {};
 
 export function Toolbar({
   view,
@@ -77,162 +81,280 @@ export function Toolbar({
   comment: () => void;
 }) {
   const t = useT();
+  // What outlives the menu it was chosen in.
   const [paging, setPaging] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const files = useRef<HTMLInputElement>(null);
   const ctrl = t("Strg", "Ctrl");
-  const keyed = (name: string, key: string) => shortcutLabel(name, key, ctrl);
+  const keys = (key: string) => shortcut(key, ctrl);
   const off = (id: Id) => !view || !!commands[id]?.disabled;
-  const tool = (id: Plain, label: string, icon: ReactNode, toggle = false) => (
-    <IconButton key={id} icon={icon} label={label} disabled={off(id)} pressed={toggle ? !!commands[id]?.active : undefined} onMouseDown={keepCaret} onClick={() => run((v) => v.ui.toolbar.execute(id))} />
+  const tool = (id: Plain, label: string, icon: ReactNode, more: { toggle?: boolean; keys?: string } = {}) => (
+    <Tool icon={icon} label={label} keys={more.keys} disabled={off(id)} pressed={more.toggle ? !!commands[id]?.active : undefined} onPress={() => run((v) => v.ui.toolbar.execute(id))} />
   );
-  const end = (
-    <div className="office-doc-group office-doc-tools-end">
-      <IconButton icon={<TreeStructure />} label={t("Gliederung", "Outline")} disabled={!view} pressed={outline.open} onClick={outline.toggle} />
-      <IconButton icon={<MagnifyingGlass />} label={keyed(readOnly ? t("Suchen", "Find") : t("Suchen und ersetzen", "Find and replace"), "F")} disabled={!view} onClick={find} />
-      <span className="office-doc-review-toggle" data-count={review.total || undefined}>
-        <IconButton icon={<Chats />} label={t("Kommentare und Änderungen", "Comments and changes")} disabled={!view} pressed={review.open} onClick={review.toggle} />
-        {review.total > 0 && <span className="office-doc-badge" aria-hidden>{review.total > 99 ? "99+" : review.total}</span>}
-      </span>
-    </div>
-  );
-  if (readOnly)
-    return (
-      <div className="office-doc-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
-        {end}
-      </div>
-    );
+  const around: ToolGroup[] = [
+    {
+      id: "outline",
+      rank: 3,
+      side: "end",
+      tools: <Tool icon={<TreeStructure />} label={t("Gliederung", "Outline")} disabled={!view} pressed={outline.open} onPress={outline.toggle} />,
+    },
+    {
+      id: "find",
+      rank: 4,
+      side: "end",
+      tools: <Tool icon={<MagnifyingGlass />} label={readOnly ? t("Suchen", "Find") : t("Suchen und ersetzen", "Find and replace")} keys={keys("F")} disabled={!view} onPress={find} />,
+    },
+    {
+      id: "review",
+      rank: 1,
+      side: "end",
+      tools: (
+        <Tool
+          icon={<Chats />}
+          label={t("Kommentare und Änderungen", "Comments and changes")}
+          badge={review.total > 0 && <CountBadge count={review.total} emphasis />}
+          disabled={!view}
+          pressed={review.open}
+          onPress={review.toggle}
+        />
+      ),
+    },
+  ];
+  if (readOnly) return <ToolBar label={t("Werkzeuge", "Tools")} way={WAY} groups={around} />;
   const suggesting = commands["document-mode"]?.value === "suggesting";
-  return (
-    <div className="office-doc-tools" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
-      <div className="office-doc-tools-scroll">
-        <div className="office-doc-group">
-          {tool("undo", keyed(t("Rückgängig", "Undo"), "Z"), <ArrowCounterClockwise />)}
-          {tool("redo", keyed(t("Wiederholen", "Redo"), t("Umschalt+Z", "Shift+Z")), <ArrowClockwise />)}
-        </div>
-        <div className="office-doc-group">
-          <StyleSelect view={view} value={commands["linked-style"]?.value} disabled={off("linked-style")} run={run} />
-          <FontSelects view={view} commands={commands} disabled={off("font-family")} run={run} />
-        </div>
-        <div className="office-doc-group">
-          {tool("bold", keyed(t("Fett", "Bold"), "B"), <TextB />, true)}
-          {tool("italic", keyed(t("Kursiv", "Italic"), "I"), <TextItalic />, true)}
-          {tool("underline", keyed(t("Unterstrichen", "Underline"), "U"), <TextUnderline />, true)}
-          {tool("strikethrough", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, true)}
-          <Colors id="text-color" label={t("Textfarbe", "Text colour")} none={t("Automatisch", "Automatic")} colors={TEXT_COLORS} icon={<TextAUnderline />} value={commands["text-color"]?.value} disabled={off("text-color")} run={run} />
-          <Colors id="highlight-color" label={t("Hervorheben", "Highlight")} none={t("Keine Farbe", "No colour")} colors={HIGHLIGHTS} icon={<HighlighterCircle />} value={commands["highlight-color"]?.value} disabled={off("highlight-color")} run={run} />
-          {tool("clear-formatting", t("Formatierung löschen", "Clear formatting"), <TextTSlash />)}
-        </div>
-        <div className="office-doc-group">
+  const groups: ToolGroup[] = [
+    {
+      id: "undo",
+      rank: 1,
+      tools: (
+        <>
+          {tool("undo", t("Rückgängig", "Undo"), <ArrowCounterClockwise />, { keys: keys("Z") })}
+          {tool("redo", t("Wiederholen", "Redo"), <ArrowClockwise />, { keys: keys(t("Umschalt+Z", "Shift+Z")) })}
+        </>
+      ),
+    },
+    { id: "style", rank: 2, tools: <Style view={view} value={commands["linked-style"]?.value} disabled={off("linked-style")} run={run} /> },
+    { id: "font", rank: 10, tools: <Font view={view} value={commands["font-family"]?.value} disabled={off("font-family")} run={run} /> },
+    { id: "size", rank: 8, tools: <Size value={commands["font-size"]?.value} disabled={off("font-size")} run={run} /> },
+    // Ctrl+K opens the link, so this never leaves the bar.
+    {
+      id: "letters",
+      rank: 0,
+      tools: (
+        <>
+          {tool("bold", t("Fett", "Bold"), <TextB />, { toggle: true, keys: keys("B") })}
+          {tool("italic", t("Kursiv", "Italic"), <TextItalic />, { toggle: true, keys: keys("I") })}
+          {tool("underline", t("Unterstrichen", "Underline"), <TextUnderline />, { toggle: true, keys: keys("U") })}
+          <Link view={view} href={commands.link?.value} disabled={off("link")} run={run} asked={asked?.what === "link" ? asked.at : 0} keys={keys("K")} />
+        </>
+      ),
+    },
+    {
+      id: "colours",
+      rank: 6,
+      tools: (
+        <>
+          <Colours
+            id="text-color"
+            label={t("Textfarbe", "Text colour")}
+            none={t("Automatisch", "Automatic")}
+            colours={TEXT_COLORS}
+            icon={<TextAUnderline />}
+            value={commands["text-color"]?.value}
+            disabled={off("text-color")}
+            run={run}
+          />
+          <Colours
+            id="highlight-color"
+            label={t("Hervorheben", "Highlight")}
+            none={t("Keine Farbe", "No colour")}
+            colours={HIGHLIGHTS}
+            icon={<HighlighterCircle />}
+            value={commands["highlight-color"]?.value}
+            disabled={off("highlight-color")}
+            run={run}
+          />
+        </>
+      ),
+    },
+    {
+      id: "paragraph",
+      rank: 5,
+      tools: (
+        <>
           <Align value={String(commands["text-align"]?.value ?? "left")} disabled={off("text-align")} run={run} />
-          {tool("bullet-list", t("Aufzählung", "Bulleted list"), <ListBullets />, true)}
-          {tool("numbered-list", t("Nummerierte Liste", "Numbered list"), <ListNumbers />, true)}
+          {tool("bullet-list", t("Aufzählung", "Bulleted list"), <ListBullets />, { toggle: true })}
+          {tool("numbered-list", t("Nummerierte Liste", "Numbered list"), <ListNumbers />, { toggle: true })}
+        </>
+      ),
+    },
+    {
+      id: "insert",
+      rank: 7,
+      tools: (
+        <>
+          <Tool icon={<ImageIcon />} label={t("Bild einfügen", "Insert a picture")} disabled={off("image")} onPress={() => files.current?.click()} />
+          <Tables commands={commands} disabled={off("table-insert") && off("table-delete")} run={run} />
+          <InsertMenu view={view} run={run} breakKeys={keys("↵")} write={() => setNoting(true)} />
+        </>
+      ),
+    },
+    {
+      id: "more-letters",
+      rank: IN_MORE,
+      tools: (
+        <>
+          {tool("strikethrough", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, { toggle: true })}
+          {tool("clear-formatting", t("Formatierung löschen", "Clear formatting"), <TextTSlash />)}
+        </>
+      ),
+    },
+    {
+      id: "more-paragraph",
+      rank: IN_MORE,
+      tools: (
+        <>
           {tool("indent-decrease", t("Einzug verkleinern", "Decrease indent"), <TextOutdent />)}
           {tool("indent-increase", t("Einzug vergrößern", "Increase indent"), <TextIndent />)}
           <Spacing value={Number(commands["line-height"]?.value)} disabled={off("line-height")} run={run} />
-        </div>
-        <div className="office-doc-group">
-          <Link view={view} href={commands.link?.value} disabled={off("link")} run={run} asked={asked?.what === "link" ? asked.at : 0} label={keyed(t("Link", "Link"), "K")} />
-          <Picture view={view} disabled={off("image")} run={run} />
-          <Tables commands={commands} disabled={off("table-insert") && off("table-delete")} run={run} />
-          <InsertMenu view={view} run={run} breakLabel={keyed(t("Seitenumbruch", "Page break"), "↵")} />
-          <IconButton icon={<Ruler />} label={t("Seite einrichten", "Page setup")} disabled={!view} onMouseDown={keepCaret} onClick={() => setPaging(true)} />
-        </div>
-        <div className="office-doc-group">
-          <IconButton icon={<ChatCircle />} label={t("Auswahl kommentieren", "Comment on the selection")} disabled={!view} onMouseDown={keepCaret} onClick={comment} />
-          <IconButton
+        </>
+      ),
+    },
+    {
+      id: "more-document",
+      rank: IN_MORE,
+      tools: (
+        <>
+          <Tool icon={<Ruler />} label={t("Seite einrichten", "Page setup")} disabled={!view} onPress={() => setPaging(true)} />
+          <Tool icon={<ChatCircle />} label={t("Auswahl kommentieren", "Comment on the selection")} disabled={!view} onPress={comment} />
+          <Tool
             icon={<PencilLine />}
             label={t("Änderungen verfolgen", "Track changes")}
             disabled={!view}
             pressed={suggesting}
-            onMouseDown={keepCaret}
-            onClick={() => {
+            onPress={() => {
               view?.ui.document.setMode(suggesting ? "editing" : "suggesting");
               view?.core().view.focus();
             }}
           />
-        </div>
-      </div>
-      {end}
-      {view && paging && <PageDialog view={view} run={run} onClose={() => setPaging(false)} />}
-    </div>
-  );
-}
-
-function StyleSelect({ view, value, disabled, run }: { view: DocView | null; value: unknown; disabled: boolean; run: Run }) {
-  const t = useT();
-  const styles = useMemo(() => orderedStyles(view?.core().converter?.linkedStyles ?? []), [view]);
-  const known = styles.some((style) => style.id === value) ? String(value) : (styles.find((style) => style.id === "Normal")?.id ?? "");
-  return (
-    <Select
-      className="office-doc-select office-doc-style"
-      aria-label={t("Absatzformat", "Paragraph style")}
-      title={t("Absatzformat", "Paragraph style")}
-      disabled={disabled || !styles.length}
-      value={known}
-      onChange={(event) => {
-        const style = styles.find((s) => s.id === event.target.value);
-        if (style) run((v) => v.ui.toolbar.execute("linked-style", style));
-      }}
-    >
-      {styles.map((style) => (
-        <option key={style.id} value={style.id}>
-          {styleName(style, t)}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-function FontSelects({ view, commands, disabled, run }: { view: DocView | null; commands: Commands; disabled: boolean; run: Run }) {
-  const t = useT();
-  const locale = useLocale();
-  const family = String(commands["font-family"]?.value ?? "").split(",")[0].replace(/["']/g, "").trim();
-  const fonts = useMemo(() => [...new Set([...FONTS, ...(view?.ui.fonts.getOptions().map((f) => f.label) ?? []), ...(family ? [family] : [])])].sort((a, b) => a.localeCompare(b)), [view, family]);
-  const size = parseFloat(String(commands["font-size"]?.value ?? "")) || 0;
-  const sizes = FONT_SIZES.includes(size) || !size ? FONT_SIZES : [...FONT_SIZES, size].sort((a, b) => a - b);
+        </>
+      ),
+    },
+    ...around,
+  ];
   return (
     <>
-      <Select className="office-doc-select office-doc-font" aria-label={t("Schriftart", "Font")} title={t("Schriftart", "Font")} disabled={disabled} value={family} onChange={(event) => run((v) => v.ui.toolbar.execute("font-family", event.target.value))}>
-        {!family && <option value="">{t("Verschieden", "Mixed")}</option>}
-        {fonts.map((font) => (
-          <option key={font} value={font} data-font={font}>
-            {font}
-          </option>
-        ))}
-      </Select>
-      <Select className="office-doc-select office-doc-size" aria-label={t("Schriftgröße", "Font size")} title={t("Schriftgröße", "Font size")} disabled={disabled} value={size ? String(size) : ""} onChange={(event) => run((v) => v.ui.toolbar.execute("font-size", `${event.target.value}pt`))}>
-        {!size && <option value="">–</option>}
-        {sizes.map((n) => (
-          <option key={n} value={String(n)}>
-            {n.toLocaleString(locale)}
-          </option>
-        ))}
-      </Select>
+      <ToolBar label={t("Formatierung", "Formatting")} way={WAY} groups={groups} />
+      <input
+        ref={files}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
+        hidden
+        aria-hidden
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file || !view) return;
+          pictureFor(file)
+            .then((picture) => run((v) => v.core().commands.setImage(picture)))
+            .catch(() => showNotice(t("Dieses Bild lässt sich nicht einfügen.", "This picture cannot be inserted.")));
+        }}
+      />
+      {view && paging && <PageDialog view={view} run={run} onClose={() => setPaging(false)} />}
+      {view && noting && <NoteDialog view={view} onClose={() => setNoting(false)} insert={(text) => run((v) => insertNote(v, text), false)} />}
     </>
   );
 }
 
-function Colors({ id, label, none, colors, icon, value, disabled, run }: { id: "text-color" | "highlight-color"; label: string; none: string; colors: { color: string; de: string; en: string }[]; icon: ReactNode; value: unknown; disabled: boolean; run: Run }) {
+function Style({ view, value, disabled, run }: { view: DocView | null; value: unknown; disabled: boolean; run: Run }) {
+  const t = useT();
+  const styles = useMemo(() => orderedStyles(view?.core().converter?.linkedStyles ?? []), [view]);
+  const known = styles.some((style) => style.id === value) ? String(value) : (styles.find((style) => style.id === "Normal")?.id ?? "");
+  return (
+    <ToolSelect
+      label={t("Absatzformat", "Paragraph style")}
+      icon={<Paragraph />}
+      width="w-32 max-phone:w-28"
+      disabled={disabled || !styles.length}
+      value={known}
+      choices={styles.map((style) => ({ value: style.id, name: styleName(style, t) }))}
+      onChange={(id) => {
+        const style = styles.find((s) => s.id === id);
+        if (style) run((v) => v.ui.toolbar.execute("linked-style", style));
+      }}
+    />
+  );
+}
+
+function Font({ view, value, disabled, run }: { view: DocView | null; value: unknown; disabled: boolean; run: Run }) {
+  const t = useT();
+  const family = String(value ?? "")
+    .split(",")[0]
+    .replace(/["']/g, "")
+    .trim();
+  const fonts = useMemo(() => [...new Set([...FONTS, ...(view?.ui.fonts.getOptions().map((f) => f.label) ?? []), ...(family ? [family] : [])])].sort((a, b) => a.localeCompare(b)), [view, family]);
+  return (
+    <ToolSelect
+      label={t("Schriftart", "Font")}
+      icon={<TextT />}
+      width="w-32"
+      disabled={disabled}
+      value={family}
+      unset={t("Verschieden", "Mixed")}
+      choices={fonts.map((font) => ({ value: font, name: font, font }))}
+      onChange={(font) => run((v) => v.ui.toolbar.execute("font-family", font))}
+    />
+  );
+}
+
+function Size({ value, disabled, run }: { value: unknown; disabled: boolean; run: Run }) {
+  const t = useT();
+  const locale = useLocale();
+  const size = parseFloat(String(value ?? "")) || 0;
+  const sizes = FONT_SIZES.includes(size) || !size ? FONT_SIZES : [...FONT_SIZES, size].sort((a, b) => a - b);
+  return (
+    <ToolSelect
+      label={t("Schriftgröße", "Font size")}
+      icon={<TextAa />}
+      width="w-16"
+      disabled={disabled}
+      value={size ? String(size) : ""}
+      unset="–"
+      choices={sizes.map((n) => ({ value: String(n), name: n.toLocaleString(locale) }))}
+      onChange={(n) => run((v) => v.ui.toolbar.execute("font-size", `${n}pt`))}
+    />
+  );
+}
+
+function Colours({
+  id,
+  label,
+  none,
+  colours,
+  icon,
+  value,
+  disabled,
+  run,
+}: {
+  id: "text-color" | "highlight-color";
+  label: string;
+  none: string;
+  colours: { color: string; de: string; en: string }[];
+  icon: ReactNode;
+  value: unknown;
+  disabled: boolean;
+  run: Run;
+}) {
   const t = useT();
   const current = isText(value) && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
   return (
-    <span className="office-doc-color" ref={(el) => {
-        if (current) el?.style.setProperty("--picked", current);
-        else el?.style.removeProperty("--picked");
-      }}
-    >
-      <Menu label={label} icon={icon} disabled={disabled} wide>
-        <Item onSelect={() => run((v) => v.ui.toolbar.execute(id, "none"))} checked={!current}>
-          {none}
-        </Item>
-        <div className="office-doc-swatches">
-          {colors.map((c) => (
-            <Dropdown.Item key={c.color} asChild onSelect={() => run((v) => v.ui.toolbar.execute(id, c.color))}>
-              <button type="button" className="office-doc-swatch" aria-label={t(c.de, c.en)} title={t(c.de, c.en)} data-active={current === c.color || undefined} ref={(el) => el?.style.setProperty("--swatch", c.color)} />
-            </Dropdown.Item>
-          ))}
-        </div>
-      </Menu>
-    </span>
+    <ToolMenu label={label} icon={<Tinted colour={current} icon={icon} />} disabled={disabled}>
+      <Item onSelect={() => run((v) => v.ui.toolbar.execute(id, "none"))} checked={!current}>
+        {none}
+      </Item>
+      <Swatches few label={label} colours={colours.map((c) => ({ colour: c.color, name: t(c.de, c.en) }))} value={current} onPick={(colour) => run((v) => v.ui.toolbar.execute(id, colour))} />
+    </ToolMenu>
   );
 }
 
@@ -245,13 +367,13 @@ function Align({ value, disabled, run }: { value: string; disabled: boolean; run
     ["justify", t("Blocksatz", "Justify"), <TextAlignJustify key="j" />],
   ] as const;
   return (
-    <Menu label={t("Ausrichtung", "Alignment")} icon={(all.find(([id]) => id === value) ?? all[0])[2]} disabled={disabled}>
+    <ToolMenu label={t("Ausrichtung", "Alignment")} icon={(all.find(([id]) => id === value) ?? all[0])[2]} disabled={disabled}>
       {all.map(([id, name, icon]) => (
         <Item key={id} icon={icon} checked={id === value} onSelect={() => run((v) => v.ui.toolbar.execute("text-align", id))}>
           {name}
         </Item>
       ))}
-    </Menu>
+    </ToolMenu>
   );
 }
 
@@ -259,17 +381,17 @@ function Spacing({ value, disabled, run }: { value: number; disabled: boolean; r
   const t = useT();
   const locale = useLocale();
   return (
-    <Menu label={t("Zeilenabstand", "Line spacing")} icon={<ArrowsInLineVertical />} disabled={disabled}>
+    <ToolMenu label={t("Zeilenabstand", "Line spacing")} icon={<ArrowsInLineVertical />} disabled={disabled}>
       {LINE_SPACINGS.map((n) => (
         <Item key={n} checked={Math.abs(value - n) < 0.02} onSelect={() => run((v) => v.ui.toolbar.execute("line-height", n))}>
           {n.toLocaleString(locale, { minimumFractionDigits: 1 })}
         </Item>
       ))}
-    </Menu>
+    </ToolMenu>
   );
 }
 
-function Link({ view, href, disabled, run, asked, label }: { view: DocView | null; href: unknown; disabled: boolean; run: Run; asked: number; label: string }) {
+function Link({ view, href, disabled, run, asked, keys }: { view: DocView | null; href: unknown; disabled: boolean; run: Run; asked: number; keys: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -311,9 +433,9 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
     });
   };
   return (
-    <Menu label={label} icon={<LinkSimple />} disabled={disabled} active={!!before} wide open={open} onOpenChange={show}>
+    <ToolMenu label={t("Link", "Link")} keys={keys} icon={<LinkSimple />} caret={false} disabled={disabled} active={!!before} open={open} onOpenChange={show}>
       <form
-        className="office-doc-link"
+        className="display-grid w-75 gap-2 p-2 max-phone:w-auto"
         // Typing here is not the menu's quick search.
         onKeyDown={(event) => event.key !== "Escape" && event.stopPropagation()}
         onSubmit={(event) => {
@@ -321,8 +443,17 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
           apply();
         }}
       >
-        <input ref={input} autoFocus type="text" inputMode="url" value={text} onChange={(event) => setText(event.target.value)} placeholder="https://" aria-label={t("Adresse des Links", "Link address")} />
-        <div>
+        <input
+          ref={input}
+          autoFocus
+          type="text"
+          inputMode="url"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="https://"
+          aria-label={t("Adresse des Links", "Link address")}
+        />
+        <div className="flex justify-end gap-1">
           {before && (
             <>
               {/^(https?:|mailto:|tel:)/i.test(before) && (
@@ -354,39 +485,12 @@ function Link({ view, href, disabled, run, asked, label }: { view: DocView | nul
           </Button>
         </div>
       </form>
-    </Menu>
-  );
-}
-
-function Picture({ view, disabled, run }: { view: DocView | null; disabled: boolean; run: Run }) {
-  const t = useT();
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <IconButton icon={<ImageIcon />} label={t("Bild einfügen", "Insert a picture")} disabled={disabled} onMouseDown={keepCaret} onClick={() => input.current?.click()} />
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
-        hidden
-        aria-hidden
-        tabIndex={-1}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (!file || !view) return;
-          pictureFor(file)
-            .then((picture) => run((v) => v.core().commands.setImage(picture)))
-            .catch(() => showNotice(t("Dieses Bild lässt sich nicht einfügen.", "This picture cannot be inserted.")));
-        }}
-      />
-    </>
+    </ToolMenu>
   );
 }
 
 function Tables({ commands, disabled, run }: { commands: Commands; disabled: boolean; run: Run }) {
   const t = useT();
-  const [size, setSize] = useState({ rows: 0, cols: 0 });
   const inside = commands["table-delete"] && !commands["table-delete"].disabled;
   const item = (id: Plain, name: string, icon?: ReactNode, danger = false) => (
     <Item icon={icon} disabled={!!commands[id]?.disabled} danger={danger} onSelect={() => run((v) => v.ui.toolbar.execute(id))}>
@@ -395,41 +499,24 @@ function Tables({ commands, disabled, run }: { commands: Commands; disabled: boo
   );
   if (inside)
     return (
-      <Menu label={t("Tabelle", "Table")} icon={<Table />} active disabled={false}>
+      <ToolMenu label={t("Tabelle", "Table")} icon={<Table />} active>
         {item("table-add-row-before", t("Zeile darüber", "Row above"), <Plus />)}
         {item("table-add-row-after", t("Zeile darunter", "Row below"), <Plus />)}
         {item("table-add-column-before", t("Spalte links", "Column left"), <Plus />)}
         {item("table-add-column-after", t("Spalte rechts", "Column right"), <Plus />)}
-        <Dropdown.Separator className="office-doc-line" />
+        <Line />
         {item("table-merge-cells", t("Zellen verbinden", "Merge cells"))}
         {item("table-split-cell", t("Zelle teilen", "Split cell"))}
         {item("table-remove-borders", t("Rahmen entfernen", "Remove borders"))}
-        <Dropdown.Separator className="office-doc-line" />
+        <Line />
         {item("table-delete-row", t("Zeile löschen", "Delete row"), <Trash />)}
         {item("table-delete-column", t("Spalte löschen", "Delete column"), <Trash />)}
         {item("table-delete", t("Tabelle löschen", "Delete table"), <Trash />, true)}
-      </Menu>
+      </ToolMenu>
     );
   return (
-    <Menu label={t("Tabelle einfügen", "Insert a table")} icon={<Table />} disabled={disabled} wide onOpenChange={() => setSize({ rows: 0, cols: 0 })}>
-      <div className="office-doc-grid">
-        {Array.from({ length: ROWS * COLS }, (_, i) => {
-          const rows = Math.floor(i / COLS) + 1,
-            cols = (i % COLS) + 1;
-          return (
-            <Dropdown.Item
-              key={i}
-              asChild
-              onFocus={() => setSize({ rows, cols })}
-              onPointerEnter={() => setSize({ rows, cols })}
-              onSelect={() => run((v) => v.ui.toolbar.execute("table-insert", { rows, cols }))}
-            >
-              <button type="button" aria-label={t(`${rows} Zeilen, ${cols} Spalten`, `${rows} rows, ${cols} columns`)} data-on={(rows <= size.rows && cols <= size.cols) || undefined} />
-            </Dropdown.Item>
-          );
-        })}
-      </div>
-      <p className="office-doc-grid-size">{size.rows ? `${size.rows} × ${size.cols}` : t("Größe wählen", "Choose a size")}</p>
-    </Menu>
+    <ToolMenu label={t("Tabelle einfügen", "Insert a table")} icon={<Table />} disabled={disabled}>
+      <SizeGrid onPick={(rows, cols) => run((v) => v.ui.toolbar.execute("table-insert", { rows, cols }))} />
+    </ToolMenu>
   );
 }

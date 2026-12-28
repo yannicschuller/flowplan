@@ -9,7 +9,7 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import type { Run } from "./menu";
+import type { Run } from "./run";
 import { replaced } from "./replaced";
 import { isComment } from "./view";
 import type { DocView } from "./core";
@@ -17,6 +17,10 @@ import type { DocView } from "./core";
 export type NewComment = { capture: SelectionCapture; text: string };
 type Comment = CommentsSlice["items"][number];
 type Change = TrackChangesSlice["items"][number];
+const NOTE = "display-grid gap-2 rounded-(--radius-md) border border-border bg-surface p-3 text-md data-active:border-primary";
+const PART = "mx-1 mt-3 mb-1 flex min-h-(--control-sm) items-center justify-between text-sm font-semibold text-secondary-text";
+const LIST = "m-0 display-grid list-none gap-2 p-0";
+const QUOTE = "block truncate rounded-none border-l-2 border-border p-0 pl-2 text-left text-sm text-secondary-text";
 
 export function Review({ view, me, readOnly, run, draft, endDraft, close }: { view: DocView; me: { name: string }; readOnly: boolean; run: Run; draft: NewComment | null; endDraft: () => void; close: () => void }) {
   const t = useT();
@@ -49,10 +53,10 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
   };
   // Two people of one name get a code behind it in the file.
   const by = (name: string | undefined, time: number | string | undefined) => (
-    <span className="office-doc-by">
+    <span className="flex min-w-0 items-center gap-2">
       <Avatar name={name || "?"} small />
-      <b>{name?.replace(/ \[sd-[\da-f-]+\]$/, "") || t("Unbekannt", "Unknown")}</b>
-      <time>{when(time)}</time>
+      <b className="truncate font-semibold">{name?.replace(/ \[sd-[\da-f-]+\]$/, "") || t("Unbekannt", "Unknown")}</b>
+      <time className="flex-none text-sm text-muted-foreground">{when(time)}</time>
     </span>
   );
   // A space alone would look like nothing.
@@ -61,21 +65,21 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
     Promise.resolve(view.ui[kind].scrollTo(id)).catch((error) => console.warn("The place in the text was not found", error));
   };
   const thread = ({ root, replies }: (typeof threads)[number]) => (
-    <li key={root.id} className="office-doc-note" data-active={active.includes(root.id) || undefined}>
-      <button type="button" className="office-doc-quote" onClick={() => show(root.id, "comments")}>
+    <li key={root.id} className={NOTE} data-active={active.includes(root.id) || undefined}>
+      <button type="button" className={QUOTE} onClick={() => show(root.id, "comments")}>
         {root.anchoredText || t("Kommentar", "Comment||noun")}
       </button>
       {[root, ...replies].map((c) => (
-        <div key={c.id} className="office-doc-comment">
+        <div key={c.id} className="relative display-grid gap-1">
           {by(c.creatorName, c.createdTime)}
-          <p>{c.text}</p>
+          <p className="m-0 leading-normal wrap-anywhere whitespace-pre-wrap">{c.text}</p>
           {!readOnly && c.creatorName === me.name && !c.imported && (
-            <IconButton size="sm" className="office-doc-comment-remove" icon={<Trash />} label={t("Kommentar löschen", "Delete comment")} onClick={() => run((v) => v.removeComment(c.id), false)} />
+            <IconButton size="sm" className="absolute top-0 right-0 pointer-coarse:-top-2.5 pointer-coarse:-right-2" icon={<Trash />} label={t("Kommentar löschen", "Delete comment")} onClick={() => run((v) => v.removeComment(c.id), false)} />
           )}
         </div>
       ))}
       {!readOnly && (
-        <div className="office-doc-note-tools">
+        <div className="flex flex-wrap gap-1">
           {root.status === "resolved" ? (
             <Button size="sm" variant="ghost" icon={<ArrowUUpLeft />} onClick={() => run((v) => v.settleComment(root.id, false), false)}>
               {t("Wieder öffnen", "Reopen")}
@@ -96,12 +100,12 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
     change.type === "insert" ? t("Eingefügt", "Inserted") : change.type === "delete" ? t("Gelöscht", "Deleted") : change.type === "format" ? t("Formatiert", "Formatted") : t("Ersetzt", "Replaced");
   const empty = !draft && !threads.length && !changes.length && !done.length;
   return (
-    <aside className="office-doc-review" aria-label={t("Kommentare und Änderungen", "Comments and changes")}>
-      <header>
-        <h2>{t("Kommentare und Änderungen", "Comments and changes")}</h2>
+    <aside className="office-doc-review flex min-h-0 w-80 flex-none flex-col border-l border-border bg-background max-phone:absolute max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-3 max-phone:max-h-3/5 max-phone:w-auto max-phone:rounded-t-(--radius-lg) max-phone:border-t max-phone:border-l-0 max-phone:shadow-md pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11" aria-label={t("Kommentare und Änderungen", "Comments and changes")}>
+      <header className="flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4">
+        <h2 className="m-0 text-base font-semibold">{t("Kommentare und Änderungen", "Comments and changes")}</h2>
         <IconButton size="sm" icon={<X />} label={t("Schließen", "Close")} onClick={close} />
       </header>
-      <div className="office-doc-review-list">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
         {draft && !readOnly && (
           <Compose
             quote={draft.text}
@@ -113,7 +117,7 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
           />
         )}
         {empty && (
-          <p className="office-doc-review-empty">
+          <p className="mx-1 my-2 text-md leading-normal text-secondary-text">
             {readOnly
               ? t("In diesem Dokument gibt es keine Kommentare und keine verfolgten Änderungen.", "This document has no comments and no tracked changes.")
               : t("Wähle Text aus, um ihn zu kommentieren. Mit „Änderungen verfolgen“ erscheinen deine Änderungen hier zum Annehmen oder Ablehnen.", "Select text to comment on it. With “Track changes” on, your changes show here to accept or reject.")}
@@ -121,13 +125,13 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
         )}
         {threads.length > 0 && (
           <section>
-            <h3>{t("Kommentare", "Comments")}</h3>
-            <ul>{threads.map(thread)}</ul>
+            <h3 className={PART}>{t("Kommentare", "Comments")}</h3>
+            <ul className={LIST}>{threads.map(thread)}</ul>
           </section>
         )}
         {changes.length > 0 && (
           <section>
-            <h3>
+            <h3 className={PART}>
               {t("Änderungen", "Changes")}
               {!readOnly && changes.length > 1 && (
                 <span>
@@ -140,20 +144,20 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
                 </span>
               )}
             </h3>
-            <ul>
+            <ul className={LIST}>
               {changes.map(({ id, change }) => (
-                <li key={id} className="office-doc-note" data-active={active.includes(id) || undefined}>
+                <li key={id} className={NOTE} data-active={active.includes(id) || undefined}>
                   {by(change.author, change.date)}
-                  <button type="button" className="office-doc-change" data-type={change.type} onClick={() => show(id, "trackChanges")}>
-                    <PencilLine aria-hidden />
-                    <span>
+                  <button type="button" className="flex justify-start gap-2 p-0 text-left leading-normal text-secondary-text" data-type={change.type} onClick={() => show(id, "trackChanges")}>
+                    <PencilLine className="mt-0.5 size-4 flex-none" aria-hidden />
+                    <span className="min-w-0 wrap-anywhere">
                       {kind(change)}
-                      {change.deletedText && change.type !== "insert" && <del>{said(change.deletedText)}</del>}
-                      {(change.insertedText || (!change.deletedText && change.excerpt)) && <ins>{said(change.insertedText || change.excerpt || "")}</ins>}
+                      {change.deletedText && change.type !== "insert" && <del className="ml-1 text-muted-foreground">{said(change.deletedText)}</del>}
+                      {(change.insertedText || (!change.deletedText && change.excerpt)) && <ins className="ml-1 text-foreground no-underline">{change.deletedText && change.type !== "insert" && "→ "}{said(change.insertedText || change.excerpt || "")}</ins>}
                     </span>
                   </button>
                   {!readOnly && (
-                    <div className="office-doc-note-tools">
+                    <div className="flex flex-wrap gap-1">
                       <Button size="sm" variant="ghost" icon={<Check />} onClick={() => run((v) => v.ui.trackChanges.accept(id), false)}>
                         {t("Annehmen", "Accept")}
                       </Button>
@@ -172,7 +176,7 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
             <Button size="sm" variant="ghost" aria-expanded={resolved} onClick={() => setResolved((on) => !on)}>
               {resolved ? t("Erledigte ausblenden", "Hide resolved") : t(`Erledigte zeigen (${done.length})`, `Show resolved (${done.length})`)}
             </Button>
-            {resolved && <ul>{done.map(thread)}</ul>}
+            {resolved && <ul className={LIST}>{done.map(thread)}</ul>}
           </section>
         )}
       </div>
@@ -190,7 +194,7 @@ function Compose({ quote, send, cancel }: { quote?: string; send: (text: string)
   };
   return (
     <form
-      className="office-doc-note office-doc-compose"
+      className={quote === undefined ? "display-grid flex-1 gap-2" : NOTE}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -205,9 +209,9 @@ function Compose({ quote, send, cancel }: { quote?: string; send: (text: string)
         }
       }}
     >
-      {quote && <span className="office-doc-quote">{quote}</span>}
-      <textarea ref={area} rows={2} value={text} onChange={(event) => setText(event.target.value)} placeholder={quote ? t("Kommentar schreiben …", "Write a comment …") : t("Antwort schreiben …", "Write a reply …")} aria-label={quote ? t("Kommentar", "Comment||noun") : t("Antwort", "Reply||noun")} />
-      <div className="office-doc-note-tools">
+      {quote && <span className={QUOTE}>{quote}</span>}
+      <textarea ref={area} className="min-h-15 w-full text-md max-phone:text-field pointer-coarse:text-field" rows={2} value={text} onChange={(event) => setText(event.target.value)} placeholder={quote ? t("Kommentar schreiben …", "Write a comment …") : t("Antwort schreiben …", "Write a reply …")} aria-label={quote ? t("Kommentar", "Comment||noun") : t("Antwort", "Reply||noun")} />
+      <div className="flex flex-wrap justify-end gap-1">
         <Button size="sm" variant="ghost" onClick={cancel}>
           {t("Abbrechen", "Cancel")}
         </Button>

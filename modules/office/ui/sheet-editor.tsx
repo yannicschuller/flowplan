@@ -17,6 +17,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import type { OfficeEditorProps } from "./types";
+import { Note } from "./frame";
 import { clear, freeze, frozen, hidden, hide, insert, remove, toggle } from "./sheet/actions";
 import { LANGUAGES } from "./sheet/book";
 import { CELLS, copyCells, pasteCells, type Clipping, type Pasted } from "./sheet/clipboard";
@@ -34,7 +35,11 @@ import { Tabs } from "./sheet/tabs";
 import { gatherHandles } from "./sheet/handles";
 import { notePen } from "./sheet/pen";
 import { sheetFormats } from "./sheet/formats";
-import { Item, Line, menuHost, placeAt, Toolbar, type Grid } from "./sheet/toolbar";
+import { IconButton } from "@/modules/ui/ui/ui-kit";
+import { menuHost } from "./menu-host";
+import { placeAt, type Grid } from "./sheet/menu";
+import { Toolbar } from "./sheet/toolbar";
+import { Item, Line } from "./tools";
 import { catchTyping, waiting } from "./sheet/typing";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
@@ -226,7 +231,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   const [finding, setFinding] = useState<"find" | "replace" | null>(null);
   const close = () => {
     setShown(null);
-    const chart = view.chart && host?.closest(".sheet-body")?.querySelector<HTMLElement>(`[data-chart="${CSS.escape(view.chart)}"][tabindex]`);
+    const chart = view.chart && host?.closest(".office-sheet-body")?.querySelector<HTMLElement>(`[data-chart="${CSS.escape(view.chart)}"][tabindex]`);
     if (chart) chart.focus({ preventScroll: true });
     else grid.focus();
   };
@@ -413,7 +418,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     }
   };
 
-  const searchField = () => host?.closest(".sheet-editor")?.querySelector<HTMLInputElement>(".sheet-find input");
+  const searchField = () => host?.closest(".office-sheet-editor")?.querySelector<HTMLInputElement>("[role=search] input");
   const shortcuts = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (view.still || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || (key !== "f" && (key !== "h" || readOnly || event.metaKey))) return;
@@ -499,25 +504,25 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   } satisfies Record<Unseen, string>;
   const component = useMemo(() => host && <IronCalc ref={library} model={view.model} rootContainer={host} canEdit={!readOnly} />, [host, view, readOnly]);
   return (
-    <div className="sheet-editor" data-readonly={readOnly || undefined} onKeyDownCapture={shortcuts}>
+    <div className="office-sheet-editor flex min-h-0 min-w-0 flex-1 flex-col" data-readonly={readOnly || undefined} onKeyDownCapture={shortcuts}>
       {/* While the focus is in here, the grid does not take it back: it
           spares elements of this class. */}
       {!readOnly && (
-        <div className="ic-border-picker sheet-part">
+        <div className="ic-border-picker contents font-inherit">
           <Toolbar view={view} grid={grid} show={show} find={find} />
         </div>
       )}
       {unseen.length > 0 && !noted && (
-        <div className="office-note sheet-note" role="note">
-          <Info size={18} aria-hidden />
-          <span>{t(`Hier nicht zu sehen: ${unseen.map((one) => names[one]).join(", ")}. In der Datei bleiben sie erhalten.`, `Not shown here: ${unseen.map((one) => names[one]).join(", ")}. They stay in the file.`)}</span>
-          <button type="button" className="icon-button" onClick={() => setNoted(true)} aria-label={t("Hinweis schließen", "Close this note")}>
-            <X size={16} />
-          </button>
-        </div>
+        <Note
+          role="note"
+          icon={<Info size={18} aria-hidden />}
+          actions={<IconButton size="sm" className="tasks-field-touch:size-11" icon={<X />} label={t("Hinweis schließen", "Close this note")} onClick={() => setNoted(true)} />}
+        >
+          {t(`Hier nicht zu sehen: ${unseen.map((one) => names[one]).join(", ")}. In der Datei bleiben sie erhalten.`, `Not shown here: ${unseen.map((one) => names[one]).join(", ")}. They stay in the file.`)}
+        </Note>
       )}
       {finding && (
-        <div className="ic-border-picker sheet-part">
+        <div className="ic-border-picker contents font-inherit">
           <FindBar
             view={view}
             replace={finding === "replace"}
@@ -529,13 +534,13 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           />
         </div>
       )}
-      <div className="sheet-work">
-        <div className="sheet-body">
-          <div className="ic-border-picker sheet-part">
+      <div className="relative flex min-h-0 flex-1">
+        <div className="office-sheet-body relative min-h-0 min-w-0 flex-1">
+          <div className="ic-border-picker contents font-inherit">
             <NameBox view={view} grid={grid} />
           </div>
           <div
-            className="office-sheet-grid"
+            className="office-sheet-grid absolute inset-0"
             ref={setHost}
             onCopyCapture={(event) => copy(event, false)}
             onCutCapture={(event) => copy(event, true)}
@@ -557,7 +562,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
             <Suspense fallback={null}>{component}</Suspense>
           </div>
           {charted && (
-            <div className="ic-border-picker sheet-part">
+            <div className="ic-border-picker contents font-inherit">
               <Suspense>
                 <Charts view={view} readOnly={readOnly} editing={shown === "chart"} edit={() => setShown("chart")} leave={() => grid.focus()} />
               </Suspense>
@@ -565,13 +570,13 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           )}
           <Overlay view={view} peers={peers} />
           {!readOnly && (
-            <div className="ic-border-picker sheet-part">
+            <div className="ic-border-picker contents font-inherit">
               <ListArrow view={view} grid={grid} />
             </div>
           )}
         </div>
         {shown && !readOnly && (
-          <div className="ic-border-picker sheet-part">
+          <div className="ic-border-picker contents font-inherit">
             {shown === "rules" && <RulesPanel view={view} close={close} />}
             {shown === "list" && <ListPanel view={view} close={close} />}
             {shown === "chart" && (
@@ -587,7 +592,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           </div>
         )}
       </div>
-      <div className="ic-border-picker sheet-part">
+      <div className="ic-border-picker contents font-inherit">
         <Tabs view={view} grid={grid} readOnly={readOnly} />
       </div>
       {menu && (
@@ -597,7 +602,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
           </Dropdown.Trigger>
           <Dropdown.Portal container={menuHost()}>
             <MenuContent
-              className="dropdown sheet-menu"
+              className="dropdown min-w-50"
               align="start"
               sideOffset={2}
               collisionPadding={safeCollisionPadding()}
@@ -720,7 +725,7 @@ function NameBox({ view, grid }: { view: SheetView; grid: Grid }) {
     [wrong, setWrong] = useState(false);
   return (
     <input
-      className="sheet-name"
+      className="absolute top-1 left-2 z-3 h-(--control-sm) w-23 px-2 py-0 text-md tabular-nums not-focus:border-transparent not-focus:bg-transparent hover:not-focus:bg-hover aria-invalid:border-danger max-phone:left-1 max-phone:w-19 tasks-field-touch:top-0 tasks-field-touch:h-11 tasks-field-touch:text-field"
       aria-label={t("Zelle, zu der es geht", "Cell to go to")}
       aria-invalid={wrong}
       title={t("Zelle, Bereich oder Name", "Cell, range or name")}

@@ -48,6 +48,8 @@ Die Editoren sind neu. Sie können das Übliche, nicht alles, was Word, Excel un
 
 Oben siehst du, ob alles gespeichert ist und wer noch in der Datei ist. **Gespeichert** heißt: Es steht in der Datei. Schließt du den Tab vorher, fragt der Browser nach. Schließt du ihn trotzdem, kommen die Änderungen in die Datei, sobald jemand sie wieder im Editor zum Bearbeiten öffnet.
 
+Alle Werkzeuge stehen in einer Zeile. Auf dem Handy oder in einem schmalen Fenster stehen die ohne Platz unter **Weitere Werkzeuge** (**⋯**).
+
 ### Herunterladen
 
 **Herunterladen** oben rechts öffnet ein Menü. **Word**, **Excel** oder **PowerPoint** lädt die Datei selbst. Die anderen Formate entstehen im Browser aus dem, was gerade offen ist, auch wenn es noch nicht gespeichert ist.

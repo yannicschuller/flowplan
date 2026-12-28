@@ -16,7 +16,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { columnsOf, insert, MOST_ROWS, occupied, placeFor, table } from "./database";
 import { areaName } from "./refs";
-import { Field, Panel } from "./panel";
+import { Field, FORM, Note, Panel } from "./panel";
 import type { SheetView } from "./view";
 
 type Schema = { id: string; fields: Property[]; views: View[] };
@@ -92,7 +92,7 @@ export function DatabasePanel({ view, close }: { view: SheetView; close: () => v
         </Button>
       }
     >
-      <form className="sheet-form" onSubmit={(event) => {
+      <form className={FORM} onSubmit={(event) => {
           event.preventDefault();
           put().catch(console.error);
         }}>
@@ -110,7 +110,7 @@ export function DatabasePanel({ view, close }: { view: SheetView; close: () => v
             </Select>
           </Field>
         ) : (
-          <p className="sheet-panel-text">{t("Du hast noch keine Datenbank in diesem Arbeitsbereich.", "You have no database in this workspace yet.")}</p>
+          <Note>{t("Du hast noch keine Datenbank in diesem Arbeitsbereich.", "You have no database in this workspace yet.")}</Note>
         )}
         {chosen && (
           <Field label={t("Ansicht", "View")} hint={t("Ihre Spalten, Filter und Sortierung gelten.", "Its columns, filters and sorting apply.")}>
@@ -123,12 +123,12 @@ export function DatabasePanel({ view, close }: { view: SheetView; close: () => v
             </Select>
           </Field>
         )}
-        <p className="sheet-panel-text">
+        <Note>
           {t(
             `Die Datensätze stehen dann ab der gewählten Zelle in der Tabelle, höchstens ${MOST_ROWS.toLocaleString(LOCALE_TAG)}. Spätere Änderungen in der Datenbank kommen nicht nach. Alle, die diese Datei öffnen dürfen, sehen die Werte.`,
             `The records are then in the sheet from the chosen cell on, ${MOST_ROWS.toLocaleString(LOCALE_TAG)} at most. Later changes in the database do not follow. Everyone who may open this file sees the values.`,
           )}
-        </p>
+        </Note>
       </form>
     </Panel>
   );

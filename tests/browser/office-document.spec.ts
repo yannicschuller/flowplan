@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { zipEntries } from "../../modules/office/office-doc-losses";
+import { officeTool } from "./office-tools";
 
 // The text document editor: a document made in a folder opens in Flowplan's
 // own editor, takes text and a style, keeps both after a reload, and somebody
@@ -119,18 +120,29 @@ async function fresh(tab: Page, info: TestInfo, title: string) {
   };
 }
 // Lines with the style "Überschrift 1" and one of text under each.
+// A paragraph's style: a Select in the bar, a menu in "More tools" on a phone.
+async function style(tab: Page, name: string) {
+  const select = tab.getByRole("combobox", { name: "Absatzformat" });
+  if (await select.count()) {
+    await select.selectOption({ label: name });
+    return;
+  }
+  await (await officeTool(tab, "Absatzformat")).click();
+  await tab.getByRole("menu", { name: "Absatzformat" }).getByRole("menuitem", { name, exact: true }).click();
+  await expect(tab.getByRole("menu")).toHaveCount(0);
+}
 async function chapters(tab: Page, names: string[]) {
   for (const name of names) {
-    await tab.getByRole("combobox", { name: "Absatzformat" }).selectOption({ label: "Überschrift 1" });
+    await style(tab, "Überschrift 1");
     await tab.keyboard.type(name);
     await tab.keyboard.press("Enter");
-    await tab.getByRole("combobox", { name: "Absatzformat" }).selectOption({ label: "Standard" });
+    await style(tab, "Standard");
     await tab.keyboard.type(`Text zu ${name}`);
     await tab.keyboard.press("Enter");
   }
 }
 const insert = async (tab: Page, item: string | RegExp) => {
-  await tab.getByRole("button", { name: "Einfügen", exact: true }).click();
+  await (await officeTool(tab, "Einfügen")).click();
   await tab.getByRole("menuitem", { name: item, exact: true }).click();
 };
 const saved = { timeout: 90_000, intervals: [2000] };
@@ -140,7 +152,7 @@ test("a text document: a menu stays open when somebody else begins to write", as
   const other = await visitor(browser, tab);
   await other.goto(tab.url());
   await ready(other);
-  await tab.getByRole("button", { name: "Zeilenabstand", exact: true }).click();
+  await (await officeTool(tab, "Zeilenabstand")).click();
   const menu = tab.getByRole("menu", { name: "Zeilenabstand" });
   await expect(menu).toBeVisible();
   // With the first words the document of whoever wrote them is everybody's.
@@ -176,7 +188,7 @@ test("a text document: page setup for everybody and in the file", async ({ page:
   await ready(other);
   await expect(pages(other)).toContainText("Breite Tabelle");
 
-  await tab.getByRole("button", { name: "Seite einrichten" }).click();
+  await (await officeTool(tab, "Seite einrichten")).click();
   const dialog = tab.getByRole("dialog", { name: "Seite einrichten" });
   await dialog.getByRole("combobox", { name: "Papierformat", exact: true }).selectOption("a5");
   await dialog.getByText("Querformat", { exact: true }).click();
@@ -231,18 +243,17 @@ test("a text document: footnotes written, changed and deleted", async ({ page: t
 test("a text document: outline to jump with", async ({ page: tab }, info) => {
   const { done } = await fresh(tab, info, "Gliederung");
   await chapters(tab, ["Lage"]);
-  for (let i = 0; i < 2; i++) await insert(tab, /^Seitenumbruch \((Strg\+|⌘)↵\)$/);
+  for (let i = 0; i < 2; i++) await insert(tab, /^Seitenumbruch\s*(Strg\+|⌘)↵$/);
   await chapters(tab, ["Ausblick"]);
-  const toggle = tab.getByRole("button", { name: "Gliederung", exact: true });
   const nav = tab.getByRole("navigation", { name: "Gliederung" });
   const top = () => tab.locator(".office-doc-stage").evaluate((el) => el.scrollTop);
-  await toggle.click();
+  await (await officeTool(tab, "Gliederung")).click();
   await nav.getByRole("button", { name: "Lage" }).click();
   await expect.poll(top).toBeLessThan(400);
   if (info.project.name === "mobile") {
     // A sheet over the pages: gone once it has done its work.
     await expect(nav).toHaveCount(0);
-    await toggle.click();
+    await (await officeTool(tab, "Gliederung")).click();
   }
   await nav.getByRole("button", { name: "Ausblick" }).click();
   await expect.poll(top).toBeGreaterThan(600);
@@ -251,7 +262,7 @@ test("a text document: outline to jump with", async ({ page: tab }, info) => {
     await tab.reload();
     await ready(tab);
     await expect(nav).toBeVisible();
-    await toggle.click();
+    await (await officeTool(tab, "Gliederung")).click();
     await expect(nav).toHaveCount(0);
   }
   await done();

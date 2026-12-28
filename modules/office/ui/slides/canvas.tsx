@@ -35,6 +35,19 @@ type Props = {
 };
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 const LINE_HANDLES = ["start", "end"] as const;
+const PLACES = {
+  nw: "top-0 left-0 cursor-nwse-resize",
+  n: "top-0 left-1/2 cursor-ns-resize",
+  ne: "top-0 left-full cursor-nesw-resize",
+  e: "top-1/2 left-full cursor-ew-resize",
+  se: "top-full left-full cursor-nwse-resize",
+  s: "top-full left-1/2 cursor-ns-resize",
+  sw: "top-full left-0 cursor-nesw-resize",
+  w: "top-1/2 left-0 cursor-ew-resize",
+  turn: "-top-6 left-1/2 cursor-grab pointer-coarse:-top-8",
+  start: "cursor-crosshair",
+  end: "cursor-crosshair",
+};
 function fitting(room: { w: number; h: number }, deck: Pick<Deck, "w" | "h">): number {
   const margin = room.w < 600 ? 12 : 32;
   return Math.max(0.05, Math.min((room.w - margin * 2) / deck.w, (room.h - margin * 2) / deck.h));
@@ -352,7 +365,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
   return (
     <div
       ref={room}
-      className="os-room"
+      className="os-room relative display-grid min-h-0 flex-1 touch-pan-x touch-pan-y place-content-center-safe overflow-auto bg-surface outline-none select-none"
       tabIndex={-1}
       data-busy={Object.keys(drafts).length > 0 || undefined}
       onPointerDown={down}
@@ -384,12 +397,12 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
       <div ref={(el) => {
         sheet.current = el;
         css({ width: frame.deck.w * scale, height: frame.deck.h * scale })(el);
-      }} className="os-sheet" role="group" aria-label={t(`Folie ${frame.number}`, `Slide ${frame.number}`)}>
+      }} className="os-sheet relative m-3 shadow-md ring-1 ring-border" role="group" aria-label={t(`Folie ${frame.number}`, `Slide ${frame.number}`)}>
         {/* What is on it, for screen readers and the keyboard. */}
         {readOnly ? (
           <p className="sr-only">{slideText(slide)}</p>
         ) : (
-          <ul className="sr-only os-list" aria-label={t("Elemente der Folie", "Elements of the slide")}>
+          <ul className="sr-only m-0" aria-label={t("Elemente der Folie", "Elements of the slide")}>
             {stacked(slide.els).map((el) =>
               el.kind === "other" && el.what === "hidden" ? null : (
                 <li key={el.id}>
@@ -401,45 +414,56 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
             )}
           </ul>
         )}
-        <div className="os-scaled" aria-hidden={!editing || undefined} ref={css({ transform: `scale(${scale})` })}>
+        <div className="absolute top-0 left-0 block origin-top-left" aria-hidden={!editing || undefined} ref={css({ transform: `scale(${scale})` })}>
           <EditContext.Provider value={slot}>
             <SlideView slide={shown} layout={layout} frame={frame} />
           </EditContext.Provider>
         </div>
-        <div className="os-over">
+        <div className="pointer-events-none absolute inset-0">
           {others.flatMap((p) =>
             p.els.map((id) => {
               const el = shown.els.find((e) => e.id === id);
-              return el ? <Rim key={p.client + id} el={el} scale={scale} className="os-peer" peer={p.user} /> : null;
+              return el ? <Rim key={p.client + id} el={el} scale={scale} peer={p.user} /> : null;
             }),
           )}
           {els.map((el) => (
-            <Rim key={el.id} el={el} scale={scale} className="os-frame" editing={editing?.id === el.id} readOnly={readOnly}>
+            <Rim key={el.id} el={el} scale={scale} editing={editing?.id === el.id} readOnly={readOnly}>
               {handles && el.kind !== "line" && (
                 <>
                   {HANDLES.map((h) => (
-                    <i key={h} data-handle={h} />
+                    <Handle key={h} at={h} />
                   ))}
-                  {el.kind !== "table" && el.kind !== "native" && el.kind !== "other" && <i data-handle="turn" />}
+                  {el.kind !== "table" && el.kind !== "native" && el.kind !== "other" && <Handle at="turn" />}
                 </>
               )}
-              {handles && el.kind === "line" && lineEnds(el).map(([x, y], i) => <i key={LINE_HANDLES[i]} data-handle={LINE_HANDLES[i]} ref={css({ left: x * scale, top: y * scale })} />)}
+              {handles && el.kind === "line" && lineEnds(el).map(([x, y], i) => <Handle key={LINE_HANDLES[i]} at={LINE_HANDLES[i]} x={x * scale} y={y * scale} />)}
             </Rim>
           ))}
           {guides.map((g, i) => (
-            <span key={i} className="os-guide" data-way={g.x === undefined ? "across" : "down"} ref={css(g.x === undefined ? { top: g.y! * scale } : { left: g.x * scale })} />
+            <span key={i} className={`absolute bg-primary ${g.x === undefined ? "inset-x-0 h-px" : "inset-y-0 w-px"}`} data-way={g.x === undefined ? "across" : "down"} ref={css(g.x === undefined ? { top: g.y! * scale } : { left: g.x * scale })} />
           ))}
-          {mark && <span className="os-mark" ref={css({ left: mark.x * scale, top: mark.y * scale, width: mark.w * scale, height: mark.h * scale })} />}
+          {mark && <span className="absolute border border-primary bg-primary/12" ref={css({ left: mark.x * scale, top: mark.y * scale, width: mark.w * scale, height: mark.h * scale })} />}
         </div>
       </div>
     </div>
   );
 }
 
-function Rim({ el, scale, className, peer, editing, readOnly, children }: { el: El; scale: number; className: string; peer?: { id: string; name: string }; editing?: boolean; readOnly?: boolean; children?: React.ReactNode }) {
+// Easier to catch than it looks.
+function Handle({ at, x, y }: { at: keyof typeof PLACES; x?: number; y?: number }) {
   return (
-    <div className={className} data-kind={el.kind} data-editing={editing || undefined} data-fixed={readOnly || undefined} ref={css({ left: el.x * scale, top: el.y * scale, width: el.w * scale, height: el.h * scale, transform: el.rot ? `rotate(${el.rot}deg)` : undefined, "--peer": peer && cursorColor(peer.id) })}>
-      {peer && <span>{peer.name}</span>}
+    <i
+      data-handle={at}
+      className={`absolute -m-1.25 size-2.5 touch-none border-[0.09375rem] border-primary bg-white after:absolute after:-inset-1.75 after:content-[''] pointer-coarse:-m-2 pointer-coarse:size-4 pointer-coarse:after:-inset-3.5 ${at === "turn" || at === "start" || at === "end" ? "rounded-full" : "rounded-(--radius-xs)"} ${PLACES[at]}`}
+      ref={css({ left: x, top: y })}
+    />
+  );
+}
+
+function Rim({ el, scale, peer, editing, readOnly, children }: { el: El; scale: number; peer?: { id: string; name: string }; editing?: boolean; readOnly?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className={peer ? "absolute outline-2 outline-offset-2 outline-(--peer)" : "pointer-events-auto absolute cursor-move touch-none outline-2 outline-primary data-[kind=line]:outline-none data-editing:pointer-events-none data-editing:outline-1 data-editing:outline-dashed data-fixed:pointer-events-none"} data-kind={el.kind} data-editing={editing || undefined} data-fixed={readOnly || undefined} ref={css({ left: el.x * scale, top: el.y * scale, width: el.w * scale, height: el.h * scale, transform: el.rot ? `rotate(${el.rot}deg)` : undefined, "--peer": peer && cursorColor(peer.id) })}>
+      {peer && <span className="absolute bottom-full -left-1 mb-1 rounded-(--radius-xs) bg-(--peer) px-1.5 py-px text-xs font-semibold whitespace-nowrap text-white">{peer.name}</span>}
       {children}
     </div>
   );

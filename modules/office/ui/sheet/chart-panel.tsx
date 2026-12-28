@@ -13,9 +13,9 @@ import { foreignText, kindName } from "./chart-names";
 import { isRound, LEGENDS } from "./chart-xml";
 import { COLORS, plain } from "./charts";
 import type { Kind, Source, Spec } from "./op";
-import { areasOf, chosenOf, Field, Panel, shortName, Tick } from "./panel";
+import { areasOf, chosenOf, Field, FORM, Group, Note, Panel, shortName, Tick } from "./panel";
 import { quoted } from "./refs";
-import { ColourButton } from "./toolbar";
+import { ColourButton } from "./menu";
 import type { SheetView } from "./view";
 
 const KINDS: Kind[] = ["column", "bar", "line", "area", "pie", "doughnut", "scatter"];
@@ -47,7 +47,7 @@ export function ChartPanel({ view, close }: { view: SheetView; close: () => void
   if (!chart)
     return (
       <Panel title={title} close={close}>
-        <p className="sheet-panel-text">{t("Wähle ein Diagramm in diesem Blatt, um es zu bearbeiten.", "Choose a chart in this sheet to edit it.")}</p>
+        <Note>{t("Wähle ein Diagramm in diesem Blatt, um es zu bearbeiten.", "Choose a chart in this sheet to edit it.")}</Note>
       </Panel>
     );
   const remove = () => {
@@ -70,7 +70,7 @@ export function ChartPanel({ view, close }: { view: SheetView; close: () => void
         </>
       }
     >
-      {chart.spec.kind === "other" ? <p className="sheet-panel-text">{foreignText(chart.spec, t)}</p> : <Form key={`${of.s}:${chart.id}`} view={view} version={version} spec={chart.spec} kind={chart.spec.kind} set={(spec) => view.run([{ k: "chart", s: of.s, id: chart.id, spec: plain(spec) }])} />}
+      {chart.spec.kind === "other" ? <Note>{foreignText(chart.spec, t)}</Note> : <Form key={`${of.s}:${chart.id}`} view={view} version={version} spec={chart.spec} kind={chart.spec.kind} set={(spec) => view.run([{ k: "chart", s: of.s, id: chart.id, spec: plain(spec) }])} />}
     </Panel>
   );
 }
@@ -120,7 +120,7 @@ function Form({ view, version, spec, kind, set }: { view: SheetView; version: st
     set({ ...spec, series: spec.series.map((one, n) => (round ? { ...one, points: { ...one.points, [i]: value } } : n === i ? { ...one, color: value } : one)) });
   };
   return (
-    <form className="sheet-form" onSubmit={(event) => event.preventDefault()}>
+    <form className={FORM} onSubmit={(event) => event.preventDefault()}>
       <Field label={t("Art", "Kind")}>
         <Select value={kind} onChange={(event) => set(asKind(spec, chosenOf(KINDS, event.target.value, kind), group))}>
           {KINDS.map((one) => (
@@ -144,7 +144,7 @@ function Form({ view, version, spec, kind, set }: { view: SheetView; version: st
           <Field label={t("Zellbereich", "Cell range")} wrong={wrong} hint={block ? undefined : t("Die Werte stehen an mehreren Stellen. Ein Bereich hier ersetzt sie.", "The values are in several places. A range here replaces them.")}>
             <Text value={rangeText} spellCheck={false} autoCapitalize="characters" onDone={ranged} />
           </Field>
-          <Button size="sm" onClick={chosen}>
+          <Button size="sm" className="tasks-field-touch:h-11" onClick={chosen}>
             {t("Markierte Zellen verwenden", "Use the selected cells")}
           </Button>
           {block && (
@@ -192,14 +192,13 @@ function Form({ view, version, spec, kind, set }: { view: SheetView; version: st
         {round ? t("Anteile anzeigen", "Show shares") : t("Werte anzeigen", "Show values")}
       </Tick>
       {colours.length > 0 && (
-        <fieldset className="sheet-look">
-          <legend>{t("Farben", "Colours")}</legend>
-          <div className="sheet-chart-colours">
+        <Group label={t("Farben", "Colours")}>
+          <div className="flex min-w-0 flex-wrap gap-1">
             {colours.map(({ name, value }, i) => (
               <ColourButton key={i} label={name} value={value === "none" ? "" : value.slice(0, 7)} empty={t("Standardfarbe", "Default colour")} pick={(colour) => paint(i, colour)} />
             ))}
           </div>
-        </fieldset>
+        </Group>
       )}
     </form>
   );

@@ -10,7 +10,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { DialogFooter, Segmented, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
 import type { FooterNumbers } from "@/modules/office/office-doc-footer";
 import { cm, fits, MARGINS, marginsOf, PAPERS, paperOf, readCm, turned, type PageMargins } from "@/modules/office/office-doc-page";
-import { backToText, type Run } from "./menu";
+import { backToText, type Run } from "./run";
 import { changeSetup, readSetup, type SectionSetup, type SetupChange } from "./page";
 import type { DocView } from "./core";
 
@@ -25,7 +25,7 @@ export function PageDialog({ view, run, onClose }: { view: DocView; run: Run; on
   // Closed again it is taken away, so this is what holds when it opens.
   const [{ sections, current }] = useState(() => readSetup(view));
   return (
-    <Modal open onClose={onClose} title={t("Seite einrichten", "Page setup")} className="office-doc-page" onCloseAutoFocus={backToText(view)}>
+    <Modal open onClose={onClose} title={t("Seite einrichten", "Page setup")} onCloseAutoFocus={backToText(view)}>
       <PageForm sections={sections} current={current} onClose={onClose} apply={(change, section) => run((v) => changeSetup(v, change, section, t("Seite # von ##", "Page # of ##")), false)} />
     </Modal>
   );
@@ -65,11 +65,11 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
   };
   const names = { top: t("Oben", "Top"), bottom: t("Unten", "Bottom"), left: t("Links", "Left"), right: t("Rechts", "Right") };
   return (
-    <form className="office-doc-page-form" onSubmit={submit} noValidate>
+    <form className="display-grid gap-4" onSubmit={submit} noValidate>
       {sections.length > 1 && (
         <SettingsGroup>
           <SettingsRow label={t("Gilt für", "Applies to")} htmlFor={`${id}-scope`} inline>
-            <Select id={`${id}-scope`} value={section === null ? "all" : "one"} onChange={(event) => setSection(event.target.value === "all" ? null : current)}>
+            <Select id={`${id}-scope`} className="max-w-60" value={section === null ? "all" : "one"} onChange={(event) => setSection(event.target.value === "all" ? null : current)}>
               <option value="one">{t(`Diesen Abschnitt (${current + 1} von ${sections.length})`, `This section (${current + 1} of ${sections.length})`)}</option>
               <option value="all">{t("Ganzes Dokument", "Whole document")}</option>
             </Select>
@@ -78,7 +78,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
       )}
       <SettingsGroup title={t("Papier", "Paper")}>
         <SettingsRow label={t("Papierformat", "Paper size")} htmlFor={`${id}-paper`} inline>
-          <Select id={`${id}-paper`} value={paper} onChange={(event) => setPaper(event.target.value)}>
+          <Select id={`${id}-paper`} className="max-w-60" value={paper} onChange={(event) => setPaper(event.target.value)}>
             {!paperOf(now.size) && <option value="">{t("Eigene Größe", "Custom size")}</option>}
             {PAPERS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -104,6 +104,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
         <SettingsRow label={t("Vorlage", "Preset")} htmlFor={`${id}-margins`} inline>
           <Select
             id={`${id}-margins`}
+            className="max-w-60"
             value={preset ?? ""}
             onChange={(event) => {
               const picked = MARGINS.find((m) => m.id === event.target.value);
@@ -119,11 +120,11 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
           </Select>
         </SettingsRow>
         <SettingsBlock>
-          <div className="office-doc-page-sides">
+          <div className="display-grid grid-cols-4 gap-3 max-phone:grid-cols-2">
             {SIDES.map((side) => (
-              <label key={side}>
+              <label key={side} className="m-0 gap-1 text-sm text-secondary-text">
                 <span>{names[side]} (cm)</span>
-                <input inputMode="decimal" autoComplete="off" value={fields[side]} aria-invalid={!!problem || undefined} aria-describedby={problem ? `${id}-problem` : undefined} onChange={(event) => setFields({ ...fields, [side]: event.target.value })} />
+                <input className="w-full text-base text-foreground tabular-nums" inputMode="decimal" autoComplete="off" value={fields[side]} aria-invalid={!!problem || undefined} aria-describedby={problem ? `${id}-problem` : undefined} onChange={(event) => setFields({ ...fields, [side]: event.target.value })} />
               </label>
             ))}
           </div>
@@ -138,6 +139,7 @@ function PageForm({ sections, current, apply, onClose }: { sections: SectionSetu
         <SettingsRow label={t("Position", "Position")} hint={numbers === "own" ? t("Die Fußzeile hat schon eine eigene Seitenzahl. Sie bleibt, wie sie ist.", "The footer already has a page number of its own. It stays as it is.") : undefined} htmlFor={`${id}-numbers`} inline>
           <Select
             id={`${id}-numbers`}
+            className="max-w-60"
             value={numbers === "own" ? "own" : (numbers?.place ?? "none")}
             onChange={(event) => {
               const { value } = event.target;

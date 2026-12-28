@@ -9,7 +9,7 @@ import { listHere, LONGEST, typedList, typedValues } from "./lists";
 import type { List, ListBody, Op } from "./op";
 import { areaName } from "./refs";
 import { corner, placedList } from "./own";
-import { areasOf, chosenOf, Field, Panel, showWrong, useAreas, useTerms } from "./panel";
+import { areasOf, chosenOf, Field, FORM, Note, Panel, showWrong, useAreas, useTerms } from "./panel";
 import type { SheetView } from "./view";
 
 // "A2:A9" stays there for every cell; whole formulas are taken as they are.
@@ -80,7 +80,7 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
       }
     >
       <form
-        className="sheet-form"
+        className={FORM}
         ref={form}
         onSubmit={(event) => {
           event.preventDefault();
@@ -113,7 +113,7 @@ export function ListPanel({ view, close }: { view: SheetView; close: () => void 
             <option value="none">{t("Erlauben", "Allow")}</option>
           </Select>
         </Field>
-        {places && <p className="sheet-panel-text">{t(`In der Zelle öffnet der Pfeil oder Alt+↓ die Liste, z. B. in ${first}.`, `In the cell, the arrow or Alt+↓ opens the list, e.g. in ${first}.`)}</p>}
+        {places && <Note>{t(`In der Zelle öffnet der Pfeil oder Alt+↓ die Liste, z. B. in ${first}.`, `In the cell, the arrow or Alt+↓ opens the list, e.g. in ${first}.`)}</Note>}
       </form>
     </Panel>
   );

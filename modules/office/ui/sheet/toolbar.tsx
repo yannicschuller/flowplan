@@ -1,7 +1,7 @@
 "use client";
-// The tools above a spreadsheet. They show what the chosen cell looks like
-// and change the selection (actions.ts); in a narrow window they scroll
-// sideways. Pressing one leaves the focus in the grid, so typing goes on.
+// The toolbar of spreadsheets (modules/office/ui/tools.tsx). The tools show
+// what the chosen cell looks like and change the selection (actions.ts).
+// Pressing one leaves the focus in the grid, so typing goes on.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   AlignBottom,
@@ -10,26 +10,26 @@ import {
   ArrowClockwise,
   ArrowCounterClockwise,
   ArrowsMerge,
-  CaretDown,
   ChartBar,
   Check,
   Columns,
   CurrencyEur,
   Database,
   Eraser,
-  Eyedropper,
+  Funnel,
+  Hash,
+  ListChecks,
+  MagnifyingGlass,
+  PaintBrush,
   PaintBucket,
   Percent,
   Rows,
-  ListChecks,
-  MagnifyingGlass,
   Sigma,
+  Snowflake,
   SortAscending,
   SortDescending,
-  Snowflake,
   Table,
-  Funnel,
-  PaintBrush,
+  TextAa,
   TextAlignCenter,
   TextAlignLeft,
   TextAlignRight,
@@ -42,156 +42,47 @@ import {
 } from "@phosphor-icons/react";
 import { BorderStyle, BorderType } from "@ironcalc/wasm";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { loadRecentColors, rememberColor } from "@/modules/notebooks/ink/presets";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { ColorPicker } from "@/modules/notebooks/ui/ink/color-picker";
-import { MenuContent } from "@/modules/ui/ui/menu-sheet";
-import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { showNotice } from "@/modules/ui/ui/ui";
-import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
-import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type FormatKind, type Money, type Quick } from "./actions";
+import { menuHost } from "../menu-host";
+import { Swatches, Tinted } from "../tool-colours";
+import { IN_MORE, Item, Label, Line, Tool, ToolBar, ToolMenu, type ToolGroup } from "../tools";
+import {
+  align,
+  changeDecimals,
+  clear,
+  dateFormat,
+  fitColumns,
+  fitRows,
+  fontSize,
+  formatted,
+  freeze,
+  frozen,
+  functionName,
+  insert,
+  kindOf,
+  merge,
+  merged,
+  money,
+  quick,
+  remove,
+  toggle,
+  wrap,
+  type FormatKind,
+  type Money,
+  type Quick,
+} from "./actions";
+import { COLOURS, Colours, type Grid } from "./menu";
 import { shortName, type Shown } from "./panel";
 import { columnName } from "./refs";
 import { sort, sorting, type Refusal, type Sorting } from "./sort";
 import type { SheetView } from "./view";
-import { menuHost } from "../menu-host";
-export { menuHost };
 
 type T = ReturnType<typeof useT>;
-export type Grid = {
-  // Finishes what is being written in a cell.
-  settle: () => void;
-  focus: () => void;
-  // Starts writing in the chosen cell, once the menu gives the focus back.
-  write: (text: string) => void;
-};
-
 const MONEY: Money[] = ["€", "$", "£", "CHF"];
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
-// Rows: greys, strong, light, dark.
-const COLOURS = [
-  ["#000000", "#404040", "#595959", "#7F7F7F", "#A6A6A6", "#BFBFBF", "#D9D9D9", "#EDEDED", "#F7F7F7", "#FFFFFF"],
-  ["#9C1C1C", "#D92D20", "#E8590C", "#F5B301", "#7CB518", "#2B8A3E", "#0C8599", "#1C6FD6", "#5F3DC4", "#C2255C"],
-  ["#F4C7C3", "#FBD5D2", "#FFDFC8", "#FFF0C2", "#E3F3C4", "#CFEBD5", "#C8ECF1", "#D0E3FA", "#E0D8FA", "#F9D3E1"],
-  ["#5C1010", "#7F1D17", "#8A3407", "#7A5A00", "#476A0C", "#1B5427", "#075260", "#12468A", "#3B2580", "#7A1739"],
-];
-
-// Where a menu without a button opens.
-export const placeAt = (el: HTMLElement | null, { x, y }: { x: number; y: number }) => {
-  if (!el) return;
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
-};
-export const swatch = (colour: string) => (el: HTMLElement | null) => el?.style.setProperty("--sheet-swatch", colour || "transparent");
-
-export function Menu({ label, trigger, children, className = "", grid, align: side = "start", open, onOpen, title }: { label: string; title?: string; trigger: ReactNode; children: ReactNode; className?: string; grid?: Grid; align?: "start" | "end"; open?: boolean; onOpen?: (open: boolean) => void }) {
-  return (
-    <Dropdown.Root modal={false} open={open} onOpenChange={onOpen}>
-      <Dropdown.Trigger asChild onPointerDown={grid?.settle}>
-        {trigger}
-      </Dropdown.Trigger>
-      <Dropdown.Portal container={menuHost()}>
-        <MenuContent
-          className={`dropdown sheet-menu ${className}`}
-          align={side}
-          sideOffset={6}
-          collisionPadding={safeCollisionPadding()}
-          aria-label={label}
-          sheetTitle={title}
-          onCloseAutoFocus={(event) => {
-            // In a panel the focus goes back to what opened it.
-            if (!grid) return;
-            event.preventDefault();
-            grid.focus();
-          }}
-        >
-          {children}
-        </MenuContent>
-      </Dropdown.Portal>
-    </Dropdown.Root>
-  );
-}
-export function Item({ icon, children, hint, checked, danger, disabled, onSelect, keep }: { icon?: ReactNode; children: ReactNode; hint?: string; checked?: boolean; danger?: boolean; disabled?: boolean; onSelect: () => void; keep?: boolean }) {
-  return (
-    <Dropdown.Item
-      className={`dropdown-item${danger ? " danger" : ""}`}
-      disabled={disabled}
-      onSelect={(event) => {
-        if (keep) event.preventDefault();
-        onSelect();
-      }}
-    >
-      {icon}
-      <span>{children}</span>
-      {hint && <span className="sheet-menu-hint">{hint}</span>}
-      {checked !== undefined && (checked ? <Check className="sheet-menu-check" aria-label="✓" /> : null)}
-    </Dropdown.Item>
-  );
-}
-export const Line = () => <Dropdown.Separator className="dropdown-separator" />;
-export const Label = ({ children }: { children: ReactNode }) => <Dropdown.Label className="menu-label">{children}</Dropdown.Label>;
-
-// Colours of the grid of swatches, the last own ones and any other.
-export function Colours({ value, none, onPick, t }: { value: string; none: string; onPick: (colour: string) => void; t: T }) {
-  const [own, setOwn] = useState(false),
-    [recent, setRecent] = useState(loadRecentColors),
-    [picked, setPicked] = useState(/^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : "#1c6fd6");
-  const one = (colour: string) => (
-    <Dropdown.Item key={colour} className="sheet-swatch" ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
-  );
-  if (own)
-    return (
-      <div className="sheet-own-colour" onKeyDown={(event) => event.key !== "Escape" && event.key !== "Tab" && event.stopPropagation()}>
-        <ColorPicker value={picked} onChange={setPicked} recent={recent} />
-        <Dropdown.Item asChild onSelect={() => onPick(picked.toUpperCase())}>
-          <Button variant="primary" onClick={() => setRecent(rememberColor(picked))}>
-            {t("Übernehmen", "Apply")}
-          </Button>
-        </Dropdown.Item>
-      </div>
-    );
-  return (
-    <>
-      <Item icon={<Eraser />} onSelect={() => onPick("")}>
-        {none}
-      </Item>
-      <div className="sheet-swatches" role="group" aria-label={t("Farben", "Colours")}>
-        {COLOURS.flat().map(one)}
-      </div>
-      {recent.length > 0 && (
-        <>
-          <Label>{t("Zuletzt verwendet", "Recently used")}</Label>
-          <div className="sheet-swatches" role="group" aria-label={t("Zuletzt verwendet", "Recently used")}>
-            {recent.map(one)}
-          </div>
-        </>
-      )}
-      <Item icon={<Eyedropper />} keep onSelect={() => setOwn(true)}>
-        {t("Eigene Farbe …", "Other colour …")}
-      </Item>
-    </>
-  );
-}
-
-// In a panel: a colour with its name, which opens them.
-export function ColourButton({ label, value, empty, pick }: { label: string; value: string; empty: string; pick: (colour: string) => void }) {
-  const t = useT();
-  return (
-    <Menu
-      className="sheet-menu-colours"
-      label={label}
-      trigger={
-        <button type="button" className="sheet-color" aria-label={label}>
-          <span ref={swatch(value)} data-none={!value || undefined} aria-hidden />
-          <span>{label}</span>
-          <CaretDown className="sheet-caret" aria-hidden />
-        </button>
-      }
-    >
-      <Colours t={t} value={value} none={empty} onPick={pick} />
-    </Menu>
-  );
-}
+// The few for lines: greys and strong ones.
+const LINE_COLOURS = [...COLOURS[0].slice(0, 6), ...COLOURS[1].slice(1, 9).filter((_, i) => i % 2 === 0)];
 
 export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Grid; show: (what: Shown) => void; find: () => void }) {
   // The compiler would keep what is read from the workbook: it is always the same object.
@@ -203,28 +94,8 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     language = view.language,
     hex = (colour: Parameters<typeof view.live.resolveColor>[0]) => (colour ? view.live.resolveColor(colour) : "");
   const [line, setLine] = useState({ style: BorderStyle.Thin, colour: "#000000" });
-  const stay = (event: { preventDefault: () => void }) => event.preventDefault();
-  // A tool pressed: what is being written goes in first.
   const tool = (label: string, icon: ReactNode, act: () => void, more: { pressed?: boolean; disabled?: boolean; shortcut?: string } = {}) => (
-    <IconButton
-      label={more.shortcut ? `${label} (${more.shortcut})` : label}
-      icon={icon}
-      size="sm"
-      pressed={more.pressed}
-      disabled={more.disabled}
-      onPointerDown={stay}
-      onClick={() => {
-        grid.settle();
-        act();
-        grid.focus();
-      }}
-    />
-  );
-  const opener = (label: string, content: ReactNode, wide = false) => (
-    <button type="button" className={`sheet-opener${wide ? " wide" : ""}`} aria-label={label} title={label}>
-      {content}
-      <CaretDown className="sheet-caret" aria-hidden />
-    </button>
+    <Tool label={label} keys={more.shortcut} icon={icon} pressed={more.pressed} disabled={more.disabled} onPress={act} />
   );
   const kind = kindOf(look.num_fmt);
   const kinds = {
@@ -271,214 +142,286 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
     ["ROUND", t("Runden", "Round||number")],
     ["TODAY", t("Heutiges Datum", "Today's date")],
   ];
-  return (
-    <div className="sheet-toolbar" role="toolbar" aria-label={t("Werkzeuge der Tabelle", "Spreadsheet tools")}>
-      {tool(t("Rückgängig", "Undo"), <ArrowCounterClockwise />, view.undo, { disabled: !view.session.canUndo, shortcut: `${modifier}Z` })}
-      {tool(t("Wiederholen", "Redo"), <ArrowClockwise />, view.redo, { disabled: !view.session.canRedo, shortcut: `${modifier}Y` })}
-      <span className="sheet-rule" aria-hidden />
-      <Menu grid={grid} label={t("Zahlenformat", "Number format")} trigger={opener(t(`Zahlenformat: ${kinds[kind]}`, `Number format: ${kinds[kind]}`), <span>{kinds[kind]}</span>, true)}>
-        <Item checked={kind === "general"} onSelect={() => formatted(view, "general")}>
-          {kinds.general}
-        </Item>
-        <Item checked={kind === "number"} hint={view.number(1234.5).replace("1234", language === "en" ? "1,234" : "1.234") + "0"} onSelect={() => formatted(view, "#,##0.00")}>
-          {kinds.number}
-        </Item>
-        <Item checked={kind === "percent"} hint="12 %" onSelect={() => formatted(view, "0%")}>
-          {kinds.percent}
-        </Item>
-        <Label>{kinds.currency}</Label>
-        {MONEY.map((sign) => (
-          <Item key={sign} checked={kind === "currency" && look.num_fmt.includes(sign)} hint={sign} onSelect={() => formatted(view, money(sign, language))}>
-            {sign === "€" ? t("Euro", "Euro") : sign === "$" ? t("Dollar", "Dollar") : sign === "£" ? t("Pfund", "Pound") : t("Schweizer Franken", "Swiss franc")}
+  const groups: ToolGroup[] = [
+    {
+      id: "undo",
+      rank: 1,
+      tools: (
+        <>
+          {tool(t("Rückgängig", "Undo"), <ArrowCounterClockwise />, view.undo, { disabled: !view.session.canUndo, shortcut: `${modifier}Z` })}
+          {tool(t("Wiederholen", "Redo"), <ArrowClockwise />, view.redo, { disabled: !view.session.canRedo, shortcut: `${modifier}Y` })}
+        </>
+      ),
+    },
+    {
+      id: "number",
+      rank: 4,
+      tools: (
+        <ToolMenu label={t("Zahlenformat", "Number format")} title={t(`Zahlenformat: ${kinds[kind]}`, `Number format: ${kinds[kind]}`)} text={kinds[kind]} icon={<Hash />}>
+          <Item checked={kind === "general"} onSelect={() => formatted(view, "general")}>
+            {kinds.general}
           </Item>
-        ))}
-        <Label>{t("Datum und Uhrzeit", "Date and time")}</Label>
-        {(["short", "long", "time", "both"] as const).map((which) => (
-          <Item key={which} checked={look.num_fmt === dateFormat(language, which)} onSelect={() => formatted(view, dateFormat(language, which))}>
-            {example(which, language)}
+          <Item checked={kind === "number"} hint={view.number(1234.5).replace("1234", language === "en" ? "1,234" : "1.234") + "0"} onSelect={() => formatted(view, "#,##0.00")}>
+            {kinds.number}
           </Item>
-        ))}
-      </Menu>
-      {tool(t("Als Währung", "As currency"), <CurrencyEur />, () => formatted(view, money("€", language)), { pressed: kind === "currency" })}
-      {tool(t("Als Prozent", "As percent"), <Percent />, () => formatted(view, "0%"), { pressed: kind === "percent" })}
-      {tool(t("Eine Nachkommastelle weniger", "One decimal place fewer"), <Digits text={language === "en" ? ".0" : ",0"} way="less" />, () => changeDecimals(view, -1))}
-      {tool(t("Eine Nachkommastelle mehr", "One decimal place more"), <Digits text={language === "en" ? ".00" : ",00"} way="more" />, () => changeDecimals(view, 1))}
-      <span className="sheet-rule" aria-hidden />
-      <Menu grid={grid} className="sheet-menu-narrow" label={t("Schriftgröße", "Font size")} trigger={opener(t(`Schriftgröße: ${look.font.sz}`, `Font size: ${look.font.sz}`), <span>{look.font.sz}</span>)}>
-        {SIZES.map((size) => (
-          <Item key={size} checked={look.font.sz === size} onSelect={() => fontSize(view, size)}>
-            {size}
+          <Item checked={kind === "percent"} hint="12 %" onSelect={() => formatted(view, "0%")}>
+            {kinds.percent}
           </Item>
-        ))}
-      </Menu>
-      {tool(t("Fett", "Bold"), <TextB />, () => toggle(view, "b"), { pressed: look.font.b, shortcut: `${modifier}B` })}
-      {tool(t("Kursiv", "Italic"), <TextItalic />, () => toggle(view, "i"), { pressed: look.font.i, shortcut: `${modifier}I` })}
-      {tool(t("Unterstrichen", "Underline"), <TextUnderline />, () => toggle(view, "u"), { pressed: look.font.u, shortcut: `${modifier}U` })}
-      {tool(t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, () => toggle(view, "strike"), { pressed: look.font.strike, shortcut: `${modifier}5` })}
-      <Menu grid={grid} className="sheet-menu-colours" label={t("Textfarbe", "Text colour")} trigger={opener(t("Textfarbe", "Text colour"), <Tint colour={hex(look.font.color)} icon={<TextT />} />)}>
-        <Colours t={t} value={hex(look.font.color)} none={t("Automatisch", "Automatic")} onPick={(colour) => view.style("font.color", colour)} />
-      </Menu>
-      <Menu grid={grid} className="sheet-menu-colours" label={t("Füllfarbe", "Fill colour")} trigger={opener(t("Füllfarbe", "Fill colour"), <Tint colour={hex(look.fill.color)} icon={<PaintBucket />} />)}>
-        <Colours t={t} value={hex(look.fill.color)} none={t("Keine Füllung", "No fill")} onPick={(colour) => view.style("fill.color", colour)} />
-      </Menu>
-      <Menu grid={grid} label={t("Rahmen", "Borders")} trigger={opener(t("Rahmen", "Borders"), <Lines of="All" />)}>
-        <div className="sheet-borders" role="group" aria-label={t("Rahmen", "Borders")}>
-          {(
-            [
-              ["All", t("Alle Linien", "All lines")],
-              ["Outer", t("Außen", "Outside||border")],
-              ["Inner", t("Innen", "Inside")],
-              ["None", t("Keine", "None")],
-              ["Top", t("Oben", "Top")],
-              ["Bottom", t("Unten", "Bottom")],
-              ["Left", t("Links", "Left")],
-              ["Right", t("Rechts", "Right")],
-            ] as const
-          ).map(([type, label]) => (
-            <Dropdown.Item key={type} className="sheet-border" aria-label={label} title={label} onSelect={() => border(type)}>
-              <Lines of={type} />
-            </Dropdown.Item>
+          <Label>{kinds.currency}</Label>
+          {MONEY.map((sign) => (
+            <Item key={sign} checked={kind === "currency" && look.num_fmt.includes(sign)} hint={sign} onSelect={() => formatted(view, money(sign, language))}>
+              {sign === "€" ? t("Euro", "Euro") : sign === "$" ? t("Dollar", "Dollar") : sign === "£" ? t("Pfund", "Pound") : t("Schweizer Franken", "Swiss franc")}
+            </Item>
           ))}
-        </div>
-        <Line />
-        <Label>{t("Linie", "Line")}</Label>
-        {(
-          [
-            [BorderStyle.Thin, t("Dünn", "Thin")],
-            [BorderStyle.Medium, t("Mittel", "Medium")],
-            [BorderStyle.Thick, t("Dick", "Thick")],
-            [BorderStyle.Double, t("Doppelt", "Double")],
-            [BorderStyle.Dotted, t("Gepunktet", "Dotted")],
-          ] as const
-        ).map(([style, label]) => (
-          <Item key={style} keep checked={line.style === style} onSelect={() => setLine({ ...line, style })}>
-            {label}
-          </Item>
-        ))}
-        <Label>{t("Farbe", "Colour")}</Label>
-        <div className="sheet-swatches" role="group" aria-label={t("Farbe", "Colour")}>
-          {[...COLOURS[0].slice(0, 6), ...COLOURS[1].slice(1, 9).filter((_, i) => i % 2 === 0)].map((colour) => (
-            <Dropdown.Item
-              key={colour}
-              className="sheet-swatch"
-              ref={swatch(colour)}
-              aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)}
-              data-active={line.colour === colour || undefined}
-              onSelect={(event) => {
-                event.preventDefault();
-                setLine({ ...line, colour });
-              }}
+          <Label>{t("Datum und Uhrzeit", "Date and time")}</Label>
+          {(["short", "long", "time", "both"] as const).map((which) => (
+            <Item key={which} checked={look.num_fmt === dateFormat(language, which)} onSelect={() => formatted(view, dateFormat(language, which))}>
+              {example(which, language)}
+            </Item>
+          ))}
+        </ToolMenu>
+      ),
+    },
+    {
+      id: "size",
+      rank: 8,
+      tools: (
+        <ToolMenu width="short" label={t("Schriftgröße", "Font size")} title={t(`Schriftgröße: ${look.font.sz}`, `Font size: ${look.font.sz}`)} text={String(look.font.sz)} icon={<TextAa />}>
+          {SIZES.map((size) => (
+            <Item key={size} checked={look.font.sz === size} onSelect={() => fontSize(view, size)}>
+              {size}
+            </Item>
+          ))}
+        </ToolMenu>
+      ),
+    },
+    {
+      id: "letters",
+      rank: 2,
+      tools: (
+        <>
+          {tool(t("Fett", "Bold"), <TextB />, () => toggle(view, "b"), { pressed: look.font.b, shortcut: `${modifier}B` })}
+          {tool(t("Kursiv", "Italic"), <TextItalic />, () => toggle(view, "i"), { pressed: look.font.i, shortcut: `${modifier}I` })}
+        </>
+      ),
+    },
+    {
+      id: "colours",
+      rank: 5,
+      tools: (
+        <>
+          <ToolMenu width="colours" label={t("Textfarbe", "Text colour")} icon={<Tinted colour={hex(look.font.color)} icon={<TextT />} />}>
+            <Colours t={t} value={hex(look.font.color)} none={t("Automatisch", "Automatic")} onPick={(colour) => view.style("font.color", colour)} />
+          </ToolMenu>
+          <ToolMenu width="colours" label={t("Füllfarbe", "Fill colour")} icon={<Tinted colour={hex(look.fill.color)} icon={<PaintBucket />} />}>
+            <Colours t={t} value={hex(look.fill.color)} none={t("Keine Füllung", "No fill")} onPick={(colour) => view.style("fill.color", colour)} />
+          </ToolMenu>
+          <ToolMenu label={t("Rahmen", "Borders")} icon={<Lines of="All" />}>
+            <div className="display-grid grid-cols-4 gap-1 p-1" role="group" aria-label={t("Rahmen", "Borders")}>
+              {(
+                [
+                  ["All", t("Alle Linien", "All lines")],
+                  ["Outer", t("Außen", "Outside||border")],
+                  ["Inner", t("Innen", "Inside")],
+                  ["None", t("Keine", "None")],
+                  ["Top", t("Oben", "Top")],
+                  ["Bottom", t("Unten", "Bottom")],
+                  ["Left", t("Links", "Left")],
+                  ["Right", t("Rechts", "Right")],
+                ] as const
+              ).map(([type, label]) => (
+                <Dropdown.Item asChild key={type} aria-label={label} title={label} onSelect={() => border(type)}>
+                  <div className="display-grid h-(--control-lg) cursor-pointer place-items-center rounded-control text-secondary-text outline-none data-highlighted:bg-hover data-highlighted:text-foreground pointer-coarse:h-11 [&>svg]:size-5">
+                    <Lines of={type} />
+                  </div>
+                </Dropdown.Item>
+              ))}
+            </div>
+            <Line />
+            <Label>{t("Linie", "Line")}</Label>
+            {(
+              [
+                [BorderStyle.Thin, t("Dünn", "Thin")],
+                [BorderStyle.Medium, t("Mittel", "Medium")],
+                [BorderStyle.Thick, t("Dick", "Thick")],
+                [BorderStyle.Double, t("Doppelt", "Double")],
+                [BorderStyle.Dotted, t("Gepunktet", "Dotted")],
+              ] as const
+            ).map(([style, label]) => (
+              <Item key={style} keep checked={line.style === style} onSelect={() => setLine({ ...line, style })}>
+                {label}
+              </Item>
+            ))}
+            <Label>{t("Farbe", "Colour")}</Label>
+            <Swatches
+              keep
+              label={t("Farbe", "Colour")}
+              colours={LINE_COLOURS.map((colour) => ({ colour, name: t(`Farbe ${colour}`, `Colour ${colour}`) }))}
+              value={line.colour}
+              onPick={(colour) => setLine({ ...line, colour })}
             />
+          </ToolMenu>
+        </>
+      ),
+    },
+    {
+      id: "align",
+      rank: 7,
+      tools: (
+        <ToolMenu label={t("Ausrichtung waagerecht", "Horizontal alignment")} icon={<Across />}>
+          {acrossWays.map(([value, icon, label]) => (
+            <Item key={value} icon={icon} checked={across === value} onSelect={() => align(view, "horizontal", value)}>
+              {label}
+            </Item>
           ))}
-        </div>
-      </Menu>
-      <span className="sheet-rule" aria-hidden />
-      <Menu grid={grid} label={t("Ausrichtung waagerecht", "Horizontal alignment")} trigger={opener(t("Ausrichtung waagerecht", "Horizontal alignment"), <Across />)}>
-        {acrossWays.map(([value, icon, label]) => (
-          <Item key={value} icon={icon} checked={across === value} onSelect={() => align(view, "horizontal", value)}>
-            {label}
+        </ToolMenu>
+      ),
+    },
+    {
+      id: "cells",
+      rank: 6,
+      tools: (
+        <ToolMenu label={t("Zeilen und Spalten", "Rows and columns")} icon={<Table />}>
+          <Item icon={<Rows />} onSelect={() => insert(view, "above")}>
+            {t("Zeile darüber einfügen", "Insert row above")}
           </Item>
-        ))}
-      </Menu>
-      <Menu grid={grid} label={t("Ausrichtung senkrecht", "Vertical alignment")} trigger={opener(t("Ausrichtung senkrecht", "Vertical alignment"), <Down />)}>
-        {downWays.map(([value, icon, label]) => (
-          <Item key={value} icon={icon} checked={down === value} onSelect={() => align(view, "vertical", value)}>
-            {label}
+          <Item icon={<Rows />} onSelect={() => insert(view, "below")}>
+            {t("Zeile darunter einfügen", "Insert row below")}
           </Item>
-        ))}
-      </Menu>
-      {tool(t("Zeilenumbruch", "Wrap text"), <WrapText />, () => wrap(view, !look.alignment?.wrap_text), { pressed: !!look.alignment?.wrap_text })}
-      <Menu grid={grid} label={t("Zellen verbinden", "Merge cells")} trigger={opener(t("Zellen verbinden", "Merge cells"), <ArrowsMerge />)}>
-        <Item onSelect={() => merge(view, "center")}>{t("Verbinden und zentrieren", "Merge and centre")}</Item>
-        <Item onSelect={() => merge(view, "cells")}>{t("Verbinden", "Merge")}</Item>
-        <Item onSelect={() => merge(view, "across")}>{t("Zeilenweise verbinden", "Merge each row")}</Item>
-        <Item disabled={!joined} onSelect={() => merge(view, "none")}>
-          {t("Verbindung aufheben", "Unmerge")}
-        </Item>
-      </Menu>
-      <span className="sheet-rule" aria-hidden />
-      <Menu grid={grid} label={t("Zeilen und Spalten", "Rows and columns")} trigger={opener(t("Zeilen und Spalten", "Rows and columns"), <Table />)}>
-        <Item icon={<Rows />} onSelect={() => insert(view, "above")}>
-          {t("Zeile darüber einfügen", "Insert row above")}
-        </Item>
-        <Item icon={<Rows />} onSelect={() => insert(view, "below")}>
-          {t("Zeile darunter einfügen", "Insert row below")}
-        </Item>
-        <Item icon={<Columns />} onSelect={() => insert(view, "left")}>
-          {t("Spalte links einfügen", "Insert column left")}
-        </Item>
-        <Item icon={<Columns />} onSelect={() => insert(view, "right")}>
-          {t("Spalte rechts einfügen", "Insert column right")}
-        </Item>
-        <Line />
-        <Item onSelect={() => fitColumns(view)}>{t("Spaltenbreite an Inhalt anpassen", "Fit column width")}</Item>
-        <Item onSelect={() => fitRows(view)}>{t("Zeilenhöhe an Inhalt anpassen", "Fit row height")}</Item>
-        <Line />
-        <Item danger icon={<Trash />} onSelect={() => remove(view, "rows")}>
-          {t("Zeilen löschen", "Delete rows")}
-        </Item>
-        <Item danger icon={<Trash />} onSelect={() => remove(view, "columns")}>
-          {t("Spalten löschen", "Delete columns")}
-        </Item>
-      </Menu>
-      <Menu grid={grid} label={t("Fixieren", "Freeze")} trigger={opener(t("Fixieren", "Freeze"), <Snowflake />)}>
-        <Item checked={ice.rows === 1 && !ice.columns} onSelect={() => freeze(view, 1, 0)}>
-          {t("Oberste Zeile", "Top row")}
-        </Item>
-        <Item checked={!ice.rows && ice.columns === 1} onSelect={() => freeze(view, 0, 1)}>
-          {t("Erste Spalte", "First column")}
-        </Item>
-        <Item disabled={r === 1 && c === 1} onSelect={() => freeze(view, r - 1, c - 1)}>
-          {t("Alles über und links der Zelle", "All above and left of the cell")}
-        </Item>
-        <Line />
-        <Item disabled={!ice.rows && !ice.columns} onSelect={() => freeze(view, 0, 0)}>
-          {t("Fixierung aufheben", "Unfreeze")}
-        </Item>
-      </Menu>
-      <Menu grid={grid} label={t("Funktionen", "Functions")} trigger={opener(t("Funktionen", "Functions"), <Sigma />)}>
-        {functions.map(([fn, label]) => (
-          <Item key={fn} hint={functionName(fn, language)} onSelect={() => quick(view, fn) || grid.write(`=${functionName(fn, language)}(`)}>
-            {label}
+          <Item icon={<Columns />} onSelect={() => insert(view, "left")}>
+            {t("Spalte links einfügen", "Insert column left")}
           </Item>
-        ))}
-        <Line />
-        {others.map(([fn, label]) => (
-          <Item key={fn} hint={functionName(fn, language)} onSelect={() => grid.write(`=${functionName(fn, language)}(${fn === "TODAY" ? ")" : ""}`)}>
-            {label}
+          <Item icon={<Columns />} onSelect={() => insert(view, "right")}>
+            {t("Spalte rechts einfügen", "Insert column right")}
           </Item>
-        ))}
-      </Menu>
-      <Menu grid={grid} label={t("Daten", "Data")} trigger={opener(t("Daten", "Data"), <Funnel />)}>
-        <SortItems view={view} t={t} />
-        <Line />
-        <Item icon={<PaintBrush />} onSelect={() => show("rules")}>
-          {t("Bedingte Formatierung …", "Conditional formatting …")}
-        </Item>
-        <Item icon={<ListChecks />} onSelect={() => show("list")}>
-          {t("Auswahlliste …", "Dropdown list …")}
-        </Item>
-        <Line />
-        <Item icon={<ChartBar />} onSelect={() => show("chart")}>
-          {t("Diagramm einfügen …", "Insert chart …")}
-        </Item>
-        <Item icon={<Database />} onSelect={() => show("database")}>
-          {t("K-Note-Datenbank einfügen …", "Insert K-Note database …")}
-        </Item>
-      </Menu>
-      {tool(t("Formatierung entfernen", "Clear formatting"), <Eraser />, () => clear(view, "formatting"))}
-      <IconButton
-        size="sm"
-        icon={<MagnifyingGlass />}
-        label={`${t("Suchen und ersetzen", "Find and replace")} (${modifier}F)`}
-        onClick={() => {
-          grid.settle();
-          find();
-        }}
-      />
-    </div>
-  );
+          <Line />
+          <Item onSelect={() => fitColumns(view)}>{t("Spaltenbreite an Inhalt anpassen", "Fit column width")}</Item>
+          <Item onSelect={() => fitRows(view)}>{t("Zeilenhöhe an Inhalt anpassen", "Fit row height")}</Item>
+          <Line />
+          <Item danger icon={<Trash />} onSelect={() => remove(view, "rows")}>
+            {t("Zeilen löschen", "Delete rows")}
+          </Item>
+          <Item danger icon={<Trash />} onSelect={() => remove(view, "columns")}>
+            {t("Spalten löschen", "Delete columns")}
+          </Item>
+        </ToolMenu>
+      ),
+    },
+    {
+      id: "data",
+      rank: 3,
+      tools: (
+        <>
+          <ToolMenu label={t("Funktionen", "Functions")} icon={<Sigma />}>
+            {functions.map(([fn, label]) => (
+              <Item key={fn} hint={functionName(fn, language)} onSelect={() => quick(view, fn) || grid.write(`=${functionName(fn, language)}(`)}>
+                {label}
+              </Item>
+            ))}
+            <Line />
+            {others.map(([fn, label]) => (
+              <Item key={fn} hint={functionName(fn, language)} onSelect={() => grid.write(`=${functionName(fn, language)}(${fn === "TODAY" ? ")" : ""}`)}>
+                {label}
+              </Item>
+            ))}
+          </ToolMenu>
+          <ToolMenu label={t("Daten", "Data")} icon={<Funnel />}>
+            <SortItems view={view} t={t} />
+            <Line />
+            <Item icon={<PaintBrush />} onSelect={() => show("rules")}>
+              {t("Bedingte Formatierung …", "Conditional formatting …")}
+            </Item>
+            <Item icon={<ListChecks />} onSelect={() => show("list")}>
+              {t("Auswahlliste …", "Dropdown list …")}
+            </Item>
+            <Line />
+            <Item icon={<ChartBar />} onSelect={() => show("chart")}>
+              {t("Diagramm einfügen …", "Insert chart …")}
+            </Item>
+            <Item icon={<Database />} onSelect={() => show("database")}>
+              {t("K-Note-Datenbank einfügen …", "Insert K-Note database …")}
+            </Item>
+          </ToolMenu>
+        </>
+      ),
+    },
+    {
+      id: "more-numbers",
+      rank: IN_MORE,
+      tools: (
+        <>
+          {tool(t("Als Währung", "As currency"), <CurrencyEur />, () => formatted(view, money("€", language)), { pressed: kind === "currency" })}
+          {tool(t("Als Prozent", "As percent"), <Percent />, () => formatted(view, "0%"), { pressed: kind === "percent" })}
+          {tool(t("Eine Nachkommastelle weniger", "One decimal place fewer"), <Digits text={language === "en" ? ".0" : ",0"} way="less" />, () => changeDecimals(view, -1))}
+          {tool(t("Eine Nachkommastelle mehr", "One decimal place more"), <Digits text={language === "en" ? ".00" : ",00"} way="more" />, () => changeDecimals(view, 1))}
+        </>
+      ),
+    },
+    {
+      id: "more-letters",
+      rank: IN_MORE,
+      tools: (
+        <>
+          {tool(t("Unterstrichen", "Underline"), <TextUnderline />, () => toggle(view, "u"), { pressed: look.font.u, shortcut: `${modifier}U` })}
+          {tool(t("Durchgestrichen", "Strikethrough"), <TextStrikethrough />, () => toggle(view, "strike"), {
+            pressed: look.font.strike,
+            shortcut: `${modifier}5`,
+          })}
+          {tool(t("Formatierung entfernen", "Clear formatting"), <Eraser />, () => clear(view, "formatting"))}
+        </>
+      ),
+    },
+    {
+      id: "more-cells",
+      rank: IN_MORE,
+      tools: (
+        <>
+          <ToolMenu label={t("Ausrichtung senkrecht", "Vertical alignment")} icon={<Down />}>
+            {downWays.map(([value, icon, label]) => (
+              <Item key={value} icon={icon} checked={down === value} onSelect={() => align(view, "vertical", value)}>
+                {label}
+              </Item>
+            ))}
+          </ToolMenu>
+          {tool(t("Zeilenumbruch", "Wrap text"), <WrapText />, () => wrap(view, !look.alignment?.wrap_text), {
+            pressed: !!look.alignment?.wrap_text,
+          })}
+          <ToolMenu label={t("Zellen verbinden", "Merge cells")} icon={<ArrowsMerge />}>
+            <Item onSelect={() => merge(view, "center")}>{t("Verbinden und zentrieren", "Merge and centre")}</Item>
+            <Item onSelect={() => merge(view, "cells")}>{t("Verbinden", "Merge")}</Item>
+            <Item onSelect={() => merge(view, "across")}>{t("Zeilenweise verbinden", "Merge each row")}</Item>
+            <Item disabled={!joined} onSelect={() => merge(view, "none")}>
+              {t("Verbindung aufheben", "Unmerge")}
+            </Item>
+          </ToolMenu>
+          <ToolMenu label={t("Fixieren", "Freeze")} icon={<Snowflake />}>
+            <Item checked={ice.rows === 1 && !ice.columns} onSelect={() => freeze(view, 1, 0)}>
+              {t("Oberste Zeile", "Top row")}
+            </Item>
+            <Item checked={!ice.rows && ice.columns === 1} onSelect={() => freeze(view, 0, 1)}>
+              {t("Erste Spalte", "First column")}
+            </Item>
+            <Item disabled={r === 1 && c === 1} onSelect={() => freeze(view, r - 1, c - 1)}>
+              {t("Alles über und links der Zelle", "All above and left of the cell")}
+            </Item>
+            <Line />
+            <Item disabled={!ice.rows && !ice.columns} onSelect={() => freeze(view, 0, 0)}>
+              {t("Fixierung aufheben", "Unfreeze")}
+            </Item>
+          </ToolMenu>
+        </>
+      ),
+    },
+    {
+      id: "find",
+      rank: 0,
+      side: "end",
+      tools: <Tool leaves icon={<MagnifyingGlass />} label={t("Suchen und ersetzen", "Find and replace")} keys={`${modifier}F`} onPress={find} />,
+    },
+  ];
+  return <ToolBar label={t("Werkzeuge der Tabelle", "Spreadsheet tools")} way={{ press: grid.settle, back: grid.focus, container: menuHost() }} groups={groups} />;
 }
+
 // What would be sorted is worked out when the menu opens.
 function SortItems({ view, t }: { view: SheetView; t: T }) {
   const [now, setNow] = useState<Sorting>(() => sorting(view));
@@ -497,8 +440,8 @@ function SortItems({ view, t }: { view: SheetView; t: T }) {
       </Item>
       <Dropdown.CheckboxItem className="dropdown-item" checked={now.header} onCheckedChange={(header) => setNow({ ...now, header: header === true })} onSelect={(event) => event.preventDefault()}>
         <Heading />
-        <span>{t("Erste Zeile ist Überschrift", "First row is a heading")}</span>
-        {now.header && <Check className="sheet-menu-check" aria-hidden />}
+        <span className="dropdown-item-label">{t("Erste Zeile ist Überschrift", "First row is a heading")}</span>
+        {now.header && <Check size={14} className="dropdown-check" aria-hidden />}
       </Dropdown.CheckboxItem>
     </>
   );
@@ -519,12 +462,12 @@ const example = (which: "short" | "long" | "time" | "both", language: string) =>
 };
 function Digits({ text, way }: { text: string; way: "less" | "more" }) {
   return (
-    <span className="sheet-digits" aria-hidden>
-      {text}
-      <svg viewBox="0 0 12 6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-        <path d={way === "less" ? "M11 3H1M3 1 1 3l2 2" : "M1 3h10M9 1l2 2-2 2"} />
-      </svg>
-    </span>
+    <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <text x="128" y="128" textAnchor="middle" fontSize="136" fontWeight="600" fill="currentColor" stroke="none">
+        {text}
+      </text>
+      <path d={way === "less" ? "M224 200H32M72 160l-40 40 40 40" : "M32 200h192M184 160l40 40-40 40"} />
+    </svg>
   );
 }
 function Heading() {
@@ -542,15 +485,17 @@ function WrapText() {
     </svg>
   );
 }
-function Tint({ colour, icon }: { colour: string; icon: ReactNode }) {
-  return (
-    <span className="sheet-tint" ref={swatch(colour)} data-none={!colour || undefined}>
-      {icon}
-    </span>
-  );
-}
 // A cell and which of its lines are meant.
-const LINES = { All: "M40 40h176v176H40zM128 40v176M40 128h176", Outer: "M40 40h176v176H40z", Inner: "M128 40v176M40 128h176", None: "", Top: "M40 40h176", Bottom: "M40 216h176", Left: "M40 40v176", Right: "M216 40v176" };
+const LINES = {
+  All: "M40 40h176v176H40zM128 40v176M40 128h176",
+  Outer: "M40 40h176v176H40z",
+  Inner: "M128 40v176M40 128h176",
+  None: "",
+  Top: "M40 40h176",
+  Bottom: "M40 216h176",
+  Left: "M40 40v176",
+  Right: "M216 40v176",
+};
 function Lines({ of }: { of: keyof typeof LINES }) {
   return (
     <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

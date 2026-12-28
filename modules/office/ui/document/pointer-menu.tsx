@@ -13,7 +13,8 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { elementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import type { Commands, DocView } from "./core";
-import type { Run } from "./menu";
+import { Item, Line } from "../tools";
+import type { Run } from "./run";
 import { noteAt, removeNote } from "./notes";
 import { inText } from "./view";
 
@@ -66,40 +67,40 @@ export function PointerMenu({ view, stage, commands, run, comment, link }: { vie
   return (
     <Dropdown.Root modal={false} open={open} onOpenChange={setOpen}>
       <Dropdown.Trigger asChild>
-        <span ref={anchor} className="office-doc-pointer" aria-hidden />
+        <span ref={anchor} className="position-fixed pointer-events-none size-0" aria-hidden />
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <MenuContent className="dropdown office-doc-dropdown" aria-label={t("Text", "Text")} align="start" sideOffset={2} collisionPadding={safeCollisionPadding()} onCloseAutoFocus={(event) => event.preventDefault()} onFocusOutside={(event) => inText(event.target) && event.preventDefault()}>
-          <Dropdown.Item className="dropdown-item" disabled={empty} onSelect={() => clipboard("cut")}>
-            <Scissors /> {t("Ausschneiden", "Cut")}
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" disabled={empty} onSelect={() => clipboard("copy")}>
-            <Copy /> {t("Kopieren", "Copy")}
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={paste}>
-            <ClipboardText /> {t("Einfügen", "Paste")}
-          </Dropdown.Item>
-          <Dropdown.Separator className="office-doc-line" />
-          <Dropdown.Item className="dropdown-item" disabled={empty} onSelect={comment}>
-            <ChatCircle /> {t("Kommentieren", "Comment")}
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={() => setTimeout(link)}>
-            <LinkSimple /> {t("Link", "Link")}
-          </Dropdown.Item>
+        <MenuContent className="dropdown min-w-50" aria-label={t("Text", "Text")} align="start" sideOffset={2} collisionPadding={safeCollisionPadding()} onCloseAutoFocus={(event) => event.preventDefault()} onFocusOutside={(event) => inText(event.target) && event.preventDefault()}>
+          <Item icon={<Scissors />} disabled={empty} onSelect={() => clipboard("cut")}>
+            {t("Ausschneiden", "Cut")}
+          </Item>
+          <Item icon={<Copy />} disabled={empty} onSelect={() => clipboard("copy")}>
+            {t("Kopieren", "Copy")}
+          </Item>
+          <Item icon={<ClipboardText />} onSelect={paste}>
+            {t("Einfügen", "Paste")}
+          </Item>
+          <Line />
+          <Item icon={<ChatCircle />} disabled={empty} onSelect={comment}>
+            {t("Kommentieren", "Comment")}
+          </Item>
+          <Item icon={<LinkSimple />} onSelect={() => setTimeout(link)}>
+            {t("Link", "Link")}
+          </Item>
           {note && (
-            <Dropdown.Item className="dropdown-item danger" onSelect={() => run((v) => removeNote(v, note))}>
-              <Trash /> {t("Fußnote löschen", "Delete footnote")}
-            </Dropdown.Item>
+            <Item icon={<Trash />} danger onSelect={() => run((v) => removeNote(v, note))}>
+              {t("Fußnote löschen", "Delete footnote")}
+            </Item>
           )}
           {changed && (
             <>
-              <Dropdown.Separator className="office-doc-line" />
-              <Dropdown.Item className="dropdown-item" onSelect={() => run((v) => v.ui.toolbar.execute("track-changes-accept-selection"))}>
-                <Check /> {t("Änderung annehmen", "Accept change")}
-              </Dropdown.Item>
-              <Dropdown.Item className="dropdown-item" onSelect={() => run((v) => v.ui.toolbar.execute("track-changes-reject-selection"))}>
-                <X /> {t("Änderung ablehnen", "Reject change")}
-              </Dropdown.Item>
+              <Line />
+              <Item icon={<Check />} onSelect={() => run((v) => v.ui.toolbar.execute("track-changes-accept-selection"))}>
+                {t("Änderung annehmen", "Accept change")}
+              </Item>
+              <Item icon={<X />} onSelect={() => run((v) => v.ui.toolbar.execute("track-changes-reject-selection"))}>
+                {t("Änderung ablehnen", "Reject change")}
+              </Item>
             </>
           )}
         </MenuContent>

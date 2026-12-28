@@ -15,6 +15,7 @@ import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../modules/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../modules/document-model/mail-card";
 import { ATELIER_THEME, CLEAR_THEME, LAGOON_THEME, switchesOf, themeBackground, type ThemeFile } from "../../modules/appearance/ui-theme";
+import { officeTool } from "../../tests/browser/office-tools";
 
 // The administration's data (GET /api/admin?view=…): it loads in parts, so a
 // stand-in only touches an answer that has its part.
@@ -1310,11 +1311,14 @@ async function officeEditor(
   await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
 }
 // Flowplan's own editors, with a file made in the folder or uploaded there.
-const ownOffice = ["modules/office/ui/office-screen.tsx", "modules/office/ui/download.tsx", "modules/office/ui/office.css"];
+const ownOffice = ["modules/office/ui/office-screen.tsx", "modules/office/ui/frame.tsx", "modules/office/ui/download.tsx", "modules/office/ui/office.css"];
+const officeTools = ["modules/office/ui/tools.tsx", "modules/office/ui/tool-colours.tsx", "modules/office/ui/tools-fit.ts"];
 const ownSheet = [
   ...ownOffice,
   "modules/office/ui/sheet-editor.tsx",
+  ...officeTools,
   "modules/office/ui/sheet/toolbar.tsx",
+  "modules/office/ui/sheet/menu.tsx",
   "modules/office/ui/sheet/tabs.tsx",
   "modules/office/ui/sheet/overlay.tsx",
   "modules/office/ui/sheet/list-arrow.tsx",
@@ -1322,6 +1326,7 @@ const ownSheet = [
 ];
 const ownSlides = [
   ...ownOffice,
+  ...officeTools,
   "modules/office/ui/slides-editor.tsx",
   ...["canvas", "native", "rail", "text-editor", "tools", "view"].map(
     (name) => `modules/office/ui/slides/${name}.tsx`,
@@ -1394,8 +1399,9 @@ async function ownSlidesScene(page: Page, ctx: SceneContext, title: string) {
 }
 const ownDocument = [
   ...ownOffice,
+  ...officeTools,
   "modules/office/ui/document-editor.tsx",
-  ...["find-bar", "insert-menu", "menu", "pointer-menu", "review", "shell", "toolbar"].map(
+  ...["find-bar", "insert-menu", "pointer-menu", "review", "shell", "toolbar"].map(
     (name) => `modules/office/ui/document/${name}.tsx`,
   ),
   "modules/office/ui/office-document.css",
@@ -1448,7 +1454,7 @@ const officeScenes: Scene[] = [
       );
       await ctx.open(`#office/${letter.id}`);
       await page.locator(".office-screen[data-shown] .superdoc-line").first().waitFor();
-      await button(page, /^Comments and changes/).first().click();
+      await (await officeTool(page, /^Comments and changes/)).click();
       await page.locator(".office-doc-review").getByText("Mara Jensen").first().waitFor();
     },
   },
@@ -1459,12 +1465,23 @@ const officeScenes: Scene[] = [
     covers: ["modules/office/ui/document/outline.tsx", "modules/office/ui/document/insert-menu.tsx", "modules/office/ui/office-document.css"],
     steps: async (page, ctx) => {
       await ownDocumentScene(page, ctx, "Renovation (own outline)");
-      await button(page, "Outline").first().click();
+      await (await officeTool(page, "Outline")).click();
       await page.locator(".office-doc-outline").getByText("The kitchen").first().waitFor();
       if (page.viewportSize()!.width > 768) {
-        await button(page, "Insert").first().click();
+        await (await officeTool(page, "Insert")).click();
         await page.getByRole("menuitem", { name: "Table of contents" }).waitFor();
       }
+    },
+  },
+  {
+    id: "office-own-document-tools",
+    group: "Pages",
+    title: "Flowplan's own text document editor: the tools without a place in the bar",
+    covers: officeTools,
+    steps: async (page, ctx) => {
+      await ownDocumentScene(page, ctx, "Renovation (own tools)");
+      await button(page.locator(".office-tools"), "More tools").click();
+      await page.getByRole("menuitemcheckbox", { name: "Track changes" }).waitFor();
     },
   },
   {
@@ -1474,7 +1491,7 @@ const officeScenes: Scene[] = [
     covers: ["modules/office/ui/document/page-dialog.tsx", "modules/office/ui/office-document.css"],
     steps: async (page, ctx) => {
       await ownDocumentScene(page, ctx, "Renovation (own page setup)");
-      await button(page, "Page setup").first().click();
+      await (await officeTool(page, "Page setup")).click();
       await waitDialog(page, "Page setup");
     },
   },
@@ -1487,7 +1504,7 @@ const officeScenes: Scene[] = [
     covers: ["modules/office/ui/sheet/panel.tsx", "modules/office/ui/sheet/rules-panel.tsx", "modules/office/ui/office-sheet.css"],
     steps: async (page, ctx) => {
       await ownSheetScene(page, ctx, "Renovation (own rules)");
-      await button(page, "Data").first().click();
+      await (await officeTool(page, "Data")).click();
       await page.getByRole("menuitem", { name: /^Conditional formatting/ }).click();
       await button(page, "New rule").first().click();
       await button(page, "Save rule").first().waitFor();
@@ -1502,7 +1519,7 @@ const officeScenes: Scene[] = [
     covers: ["modules/office/ui/sheet/chart-layer.tsx", "modules/office/ui/sheet/chart-panel.tsx", "modules/office/ui/office-sheet.css"],
     steps: async (page, ctx) => {
       await ownSheetScene(page, ctx, "Renovation (own chart)");
-      await button(page, "Data").first().click();
+      await (await officeTool(page, "Data")).click();
       await page.getByRole("menuitem", { name: /^Insert chart/ }).click();
       await page.getByRole("complementary", { name: "Chart" }).waitFor();
     },
@@ -1516,7 +1533,7 @@ const officeScenes: Scene[] = [
     covers: ["modules/office/ui/sheet/list-panel.tsx", "modules/office/ui/office-sheet.css"],
     steps: async (page, ctx) => {
       await ownSheetScene(page, ctx, "Renovation (own list)");
-      await button(page, "Data").first().click();
+      await (await officeTool(page, "Data")).click();
       await page.getByRole("menuitem", { name: /^Dropdown list/ }).click();
       await page.getByText("Other values").first().waitFor();
     },
@@ -1530,7 +1547,7 @@ const officeScenes: Scene[] = [
     covers: ["modules/office/ui/sheet/database-panel.tsx", "modules/office/ui/office-sheet.css"],
     steps: async (page, ctx) => {
       await ownSheetScene(page, ctx, "Renovation (own database)");
-      await button(page, "Data").first().click();
+      await (await officeTool(page, "Data")).click();
       await page.getByRole("menuitem", { name: /^Insert K-Note database/ }).click();
       await page.getByRole("heading", { name: "Insert K-Note database" }).waitFor();
     },
@@ -1544,7 +1561,7 @@ const officeScenes: Scene[] = [
     covers: ["modules/office/ui/sheet/find-bar.tsx", "modules/office/ui/office-sheet.css"],
     steps: async (page, ctx) => {
       await ownSheetScene(page, ctx, "Renovation (own find)");
-      await button(page, /^Find and replace/).first().click();
+      await (await officeTool(page, /^Find and replace/)).click();
       await page.keyboard.type("paint");
       await page.getByText(/^1( of 1)?$/).last().waitFor();
     },
@@ -1568,7 +1585,7 @@ const officeScenes: Scene[] = [
     covers: ownSheet,
     steps: async (page, ctx) => {
       await ownSheetScene(page, ctx, "Renovation (own functions)");
-      await button(page, "Functions").first().click();
+      await (await officeTool(page, "Functions")).click();
       await page.getByRole("menu").first().waitFor();
     },
   },
@@ -1579,6 +1596,18 @@ const officeScenes: Scene[] = [
     covers: ownSlides,
     steps: async (page, ctx) =>
       await ownSlidesScene(page, ctx, "Renovation (own slides)"),
+  },
+  {
+    id: "office-own-slides-chosen",
+    group: "Pages",
+    title: "Flowplan's own presentation editor: a chosen text and its colours",
+    covers: ownSlides,
+    steps: async (page, ctx) => {
+      await ownSlidesScene(page, ctx, "Renovation (own chosen)");
+      await page.locator(".os-room .os-el").first().click({ force: true });
+      await (await officeTool(page, "Text color")).click();
+      await page.getByText("Standard colors").waitFor();
+    },
   },
   {
     id: "office-own-slides-present",
@@ -1616,7 +1645,7 @@ const officeScenes: Scene[] = [
     id: "office-own-download",
     group: "Pages",
     title: "Flowplan's own text document editor: downloading in other formats",
-    covers: ["modules/office/ui/download.tsx", "modules/office/ui/office-screen.tsx", "modules/office/ui/office.css"],
+    covers: ["modules/office/ui/download.tsx", "modules/office/ui/office-screen.tsx", "modules/office/ui/frame.tsx", "modules/office/ui/office.css"],
     steps: async (page, ctx) => {
       await ownDocumentScene(page, ctx, "Renovation (own download)");
       await button(page, "Download").first().click();

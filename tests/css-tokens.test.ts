@@ -18,10 +18,9 @@ import { contrast } from "../modules/appearance/workspace-theme";
 
 // Set from script (element.style.setProperty, CSSOM) or by a library.
 const RUNTIME: [string, string[], string][] = [
-  ["modules/office/ui/sheet/toolbar.tsx", ["--sheet-swatch"], "a colour of the spreadsheet's cells and tabs, from the file"],
+  ["modules/office/ui/tool-colours.tsx", ["--office-ink"], "a colour of an office file: a swatch, below a tool, a sheet's tab"],
   ["modules/office/ui/sheet/chart-layer.tsx", ["--sheet-x", "--sheet-y"], "how far a spreadsheet is scrolled, for the charts over its cells"],
   ["modules/office/ui/sheet/overlay.tsx", ["--peer"], "the colour of somebody else in an office file"],
-  ["modules/office/ui/document/toolbar.tsx", ["--picked"], "the text or highlight colour at the caret, from the file"],
   ["modules/databases/ui/rich-text-editor.tsx", ["--bar-shift"], "the format bar moved sideways to stay inside the window"],
   ["modules/scheduling/ui/scheduling-grid.tsx", ["--sg-hour"], "the width of an hour in the scheduling grid, from the visible width"],
   ["modules/documents/ui/document-preview.tsx", ["--preview-room"], "the room above a document's text as its editor last had it"],
@@ -52,9 +51,7 @@ const RUNTIME: [string, string[], string][] = [
   ["modules/settings/ui/user/theme-preview.tsx", ["--preview-scale"], "the theme editor's preview window scaled to its column"],
   ["modules/app-shell/ui/sidebar-tabs.tsx", ["--tab-drag-x"], "a sidebar tab dragged into another order (#1082)"],
   ["modules/app-shell/ui/sidebar-tab-swipe.ts", ["--sidebar-swipe-x"], "the sidebar's list following a swipe to the next tab (#1082)"],
-  ["modules/office/ui/office-screen.tsx", ["--peer"], "the colour of somebody else in an office file, also in its editors"],
   ["modules/office/ui/slides/view.tsx", ["--os-sign", "--os-sign-ink", "--os-sign-font"], "a list sign in a slide: its indent, colour and font"],
-  ["modules/office/ui/slides/tools.tsx", ["--os-ink"], "the chosen colour below a colour button of the presentation editor"],
   ["modules/office/ui/slides/present.tsx", ["--os-ms"], "how long the transition to a slide takes, from the file"],
   ["modules/databases/ui/cell-popover.tsx", ["--cell-popover-left", "--cell-popover-top", "--cell-popover-width"], "a measured popover position"],
   ["modules/ui/ui/chip-popover.tsx", ["--chip-popover-room"], "the room below a chip"],

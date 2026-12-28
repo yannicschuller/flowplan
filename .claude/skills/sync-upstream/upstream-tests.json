@@ -4571,7 +4571,7 @@
     },
     "tests/browser/office-document.spec.ts": {
       "upstream": "30ccb093cb4eec7fef453f3afc616189b8457917",
-      "fork": "994718635e59e142086b01f6c9a2e7f3cf2f782f"
+      "fork": "80add8356f19b642d389759cc89da248ea5edf54"
     },
     "tests/browser/office-editing.spec.ts": {
       "upstream": "33d289ce4fb7b55ec493ed2f6ba54c214181c202",
@@ -4579,11 +4579,11 @@
     },
     "tests/browser/office-sheet.spec.ts": {
       "upstream": "32894da7c7fa51267190f0b32380e49f8eecd079",
-      "fork": "39f510a038d746a34308d78360b2843940d67824"
+      "fork": "6058bd8422153379a032ddf0cdf793126566db45"
     },
     "tests/browser/office-slides.spec.ts": {
       "upstream": "c27547bf1fe187d9d2c62216f0cfada352bc8826",
-      "fork": "0387c65fd542f61ea71d1f806980764328ee9d71"
+      "fork": "bfe02b67cd8fa08c04f7e6fe3763919889244963"
     },
     "tests/browser/office-viewer.spec.ts": {
       "upstream": "4ea9b06d7630e2835e20daa61baf135a7b88244c",
@@ -6575,7 +6575,7 @@
     },
     "tests/css-tokens.test.ts": {
       "upstream": "cdace8a812e98a5646838a6b2128bb2f56d7b5dd",
-      "fork": "1f6b5dc737ec6821664f41acf3bbd3386f940f14"
+      "fork": "f8f9da5c8654a8588cab0042c4e7adf2d99f3376"
     },
     "tests/cursors.test.ts": {
       "upstream": "a005963aedee123dd577163bd3727b7662e3bf83",

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { Button } from "@/modules/ui/ui/ui-kit";
 import { useMedia } from "@/modules/ui/ui/use-media";
 import type { OfficePeer } from "@/modules/office/office-channel";
 import type { OfficeEditorProps } from "./types";
@@ -22,7 +23,7 @@ import Rail from "./slides/rail";
 import { type Span, indent, levelOf, setParas, styled, toggleList, whole } from "./slides/text";
 import { sameTransition, transitionOf } from "./slides/transition";
 import TextEditor, { type Change, type TextControl } from "./slides/text-editor";
-import { type Format, FormatBar, type Insert, InsertBar } from "./slides/tools";
+import { type Format, type Insert, Toolbar } from "./slides/tools";
 import { type EditSlot, type Frame, Pictures } from "./slides/view";
 import { pictureUrls, slidesFormats } from "./slides/formats";
 import { own } from "./slides/zip";
@@ -557,7 +558,6 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
         },
         duplicate,
         remove,
-        back,
       };
 
   const textKey = (event: KeyboardEvent): boolean => {
@@ -614,7 +614,7 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
   // ---- Keys and the clipboard, when no text is being written ----
   const onKeyDown = (event: React.KeyboardEvent) => {
     const { target } = event;
-    if (!(target instanceof Element) || event.defaultPrevented || target.closest("input, textarea, select, .os-writing, .os-rail") || target.closest(".os-bar") || presenting) return;
+    if (!(target instanceof Element) || event.defaultPrevented || target.closest("input, textarea, select, .os-writing, .os-rail") || target.closest(".office-tools") || presenting) return;
     const mod = event.metaKey || event.ctrlKey,
       key = event.key.toLowerCase();
     const nudge = NUDGE.get(key);
@@ -721,42 +721,34 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
   const roomy = phone && !!editing;
   return (
     <Pictures.Provider value={show}>
-      <div ref={root} className="slides" data-phone={phone || undefined} data-writing={roomy || undefined} data-readonly={readOnly || undefined} onKeyDown={onKeyDown}>
-        <InsertBar
+      <div ref={root} className="flex min-h-0 flex-1 flex-col bg-background pb-(--keyboard-inset)" data-phone={phone || undefined} data-writing={roomy || undefined} data-readonly={readOnly || undefined} onKeyDown={onKeyDown}>
+        <Toolbar
           insert={insert}
           layouts={deck.layouts}
           frame={base}
           undo={store.canUndo || note ? () => turn("undo") : null}
           redo={store.canRedo ? () => turn("redo") : null}
-          zoom={zoom}
-          percent={((zoom === "fit" ? fit : zoom) * 100) / actual}
-          onZoom={(to) => setZoom(to === "fit" ? to : (to / 100) * actual)}
-          onPresent={() => present(false)}
-          onPresenter={second ? () => present(true) : null}
+          show={{ zoom, percent: ((zoom === "fit" ? fit : zoom) * 100) / actual, onZoom: (to) => setZoom(to === "fit" ? to : (to / 100) * actual), present: () => present(false), presenter: second ? () => present(true) : null }}
+          format={format}
+          theme={theme}
+          fonts={fonts}
+          slide={{
+            background: slide.bg ?? layout?.bg,
+            setBackground: (bg) => commit([{ o: "slide=", id: slide.id, set: { bg } }], "bg"),
+            hidden: !!slide.hidden,
+            setHidden: (hidden) => commit([{ o: "slide=", id: slide.id, set: { hidden: hidden || null } }]),
+            transition: slide.tr,
+            setTransition: (k) => k !== (slide.tr?.k ?? "none") && commit([{ o: "slide=", id: slide.id, set: { tr: transitionOf(k) } }]),
+            transitionForAll: slide.tr?.k === "other" || deck.slides.every((s) => sameTransition(s.tr, slide.tr)) ? null : () => commit(deck.slides.filter((s) => !sameTransition(s.tr, slide.tr)).map((s) => ({ o: "slide=", id: s.id, set: { tr: slide.tr ?? transitionOf("none") } }))),
+            duplicate: () => duplicateSlide(slide.id),
+            remove: deck.slides.length > 1 ? () => deleteSlide(slide.id) : null,
+          }}
           readOnly={readOnly}
           back={back}
         />
-        {!readOnly && (
-          <FormatBar
-            format={format}
-            theme={theme}
-            fonts={fonts}
-            slide={{
-              background: slide.bg ?? layout?.bg,
-              setBackground: (bg) => commit([{ o: "slide=", id: slide.id, set: { bg } }], "bg"),
-              hidden: !!slide.hidden,
-              setHidden: (hidden) => commit([{ o: "slide=", id: slide.id, set: { hidden: hidden || null } }]),
-              transition: slide.tr,
-              setTransition: (k) => k !== (slide.tr?.k ?? "none") && commit([{ o: "slide=", id: slide.id, set: { tr: transitionOf(k) } }]),
-              transitionForAll: slide.tr?.k === "other" || deck.slides.every((s) => sameTransition(s.tr, slide.tr)) ? null : () => commit(deck.slides.filter((s) => !sameTransition(s.tr, slide.tr)).map((s) => ({ o: "slide=", id: s.id, set: { tr: slide.tr ?? transitionOf("none") } }))),
-              duplicate: () => duplicateSlide(slide.id),
-              remove: deck.slides.length > 1 ? () => deleteSlide(slide.id) : null,
-            }}
-          />
-        )}
-        <div className="os-main">
+        <div className={`flex min-h-0 flex-1 ${phone ? "flex-col-reverse" : ""}`}>
           <Rail deck={deck} current={slide.id} frame={base} readOnly={readOnly} phone={phone} peers={peers} onOpen={open} onMove={(id, { after }) => commit([{ o: "slide>", id, after }])} onDuplicate={duplicateSlide} onHide={(id, hidden) => commit([{ o: "slide=", id, set: { hidden: hidden || null } }])} onDelete={deleteSlide} />
-          <div className="os-work">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <Canvas
               slide={slide}
               layout={layout}
@@ -774,13 +766,13 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
               onFit={setFit}
             />
             {(!readOnly || slide.notes) && (
-              <section className="os-notes" data-open={notesOpen || undefined}>
-                <button type="button" className="os-notes-head" aria-expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>
-                  {notesOpen ? <CaretDown size={14} aria-hidden /> : <CaretUp size={14} aria-hidden />}
+              <section className="flex flex-none flex-col border-t border-border in-data-writing:hidden" data-open={notesOpen || undefined}>
+                <Button variant="ghost" size="sm" icon={notesOpen ? <CaretDown aria-hidden /> : <CaretUp aria-hidden />} className="mx-2 my-0.5 justify-start pointer-coarse:h-11" aria-expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>
                   {t("Notizen", "Speaker notes")}
-                </button>
+                </Button>
                 {notesOpen && (
                   <textarea
+                    className="block h-25 w-full resize-none rounded-none border-0 bg-transparent px-4 pt-0 pb-3 text-base leading-normal text-foreground outline-none shadow-off"
                     aria-label={t("Notizen zu dieser Folie", "Speaker notes for this slide")}
                     placeholder={t("Was du dazu sagen willst. Dein Publikum sieht das nicht.", "What you want to say. Your audience does not see this.")}
                     value={notes}

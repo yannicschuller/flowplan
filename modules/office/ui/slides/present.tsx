@@ -20,12 +20,15 @@ import { type Frame, Pictures, SlideView, css } from "./view";
 // whether this device can have a second window at all.
 export type Presenting = { presenter: { id: string; opened: boolean } | null };
 
+// On the black stage, in either theme.
+const BUTTON = "size-11 rounded-(--radius-md) p-0 hover:not-disabled:bg-white/18";
+
 const Layer = memo(function Layer({ slide, deck, frame, scale, coming }: { slide: Slide; deck: Deck; frame: Omit<Frame, "number">; scale: number; coming: boolean }) {
   const number = deck.slides.indexOf(slide) + 1;
   const own = useMemo((): Frame => ({ ...frame, mode: "view", number }), [frame, number]);
   return (
-    <div className={coming ? "os-layer os-in" : "os-layer os-out"}>
-      <div className="os-scaled" ref={css({ transform: `scale(${scale})` })}>
+    <div className={coming ? "os-layer os-in absolute inset-0" : "os-layer os-out absolute inset-0"}>
+      <div className="absolute top-0 left-0 block origin-top-left" ref={css({ transform: `scale(${scale})` })}>
         <SlideView slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout)} frame={own} />
       </div>
     </div>
@@ -164,7 +167,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
   return createPortal(
     <div
       ref={stage}
-      className="os-present"
+      className="os-present position-fixed inset-0 z-(--z-presentation) flex touch-none flex-col bg-black outline-none select-none data-quiet:cursor-none"
       role="dialog"
       aria-modal="true"
       aria-label={t("Präsentation", "Presentation")}
@@ -185,11 +188,11 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         else if (Math.hypot(dx, dy) < 12) go(1);
       }}
     >
-      <div className="os-view" ref={view}>
+      <div className="display-grid min-h-0 flex-1 place-content-center" ref={view}>
         {ended ? (
-          <p className="os-end">{t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.")}</p>
+          <p className="m-0 p-6 text-center text-lg text-white/75">{t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.")}</p>
         ) : (
-          <div className="os-screen" aria-hidden data-play={before ? play.k : undefined} data-way={before ? play.d : undefined} onAnimationEnd={(event) => event.target instanceof Element && event.target.classList.contains("os-in") && setFrom(null)} ref={css({ width: deck.w * scale, height: deck.h * scale, "--os-ms": before ? `${play.ms}ms` : undefined })}>
+          <div className="os-screen relative overflow-hidden" aria-hidden data-play={before ? play.k : undefined} data-way={before ? play.d : undefined} onAnimationEnd={(event) => event.target instanceof Element && event.target.classList.contains("os-in") && setFrom(null)} ref={css({ width: deck.w * scale, height: deck.h * scale, "--os-ms": before ? `${play.ms}ms` : undefined })}>
             {[...(before ? [before] : []), slide].map((s) => (
               <Layer key={s.id} slide={s} deck={deck} frame={frame} scale={scale} coming={s === slide} />
             ))}
@@ -197,17 +200,17 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         )}
       </div>
       {spoken && noted && !ended && (
-        <div role="region" className="os-spoken" aria-label={t("Notizen", "Speaker notes")} tabIndex={0}>
-          <p data-empty={!notes || undefined}>{notes || t("Zu dieser Folie gibt es keine Notizen.", "This slide has no speaker notes.")}</p>
+        <div role="region" className="os-spoken h-2/5 flex-none touch-pan-y overflow-y-auto bg-white/10 px-4 pt-4 pb-17 text-lg leading-normal text-white outline-none" aria-label={t("Notizen", "Speaker notes")} tabIndex={0}>
+          <p className="m-0 mb-(--safe-bottom) whitespace-pre-wrap data-empty:opacity-65" data-empty={!notes || undefined}>{notes || t("Zu dieser Folie gibt es keine Notizen.", "This slide has no speaker notes.")}</p>
         </div>
       )}
       {link.state === "refused" && (
-        <div className="os-told" role="alert">
-          <p>{t("Der Browser hat das zweite Fenster nicht geöffnet. Erlaube Pop-ups für diese Seite und versuch es noch einmal. Die Präsentation läuft weiter.", "The browser did not open the second window. Allow pop-ups for this site and try again. The presentation goes on.")}</p>
-          <button type="button" onClick={link.open}>
+        <div className="os-told absolute inset-x-4 top-4 mx-auto mt-(--safe-top) flex max-w-140 flex-wrap gap-2 rounded-(--radius-lg) bg-black/90 p-4 text-base leading-normal text-white ring-1 ring-white/20" role="alert">
+          <p className="m-0 w-full">{t("Der Browser hat das zweite Fenster nicht geöffnet. Erlaube Pop-ups für diese Seite und versuch es noch einmal. Die Präsentation läuft weiter.", "The browser did not open the second window. Allow pop-ups for this site and try again. The presentation goes on.")}</p>
+          <button type="button" className="min-h-11 border border-white/30 px-3 hover:bg-white/18" onClick={link.open}>
             {t("Noch einmal", "Try again")}
           </button>
-          <button type="button" onClick={link.dismiss}>
+          <button type="button" className="min-h-11 border border-white/30 px-3 hover:bg-white/18" onClick={link.dismiss}>
             {t("Ohne weitermachen", "Go on without it")}
           </button>
         </div>
@@ -215,32 +218,32 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
       <p className="sr-only" aria-live="polite">
         {ended ? "" : `${t(`Folie ${at + 1} von ${shown.length}`, `Slide ${at + 1} of ${shown.length}`)}. ${slideText(slide)}`}
       </p>
-      <div className="os-present-bar">
-        <button type="button" onClick={() => go(-1)} disabled={!at && !ended} aria-label={t("Vorige Folie", "Previous slide")} title={t("Vorige Folie", "Previous slide")}>
+      <div className="os-present-bar absolute inset-x-0 bottom-4 mx-auto mb-(--safe-bottom) flex w-max items-center gap-1 rounded-(--radius-lg) bg-black/72 p-1 text-md text-white tabular-nums ring-1 ring-white/20 transition-opacity duration-(--motion-slow) ease-plain motion-reduce:transition-none in-data-quiet:not-focus-within:opacity-0">
+        <button type="button" className={BUTTON} onClick={() => go(-1)} disabled={!at && !ended} aria-label={t("Vorige Folie", "Previous slide")} title={t("Vorige Folie", "Previous slide")}>
           <CaretLeft size={20} aria-hidden />
         </button>
         <span aria-hidden>
           {at + 1} / {shown.length}
         </span>
-        <button type="button" onClick={() => go(1)} aria-label={t("Nächste Folie", "Next slide")} title={t("Nächste Folie", "Next slide")}>
+        <button type="button" className={BUTTON} onClick={() => go(1)} aria-label={t("Nächste Folie", "Next slide")} title={t("Nächste Folie", "Next slide")}>
           <CaretRight size={20} aria-hidden />
         </button>
         {second && link.state !== "open" && (
-          <button type="button" onClick={link.open} aria-label={t("Referentenansicht", "Presenter view")} title={t("Referentenansicht in einem zweiten Fenster", "Presenter view in a second window")}>
+          <button type="button" className={BUTTON} onClick={link.open} aria-label={t("Referentenansicht", "Presenter view")} title={t("Referentenansicht in einem zweiten Fenster", "Presenter view in a second window")}>
             <Notepad size={20} aria-hidden />
           </button>
         )}
         {noted && (
-          <button type="button" onClick={() => setSpoken(!spoken)} aria-pressed={spoken} aria-label={t("Notizen", "Speaker notes")} title={t("Notizen", "Speaker notes")}>
+          <button type="button" className={BUTTON} onClick={() => setSpoken(!spoken)} aria-pressed={spoken} aria-label={t("Notizen", "Speaker notes")} title={t("Notizen", "Speaker notes")}>
             <Notepad size={20} weight={spoken ? "fill" : "regular"} aria-hidden />
           </button>
         )}
         {bigger && (
-          <button type="button" onClick={() => enterFullscreen(stage.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild (F)", "Full screen (F)")}>
+          <button type="button" className={BUTTON} onClick={() => enterFullscreen(stage.current)} aria-label={t("Vollbild", "Full screen")} title={t("Vollbild (F)", "Full screen (F)")}>
             <CornersOut size={20} aria-hidden />
           </button>
         )}
-        <button type="button" onClick={() => onClose(slide.id)} aria-label={t("Präsentation beenden", "End the presentation")} title={t("Präsentation beenden", "End the presentation")}>
+        <button type="button" className={BUTTON} onClick={() => onClose(slide.id)} aria-label={t("Präsentation beenden", "End the presentation")} title={t("Präsentation beenden", "End the presentation")}>
           <X size={20} aria-hidden />
         </button>
       </div>

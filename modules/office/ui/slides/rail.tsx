@@ -12,7 +12,7 @@ import type { Deck } from "./model";
 import { slideText } from "./model";
 import { type Frame, Miniature, css } from "./view";
 import type { Peer } from "./canvas";
-import { Item } from "./tools";
+import { Item } from "../tools";
 
 type Props = {
   deck: Deck;
@@ -59,17 +59,20 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
     press.current = null;
   };
   return (
-    <nav className="os-rail" aria-label={t("Folien", "Slides")}>
-      <ol ref={list}>
+    <nav className={`os-rail flex-none overscroll-contain border-border in-data-writing:hidden ${phone ? "w-full overflow-x-auto overflow-y-hidden border-t" : "w-52 overflow-x-hidden overflow-y-auto border-e"}`} aria-label={t("Folien", "Slides")}>
+      <ol ref={list} className={`m-0 list-none gap-1 ${phone ? "flex w-max p-2" : "display-grid px-2 py-3"}`}>
         {slides.map((slide, i) => {
-          const here = peers.filter((p) => p.slide === slide.id);
+          const here = peers.filter((p) => p.slide === slide.id),
+            on = slide.id === current,
+            line = drag ? (drag.to === i ? "before" : drag.to === slides.length && i === slides.length - 1 ? "after" : undefined) : undefined;
           return (
-            <li key={slide.id} data-drop={drag ? (drag.to === i ? "before" : drag.to === slides.length && i === slides.length - 1 ? "after" : undefined) : undefined} data-dragged={drag?.id === slide.id || undefined}>
+            <li key={slide.id} className="group/slide relative m-0 data-dragged:opacity-50" data-drop={line} data-dragged={drag?.id === slide.id || undefined}>
+              {line && <span className={`pointer-events-none absolute z-1 rounded-full bg-primary ${phone ? `inset-y-0 w-0.5 ${line === "after" ? "-right-0.75" : "-left-0.75"}` : `inset-x-0 h-0.5 ${line === "after" ? "-bottom-0.75" : "-top-0.75"}`}`} />}
               <button
                 type="button"
-                className="os-slide-button"
+                className={`os-slide-button flex w-full touch-pan-x touch-pan-y items-start justify-start rounded-(--radius-md) ${phone ? "gap-1 p-1" : "gap-2 pt-1 pr-2 pb-2 pl-1"}`}
                 data-slide={slide.id}
-                aria-current={slide.id === current ? "true" : undefined}
+                aria-current={on ? "true" : undefined}
                 aria-label={`${t(`Folie ${i + 1}`, `Slide ${i + 1}`)}${slideText(slide) ? `: ${slideText(slide).split("\n")[0].slice(0, 80)}` : ""}${slide.hidden ? ` (${t("ausgeblendet", "hidden")})` : ""}`}
                 onClick={() => {
                   if (!press.current?.moved) onOpen(slide.id);
@@ -109,19 +112,19 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
                   }
                 }}
               >
-                <span className="os-number">
+                <span className={`display-grid flex-none justify-items-end gap-1 pt-0.5 text-xs tabular-nums ${phone ? "w-3.5" : "w-4.5"} ${on ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                   {i + 1}
                   {slide.hidden && <EyeSlash size={14} aria-hidden />}
                 </span>
-                <span className="os-shot" data-hidden={slide.hidden || undefined}>
+                <span className={`relative rounded-(--radius-xs) data-hidden:opacity-45 ${on ? "outline-2 outline-offset-2 outline-primary" : ""}`} data-hidden={slide.hidden || undefined}>
                   <Near width={width} height={(width * deck.h) / deck.w}>
                     <Miniature slide={slide} layout={deck.layouts.find((l) => l.id === slide.layout)} frame={frame} number={i + 1} width={width} />
                   </Near>
                 </span>
                 {here.length > 0 && (
-                  <span className="os-here">
+                  <span className={`absolute flex gap-0.5 ${phone ? "start-6 bottom-2" : "start-8.5 bottom-3.5"}`}>
                     {here.slice(0, 3).map((p) => (
-                      <span key={p.client} title={p.user.name} ref={css({ "--peer": cursorColor(p.user.id) })}>
+                      <span key={p.client} className="display-grid size-4.5 place-items-center rounded-full bg-(--peer) text-2xs font-semibold text-white ring-2 ring-background" title={p.user.name} ref={css({ "--peer": cursorColor(p.user.id) })}>
                         {p.user.name.slice(0, 1).toUpperCase()}
                       </span>
                     ))}
@@ -131,12 +134,16 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
               {!readOnly && (
                 <Dropdown.Root>
                   <Dropdown.Trigger asChild>
-                    <button type="button" className="os-slide-menu" aria-label={t(`Folie ${i + 1}: Aktionen`, `Slide ${i + 1}: actions`)}>
-                      <DotsThree weight="bold" aria-hidden />
+                    <button
+                      type="button"
+                      className={`absolute p-0 text-secondary-text opacity-0 group-hover/slide:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100 hover:bg-transparent hover:[&>svg]:bg-hover ${phone ? "end-0 top-0 size-11" : "end-3 top-2 size-6 pointer-coarse:end-1 pointer-coarse:top-0"}`}
+                      aria-label={t(`Folie ${i + 1}: Aktionen`, `Slide ${i + 1}: actions`)}
+                    >
+                      <DotsThree weight="bold" className={`box-content size-4 rounded-control bg-background ring-1 ring-border ${phone ? "p-0.5" : "p-1"}`} aria-hidden />
                     </button>
                   </Dropdown.Trigger>
                   <Dropdown.Portal>
-                    <MenuContent className="dropdown os-menu" align="start" collisionPadding={safeCollisionPadding()} aria-label={t(`Folie ${i + 1}`, `Slide ${i + 1}`)}>
+                    <MenuContent className="dropdown min-w-50" align="start" collisionPadding={safeCollisionPadding()} aria-label={t(`Folie ${i + 1}`, `Slide ${i + 1}`)}>
                       <Item icon={<Copy />} onSelect={() => onDuplicate(slide.id)}>{t("Duplizieren", "Duplicate")}</Item>
                       <Item icon={<ArrowUp />} disabled={!i} onSelect={() => moveBy(i, -1)}>{t("Nach vorne", "Move earlier")}</Item>
                       <Item icon={<ArrowDown />} disabled={i === slides.length - 1} onSelect={() => moveBy(i, 1)}>{t("Nach hinten", "Move later")}</Item>
@@ -166,7 +173,7 @@ function Near({ width, height, children }: { width: number; height: number; chil
     return () => watch.disconnect();
   }, [near]);
   return (
-    <span className="os-near" ref={(el) => { ref.current = el; css({ width, height })(el); }}>
+    <span className="block" ref={(el) => { ref.current = el; css({ width, height })(el); }}>
       {near && children}
     </span>
   );

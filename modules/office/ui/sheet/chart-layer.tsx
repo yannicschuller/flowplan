@@ -14,6 +14,7 @@ import type { Chart } from "./op";
 import { Cells, NOTHING, type ChartData } from "./chart-data";
 import { drawChart, inkOn, isWords, type Node } from "./chart-draw";
 import { chartName, foreignText } from "./chart-names";
+import { OVER_CELLS } from "./overlay";
 import { FROZEN, HEAD_X, HEAD_Y, POINT, type SheetView } from "./view";
 
 // ---- What there is ----
@@ -98,7 +99,7 @@ export const Picture = memo(function Picture({ chart, data, width, height, langu
     ink = inkOn(spec.paper);
   const nodes = useMemo(() => drawChart(spec, data, { width, height, language, paper: spec.paper && spec.paper !== "none" ? spec.paper.slice(0, 7) : "var(--bg)", ink, point: POINT, foreign, hints: true }), [spec, data, width, height, language, ink, foreign]);
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={name} color={ink || undefined}>
+    <svg className="block h-full w-full" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={name} color={ink || undefined}>
       {elements(nodes)}
     </svg>
   );
@@ -106,7 +107,17 @@ export const Picture = memo(function Picture({ chart, data, width, height, langu
 
 type Pull = { id: string; how: string; x: number; y: number; from: Rect; rect: Rect; moved: boolean };
 const WAYS = new Map([["arrowleft", [-1, 0]], ["arrowright", [1, 0]], ["arrowup", [0, -1]], ["arrowdown", [0, 1]]]);
-const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+// The parts of its frame that resize it: where each one is.
+const HANDLES = [
+  ["nw", "top-0 left-0 cursor-nwse-resize"],
+  ["n", "top-0 left-1/2 cursor-ns-resize"],
+  ["ne", "top-0 left-full cursor-nesw-resize"],
+  ["e", "top-1/2 left-full cursor-ew-resize"],
+  ["se", "top-full left-full cursor-nwse-resize"],
+  ["s", "top-full left-1/2 cursor-ns-resize"],
+  ["sw", "top-full left-0 cursor-nesw-resize"],
+  ["w", "top-1/2 left-0 cursor-ew-resize"],
+];
 function pulled(from: Rect, how: string, dx: number, dy: number): Rect {
   if (how === "move") return { ...from, x: Math.max(0, from.x + dx), y: Math.max(0, from.y + dy) };
   let { x, y, w, h } = from;
@@ -199,7 +210,7 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
     leave();
   };
   // The grid lies beneath: what scrolls over a chart scrolls the grid.
-  const scroll = (dx: number, dy: number) => layer.current?.closest(".sheet-body")?.querySelector(".office-sheet-grid .ic-worksheet-wrapper")?.scrollBy(dx, dy);
+  const scroll = (dx: number, dy: number) => layer.current?.closest(".office-sheet-body")?.querySelector(".office-sheet-grid .ic-worksheet-wrapper")?.scrollBy(dx, dy);
   useSubscription(() => {
     const el = layer.current;
     const wheel = (event: WheelEvent) => {
@@ -215,7 +226,7 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
 
   const down = (event: PointerEvent<HTMLElement>, chart: Chart, rect: Rect) => {
     const { target } = event;
-    if (event.button !== 0 || !event.isPrimary || (target instanceof Element && target.closest(".sheet-chart-tools"))) return;
+    if (event.button !== 0 || !event.isPrimary || (target instanceof Element && target.closest(".office-sheet-chart-tools"))) return;
     const how = (target instanceof HTMLElement && target.dataset.pull) || "move";
     event.currentTarget.setPointerCapture(event.pointerId);
     // A finger scrolls, unless the chart is chosen already.
@@ -285,12 +296,12 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
   };
 
   return (
-    <div className="sheet-charts" ref={layer}>
+    <div className={`z-1 ${OVER_CELLS}`} ref={layer}>
       {shown.length > 0 &&
         panes.map((pane) => (
           <div
             key={pane.key}
-            className="sheet-charts-pane"
+            className="absolute right-0 bottom-0 overflow-hidden"
             ref={(el) => {
               if (!el) return;
               el.style.left = `${HEAD_X + pane.left}px`;
@@ -299,7 +310,7 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
               el.style.height = pane.tall ? `${pane.tall}px` : "";
             }}
           >
-            <div data-x={pane.x || undefined} data-y={pane.y || undefined}>
+            <div className="absolute top-0 left-0 size-0 data-x:left-(--sheet-x) data-y:top-(--sheet-y)" data-x={pane.x || undefined} data-y={pane.y || undefined}>
               {shown.map(({ chart, rect }) => {
                 if (!inPane(pane, rect)) return null;
                 const of = data.get(chart.id) ?? NOTHING,
@@ -311,7 +322,7 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
                 return (
                   <div
                     key={chart.id}
-                    className="sheet-chart"
+                    className={`pointer-events-auto absolute cursor-default touch-none text-foreground select-none focus-visible:outline-2 focus-visible:outline-primary focus-visible:ring-4 focus-visible:ring-blue-light data-on:z-1 data-on:cursor-move data-on:outline-2 data-on:outline-primary ${chart.spec.paper === "none" ? "" : "bg-background outline-1 outline-border"}`}
                     data-chart={chart.id}
                     data-on={on || undefined}
                     data-paper={chart.spec.paper === "none" ? "none" : undefined}
@@ -342,13 +353,18 @@ export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetVi
                     {data.has(chart.id) && <Picture chart={chart} data={of} width={w} height={h} language={view.language} name={name} foreign={foreignText(chart.spec, t)} />}
                     {on && !readOnly && (
                       <>
-                        {HANDLES.map((how) => (
-                          <i key={how} data-pull={how} aria-hidden />
+                        {HANDLES.map(([how, where]) => (
+                          <i
+                            key={how}
+                            data-pull={how}
+                            className={`absolute -m-1.25 size-2.5 rounded-(--radius-xs) border-2 border-primary bg-background after:absolute after:-inset-2 after:content-[''] pointer-coarse:after:-inset-4.75 ${where}`}
+                            aria-hidden
+                          />
                         ))}
                         {main && !editing && (
-                          <div className="sheet-chart-tools">
-                            <IconButton size="sm" icon={<PencilSimple />} label={t("Diagramm bearbeiten", "Edit chart")} onClick={edit} />
-                            <IconButton size="sm" icon={<Trash />} label={t("Diagramm löschen", "Delete chart")} onClick={() => remove(chart)} />
+                          <div className="office-sheet-chart-tools absolute top-2 right-2 flex gap-0.5 rounded-(--radius-lg) border border-border bg-background p-0.5">
+                            <IconButton size="sm" className="tasks-field-touch:size-11" icon={<PencilSimple />} label={t("Diagramm bearbeiten", "Edit chart")} onClick={edit} />
+                            <IconButton size="sm" className="tasks-field-touch:size-11" icon={<Trash />} label={t("Diagramm löschen", "Delete chart")} onClick={() => remove(chart)} />
                           </div>
                         )}
                       </>

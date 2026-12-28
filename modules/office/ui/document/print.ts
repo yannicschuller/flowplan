@@ -11,7 +11,7 @@ const LONGEST_MS = 60_000;
 export async function printDocx(docx: Blob, name: string): Promise<string> {
   const file = await docx.arrayBuffer();
   const host = document.createElement("div");
-  host.className = "office-doc office-doc-print";
+  host.className = "office-doc-print";
   host.setAttribute("aria-hidden", "true");
   host.inert = true;
   document.body.append(host);

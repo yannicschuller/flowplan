@@ -48,6 +48,8 @@ The editors are new. They do the usual things, not everything Word, Excel and Po
 
 At the top you see whether everything is saved and who else is in the file. **Saved** means it is in the file. If you close the tab before that, the browser asks first. If you close it anyway, the changes get into the file as soon as someone opens it for editing in the editor again.
 
+All tools are in one row. On a phone or in a narrow window, those without room are under **More tools** (**⋯**).
+
 ### Downloading
 
 **Download** at the top right opens a menu. **Word**, **Excel** or **PowerPoint** downloads the file itself. The other formats are made in the browser from what is open right now, even if it isn't saved yet.

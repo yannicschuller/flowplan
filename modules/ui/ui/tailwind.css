@@ -1924,7 +1924,7 @@
 @source "../../encrypted-folders/ui";
 /* Links that collect files, the office editor, the network drive. */
 @source "../../collect/ui";
-@source "../../office/ui/office-page.tsx";
+@source "../../office/ui";
 @source "../../files/ui/office-edit-link.tsx";
 @source "../../settings/ui/admin/office-server.tsx";
 @source "../../settings/ui/user/drive.tsx";
@@ -2263,9 +2263,9 @@
 @source inline("align-bottom aspect-3/1 aspect-595/842 aspect-[1] bottom-[0] bottom-[calc(100%+theme(--spacing-fixed-8))]");
 @source inline("bottom-[calc(max(var(--tab-bar-space,_theme(--spacing-fixed-0)),_var(--safe-bottom,_theme(--spacing-fixed-0)))_+_theme(--spacing-fixed-8))]");
 @source inline("bottom-[max(theme(--spacing-fixed-16),_var(--safe-bottom,_theme(--spacing-fixed-0)))]");
-@source inline("bottom-[var(--frame-bottom,_0)] bottom-fixed-16 bottom-fixed-6 bottom-fixed-8 box-content");
-@source inline("break-inside-avoid content-center content-end cursor-col-resize fill-background fill-hover fill-laser-dot");
-@source inline("fill-laser-glow fill-muted-foreground fill-secondary-text first:mt-fixed-2 flex-[0_0_38%]");
+@source inline("bottom-[var(--frame-bottom,_0)] bottom-fixed-16 bottom-fixed-6 bottom-fixed-8 break-inside-avoid");
+@source inline("content-center content-end cursor-col-resize fill-background fill-hover fill-laser-dot fill-laser-glow");
+@source inline("fill-muted-foreground fill-secondary-text first:mt-fixed-2 flex-[0_0_38%]");
 @source inline("flex-[0_0_theme(--spacing-fixed-168)] flex-[0_0_theme(--spacing-fixed-8)]");
 @source inline("flex-[0_1_theme(--spacing-fixed-48)] flex-[1_1_auto] flex-[1_1_theme(--spacing-fixed-160)]");
 @source inline("flex-[1_1_theme(--spacing-fixed-200)] flex-[1_1_theme(--spacing-fixed-220)]");

@@ -1235,13 +1235,13 @@
       }
     },
     {
-      "files": ["modules/office/ui/office-page.tsx", "modules/files/ui/office-edit-link.tsx", "modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/user/drive.tsx"],
+      "files": ["modules/files/ui/office-edit-link.tsx", "modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/user/drive.tsx"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
           {
             "allow": [
-              "office-page-frame", "file-preview-button", "office-card-edit", "office-edit-tool", "button", "primary", "compact", "danger", "icon-button",
+              "file-preview-button", "office-card-edit", "office-edit-tool", "button", "primary", "compact", "danger", "icon-button",
               "admin-text-setting", "multiline", "admin-text-actions", "setting-row", "setting-note", "wide", "integration-secret", "integration-list",
               "api-token-name", "api-token-badges", "api-token-form"
             ]
@@ -1250,10 +1250,43 @@
         "shadcn/no-raw-colors": "error",
         "shadcn/no-arbitrary-values": [
           "error",
-          { "allow": ["*-[*rem]", "*-[max(*--desktop-*", "m-[0]", "p-[0]", "min-w-[0]", "[list-style:none]"] }
+          { "allow": ["*-[*rem]", "m-[0]", "p-[0]", "min-w-[0]", "[list-style:none]"] }
         ],
         "shadcn/require-static-classes": "error",
         "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
+      }
+    },
+    // The office editors. Allowed names: the shared classes of menus and their sheets, of buttons
+    // and dialogs, and the hooks that tests, the print view or the drawing style sheets find
+    // elements by (office-*, sheet-menus, ic-*, os-*).
+    {
+      "files": ["modules/office/ui/**"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "office-*", "os-*", "ic-*", "sheet-menus", "context-anchor", "sr-only", "spin", "ui-button", "ui-button-secondary", "ui-button-label", "ui-icon-button", "ui-size-md", "button", "compact", "primary", "muted", "error", "field-error", "text-button", "segmented", "dropdown", "dropdown-item", "dropdown-item-label", "dropdown-shortcut", "dropdown-check", "dropdown-separator", "danger",
+              "menu-label", "page-menu-sub-trigger", "page-menu-sub-caret"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["*:content-['']", "*-[*rem]", "[scrollbar-width:none]", "*-[max(*--desktop-*", "m-[0]", "p-[0]", "min-w-[0]", "[list-style:none]"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": [
+          "error",
+          {
+            "allow": ["layout"],
+            "contracts": [
+              { "pattern": "^(Sub)?Content$", "allow": ["layout", "dropdown"] },
+              { "pattern": "^(Checkbox)?Item$", "allow": ["layout", "dropdown-item", "danger"] },
+              { "pattern": "^SubTrigger$", "allow": ["dropdown-item", "page-menu-sub-trigger"] },
+              { "pattern": "^Label$", "allow": ["menu-label"] },
+              { "pattern": "^Separator$", "allow": ["dropdown-separator"] }
+            ]
+          }
+        ]
       }
     },
     {

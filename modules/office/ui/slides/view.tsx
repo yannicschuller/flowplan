@@ -362,8 +362,8 @@ export const Miniature = memo(function Miniature({ slide, layout, frame, number 
   const scale = width / frame.deck.w;
   const own = useMemo(() => ({ ...frame, number }), [frame, number]);
   return (
-    <span className="os-mini" aria-hidden inert ref={css({ width, height: frame.deck.h * scale })}>
-      <span className="os-scaled" ref={css({ transform: `scale(${scale})` })}>
+    <span className="relative block overflow-hidden rounded-(--radius-xs) ring-1 ring-border" aria-hidden inert ref={css({ width, height: frame.deck.h * scale })}>
+      <span className="absolute top-0 left-0 block origin-top-left" ref={css({ transform: `scale(${scale})` })}>
         <SlideView slide={slide} layout={layout} frame={own} />
       </span>
     </span>

@@ -12,6 +12,9 @@ const line = z.number().int().positive(),
   presence = z.object({ s: z.string(), a: z.tuple([line, line, line, line]) });
 export const presenceOf = (data: JsonValue) => presence.safeParse(data).data ?? null;
 
+// Over the cells, from below the line for formulas (--formula-bar-height and its border, office-sheet.css) on.
+export const OVER_CELLS = "pointer-events-none absolute inset-x-0 top-9.25 bottom-0 overflow-hidden tasks-field-touch:top-11.25";
+
 export function Overlay({ view, peers }: { view: SheetView; peers: OfficePeer[] }) {
   const layer = useRef<HTMLDivElement>(null);
   const places = useMemo(() => new Map(peers.map((peer) => [peer.client, presenceOf(peer.data)])), [peers]);
@@ -37,11 +40,11 @@ export function Overlay({ view, peers }: { view: SheetView; peers: OfficePeer[] 
     return view.follow(place);
   }, [view, places]);
   return (
-    <div className="sheet-overlay" ref={layer} aria-hidden>
-      <div className="sheet-cut" hidden />
+    <div className={`z-2 ${OVER_CELLS}`} ref={layer} aria-hidden>
+      <div className="absolute top-0 left-0 rounded-(--radius-xs) border-2 border-dashed border-primary" hidden />
       {peers.map((peer) => (
-        <div key={peer.client} className="sheet-peer" data-client={peer.client} ref={(el) => el?.style.setProperty("--peer", cursorColor(peer.user.id))} hidden>
-          <span>{peer.user.name}</span>
+        <div key={peer.client} className="absolute top-0 left-0 rounded-(--radius-xs) border-2 border-(--peer)" data-client={peer.client} ref={(el) => el?.style.setProperty("--peer", cursorColor(peer.user.id))} hidden>
+          <span className="absolute bottom-full -left-0.5 max-w-40 truncate rounded-(--radius-xs) bg-(--peer) px-1.5 py-px text-xs font-semibold text-white not-in-data-below:rounded-bl-none in-data-below:top-full in-data-below:bottom-auto in-data-below:rounded-tl-none">{peer.user.name}</span>
         </div>
       ))}
     </div>
