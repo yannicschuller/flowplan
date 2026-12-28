@@ -25,7 +25,7 @@ import { appDeviceLabel, useBiometricDevice } from "../app-unlock";
 import { devicePrefs, setDevicePrefs } from "./background";
 import { setAccountWatch, useDesktopWatch } from "./desktop-watch";
 import { desktopKind, desktopMailWatch, type MailWatchState } from "@/lib/mail-desktop-watch";
-import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
+import { accountLabel, type MailAccount, type MailSettings } from "@/lib/mail-app/accounts";
 
 const SnippetsEditor = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.SnippetsEditor }))));
 const ContactsSetting = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.ContactsSetting }))));
@@ -41,7 +41,10 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
   const [busy, setBusy] = useState("");
   const [passphrase, setPassphrase] = useState({ open: false, value: "", repeat: "" });
   const [recoveryKey, setRecoveryKey] = useState("");
-  const settings = snapshot.settings;
+  // What was just changed shows at once, not only after the vault is saved;
+  // a second change made meanwhile builds on the first.
+  const [pending, setPending] = useState<Partial<MailSettings>>({});
+  const settings = { ...snapshot.settings, ...pending };
   // Face ID, Touch ID or the fingerprint in the iPhone, iPad and Android
   // app (lib/app-biometric.ts): set up here, listed below with the other
   // apps that unlock; removing one revokes it.
@@ -59,6 +62,11 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
     } finally {
       setBusy("");
     }
+  };
+  const change = async (name: string, patch: Partial<MailSettings>) => {
+    setPending((p) => ({ ...p, ...patch }));
+    await run(name, () => runtime.updateSettings(patch));
+    setPending((p) => Object.fromEntries(Object.entries(p).filter(([key, value]) => !(key in patch) || patch[key as keyof MailSettings] !== value)));
   };
   const changePrefs = (patch: Partial<DevicePrefs>) => {
     const next = { ...prefs, ...patch };
@@ -92,7 +100,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
       <div className="mail-form mail-settings">
         <h3>{t("Lesen und Senden", "Reading and sending")}</h3>
         <label className="checkbox-label mail-check">
-          <input type="checkbox" checked={settings.markReadOnOpen} onChange={(e) => void run("read", () => runtime.updateSettings({ markReadOnOpen: e.target.checked }))} />
+          <input type="checkbox" checked={settings.markReadOnOpen} onChange={(e) => void change("read", { markReadOnOpen: e.target.checked })} />
           {t("Geöffnete Mails als gelesen markieren", "Mark opened mails as read")}
         </label>
         <label className="checkbox-label mail-check">
@@ -101,7 +109,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
         </label>
         <label>
           {t("Senden rückgängig machen", "Undo send")}
-          <Select value={String(settings.undoSeconds)} onChange={(e) => void run("undo", () => runtime.updateSettings({ undoSeconds: Number(e.target.value) }))}>
+          <Select value={String(settings.undoSeconds)} onChange={(e) => void change("undo", { undoSeconds: Number(e.target.value) })}>
             {UNDO_CHOICES.map((s) => (
               <option key={s} value={s}>
                 {s === 0 ? t("Sofort senden", "Send at once") : t(`${s} Sekunden`, `${s} seconds`)}
@@ -127,7 +135,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
         </label>
         <p className="muted">{t("Absender und Betreff stellt dein Browser zusammen; nichts davon geht an den Server.", "Your browser puts sender and subject together; none of it goes to the server.")}</p>
         {desktopMailWatch() && <DesktopWatchSection runtime={runtime} accounts={snapshot.accounts} />}
-        <SiteIconsSection accounts={snapshot.accounts} on={settings.iconAccounts} onChange={(iconAccounts) => void run("icons", () => runtime.updateSettings({ iconAccounts }))} />
+        <SiteIconsSection accounts={snapshot.accounts} on={settings.iconAccounts} onChange={(iconAccounts) => void change("icons", { iconAccounts })} />
         {settings.remoteSenders.length > 0 && (
           <p>
             {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
