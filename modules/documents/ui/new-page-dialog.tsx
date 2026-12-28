@@ -299,7 +299,7 @@ export function NewPageDialog({
                     role="radio"
                     aria-checked={office === id}
                     tabIndex={office === id || (!office && !i) ? 0 : -1}
-                    className={`np-type flex flex-col items-center justify-center gap-fixed-6 min-w-[0] min-h-[0] w-full h-fixed-64 p-fixed-4 [line-height:1.2] text-center${office === id ? " chosen" : ""}`}
+                    className={`np-type flex flex-col items-center justify-center gap-fixed-6 min-w-[0] min-h-fixed-64 w-full p-fixed-4 [line-height:1.2] text-center${office === id ? " chosen" : ""}`}
                     data-type={`office-${id}`}
                     onClick={() => onOffice?.(id)}
                   >

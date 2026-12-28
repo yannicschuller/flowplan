@@ -216,7 +216,8 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
               is an error toast. */}
           <ConfirmButton
             className="code-block-icon"
-            label={t("Kopieren", "Copy")}
+            // An icon alone: its name says that the copy is there.
+            label={copied.state === "done" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
             done={t("Kopiert", "Copied")}
             icon={<Copy size={16} aria-hidden="true" />}
             state={copied.state}

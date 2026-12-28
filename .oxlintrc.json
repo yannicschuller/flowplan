@@ -973,7 +973,7 @@
               "selectable", "no-select", "loading", "multiline", "open", "chosen", "phone", "nodrag", "template-grid", "rich-text-input",
               "selected", "wf-inline", "workflow-page", "wf-dialog", "wf-head", "wf-side", "wf-panel", "wf-palette", "wf-canvas", "wf-card", "wf-port", "wf-port-label",
               "wf-handle-in", "wf-handle-out", "wf-mark-added", "wf-mark-changed", "wf-tapbar", "wf-template", "wf-group", "wf-cond-group",
-              "wf-chip", "wf-filter-pop", "wf-check-state", "wf-testbar", "wf-changesbar", "wf-list-node", "wf-step-error", "wf-run-list",
+              "wf-chip", "wf-filter-pop", "wf-check-state", "wf-draft-state", "wf-testbar", "wf-changesbar", "wf-list-node", "wf-step-error", "wf-run-list",
               "wf-run-head", "wf-run-graph", "wf-timeline", "wf-approval", "wf-ai-nodes", "wf-version-graph", "wf-diff",
               "automation-list", "automation-editor", "automation-task", "automation-word"
             ]

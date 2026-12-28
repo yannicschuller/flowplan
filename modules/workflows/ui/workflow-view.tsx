@@ -519,7 +519,7 @@ function Editor(props: EditorProps) {
   return (
     <div onKeyDown={key}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-2">
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-md">
+        <div className="wf-draft-state flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-md">
           {changed ? (
             <button type="button" className="text-button aria-pressed:font-demibold" aria-pressed={showChanges} onClick={() => setShowChanges(!showChanges)}>
               {changed === 1
