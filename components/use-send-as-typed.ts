@@ -18,8 +18,12 @@ export function useSendAsTyped(hand: () => void) {
   const latest = useRef(hand);
   latest.current = hand;
   useEffect(() => {
-    const first = () => {
+    const first = (event: Event) => {
       if (!typed.current) return;
+      // Not at a tick box: the browser has ticked it before anyone hears of
+      // the click, and drawing now would put back what was drawn before. It
+      // sends nothing; the text is handed over with the next click.
+      if (event.type === "click" && event.target instanceof HTMLInputElement && /^(checkbox|radio)$/.test(event.target.type)) return;
       typed.current = false;
       flushSync(() => latest.current());
     };

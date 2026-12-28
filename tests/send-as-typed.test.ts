@@ -135,3 +135,27 @@ test("a formatted text with a save button beside it is saved as typed", async ()
   assert.deepEqual(saved, ["The whole text"]);
   view.root.unmount();
 });
+
+test("a tick box right after typing is ticked, and the text is still sent whole", async () => {
+  const saved: string[] = [];
+  function Settings() {
+    const [value, setValue] = useState("");
+    const [on, setOn] = useState(false);
+    return h(
+      "div",
+      null,
+      h(RichTextEditor, { value, onChange: setValue, commit: "change", label: "Beschreibung", formats: "form" }),
+      h("input", { type: "checkbox", checked: on, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setOn(event.target.checked) }),
+      h("button", { type: "button", className: "send", onClick: () => void saved.push(`${value} ${on}`) }),
+    );
+  }
+  const view = await mount(h(Settings));
+  const box = view.host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  type(view.editor, "The whole text");
+  box.click();
+  await drawn();
+  assert.equal(box.checked, true);
+  view.press();
+  assert.deepEqual(saved, ["The whole text true"]);
+  view.root.unmount();
+});
