@@ -66,7 +66,12 @@ test("linked databases insert, filter independently, edit source records, add vi
     await page
       .getByRole("button", { name: "Block hinzufügen", exact: true })
       .click();
-    await page.locator(".slash-menu").getByRole("option", { name: /^Verknüpfte Datenbank/ }).first().click();
+    // The phone's sheet has slid in: pressed on its way, the press and its
+    // release can fall on two entries, which chooses none.
+    const menu = page.locator(".slash-menu");
+    await menu.waitFor();
+    await menu.evaluate((el) => Promise.all((el.closest(".slash-sheet") ?? el).getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+    await menu.getByRole("option", { name: /^Verknüpfte Datenbank/ }).first().click();
     const picker = page.getByRole("dialog", {
       name: "Datenbank verknüpfen",
       exact: true,

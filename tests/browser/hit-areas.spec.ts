@@ -405,7 +405,7 @@ test("switches, arrows and info buttons reach 44 × 44 px on a phone", async ({ 
   await page.goto("/#settings/features");
   const cards = page.locator(".settings-body .feature-card");
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-  await check(cards.locator(".switch").first(), "switch", "38×22");
+  await check(cards.locator(".switch").first(), "switch", "40×24");
   await check(cards.locator(".feature-card-more").first(), "arrow", "40×40");
 
   // A page of its own, not published yet.
