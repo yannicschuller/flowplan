@@ -29,7 +29,9 @@ async function databasePage() {
 // Opens the page until a worker thread did it.
 async function openedByWorker(open: Awaited<ReturnType<typeof databasePage>>) {
   const before = pool.workerPoolState().completed;
-  for (let i = 0; i < 200 && pool.workerPoolState().completed === before; i++) {
+  // A thread loads the whole server's code first: seconds on a loaded machine.
+  const until = Date.now() + 60_000;
+  while (Date.now() < until && pool.workerPoolState().completed === before) {
     // A busy server: a thread is started for the next time.
     pool.markLoopBusy(true);
     assert.ok(await open(), "the database page is found");
