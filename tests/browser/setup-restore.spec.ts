@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { openPasswordForm } from "./sign-in-form";
 
 // A restore from S3 runs on the server and the page polls its progress. The
 // endpoint is stubbed (nothing is restored); only the wording is checked:
@@ -109,6 +110,7 @@ test("a new instance restores an encrypted backup on the setup screen", async ({
     // The setup is closed now: the page signs in.
     await expect(page.getByRole("button", { name: "Aus Sicherung wiederherstellen" })).toHaveCount(0);
     await page.waitForLoadState("networkidle");
+    await openPasswordForm(page);
     await page.getByLabel("E-Mail-Adresse").fill(email);
     await page.locator("input[name=password]").fill(password);
     // The password of the restored account signs in (the app itself then
