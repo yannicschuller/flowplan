@@ -32,6 +32,7 @@ test("page icons come from the icon library in a colour and size", async ({
     .toBe("icon:Target:#d44c47");
   const hero = page.locator(".large-page-icon svg");
   await expect(hero).toHaveAttribute("fill", "#d44c47");
+  await expect.poll(async () => (await hero.boundingBox())?.width ?? 0).toBeGreaterThan(0);
   const small = (await hero.boundingBox())!.width;
   await page.getByTitle("Seitensymbol ändern").click();
   await dialog.getByLabel("Symbolgröße").selectOption("large");
