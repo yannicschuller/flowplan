@@ -207,6 +207,13 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .getByRole("button", { name: "In den Papierkorb", exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
+    // What was typed into the page of the deleted space is not saved, and the
+    // app keeps saying so until it is closed. On a phone the message lies
+    // over the end of the navigation.
+    if (mobile)
+      await page.addLocatorHandler(page.locator(".toast-error", { hasText: "Nicht gespeichert" }), (toast) =>
+        toast.getByRole("button", { name: "Meldung schließen" }).click(),
+      );
     release();
     await page.unrouteAll({ behavior: "wait" });
     expect((await page.request.get(`/api/pages/${root.id}`)).status()).toBe(
