@@ -109129,6 +109129,16 @@
         "modules/document-model/dashboard-tiles.ts"
       ],
       "note": "Module layers: shared by the start page, displays and the AI."
+    },
+    {
+      "from": "modules/ui/ui/local-day.tsx",
+      "names": [
+        "localDay"
+      ],
+      "to": [
+        "modules/ui/ui/local-day.tsx"
+      ],
+      "note": "K-Note writes days as 2026-12-15 (displayDate); only the long form follows the reader's language."
     }
   ]
 }

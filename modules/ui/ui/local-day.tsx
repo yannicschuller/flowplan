@@ -3,9 +3,10 @@
 // server does not know where the reader is and writes the day in UTC; in the
 // browser it becomes the day it was there.
 import { useSyncExternalStore } from "react";
+import { displayDate } from "@/modules/shared/display-date";
 
 export function localDay(at: number, tag: string, long: boolean, timeZone?: string): string {
-  return new Date(at).toLocaleDateString(tag, long ? { day: "numeric", month: "long", year: "numeric", timeZone } : { timeZone });
+  return long ? new Date(at).toLocaleDateString(tag, { day: "numeric", month: "long", year: "numeric", timeZone }) : displayDate(at, timeZone);
 }
 const never = () => () => {};
 export function LocalDay({ at, tag, long = false }: { at: number; tag: string; long?: boolean }) {

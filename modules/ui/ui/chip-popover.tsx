@@ -82,10 +82,11 @@ export function ChipPopover({
     if (!open) return;
     const el = panel.current;
     if (!el) return;
-    // A condition just added (#1793): its value, the last control before
-    // the one that removes it.
+    // A condition just added (#1793): its value, the last control ("last") or
+    // the one before the button that removes it.
     const row = el.querySelector("[data-focus-value]");
-    const first = (row && [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].slice(0, -1).pop()) || el.querySelector<HTMLElement>(FOCUSABLE);
+    const controls = row ? [...row.querySelectorAll<HTMLElement>(FOCUSABLE)] : [];
+    const first = controls.at(row?.getAttribute("data-focus-value") === "last" ? -1 : -2) || el.querySelector<HTMLElement>(FOCUSABLE);
     // Opened from the table below: the chip may be scrolled out of view.
     if (row) wrap.current?.scrollIntoView({ block: "nearest" });
     (first || el).focus({ preventScroll: true });

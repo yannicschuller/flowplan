@@ -12423,9 +12423,6 @@ tr.order-drop-after > td {
   background: var(--hover);
   color: var(--text);
 }
-.code-block-toolbar .code-block-icon.copied {
-  color: var(--ok);
-}
 .code-block-options .code-option-action {
   justify-self: start;
   padding: 0;
