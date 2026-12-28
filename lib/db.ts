@@ -23,6 +23,7 @@ export { sql, nowText, daysAgoText } from "./db-driver/dialect";
 const globalDb = globalThis as unknown as {
   flowplanDb?: DatabaseSync;
   flowplanSchema?: number;
+  flowplanFinished?: DatabaseSync;
   flowplanRollback?: (() => void)[];
   flowplanWrites?: number;
 };
@@ -5141,7 +5142,10 @@ export async function refreshPlannerStatistics() {
 
 export function db() {
   if (globalDb.flowplanDb) {
-    if (!readerThread()) migrate(globalDb.flowplanDb);
+    if (!readerThread()) {
+      migrate(globalDb.flowplanDb);
+      finishOpening(globalDb.flowplanDb);
+    }
     return globalDb.flowplanDb;
   }
   if (readerThread()) return (globalDb.flowplanDb = readerConnection());
@@ -5157,7 +5161,7 @@ export function db() {
   const d = new DatabaseSync(resolve(dir, "flowplan.sqlite"));
   registerStorageKick(d);
   d.exec(
-    "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
+    `PRAGMA busy_timeout=${OPENING_TIMEOUT}; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;`,
   );
   d.exec(SQLITE_TUNING);
   d.exec(`
@@ -5190,18 +5194,37 @@ export function db() {
  CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id);
  `);
   globalDb.flowplanDb = d;
-  migrate(d);
+  try {
+    migrate(d);
+  } finally {
+    d.exec("PRAGMA busy_timeout=5000");
+  }
+  finishOpening(d);
+  return d;
+}
+// Several processes and Litestream start at the same time and all write: the
+// migrations of a start wait longer for the write lock than a request does.
+const OPENING_TIMEOUT = 30_000;
+// What follows the migrations, once per connection. When the migrations
+// failed on a lock, the next use of the database runs them again and then
+// this: the storage queue must not stay off until a restart.
+function finishOpening(d: DatabaseSync) {
+  if (globalDb.flowplanFinished === d) return;
+  globalDb.flowplanFinished = d;
   // Statistics for the query planner (#383): the tables whose numbers are
   // missing or outdated, with a bounded analysis, then every few hours.
-  d.exec("PRAGMA optimize=0x10002");
-  // The table is missing until something was analysed.
-  if (d.prepare("SELECT 1 FROM sqlite_master WHERE name='sqlite_stat1'").get()) d.exec(FTS_STATISTICS);
+  try {
+    d.exec("PRAGMA optimize=0x10002");
+    // The table is missing until something was analysed.
+    if (d.prepare("SELECT 1 FROM sqlite_master WHERE name='sqlite_stat1'").get()) d.exec(FTS_STATISTICS);
+  } catch (error) {
+    console.error("PRAGMA optimize failed", error);
+  }
   scheduleOptimize();
   // After the open, through the asynchronous helpers (also on PostgreSQL,
   // dbContext.hooks.openPostgres below): uploads whose deletion was queued,
   // the object storage queue.
   void startStorage(d);
-  return d;
 }
 // Another process may hold the write lock for longer than the busy timeout
 // (Litestream, a second server process): each step on its own, and the setup

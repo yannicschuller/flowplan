@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "War die SQLite-Datenbank beim Start länger gesperrt, holt Flowplan die Einrichtung nach, statt bis zum nächsten Neustart halb gestartet zu bleiben.",
+  "en": "When the SQLite database was locked for longer at the start, Flowplan makes up for the setup instead of staying half started until the next restart.",
+  "fr": "Si la base SQLite était verrouillée plus longtemps au démarrage, Flowplan rattrape la configuration au lieu de rester à moitié démarré jusqu’au redémarrage suivant.",
+  "zh": "如果 SQLite 数据库在启动时被锁定较长时间，Flowplan 会在之后补做初始化，而不会一直处于半启动状态直到下次重启。"
+}
