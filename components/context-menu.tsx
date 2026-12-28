@@ -1,5 +1,6 @@
 "use client";
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { loadView } from "./view-fallback";
 import { safeInsets } from "./safe-area";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
@@ -10,8 +11,8 @@ import { onWindowResize } from "./window-resize";
 // The phone's sheet loads when a menu first opens there: the Modal
 // (components/ui.tsx) stays out of the pages that only import this file
 // for its floating menu (the PDF viewer of the shared shell, #1354).
-const loadSheet = phoneChunk(() => import("./context-menu-sheet"), SHEET_MEDIA, { ContextMenuSheet: (() => null) as never });
-const ContextMenuSheet = lazy(() => loadSheet().then((m) => ({ default: m.ContextMenuSheet })));
+const loadSheet = phoneChunk(() => import("./context-menu-sheet"), SHEET_MEDIA);
+const ContextMenuSheet = lazy(() => loadView(() => loadSheet().then((m) => ({ default: m.ContextMenuSheet })), { viewer: true }));
 
 // `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
 // text at the right (where a postpone option moves a task, #1031).

@@ -8,6 +8,7 @@
 // the workspace as always. Saving offline waits in the offline queue
 // (components/offline-queue.tsx), which the workspace sends later.
 import dynamic from "next/dynamic";
+import { loadView } from "./view-fallback";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Check } from "@phosphor-icons/react";
 import { startDecision } from "@/lib/start-screen";
@@ -25,10 +26,10 @@ import { setMotionPrefLocal } from "@/lib/motion-pref-client";
 import { motionAttribute, motionPrefOf, type MotionPref } from "@/lib/motion-pref";
 // The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
 // its own: loaded only when a theme other than Flowplan's is active.
-const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
+const UiThemeStyle = dynamic(() => loadView(() => import("./ui-theme-style").then((m) => m.UiThemeStyle), { quiet: true }));
 
 const loadWorkspace = () => import("./workspace-app");
-const WorkspaceApp = dynamic(loadWorkspace, { ssr: false, loading: () => <StartSplash /> });
+const WorkspaceApp = dynamic(() => loadView(loadWorkspace), { ssr: false, loading: () => <StartSplash /> });
 type WorkspaceProps = ComponentProps<typeof import("./workspace-app").default>;
 
 // Until the device has decided and while the workspace's files load: the

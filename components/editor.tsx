@@ -24,15 +24,16 @@ import { CalcHint, calcHintShown } from "@/lib/calc-hint-plugin";
 import { atOpensMention, typedMenu } from "@/lib/mention-trigger";
 import type { AnnotationResult } from "./image-annotator";
 import dynamic from "next/dynamic";
+import { loadView } from "./view-fallback";
 // The mask editor of flashcards (image occlusion) loads when it opens.
 // Only after "Annotate image": its own chunk, out of the document page's first load.
-const ImageAnnotator = dynamic(() => import("./image-annotator").then((m) => m.ImageAnnotator), { ssr: false });
-const DocumentPictureDialog = dynamic(() => import("./ai-picture-document"), { ssr: false });
-const OcclusionEditor = dynamic(() => import("./study/occlusion-editor").then((m) => m.OcclusionEditor), { ssr: false });
+const ImageAnnotator = dynamic(() => loadView(() => import("./image-annotator").then((m) => m.ImageAnnotator)), { ssr: false });
+const DocumentPictureDialog = dynamic(() => loadView(() => import("./ai-picture-document")), { ssr: false });
+const OcclusionEditor = dynamic(() => loadView(() => import("./study/occlusion-editor").then((m) => m.OcclusionEditor)), { ssr: false });
 // "In Tabelle umwandeln" of a spreadsheet card (#790): its dialog and the embed.
-const SheetToTable = dynamic(() => import("./sheet-to-table"), { ssr: false });
+const SheetToTable = dynamic(() => loadView(() => import("./sheet-to-table")), { ssr: false });
 // "Aus der Mediathek" (#947): loaded when opened.
-const MediaPickerDialog = dynamic(() => import("./media-picker"), { ssr: false });
+const MediaPickerDialog = dynamic(() => loadView(() => import("./media-picker")), { ssr: false });
 import { FunctionPlotView } from "./function-plot-view";
 import { FlowDiagramView, openNextFlowDiagram } from "./flow-diagram-view";
 import { MetricView } from "./metric-view";
@@ -54,7 +55,7 @@ import { meetingNode, MeetingCiteView, MeetingTranscriptView, type MeetingContex
 import { MeetingAgenda, MeetingSegmentNode, MeetingSummary } from "@/lib/meeting-schema";
 import { VoiceRecorder } from "./voice-recorder";
 // A video clip (lib/clips.ts): the recorder loads when "/Clip" opens it.
-const ClipRecorder = dynamic(() => import("./clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
+const ClipRecorder = dynamic(() => loadView(() => import("./clip-recorder").then((m) => ({ default: m.ClipRecorder }))), { ssr: false });
 import { TextMenu } from "./text-menu";
 import { TableControls } from "./table-controls";
 import { ImageTools } from "./image-tools";

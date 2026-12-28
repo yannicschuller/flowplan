@@ -34,13 +34,13 @@ import { useRooms } from "../rooms/room-data";
 import { RoomState } from "../rooms/room-state";
 import "@/app/scheduling.css";
 
-const MeetingDialog = dynamic(() => import("./meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
+const MeetingDialog = dynamic(() => loadView(() => import("./meeting-dialog").then((m) => ({ default: m.MeetingDialog }))), { ssr: false });
 // "Meeting planen" (components/scheduling/meeting-wizard.tsx).
-const MeetingWizard = dynamic(() => import("./meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
+const MeetingWizard = dynamic(() => loadView(() => import("./meeting-wizard").then((m) => ({ default: m.MeetingWizard }))), { ssr: false });
 // "Räume": when the meeting rooms are taken (#1472).
 const RoomsDay = dynamic(() => loadView(() => import("../rooms/rooms-day").then((m) => ({ default: m.RoomsDay }))), { ssr: false });
 // Who was in the meeting's calls, for its moderators (lib/calls/history.ts).
-const MeetingAttendance = dynamic(() => import("../calls/call-history-views").then((m) => ({ default: m.MeetingAttendance })), { ssr: false });
+const MeetingAttendance = dynamic(() => loadView(() => import("../calls/call-history-views").then((m) => ({ default: m.MeetingAttendance })), { quiet: true }), { ssr: false });
 
 export type MeetingScreenProps = {
   ctx: MeetingDialogContext;

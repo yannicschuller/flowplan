@@ -14,6 +14,7 @@
 // share one identity per link, so they edit and delete nothing.
 import { clockOptions } from "@/lib/clock";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { loadView } from "../view-fallback";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar, Modal } from "../ui";
@@ -36,7 +37,7 @@ import {
 import type { WhiteboardItem, WhiteboardMessage } from "@/lib/whiteboard-model";
 import { useBackLayer } from "../use-back-layer";
 
-const CommentComposer = lazy(() => import("../comment-composer").then((m) => ({ default: m.CommentComposer })));
+const CommentComposer = lazy(() => loadView(() => import("../comment-composer").then((m) => ({ default: m.CommentComposer }))));
 
 // ---- titles of mentioned pages, for this reader ----
 

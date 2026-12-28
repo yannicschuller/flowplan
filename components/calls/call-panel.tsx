@@ -9,6 +9,7 @@
 // call-session.ts); no inline styles: positions go through CSS custom
 // properties set from script (app/calls.css).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { loadView } from "../view-fallback";
 import {
   Aperture,
   CaretUp,
@@ -62,10 +63,10 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 
 // A conversation's call writes its chat into the conversation (#951),
 // loaded only for such a call.
-const ConversationCallChat = dynamic(() => import("./call-conversation-chat").then((m) => ({ default: m.ConversationCallChat })), { ssr: false });
+const ConversationCallChat = dynamic(() => loadView(() => import("./call-conversation-chat").then((m) => ({ default: m.ConversationCallChat }))), { ssr: false });
 
 // The displays a call can go to (#1518), loaded when somebody asks for them.
-const SendDisplay = dynamic(() => import("./send-display"), { ssr: false });
+const SendDisplay = dynamic(() => loadView(() => import("./send-display")), { ssr: false });
 
 type Self = { id: string; name: string; admin?: boolean };
 const noop = () => () => {};

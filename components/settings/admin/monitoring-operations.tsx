@@ -6,6 +6,7 @@
 // workers and deliveries, the instance in numbers, the server's own
 // warnings, alerts by webhook and the usage statistics with their danger zone.
 import { useEffect, useState, type ReactNode } from "react";
+import { loadView } from "../../view-fallback";
 import dynamic from "next/dynamic";
 import type { MonitoringOperationsTab } from "@/lib/admin-monitoring";
 import type { SystemOverview } from "@/lib/cluster/system";
@@ -53,7 +54,7 @@ export default function OperationsTab({ range, onRange }: { range: Range; onRang
 
 // The Litestream replica of the SQLite database (monitoring-litestream.tsx):
 // its warning while it is stuck, else that it replicates.
-const LitestreamWarning = dynamic(() => import("./monitoring-litestream").then((m) => m.LitestreamWarning), { ssr: false });
+const LitestreamWarning = dynamic(() => loadView(() => import("./monitoring-litestream").then((m) => m.LitestreamWarning), { quiet: true }), { ssr: false });
 const litestreamNeedsWarning = (s: SystemOverview) =>
   !!s.litestream?.active && (!!s.litestream.incident || s.litestream.marker === "remote" || (!!s.litestream.memory && s.litestream.memory.verdict !== "normal"));
 function LitestreamCard({ s, reload }: { s: SystemOverview; reload: () => void }) {

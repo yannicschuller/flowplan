@@ -54,8 +54,8 @@ const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), 
 const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
 const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageBodyLoading variant="whiteboard" /> });
-const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
-const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
+const ProtectedLockScreen = dynamic(() => loadView(() => import("./protected-lock")), { ssr: false });
+const JournalLockScreen = dynamic(() => loadView(() => import("./journal-parts").then((m) => m.JournalLockScreen)), { ssr: false });
 
 type PaneData = DatabaseData & {
   page: Page;

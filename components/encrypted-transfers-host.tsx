@@ -3,10 +3,11 @@
 // code, and the encryption's, load with the first transfer (#1662), not with
 // every page.
 import { useEffect, useState } from "react";
+import { loadView } from "./view-fallback";
 import dynamic from "next/dynamic";
 import { SECRET_TRANSFER_EVENT } from "@/lib/folder-client";
 
-const EncryptedTransfers = dynamic(() => import("./encrypted-transfers").then((m) => m.EncryptedTransfers), { ssr: false });
+const EncryptedTransfers = dynamic(() => loadView(() => import("./encrypted-transfers").then((m) => m.EncryptedTransfers), { quiet: true }), { ssr: false });
 
 export function EncryptedTransfersHost() {
   const [started, setStarted] = useState(false);

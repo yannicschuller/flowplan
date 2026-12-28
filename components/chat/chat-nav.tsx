@@ -17,6 +17,7 @@
 // messages first in each group.
 import "@/app/chat.css";
 import { useState, useSyncExternalStore } from "react";
+import { loadView } from "../view-fallback";
 import { MenuContent } from "../menu-sheet";
 import { MagnifyingGlass, SortDescending } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
@@ -40,9 +41,9 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 import { activeCall, callKey, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
 import { enterVoiceRoom } from "./voice-room";
 
-const StatusDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.StatusDialog })), { ssr: false });
+const StatusDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.StatusDialog }))), { ssr: false });
 // The call log with the badge of missed calls (lib/calls/history.ts).
-const CallLogButton = dynamic(() => import("../calls/call-history-views").then((m) => ({ default: m.CallLogButton })), { ssr: false });
+const CallLogButton = dynamic(() => loadView(() => import("../calls/call-history-views").then((m) => ({ default: m.CallLogButton })), { quiet: true }), { ssr: false });
 
 // Direct conversations shown without unread messages.
 const DIRECT_SHOWN = 8;

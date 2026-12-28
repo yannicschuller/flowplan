@@ -12,6 +12,7 @@
 // Sharing is one switch row; the live count sits in the footer. Loaded on
 // demand.
 import { useEffect, useId, useRef, useState } from "react";
+import { loadView } from "./view-fallback";
 import dynamic from "next/dynamic";
 import { Funnel, Plus, Smiley, Trash, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -52,7 +53,7 @@ import type { CollectionItem } from "@/lib/collections";
 import { typeName } from "./collection-view";
 import { useBackLayer } from "./use-back-layer";
 
-const EmojiPicker = dynamic(() => import("./emoji-picker"), { ssr: false });
+const EmojiPicker = dynamic(() => loadView(() => import("./emoji-picker")), { ssr: false });
 
 export type CollectionDraft = { id?: string; name: string; icon: string; query: string; shared: boolean; mine?: boolean };
 type Act = (b: Record<string, unknown>) => Promise<unknown>;

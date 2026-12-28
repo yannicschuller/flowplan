@@ -7,11 +7,12 @@
 import { ConfirmButton, CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { useCallback, useEffect, useId, useState } from "react";
+import { loadView } from "./view-fallback";
 import { CaretRight, Copy, MagicWand } from "@phosphor-icons/react";
 import { api } from "./ui";
 import dynamic from "next/dynamic";
 // The setup wizard loads when it opens.
-const DomainWizard = dynamic(() => import("./domain-wizard").then((m) => ({ default: m.DomainWizard })), { ssr: false });
+const DomainWizard = dynamic(() => loadView(() => import("./domain-wizard").then((m) => ({ default: m.DomainWizard }))), { ssr: false });
 
 type Theme = { logo?: string; favicon?: string; accent?: string; footer?: string; hideBranding?: boolean };
 type DomainState = {

@@ -1,12 +1,13 @@
 "use client";
 // A slide as it looks: in the editor, in the list of slides and presented.
 import { Component, createContext, lazy, memo, Suspense, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { loadView } from "../../view-fallback";
 import { useT } from "../../i18n";
 import { type Cell, type Deck, type El, type ImageEl, type Layout, type Level, type LineEl, type Para, type RunStyle, type ShapeEl, type Slide, type TableEl, isEmptyText, stacked } from "./model";
 import { bullets, levelOf } from "./text";
 import { dashes, endPath, linePath, outline, textRoom } from "./shapes";
 
-const Native = lazy(() => import("./native"));
+const Native = lazy(() => loadView(() => import("./native"), { quiet: true }));
 
 // Sets styles through the element's style object: no style attributes in
 // the markup, and what a former render set and this one does not goes away.

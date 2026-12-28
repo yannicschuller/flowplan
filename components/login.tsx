@@ -10,6 +10,7 @@
 import { BrandLogo, useBrand } from "./brand-logo";
 import { formReturnPath, loginReturnPath } from "@/lib/page-location";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { loadView } from "./view-fallback";
 import { ArrowRight, ArrowSquareOut, EnvelopeSimple, Fingerprint, ShieldCheck, SpinnerGap } from "@phosphor-icons/react";
 import { PlainHttpNote, SetupTokenNote } from "./plain-http-note";
 import { useT } from "./i18n";
@@ -38,8 +39,8 @@ import { isAccountTabKey } from "@/lib/tab-storage";
 // Restoring a backup at setup is rare: its code (and the table of server
 // messages it uses) loads only when chosen.
 // Only for "Link erneut senden": it is not part of the first load of the sign-in page.
-const ConfirmButton = lazy(() => import("./confirm-button").then((m) => ({ default: m.ConfirmButton })));
-const SetupRestore = lazy(() => import("./setup-restore").then((m) => ({ default: m.SetupRestore })));
+const ConfirmButton = lazy(() => loadView(() => import("./confirm-button").then((m) => ({ default: m.ConfirmButton }))));
+const SetupRestore = lazy(() => loadView(() => import("./setup-restore").then((m) => ({ default: m.SetupRestore }))));
 
 // SSO and the app's hand-offs leave the page: the way is noted when they
 // start, and the one before it comes back when the sign-in returns with an

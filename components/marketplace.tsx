@@ -18,6 +18,7 @@
 // this browser.
 import "@/app/marketplace.css";
 import dynamic from "next/dynamic";
+import { loadView } from "./view-fallback";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DownloadSimple, PaperPlaneTilt, PlugsConnected, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
@@ -56,7 +57,7 @@ import type { ThemeFile } from "@/lib/ui-theme";
 import type { PreviewLabels } from "@/lib/ui-theme-preview";
 import type { FlowletPreview } from "./flowlet-import";
 
-const FlowletImport = dynamic(() => import("./flowlet-import").then((m) => m.FlowletImport));
+const FlowletImport = dynamic(() => loadView(() => import("./flowlet-import").then((m) => m.FlowletImport)));
 
 // The configuration of the open app (set by MarketplaceReceiver), for the
 // buttons deep inside pages: workflow, whiteboard.

@@ -5,6 +5,7 @@ import { Select } from "./select";
 import { SpaceAppearance } from "./space-appearance";
 import { SpaceGitExport } from "./space-git-export";
 import { useId, useState } from "react";
+import { loadView } from "./view-fallback";
 import { BookOpen, GearSix, PaintBrush, Trash, UsersThree } from "@phosphor-icons/react";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import dynamic from "next/dynamic";
@@ -15,9 +16,9 @@ import { ownLibrary } from "@/lib/workspace-navigation";
 import { counted } from "@/lib/counted";
 import { api } from "./ui";
 // "Wer hat Zugriff" (#816), for workspace owners: loaded with the dialog.
-const SpaceAccess = dynamic(() => import("./space-access"), { ssr: false });
+const SpaceAccess = dynamic(() => loadView(() => import("./space-access")), { ssr: false });
 // The protection password of protected pages (#950): loaded with the dialog.
-const SpaceProtection = dynamic(() => import("./space-protection"), { ssr: false });
+const SpaceProtection = dynamic(() => loadView(() => import("./space-protection")), { ssr: false });
 type ManageSection = "general" | "access" | "appearance" | "reading";
 export function SpaceManager({
   space,

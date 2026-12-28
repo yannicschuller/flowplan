@@ -1,0 +1,91 @@
+// Parts of the app load on demand. One that cannot load (offline) says so in
+// its own place and comes by itself once the connection is back; React keeps
+// a rejected import for good, so one that rejects takes its whole screen
+// down until the page is reloaded (the chat did, through its sidebar).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { Window } from "happy-dom";
+
+registerHooks({
+  resolve: (name, context, next) =>
+    name === "next/error" ? { url: "data:text/javascript,export const catchError=()=>({children})=>children", shortCircuit: true } : next(name, context),
+  load: (url, context, next) => (/\.css(\?|$)/.test(url) ? { format: "module", source: "", shortCircuit: true } : next(url, context)),
+});
+
+const walk = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = `${dir}/${name}`;
+    return statSync(path).isDirectory() ? walk(path) : path.endsWith(".tsx") ? [path] : [];
+  });
+
+test("every part loaded on demand goes through loadView", () => {
+  // The page itself, whose code comes with it: without it there is no page.
+  const page = new Set(["components/app-entry.tsx", "components/sign-in-entry.tsx"]);
+  let seen = 0;
+  for (const file of [...walk("components"), ...walk("app")]) {
+    if (page.has(file)) continue;
+    const source = readFileSync(file, "utf8");
+    for (const m of source.matchAll(/^(?!\s*(?:\/\/|\*)).*(?<![\w.])(?:dynamic|lazy)\(/gm)) {
+      seen++;
+      const call = source.slice(m.index, m.index + m[0].length + 120);
+      assert.match(call.slice(m[0].length), /^\s*\(\) => loadView\(/, `${file}: ${call}`);
+    }
+  }
+  assert.ok(seen > 150, `${seen} lazy parts found`);
+});
+
+test("a part that failed offline comes once the connection is back, also when that was before it showed", async () => {
+  const win = new Window({ url: "https://flowplan.test/" });
+  let online = false;
+  Object.defineProperty(globalThis, "navigator", { value: { get onLine() { return online; }, userAgent: "" }, configurable: true });
+  Object.assign(globalThis, { window: win, document: win.document, location: win.location, localStorage: win.localStorage, HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event, IS_REACT_ACT_ENVIRONMENT: true });
+  const { act, createElement, lazy, Suspense } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { loadView } = await import("../components/view-fallback");
+  const wait = (ms = 20) => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+  const failing = () => {
+    const Part = () => createElement("p", null, "Da");
+    return async () => {
+      if (!online) throw Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" });
+      return Part;
+    };
+  };
+  const draw = async (element: React.ReactElement) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(createElement(Suspense, { fallback: "…" }, element)));
+    await wait();
+    return { text: () => host.textContent || "", close: () => act(async () => root.unmount()) };
+  };
+
+  // Shown while offline, then the connection comes back.
+  const first = await draw(createElement(lazy(() => loadView(failing()))));
+  assert.match(first.text(), /offline/i);
+  online = true;
+  await act(async () => void window.dispatchEvent(new win.Event("online") as never));
+  await wait();
+  assert.equal(first.text(), "Da");
+  await first.close();
+
+  // An extra stays out quietly until then.
+  online = false;
+  const quiet = await draw(createElement(lazy(() => loadView(failing(), { quiet: true }))));
+  assert.equal(quiet.text(), "");
+  online = true;
+  await act(async () => void window.dispatchEvent(new win.Event("online") as never));
+  await wait();
+  assert.equal(quiet.text(), "Da");
+  await quiet.close();
+
+  // Back online before the message shows: the event is missed.
+  online = false;
+  const early = await loadView(failing());
+  online = true;
+  const late = await draw(createElement(early.default as React.ComponentType));
+  await wait();
+  assert.equal(late.text(), "Da");
+  await late.close();
+});

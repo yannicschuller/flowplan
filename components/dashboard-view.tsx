@@ -53,7 +53,7 @@ const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { 
 const FlowletHost = dynamic(() => loadView(() => import("./flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });
 const DatabaseChart = dynamic(() => loadView(() => import("./database-chart")), { ssr: false });
 // "Mit KI erstellen" (#1277): loaded when opened.
-const DashboardAiDialog = dynamic(() => import("./dashboard-ai").then((m) => m.DashboardAiDialog), { ssr: false });
+const DashboardAiDialog = dynamic(() => loadView(() => import("./dashboard-ai").then((m) => m.DashboardAiDialog)), { ssr: false });
 
 export type DashboardPayload = {
   tiles: Tile[];

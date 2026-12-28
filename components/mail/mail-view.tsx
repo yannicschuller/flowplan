@@ -9,6 +9,7 @@
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadView } from "../view-fallback";
 import { ArrowClockwise, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
@@ -42,14 +43,14 @@ import { assignedTo, inTeamView } from "@/lib/mail-app/team-inbox";
 import "@/app/mail.css";
 
 // A conversation of several mails (./mail-thread.tsx), loaded when the first opens.
-const MailConversation = lazy(() => import("./mail-thread"));
+const MailConversation = lazy(() => loadView(() => import("./mail-thread")));
 // Organising (components/mail/organise.ts, organise-ui.tsx): loaded with
 // the screen, its dialogs only when one opens.
-const ScheduledDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.ScheduledDialog })));
-const RulesDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.RulesDialog })));
-const SendLaterDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.SendLaterDialog })));
-const SnoozeDialog = lazy(() => import("./organise-ui").then((m) => ({ default: m.SnoozeDialog })));
-const OverdueBar = lazy(() => import("./organise-ui").then((m) => ({ default: m.OverdueBar })));
+const ScheduledDialog = lazy(() => loadView(() => import("./organise-ui").then((m) => ({ default: m.ScheduledDialog }))));
+const RulesDialog = lazy(() => loadView(() => import("./organise-ui").then((m) => ({ default: m.RulesDialog }))));
+const SendLaterDialog = lazy(() => loadView(() => import("./organise-ui").then((m) => ({ default: m.SendLaterDialog }))));
+const SnoozeDialog = lazy(() => loadView(() => import("./organise-ui").then((m) => ({ default: m.SnoozeDialog }))));
+const OverdueBar = lazy(() => loadView(() => import("./organise-ui").then((m) => ({ default: m.OverdueBar })), { quiet: true }));
 function useOrganiser(runtime: MailRuntime): Organiser | null {
   const [org, setOrg] = useState<Organiser | null>(null);
   useEffect(() => {
@@ -62,7 +63,7 @@ function useOrganiser(runtime: MailRuntime): Organiser | null {
   return org;
 }
 // The team inbox of a conversation in a shared mailbox (./team-inbox.tsx).
-const TeamPanel = lazy(() => import("./team-inbox"));
+const TeamPanel = lazy(() => loadView(() => import("./team-inbox")));
 
 export default function MailView({ ctx, place }: { ctx: MailContext; place: MailPlace }) {
   return (

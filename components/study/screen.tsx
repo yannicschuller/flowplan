@@ -8,6 +8,7 @@
 // Also the daily study reminder ("Lernerinnerung", lib/study-reminders.ts):
 // on or off and its time, saved with study.reminder for all workspaces.
 import { useCallback, useEffect, useState } from "react";
+import { loadView } from "../view-fallback";
 import dynamic from "next/dynamic";
 import { BellRinging, Cards, ChartBar, DownloadSimple, Fire, Play } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -21,7 +22,7 @@ import { useStudyPending } from "./offline";
 import { StudyPendingNote } from "./pending";
 import type { Space } from "@/lib/types";
 
-const StudyAnkiImport = dynamic(() => import("./anki-import"), { ssr: false });
+const StudyAnkiImport = dynamic(() => loadView(() => import("./anki-import")), { ssr: false });
 
 type DueDeck = { pageId: string; title: string; icon: string; new: number; learning: number; review: number; total: number };
 type Due = { day: string; zone: string; decks: DueDeck[]; streak: number; reminder?: string | null };

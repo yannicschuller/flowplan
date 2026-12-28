@@ -68,12 +68,23 @@ function OnlineAgain({ onRetry }: { onRetry: () => void }) {
 // close button (the viewer's own `title` and `onClose` props).
 // { quiet: true } for an extra within a view (a record's room): nothing
 // stands in its place until the connection is back.
-export function loadView<M extends { default: ComponentType<never> }>(load: () => Promise<M>, options: { viewer?: boolean; quiet?: boolean } = {}): Promise<M> {
-  return load().catch(async () => {
+// Every part loaded on demand goes through it (tests/lazy-parts.test.ts): one
+// that does not takes the whole screen it stands in down with it, and not
+// even "Try again" there brings it back.
+type ViewOptions = { viewer?: boolean; quiet?: boolean };
+export function loadView<M extends { default: ComponentType<never> }>(load: () => Promise<M>, options?: ViewOptions): Promise<M>;
+export function loadView<C extends ComponentType<never>>(load: () => Promise<C>, options?: ViewOptions): Promise<{ default: C }>;
+export function loadView<C extends ComponentType<never>>(load: () => Promise<{ default: C } | C>, options: ViewOptions = {}): Promise<{ default: C }> {
+  const part = async () => {
+    const mod = await load();
+    return "default" in mod ? { default: mod.default as C } : { default: mod as C };
+  };
+  return part().catch(async () => {
+    const failedOffline = !online();
     if (online()) {
       await wait(500);
       try {
-        return await load();
+        return await part();
       } catch {
         // Online and still missing: perhaps the page is of an older build
         // than the server's – the page's check (lib/stale-copy.ts) loads
@@ -81,7 +92,7 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
         window.dispatchEvent(new Event(STALE_CHUNK_EVENT));
       }
     }
-    type Props = M["default"] extends ComponentType<infer P> ? P : never;
+    type Props = C extends ComponentType<infer P> ? P : never;
     let loaded: ComponentType<Props> | null = null;
     let pending: Promise<void> | null = null;
     // Files that were still failing when the connection came back take an
@@ -89,7 +100,7 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
     const persistent = async () => {
       for (let attempt = 1; ; attempt++)
         try {
-          return await load();
+          return await part();
         } catch (error) {
           if (attempt === 4 || !online()) throw error;
           await wait(attempt * 700);
@@ -115,6 +126,10 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
             setVersion((v) => v + 1);
           });
       }, []);
+      // The connection came back before this showed: its event is missed.
+      useEffect(() => {
+        if (failedOffline && !loaded && online()) retry();
+      }, [retry]);
       if (loaded) return createElement(loaded as ComponentType<object>, props as object);
       const card = <ViewUnavailable onRetry={retry} busy={busy} />;
       if (options.quiet) return <OnlineAgain onRetry={retry} />;
@@ -126,7 +141,7 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
         </ViewerFrame>
       );
     }
-    return { default: Unavailable } as unknown as M;
+    return { default: Unavailable as unknown as C };
   });
 }
 

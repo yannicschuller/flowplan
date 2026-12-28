@@ -8,6 +8,7 @@
 // (components/record-history.tsx, loaded when first shown). The choice is
 // remembered on this device only ("Alles" of before counts as "Verlauf").
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { loadView } from "./view-fallback";
 import dynamic from "next/dynamic";
 import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -21,7 +22,7 @@ import { compareFeed, type FeedPlace } from "@/lib/record-feed";
 import type { ActivityEntry, ActivityPage, ActivityValue } from "@/lib/row-activity";
 import type { Comment } from "@/lib/types";
 
-const RecordHistory = dynamic(() => import("./record-history"), { ssr: false, loading: () => null });
+const RecordHistory = dynamic(() => loadView(() => import("./record-history")), { ssr: false, loading: () => null });
 
 export type RecordFeedMode = "comments" | "activity" | "history";
 const MODE_KEY = "flowplan-record-feed";

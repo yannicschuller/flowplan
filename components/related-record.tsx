@@ -24,8 +24,8 @@ import type { AiStatus } from "@/lib/ai/features";
 import type { Page, Role, User } from "@/lib/types";
 
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false });
-const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
-const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
+const JournalLockScreen = dynamic(() => loadView(() => import("./journal-parts").then((m) => m.JournalLockScreen)), { ssr: false });
+const ProtectedLockScreen = dynamic(() => loadView(() => import("./protected-lock")), { ssr: false });
 
 export type RelatedTarget = { pageId: string; rowId: string };
 type Open = RelatedTarget & { token: string };

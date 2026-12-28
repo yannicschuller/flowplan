@@ -9,6 +9,7 @@
 // version.
 import "@/app/workflow.css";
 import dynamic from "next/dynamic";
+import { loadView } from "../view-fallback";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowClockwise,
@@ -57,7 +58,7 @@ import { PHONE_MEDIA } from "@/lib/phone-media";
 
 const NO_STATUS = new Map<string, NodeStatus>();
 const NOOP = () => {};
-const Canvas = dynamic(() => import("./canvas"), { ssr: false, loading: () => <div className="wf-canvas wf-canvas-loading" aria-busy="true" /> });
+const Canvas = dynamic(() => loadView(() => import("./canvas")), { ssr: false, loading: () => <div className="wf-canvas wf-canvas-loading" aria-busy="true" /> });
 
 export type WorkflowViewProps = {
   pageId: string;

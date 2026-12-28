@@ -5,6 +5,7 @@
 // sign-on, the SSO groups mapped centrally, and the directories (SCIM,
 // LDAP) – each as a card with its state.
 import { useState } from "react";
+import { loadView } from "../../view-fallback";
 import { MagicWand } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { SsoMappings } from "../../sso-mappings";
@@ -17,7 +18,7 @@ import { AdminStatus, FixLink, InstanceNumber, InstanceSelect, InstanceSwitch, u
 import dynamic from "next/dynamic";
 import { counted } from "@/lib/counted";
 // The setup wizard loads when it opens (the settings bundle stays small).
-const SsoWizard = dynamic(() => import("../../sso-wizard").then((m) => ({ default: m.SsoWizard })), { ssr: false });
+const SsoWizard = dynamic(() => loadView(() => import("../../sso-wizard").then((m) => ({ default: m.SsoWizard }))), { ssr: false });
 
 export default function SigninSection() {
   const t = useT();

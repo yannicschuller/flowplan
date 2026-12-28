@@ -9,6 +9,7 @@
 // row for its look (components/ink/text-style-bar.tsx). Every
 // button is one undo step. Kept inside the page surface's width.
 import dynamic from "next/dynamic";
+import { loadView } from "../view-fallback";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
   Copy,
@@ -40,7 +41,7 @@ import type { InkAiInsert } from "./ai-convert";
 import type { InkEditor } from "./use-ink-editor";
 
 // Loaded when opened.
-const AiConvertDialog = dynamic(() => import("./ai-convert").then((m) => m.AiConvertDialog), { ssr: false });
+const AiConvertDialog = dynamic(() => loadView(() => import("./ai-convert").then((m) => m.AiConvertDialog)), { ssr: false });
 
 export function InkSelectionBar({
   editor,

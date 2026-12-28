@@ -148,13 +148,13 @@ import { FileThumbnails } from "./file-thumbnails";
 import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@/lib/side-panel";
 import { useRecordDock } from "./record-dock";
 // The docked side panel (#392) loads with its first record.
-const SidePanel = lazy(() => import("./side-panel"));
+const SidePanel = lazy(() => loadView(() => import("./side-panel")));
 // A column header's menu (#796) loads when first opened.
-const ColumnHeaderMenu = lazy(() => import("./column-header-menu"));
+const ColumnHeaderMenu = lazy(() => loadView(() => import("./column-header-menu")));
 // The Excel import (#779) loads with the first workbook chosen.
-const SheetRecordsImport = lazy(() => import("./sheet-records-import"));
+const SheetRecordsImport = lazy(() => loadView(() => import("./sheet-records-import")));
 // Which column goes where (#779): loads with the first CSV or sheet.
-const ImportMapping = lazy(() => import("./import-mapping"));
+const ImportMapping = lazy(() => loadView(() => import("./import-mapping")));
 // "Datei hochladen …" in "Neue Seite" with the kind "Datenbank" (#779):
 // the workspace loads it through this chunk (components/workspace-app.tsx),
 // from the Excel import's.
@@ -367,7 +367,7 @@ const DatabaseSprints = dynamic(() => loadView(() => import("./database-sprints"
   loading: () => <ViewSkeleton type="sprint" />,
 });
 // "Mail" on a record with e-mail properties (CRM, #1439): loaded with the first such record.
-const RecordMail = dynamic(() => import("./record-mail").then((m) => ({ default: m.RecordMail })), { ssr: false, loading: () => null });
+const RecordMail = dynamic(() => loadView(() => import("./record-mail").then((m) => ({ default: m.RecordMail })), { quiet: true }), { ssr: false, loading: () => null });
 const DatabaseStudy = dynamic(() => loadView(() => import("./database-study")), { ssr: false, loading: () => <ViewSkeleton type="study" /> });
 const DatabaseFeed = dynamic(() => loadView(() => import("./database-feed")), { ssr: false, loading: () => <ViewSkeleton type="feed" /> });
 const FlowletHost = dynamic(() => loadView(() => import("./flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });

@@ -6,6 +6,7 @@
 // only when the chat opens: the document page's code stays as it was.
 import "@/app/chat.css";
 import { useState } from "react";
+import { loadView } from "../view-fallback";
 import dynamic from "next/dynamic";
 import { At, ChatsCircle, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -22,9 +23,9 @@ import type { ComposerPage } from "./chat-composer";
 import type { MediaPick } from "../media-picker";
 import type { ChannelSummary } from "@/lib/chat";
 
-const NewChannelDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.NewChannelDialog })), { ssr: false });
-const NewDirectDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.NewDirectDialog })), { ssr: false });
-const StatusDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.StatusDialog })), { ssr: false });
+const NewChannelDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.NewChannelDialog }))), { ssr: false });
+const NewDirectDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.NewDirectDialog }))), { ssr: false });
+const StatusDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.StatusDialog }))), { ssr: false });
 
 export type ChatContext = {
   workspaceId: string;

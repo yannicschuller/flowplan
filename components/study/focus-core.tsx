@@ -45,6 +45,7 @@
 //   instead of an interval.
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadView } from "../view-fallback";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";
@@ -66,11 +67,11 @@ import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
-const Scratchpad = dynamic(() => import("./scratchpad"), { ssr: false });
+const Scratchpad = dynamic(() => loadView(() => import("./scratchpad")), { ssr: false });
 
 // The card info and the due date dialog (./card-dialogs.tsx): loaded when opened.
-const CardInfoDialog = dynamic(() => import("./card-dialogs").then((m) => m.CardInfoDialog), { ssr: false });
-const DueDateDialog = dynamic(() => import("./card-dialogs").then((m) => m.DueDateDialog), { ssr: false });
+const CardInfoDialog = dynamic(() => loadView(() => import("./card-dialogs").then((m) => m.CardInfoDialog)), { ssr: false });
+const DueDateDialog = dynamic(() => loadView(() => import("./card-dialogs").then((m) => m.DueDateDialog)), { ssr: false });
 
 export type { StudySide } from "./card-parts";
 export type StudyCard = {
