@@ -36,6 +36,7 @@ const PERSONAL = [
   "whiteboard_estimate_votes",
   // AI settings with a sealed key, rules on what the AI may read.
   "ai_user_settings",
+  "ai_saved_providers",
   "ai_user_policy",
   "ai_access_rules",
   // AI properties waiting to be computed on this person's behalf.

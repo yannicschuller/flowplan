@@ -53,6 +53,7 @@ import { costOf } from "../ai-statistics";
 import { instanceAiSettings, userAiSettings, type AiPrice } from "./settings";
 import { hasLimit, instanceModelOptions, personalLimits, quotaPerson, quotaRules, quotaSettings, type QuotaPerson } from "./quota";
 import { MODEL_RULE_SCOPES, type ModelPolicy, type ModelRule, type ModelTier, type QuotaRole } from "./quota-shared";
+import type { AiProviderKind } from "./features";
 import type { Identity } from "../types";
 
 // A model name as providers spell them (also Ollama's "name:tag" and
@@ -68,6 +69,10 @@ export async function modelRules(): Promise<ModelRule[]> {
     return [];
   }
 }
+
+// The provider kinds with rules, for the question before switching the
+// instance's provider: a rule names a model of its kind, wherever that is.
+export const modelRuleKinds = async () => [...new Set((await modelRules()).filter((r) => r.model).map((r) => r.kind))];
 
 // Rank of a model: its price for a million tokens in and out, -1 without one.
 const rank = (prices: AiPrice[], model: string) => costOf(prices, model, 1e6, 1e6) ?? -1;
@@ -178,9 +183,11 @@ export function modelTiers(allowed: string[]): { model: string; tier: ModelTier 
 // `personal`: apply the person's own choice; `workflow`: the most capable
 // allowed model, whatever the default of the choice (workflows, unchanged
 // by "Standard: kleinstes Modell"). Neither: the person's default.
-export async function modelPolicyFor(user: Pick<Identity, "id" | "isAdmin">, options: { personal?: boolean; workflow?: boolean } = {}): Promise<ModelPolicy> {
+export async function modelPolicyFor(user: Pick<Identity, "id" | "isAdmin">, options: { personal?: boolean; workflow?: boolean; provider?: { kind: AiProviderKind; model: string } } = {}): Promise<ModelPolicy> {
   const instance = await instanceAiSettings();
-  const provider = instance.provider;
+  // `provider`: the one the caller already read – another may be the active
+  // one by now (lib/ai/saved-providers.ts).
+  const provider = options.provider ?? instance.provider;
   const base: ModelPolicy = { model: provider?.model || "", source: "instance", target: null, default: provider?.model || "" };
   if (!provider?.model.trim()) return base;
   try {

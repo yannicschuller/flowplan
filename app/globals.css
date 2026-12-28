@@ -34827,6 +34827,24 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-key-note {
   margin: 0 22px 14px;
 }
+/* Several saved providers (components/ai-saved-providers.tsx): the row above
+   the note already has the card's padding. */
+.ai-providers-note {
+  margin: 0 22px 14px;
+  font-size: var(--text-sm);
+}
+/* The dialog is too narrow for a label beside its field, as on phones. */
+.ai-provider-rows .setting-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ai-provider-rows .setting-control {
+  justify-content: flex-start;
+}
+@media (max-width: 860px) {
+  .ai-providers .button {
+    min-height: var(--control-touch);
+  }
+}
 .ai-secrets-note {
   margin: 0 0 22px;
   font-size: var(--text-sm);
