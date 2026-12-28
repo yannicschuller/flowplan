@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Erinnerungen an Seiten in einem Journal mit PIN zeigen den Titel erst nach dem Entsperren.",
+  "en": "Reminders of pages in a journal with a PIN show the title only once it is unlocked.",
+  "fr": "Les rappels de pages d’un journal protégé par un code PIN n’affichent le titre qu’après le déverrouillage.",
+  "zh": "带 PIN 日记中页面的提醒，只有在解锁后才显示标题。"
+}

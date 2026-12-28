@@ -281,6 +281,8 @@ export async function listTemplates(user: Identity, pageId: unknown): Promise<Te
     "SELECT t.id,t.workspace_id,t.name,t.kind,t.mime,t.width,t.height,t.fit,t.created_by,t.created_at,u.name author FROM notebook_templates t LEFT JOIN users u ON u.id=t.created_by WHERE t.workspace_id=? ORDER BY lower(t.name),t.created_at",
     page.workspace_id,
   );
+  // Guests do not learn the workspace's members.
+  const guest = await isGuest(user, page.workspace_id);
   const out: TemplateEntry[] = [];
   for (const row of rows)
     out.push({
@@ -291,7 +293,7 @@ export async function listTemplates(user: Identity, pageId: unknown): Promise<Te
       height: row.height,
       fit: row.fit,
       url: `/api/notebook-library/${row.id}`,
-      author: row.author || "",
+      author: (!guest && row.author) || "",
       canEdit: await mayManage(user, row),
     });
   return out;

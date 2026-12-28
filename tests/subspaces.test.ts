@@ -173,7 +173,7 @@ test("the sidebar, search, backlinks and the archive leave out what one may not 
   assert.equal(aliceArchive.spaces.find((s) => s.id === f.personal)?.parent_id, f.firma);
 });
 
-test("moving pages in and out changes who sees them; no move into a sub-space one cannot write in", async () => {
+test("moving pages in and out changes who sees them; no move into a sub-space one cannot write in, out of a private one only by who manages it", async () => {
   const f = await fixture();
   const note = await newPage(f.bob, f.wid, f.handbuch, "Notiz");
   await rejects(act(f.bob, { action: "page.move", pageId: note, spaceId: f.personal }), 403);
@@ -181,7 +181,8 @@ test("moving pages in and out changes who sees them; no move into a sub-space on
   assert.equal((await page(note)).space_id, f.personal);
   assert.equal(await reads(f.carol, note), false);
   assert.equal(await reads(f.bob, note), false);
-  await act(f.alice, { action: "page.move", pageId: note, spaceId: f.handbuch });
+  await rejects(act(f.alice, { action: "page.move", pageId: note, spaceId: f.handbuch }), 403);
+  await act(f.owner, { action: "page.move", pageId: note, spaceId: f.handbuch });
   assert.equal(await reads(f.carol, note), true);
 });
 

@@ -132,3 +132,15 @@ test("reminders go with the page when it is deleted for good, and remind of reco
   assert.equal(last.row_id, rowId);
   assert.match(last.body, /ACME GmbH/);
 });
+
+test("a page behind a journal PIN tells no title, neither set nor listed", async () => {
+  const journal = await newPage("Tagebuch", "journal");
+  const { id: child } = (await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, parentId: journal, title: "Kündigung" })) as { id: string };
+  await command(anna, { action: "journal.lock", pageId: journal, pin: "471108" });
+  await command(anna, { action: "journal.relock", pageId: journal });
+  const listed = async () => ((await command(anna, { action: "pageReminder.list", pageId: child })) as { reminders: { title: string }[] }).reminders.map((r) => r.title);
+  assert.equal((await set(anna, "2027-04-01T09:00:00+02:00", { pageId: child })).title, "");
+  assert.deepEqual(await listed(), [""]);
+  await command(anna, { action: "journal.unlock", pageId: journal, pin: "471108" });
+  assert.deepEqual(await listed(), ["Kündigung"]);
+});

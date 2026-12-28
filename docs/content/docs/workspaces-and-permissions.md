@@ -87,7 +87,7 @@ Beim **Einladungslink erstellen** und beim **Mitglied einladen** wählst du unte
 - Wird eine Gruppe inzwischen gelöscht, fällt sie still weg; die anderen gelten weiter.
 - Ein Eigentümer kommt über eine Einladung nie in eine Gruppe, die ihm private Inhalte öffnen würde, die er nicht sieht – wie beim Hinzufügen von Hand.
 
-Bestehende Mitglieder lassen sich **Zum Gast machen** und umgekehrt **Zum Mitglied machen**.
+Bestehende Mitglieder lassen sich **Zum Gast machen** und umgekehrt **Zum Mitglied machen**. Private Bereiche behält die Person als Gast: Nur sie und wer dort freigegeben ist sehen sie, ihre übrigen Bereiche gehen an dich über. **Entfernst** du jemanden ganz, gehen alle Bereiche an dich über, auch die privaten, und du kannst sie lesen. {since=0.17.1}
 
 **Namen ändern** setzt den Anzeigenamen eines Mitglieds, etwa wenn es nur den Vornamen eingetragen hat. Weil der Name im ganzen Konto gilt, geht das nur bei Personen, die zu keinem Arbeitsbereich gehören, dessen Eigentümer du nicht bist; sonst ist der Knopf ausgegraut und nennt den Grund – dann ändern die Person selbst oder die [Administration](/user-management) den Namen. Auch Namen aus SSO, LDAP oder SCIM bleiben gesperrt. Die Person bekommt eine Benachrichtigung und kann ihren Namen jederzeit unter **Konto & Sicherheit** wieder ändern; die Änderung steht im Aktivitätsprotokoll. {since=0.14.0}
 
@@ -117,6 +117,8 @@ Regale und Bücher der [Bibliothek](/library#rechte-fuer-regale-und-buecher) fol
 
 **Eine Freigabe kann Rechte auf einer Seite auch senken.** Wer unter **Teilen → Personen** zu einer Seite hinzugefügt wird, hat dort genau diese Rolle – auch wenn sie geringer ist als seine Rolle im Arbeitsbereich. Sie gilt für die Seite und ihre Unterseiten, außer eine Unterseite ist eigens mit der Person geteilt; bei mehreren Freigaben derselben Seite (persönlich und über eine Gruppe) zählt die höchste. Einem Mitglied gibt eine Freigabe nie mehr als seine Rolle im Arbeitsbereich. Beispiel: Im Familien-Arbeitsbereich ist deine Tochter Mitglied mit **Bearbeiten**. Teile als Eigentümer die Seite „Haushalt“ mit ihr als **Ansehen**: Sie liest sie und ihre Unterseiten, kann sie aber nicht ändern, und alles andere bleibt für sie bearbeitbar.
 Eigentümer eines Arbeitsbereichs verwalten auch Bereiche anderer Mitglieder, erhalten dadurch aber keinen Lesezugriff auf deren private Seiten. Private Bereiche anderer können sie umbenennen, umsortieren, in den Papierkorb legen und wiederherstellen, und sie pflegen die Gruppen. Fürs Team sichtbar machen, Rechte darauf vergeben oder sich selbst in eine Gruppe mit Rechten darauf aufnehmen können sie aber nur, wenn sie den Bereich selbst sehen. {since=0.11.5}
+
+Seiten, Einträge und Unterbereiche aus einem privaten Bereich herausnehmen (verschieben oder umwandeln) darf nur, wer ihn verwaltet und sieht. Wer dort nur bearbeitet, verschiebt innerhalb des Bereichs. {since=0.17.1}
 
 Auch Admin-Rechte der Instanz geben keinen Zugriff auf Inhalte: Admins sehen nur, was ihnen Mitgliedschaft und Freigaben erlauben – was **Einstellungen → Instanz** über Konten und Arbeitsbereiche zeigt, steht unter [Was Admins sehen](/user-management#was-admins-sehen).
 

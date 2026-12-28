@@ -8055,7 +8055,7 @@
    "anchor": "einfuegen-freigeben-und-verknuepfen",
    "paragraphs": [
     "– Tippe in einer Seite /Flowlet und wähle einen Block.",
-    "– Der Block zeigt, wonach das Flowlet fragt. Erlauben gibt es für diese Version frei – einmal für den Arbeitsbereich. Freiwillige Berechtigungen (etwa deinen Namen zu sehen) gelten nur angehakt. Wer nur ansieht, sieht einen Hinweis, bis jemand freigibt, der die Seite bearbeiten darf.",
+    "– Der Block zeigt, wonach das Flowlet fragt. Erlauben gibt es für diese Version frei – einmal für den Arbeitsbereich. Freiwillige Berechtigungen (etwa deinen Namen zu sehen) gelten nur angehakt. Wer nur ansieht, sieht einen Hinweis, bis jemand freigibt, der die Seite bearbeiten darf. Gäste geben nichts frei, auch nicht auf Seiten, die sie bearbeiten dürfen. {since=0.17.1}",
     "– Datenquellen in der Fußzeile des Blocks: Wähle je Datenquelle eine Datenbank, optional eine Ansicht (ihr Filter und ihre Sortierung gelten) und für jede Eigenschaft, die das Flowlet nennt, eine Eigenschaft der Datenbank. Gleichnamige werden vorgeschlagen.",
     "Eine spätere Version, die nach nichts Neuem fragt, lädt ohne Rückfrage. Eine, die nach mehr fragt, wartet auf eine neue Freigabe und lädt bis dahin nicht."
    ]
@@ -19729,7 +19729,7 @@
     "– Eigene Rechte: Nur die Besitzerin oder der Besitzer des Unterbereichs und die Personen und Gruppen in der Liste – jeweils mit Ansehen (Lesen und Kommentieren) oder Bearbeiten. Das kann enger sein als der Bereich: Wer „Firma“ sieht, sieht „Personal“ deshalb noch nicht.",
     "Unterbereiche darin erben diese Rechte wieder, oder sie haben eigene. Die Rechte gelten überall, wo Seiten auftauchen: Seitenleiste, Suche, Links und „Verlinkt von“, Erwähnungen, eingebettete Seiten, Exporte und Restore-Archive, die API und der MCP-Server, der Papierkorb. Wer einen Unterbereich nicht sehen darf, erfährt nicht einmal seinen Namen – es sei denn, eine einzelne Seite darin wurde ihm unter Teilen freigegeben.",
     "Die Rechte ändert, wer den Unterbereich verwaltet: Eigentümer des Arbeitsbereichs und die Besitzerin oder der Besitzer des Unterbereichs oder eines Bereichs darüber. Auf „Wie Bereich“ zurückstellen oder Rechte vergeben darf nur, wer den Unterbereich selbst sieht.",
-    "> Verschiebst du eine Seite in einen Unterbereich mit eigenen Rechten, sehen sie danach nur noch die Berechtigten; verschiebst du sie hinaus, sehen sie alle, die das Ziel sehen. Verschieben darf, wer in beiden Bereichen bearbeiten darf – wie zwischen Bereichen."
+    "> Verschiebst du eine Seite in einen Unterbereich mit eigenen Rechten, sehen sie danach nur noch die Berechtigten; verschiebst du sie hinaus, sehen sie alle, die das Ziel sehen. Verschieben darf, wer in beiden Bereichen bearbeiten darf – wie zwischen Bereichen. Aus einem privaten Bereich oder einem Unterbereich mit eigenen Rechten hinaus verschiebt nur, wer ihn verwaltet. {since=0.17.1}"
    ]
   },
   {
@@ -20149,7 +20149,7 @@
    "anchor": "vorlagen-eines-bereichs-oder-des-ganzen-arbeitsbereichs",
    "paragraphs": [
     "Wie Tags und Eigenschaften gehört eine eigene Vorlage zu einem Bereich oder zum ganzen Arbeitsbereich. Beim Speichern ist Nur in diesem Bereich (dem Bereich der Seite) voreingestellt; Im ganzen Arbeitsbereich speichern nur Eigentümer (private Vorlagen jeder). Was es vor dieser Unterscheidung gab, gilt im ganzen Arbeitsbereich.",
-    "– Die Galerie zeigt zuerst die Vorlagen des Bereichs, in dem die neue Seite entsteht, und die des Arbeitsbereichs. Öffnest du sie über Vorlagen in der Seitenleiste, ist das der Bereich, in dem du gerade bist: der Bereich der offenen Seite, sonst der zuletzt geöffneten, sonst der erste aufgeklappte. {since=0.9.8} Im Filter unter Deine Vorlagen steht dieser Bereich als „…“ und Arbeitsbereich zuerst, danach jeder andere Bereich ebenso – mit ihm siehst du dessen Vorlagen und die des Arbeitsbereichs – und zuletzt Alle Bereiche. {since=0.9.8} Die Seite entsteht trotzdem im aktuellen Bereich. Ein Etikett nennt den Bereich oder „Arbeitsbereich“. Vorlagen eines Bereichs sehen nur, wer ihn öffnen darf.",
+    "– Die Galerie zeigt zuerst die Vorlagen des Bereichs, in dem die neue Seite entsteht, und die des Arbeitsbereichs. Öffnest du sie über Vorlagen in der Seitenleiste, ist das der Bereich, in dem du gerade bist: der Bereich der offenen Seite, sonst der zuletzt geöffneten, sonst der erste aufgeklappte. {since=0.9.8} Im Filter unter Deine Vorlagen steht dieser Bereich als „…“ und Arbeitsbereich zuerst, danach jeder andere Bereich ebenso – mit ihm siehst du dessen Vorlagen und die des Arbeitsbereichs – und zuletzt Alle Bereiche. {since=0.9.8} Die Seite entsteht trotzdem im aktuellen Bereich. Ein Etikett nennt den Bereich oder „Arbeitsbereich“. Vorlagen eines Bereichs sehen nur, wer ihn öffnen darf – bei privaten Bereichen auch Eigentümer des Arbeitsbereichs nicht. {since=0.17.1}",
     "– Vorlagen für den ganzen Arbeitsbereich verwenden nur Tags und Eigenschaften des ganzen Arbeitsbereichs. Trägt die Seite Tags oder Eigenschaften ihres Bereichs, nennt Flowplan sie; Speichern nimmt sie dann aus der Vorlage (oder du machst sie vorher arbeitsbereichsweit).",
     "– Eine Vorlage aus einem anderen Bereich verwenden: Bringt sie Tags oder Eigenschaften ihres Bereichs mit, fragt ein Zwischenschritt für jede: zuordnen (zu einem gleichnamigen oder anderen Tag bzw. einer Eigenschaft gleichen Typs im Zielbereich), kopieren (in den Zielbereich, Voreinstellung ohne gleichnamigen) oder entfernen.",
     "– Kopieren legt eine Kopie der Vorlage für einen anderen Bereich (oder den Arbeitsbereich) an – mit demselben Zwischenschritt; kopierte Tags und Eigenschaften entstehen dabei gleich im Zielbereich. Bearbeiten → Gilt verschiebt die Vorlage selbst dorthin.",
@@ -22455,7 +22455,7 @@
     "– Die Gruppen eines Links lassen sich später nicht ändern – zieh ihn zurück und erstelle einen neuen. Eine Einladung per E-Mail an dieselbe Adresse ersetzt Rolle und Gruppen.",
     "– Wird eine Gruppe inzwischen gelöscht, fällt sie still weg; die anderen gelten weiter.",
     "– Ein Eigentümer kommt über eine Einladung nie in eine Gruppe, die ihm private Inhalte öffnen würde, die er nicht sieht – wie beim Hinzufügen von Hand.",
-    "Bestehende Mitglieder lassen sich Zum Gast machen und umgekehrt Zum Mitglied machen.",
+    "Bestehende Mitglieder lassen sich Zum Gast machen und umgekehrt Zum Mitglied machen. Private Bereiche behält die Person als Gast: Nur sie und wer dort freigegeben ist sehen sie, ihre übrigen Bereiche gehen an dich über. Entfernst du jemanden ganz, gehen alle Bereiche an dich über, auch die privaten, und du kannst sie lesen. {since=0.17.1}",
     "Namen ändern setzt den Anzeigenamen eines Mitglieds, etwa wenn es nur den Vornamen eingetragen hat. Weil der Name im ganzen Konto gilt, geht das nur bei Personen, die zu keinem Arbeitsbereich gehören, dessen Eigentümer du nicht bist; sonst ist der Knopf ausgegraut und nennt den Grund – dann ändern die Person selbst oder die Administration den Namen. Auch Namen aus SSO, LDAP oder SCIM bleiben gesperrt. Die Person bekommt eine Benachrichtigung und kann ihren Namen jederzeit unter Konto & Sicherheit wieder ändern; die Änderung steht im Aktivitätsprotokoll. {since=0.14.0}"
    ]
   },
@@ -22493,6 +22493,7 @@
     "– Eigenschaften einer Datenbank lassen sich nur für Bearbeiter, Eigentümer oder ausgewählte Gruppen sichtbar oder bearbeitbar machen (siehe Sichtbarkeit von Eigenschaften).",
     "– Verknüpfte Datenbanken, Erwähnungen und Links geben nie zusätzliche Rechte: Wer die Quelle nicht lesen darf, sieht sie auch eingebettet nicht.",
     "Eine Freigabe kann Rechte auf einer Seite auch senken. Wer unter Teilen → Personen zu einer Seite hinzugefügt wird, hat dort genau diese Rolle – auch wenn sie geringer ist als seine Rolle im Arbeitsbereich. Sie gilt für die Seite und ihre Unterseiten, außer eine Unterseite ist eigens mit der Person geteilt; bei mehreren Freigaben derselben Seite (persönlich und über eine Gruppe) zählt die höchste. Einem Mitglied gibt eine Freigabe nie mehr als seine Rolle im Arbeitsbereich. Beispiel: Im Familien-Arbeitsbereich ist deine Tochter Mitglied mit Bearbeiten. Teile als Eigentümer die Seite „Haushalt“ mit ihr als Ansehen: Sie liest sie und ihre Unterseiten, kann sie aber nicht ändern, und alles andere bleibt für sie bearbeitbar. Eigentümer eines Arbeitsbereichs verwalten auch Bereiche anderer Mitglieder, erhalten dadurch aber keinen Lesezugriff auf deren private Seiten. Private Bereiche anderer können sie umbenennen, umsortieren, in den Papierkorb legen und wiederherstellen, und sie pflegen die Gruppen. Fürs Team sichtbar machen, Rechte darauf vergeben oder sich selbst in eine Gruppe mit Rechten darauf aufnehmen können sie aber nur, wenn sie den Bereich selbst sehen. {since=0.11.5}",
+    "Seiten, Einträge und Unterbereiche aus einem privaten Bereich herausnehmen (verschieben oder umwandeln) darf nur, wer ihn verwaltet und sieht. Wer dort nur bearbeitet, verschiebt innerhalb des Bereichs. {since=0.17.1}",
     "Auch Admin-Rechte der Instanz geben keinen Zugriff auf Inhalte: Admins sehen nur, was ihnen Mitgliedschaft und Freigaben erlauben – was Einstellungen → Instanz über Konten und Arbeitsbereiche zeigt, steht unter Was Admins sehen.",
     "Verschlüsselte Bereiche gehen einen Schritt weiter: Dort entscheidet nicht nur das Recht auf dem Server, sondern der Schlüssel. Wer keinen Bereichsschlüssel bekommen hat, liest nichts – auch nicht Eigentümer des Arbeitsbereichs oder die Administration. Siehe Verschlüsselte Bereiche."
    ]
@@ -30592,7 +30593,7 @@
    "anchor": "insert-approve-and-bind",
    "paragraphs": [
     "– In a page type /Flowlet and pick a block.",
-    "– The block lists what the Flowlet asks for. Allow approves it for this version – once for the workspace. Optional permissions (such as seeing your name) only count when ticked. Viewers see a note until someone who may edit the page approves.",
+    "– The block lists what the Flowlet asks for. Allow approves it for this version – once for the workspace. Optional permissions (such as seeing your name) only count when ticked. Viewers see a note until someone who may edit the page approves. Guests approve nothing, not even on pages they may edit. {since=0.17.1}",
     "– Data sources in the block's caption: per data source choose a database, optionally a view (its filter and sort apply) and for each property the Flowlet declares a property of the database. Properties of the same name are suggested.",
     "A later version that asks for nothing more loads without asking. One that asks for more waits for a new approval and does not load until then."
    ]
@@ -42263,7 +42264,7 @@
     "– Own access: only the sub-space's owner and the people and groups in the list – each with View (read and comment) or Edit. This may be narrower than the space: someone who sees “Company” does not see “HR” because of that.",
     "Sub-spaces inside inherit this again, or have their own. The permissions apply wherever pages appear: the sidebar, search, links and “Linked from”, mentions, embedded pages, exports and restore archives, the API and the MCP server, the trash. Someone who may not see a sub-space does not even learn its name – unless a single page in it was shared with them under Share.",
     "The access is changed by whoever manages the sub-space: workspace owners and the owner of the sub-space or of a space above it. Switching back to “Like Space” or giving rights only works for someone who sees the sub-space themselves.",
-    "> Moving a page into a sub-space with own access leaves it visible only to those with access; moving it out makes it visible to everyone who sees the destination. Moving needs edit rights in both – as between spaces."
+    "> Moving a page into a sub-space with own access leaves it visible only to those with access; moving it out makes it visible to everyone who sees the destination. Moving needs edit rights in both – as between spaces. Out of a private space or a sub-space with own access, only whoever manages it moves pages. {since=0.17.1}"
    ]
   },
   {
@@ -42683,7 +42684,7 @@
    "anchor": "templates-of-a-space-or-of-the-whole-workspace",
    "paragraphs": [
     "Like tags and properties, your own template belongs to a space or to the whole workspace. When saving, Only in this space (the page's space) is preset; In the whole workspace is saved by owners only (private templates by anyone). What existed before this distinction applies to the whole workspace.",
-    "– The gallery first shows the templates of the space the new page is created in, and those of the workspace. Opened from Templates in the sidebar, that's the space you are in: the open page's space, else that of the page opened last, else the first expanded one. {since=0.9.8} In the filter under Your templates, this space comes first as “…” and workspace, then every other space the same way – it shows that space's templates and the workspace's – and finally All spaces. {since=0.9.8} The page is still created in the current space. A label names the space or “Workspace”. A space's templates are seen only by those who may open it.",
+    "– The gallery first shows the templates of the space the new page is created in, and those of the workspace. Opened from Templates in the sidebar, that's the space you are in: the open page's space, else that of the page opened last, else the first expanded one. {since=0.9.8} In the filter under Your templates, this space comes first as “…” and workspace, then every other space the same way – it shows that space's templates and the workspace's – and finally All spaces. {since=0.9.8} The page is still created in the current space. A label names the space or “Workspace”. A space's templates are seen only by those who may open it – for private spaces that leaves out the workspace's owners too. {since=0.17.1}",
     "– Templates for the whole workspace use only tags and properties of the whole workspace. If the page carries tags or properties of its space, Flowplan names them; Save then takes them out of the template (or make them workspace-wide first).",
     "– Using a template from another space: if it brings tags or properties of its space, a step asks for each: map (to one of the same name or another tag, or a property of the same type, in the target space), copy (into the target space, the default without one of the same name) or remove.",
     "– Copy makes a copy of the template for another space (or the workspace) – with the same step; copied tags and properties are created in the target space right away. Edit → Applies moves the template itself there.",
@@ -44953,7 +44954,7 @@
    "paragraphs": [
     "Settings → Members → Invite member opens a sheet (from the bottom on phones): e-mail address, role and – if needed – Invite as a guest. If e-mail is set up on the instance, the person gets an invitation. They create an account with this address – even if sign-ups are otherwise closed – or sign in with SSO; the workspace appears as soon as the address is confirmed. Without e-mail, afterwards copy the invitation link under Pending invitations (Copy link) and send it to them yourself.",
     "Invitation link: the link opens the sign-up form with the invited address already filled in – even if sign-ups are otherwise closed. It creates an account only for that address. Without e-mail the person needs the link; the address alone is not enough then.",
-    "Only confirmed addresses: an existing account takes over an invitation on its own only when its address provably belongs to it – confirmed with the e-mail link, by an administrator or by the SSO provider. Otherwise (for instance on an instance without e-mail, where any address can sign up) only the invitation link counts: whoever opens it and signs in or signs up accepts the invitation. So give the link only to the person invited.",
+    "Only confirmed addresses: an existing account takes over an invitation on its own only when its address provably belongs to it – confirmed with the e-mail link, by an administrator or by the SSO provider. Otherwise (for instance on an instance without e-mail, where any address can sign up) only the invitation link counts: whoever opens it and signs in or signs up accepts the invitation. Give the link only to the person invited.",
     "Where the invitation arrives: open invitations are listed under Settings → Members → Pending invitations – with role, guest status and shared pages, when and by whom they were invited. There they can be sent again (with e-mail) or withdrawn. The invited person finds the workspace in the workspace switcher at the top left and a notification in the inbox – right away with a new account, with an existing one the next time they open Flowplan (with single sign-on, at the next sign-in). A single page can also be shared without the whole workspace: Share a page with a person.",
     "Registered people are added right away: if the address belongs to an account whose address is confirmed, the person becomes a member at once – no pending invitation, they appear under Members. Within a few seconds the workspace shows in their switcher, and the inbox says “Ada added you to ‘Team’”, with Open and Leave (leaving asks for the workspace name, as under Settings → General). For you the answer looks the same either way, so inviting doesn't reveal which addresses have an account. Unconfirmed addresses keep the invitation as described above. {since=0.9.8}"
    ]
@@ -44974,13 +44975,13 @@
    "heading": "Invitations with groups",
    "anchor": "invitations-with-groups",
    "paragraphs": [
-    "In Create invite link and Invite member you can pick one or more groups of the workspace under Groups. Whoever joins through the link or takes the invitation gets the role and is also added to these groups – with every permission the groups have. Someone who is a member already is added to the groups as well (for a link, while it is valid; no join is counted), and keeps their role.",
+    "In Create invite link and Invite member you can pick one or more groups of the workspace under Groups. Whoever joins through the link or takes the invitation gets the role and is also added to these groups – with every permission the groups have. Existing members are added to the groups as well (for a link, while it is valid; no join is counted) and keep their role.",
     "– The field shows only when the workspace has groups. Like the groups themselves, only owners choose them. Groups from SSO, SCIM or LDAP are not offered.",
     "– The lists under Pending invitations and Invite links show the groups (“Groups: Design, Support”).",
     "– A link's groups cannot be changed later – revoke it and create a new one. Inviting the same address by e-mail again replaces role and groups.",
     "– A group deleted meanwhile is left out quietly; the others still apply.",
     "– An owner never joins a group through an invitation where it would open private content they cannot see – the same as adding them by hand.",
-    "Existing members can be turned into guests with Make guest and back with Make member.",
+    "Make guest turns members into guests, Make member turns them back. Guests keep their private spaces; their other spaces go to you. Removing somebody hands you all their spaces, even private ones. {since=0.17.1}",
     "Change name sets a member's display name, say when they entered only their first name. Since the name applies to the whole account, this works only for people who belong to no workspace you don't own; otherwise the button is greyed out and gives the reason – then the person themselves or the administrators change the name. Names from SSO, LDAP or SCIM stay locked too. The person gets a notification and can change their name back at any time under Account & security; the change is recorded in the activity log. {since=0.14.0}"
    ]
   },
@@ -44990,7 +44991,7 @@
    "heading": "Guests",
    "anchor": "guests",
    "paragraphs": [
-    "Guests are people outside the team, such as customers or freelancers. They only see pages and spaces shared with them, including sub-pages, and cannot create pages, invite anyone or change settings. They do not see the workspace's templates, only their own. For people without any account there are links with their own permissions instead."
+    "Guests are people outside the team, such as customers or freelancers. They see only what is shared with them, including sub-pages, and cannot create pages, invite anyone or change settings. They do not see the workspace's templates, only their own. For people without any account there are links with their own permissions instead."
    ]
   },
   {
@@ -45019,8 +45020,9 @@
     "– Linked databases, mentions and links never grant additional permissions: whoever may not read the source does not see it embedded either.",
     "A share can also lower rights on a page. Whoever is added to a page under Share → People gets exactly that role there – even when it is less than their role in the workspace. It applies to the page and its sub-pages, unless a sub-page is shared with them on its own; with several shares on the same page (in person and through a group) the highest counts. For a member, a share never gives more than their role in the workspace. Example: in the family workspace your daughter is a member with Edit. As an owner, share the page \"Household\" with her as View: she reads it and its sub-pages but cannot change them, and everything else stays editable for her.",
     "Owners of a workspace also manage other members' spaces, but do not get read access to their private pages that way. They can rename, reorder, trash and restore other members' private spaces and manage the groups. Making such a space visible to the team, giving rights on it or adding themselves to a group with rights on it only works if they can see the space themselves. {since=0.11.5}",
+    "Only whoever manages and sees a private space takes content out of it. {since=0.17.1}",
     "The instance's admin rights give no access to content either: admins see only what membership and permissions allow them – what Settings → Instance shows about accounts and workspaces is under What administrators can see.",
-    "Encrypted spaces go one step further: there, not only the permission on the server decides but the key. Whoever has not been given the space key reads nothing – not even workspace owners or the administrators. See Encrypted spaces."
+    "Encrypted spaces go further: there the key decides, not only the server's permission. Without the space key nobody reads anything, not even owners or administrators. See Encrypted spaces."
    ]
   },
   {
@@ -45041,7 +45043,7 @@
     "To protect content further:",
     "– Permissions: keep it in a private space or share the page only with chosen people (see above).",
     "– Journal PIN: a journal can be locked with a PIN.",
-    "– Encrypted spaces: readable only with the space key – not even owners or administrators read them without it (Encrypted spaces).",
+    "– Encrypted spaces: readable only with the space key.",
     "– For people outside: share links and publications can have a password and an expiry date."
    ]
   },

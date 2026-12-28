@@ -30,6 +30,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { all, id, inSavepoint, one, run, nowText, sql } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
+import { requireTakeOut } from "./private-spaces";
 import { requireUnlocked } from "./journal-extras";
 import { rewriteDocument } from "./document-rewrite";
 import { htmlState } from "./document-server";
@@ -160,10 +161,13 @@ export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pa
   const movable: Page[] = [];
   const pages: (Omit<Awaited<ReturnType<typeof pagePlan>>, "page" | "block"> & { id: string; title: string; kind: string })[] = [];
   const refused: { id: string; title: string | null; status: number; reason: string }[] = [];
+  const databases = (await captureTargets(user, workspaceId)).databases;
+  const target = databaseId && databases.some((d) => d.id === databaseId) ? await requirePage(user, databaseId, true) : null;
   for (const pageId of pageIds) {
     try {
       const { page, ...plan } = withoutBlock(await pagePlan(user, pageId));
       if (page.workspace_id !== workspaceId) throw new HttpError(400, "Seiten aus einem anderen Arbeitsbereich.");
+      if (target) await requireTakeOut(user, page.space_id, target.space_id);
       pages.push({ ...plan, id: page.id, title: page.title, kind: page.kind });
       movable.push(page);
     } catch (error) {
@@ -172,8 +176,6 @@ export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pa
       refused.push({ id: pageId, title: readable && readable.workspace_id === workspaceId ? readable.title : null, status: error.status, reason: error.message });
     }
   }
-  const databases = (await captureTargets(user, workspaceId)).databases;
-  const target = databaseId && databases.some((d) => d.id === databaseId) ? await requirePage(user, databaseId, true) : null;
   return {
     pages,
     refused,
@@ -342,6 +344,7 @@ export async function pageToRecord(
   const plan = await pagePlan(user, pageId);
   const page = plan.page;
   const database = await requirePage(user, databaseId, true);
+  await requireTakeOut(user, page.space_id, database.space_id);
   const databases = known ?? (await captureTargets(user, page.workspace_id)).databases;
   if (!databases.some((d) => d.id === database.id) || database.workspace_id !== page.workspace_id)
     throw new HttpError(400, "In diese Datenbank kann nicht verschoben werden.");

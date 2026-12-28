@@ -65,7 +65,7 @@ For clients A, B and C you work on alone: one workspace, one private space "Clie
 
 **Invitation link:** the link opens the sign-up form with the invited address already filled in – even if sign-ups are otherwise closed. It creates an account only for that address. Without e-mail the person needs the link; the address alone is not enough then.
 
-**Only confirmed addresses:** an existing account takes over an invitation on its own only when its address provably belongs to it – confirmed with the e-mail link, by an administrator or by the SSO provider. Otherwise (for instance on an instance without e-mail, where any address can sign up) only the invitation link counts: whoever opens it and signs in or signs up accepts the invitation. So give the link only to the person invited.
+**Only confirmed addresses:** an existing account takes over an invitation on its own only when its address provably belongs to it – confirmed with the e-mail link, by an administrator or by the SSO provider. Otherwise (for instance on an instance without e-mail, where any address can sign up) only the invitation link counts: whoever opens it and signs in or signs up accepts the invitation. Give the link only to the person invited.
 
 **Where the invitation arrives:** open invitations are listed under **Settings → Members → Pending invitations** – with role, guest status and shared pages, when and by whom they were invited. There they can be **sent again** (with e-mail) or **withdrawn**. The invited person finds the workspace in the workspace switcher at the top left and a notification in the **inbox** – right away with a new account, with an existing one the next time they open Flowplan (with single sign-on, at the next sign-in). A single page can also be shared without the whole workspace: [Share a page with a person](/sharing#share-a-page-with-a-person).
 
@@ -79,7 +79,7 @@ Under **Invite links**, the open links show with their joins (“1 of 5 joins”
 
 ### Invitations with groups {since=0.13.2}
 
-In **Create invite link** and **Invite member** you can pick one or more [groups](#groups) of the workspace under **Groups**. Whoever joins through the link or takes the invitation gets the role and is also added to these groups – with every permission the groups have. Someone who is a member already is added to the groups as well (for a link, while it is valid; no join is counted), and keeps their role.
+In **Create invite link** and **Invite member** you can pick one or more [groups](#groups) of the workspace under **Groups**. Whoever joins through the link or takes the invitation gets the role and is also added to these groups – with every permission the groups have. Existing members are added to the groups as well (for a link, while it is valid; no join is counted) and keep their role.
 
 - The field shows only when the workspace has groups. Like the groups themselves, only owners choose them. Groups from SSO, SCIM or LDAP are not offered.
 - The lists under **Pending invitations** and **Invite links** show the groups (“Groups: Design, Support”).
@@ -87,13 +87,13 @@ In **Create invite link** and **Invite member** you can pick one or more [groups
 - A group deleted meanwhile is left out quietly; the others still apply.
 - An owner never joins a group through an invitation where it would open private content they cannot see – the same as adding them by hand.
 
-Existing members can be turned into guests with **Make guest** and back with **Make member**.
+**Make guest** turns members into guests, **Make member** turns them back. Guests keep their private spaces; their other spaces go to you. **Removing** somebody hands you all their spaces, even private ones. {since=0.17.1}
 
 **Change name** sets a member's display name, say when they entered only their first name. Since the name applies to the whole account, this works only for people who belong to no workspace you don't own; otherwise the button is greyed out and gives the reason – then the person themselves or the [administrators](/user-management) change the name. Names from SSO, LDAP or SCIM stay locked too. The person gets a notification and can change their name back at any time under **Account & security**; the change is recorded in the activity log. {since=0.14.0}
 
 ## Guests
 
-Guests are people outside the team, such as customers or freelancers. They only see pages and spaces shared with them, including sub-pages, and cannot create pages, invite anyone or change settings. They do not see the workspace's templates, only their own. For people without any account there are [links with their own permissions](/sharing#links-with-their-own-permissions) instead.
+Guests are people outside the team, such as customers or freelancers. They see only what is shared with them, including sub-pages, and cannot create pages, invite anyone or change settings. They do not see the workspace's templates, only their own. For people without any account there are [links with their own permissions](/sharing#links-with-their-own-permissions) instead.
 
 ## Groups
 
@@ -119,9 +119,11 @@ Shelves and books of the [library](/library#permissions-for-shelves-and-books) f
 
 Owners of a workspace also manage other members' spaces, but do not get read access to their private pages that way. They can rename, reorder, trash and restore other members' private spaces and manage the groups. Making such a space visible to the team, giving rights on it or adding themselves to a group with rights on it only works if they can see the space themselves. {since=0.11.5}
 
+Only whoever manages and sees a private space takes content out of it. {since=0.17.1}
+
 The instance's admin rights give no access to content either: admins see only what membership and permissions allow them – what **Settings → Instance** shows about accounts and workspaces is under [What administrators can see](/user-management#what-administrators-can-see).
 
-**Encrypted spaces** go one step further: there, not only the permission on the server decides but the key. Whoever has not been given the space key reads nothing – not even workspace owners or the administrators. See [Encrypted spaces](/encrypted-spaces).
+**Encrypted spaces** go further: there the key decides, not only the server's permission. Without the space key nobody reads anything, not even owners or administrators. See [Encrypted spaces](/encrypted-spaces).
 
 ## Locking and protecting pages
 
@@ -143,7 +145,7 @@ To protect content further:
 
 - **Permissions:** keep it in a private space or share the page only with chosen people (see above).
 - **Journal PIN:** a [journal can be locked with a PIN](/journal#pin-lock).
-- **Encrypted spaces:** readable only with the space key – not even owners or administrators read them without it ([Encrypted spaces](/encrypted-spaces)).
+- **[Encrypted spaces](/encrypted-spaces):** readable only with the space key.
 - **For people outside:** share links and publications can have a [password and an expiry date](/sharing#password-and-expiry-date).
 
 ## Workflows: permissions and “runs as”

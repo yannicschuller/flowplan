@@ -139,8 +139,11 @@ export async function moveSubspace(user: Identity, space: Space, parentId: unkno
   if (space.deleted_at) throw new HttpError(409, "Den Bereich zuerst wiederherstellen.");
   if ((space as { encrypted?: number }).encrypted) throw new HttpError(409, "Verschlüsselte Bereiche haben keine Unterbereiche.");
   if (!(await spaceRole(user, space))) throw new HttpError(403, "Nur wer den Bereich sehen darf, kann ihn verschieben.");
+  // Out of a private space it inherits from: by who manages that one.
+  const { requireTakeOut } = await import("./private-spaces");
   if (parentId === null) {
     if (!space.parent_id) return { ok: true };
+    await requireTakeOut(user, space, null);
     // At the top level it keeps who sees it: its own access stays private,
     // an inherited one becomes the team's – only for who manages the workspace.
     await run("UPDATE spaces SET parent_id=NULL,version=version+1 WHERE id=?", space.id);
@@ -149,6 +152,7 @@ export async function moveSubspace(user: Identity, space: Space, parentId: unkno
   const parent = await subspaceParent(user, space.workspace_id, parentId);
   if (parent.id === space.id || (await storedAncestors(parent)).some((s) => s.id === space.id))
     throw new HttpError(400, "Ein Bereich kann nicht in sich selbst liegen.");
+  if (space.visibility === "team") await requireTakeOut(user, space, parent);
   const depth = (await storedAncestors(parent)).length + 1;
   if (depth + (await storedHeight(space.id)) > SUBSPACE_DEPTH) throw new HttpError(409, "Unterbereiche gehen höchstens drei Ebenen tief.");
   await run("UPDATE spaces SET parent_id=?,version=version+1 WHERE id=?", parent.id, space.id);

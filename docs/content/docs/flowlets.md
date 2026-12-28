@@ -29,7 +29,7 @@ Fertige Flowlets anderer gibt es im [Marketplace](/marketplace#flowlets): geprü
 ::: steps
 
 1. Tippe in einer Seite `/Flowlet` und wähle einen Block.
-2. Der Block zeigt, wonach das Flowlet fragt. **Erlauben** gibt es für diese Version frei – einmal für den Arbeitsbereich. Freiwillige Berechtigungen (etwa deinen Namen zu sehen) gelten nur angehakt. Wer nur ansieht, sieht einen Hinweis, bis jemand freigibt, der die Seite bearbeiten darf.
+2. Der Block zeigt, wonach das Flowlet fragt. **Erlauben** gibt es für diese Version frei – einmal für den Arbeitsbereich. Freiwillige Berechtigungen (etwa deinen Namen zu sehen) gelten nur angehakt. Wer nur ansieht, sieht einen Hinweis, bis jemand freigibt, der die Seite bearbeiten darf. Gäste geben nichts frei, auch nicht auf Seiten, die sie bearbeiten dürfen. {since=0.17.1}
 3. **Datenquellen** in der Fußzeile des Blocks: Wähle je Datenquelle eine Datenbank, optional eine Ansicht (ihr Filter und ihre Sortierung gelten) und für jede Eigenschaft, die das Flowlet nennt, eine Eigenschaft der Datenbank. Gleichnamige werden vorgeschlagen.
 
 :::

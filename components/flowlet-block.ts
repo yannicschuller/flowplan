@@ -303,14 +303,14 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     box.setAttribute("aria-label", tr("Berechtigungen freigeben", "Approve permissions"));
     box.append(el("strong", "flowlet-consent-title", `${block.icon ? block.icon + " " : ""}${plugin.name} ${plugin.version}`));
     if (plugin.publisher) box.append(el("small", "flowlet-consent-note", tr(`Aus dem Marketplace, veröffentlicht von ${plugin.publisher}`, `From the Marketplace, published by ${plugin.publisher}`)));
-    if (!options.editable) {
+    if (!options.editable || plugin.canApprove === false) {
       box.append(
         el(
           "p",
           "flowlet-consent-text",
           host.workspaceId
             ? tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch jemanden, der im Arbeitsbereich bearbeiten darf.", "This Flowlet waits for someone who may edit in the workspace to approve its permissions.")
-            : tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch jemanden, der die Seite bearbeiten darf.", "This Flowlet waits for someone who may edit the page to approve its permissions."),
+            : tr("Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen durch ein Mitglied des Arbeitsbereichs, das die Seite bearbeiten darf.", "This Flowlet waits for a member of the workspace who may edit the page to approve its permissions."),
         ),
       );
       show(box);

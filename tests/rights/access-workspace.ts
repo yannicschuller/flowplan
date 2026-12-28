@@ -165,6 +165,16 @@ export const accessWorkspace: Area = {
   "flowlet.version.delete": [ownerOf(nextVersion, flowlet()), { name: "of one's own", as: EDITORS, before: editorsFlowlet, body: nextVersion }],
   "flowlet.approve": [
     { as: EDITORS, before: flowlet(), body: (c) => ({ pluginId: FLOWLET, hash: ACTIVE, pageId: c.doc }) },
+    {
+      name: "in a page a guest may edit",
+      as: EDITORS,
+      before: async () => {
+        await flowlet()();
+        await run("UPDATE grants SET role='editor' WHERE user_id=?", guest.id);
+        await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", workspace, guest.id);
+      },
+      body: (c) => ({ pluginId: FLOWLET, hash: ACTIVE, pageId: c.shared }),
+    },
     { name: "on the start page", as: EDITORS, before: flowlet(), body: () => ({ pluginId: FLOWLET, hash: ACTIVE, ...inWorkspace }) },
   ],
   "admin.flowlet.block": { as: ADMIN, before: flowlet(), body: () => ({ pluginId: FLOWLET, blocked: true }) },

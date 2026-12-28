@@ -1,0 +1,7 @@
+{
+  "section": "security",
+  "de": "Vorlagen eines privaten Bereichs sieht nur noch, wer den Bereich öffnen darf, auch in der Sicherung des Arbeitsbereichs.",
+  "en": "Templates of a private space are only shown to people who can open it, in the workspace backup too.",
+  "fr": "Les modèles d’un espace privé ne sont visibles que pour les personnes qui peuvent l’ouvrir, y compris dans la sauvegarde de l’espace de travail.",
+  "zh": "私人空间的模板只对能打开该空间的人可见，工作区备份中也是如此。"
+}

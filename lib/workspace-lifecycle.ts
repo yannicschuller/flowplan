@@ -9,7 +9,7 @@ import { all, one, run, id, nowText, lockMembership } from "./db";
 import { removePages } from "./search-store";
 import { removeCellSearch } from "./cell-search";
 import { HttpError } from "./auth";
-import { memberRole, requireMember, spaceRole } from "./permissions";
+import { isGuest, memberRole, requireMember, spaceRole } from "./permissions";
 import type { Field, Identity, Page, Space } from "./types";
 import { dropLiveProjectionsOfRoot } from "./shared-live";
 import { emptyIntoParent, storedAncestors, storedDescendants } from "./subspaces";
@@ -18,11 +18,12 @@ import { fileHeirs } from "./file-usage";
 import { inWorkspaceOrder } from "./user-workspace-order";
 const uuid = z.string().uuid();
 // Workspace owners, and editors who own the space – or, for a sub-space
-// (#818), a space it sits in.
+// (#818), a space it sits in. Guests manage none, their own private ones
+// included: they read and write there, but share nothing with the team.
 export async function canManageSpace(user: Identity, space: Space) {
   const role = await memberRole(user, space.workspace_id);
   if (role === "owner") return true;
-  if (role !== "editor") return false;
+  if (role !== "editor" || (await isGuest(user, space.workspace_id))) return false;
   if (space.owner_id === user.id) return true;
   return space.parent_id ? (await storedAncestors(space)).some((s) => s.owner_id === user.id) : false;
 }

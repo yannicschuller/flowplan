@@ -194,6 +194,13 @@ test("paper templates: members add a picture or a PDF page; only the one who add
   // Everyone in the workspace sees them, with who may change them.
   const seen = (await command(viewer, { action: "notebook.templates", pageId: nb })) as { templates: { id: string; canEdit: boolean }[] };
   assert.deepEqual(seen.templates.map((t) => t.canEdit), [false, false]);
+  // Who made them is nothing for a guest.
+  await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES((SELECT workspace_id FROM pages WHERE id=?),?)", nb, viewer.id);
+  await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) SELECT id,?,'','viewer','page',workspace_id FROM pages WHERE id=?", viewer.id, nb);
+  assert.ok((await library.listTemplates(viewer, nb)).every((t) => !t.author));
+  assert.ok((await library.listTemplates(owner, nb)).every((t) => t.author));
+  await run("DELETE FROM grants WHERE user_id=? AND resource_id=?", viewer.id, nb);
+  await run("DELETE FROM workspace_guests WHERE user_id=?", viewer.id);
   const byOwner = (await library.listTemplates(owner, nb)).map((t) => t.canEdit);
   assert.deepEqual(byOwner, [true, true]);
   await assert.rejects(command(editor, { action: "notebook.template.update", templateId: dots.id, name: "Meins" }), /Nur wer die Vorlage erstellt hat/);
