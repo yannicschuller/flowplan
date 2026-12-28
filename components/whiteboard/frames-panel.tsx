@@ -56,6 +56,8 @@ const FrameThumb = memo(function FrameThumb({
   );
 });
 
+type GripDrag = { from: number; to: number; y: number; roamed: boolean };
+
 export function FramesPanel({
   frames,
   items,
@@ -102,7 +104,13 @@ export function FramesPanel({
   const t = useT();
   const [notesOpen, setNotesOpen] = useState<string | null>(null);
   // `y`: where the grip was pressed; `roamed`: the pointer has left it since.
-  const [drag, setDrag] = useState<{ from: number; to: number; y: number; roamed: boolean } | null>(null);
+  const [drag, setDragState] = useState<GripDrag | null>(null);
+  // Let go right after a move, the last drawing does not have it yet.
+  const dragNow = useRef<GripDrag | null>(null);
+  const setDrag = (next: GripDrag | null) => {
+    dragNow.current = next;
+    setDragState(next);
+  };
   const list = useRef<HTMLOListElement>(null);
   const shownCount = frames.filter((f) => !f.presentHidden).length;
   const allItems = folding?.all;
@@ -127,6 +135,7 @@ export function FramesPanel({
     setDrag({ from: index, to: index, y: e.clientY, roamed: false });
   };
   const gripMove = (e: ReactPointerEvent) => {
+    const drag = dragNow.current;
     if (!drag) return;
     // A grip pressed and let go is no drag (#1100): nothing moves – neither
     // the order nor the list – before the pointer has left it.
@@ -143,6 +152,7 @@ export function FramesPanel({
     }
   };
   const gripUp = () => {
+    const drag = dragNow.current;
     if (drag && drag.from !== drag.to) onMove(drag.from, drag.to);
     setDrag(null);
   };

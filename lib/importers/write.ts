@@ -220,7 +220,7 @@ export async function previewImport(user: Identity, workspaceId: string, spaceId
   const templateVisibility = templates ? (await importTemplateVisibility(user, workspaceId)) : undefined;
   if (templateVisibility === "private")
     warnings.push("Die Vorlagen werden nur für dich gespeichert („Nur für mich“): Vorlagen für den Arbeitsbereich erstellt, wer ihn bearbeiten darf.");
-  if (unused > 0) warnings.push(`${unused} Dateien werden von keiner Seite verwendet und nicht übernommen.`);
+  if (unused > 0) warnings.push(unused === 1 ? "1 Datei wird von keiner Seite verwendet und nicht übernommen." : `${unused} Dateien werden von keiner Seite verwendet und nicht übernommen.`);
   const pages = pagesFor(tree, mode);
   const boards = tree.pages.filter((p) => p.kind === "whiteboard").length;
   const databases = tree.pages.filter((p) => p.kind === "database").length;
@@ -937,7 +937,7 @@ async function writeTemplates(
         file.data,
       );
   }
-  if (skipped) warnings.push(`${skipped} Anhänge von Vorlagen über 10 MB oder über 200 je Vorlage werden nicht übernommen.`);
+  if (skipped) warnings.push(skipped === 1 ? "1 Anhang von Vorlagen über 10 MB oder über 200 je Vorlage wird nicht übernommen." : `${skipped} Anhänge von Vorlagen über 10 MB oder über 200 je Vorlage werden nicht übernommen.`);
   return warnings;
 }
 

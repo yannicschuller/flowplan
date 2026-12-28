@@ -45,7 +45,7 @@ test("the import assistant imports a Notion-style Markdown/CSV ZIP", async ({
   // Recognised as Notion's export: straight to "Was & wohin".
   await expect(wizard.getByRole("region", { name: "Vorschau des Imports" })).toContainText("Ein Export aus Notion");
   await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
-  await expect(wizard).toContainText("2 Seiten, 2 Einträge", { timeout: 30_000 });
+  await expect(wizard).toContainText("1 Seite, 1 Datenbank, 2 Einträge", { timeout: 30_000 });
   await wizard.getByRole("button", { name: "Fertig" }).click();
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const pages = boot.pages.filter((p: { title: string }) =>

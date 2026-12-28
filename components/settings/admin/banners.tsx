@@ -290,7 +290,7 @@ export function BannersSection() {
                     className="text-button"
                     title={t("Auch wer ihn schon geschlossen hat, sieht ihn wieder.", "Also those who closed it see it again.")}
                     onClick={async () => {
-                      if (await confirmAsk(t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open Flowplan.`), t("Wieder anzeigen", "Show again")))
+                      if (await confirmAsk(b.closed === 1 ? t("Allen wieder anzeigen? 1 Person hat ihn geschlossen; sie sieht ihn beim nächsten Öffnen wieder.", "Show to everyone again? 1 person closed it; they see it again the next time they open Flowplan.") : t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open Flowplan.`), t("Wieder anzeigen", "Show again")))
                         void act({ action: "banners.reset", id: b.id });
                     }}
                   >

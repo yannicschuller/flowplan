@@ -6,6 +6,7 @@ import { htmlParagraphs } from "./version-history";
 import { lockedPageIds } from "./journal-extras";
 import type { Identity, Page } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
+import { excerpt } from "./excerpt";
 
 export async function syncedUsage(user: Identity, page: Page) {
   const hosts = await all<Page>(
@@ -38,7 +39,7 @@ export async function listSyncedBlocks(user: Identity, workspaceId: string) {
       const origin = page.parent_id ? (await one<Page>("SELECT title FROM pages WHERE id=?", page.parent_id)) : undefined;
       return {
         id: page.id,
-        preview: htmlParagraphs(page.html).join(" · ").slice(0, 160) || "Leer",
+        preview: excerpt(htmlParagraphs(page.html).join(" · "), 160) || "Leer",
         origin: origin?.title || "",
         updated_at: page.updated_at,
       };

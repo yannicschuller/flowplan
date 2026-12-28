@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Eine Seite, die ohne Verbindung nicht geladen wurde, lädt jetzt immer von selbst, sobald du wieder online bist.",
+  "en": "A page that couldn't load without a connection now always loads by itself once you're back online.",
+  "fr": "Une page qui n’a pas pu se charger sans connexion se charge maintenant toujours d’elle-même dès que vous êtes de nouveau en ligne.",
+  "zh": "因断网未能加载的页面，在恢复联网后现在总会自动加载。"
+}

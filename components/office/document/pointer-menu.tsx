@@ -11,6 +11,7 @@ import { MenuContent } from "../../menu-sheet";
 import { showNotice } from "../../ui";
 import { safeCollisionPadding } from "../../safe-area";
 import type { Commands } from "./shell";
+import { pasteEvent } from "@/lib/text-menu-clipboard";
 import { noteAt, removeNote } from "./notes";
 import { inText, type DocView } from "./view";
 
@@ -53,7 +54,7 @@ export function PointerMenu({ view, stage, commands, run, comment, link }: { vie
         }
       run((v) => {
         v.core().view.focus();
-        v.core().view.dom.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        v.core().view.dom.dispatchEvent(pasteEvent(data));
       });
     } catch {
       showNotice(t("Der Browser erlaubt das Einfügen hier nicht. Nimm die Tastenkombination.", "The browser does not allow pasting here. Use the keyboard shortcut."));

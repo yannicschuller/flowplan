@@ -195,7 +195,7 @@ export function StudyAnkiImport({
             </p>
             {done.report && onOpenPage && (
               <button type="button" className="button compact" onClick={() => onOpenPage(done.report!.pageId)}>
-                {t(`${done.report.total} Hinweise im Importbericht`, `${done.report.total} notes in the import report`)}
+                {done.report.total === 1 ? t("1 Hinweis im Importbericht", "1 note in the import report") : t(`${done.report.total} Hinweise im Importbericht`, `${done.report.total} notes in the import report`)}
               </button>
             )}
           </div>

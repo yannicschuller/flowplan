@@ -39,6 +39,7 @@ import { deriveCards, needsDocument } from "@/lib/study-content";
 import { filterCount, effectiveFilterGroup } from "@/lib/database-filters";
 import { DECK_OPTION_KEYS, STUDY_FIELD_TYPES, cardTypes, deckOptions, suggestStudySettings, studySettingsSchema, typeOfOption, type CardType, type DeckOptions, type StudySettings } from "@/lib/study-schema";
 import type { Database, Page, Row, View } from "@/lib/types";
+import { counted } from "@/lib/counted";
 
 // "Parameter optimieren" with its Web Worker (components/study/optimize.tsx):
 // loaded when opened.
@@ -253,7 +254,7 @@ export default function DatabaseStudy({
       {overview?.configured && (
         <section className="study-deck" aria-label={t("Stapel", "Deck")}>
           <p className="muted">
-            {t(`${overview.total} Karten`, `${overview.total} cards`)} · {t(`${overview.states.new} neu`, `${overview.states.new} new`)} ·{" "}
+            {counted(t, "cards", overview.total)} · {t(`${overview.states.new} neu`, `${overview.states.new} new`)} ·{" "}
             {t(`${overview.states.learning} in der Lernphase`, `${overview.states.learning} learning`)} · {t(`${overview.states.review} in Wiederholung`, `${overview.states.review} in review`)}
           </p>
           {(!!overview.states.suspended || !!overview.states.buried) && (

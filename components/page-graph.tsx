@@ -255,7 +255,7 @@ export function PageGraph({
           ref={svg}
           className="graph-canvas"
           role="img"
-          aria-label={t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
+          aria-label={nodes.length === 1 ? t("Graph mit 1 Seite", "Graph with 1 page") : t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
           onPointerDown={(e) => {
             if ((e.target as Element).closest("[data-node]")) return;
             drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
@@ -309,7 +309,7 @@ export function PageGraph({
                     node.pageTitle
                       ? `${node.title} · ${node.pageTitle}`
                       : node.kind === "journal-month"
-                        ? t(`${node.title} · ${node.days} Journaltage`, `${node.title} · ${node.days} journal days`)
+                        ? node.days === 1 ? t(`${node.title} · 1 Journaltag`, `${node.title} · 1 journal day`) : t(`${node.title} · ${node.days} Journaltage`, `${node.title} · ${node.days} journal days`)
                         : node.title
                   }
                   onPointerEnter={() => setHover(node.id)}

@@ -472,6 +472,13 @@ kbd,
     display: none !important;
   }
 }
+/* Nor in a button on a phone, with a hardware keyboard either: the row needs
+   the room (a mail's "Senden" pushed the icons beside it off the screen). */
+@media (max-width: 600px) {
+  :is(.button, .ui-button) > kbd {
+    display: none;
+  }
+}
 .muted {
   color: var(--muted);
 }
@@ -4066,9 +4073,24 @@ tr:hover .row-open,
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* Values never get wider than the place they are in, in any view: a chip
+   ends in "…", a person's name wraps (one line in a table, below), and what
+   holds several of them may shrink. Views only say what differs. */
+.tags,
+.person-cell,
+.person-cells,
+.relation-links,
+.file-cell {
+  min-width: 0;
+  max-width: 100%;
+}
 .tag {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  vertical-align: middle;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: var(--radius-xs);
   padding: 2px 7px;
   font-size: var(--text-xs);
@@ -4146,6 +4168,26 @@ tr:hover .row-open,
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.person-cell > .avatar {
+  flex: none;
+}
+.person-cell-name,
+.relation-name {
+  min-width: 0;
+}
+.relation-links a {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* One line per value in a table without "Zellen umbrechen"; the title and
+   the opened record say all of it. */
+.data-table:not(.wrap-cells) td :is(.person-cell-name, .relation-name, .relation-links a) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Several people in one property (#535): side by side, wrapping. */
 .person-cells {
@@ -4160,7 +4202,8 @@ tr:hover .row-open,
   display: inline-flex;
   width: 15px;
   height: 15px;
-  border: 1px solid var(--border);
+  /* Not ticked it is as clear as a checkbox one ticks (the browser's own). */
+  border: 1px solid var(--muted);
   border-radius: var(--radius-xs);
 }
 .check-display.checked {
@@ -4187,6 +4230,10 @@ tr:hover .row-open,
   align-items: center;
   gap: 9px;
   padding: 0 0 12px;
+}
+/* A long group name ends in "…"; the count and the buttons stay. */
+:is(.board-column > header, .board-lane-column) > :not(.tag) {
+  flex-shrink: 0;
 }
 .board-column > header > .muted {
   font-size: var(--text-xs);
@@ -4220,9 +4267,6 @@ tr:hover .row-open,
 .board-column.collapsed > header > .tag {
   writing-mode: vertical-rl;
   max-height: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .group-move {
   display: inline-flex;
@@ -4291,7 +4335,6 @@ tr:hover .row-open,
 }
 .board-lane-column.collapsed .tag {
   max-width: 24px;
-  overflow: hidden;
 }
 .board-lane {
   border-bottom: 1px solid var(--border);
@@ -4360,6 +4403,9 @@ tr:hover .row-open,
    value is the title); relation and person names wrap. */
 .record-card {
   min-width: 0;
+  /* A button centres its content: in a row of the gallery the lower cards
+     start at the top as well. */
+  justify-content: flex-start;
 }
 .record-card > strong,
 .card-properties > span,
@@ -4368,11 +4414,10 @@ tr:hover .row-open,
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.card-properties :is(.tags, .relation-links, .file-cell, .person-cell, .date-cell) {
+.card-properties .date-cell {
   min-width: 0;
   max-width: 100%;
 }
-.card-properties .tag,
 .card-properties .sprint-chip {
   display: inline-block;
   max-width: 100%;
@@ -4380,13 +4425,6 @@ tr:hover .row-open,
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
-}
-.card-properties .relation-links a {
-  min-width: 0;
-  max-width: 100%;
-}
-.card-properties .person-cell .avatar {
-  flex-shrink: 0;
 }
 .card-open {
   color: var(--paint-blue-80);
@@ -8664,6 +8702,7 @@ mark[data-color],
 .row-detail h2 {
   font-size: var(--display-md);
   margin-bottom: 27px;
+  overflow-wrap: anywhere;
 }
 .reminder-choice {
   display: flex;
@@ -9016,16 +9055,10 @@ button.record-value:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.record-value .tags {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: 0;
-}
-.record-value .person-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* The opened record says every value in full. */
+.record-value .tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* A web address, mail, phone or files: the links open, the rest of the
    row (a pencil at its end) opens the editor. */
@@ -9642,15 +9675,18 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --chip-yellow-fg: #e8c98a;
   color-scheme: dark;
 }
-[data-theme="dark"] .recent-illustration {
+[data-theme="dark"] .recent-illustration,
+[data-theme="dark"] .quick-icon.blue {
   background: var(--paint-blue-25);
   color: var(--paint-blue-70-2);
 }
-[data-theme="dark"] .illustration-1 {
+[data-theme="dark"] .illustration-1,
+[data-theme="dark"] .quick-icon.green {
   background: var(--paint-grey-25-3);
   color: var(--paint-green-70);
 }
-[data-theme="dark"] .illustration-2 {
+[data-theme="dark"] .illustration-2,
+[data-theme="dark"] .quick-icon.orange {
   background: var(--paint-grey-25-4);
   color: var(--paint-orange-75);
 }
@@ -9668,9 +9704,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
    like the page tag of the same colour (#700). */
 [data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray, .tag-from-tags) {
   filter: brightness(0.85);
-}
-[data-theme="dark"] .quick-icon {
-  filter: brightness(0.8);
 }
 [data-theme="dark"] .workspace-letter {
   background: var(--accent-soft, #34303f);
@@ -10491,8 +10524,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  /* Not the head, foot and scrollbar of a long table: an animation on the
+     pane's scroll holds them in place (lib/sticky-head.ts). */
+  *:not(:where([data-sticky-scroll], [data-sticky-scroll] *)) {
     animation: none !important;
+  }
+  * {
     transition: none !important;
     scroll-behavior: auto !important;
   }
@@ -11471,8 +11508,15 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table th > button {
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.configurable-table th > button > :not(.th-name) {
+  flex: none;
+}
+.th-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .configurable-table td:first-child {
   min-width: 0;
@@ -11602,6 +11646,11 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .column-fitting :is(th, td) * {
   white-space: nowrap !important;
   flex-wrap: nowrap !important;
+}
+/* … and every value at its own width, not cut to the column's. */
+.column-fitting :is(.tag, .tags, .person-cell, .person-cells, .relation-links, .relation-links a, .th-name) {
+  flex-shrink: 0;
+  max-width: none !important;
 }
 .column-resizer:hover,
 .column-resizer:focus {
@@ -13075,7 +13124,6 @@ tr.order-drop-after > td {
   overflow-wrap: anywhere;
 }
 .feed-properties .tag {
-  max-width: 100%;
   white-space: normal;
 }
 .feed-document {
@@ -13874,6 +13922,10 @@ tr.order-drop-after > td {
   max-height: 360px;
   overflow-y: auto;
   margin-top: 16px;
+}
+/* The search above a list to choose from is as wide as the list. */
+:has(> .linked-source-list, > .transfer-targets) > input {
+  width: 100%;
 }
 .linked-source-list > button {
   text-align: left;
@@ -19736,7 +19788,8 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: var(--text-sm);
   font-weight: 550;
   white-space: nowrap;
-  background: var(--paint-grey-95);
+  /* Mixed, so it stands out on a grey card as well as on the page. */
+  background: color-mix(in srgb, var(--paint-blue-50) 10%, transparent);
   color: var(--paint-blue-50);
 }
 .status-badge.ok {
@@ -23258,7 +23311,7 @@ button.task-assignee {
 /* "Aufgabe hinzufügen …" (#208): one line, Enter adds to the own task page. */
 .my-tasks-add {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
   row-gap: 4px;
@@ -23271,7 +23324,7 @@ button.task-assignee {
 }
 /* Where the field writes (#457): a chip at its end. */
 .my-tasks-add:has(.my-tasks-target) {
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   padding-right: 6px;
 }
 .my-tasks-target .toolbar-chip {
@@ -23351,6 +23404,21 @@ button.task-assignee {
 }
 .my-tasks-add[data-typing] .my-tasks-add-hint {
   display: block;
+}
+/* A narrow screen: the text has the line to itself while one types, the
+   destination stands below it, and the help says only the first thing. */
+@media (max-width: 600px) {
+  .my-tasks-add[data-typing] > :is(input, .my-tasks-target, .my-tasks-add-chips, .my-tasks-add-hint) {
+    grid-column: 2 / -1;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .my-tasks-add[data-typing] > input {
+    width: 100%;
+  }
+  .my-tasks-add-hint-more {
+    display: none;
+  }
 }
 /* The repeat and reminder the text sets (#973, #978): below the field, in
    its column. */
@@ -38846,6 +38914,11 @@ td.ai-filled {
     min-width: 0;
     max-width: var(--pinned-column-max);
   }
+  /* The collapsed border left of it scrolls away with the column before: a
+     pixel of what scrolls under showed there. */
+  .configurable-table .sticky-col-lead {
+    left: -1px;
+  }
   /* Further frozen columns (#1172) scroll: two or more pinned columns left
      no room for the rest; the first one keeps the edge's shadow. */
   .configurable-table .sticky-col-more {
@@ -38977,9 +39050,6 @@ tr:hover .row-open-mark,
 .data-table.wrap-cells :is(.tag, .cell-link, .cell-link-text, .person-cell),
 .data-table.wrap-cells td .date-cell-text {
   white-space: normal;
-}
-.data-table.wrap-cells .tag {
-  max-width: 100%;
 }
 /* Files cells with "Zellen umbrechen" (#1311, components/file-thumbnails.tsx):
    the images as square thumbnails, side by side and wrapping, as big as
@@ -40246,6 +40316,12 @@ tr:hover .row-open-mark,
     bottom: auto;
     transform: translate(-50%, -100%);
   }
+}
+/* A row right above the keyboard ends before the button: it lay on what
+   stands at the row's end (send, the icons). What scrolls in it: chat.css,
+   mail.css. */
+html.keyboard-docked:has(.hide-keyboard-fab) :is(.chat-composer:focus-within .chat-composer-bar, .mail-compose-foot, .ai-ask-composer:focus-within .ai-ask-tools, .call-chat-form:focus-within) {
+  padding-right: calc(var(--control-touch) + var(--space-3));
 }
 /* A dialog leaves a strip at its end for the button above (design review): otherwise it covered the dialog's main button at the bottom
    right ("Erfassen", "Speichern", …). */
@@ -42505,6 +42581,7 @@ html.split-resizing.split-resizing-stacked * {
   display: grid;
   gap: 3px;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-md);
 }
 .ws-item-text > strong {
@@ -49824,9 +49901,17 @@ sup.meeting-cite:hover,
 
 /* The path of the open page in the top bar (#231, components/page-breadcrumb.tsx):
    ancestors, database and record as links; "…" folds the middle. */
+/* The workspace gives way first, then the ancestors; the current page keeps
+   room for its name (it is the last one: a short name leaves no gap). */
 .breadcrumb a.breadcrumb-workspace {
   color: var(--muted);
   text-decoration: none;
+  flex-shrink: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.breadcrumb-divider {
   flex-shrink: 0;
 }
 .breadcrumb a.breadcrumb-workspace:hover {
@@ -49850,9 +49935,11 @@ sup.meeting-cite:hover,
   min-width: 0;
   flex-shrink: 1;
 }
-/* Ancestors give way first; the current segment keeps the most room. */
 .breadcrumb-path li:not(.breadcrumb-current) {
   max-width: 180px;
+}
+.breadcrumb-path li.breadcrumb-current {
+  min-width: min(10em, 60%);
 }
 .breadcrumb-path li.breadcrumb-more {
   flex-shrink: 0;

@@ -1,13 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
+import { pageErrors, pasteFile } from "./engines";
 
 // A long text question with formatting and pictures (#1269): a visitor of
 // a public form writes bold text and a list, pastes a picture, and the
 // record's document holds them as blocks with an image block of a new file.
 // Every field of the form uses its full width, on a phone too (#1261).
 test("public forms take formatted long text with a pasted picture into the record's document", async ({ page, browser }, testInfo) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -49,7 +49,7 @@ test("public forms take formatted long text with a pasted picture into the recor
   const phone = testInfo.project.name === "mobile";
   const visitor = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {});
   const form = await visitor.newPage();
-  form.on("pageerror", (e) => errors.push(e.message));
+  pageErrors(form, errors);
   await form.goto(`${origin}/forms/${token}`);
   const subject = form.getByRole("textbox", { name: "Betreff" });
   await subject.fill("Drucker offline");
@@ -75,12 +75,7 @@ test("public forms take formatted long text with a pasted picture into the recor
   await form.keyboard.press("Enter");
   await form.keyboard.press("Enter");
   // A picture from the clipboard.
-  const png = [...diagramPng(60, 40)];
-  await editor.evaluate((el, bytes) => {
-    const data = new DataTransfer();
-    data.items.add(new File([new Uint8Array(bytes)], "anzeige.png", { type: "image/png" }));
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  }, png);
+  await pasteFile(editor, "anzeige.png", "image/png", diagramPng(60, 40));
   await expect(editor.locator("img.form-rich-image")).toHaveCount(1);
   await form.getByRole("textbox", { name: "Notiz" }).fill("*bleibt* Text");
   await form.screenshot({ path: `test-results/form-rich-text/${testInfo.project.name}-form.png`, fullPage: true });

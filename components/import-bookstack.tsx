@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { Books, BookOpen } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
+import { counted } from "@/lib/counted";
 import { useT } from "./i18n";
 import { requireConnection } from "./ui";
 import { warningText } from "./import-client";
@@ -279,16 +280,16 @@ export function ImportBookStack({
         <div className="import-sources-preview" role="region" aria-label={t("Vorschau des Imports", "Preview of the import")}>
           <strong>{t("Vorschau · BookStack", "Preview · BookStack")}</strong>
           <ul>
-            <li>{t(`${preview.shelves} Regale`, `${preview.shelves} shelves`)}</li>
-            <li>{t(`${preview.books} Bücher`, `${preview.books} books`)}</li>
-            <li>{t(`${preview.chapters} Kapitel`, `${preview.chapters} chapters`)}</li>
-            <li>{t(`${preview.pages} Seiten`, `${preview.pages} pages`)}</li>
-            <li>{t(`${preview.images} Bilder`, `${preview.images} images`)}</li>
+            <li>{counted(t, "shelves", preview.shelves)}</li>
+            <li>{counted(t, "books", preview.books)}</li>
+            <li>{counted(t, "chapters", preview.chapters)}</li>
+            <li>{counted(t, "pages", preview.pages)}</li>
+            <li>{counted(t, "images", preview.images)}</li>
             <li>
-              {t(`${preview.attachments} Anhänge`, `${preview.attachments} attachments`)}
-              {preview.links > 0 && t(` und ${preview.links} Links`, ` and ${preview.links} links`)}
+              {counted(t, "attachments", preview.attachments)}
+              {preview.links > 0 && (preview.links === 1 ? t(" und 1 Link", " and 1 link") : t(` und ${preview.links} Links`, ` and ${preview.links} links`))}
             </li>
-            {preview.tags > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
+            {preview.tags > 0 && <li>{counted(t, "tags", preview.tags)}</li>}
           </ul>
           {preview.warnings.length > 0 && (
             <ul className="import-sources-warnings">

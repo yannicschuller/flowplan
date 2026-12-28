@@ -193,7 +193,7 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
                   s3.retrying ? t("wird wiederholt", "retrying") : "",
                   s3.reachable && s3.missing !== undefined
                     ? s3.missing
-                      ? t(`${s3.missing} Dateien fehlen im Bucket`, `${s3.missing} files missing in the bucket`)
+                      ? (s3.missing === 1 ? t("1 Datei fehlt im Bucket", "1 file missing in the bucket") : t(`${s3.missing} Dateien fehlen im Bucket`, `${s3.missing} files missing in the bucket`))
                       : t("alle Dateien im Bucket", "all files in the bucket")
                     : "",
                 ]

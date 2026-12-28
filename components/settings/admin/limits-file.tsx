@@ -12,6 +12,7 @@ import { useAdminData } from "../admin-context";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { FileIssue, LimitsChange, LimitsImportResult, QuotaSide } from "@/lib/limits-file";
 import { upToLabel } from "../../ai-model-choice";
+import { counted } from "@/lib/counted";
 
 type T = ReturnType<typeof useT>;
 const num = (n: number) => n.toLocaleString(LOCALE_TAG);
@@ -23,7 +24,7 @@ function quotaText(t: T, s: QuotaSide | null, unit: "tokens" | "cost", currency:
   if (!s) return t("keine Regel", "no rule");
   if (s.exempt) return t("ausgenommen", "exempt");
   const amount = s.limit === null ? t("ohne Grenze", "no limit") : unit === "tokens" ? t(`${num(s.limit)} Tokens`, `${num(s.limit)} tokens`) : `${s.limit.toLocaleString(LOCALE_TAG, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
-  const actions = scope !== "instance" && s.actions !== null ? t(`${num(s.actions)} Aktionen (${amount})`, `${num(s.actions)} actions (${amount})`) : amount;
+  const actions = scope !== "instance" && s.actions !== null ? (s.actions === 1 ? t(`1 Aktion (${amount})`, `1 action (${amount})`) : t(`${num(s.actions)} Aktionen (${amount})`, `${num(s.actions)} actions (${amount})`)) : amount;
   const afterLimit = typeof s.afterLimit === "number" ? (unit === "tokens" ? t(` (höchstens ${num(s.afterLimit)} Tokens)`, ` (at most ${num(s.afterLimit)} tokens)`) : ` (≤ ${s.afterLimit.toLocaleString(LOCALE_TAG, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency})`) : "";
   const after = scope === "instance" ? "" : s.after ? t(`, danach ${s.after}${afterLimit}`, `, then ${s.after}${afterLimit}`) : t(", danach KI aus", ", then AI off");
   return `${actions} ${periodWord(t, s.period)}${after}`;
@@ -34,8 +35,8 @@ export function changeText(t: T, c: LimitsChange): string {
   type V = number | string | boolean | null;
   const mb = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : `${num(Number(v))} MB`);
   const count = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : num(Number(v)));
-  const minutes = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : t(`${num(Number(v))} Minuten`, `${num(Number(v))} minutes`));
-  const days = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("keine Wartezeit", "no wait") : t(`${num(Number(v))} Tage`, `${num(Number(v))} days`));
+  const minutes = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : (Number(v) === 1 ? t("1 Minute", "1 minute") : t(`${num(Number(v))} Minuten`, `${num(Number(v))} minutes`)));
+  const days = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("keine Wartezeit", "no wait") : counted(t, "days", Number(v)));
   const onOff = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v ? t("an", "on||switch") : t("aus", "off"));
   const mode = (v: V) => (v === "add" ? t("zusätzlich (Add-on)", "additional (add-on)") : t("Grenze", "limit"));
   const unit = (v: V) => (v === "cost" ? t("Kosten", "cost") : t("Tokens", "tokens"));

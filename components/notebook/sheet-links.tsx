@@ -12,7 +12,7 @@ import { useT } from "../i18n";
 import type { PageSize } from "@/lib/ink/coords";
 import type { NotebookLink, NotebookLinkTarget } from "@/lib/notebook-organize-model";
 
-type Moving = { id: string; pointer: number; x: number; y: number; resize: boolean; base: NotebookLink; moved: boolean };
+type Moving = { id: string; pointer: number; x: number; y: number; resize: boolean; base: NotebookLink; moved: boolean; next: NotebookLink | null };
 
 export const pageHref = (pageId: string) => `/#page=${pageId}`;
 
@@ -46,7 +46,7 @@ export function SheetLinks({
     if (!editable || (event.pointerType === "mouse" && event.button !== 0)) return;
     event.stopPropagation();
     (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
-    moving.current = { id: link.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, resize, base: link, moved: false };
+    moving.current = { id: link.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, resize, base: link, moved: false, next: null };
   };
   const move = (event: React.PointerEvent) => {
     const m = moving.current;
@@ -58,17 +58,18 @@ export function SheetLinks({
     m.moved = true;
     event.preventDefault();
     const b = m.base;
-    setPreview(
-      m.resize
-        ? { ...b, w: Math.max(16, Math.min(size.width - b.x, b.w + dx)), h: Math.max(16, Math.min(size.height - b.y, b.h + dy)) }
-        : { ...b, x: Math.max(0, Math.min(size.width - 16, b.x + dx)), y: Math.max(0, Math.min(size.height - 16, b.y + dy)) },
-    );
+    m.next = m.resize
+      ? { ...b, w: Math.max(16, Math.min(size.width - b.x, b.w + dx)), h: Math.max(16, Math.min(size.height - b.y, b.h + dy)) }
+      : { ...b, x: Math.max(0, Math.min(size.width - 16, b.x + dx)), y: Math.max(0, Math.min(size.height - 16, b.y + dy)) };
+    setPreview(m.next);
   };
   const up = (event: React.PointerEvent) => {
     const m = moving.current;
     if (!m || m.pointer !== event.pointerId) return;
     moving.current = null;
-    const next = preview;
+    // The gesture's own: let go right after a move, the last drawing does not
+    // have it yet.
+    const next = m.next;
     setPreview(null);
     if (!m.moved || !next) return;
     suppress.current = true;

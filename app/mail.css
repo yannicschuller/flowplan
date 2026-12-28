@@ -824,6 +824,18 @@
   padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--border);
 }
+/* The icons beside "Senden"; on a phone they scroll sideways where they do
+   not fit. */
+.mail-compose-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+.mail-compose-tools > .ui-icon-button {
+  flex: none;
+}
 
 /* ---- Conversations (components/mail/mail-thread.tsx) ---- */
 
@@ -1064,6 +1076,10 @@
   .mail-reader-bar {
     padding: var(--space-1) var(--space-2);
     overflow-x: auto;
+  }
+  .mail-compose-tools {
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .mail-reader-head,
   .mail-reader-body {

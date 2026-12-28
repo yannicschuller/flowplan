@@ -210,10 +210,14 @@ export function keepUnknownItems(ours: InkItem[], stored: InkItem[], knows: read
   });
   return out;
 }
-// Pictures may only show files attached to the page itself.
+// The files pictures on a page may show: its own and those used here from
+// another page (file_links, lib/file-links.ts) – a picture uploaded again is
+// not stored twice but linked, and must not vanish from the sheet.
+export const pagePictureFiles = async (pageId: string) =>
+  await all<{ id: string; deleted_at: string | null }>("SELECT id,deleted_at FROM files WHERE page_id=? OR id IN (SELECT file_id FROM file_links WHERE page_id=?)", pageId, pageId);
 export async function onlyPageFiles(pageId: string, items: InkItem[]): Promise<InkItem[]> {
   if (!items.some((i) => i.type === "image" && i.file)) return items;
-  const files = new Set((await all<{ id: string }>("SELECT id FROM files WHERE page_id=?", pageId)).map((r) => r.id.toLowerCase()));
+  const files = new Set((await pagePictureFiles(pageId)).map((r) => r.id.toLowerCase()));
   const kept = items.filter((i) => i.type !== "image" || !i.file || files.has(i.file));
   return kept.length === items.length ? items : kept;
 }

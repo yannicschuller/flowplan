@@ -53,7 +53,9 @@ export function excalidrawNoteBoard(text: string, file: DrawingFile): { board: I
     if (board.replaced)
       problems.push({
         kind: "block",
-        detail: ct(`${board.replaced} Elemente der Zeichnung als Notiz übernommen oder ausgelassen`, `${board.replaced} elements of the drawing kept as a note or left out`),
+        detail: board.replaced === 1
+          ? ct("1 Element der Zeichnung als Notiz übernommen oder ausgelassen", "1 element of the drawing kept as a note or left out")
+          : ct(`${board.replaced} Elemente der Zeichnung als Notiz übernommen oder ausgelassen`, `${board.replaced} elements of the drawing kept as a note or left out`),
       });
     return { board, problems };
   } catch (error) {

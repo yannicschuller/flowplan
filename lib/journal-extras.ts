@@ -34,6 +34,7 @@ import { someAsync } from "./each-async";
 import { keepUntil } from "./read-memo";
 import { dropLiveProjections } from "./shared-live";
 import { anyProtected, lockedProtectedRoots, PROTECTED_LOCKED, PROTECTED_TOKEN, protectedRoots, spaceUnlocked, withDescendants } from "./protected-pages";
+import { excerpt } from "./excerpt";
 
 let cachedSchema: Awaited<ReturnType<typeof documentSchema>> | undefined;
 const schema = () => (cachedSchema ??= documentSchema());
@@ -483,7 +484,7 @@ export async function journalDayDetails(journalId: string) {
       place: place || "",
       image: html?.match(imagePattern)?.[1] || null,
       words: words(html || ""),
-      excerpt: plainText(html || "").slice(0, 160),
+      excerpt: excerpt(plainText(html || ""), 160),
     };
   });
 }

@@ -7,7 +7,7 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CornersOut, Notepad, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
-import { enterFullscreen, fullscreenElement, leaveFullscreen } from "@/lib/fullscreen";
+import { enterFullscreen, fullscreenElement, leaveFullscreen, watchFullscreen } from "@/lib/fullscreen";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { Deck, Slide } from "./model";
 import { slideText } from "./model";
@@ -101,16 +101,13 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
     el.focus();
     // With the presenter's window this one first goes to the other screen.
     if (!presenter) enterFullscreen(el);
-    let was = false;
     // Escape in full screen only ends that; the presentation ends with it,
     // unless the presenter's window is there: opening it takes the full
     // screen away.
-    const screen = () => {
-      const is = !!fullscreenElement();
-      setFull(is);
-      if (!is && was && !now.current.beside) now.current.close();
-      was = is;
-    };
+    const unwatch = watchFullscreen((full) => {
+      setFull(!!full);
+      if (!full && !now.current.beside) now.current.close();
+    });
     const key = (event: KeyboardEvent) => {
       const { go, close, jump, last } = now.current;
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) {
@@ -134,11 +131,10 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
       event.preventDefault();
       event.stopPropagation();
     };
-    document.addEventListener("fullscreenchange", screen);
     window.addEventListener("keydown", key, true);
     return () => {
       watch.disconnect();
-      document.removeEventListener("fullscreenchange", screen);
+      unwatch();
       window.removeEventListener("keydown", key, true);
       leaveFullscreen();
       before?.focus?.({ preventScroll: true });

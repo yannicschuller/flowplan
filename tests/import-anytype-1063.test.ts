@@ -271,9 +271,9 @@ test("Anytype space: pages with their blocks, properties and links; sets, collec
   assert.equal(tree.source, "anytype");
   assert.equal(tree.title, "Mein Raum");
   assert.ok(!tree.pages.some((p) => p.title === "Altes Zeug"), "archived objects stay behind");
-  assert.ok(tree.warnings.some((w) => /1 archivierte Anytype-Objekte/.test(w)));
-  assert.ok(tree.warnings.some((w) => /Ansichten haben in Anytype Filter/.test(w)));
-  assert.equal(englishMessage("1 Ansichten haben in Anytype Filter; sie werden ohne Filter übernommen."), "1 views have filters in Anytype; they are imported without filters.");
+  assert.ok(tree.warnings.some((w) => /1 archiviertes Anytype-Objekt/.test(w)));
+  assert.ok(tree.warnings.some((w) => /Ansicht(en)? ha(t|ben) in Anytype Filter/.test(w)));
+  assert.equal(englishMessage("1 Ansicht hat in Anytype Filter; sie wird ohne Filter übernommen."), "1 view has filters in Anytype; it is imported without filters.");
   assert.equal(tree.templates?.length, 1);
 
   const preview = await importFromSource(owner, wid, space, { name: "Anytype.20261211.zip", bytes: zip }, { dryRun: true });

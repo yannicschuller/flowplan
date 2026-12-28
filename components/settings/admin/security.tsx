@@ -25,7 +25,7 @@ export default function SecuritySection() {
   if (e.enabled && e.objects?.behind)
     items.push({
       tone: "warn",
-      label: t(`${e.objects.behind} Dateien unverschlüsselt`, `${e.objects.behind} files unencrypted`),
+      label: e.objects.behind === 1 ? t("1 Datei unverschlüsselt", "1 file unencrypted") : t(`${e.objects.behind} Dateien unverschlüsselt`, `${e.objects.behind} files unencrypted`),
     });
   if (e.enabled && e.litestream && !e.litestreamSseC)
     items.push({

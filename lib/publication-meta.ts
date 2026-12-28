@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { CUSTOM_HOST_HEADER } from "./custom-domain-routing";
 import { customHostFor, publicationHost, renderedTheme } from "./custom-domains";
 import { one } from "./db";
+import { excerpt } from "./excerpt";
 import { imageFileId } from "./page-appearance";
 import { publicFile, publicPage, publishedHtml } from "./publication";
 import { recordScope, recordTitle } from "./record-share";
@@ -14,19 +15,6 @@ import { htmlText } from "./search-index";
 import { publicBase } from "./public-pages";
 import { DEFAULT_APP_NAME, requestBrand, workspaceBrand } from "./branding";
 import { publicationShareImage, shareImagePath } from "./publication-share-image";
-
-// How long the excerpt of a link preview may be (#531): about what
-// messengers and social networks show under the title.
-export const PREVIEW_EXCERPT_CHARS = 200;
-
-// The start of a text, cut at a word and ended with "…" when longer.
-export function excerpt(text: string, max = PREVIEW_EXCERPT_CHARS) {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  const cut = clean.slice(0, max - 1);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.\-–—]+$/, "")}…`;
-}
 
 // What a link preview shows of a published page (#531): the start of its
 // text and its cover picture, as the page itself serves them. Only through

@@ -237,7 +237,7 @@ export function useOps(load = true) {
       setData(answer);
       if (answer.test)
         setNote(answer.test.error ? t(`Test fehlgeschlagen: ${answer.test.error}`, `Test failed: ${answer.test.error}`) : "");
-      if (answer.sent) setNote(t(`${answer.sent.length} Warnungen gesendet.`, `${answer.sent.length} alerts sent.`));
+      if (answer.sent) setNote(answer.sent.length === 1 ? t("1 Warnung gesendet.", "1 alert sent.") : t(`${answer.sent.length} Warnungen gesendet.`, `${answer.sent.length} alerts sent.`));
       return !answer.test?.error;
     } catch (e) {
       onError((e as Error).message);

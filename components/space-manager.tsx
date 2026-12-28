@@ -12,6 +12,7 @@ import { flushOpenDocuments } from "@/lib/document-flush";
 import type { Space } from "@/lib/types";
 import { spacePageModeOf, type SpacePageMode } from "@/lib/page-mode";
 import { ownLibrary } from "@/lib/workspace-navigation";
+import { counted } from "@/lib/counted";
 import { api } from "./ui";
 // "Wer hat Zugriff" (#816), for workspace owners: loaded with the dialog.
 const SpaceAccess = dynamic(() => import("./space-access"), { ssr: false });
@@ -148,11 +149,7 @@ export function SpaceManager({
     { id: "reading", label: sub ? t("Lesen", "Reading") : t("Lesen und Bibliothek", "Reading and library"), icon: BookOpen },
   ];
   const countText = counts
-    ? counts.days
-      ? t(`${counts.pages} Seiten · ${counts.days} Journaltage`, `${counts.pages} pages · ${counts.days} journal days`)
-      : counts.pages === 1
-        ? t("1 Seite", "1 page")
-        : t(`${counts.pages} Seiten`, `${counts.pages} pages`)
+    ? [counted(t, "pages", counts.pages), ...(counts.days ? [counted(t, "journalDays", counts.days)] : [])].join(" · ")
     : undefined;
   const nameField = <input id={`${formId}-name`} autoFocus required maxLength={500} value={name} onChange={(event) => setName(event.target.value)} disabled={busy} />;
   const footer = (

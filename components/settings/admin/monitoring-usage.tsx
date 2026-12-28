@@ -15,6 +15,7 @@ import { RequestsChart, rangeLabel } from "./live";
 import { useLive } from "./use-live";
 import { bytes, compact, dateTime, longDay, ms, num, shortDay, weekday } from "./monitoring-format";
 import { Card, Grid, ShareBar, TabFrame, type Range } from "./monitoring-parts";
+import { counted } from "@/lib/counted";
 
 export default function UsageTab({ range, onRange, onPickErrors }: { range: Range; onRange: (range: Range) => void; onPickErrors: (from: number, to: number) => void }) {
   const live = useLive<MonitoringUsageTab>(`/api/admin/monitoring?view=usage&range=${range}`);
@@ -47,8 +48,8 @@ function Traffic({ d, onPick }: { d: MonitoringUsageTab; onPick: (at: number) =>
       wide
       title={t("Anfragen & Fehler", "Requests & errors")}
       description={t(
-        `Pro Minute, ${rangeLabel(d.requests.range, t)} · ${num(total)} Anfragen, ${num(errors)} Fehler (5xx) · zuletzt ${d.collecting.enabled ? num(d.kpis.requestsPerMinute) : "–"}/Min. · p50 ${ms(d.kpis.p50)}, p95 ${ms(d.kpis.p95)} in der letzten Stunde`,
-        `Per minute, ${rangeLabel(d.requests.range, t)} · ${num(total)} requests, ${num(errors)} errors (5xx) · last ${d.collecting.enabled ? num(d.kpis.requestsPerMinute) : "–"}/min · p50 ${ms(d.kpis.p50)}, p95 ${ms(d.kpis.p95)} in the last hour`,
+        `Pro Minute, ${rangeLabel(d.requests.range, t)} · ${counted(t, "requests", total)}, ${counted(t, "errors", errors)} (5xx) · zuletzt ${d.collecting.enabled ? num(d.kpis.requestsPerMinute) : "–"}/Min. · p50 ${ms(d.kpis.p50)}, p95 ${ms(d.kpis.p95)} in der letzten Stunde`,
+        `Per minute, ${rangeLabel(d.requests.range, t)} · ${counted(t, "requests", total)}, ${counted(t, "errors", errors)} (5xx) · last ${d.collecting.enabled ? num(d.kpis.requestsPerMinute) : "–"}/min · p50 ${ms(d.kpis.p50)}, p95 ${ms(d.kpis.p95)} in the last hour`,
       )}
     >
       {!d.collecting.since ? (
@@ -147,7 +148,7 @@ function AiUsage({ d }: { d: MonitoringUsageTab }) {
             {d.ai.features.map((f) => (
               <li key={f.feature}>
                 <span>{featureName(f.feature)}</span>
-                <strong>{t(`${compact(f.tokens)} · ${num(f.requests)} Anfragen`, `${compact(f.tokens)} · ${num(f.requests)} requests`)}</strong>
+                <strong>{`${compact(f.tokens)} · ${counted(t, "requests", f.requests)}`}</strong>
                 <ShareBar share={Math.max(0.02, f.tokens / max)} />
               </li>
             ))}

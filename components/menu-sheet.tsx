@@ -24,7 +24,8 @@ const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSh
 // entry as choosing it (press, drag, release). When what the button sits in
 // moves in that moment – a dialog that grows while its content loads – the
 // menu comes to lie under the resting pointer, and the release of a plain
-// click ran whatever entry was there ("Drucken / PDF" in a record's "⋯").
+// click ran whatever entry was there ("Drucken / PDF" in a record's "⋯"). The
+// same with a phone's sheet, which rises under the mouse of a right click.
 // Such a release counts only after the pointer was moved to the entry.
 let press: { x: number; y: number; inMenu: boolean } | null = null;
 if (typeof window !== "undefined")

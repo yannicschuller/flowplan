@@ -90,14 +90,14 @@ test("feed entries edit properties and documents inline and accept quick comment
     path: `test-results/feed-inline-verification/${testInfo.project.name}-editing.png`,
   });
   await entry.getByRole("button", { name: "Fertig" }).click();
-  await entry.getByLabel("Kommentar zu Montag").fill("Schöner Eintrag");
+  await entry.getByLabel("Kommentar zu Montag", { exact: true }).fill("Schöner Eintrag");
   await entry.getByRole("button", { name: "Senden" }).click();
   await expect
     .poll(async () =>
       (await read()).comments.map((c: { body: string }) => c.body),
     )
     .toContain("Schöner Eintrag");
-  await expect(entry.getByLabel("Kommentar zu Montag")).toHaveValue("");
+  await expect(entry.getByLabel("Kommentar zu Montag", { exact: true })).toHaveValue("");
   await expect(entry).toContainText("1 Kommentar");
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });

@@ -111,7 +111,7 @@ export function adminTiles(s: AdminSummary, t: T): Record<string, TileSummary> {
       badge: s.maintenance.state === "active" ? t("Wartung läuft", "Maintenance running") : s.maintenance.state === "scheduled" ? t("Wartung geplant", "Maintenance planned") : undefined,
     },
     export: {
-      line: s.export.pages ? t(`${s.export.pages} Seiten bei jeder Sicherung`, `${s.export.pages} pages with every backup`) : t("Aus", "Off"),
+      line: s.export.pages ? (s.export.pages === 1 ? t("1 Seite bei jeder Sicherung", "1 page with every backup") : t(`${s.export.pages} Seiten bei jeder Sicherung`, `${s.export.pages} pages with every backup`)) : t("Aus", "Off"),
       tone: s.export.failed ? "error" : undefined,
       badge: s.export.failed ? t("Letzter Export fehlgeschlagen", "Last export failed") : undefined,
     },

@@ -40,6 +40,7 @@ import { LiveBadge, rangeLabel, RequestsChart } from "./live";
 import { useLive } from "./use-live";
 import { bytes, clock, compact, dateTime, dayAt, longDay, ms, num, percent, shortDay, uptime } from "./monitoring-format";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { counted } from "@/lib/counted";
 
 type T = (de: string, en: string) => string;
 export type StripItem = { id: string; title: string; badge?: string; href?: string };
@@ -207,7 +208,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
       value: compact(ai.total.tokensIn + ai.total.tokensOut),
       unit: t("Tokens in 14 Tagen", "tokens in 14 days"),
       line: [
-        t(`${num(ai.total.requests)} Anfragen`, `${num(ai.total.requests)} requests`),
+        counted(t, "requests", ai.total.requests),
         ai.people === 1 ? t("1 Person", "1 person") : t(`${num(ai.people)} Personen`, `${num(ai.people)} people`),
         ai.total.cost !== null ? t(`≈ ${money(ai.total.cost)} (geschätzt)`, `≈ ${money(ai.total.cost)} (estimated)`) : "",
         failed ? t(`${num(failed)} fehlgeschlagen`, `${num(failed)} failed`) : "",
@@ -355,7 +356,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
     title: t("Neue Konten", "New accounts"),
     value: num(created),
     unit: t("in 30 Tagen", "in 30 days"),
-    line: [t(`${num(a.total)} Konten`, `${num(a.total)} accounts`), a.disabled ? t(`${num(a.disabled)} gesperrt`, `${num(a.disabled)} disabled`) : "", a.sessions === 1 ? t("1 aktive Sitzung", "1 active session") : t(`${num(a.sessions)} aktive Sitzungen`, `${num(a.sessions)} active sessions`)]
+    line: [counted(t, "accounts", a.total), a.disabled ? t(`${num(a.disabled)} gesperrt`, `${num(a.disabled)} disabled`) : "", a.sessions === 1 ? t("1 aktive Sitzung", "1 active session") : t(`${num(a.sessions)} aktive Sitzungen`, `${num(a.sessions)} active sessions`)]
       .filter(Boolean)
       .join(" · "),
     body: (

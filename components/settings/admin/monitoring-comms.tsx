@@ -115,7 +115,7 @@ function CommsHealth({ s }: { s: CommsStats }) {
       detail: [
         turn.configured ? t("eingerichtet", "set up") : t("nicht eingerichtet", "not set up"),
         turn.lastRelayAt ? t(`zuletzt genutzt ${ago(turn.lastRelayAt, t)}`, `last used ${ago(turn.lastRelayAt, t)}`) : turn.configured ? t("noch nicht genutzt", "not used yet") : null,
-        turn.failed7d ? t(`${num(turn.failed7d)} Verbindungen gescheitert (7 Tage)`, `${num(turn.failed7d)} connections failed (7 days)`) : null,
+        turn.failed7d ? (turn.failed7d === 1 ? t("1 Verbindung gescheitert (7 Tage)", "1 connection failed (7 days)") : t(`${num(turn.failed7d)} Verbindungen gescheitert (7 Tage)`, `${num(turn.failed7d)} connections failed (7 days)`)) : null,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -169,7 +169,7 @@ function LiveNumbers({ s }: { s: CommsStats }) {
   return (
     <div className="ai-stats-totals mon-comms-live" role="group" aria-label={t("Jetzt", "Now")}>
       <Kpi label={t("Laufende Anrufe", "Running calls")} value={num(l.calls)} note={l.calls ? t(`${num(l.peerToPeer)} Peer-to-Peer · ${num(l.mediaServer)} über den Medienserver`, `${num(l.peerToPeer)} peer to peer · ${num(l.mediaServer)} through the media server`) : undefined} />
-      <Kpi label={t("Personen in Anrufen", "People in calls")} value={num(l.people)} note={l.guests ? t(`davon ${num(l.guests)} Gäste`, `of which ${num(l.guests)} guests`) : undefined} />
+      <Kpi label={t("Personen in Anrufen", "People in calls")} value={num(l.people)} note={l.guests ? (l.guests === 1 ? t("davon 1 Gast", "of which 1 guest") : t(`davon ${num(l.guests)} Gäste`, `of which ${num(l.guests)} guests`)) : undefined} />
       <Kpi label={t("Aufzeichnungen laufen", "Recordings running")} value={num(l.recordings)} note={l.recordingBytes ? t(`${bytes(l.recordingBytes)} gespeichert`, `${bytes(l.recordingBytes)} stored`) : undefined} />
       <Kpi label={t("Untertitel an", "Captions on")} value={num(l.captions)} note={t("in laufenden Anrufen", "in running calls")} />
       <Kpi label={t("Nachrichten (1 Std.)", "Messages (1 h)")} value={num(l.chatLastHour)} />
@@ -205,9 +205,9 @@ function History({ s, range }: { s: CommsStats; range: CommsRange }) {
       <div className="ai-stats-totals mon-comms-totals" role="group" aria-label={t(`Summe, ${span}`, `Total, ${span}`)}>
         <Kpi label={t("Anrufe", "Calls")} value={num(tot.calls)} note={span} />
         <Kpi label={t("Gesprächsminuten", "Call minutes")} value={compact(tot.minutes)} note={tot.calls ? t(`im Mittel ${num(tot.minutes / tot.calls, 0)} Min.`, `${num(tot.minutes / tot.calls, 0)} min on average`) : undefined} />
-        <Kpi label={t("Personen je Anruf", "People per call")} value={tot.avgSize === null ? "–" : num(tot.avgSize, 1)} note={tot.guests ? t(`${num(tot.guests)} Gäste`, `${num(tot.guests)} guests`) : t("im Mittel, größte Zahl gleichzeitig", "on average, most at once")} />
+        <Kpi label={t("Personen je Anruf", "People per call")} value={tot.avgSize === null ? "–" : num(tot.avgSize, 1)} note={tot.guests ? (tot.guests === 1 ? t("1 Gast", "1 guest") : t(`${num(tot.guests)} Gäste`, `${num(tot.guests)} guests`)) : t("im Mittel, größte Zahl gleichzeitig", "on average, most at once")} />
         <Kpi label={t("Über den Medienserver", "Through the media server")} value={shareText(tot.mediaServerShare)} note={t("der Anrufe", "of the calls")} />
-        <Kpi label={t("Über TURN-Relay", "Over a TURN relay")} value={shareText(tot.relayShare)} note={tot.callsReported ? t(`von ${num(tot.callsReported)} gemeldeten Anrufen`, `of ${num(tot.callsReported)} reported calls`) : t("noch keine Meldung der Browser", "no report from the browsers yet")} />
+        <Kpi label={t("Über TURN-Relay", "Over a TURN relay")} value={shareText(tot.relayShare)} note={tot.callsReported ? (tot.callsReported === 1 ? t("von 1 gemeldeten Anruf", "of 1 reported call") : t(`von ${num(tot.callsReported)} gemeldeten Anrufen`, `of ${num(tot.callsReported)} reported calls`)) : t("noch keine Meldung der Browser", "no report from the browsers yet")} />
         <Kpi label={t("Chat-Nachrichten", "Chat messages")} value={compact(tot.chatMessages)} note={span} />
       </div>
       <div className="mon-comms-charts">
@@ -280,7 +280,7 @@ function History({ s, range }: { s: CommsStats; range: CommsRange }) {
             title={t(`Chat-Nachrichten ${per}`, `Chat messages ${per}`)}
             description={t(`Gesendete Nachrichten in Kanälen und Direktnachrichten ${per}, ${span}.`, `Messages sent in channels and direct messages ${per}, ${span}.`)}
             labels={lab.map((l) => l.short)}
-            tips={lab.map((l, i) => `${l.long} · ${t(`${num(b[i].activeChannels)} aktive Unterhaltungen`, `${num(b[i].activeChannels)} active conversations`)}`)}
+            tips={lab.map((l, i) => `${l.long} · ${b[i].activeChannels === 1 ? t("1 aktive Unterhaltung", "1 active conversation") : t(`${num(b[i].activeChannels)} aktive Unterhaltungen`, `${num(b[i].activeChannels)} active conversations`)}`)}
             series={[{ key: "messages", label: t("Nachrichten", "Messages"), values: b.map((v) => v.chatMessages), color: 4 }]}
             formatY={(n) => compact(n)}
             total={false}

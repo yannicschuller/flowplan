@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Kommentare und Formulare: Wer direkt nach dem Tippen auf Senden drückte, konnte die letzten Buchstaben verlieren. Gesendet wird jetzt immer der ganze Text.",
+  "en": "Comments and forms: Pressing Send right after typing could lose the last letters. The whole text is now always sent.",
+  "fr": "Commentaires et formulaires : envoyer juste après la frappe pouvait faire perdre les dernières lettres. Tout le texte est désormais toujours envoyé.",
+  "zh": "评论和表单：输入后立即点击发送可能会丢失最后几个字符。现在始终会发送完整的文字。",
+  "issues": []
+}

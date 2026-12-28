@@ -166,7 +166,7 @@ function FeedEntry({
         {config.showComments && (
           <button
             onClick={open}
-            aria-label={t(`${comments} Kommentare zu ${title}`, `${comments} comments on ${title}`)}
+            aria-label={comments === 1 ? t(`1 Kommentar zu ${title}`, `1 comment on ${title}`) : t(`${comments} Kommentare zu ${title}`, `${comments} comments on ${title}`)}
           >
             <ChatCircle size={17} />
             {comments} {comments === 1 ? t("Kommentar", "Comment||noun") : t("Kommentare", "Comments")}

@@ -133,7 +133,7 @@ function checkText(c: SecurityCheck, t: T): { title: string; text: string; link?
       return c.state === "ok"
         ? { title: t(`${n} Wiederherstellungscodes übrig`, `${n} recovery codes left`), text: t("Damit kommst du hinein, wenn das Telefon fehlt. Bewahre sie getrennt vom Telefon auf.", "They get you in when the phone is missing. Keep them apart from the phone.") }
         : {
-            title: n ? t(`Nur noch ${n} Wiederherstellungscodes`, `Only ${n} recovery codes left`) : t("Keine Wiederherstellungscodes mehr", "No recovery codes left"),
+            title: n ? n === 1 ? t("Nur noch 1 Wiederherstellungscode", "Only 1 recovery code left") : t(`Nur noch ${n} Wiederherstellungscodes`, `Only ${n} recovery codes left`) : t("Keine Wiederherstellungscodes mehr", "No recovery codes left"),
             text: t("Erzeuge neue, bevor du sie brauchst.", "Create new ones before you need them."),
             link: [account("two-factor"), t("Neue Codes", "New codes")],
           };

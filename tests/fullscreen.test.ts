@@ -2,7 +2,7 @@
 // nothing or throws, a refused promise, an element no longer in the document.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enterFullscreen, exitAnyFullscreen, fullscreenElement, leaveFullscreen, requestFullscreen } from "../lib/fullscreen";
+import { enterFullscreen, exitAnyFullscreen, fullscreenElement, leaveFullscreen, requestFullscreen, watchFullscreen } from "../lib/fullscreen";
 
 const element = (requestFullscreen: () => unknown, isConnected = true) => ({ isConnected, requestFullscreen }) as unknown as Element;
 
@@ -72,6 +72,29 @@ test("fullscreenElement and exitAnyFullscreen know the webkit names", () => {
     assert.equal(fullscreenElement(), null);
     exitAnyFullscreen();
     assert.equal(exits, 1);
+  } finally {
+    g.document = before;
+  }
+});
+
+test("watchFullscreen tells of every change, also of an end without a beginning, under the browser's name for it", () => {
+  const g = globalThis as unknown as { document?: unknown };
+  const before = g.document;
+  const el = {};
+  try {
+    for (const [type, name] of [["fullscreenchange", "fullscreenElement"], ["webkitfullscreenchange", "webkitFullscreenElement"]]) {
+      const target = Object.assign(new EventTarget(), { [name]: null as unknown });
+      g.document = target;
+      const seen: unknown[] = [];
+      const stop = watchFullscreen((element) => void seen.push(element));
+      target.dispatchEvent(new Event(type));
+      target[name] = el;
+      target.dispatchEvent(new Event(type));
+      target.dispatchEvent(new Event("fullscreenerror"));
+      stop();
+      target.dispatchEvent(new Event(type));
+      assert.deepEqual(seen, [null, el], type);
+    }
   } finally {
     g.document = before;
   }

@@ -193,7 +193,7 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
   const objects: XmlObject[] = find(doc.children, byTag("object")).map((el) => ({ cls: attr(el, "class"), id: objectId(el), el }));
   const pagesById = new Map(objects.filter((o) => o.cls === "Page" && current(o.el)).map((o) => [o.id, o.el]));
   const blogPosts = objects.filter((o) => o.cls === "BlogPost" && current(o.el)).length;
-  if (blogPosts) warnings.add(`${blogPosts} Blogbeiträge werden nicht übernommen.`);
+  if (blogPosts) warnings.add(blogPosts === 1 ? "1 Blogbeitrag wird nicht übernommen." : `${blogPosts} Blogbeiträge werden nicht übernommen.`);
   const spaceName = objects.find((o) => o.cls === "Space") ? propText(objects.find((o) => o.cls === "Space")!.el, "name") : "";
   // The newest body per page.
   const bodies = new Map<string, { id: number; body: string }>();

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Notizbuch: Ein Bild, das es im Arbeitsbereich schon gibt, bleibt beim Einfügen auf dem Blatt – bisher verschwand es beim Speichern wieder.",
+  "en": "Notebooks: a picture that is already in the workspace stays on the sheet when you insert it – before, it disappeared again on saving.",
+  "fr": "Carnets : une image déjà présente dans l’espace de travail reste sur la feuille quand on l’insère – jusqu’ici, elle disparaissait à l’enregistrement.",
+  "zh": "笔记本：插入工作区中已有的图片后，图片会保留在纸张上——此前保存时它会再次消失。",
+  "issues": []
+}

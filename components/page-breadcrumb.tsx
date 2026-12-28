@@ -32,7 +32,7 @@ export function PageBreadcrumb({ segments, room, hideDefaultIcon }: { segments: 
               <Dropdown.Root>
                 <Dropdown.Trigger
                   className="breadcrumb-more-button"
-                  aria-label={t(`${item.more.length} weitere Ebenen`, `${item.more.length} more levels`)}
+                  aria-label={item.more.length === 1 ? t("1 weitere Ebene", "1 more level") : t(`${item.more.length} weitere Ebenen`, `${item.more.length} more levels`)}
                   title={item.more.map((s) => s.title || t("Ohne Titel", "Untitled")).join(" / ")}
                 >
                   …

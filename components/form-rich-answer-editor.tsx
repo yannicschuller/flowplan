@@ -24,6 +24,7 @@ import { formatCombo, isMacPlatform, shortcutLetter } from "@/lib/keymap";
 import { contentToRuns, runsToContent } from "./rich-text-editor";
 import { keepPicture, pictureSrc } from "./form-rich-images";
 import { useT } from "./i18n";
+import { useSendAsTyped } from "./use-send-as-typed";
 
 // A picture of the answer: a block with its ref (never an outside
 // address: pasted HTML pictures are not read).
@@ -133,6 +134,8 @@ export default function FormRichAnswerEditor({
   const picker = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
 
+  const typed = useSendAsTyped(() => live.current.onChange(saved.current));
+
   // Pictures chosen, pasted or dropped: checked, then kept (or uploaded).
   const addPictures = async (files: File[]) => {
     const editor = editorRef.current;
@@ -234,6 +237,7 @@ export default function FormRichAnswerEditor({
       const markdown = toMarkdown(editor.getJSON());
       if (markdown === saved.current) return;
       saved.current = markdown;
+      typed.current = true;
       live.current.onChange(markdown);
     },
   }), []);
@@ -244,8 +248,9 @@ export default function FormRichAnswerEditor({
   useEffect(() => {
     if (!editor || editor.isFocused || value === saved.current) return;
     saved.current = value;
+    typed.current = false;
     editor.commands.setContent(toContent(value));
-  }, [editor, value]);
+  }, [editor, value, typed]);
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [editor, disabled]);

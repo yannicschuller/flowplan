@@ -455,7 +455,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
     n.code === "images-dropped"
       ? t(`${n.count} Elemente bleiben hier (hochgeladene Bilder und Datensatzkarten gibt es nur in diesem Arbeitsbereich).`, `${n.count} elements stay here (uploaded pictures and record cards only exist in this workspace).`)
       : n.code === "references-cleared"
-        ? t(`${n.count} Verweise auf Seiten, Personen oder Zugänge dieses Arbeitsbereichs werden beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.`, `${n.count} references to pages, people or credentials of this workspace are matched again or cleared on import. Names of people and the address of this instance are not included.`)
+        ? (n.count === 1 ? t("1 Verweis auf eine Seite, eine Person oder einen Zugang dieses Arbeitsbereichs wird beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.", "1 reference to a page, person or credential of this workspace is matched again or cleared on import. Names of people and the address of this instance are not included.") : t(`${n.count} Verweise auf Seiten, Personen oder Zugänge dieses Arbeitsbereichs werden beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.`, `${n.count} references to pages, people or credentials of this workspace are matched again or cleared on import. Names of people and the address of this instance are not included.`))
         : n.code === "theme-fonts"
           ? t(`${n.count} hochgeladene Schriften bleiben hier; ihre Stellen nehmen wieder die Standardschrift.`, `${n.count} uploaded typefaces stay here; their places take the default typeface again.`)
         : n.code === "flowlet-source"
@@ -975,7 +975,7 @@ function ImportDialog({
       : preview.kind === "database"
         ? t(`Eine Datenbankvorlage „${c.name}“ mit ${c.fields} Eigenschaften, ${c.views} Ansichten und ${c.rows} Beispieleinträgen.`, `A database template “${c.name}” with ${c.fields} properties, ${c.views} views and ${c.rows} sample records.`)
         : preview.kind === "whiteboard"
-          ? t(`Eine Whiteboard-Vorlage „${c.name}“ mit ${c.items} Elementen (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with ${c.items} elements (under “Own templates” of every whiteboard).`)
+          ? (c.items === 1 ? t(`Eine Whiteboard-Vorlage „${c.name}“ mit 1 Element (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with 1 element (under “Own templates” of every whiteboard).`) : t(`Eine Whiteboard-Vorlage „${c.name}“ mit ${c.items} Elementen (unter „Eigene Vorlagen“ jedes Whiteboards).`, `A whiteboard template “${c.name}” with ${c.items} elements (under “Own templates” of every whiteboard).`))
           : preview.kind === "workflow"
             ? t(`Eine neue Workflow-Seite „${c.name}“.`, `A new workflow page “${c.name}”.`)
             : preview.kind === "appearance"

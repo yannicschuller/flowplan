@@ -68,8 +68,7 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
   const gap = await header.evaluate((el) => {
     const icon = el.querySelector(".property-type")!.getBoundingClientRect();
     const range = document.createRange();
-    const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
-    range.selectNodeContents(text);
+    range.selectNodeContents(el.querySelector(".th-name")!);
     return range.getBoundingClientRect().left - icon.right;
   });
   expect(gap).toBeLessThanOrEqual(6);
@@ -80,8 +79,16 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
   const clock = record.getByRole("button", { name: "Datensatz-Versionen" });
   const braces = record.locator(".placeholder-menu-button");
   await expect(braces).toBeVisible();
-  const a = (await clock.boundingBox())!;
-  const b = (await braces.boundingBox())!;
-  expect(b.x - (a.x + a.width)).toBeLessThanOrEqual(4);
+  // Both measured at one moment, once the dialog has come to rest: it still
+  // moves (and its fonts may still come) while it opens.
+  const apart = () =>
+    record.evaluate(async (dialog) => {
+      await document.fonts.ready;
+      await Promise.allSettled(dialog.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished));
+      const box = (selector: string) => dialog.querySelector(selector)!.getBoundingClientRect();
+      return box(".placeholder-menu-button").left - box('button[aria-label="Datensatz-Versionen"]').right;
+    });
+  await expect(clock).toBeVisible();
+  expect(await apart()).toBeLessThanOrEqual(4);
   await page.screenshot({ path: info.outputPath("record-heading.png") });
 });

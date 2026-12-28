@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Nach dem Wiederherstellen einer Sicherung bei der Einrichtung öffnen sich neue Datenbanken sofort, statt „Seite nicht gefunden“ zu zeigen.",
+  "en": "After restoring a backup during setup, new databases open right away instead of showing “Page not found”.",
+  "fr": "Après la restauration d’une sauvegarde lors de la configuration, les nouvelles bases de données s’ouvrent aussitôt au lieu d’afficher « Page introuvable ».",
+  "zh": "在初始设置时恢复备份后，新建的数据库可以立即打开，不再显示“找不到页面”。"
+}

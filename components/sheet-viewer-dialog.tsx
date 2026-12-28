@@ -211,7 +211,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
               ? null
               : deferred.trim()
                 ? t(`${number(order.length)} von ${number(rows.length - first)} Zeilen`, `${number(order.length)} of ${number(rows.length - first)} rows`)
-                : t(`${number(rows.length - first)} Zeilen`, `${number(rows.length - first)} rows`)}
+                : rows.length - first === 1 ? t("1 Zeile", "1 row") : t(`${number(rows.length - first)} Zeilen`, `${number(rows.length - first)} rows`)}
           </span>
         </div>
       )}

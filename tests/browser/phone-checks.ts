@@ -145,6 +145,11 @@ export async function phoneProblems(page: Page, { safe }: { safe: (typeof SAFE_A
         // A link in several lines: its middle may be the line's end.
         const boxes = [...target.getClientRects()];
         if (boxes.length > 1 && boxes.some((b) => target.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)))) continue;
+        // A row's main button that spans the row's lines, with the row's other
+        // controls on the free part of the last one ("Meine Aufgaben"): what it
+        // shows itself is hit.
+        const parts = [...target.children].map((c) => c.getBoundingClientRect()).filter((b) => b.width > 1 && b.height > 1);
+        if (parts.length && target.parentElement?.contains(hit) && parts.every((b) => target.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)))) continue;
         say("covered", el, `at ${Math.round(cx)},${Math.round(cy)} by ${name(hit)} “${label(hit)}”`);
       }
 

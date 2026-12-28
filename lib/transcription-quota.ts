@@ -99,14 +99,16 @@ export const QUOTA_USED_UP = "Deine Transkriptionsminuten für diesen Monat sind
 const UNKNOWN_LENGTH = "Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen";
 const CONVERT = "Wandle sie in WebM, Ogg, MP3, M4A oder WAV um oder kürze sie.";
 
+export const recordingTooLong = (minutes: number) => `Die Aufnahme ist zu lang: höchstens ${minutes === 1 ? "1 Minute" : `${minutes} Minuten`} je Aufnahme.`;
+
 // Refuses a recording longer than the person may record (413). `bound`:
 // `seconds` is only the most the file can hold.
 export async function assertRecordingLength(user: QuotaUser, seconds: number, bound = false) {
   const { recordingMaxMinutes } = await transcriptionLimits(user);
   // A second of slack for rounding of the recorder's clock.
   if (seconds <= recordingMaxMinutes * 60 + 1) return;
-  if (bound) throw new HttpError(413, `${UNKNOWN_LENGTH} und könnte länger sein als die erlaubten ${recordingMaxMinutes} Minuten je Aufnahme. ${CONVERT}`);
-  throw new HttpError(413, `Die Aufnahme ist zu lang: höchstens ${recordingMaxMinutes} Minuten je Aufnahme.`);
+  if (bound) throw new HttpError(413, `${UNKNOWN_LENGTH} und könnte länger sein als die ${recordingMaxMinutes === 1 ? "erlaubte 1 Minute" : `erlaubten ${recordingMaxMinutes} Minuten`} je Aufnahme. ${CONVERT}`);
+  throw new HttpError(413, recordingTooLong(recordingMaxMinutes));
 }
 
 // Refuses (429) before a recording is uploaded when nothing is left this month.
@@ -132,7 +134,7 @@ export async function reserveTranscription(user: QuotaUser, seconds: number, ttl
         throw new HttpError(
           429,
           bound
-            ? `${UNKNOWN_LENGTH}; sie könnte bis zu ${Math.ceil(want / 60)} Minuten lang sein, dir bleiben noch ${minutesText(limit - used)} von ${minutes} Minuten in diesem Monat. ${CONVERT}`
+            ? `${UNKNOWN_LENGTH}; sie könnte bis zu ${want <= 60 ? "1 Minute" : `${Math.ceil(want / 60)} Minuten`} lang sein, dir bleiben noch ${minutesText(limit - used)} von ${minutes} Minuten in diesem Monat. ${CONVERT}`
             : `Deine Transkriptionsminuten reichen für diese Aufnahme nicht (noch ${minutesText(limit - used)} von ${minutes} Minuten in diesem Monat, benötigt ${Math.ceil(want / 60)}).`,
         );
     }

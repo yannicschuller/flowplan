@@ -71,6 +71,9 @@ test("linked databases insert, filter independently, edit source records, add vi
       name: "Datenbank verknüpfen",
       exact: true,
     });
+    // The search is as wide as the list below it.
+    const widths = await Promise.all([picker.getByLabel("Datenquelle suchen", { exact: true }), picker.locator(".linked-source-list")].map((x) => x.evaluate((el) => el.getBoundingClientRect().width)));
+    expect(Math.abs(widths[0] - widths[1])).toBeLessThanOrEqual(1);
     await picker
       .getByLabel("Datenquelle suchen", { exact: true })
       .fill(f.source.title || "Linked source");
