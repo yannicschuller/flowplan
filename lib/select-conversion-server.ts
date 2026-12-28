@@ -6,7 +6,10 @@
 import { all, run } from "./db";
 import { rowRoleResolver } from "./row-access";
 import { csvListSplitter } from "./cell-text";
-import { convertCell, convertsToOptions, foldOption, optionsFromValues, plainValue } from "./select-conversion";
+import { cleanOptionName } from "./option-search";
+import { CONVERTED_OPTIONS_MAX, convertCell, convertsToOptions, foldOption, optionsFromValues, plainValue } from "./select-conversion";
+import { becomesNames, namedIds, typeChanges } from "./type-conversion";
+import { namesFor } from "./type-conversion-server";
 import type { Field, Identity, Page } from "./types";
 
 export type OptionConversion = { field: string; multi: boolean; before: Field; capped: boolean };
@@ -26,14 +29,23 @@ export async function prepareOptionConversions(user: Identity, page: Page, befor
   )).filter((r) => readable(r));
   const templates = await all<{ cells: string }>("SELECT cells FROM row_templates WHERE page_id=? ORDER BY created_at", page.id);
   const cells = [...rows, ...templates].map((r) => JSON.parse(r.cells) as Record<string, unknown>);
+  // People and linked records by name, as the values are written afterwards
+  // (lib/type-conversion.ts); in a multi-select each name is an option.
+  const nameOf = await namesFor(user, page, typeChanges(before, after).filter(becomesNames));
   return pairs.map(({ old, next }) => {
     const multi = next.type === "multiselect";
-    const values = cells.flatMap((c) => {
+    const named = old.type === "person" || old.type === "relation";
+    const values = named ? [] : cells.flatMap((c) => {
       const v = plainValue(c[old.id], old, before);
       return v === null ? [] : [v];
     });
     const given = (next.options || []).map((o) => o.trim()).filter(Boolean);
-    const { options, capped } = optionsFromValues(values, multi, given);
+    for (const c of named && nameOf ? cells : []) {
+      const names = namedIds(c[old.id]).map((one) => cleanOptionName(nameOf!(one)));
+      for (const name of multi ? names : [names.join(", ")])
+        if (name && !given.some((g) => foldOption(g) === foldOption(name))) given.push(name);
+    }
+    const { options, capped } = optionsFromValues(values, multi, given.slice(0, CONVERTED_OPTIONS_MAX));
     next.options = options;
     return { field: next.id, multi, before: old, capped };
   });

@@ -158,7 +158,7 @@ const PLACES: Record<Place, (field: Field, value: unknown) => string | null | Pr
   public: (f, v) => (publicField(f) || f.type === "formula" ? publicText(f, v, { ...ctx(f), t: de }) : null),
   widget: (f, v) => (["person", "created_by", "updated_by"].includes(f.type) || (f.type === "rollup" && Array.isArray(v)) ? null : valueText(f, v, { ...ctx(f), zone: "UTC", sprints })),
   // The properties a title can be (lib/title-input.ts).
-  title: (f, v) => (["number", "date", "formula", "rollup", "person", "created_by", "updated_by", "created_at", "updated_at", "checkbox", "multiselect", "id"].includes(f.type) && !(f.type === "rollup" && Array.isArray(v)) ? titleDisplayText(f, v, ctx(f)) : null),
+  title: (f, v) => (["number", "date", "formula", "rollup", "person", "created_by", "updated_by", "created_at", "updated_at", "checkbox", "multiselect", "id", "relation"].includes(f.type) && !(f.type === "rollup" && Array.isArray(v)) ? titleDisplayText(f, v, ctx(f)) : null),
 };
 
 for (const place of Object.keys(PLACES) as Place[])
@@ -240,4 +240,12 @@ test("published values are written in the visitor's language", () => {
   assert.equal(publicText(f("sla"), "risk", en), "At risk");
   assert.equal(publicText(f("checkbox"), false, en), "No");
   assert.equal(displayText(f("rollup", { aggregate: "percent_checked" }), 0.5, "UTC", 24, "en-US"), "50%");
+});
+
+test("a survey's number is typed as text and read like every other number", async () => {
+  const { NumberTextInput } = await import("../components/number-text-input");
+  assert.match(renderToStaticMarkup(createElement(NumberTextInput, { value: 1234.56, onValue: () => {} })), /type="text"/);
+  const source = (await import("node:fs")).readFileSync(new URL("../components/survey-runner.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /type="number"|number: "number"/, "a number field drops or misreads 1.234,56");
+  assert.match(source, /onUnreadable=\{set\}/, "what is no number reaches the check");
 });

@@ -81,6 +81,30 @@ test("people and links become names, and undoing links them again", async () => 
   assert.deepEqual((await database(page)).fields.map((f) => f.type), ["text", "person", "relation"]);
 });
 
+test("people and links become a choice by name, never by id", async () => {
+  const clients = await make([title], "Kunden");
+  const [north, south] = [await add(clients, { title: "Nord, GmbH" }), await add(clients, { title: "Süd" })];
+  const who: Field = { id: "who", name: "Wer", type: "person", multiPerson: true };
+  const link: Field = { id: "to", name: "Kunde", type: "relation", relationPage: clients };
+  const page = await make([title, who, link]);
+  await add(page, { title: "A", who: [owner.id, ben.id], to: [north, south] });
+  await add(page, { title: "B", who: [ben.id], to: [south] });
+  await add(page, { title: "C" });
+  const before = await cells(page);
+  const field = async (fieldId: string) => ((await database(page)).fields as Field[]).find((f) => f.id === fieldId)!;
+  const people = await retype(page, "who", { type: "select", multiPerson: undefined, options: [] });
+  assert.deepEqual((await cells(page)).map((c) => c.who), ["Olga, Ben", "Ben", undefined]);
+  assert.deepEqual((await field("who")).options, ["Olga, Ben", "Ben"]);
+  await people.undo();
+  assert.deepEqual(await cells(page), before);
+  // Several choices: each name one, also with a comma in it.
+  const links = await retype(page, "to", { type: "multiselect", relationPage: undefined, options: [] });
+  assert.deepEqual((await field("to")).options, ["Nord, GmbH", "Süd"]);
+  assert.deepEqual((await cells(page)).map((c) => c.to), [["Nord, GmbH", "Süd"], ["Süd"], undefined]);
+  await links.undo();
+  assert.deepEqual(await cells(page), before);
+});
+
 test("undo keeps what somebody changed meanwhile, in values and properties", async () => {
   const page = await make([title, { id: "n", name: "Zahl", type: "text" }]);
   for (const [t, n] of [["A", "1.234,50 "], ["B", "**12**"], ["C", "etwa 3"]]) await add(page, { title: t, n });

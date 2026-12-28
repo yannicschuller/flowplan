@@ -35,7 +35,7 @@ async function linkedTitles(user: Identity, page: Page, databaseId: string, ids:
   return titles;
 }
 // How the people and linked records of these changes are called.
-async function namesFor(user: Identity, page: Page, changes: TypeChange[]) {
+export async function namesFor(user: Identity, page: Page, changes: TypeChange[]) {
   const wanted = changes.filter(becomesNames);
   if (!wanted.length) return undefined;
   const ids = new Map(wanted.map((c) => [c, new Set<string>()]));

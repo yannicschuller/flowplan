@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Nichts verschwindet mehr wortlos: Passt ein neuer Eintrag nicht zum Filter der Ansicht, sagt Flowplan es und öffnet ihn auf Wunsch. Lehnt der Server einen Wert ab, steht er in der Meldung und lässt sich erneut speichern. Löscht jemand die offene Seite, steht das da.",
+  "en": "Nothing vanishes without a word any more: when a new record does not match the view’s filter, Flowplan says so and opens it if you like. When the server fails to save a value, it stays in the message and can be saved again. When someone deletes the page you have open, it says so.",
+  "fr": "Plus rien ne disparaît sans un mot : une nouvelle entrée hors du filtre de la vue est signalée et peut être ouverte, une valeur que le serveur n’enregistre pas reste dans le message, et la suppression de la page ouverte par quelqu’un d’autre est indiquée.",
+  "zh": "不再有内容悄然消失：新记录不符合视图筛选条件时，Flowplan 会提示并可直接打开；服务器未能保存的值会保留在提示中，可重新保存；他人删除您正在查看的页面时也会说明。"
+}

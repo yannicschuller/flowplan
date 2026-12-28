@@ -16,8 +16,9 @@ export const CONVERTED_OPTIONS_MAX = 1000;
 // An option is at most 100 characters long: a longer value is no category
 // and stays in its record as it was.
 const OPTION_LENGTH = 100;
-// The types whose values are text or numbers.
-const SOURCE_TYPES = new Set(["text", "url", "email", "phone", "number"]);
+// The types whose values are text or numbers, and people and linked records,
+// whose names become the options (0.17.1; their ids used to).
+const SOURCE_TYPES = new Set(["text", "url", "email", "phone", "number", "person", "relation"]);
 
 // Letter case and accents aside, as a new option is compared (#423).
 export { foldOption };

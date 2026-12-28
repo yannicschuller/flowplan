@@ -31421,6 +31421,8 @@ h3 .block-reactions {
   margin: 0;
 }
 .my-record-status {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
   max-width: 160px;
   overflow: hidden;
@@ -31536,6 +31538,23 @@ h3 .block-reactions {
   }
   .my-tasks-group li.my-record > .my-task-move {
     grid-row: 2;
+  }
+}
+/* A phone: status, people and date leave the database no room beside them
+   (the chip covered its icon and name), so they get a line of their own. */
+@container main (max-width: 480px) {
+  .my-tasks-group li.my-record:has(.my-record-status) > .my-record-main > :is(.my-record-db, .my-record-where) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .my-tasks-group li.my-record:has(.my-record-status) > .my-record-meta {
+    grid-row: 3;
+    grid-column: 2 / 4;
+    justify-self: start;
+    justify-content: flex-start;
+  }
+  .my-tasks-group li.my-record:has(.my-record-status) > :is(.my-task-bell, .my-task-move) {
+    grid-row: 3;
   }
 }
 

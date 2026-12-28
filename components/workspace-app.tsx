@@ -1914,6 +1914,14 @@ export default function WorkspaceApp({
           (page) => page.id === currentId.current && !page.deleted_at,
         )))
     ) {
+      // Deleted or closed to this person by somebody else while it was open:
+      // said, not simply another screen. (Who deletes it leaves it first.)
+      const gone = dataRef.current;
+      if (gone && screenRef.current === "page" && gone.page.id === currentId.current && result.workspace.id === currentWorkspace.current && currentToast()?.tone !== "undo")
+        showToast({
+          text: tr(`„${gone.page.title || tr("Ohne Titel", "Untitled")}“ ist nicht mehr da. Die Seite wurde gelöscht oder ist für dich nicht mehr freigegeben.`, `“${gone.page.title || tr("Ohne Titel", "Untitled")}” is no longer here. The page was deleted or is no longer shared with you.`),
+          duration: 12_000,
+        });
       setPageId(null);
       currentId.current = null;
       setData(null);

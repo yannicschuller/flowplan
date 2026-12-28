@@ -356,6 +356,7 @@ import { loadView } from "@/components/view-fallback";
 import { mailClient } from "@/lib/mail-known";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
+import { createRefusedValues, type RefusedValues } from "./refused-values";
 import { colorLabel } from "./color-label";
 import { FieldTypeIcon } from "./field-type-icon";
 // The meeting room of a dated record (#1472).
@@ -1667,6 +1668,22 @@ function DatabaseViewBody({
   // "template" while a record template fills them in there.
   const [creatingRows, setCreatingRows] = useState<Map<string, "blank" | "template">>(() => new Map());
   const selectedCreating = selected ? creatingRows.get(selected.id) : undefined;
+  // A record just made that the view's filter or the search leaves out is
+  // not simply gone: said once it is stored and its dialog is closed.
+  const justCreated = useRef<string | null>(null);
+  useEffect(() => {
+    const made = justCreated.current;
+    if (!made || rowId === made || creatingRows.has(made)) return;
+    const stored = data.rows.some((r) => r.id === made);
+    if (!stored) return;
+    justCreated.current = null;
+    if (paging.window || shown.some((r) => r.id === made)) return;
+    showToast({
+      text: t("Der neue Eintrag passt nicht zum Filter oder zur Suche und steht deshalb nicht in dieser Ansicht.", "The new record does not match the filter or the search, so this view does not show it."),
+      duration: 10_000,
+      action: { label: t("Öffnen", "Open"), run: () => setRowId(made) },
+    });
+  }, [rowId, creatingRows, data.rows, shown, paging.window, t]);
   // While a record is docked: ↑/↓ open the one before or after it in the
   // view's order (as shown), and its row, card or bar is marked.
   const dockedId = docked && selected ? selected.id : null;
@@ -2732,7 +2749,7 @@ function DatabaseViewBody({
   // values (of the records loaded here; saving adds the others) fill the
   // options, so they show before saving.
   const optionsOfValues = (type: FieldType, f: Field): string[] | undefined => {
-    if (!storedField || (f.options || []).some((o) => o.trim()) || !convertsToOptions(storedField, { type, tagOptions: f.tagOptions })) return undefined;
+    if (!storedField || storedField.type === "person" || storedField.type === "relation" || (f.options || []).some((o) => o.trim()) || !convertsToOptions(storedField, { type, tagOptions: f.tagOptions })) return undefined;
     const values = data.rows.flatMap((r) => {
       const v = plainValue(r.cells[storedField.id], storedField, fields);
       return v === null ? [] : [v];
@@ -2849,11 +2866,30 @@ function DatabaseViewBody({
   };
   const act = async (b: Record<string, unknown>) => {
     try {
-      return await rowChange(b, sendCommand);
+      const result = await rowChange(b, sendCommand);
+      if (b.action === "row.update") refused.current.sent(b);
+      return result;
     } catch (e) {
-      onError((e as Error).message);
+      if (b.action === "row.update" && e instanceof ApiError && e.status >= 500) refused.current.keep(b, e.message);
+      else onError((e as Error).message);
       return null;
     }
+  };
+  // Values the server failed to save stay in the message, with another try
+  // (components/refused-values.ts): the field shows the saved value again,
+  // and what was typed was gone.
+  const refused = useRef<RefusedValues>(null!);
+  refused.current ??= createRefusedValues();
+  refused.current.context = {
+    retry: (b) => void act(b),
+    describe: (cells) =>
+      Object.entries(cells)
+        .map(([id, value]) => {
+          const f = fields.find((x) => x.id === id);
+          return f ? `${f.name}: ${cellLabel(f, value, labelContext) || "–"}` : "";
+        })
+        .filter(Boolean)
+        .join(" · "),
   };
   // "Termin entfernen" in a record's context menu in a timeline or calendar
   // (#970): both date properties of the view emptied, with the rights
@@ -3677,6 +3713,7 @@ function DatabaseViewBody({
       refusal = e;
       return null;
     });
+    justCreated.current = id;
     setCreatingRows((current) => new Map(current).set(id, withTemplate ? "template" : "blank"));
     if (open) {
       setFreshRowId(id);
@@ -4041,6 +4078,8 @@ function DatabaseViewBody({
     }
     if (f.type === "number" && v !== undefined) {
       if (v === null || v === "") return <span className="muted">—</span>;
+      // Text left from before the property became a number ("ca. 5"): as it is.
+      if (!Number.isFinite(Number(v))) return cellText(v);
       if (f.rollupDisplay && f.rollupDisplay !== "number")
         return <RollupValue field={f} value={Number(v)} />;
       return formatFieldNumber(Number(v), f);
@@ -8562,13 +8601,24 @@ function DatabaseViewBody({
               )
                 return;
             }
-            // People or linked records as text (0.17.1): only their names stay.
+            // People or linked records as text or as a choice (0.17.1): only
+            // their names stay.
             if (
               stored &&
-              draft.type === "text" &&
+              ["text", "select", "multiselect"].includes(draft.type) &&
               (stored.type === "person" || stored.type === "relation") &&
               !(await confirmDanger(
-                stored.type === "person"
+                draft.type !== "text"
+                  ? stored.type === "person"
+                    ? t(
+                        `„${stored.name}“ in eine Auswahl umwandeln? Die Namen der Personen werden zu Optionen. Die Verknüpfung mit den Personen geht verloren.`,
+                        `Turn “${stored.name}” into a choice? The people’s names become options. The link to the people is lost.`,
+                      )
+                    : t(
+                        `„${stored.name}“ in eine Auswahl umwandeln? Die Titel der verknüpften Einträge werden zu Optionen. Die Verknüpfung geht verloren.`,
+                        `Turn “${stored.name}” into a choice? The titles of the linked records become options. The link is lost.`,
+                      )
+                  : stored.type === "person"
                   ? t(
                       `„${stored.name}“ in Text umwandeln? In den Einträgen stehen dann die Namen der Personen. Die Verknüpfung mit den Personen geht verloren.`,
                       `Turn “${stored.name}” into text? The records then hold the people’s names. The link to the people is lost.`,
