@@ -332,7 +332,7 @@ import { imagePlaceholderView } from "./image-placeholder-view";
 import { LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
 import { boardFileName } from "@/lib/whiteboard-file-name";
 import { Authorship, authorshipKey, type AuthorShares } from "@/lib/authorship-plugin";
-import { authorColor } from "@/lib/authorship";
+import { authorColor, authorColors } from "@/lib/authorship";
 import { BibliographyView, CitationView } from "./citation-views";
 import { CitationDialog } from "./citation-dialog";
 import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/lib/footnotes";
@@ -4586,11 +4586,12 @@ function DocumentEditor({
               <ul>
                 {(() => {
                   const total = authorShares.reduce((sum, [, n]) => sum + n, 0) || 1;
+                  const colors = authorColors(authorShares.map(([uid]) => uid));
                   return authorShares.map(([uid, chars]) => (
                     <li key={uid ?? "earlier"}>
                       <span
                         className={`author-swatch${uid ? "" : " earlier"}`}
-                        style={uid ? { background: authorColor(uid, 0.6) } : undefined}
+                        style={uid ? { background: authorColor(colors, uid, 0.6) } : undefined}
                         aria-hidden
                       />
                       <span className="author-name">

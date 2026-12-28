@@ -13,7 +13,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { documentSchema } = await import("../lib/document-schema");
 const { rowDocumentData } = await import("../lib/row-documents");
 const { documentAuthors, recordDocumentAuthors } = await import("../lib/document-authors");
-const { authorRuns, attributeRuns, authorShares, authorHue, authorColor, changedClients } = await import("../lib/authorship");
+const { authorRuns, attributeRuns, authorShares, authorColor, authorColors, changedClients } = await import("../lib/authorship");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -93,11 +93,30 @@ test("text is split into runs per editor session and mapped onto editor position
   assert.equal(merged.getXmlFragment("default").length, 2);
 });
 
-test("colours are stable per person and the changed sessions of an update are found", () => {
-  assert.equal(authorHue("user-a"), authorHue("user-a"));
-  assert.notEqual(authorHue("user-a"), authorHue("user-b"));
-  assert.ok(authorHue("x") >= 0 && authorHue("x") < 360);
-  assert.match(authorColor("user-a"), /^hsl\(\d+ 80% 55% \/ 0\.3\)$/);
+test("the people of a page get colours that differ clearly, the same on every device (#1915)", () => {
+  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+  const closest = (n: number, round: number) => {
+    const people = Array.from({ length: n }, (_, i) => `person-${round}-${i}`);
+    const hues = [...authorColors(people).values()].map((c) => c.hue);
+    return Math.min(...hues.flatMap((a, i) => hues.slice(i + 1).map((b) => gap(a, b))));
+  };
+  // Two people are never neighbours on the circle, up to eight never share one.
+  for (let round = 0; round < 300; round++) {
+    assert.ok(closest(2, round) >= 60, `two people, round ${round}`);
+    assert.ok(closest(3, round) >= 50, `three people, round ${round}: ${closest(3, round)}`);
+    assert.ok(closest(4, round) >= 40, `four people, round ${round}: ${closest(4, round)}`);
+    assert.ok(closest(8, round) >= 25, `eight people, round ${round}`);
+  }
+  const many = Array.from({ length: 24 }, (_, i) => `user-${i}`);
+  const colors = authorColors(many);
+  assert.equal(new Set(many.map((id) => authorColor(colors, id))).size, 24);
+  // The order and unknown text do not matter.
+  const mixed = authorColors([null, ...many.slice().reverse(), many[3]]);
+  for (const id of many) assert.equal(authorColor(mixed, id), authorColor(colors, id));
+  assert.match(authorColor(authorColors(["user-a"]), "user-a"), /^hsl\(\d+ 80% 55% \/ 0\.3\)$/);
+});
+
+test("the changed sessions of an update are found", () => {
   const doc = session(7);
   const before = Y.encodeStateVector(doc);
   doc.getXmlFragment("default").insert(0, [paragraph("x")]);
