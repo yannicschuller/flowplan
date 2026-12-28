@@ -12263,6 +12263,18 @@ const themeScenes: Scene[] = [
     },
   },
   {
+    // The person's own theme covers the workspace's look: the page says so (#1905).
+    id: "settings-look-hidden",
+    group: "Settings",
+    title: "Workspace appearance: hidden by the person's own theme",
+    path: "#settings/look",
+    covers: ["components/settings/user/workspace-look.tsx"],
+    steps: async (page, ctx) => {
+      await withTheme(page, ctx, "atelier", ATELIER_THEME, "settings/look");
+      await page.getByRole("button", { name: "Show it for me" }).waitFor();
+    },
+  },
+  {
     id: "settings-theme-editor",
     group: "Settings",
     title: "Appearance: theme editor with live preview",

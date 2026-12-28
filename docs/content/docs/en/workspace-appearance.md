@@ -20,6 +20,8 @@ Owners give the workspace a look of its own under **Settings → Appearance**, f
 
 Light or dark stays each person's own choice. Under **Settings → Appearance & language → Look in workspaces** you choose which look you see: the **Workspace**'s (the default), Flowplan's own (**Flowplan**) or **Your own**. This applies to your account in every workspace and on all devices.
 
+{since=0.17.1} If you don't see the appearance yourself because a theme, Flowplan's look or your own colours apply to you, the top of **Settings → Appearance** says so; **Show it for me** switches back.
+
 **Your own colours:** With **Your own** you pick your accent colour – from the same swatches as above or with **Own colour** – and your background. They replace every workspace's accent colour, background, typefaces and logo colour, just for you; the logo follows your accent, and Flowplan adjusts the colour for light and dark for readability just like a workspace's. Your **Font** stays. Other members, published pages and forms still see the workspace's look. If you switch back, your colours stay saved for later. {since=0.12.4}
 
 **Your own font:** Under **Settings → Appearance & language → Font** you choose a different typeface for menus, text and pages, just for you – the system font or one of the bundled typefaces, sans serif or serif. Large headings, code and pages set in serif or mono keep theirs. **Default** is the workspace's typeface or Flowplan's own. The choice applies only to you, on all devices and in the apps; others, published pages and forms still see the workspace's typeface. {since=0.11.5}
