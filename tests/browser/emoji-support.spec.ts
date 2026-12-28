@@ -52,7 +52,7 @@ async function offered(page: Page) {
   const has = async (emoji: string) => {
     await search.fill(emoji);
     // One emoji searched by itself: one hit or none.
-    await expect(dialog.getByRole("status")).toHaveText(/^[01] Emojis gefunden$/);
+    await expect(dialog.getByRole("status")).toHaveText(/^(0 Emojis|1 Emoji) gefunden$/);
     return dialog.locator(".emoji-grid button", { hasText: emoji }).count();
   };
   const result = { distorted: await has("🫪"), bags: await has("🫩"), cracking: await has("🫫") };

@@ -51,7 +51,12 @@ test("⌫ and ⌦ around a toggle move into its title, which stays", async ({ pa
   await editor.locator(".toggle-arrow").click();
   await expect(editor.locator("details")).not.toHaveAttribute("open", "");
   await editor.getByText("Danach", { exact: true }).click();
+  // The caret has come from the title into the line, then to its start: keys
+  // within the same few milliseconds would still belong to the old place.
+  const caret = () => page.evaluate(() => `${getSelection()?.anchorNode?.textContent}:${getSelection()?.anchorOffset}`);
+  await expect.poll(caret).toMatch(/^Danach:/);
   await page.keyboard.press("Home");
+  await expect.poll(caret).toBe("Danach:0");
   await page.keyboard.press("Backspace");
   await expect(editor.locator("details")).toHaveAttribute("open", "");
   await expect(editor.getByText("Danach", { exact: true })).toBeVisible();
