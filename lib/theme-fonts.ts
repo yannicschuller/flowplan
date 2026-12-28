@@ -86,6 +86,10 @@ const SYSTEM_STACK: Record<FontSlot, string> = {
 };
 const SLOT_CATEGORY: Record<FontSlot, FontCategory> = { ui: "sans", display: "serif", mono: "mono" };
 
+// Only in a theme (lib/ui-theme.ts, #1882): "Wie der Arbeitsbereich", the
+// face the look of the workspace that is open has in the slot.
+export const WORKSPACE_FONT = "workspace";
+
 // A workspace's own uploaded face: "custom:<id>" (lib/workspace-fonts.ts).
 export const CUSTOM_PREFIX = "custom:";
 export const customFontId = (ref: string | null | undefined) =>

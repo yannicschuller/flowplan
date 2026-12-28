@@ -12046,6 +12046,32 @@ const themeScenes: Scene[] = [
       await page.locator(".theme-editor .theme-preview-pane").first().waitFor();
     },
   },
+  // "Same as the workspace" (#1882) for two of the three typefaces: the
+  // look comes with this browser's bootstrap only, as in withTheme.
+  {
+    id: "settings-theme-editor-fonts",
+    group: "Settings",
+    title: "Appearance: theme editor, typefaces of the workspace",
+    covers: ["components/settings/user/theme-editor.tsx", "components/settings/user/theme-preview.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/bootstrap?*", async (route) => {
+        const headers = { ...route.request().headers() };
+        delete headers["if-none-match"];
+        const response = await route.fetch({ headers });
+        if (!response.ok()) return route.fulfill({ response });
+        await route.fulfill({ response, json: { ...(await response.json()), look: { theme: { fonts: { ui: "lora", display: "eb-garamond" } }, fonts: [] } } });
+      });
+      await ctx.open("#tasks");
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => void (location.hash = "home"))]);
+      await page.locator("style[data-workspace-theme]").waitFor({ state: "attached" });
+      await page.evaluate(() => void (location.hash = "settings/appearance/theme-gallery"));
+      await page.locator('.theme-card[data-theme-id="clear"]').getByRole("button", { name: "Duplicate and edit Clear" }).click();
+      const fonts = page.locator(".theme-editor fieldset").filter({ has: page.locator("legend", { hasText: "Typefaces" }) });
+      await fonts.locator("select").nth(0).selectOption("workspace");
+      await fonts.locator("select").nth(1).selectOption("workspace");
+      await fonts.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    },
+  },
   ...SHIPPED_THEMES.flatMap(([id, theme]): Scene[] => [
     {
       id: `theme-${id}-home`,
