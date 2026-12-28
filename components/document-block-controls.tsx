@@ -80,7 +80,7 @@ import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/lib/drag-feedba
 import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors, toggleToBlock, turnIntoText, type TitleBlock } from "@/lib/block-turn";
 import { blocksToTabs, tabsToBlocks } from "@/lib/tabs-commands";
 import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels, type BlockColorName } from "@/lib/block-colors";
-import type { Editor } from "@tiptap/core";
+import { getTextBetween, getTextSerializersFromSchema, type Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { windowRange } from "@/lib/block-window";
@@ -1502,7 +1502,10 @@ export function DocumentBlockControls({
   function clipboardData() {
     const slice = chosenSlice();
     if (!editor || !slice) return null;
-    const { dom, text } = editor.view.serializeForClipboard(slice);
+    const { dom } = editor.view.serializeForClipboard(slice);
+    // Tiptap's plain text is that of the caret's selection, not of the slice.
+    const { doc } = editor.state;
+    const text = getTextBetween(doc, blockRange(doc, selected.current), { textSerializers: getTextSerializersFromSchema(editor.schema) });
     return { html: dom.innerHTML, text };
   }
   // "Kopieren" and "Ausschneiden" in the block menu and the bar of the

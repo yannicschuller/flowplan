@@ -11,6 +11,7 @@ import { PAGE_CHIP, chipDisplay } from "@/lib/page-chip";
 import { addImeGuards, androidKeyboard } from "@/lib/ime-guard";
 import { applyMentionColor } from "@/lib/mention-colors";
 import { destroyLinkIcon, linkColorFor, linkIconElement, linkIconFor, shownLinkText, subscribeLinkTargets } from "./page-link-icons-store";
+import { shownSlice } from "@/lib/shown-slice";
 
 export * from "./page-link-icons-store";
 
@@ -110,6 +111,8 @@ export const PageLinkIcons = Extension.create({
           decorations: (state) => iconsKey.getState(state),
           // Page links as chips (#466) with their icon.
           nodeViews: { [PAGE_CHIP]: (node) => pageChipView(node) },
+          // Copied as it is shown, not as it is stored.
+          transformCopied: shownSlice,
         },
         view: (view) => ({
           // New icons, renames of the tree, answers for records.

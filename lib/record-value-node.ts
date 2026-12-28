@@ -124,6 +124,12 @@ export function shownRecordValue(node: PMNode): string {
   return shown(recordValueOfNode(node)) ?? RECORD_VALUE_TEXT;
 }
 
+// The same for stored HTML a person takes out as a file or copy of their own
+// (the HTML export): the value as text, no reference left.
+export function withShownRecordValues(html: string): string {
+  return mapRecordValues(html, (ref) => (shown(ref) ?? RECORD_VALUE_TEXT).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!));
+}
+
 export const RecordValue = Node.create({
   name: RECORD_VALUE,
   group: "inline",

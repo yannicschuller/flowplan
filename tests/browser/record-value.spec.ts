@@ -17,7 +17,7 @@ async function setup(page: Page) {
   // Letters only, and in no page title, so the search finds this run's record alone.
   const name = `Bruecke${Array.from({ length: 8 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("")}`;
   const at = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const db = (await command({ action: "page.create", ...at, title: "Projekte", kind: "database" })).id as string;
+  const db = (await command({ action: "page.create", ...at, title: "Vorhaben im Text", kind: "database" })).id as string;
   const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
   await command({
     action: "database.update",
@@ -86,6 +86,25 @@ test("a property goes into the sentence, follows its record and opens it", async
   await expect(editor.locator("p").first()).toHaveText("Der Stand ist Offen heute");
   await expect.poll(stored, { timeout: 15_000 }).toContain(`data-record-field=\\"status\\"`);
   expect(await stored()).not.toContain("Offen");
+
+  // Taken out, the value goes along, formatted too; pasted back it is the
+  // element again.
+  if (!phone) {
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.evaluate(() => document.addEventListener("copy", (e) => Object.assign(window, { copied: [e.clipboardData!.getData("text/html"), e.clipboardData!.getData("text/plain")] }), { once: true }));
+    await page.keyboard.press("ControlOrMeta+c");
+    const [html, text] = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+    expect(text).toContain("Der Stand ist Offen heute");
+    expect(html).toContain(">Offen</span>");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(value).toHaveText(["Offen", "Offen"]);
+    await expect.poll(async () => (await stored()).split("data-record-field").length, { timeout: 15_000 }).toBe(3);
+    expect(await stored()).not.toContain("Offen");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(value).toHaveCount(1);
+  }
 
   // The record changes elsewhere: the text follows, no reload.
   await command({ action: "row.update", pageId: db, rowId: row, cells: { status: "Fertig" }, base: { status: "Offen" } });

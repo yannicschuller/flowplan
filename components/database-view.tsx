@@ -5432,7 +5432,7 @@ function DatabaseViewBody({
             {/* Every visible property with a value: as many as fit into the
                 line (#1825), three on phones (app/globals.css). */}
             {cardFields(visibleFields, r.cells, [fields[0].id], { unticked: false }).map((f) => (
-              <span key={f.id}>{display(r, f, "button")}</span>
+              <span key={f.id}>{display(r, f, "button", CELL_VALUES)}</span>
             ))}
           </span>
         </button>

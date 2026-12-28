@@ -4,11 +4,12 @@
 // else as text of the sentence. Plain DOM, for the editor's node and for
 // stored HTML in read-only views. Drawing never changes the document. A
 // click opens the record like a link to it.
-import type { Node as PMNode } from "@tiptap/pm/model";
+import { DOMSerializer, type Node as PMNode, type Schema } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
 import type { NodeView } from "@tiptap/pm/view";
 import { addImeGuards, androidKeyboard } from "@/lib/ime-guard";
 import { tr } from "@/lib/locale-tag";
-import { RECORD_VALUE_TEXT, RecordValue, recordValueHref, recordValueOfNode, recordValueRef, type RecordValueRef } from "@/lib/record-value-node";
+import { RECORD_VALUE, RECORD_VALUE_TEXT, RecordValue, recordValueHref, recordValueOfNode, recordValueRef, shownRecordValue, type RecordValueRef } from "@/lib/record-value-node";
 import { openReference } from "./link-preview";
 import { recordValue, subscribeRecordValues } from "./record-value-store";
 import { chipClass, recordValueText } from "./record-value-text";
@@ -82,8 +83,23 @@ export function recordValueView(initial: PMNode): NodeView {
     },
   };
 }
+// What is copied says the value as the reader sees it, for programs that
+// paste the formatted text (mail, Word). Pasted into Flowplan the element is
+// read by its attributes alone, so the text never gets into a document.
+function copySerializer(schema: Schema) {
+  const nodes = DOMSerializer.nodesFromSchema(schema);
+  const element = nodes[RECORD_VALUE];
+  nodes[RECORD_VALUE] = (node) => {
+    const [tag, attrs] = element(node) as [string, Record<string, string>, string];
+    return [tag, attrs, shownRecordValue(node)];
+  };
+  return new DOMSerializer(nodes, DOMSerializer.marksFromSchema(schema));
+}
 export const RecordValueView = RecordValue.extend({
   addNodeView: () => ({ node }) => recordValueView(node),
+  addProseMirrorPlugins() {
+    return [new Plugin({ props: { clipboardSerializer: copySerializer(this.editor.schema) } })];
+  },
 });
 
 // The elements of stored HTML (reading mode, embeds, feeds); returns the

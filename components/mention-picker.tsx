@@ -542,6 +542,7 @@ function RecordReferences({
   onProperties?: (hit: RecordHit) => void;
 }) {
   const t = useT();
+  if (query.trim() && !hits.length) return null;
   return (
     <div role="group" aria-labelledby={labelId}>
       <h3 id={labelId} role="presentation">{t("Einträge", "Records")}</h3>

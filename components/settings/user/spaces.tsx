@@ -102,7 +102,7 @@ export default function SpacesSection() {
           <ul className="ws-list" aria-label={t("Bereiche", "Spaces")}>
             {spaces.map((space) => {
               return (
-                <li className="ws-item ws-item-inline ws-space-item" key={space.id}>
+                <li className={`ws-item ws-space-item${reorderable ? "" : " ws-item-inline"}`} key={space.id}>
                   <span className="ws-item-icon" aria-hidden>
                     <SpaceIcon icon={space.icon} color={space.icon_color} />
                   </span>

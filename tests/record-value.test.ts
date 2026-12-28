@@ -100,6 +100,19 @@ test("the element: only valid references, never a value in the stored text", () 
   doc.destroy();
 });
 
+test("a file of one's own (HTML export) says the value as shown, without a reference", async () => {
+  const { setShownRecordValue, withShownRecordValues, recordValueHtml, RECORD_VALUE_TEXT } = await import("../lib/record-value-node");
+  const ref = { pageId: "1b7c6a4e-1d2f-4a3b-9c8d-7e6f5a4b3c2d", rowId: "2b7c6a4e-1d2f-4a3b-9c8d-7e6f5a4b3c2d", fieldId: "status" };
+  const html = `<p>Stand: ${recordValueHtml(ref)}.</p>`;
+  assert.equal(withShownRecordValues(html), `<p>Stand: ${RECORD_VALUE_TEXT}.</p>`);
+  setShownRecordValue((r) => (r?.fieldId === "status" ? "A & <b>" : null));
+  try {
+    assert.equal(withShownRecordValues(html), "<p>Stand: A &amp; &lt;b&gt;.</p>");
+  } finally {
+    setShownRecordValue(() => null);
+  }
+});
+
 test("the values for a reader: chips, raw dates and numbers, empty and unticked", async () => {
   const [status, price, due, done, title] = await ask(owner, ref("status"), ref("price"), ref("due"), ref("done"), ref("title"));
   assert.deepEqual(status, { property: "Status", type: "select", record: "Acme", text: "Offen", chips: [{ text: "Offen", color: "blue" }] });
