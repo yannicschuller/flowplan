@@ -192,6 +192,7 @@ const PERSONAL = [
   "sidebar_state",
   "form_drafts",
   "capture_targets",
+  "default_spaces",
   "inbox_sort_rules",
   "inbox_sort_history",
   "instance_banner_seen",

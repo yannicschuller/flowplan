@@ -4521,6 +4521,10 @@ export default function WorkspaceApp({
     liveSpaces.find((sp) => !folds.has(`s:${sp.id}`))?.id ??
     liveSpaces[0]?.id ??
     "";
+  // "Bereich für neue Seiten" (#1889, Settings → Spaces): where a new page
+  // goes when nothing names another space, ahead of the one one is in.
+  const ownSpaceId = boot.defaultSpace && liveSpaces.some((sp) => sp.id === boot.defaultSpace) && writesIn(boot.defaultSpace) ? boot.defaultSpace : undefined;
+  const newPlaceId = ownSpaceId ?? currentSpaceId;
   function addPage(
     kind: PageKind = "document",
     parentId: string | null = null,
@@ -4544,6 +4548,7 @@ export default function WorkspaceApp({
     setParent(parentId);
     setSpaceId(
       sid ||
+        ownSpaceId ||
         boot.spaces.find((s) => s.visibility === "team" && writesIn(s.id))?.id ||
         boot.spaces.find((s) => writesIn(s.id))?.id ||
         boot.spaces[0]?.id ||
@@ -4553,10 +4558,12 @@ export default function WorkspaceApp({
     setCreate(true);
   }
   // "Seite „…“ erstellen" in the quick search, where nothing was found: the
-  // page at once, in the space of the open page when the reader may write
+  // page at once, in the person's own space for new pages (#1889), else in
+  // the space of the open page when the reader may write
   // there, else where "Neue Seite" puts it – never one they cannot write in.
   const namedPageSpaces = boot.spaces.filter((s) => !s.deleted_at && writesIn(s.id));
   const namedPageSpace =
+    namedPageSpaces.find((s) => s.id === ownSpaceId) ??
     (screen === "page" && data && ["editor", "owner"].includes(data.role) ? namedPageSpaces.find((s) => s.id === data.page.space_id) : undefined) ??
     namedPageSpaces.find((s) => s.visibility === "team") ??
     namedPageSpaces[0];
@@ -7030,7 +7037,7 @@ export default function WorkspaceApp({
   const newPageHere = canCreate
     ? () => {
         closeNav();
-        addPage("document", null, screen === "page" && data && ["editor", "owner"].includes(data.role) ? data.page.space_id : undefined);
+        addPage("document", null, !ownSpaceId && screen === "page" && data && ["editor", "owner"].includes(data.role) ? data.page.space_id : undefined);
       }
     : undefined;
   // The sidebar's head (#1354, the "Quire" sidebar): one main button
@@ -10719,7 +10726,7 @@ export default function WorkspaceApp({
           workspace={{ id: boot.workspace.id, name: boot.workspace.name }}
           spaces={liveSpaces.filter((sp) => writesIn(sp.id) && !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
           pages={activePages}
-          spaceId={currentSpaceId}
+          spaceId={newPlaceId}
           canWrite={canCreate}
           importLimit={importLimitOf(boot.myLimits)}
           slack={boot.workspace.role === "owner" && chatShown}
@@ -10912,7 +10919,7 @@ export default function WorkspaceApp({
                     setTemplates(false);
                     // From the "New page" dialog the page keeps its place
                     // and the name typed there (#213).
-                    newPageFromTemplate({ starter: templateKey, name: template.name, kind: template.kind }, templatesFor?.spaceId ?? currentSpaceId, templatesFor?.parent ?? null, !!templatesFor);
+                    newPageFromTemplate({ starter: templateKey, name: template.name, kind: template.kind }, templatesFor?.spaceId ?? newPlaceId, templatesFor?.parent ?? null, !!templatesFor);
                     setTemplatesFor(null);
                   }}
                 >
@@ -10948,7 +10955,7 @@ export default function WorkspaceApp({
           // The space a new page goes to – the "New page" dialog's, else the
           // current one (#317): its templates and the workspace's first;
           // others bring their space's tags along (#136).
-          spaceId={templatesFor?.spaceId ?? (currentSpaceId || undefined)}
+          spaceId={templatesFor?.spaceId ?? (newPlaceId || undefined)}
           spaces={liveSpaces}
           manageWorkspace={!!boot.taxonomy?.manage}
           marketplace={boot.workspace.guest ? null : boot.instance?.marketplace}
@@ -10956,7 +10963,7 @@ export default function WorkspaceApp({
           // (#213), then the page.
           onUse={async (t, meta) => {
             setTemplates(false);
-            newPageFromTemplate({ saved: t.id, name: t.name, kind: t.kind, meta }, templatesFor?.spaceId ?? currentSpaceId, templatesFor?.parent ?? null, !!templatesFor);
+            newPageFromTemplate({ saved: t.id, name: t.name, kind: t.kind, meta }, templatesFor?.spaceId ?? newPlaceId, templatesFor?.parent ?? null, !!templatesFor);
             setTemplatesFor(null);
           }}
           // "Inhalt bearbeiten" (#461): the template's draft opens as a page.
@@ -11515,7 +11522,7 @@ export default function WorkspaceApp({
         onClose={() => setFileUploadDialog(false)}
         spaces={liveSpaces.filter((sp) => !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
         pages={activePages}
-        spaceId={currentSpaceId}
+        spaceId={newPlaceId}
         onPick={(sid, parentId) => {
           setFileUploadDialog(false);
           pickFilePages(sid, parentId);

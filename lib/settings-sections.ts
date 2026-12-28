@@ -788,6 +788,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "Bereiche", en: "Spaces" },
     description: { de: "Bereiche erstellen, umbenennen, freigeben und ihr Aussehen festlegen.", en: "Create, rename and share spaces and set their appearance." },
     keywords: { de: "bereiche teamspace privat freigeben farbe", en: "spaces teamspace private share colour" },
+    entries: [{ title: { de: "Bereich für neue Seiten", en: "Space for new pages" }, keywords: { de: "standardbereich standard vorauswahl neue seite", en: "default space preselected new page" }, anchor: "default-space" }],
   },
   {
     id: "tags",

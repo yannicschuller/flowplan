@@ -589,6 +589,9 @@ export type Bootstrap = {
   // The ids of the spaces the person may write in (#909); missing from
   // older servers: the workspace role decides.
   writableSpaces?: string[];
+  // The space the person's new pages start in (#1889, lib/default-space.ts);
+  // null: none chosen.
+  defaultSpace?: string | null;
   pages: Page[];
   // Pages and journal days counted separately ("120 Seiten · 340
   // Journaltage"), in the workspace and per space; days behind a journal

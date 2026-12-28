@@ -1,7 +1,7 @@
 // What a person keeps for themselves: display settings, notifications, start
 // page, theme, shortcuts. Everybody changes their own, nobody names another
 // person in it; what lies in a workspace is for its members.
-import { EVERYONE, MEMBERS, type Area, type Case } from "./matrix";
+import { EDITORS, EVERYONE, MEMBERS, type Area, type Case } from "./matrix";
 import { extend, owner, workspace } from "./world";
 const { id, run } = await import("../../lib/db");
 const { defaultToolbarLayout } = await import("../../lib/toolbar-layout");
@@ -124,6 +124,12 @@ export const settings: Area = {
     // Somebody else's among one's own: left as it is.
     { name: "one's own", as: EVERYONE, hidden: EVERYONE, before: withNotification, body: (c) => ({ notificationIds: [mine, c.notification], op: "read" }) },
     { name: "somebody else's", as: ["owner"], body: (c) => ({ notificationIds: [c.notification], op: "delete" }) },
+  ],
+
+  // A space one may write in; for everybody else it is not there.
+  "profile.defaultSpace": [
+    { name: "a space", as: EDITORS, body: (c) => ({ workspaceId: workspace, spaceId: c.space }) },
+    { name: "automatic", as: MEMBERS, body: () => ({ workspaceId: workspace, spaceId: null }) },
   ],
 
   "gettingStarted.start": here({ goal: null }),
