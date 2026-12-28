@@ -356,6 +356,9 @@ async function saveMapping(user: Identity, raw: z.core.$loose["in"]) {
   const repos = wantedRepos(connection, input, current.map((r) => r.repo));
   const config = issueSyncConfigSchema.parse(input.config);
   checkConfig(await databaseFields(page.id), config, repos.length);
+  // A record names its repository by the option: two must not share one.
+  if (config.repository && new Set(repos.map((r) => repositoryOption(r).toLowerCase())).size < repos.length)
+    throw new HttpError(400, "Zwei Repositorys mit sehr langen Namen enden gleich und lassen sich in einer Datenbank nicht unterscheiden.");
   // One repository feeds one database.
   const added = repos.filter((repo) => !current.some((r) => r.repo === repo));
   if (added.length)

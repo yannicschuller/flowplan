@@ -46,10 +46,17 @@ const repo = (name: string) => {
   return made;
 };
 let requests: IssueHttpRequest[] = [];
+// Runs once, while the next list of issues is on its way.
+let meanwhile: (() => Promise<unknown>) | null = null;
 const answer = (data: unknown, status = 200, headers = {}): IssueHttpResponse => ({ status, headers, body: JSON.stringify(data) });
 setIssueSyncTransport(async (request) => {
   requests.push(request);
   const url = new URL(request.url);
+  if (meanwhile && request.method === "GET" && url.pathname.endsWith("/issues")) {
+    const work = meanwhile;
+    meanwhile = null;
+    await work();
+  }
   const [, , owner, name, part, number] = url.pathname.split("/");
   const target = repos.get(`${owner}/${name}`.toLowerCase());
   if (!target) return answer({}, 404);
@@ -452,4 +459,26 @@ test("a repository removed while a run is on stays removed", async () => {
   await running;
   assert.deepEqual((await stored(pageId)).repos.map((r) => r.repo), ["race/a"]);
   assert.ok(!(await links(pageId)).includes("race/b"));
+});
+
+test("a repository removed while the others are read gets no issue any more", async () => {
+  repo("late/a").add("A");
+  const removed = repo("late/b");
+  const pageId = await makeDatabase("Late");
+  await map(pageId, ["late/a", "late/b"]);
+  await syncIssues(pageId);
+  const rowId = await create(pageId, { title: "Private plan", repo: "late/b" });
+  meanwhile = async () => await map(pageId, ["late/a"]);
+  await syncIssues(pageId, { scan: true });
+  assert.equal(meanwhile, null);
+  assert.deepEqual(removed.issues, []);
+  assert.equal(await queued(rowId), true);
+  await syncIssues(pageId);
+  assert.deepEqual([removed.issues.length, await queued(rowId)], [0, false]);
+});
+
+test("two long names with the same end are not one database's", async () => {
+  const name = "p".repeat(99),
+    pageId = await makeDatabase("Long");
+  await assert.rejects(map(pageId, [`alpha/${name}`, `beta/${name}`]), /enden gleich/);
 });

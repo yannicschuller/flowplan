@@ -2292,6 +2292,7 @@ const exact = {
   "Bitte ein Zugangstoken eingeben.": "Please enter an access token.",
   "Höchstens 20 Verbindungen je Arbeitsbereich.": "At most 20 connections per workspace.",
   "Höchstens 20 Repositorys je Datenbank.": "At most 20 repositories per database.",
+  "Zwei Repositorys mit sehr langen Namen enden gleich und lassen sich in einer Datenbank nicht unterscheiden.": "Two repositories with very long names end the same and cannot be told apart in one database.",
   "Bei mehreren Repositorys bitte die Eigenschaft „Repository“ zuordnen.": "With several repositories, please map the “Repository” property.",
   "Die Zuordnung passt nicht zu den Eigenschaften der Datenbank.": "The mapping does not fit the database's properties.",
   "Jede Eigenschaft nur einmal zuordnen.": "Map each property only once.",

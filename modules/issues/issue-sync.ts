@@ -538,7 +538,10 @@ function repositoryFor(contexts: Context[], row: RowData, cells: Cells) {
   const created = fromSql(row.created_at);
   if (created < map.created_at - 1000) return null;
   const chosen = config.repository ? cellText(cells[config.repository]).trim() : "";
-  const named = chosen ? contexts.find((c) => sameRepo(repositoryOption(c.repo.repo), chosen)) : undefined;
+  const matching = chosen ? contexts.filter((c) => sameRepo(repositoryOption(c.repo.repo), chosen)) : [];
+  // Mapped before two long names with the same end were refused: never guess.
+  if (matching.length > 1) return null;
+  const named = matching.at(0);
   if (named) return named.repo.from === undefined || created > named.repo.from ? named : null;
   // Several repositories: only once one of them is chosen. A single one
   // takes every new record, except those of a repository removed since.
@@ -546,6 +549,13 @@ function repositoryFor(contexts: Context[], row: RowData, cells: Cells) {
   const gone = Object.entries(state.gone || {});
   if (chosen && gone.some(([repo]) => sameRepo(repositoryOption(repo), chosen))) return null;
   return gone.every(([, at]) => created > at) ? contexts[0] : null;
+}
+
+// Whether the database still syncs with this repository, as it did when the
+// run began: it may have been removed, or removed and added again, since.
+async function stillMapped({ map, repo }: Context) {
+  const now = await mapOf(map.page_id);
+  return !!now && now.connection_id === map.connection_id && now.created_at === map.created_at && reposOf(now).some((r) => sameRepo(r.repo, repo.repo) && r.since === repo.since);
 }
 
 // Pushes the candidates, each to its repository. A repository that fails
@@ -581,6 +591,11 @@ async function push(contexts: Context[], scan: boolean, failed: Set<Context>, at
       continue;
     }
     const target = ctx;
+    // Not published there any more; the next run knows where it goes.
+    if (!(await stillMapped(target))) {
+      await later();
+      continue;
+    }
     const reached = await attempt(target, async () => {
       if (await pushRecord(target, rowId, row, done)) pushed++;
     });
