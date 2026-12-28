@@ -260,8 +260,8 @@ export const FLOWPLAN_THEME = file(
   { de: "Warmes Papier, dunkle Tinte und ein Ultramarin-Akzent – Flowplans eigenes Aussehen.", en: "Warm paper, dark ink and an ultramarine accent – Flowplan's own look." },
   {
     colors: {
-      light: { bg: "#fcfbf8", surface: "#f6f4ef", sidebar: "#f3f1eb", hover: "#ebe8e0", border: "#e4e0d6", text: "#1d1c22", secondary: "#5e5a66", muted: "#6f6b78", accent: "#3b3fd8" },
-      dark: { bg: "#16151b", surface: "#1d1c23", sidebar: "#121117", hover: "#29272f", border: "#2e2c35", text: "#ecebf1", secondary: "#b3afbd", muted: "#8e8a98", accent: "#959bff" },
+      light: { bg: "#fcfbf8", surface: "#f6f4ef", sidebar: "#f3f1eb", hover: "#ebe8e0", border: "#e4e0d6", text: "#1d1c22", secondary: "#5e5a66", muted: "#696572", accent: "#3b3fd8" },
+      dark: { bg: "#16151b", surface: "#1d1c23", sidebar: "#121117", hover: "#29272f", border: "#2e2c35", text: "#ecebf1", secondary: "#b3afbd", muted: "#9995a3", accent: "#959bff" },
     },
     fonts: { ui: "instrument-sans", display: "instrument-serif", mono: "jetbrains-mono" },
     type: { base: 14, sidebar: 13, section: 15, doc: 15, docLeading: 1.85, title: 38, titleWeight: 650, titleTracking: -0.028 },

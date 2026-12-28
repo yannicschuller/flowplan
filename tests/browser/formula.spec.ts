@@ -147,7 +147,7 @@ test("formula suggestions, preview, stable property names and filtered summaries
     .getByLabel("Funktionen und Eigenschaften suchen")
     .fill("Aufwand");
   await dialog
-    .getByRole("button", { name: "Eigenschaft Aufwand einfügen", exact: true })
+    .getByRole("button", { name: "Aufwand Eigenschaft einfügen", exact: true })
     .click();
   await expect(input).toHaveValue('round(prop("Aufwand"))');
   await input.fill('round(prop("Aufwand") * prop("Satz"), 2)');

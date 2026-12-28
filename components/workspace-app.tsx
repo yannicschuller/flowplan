@@ -432,6 +432,7 @@ import { clearUiSwitches, setUiSwitchesLocal, useUiSwitches } from "@/lib/ui-the
 import { switchAttributes } from "@/lib/ui-theme-switches";
 import { WorkspaceFavicon } from "./workspace-favicon";
 import { DocumentTitle } from "./document-title";
+import { ScreenHeading } from "./screen-heading";
 import { tabTitle, type TabPlace } from "@/lib/tab-title";
 import { shownLook as lookShown } from "@/lib/workspace-theme";
 import { setAutoLinkRules } from "@/lib/auto-link-active";
@@ -1099,6 +1100,21 @@ export default function WorkspaceApp({
       release?.();
     };
   }, []);
+  // Closed on a phone the drawer is only moved out of view: without this the
+  // Tab key went through every row of it, unseen. (Collapsed on wider
+  // windows it is hidden, app/globals.css.) With the change itself, not with
+  // `mobile`, which follows later.
+  useLayoutEffect(() => {
+    const sidebar = shellRef.current?.querySelector<HTMLElement>(":scope > .sidebar");
+    if (!sidebar || !phone) return;
+    const apply = () => void (sidebar.inert = !navDrawerShown());
+    apply();
+    const off = subscribeNavDrawer(apply);
+    return () => {
+      off();
+      sidebar.inert = false;
+    };
+  }, [phone]);
   // The tab's cache of recent pages belongs to this person (another one
   // empties it) – before the first page opens.
   useState(() => {
@@ -1872,24 +1888,31 @@ export default function WorkspaceApp({
     }
     if (navigationPending.current || version !== navigationVersion.current)
       return;
-    if (count < bootShown.current) return;
-    bootShown.current = count;
-    setBoot(result);
+    // Overtaken by a newer refresh, whose page may still be on its way: the
+    // page is loaded here all the same. Who waits for this refresh drops what
+    // it showed in advance (`mutate`) – a record just created vanished until
+    // then, and its dialog with what was being typed.
+    const overtaken = count < bootShown.current;
+    if (!overtaken) {
+      bootShown.current = count;
+      setBoot(result);
+    }
     // A page link that led nowhere (404/403) keeps its empty state
     // (PageMissing): the refresh does not trade it for the start page – also
     // when the workspace it pointed into is no longer this person's and the
     // bootstrap answered with another one.
     if (screenRef.current === "page" && currentId.current && missingRef.current?.id === currentId.current) {
-      currentWorkspace.current = result.workspace.id;
+      if (!overtaken) currentWorkspace.current = result.workspace.id;
       return;
     }
     if (
-      result.workspace.id !== currentWorkspace.current ||
+      !overtaken &&
+      (result.workspace.id !== currentWorkspace.current ||
       (screenRef.current === "page" &&
         !((dataRef.current?.draft || dataRef.current?.offlineNew) && dataRef.current.page.id === currentId.current) &&
         !result.pages.some(
           (page) => page.id === currentId.current && !page.deleted_at,
-        ))
+        )))
     ) {
       setPageId(null);
       currentId.current = null;
@@ -7374,7 +7397,7 @@ export default function WorkspaceApp({
       <aside
         className="sidebar"
         tabIndex={mobile ? -1 : undefined}
-        aria-label={mobile ? t("Navigation", "Navigation") : undefined}
+        aria-label={t("Navigation", "Navigation")}
         // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
         // fields of the tabs stay folded until the magnifier opens them.
         data-drawer-compact={chipNav ? "" : undefined}
@@ -7390,6 +7413,8 @@ export default function WorkspaceApp({
           <a
             href="#home"
             className="brand"
+            // The words go in a narrow sidebar, the logo stays.
+            aria-label={[boot.branding?.logo || brandLogo ? boot.workspace.name : "flowplan", boot.instance?.name].filter(Boolean).join(" ")}
             onClick={(e) => {
               e.preventDefault();
               go("home");
@@ -7404,7 +7429,7 @@ export default function WorkspaceApp({
                 <BrandMark size={28} />
                 <span>flowplan</span>
               </>
-            )}
+            )}{" "}
             {boot.instance?.name && (
               <small className="instance-name">{boot.instance.name}</small>
             )}
@@ -8343,7 +8368,7 @@ export default function WorkspaceApp({
               {!data.encrypted && commentsShown && (
                 <button
                   title={t("Kommentare", "Comments")}
-                  aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
+                  aria-label={openComments ? `${t("Kommentare", "Comments")}, ${openComments}` : t("Kommentare", "Comments")}
                   className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
                   onClick={() => setComments(!comments)}
                 >
@@ -9049,6 +9074,8 @@ export default function WorkspaceApp({
               }
             />
           )}
+          {/* The title itself is a field to write in (components/page-chrome.tsx). */}
+          {screen === "page" && <ScreenHeading title={missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openingTitle || t("Seite", "Page")} />}
           {screen === "page" && busy && <SlowLoad key={pageId} onRetry={openAgain} />}
           {screen === "page" && (busy || !data) ? (
             busy ? (
@@ -9658,6 +9685,7 @@ export default function WorkspaceApp({
           )}
           {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
           {screen === "mail" && mailPlace && mailCtx && <MailView ctx={mailCtx} place={mailPlace} />}
+          {screen === "mail" && !mailCtx && <ScreenHeading title={t("Mail", "Mail")} />}
           {screen === "mail" && !mailCtx && (
             <EmptyState
               icon={<EnvelopeSimple />}
@@ -10074,7 +10102,9 @@ export default function WorkspaceApp({
                   `${selectedPages.length} Seiten werden Einträge der Datenbank. Was sich dabei ändert, siehst du im nächsten Schritt.`,
                   `${selectedPages.length} pages become records of the database. The next step shows what changes.`,
                 )
-              : `${selectedPages.length} ${t("Seiten mit ihren Unterseiten verschieben.", "Move pages with their sub-pages.")}`}
+              : selectedPages.length === 1
+                ? t("1 Seite mit ihren Unterseiten verschieben.", "Move 1 page with its sub-pages.")
+                : t(`${selectedPages.length} Seiten mit ihren Unterseiten verschieben.`, `Move ${selectedPages.length} pages with their sub-pages.`)}
           </p>
           <div className="modal-actions">
             <button
@@ -10099,7 +10129,9 @@ export default function WorkspaceApp({
         title={t("Seiten in den Papierkorb", "Move pages to trash")}
       >
         <p>
-          {selectedPages.length} {t("Seiten samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.", "Move the pages and their sub-pages to the trash? Shares and publications end.")}
+          {selectedPages.length === 1
+            ? t("1 Seite samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.", "Move 1 page and its sub-pages to the trash? Shares and publications end.")
+            : t(`${selectedPages.length} Seiten samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.`, `Move ${selectedPages.length} pages and their sub-pages to the trash? Shares and publications end.`)}
         </p>
         <div className="modal-actions">
           <button className="button" onClick={() => setBulkDialog(null)}>

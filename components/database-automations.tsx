@@ -1,4 +1,5 @@
 "use client";
+import { counted } from "@/lib/counted";
 import { NumberTextInput } from "./number-text-input";
 import { useState } from "react";
 import { formatClockTime } from "@/lib/clock";
@@ -285,7 +286,7 @@ function describe(rule: Automation, fields: Field[], members: Pick<User, "id" | 
         : a.type === "create"
         ? t("Datensatz erstellen", "create a record") +
           Object.entries(a.dates)
-            .map(([id, days]) => ` · ${name(id)} ${days >= 0 ? "+" : "−"}${Math.abs(days)} ${t("Tage", "days")}`)
+            .map(([id, days]) => ` · ${name(id)} ${days >= 0 ? "+" : "−"}${counted(t, "days", Math.abs(days))}`)
             .join("")
         : a.type === "set"
         ? `${name(a.field)} = ${valueLabel(a.value, members, t)}`

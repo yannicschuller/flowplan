@@ -45,7 +45,7 @@ test("a Pages file in a document: the card and the content preview; a locked one
   await page.keyboard.press("Enter");
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await drop(page, [{ name: "Protokoll.pages", type: "application/vnd.apple.pages", data: await pagesFile(LETTER, { pictures: { "skizze.png": PNG } }) }]);
-  const card = editor.getByRole("button", { name: "Vorschau von „Protokoll.pages“ öffnen" });
+  const card = editor.getByRole("button", { name: /^Protokoll\.pages .*Vorschau öffnen/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText("Textdokument · Vorschau öffnen");
 
@@ -66,7 +66,7 @@ test("a Pages file in a document: the card and the content preview; a locked one
 
   // Password-protected: the reason and the download.
   await drop(page, [{ name: "Geheim.pages", type: "application/vnd.apple.pages", data: await pagesFile(LETTER, { extra: { ".iwpv2": Buffer.from("x") } }) }]);
-  const locked = editor.getByRole("button", { name: "Vorschau von „Geheim.pages“ öffnen" });
+  const locked = editor.getByRole("button", { name: /^Geheim\.pages .*Vorschau öffnen/ });
   await expect(locked).toBeVisible({ timeout: 20_000 });
   await locked.click();
   const lockedView = page.getByRole("dialog", { name: "Geheim.pages" });

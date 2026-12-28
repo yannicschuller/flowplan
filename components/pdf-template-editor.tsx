@@ -529,6 +529,9 @@ export function PdfTemplateEditor({
           )}
           <div
             className={`pdf-template-pages${diagnostics.length ? " stale" : ""}`}
+            tabIndex={0}
+            role="group"
+            aria-label={t("Vorschau", "Preview")}
           >
             {Array.from({ length: pages }, (_, index) => (
               <canvas

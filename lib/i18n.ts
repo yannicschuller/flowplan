@@ -122,8 +122,9 @@ export function pickLocale(cookie?: string | null, acceptLanguage?: string | nul
 // one English word with two meanings ("Open" as a state and as an action)
 // gets two translations.
 export const englishText = (en: string) => {
-  const at = en.indexOf("||");
-  return at < 0 ? en : en.slice(0, at);
+  const at = en.lastIndexOf("||");
+  // Only a context at the very end: a name in the text may hold "||" too.
+  return at < 1 || !/^[a-z\d][\w -]*$/i.test(en.slice(at + 2)) ? en : en.slice(0, at);
 };
 
 export const translate = (locale: Locale) => {

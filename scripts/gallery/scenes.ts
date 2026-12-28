@@ -101,6 +101,27 @@ async function documentReady(page: Page) {
   await loaded(page);
 }
 
+// A chat channel by its name, with what belongs in it: the first scene or
+// variant that asks makes it, the others wait for that one instead of
+// making it a second time.
+const channelsMade = new Map<string, Promise<{ id: string }>>();
+async function chatChannel(ctx: SceneContext, name: string, topic?: string, fill?: (id: string) => Promise<unknown>) {
+  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+  const known = channelsMade.get(name);
+  if (known) return known;
+  const make = async () => {
+    const { channels } = (await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json()) as { channels: { id: string; name: string | null }[] };
+    const there = channels.find((c) => c.name === name);
+    if (there) return { id: there.id };
+    const { id } = (await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name, topic })) as { id: string };
+    await fill?.(id);
+    return { id };
+  };
+  const made = make();
+  channelsMade.set(name, made);
+  return made;
+}
+
 // A small glossary (#1799), a vocabulary with three terms: made once, every
 // variant and scene of a run uses it.
 let glossaryMade: Promise<string> | null = null;
@@ -1924,6 +1945,10 @@ async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
     await openDrawer(page);
     await page.locator("aside.sidebar .sidebar-more").click();
     await dialog(page, "More").getByRole("button", { name, exact: true }).click();
+  } else if (name === "Keyboard shortcuts") {
+    // In the "?" menu (#846).
+    await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name: "Help & feedback", exact: true }).click();
+    await menu(page).getByRole("menuitem", { name, exact: true }).click();
   } else await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name, exact: true }).click();
 }
 
@@ -2609,10 +2634,7 @@ const pages: Scene[] = [
     title: "Chat – channel settings (permissions)",
     covers: ["components/chat/channel-settings.tsx", "components/settings-dialog.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      const channel = await chatChannel(ctx, "projekt-alpha", "Alles rund um das Projekt");
       await ctx.open(`#chat/${channel.id}`);
       await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
       const dialog = page.getByRole("dialog");
@@ -2628,8 +2650,9 @@ const pages: Scene[] = [
     title: "Chat – channel members with the status from calendars",
     covers: ["components/chat/channel-settings.tsx", "components/chat/presence.tsx"],
     realTime: true,
+    // Four rounds of 25 s below, longer than a scene otherwise gets.
+    timeout: 130_000,
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
       const pageId = await ctx.fixture({ title: "Busy times", kind: "database" });
       const { database } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
@@ -2649,9 +2672,7 @@ const pages: Scene[] = [
       const hour = 3_600_000;
       const start = Math.floor(Date.now() / hour) * hour;
       await ctx.command({ action: "row.create", pageId, cells: { title: "Workshop", start: minute(start), end: minute(start + 3 * hour), people: [me] } });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      const channel = await chatChannel(ctx, "projekt-alpha", "Alles rund um das Projekt");
       await ctx.open(`#chat/${channel.id}`);
       await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
       const dialog = page.getByRole("dialog");
@@ -2673,12 +2694,7 @@ const pages: Scene[] = [
     title: "Chat – channel settings (incoming webhooks)",
     covers: ["components/chat/channel-settings.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "monitoring") as { id: string } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "monitoring", topic: "Alarme und Deployments" })) as { id: string });
-      const hooks = await (await ctx.api.get(`/api/chat/webhooks?channel=${channel.id}`)).json();
-      if (!hooks.webhooks.length) await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" });
+      const channel = await chatChannel(ctx, "monitoring", "Alarme und Deployments", (channelId) => ctx.command({ action: "chat.webhook.create", channelId, name: "Alertmanager" }));
       await ctx.open(`#chat/${channel.id}`);
       await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
       const dialog = page.getByRole("dialog");
@@ -2693,12 +2709,8 @@ const pages: Scene[] = [
     title: "Chat – a message of an incoming webhook",
     covers: ["components/chat/chat-message.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const known = list.channels.find((c: { name: string | null }) => c.name === "alarme") as { id: string; lastSeq: number } | undefined;
-      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "alarme" })) as { id: string; lastSeq?: number });
-      if (!channel.lastSeq) {
-        const made = (await ctx.command({ action: "chat.webhook.create", channelId: channel.id, name: "Alertmanager" })) as { url: string };
+      const channel = await chatChannel(ctx, "alarme", undefined, async (channelId) => {
+        const made = (await ctx.command({ action: "chat.webhook.create", channelId, name: "Alertmanager" })) as { url: string };
         const token = made.url.split("/").pop();
         await ctx.api.post(`/api/chat/webhooks/${token}`, {
           headers: { "Content-Type": "application/json" },
@@ -2719,7 +2731,7 @@ const pages: Scene[] = [
             ],
           },
         });
-      }
+      });
       await ctx.open(`#chat/${channel.id}`);
     },
   },
@@ -3146,9 +3158,12 @@ const pages: Scene[] = [
       const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" } });
       await ctx.open(`#page=${db}&row=${row.id}`);
       await waitDialog(page, "Record");
-      // On a phone a record's properties start folded.
-      if (page.viewportSize()!.width < 600) await button(page, /^Expand properties/).click();
-      await page.locator(".record-room").getByRole("button").first().click();
+      // On a phone a record's properties may start folded.
+      const room = page.locator(".record-room").getByRole("button").first();
+      const folded = button(page, /^Expand properties/).first();
+      await room.or(folded).first().waitFor();
+      if (await folded.isVisible()) await folded.click();
+      await room.click();
       await page.locator(".room-show").last().waitFor();
     },
   },
@@ -4322,7 +4337,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await page.locator(".text-menu.selection").getByRole("button", { name: "React to the paragraph" }).click();
+      await page.locator(".text-menu.selection").getByRole("menuitem", { name: "React to the paragraph" }).click();
       await page.getByRole("menuitemcheckbox", { name: "React with 🎉" }).waitFor();
     },
   },
@@ -4371,7 +4386,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await page.locator(".text-menu.selection").getByRole("button", { name: "Link", exact: true }).click();
+      await page.locator(".text-menu.selection").getByRole("menuitem", { name: "Link", exact: true }).click();
       await waitDialog(page, "Insert link");
     },
   },
@@ -4474,17 +4489,19 @@ const editorScenes: Scene[] = [
       // cover, marked "Not used" with "Remove" (#396).
       const id = await ctx.fixture({ html: RICH_HTML, title: "Draft" });
       const { diagramPng } = await import("../../tests/helpers/png");
+      // A picture of its own per variant: a file the workspace has already is
+      // used again (lib/file-hashes.ts), and then it is another page's cover.
+      const width = 600 + (ctx.phone ? 8 : 0) + (ctx.variant.id.endsWith("dark") ? 4 : 0);
       let url = "";
-      for (const name of ["Old cover.png", "New cover.png"]) {
-        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: id, purpose: "cover", file: { name, mimeType: "image/png", buffer: diagramPng() } } });
+      for (const [i, name] of ["Old cover.png", "New cover.png"].entries()) {
+        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: id, purpose: "cover", file: { name, mimeType: "image/png", buffer: diagramPng(width + i) } } });
         url = (await upload.json()).url;
       }
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: url } });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
       await pageAction(page, "Change cover");
-      await page.getByText("Not used").first().waitFor();
-      await page.getByRole("dialog").last().waitFor();
+      await page.locator(".cover-image-unused").first().waitFor();
     },
   },
   {
@@ -4634,7 +4651,11 @@ const editorScenes: Scene[] = [
       const image = editor(page).locator("img").first();
       await image.waitFor();
       await image.click();
-      await button(page, "Crop").first().click();
+      // A narrow picture (phones) has it in its "…" menu.
+      if (ctx.phone) {
+        await button(page, "More image actions").first().click();
+        await page.getByRole("menuitem", { name: "Crop", exact: true }).click();
+      } else await button(page, "Crop").first().click();
       const crop = dialog(page, "Crop image");
       await crop.locator(".image-crop-box").waitFor();
       await crop.getByRole("button", { name: "16:9", exact: true }).click();
@@ -5643,9 +5664,17 @@ const databaseScenes: Scene[] = [
     id: "database-filter-advanced",
     group: "Databases",
     title: "Advanced filter",
-    path: dbPath,
     covers: ["components/database-filter-editor.tsx"],
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      if (ctx.phone) {
+        // Phones offer it where a view's conditions are nested.
+        const db = await ctx.fixture({ kind: "database", title: "Release plan" });
+        const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+        const condition = (value: string) => ({ kind: "condition", field: "title", op: "contains", value });
+        const filterGroup = { kind: "group", join: "and", rules: [condition("release"), { kind: "group", join: "or", rules: [condition("notes"), condition("plan")] }] };
+        await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: database.fields, views: database.views.map((v: object) => ({ ...v, filters: [], filterGroup })) });
+        await ctx.open(`#page=${db}`);
+      } else await ctx.open(dbPath(ctx));
       await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
       await button(page, "Advanced …").first().click();
       await waitDialog(page, "Edit filters");
@@ -5674,9 +5703,9 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Visible properties menu",
     path: dbPath,
-    steps: async (page, ctx) => {
-      // Phones show the table's records as cards (#992); the chip is the table's.
-      if (ctx.phone) await button(page, "Show as a table").click();
+    // Phones have these in "View and properties" (#992).
+    devices: ["desktop"],
+    steps: async (page) => {
       await page.getByRole("button", { name: /^Properties/ }).first().click();
     },
   },
@@ -6621,7 +6650,7 @@ const databaseScenes: Scene[] = [
     group: "Dialogs",
     title: "Start page: Flowlets in the widget gallery",
     path: "#home",
-    covers: ["components/home/home-editor.tsx", "components/home/meta.ts"],
+    covers: ["components/home/home-editor.tsx", "components/home/meta.ts", "components/screen-heading.tsx"],
     steps: async (page, ctx) => {
       await exampleFlowlet(ctx);
       await button(page, "Customize").click();
@@ -7379,9 +7408,12 @@ const databaseScenes: Scene[] = [
     title: "Share a record",
     path: recordPath,
     covers: ["components/record-share-dialog.tsx", "components/share-links.tsx"],
-    steps: async (page) => {
+    steps: async (page, ctx) => {
       const record = dialog(page, "Record");
-      await record.getByRole("button", { name: "Share" }).first().click();
+      if (ctx.phone) {
+        await button(record, "More actions").click();
+        await button(page.locator(".phone-action-sheet"), "Share").click();
+      } else await record.getByRole("button", { name: "Share" }).first().click();
       await waitDialog(page, "Share record");
     },
   },
@@ -7404,7 +7436,8 @@ const databaseScenes: Scene[] = [
     title: "Date cell editor",
     path: dbPath,
     covers: ["components/cell-popover.tsx"],
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      if (ctx.phone) await button(page, "Show as a table").click();
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover input[type=date]").waitFor();
     },
@@ -7414,7 +7447,8 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Date cell editor with a time",
     path: dbPath,
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      if (ctx.phone) await button(page, "Show as a table").click();
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover").getByRole("button", { name: /^Time|^Add time/ }).click();
       await page.locator(".cell-popover input[type=time]").waitFor();
@@ -7427,7 +7461,8 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Date cell editor with the calendar",
     path: dbPath,
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      if (ctx.phone) await button(page, "Show as a table").click();
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover .date-calendar-toggle").click();
       await page.locator(".cell-popover .dp-day.selected").waitFor();
@@ -7457,6 +7492,7 @@ const databaseScenes: Scene[] = [
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
+      if (ctx.phone) await button(page, "Show as a table").click();
       await page.locator(".data-table.wrap-cells tbody tr").nth(2).waitFor();
     },
   },
@@ -8212,9 +8248,9 @@ const dialogScenes: Scene[] = [
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
       const wizard = page.getByRole("dialog").last();
-      await wizard.getByLabel("Name").fill("Design team");
+      await wizard.getByRole("textbox", { name: "Name" }).fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
-      await wizard.getByRole("radio", { name: /^Team/ }).check();
+      await wizard.locator('label[data-purpose="team"]').click();
     },
   },
   {
@@ -8227,9 +8263,9 @@ const dialogScenes: Scene[] = [
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
       const wizard = page.getByRole("dialog").last();
-      await wizard.getByLabel("Name").fill("Design team");
+      await wizard.getByRole("textbox", { name: "Name" }).fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
-      await wizard.getByRole("radio", { name: /^Team/ }).check();
+      await wizard.locator('label[data-purpose="team"]').click();
       await wizard.getByRole("button", { name: "Next" }).click();
       await wizard.getByRole("button", { name: "Next" }).click();
       await wizard.getByRole("heading", { name: /Spaces & members/ }).waitFor();
@@ -8324,7 +8360,7 @@ const dialogScenes: Scene[] = [
       const share = dialog(page, "Share page");
       await share.getByLabel("The person's e-mail address").fill("lena@example.com");
       await button(share, "Add").click();
-      await share.getByRole("button", { name: "Copy the invitation link for lena@example.com" }).waitFor();
+      await share.getByRole("button", { name: "Copy invitation link for lena@example.com" }).waitFor();
     },
   },
   // The Web tab of a page published with its sub-pages: the side bar
@@ -9338,11 +9374,13 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       const copy = page.locator(".confirm-button").first();
       await copy.waitFor();
-      await page.evaluate(() => {
+      // As text: compiled, a named function in here would ask for a helper
+      // that the page does not have.
+      await page.evaluate(`{
         Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } });
         const later = window.setTimeout.bind(window);
-        window.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => (ms === 2000 ? 0 : later(run, ms, ...rest))) as typeof window.setTimeout;
-      });
+        window.setTimeout = (run, ms, ...rest) => (ms === 2000 ? 0 : later(run, ms, ...rest));
+      }`);
       await copy.click();
       await page.locator('.confirm-button[data-confirm="done"]').waitFor();
     },
@@ -10883,7 +10921,8 @@ const mobileScenes: Scene[] = [
         await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y + (240 * i) / 12 }] });
         await page.waitForTimeout(16);
       }
-      await page.locator(".pull-refresh[data-armed]").waitFor();
+      // The mark itself has no height, its ring shows.
+      await page.locator(".pull-refresh[data-armed] .pull-refresh-ring").waitFor();
     },
   },
 ];

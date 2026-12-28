@@ -82,7 +82,7 @@ export function JournalTreeItem({
   const folder = open !== undefined && !!onToggle;
   const activate = () => (onOpen ? onOpen() : folder ? onToggle!(!open) : onActivate?.());
   const name =
-    count === undefined || !folder ? label : count === 1 ? t(`${label}, 1 Tag`, `${label}, 1 day`) : t(`${label}, ${count} Tage`, `${label}, ${count} days`);
+    count === undefined ? label : count === 1 ? t(`${label}, 1 Tag`, `${label}, 1 day`) : t(`${label}, ${count} Tage`, `${label}, ${count} days`);
   return (
     <div>
       <div

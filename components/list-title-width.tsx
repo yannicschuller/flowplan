@@ -89,6 +89,11 @@ export function ListTitleResizer({
   onSave: (width: number | undefined) => Promise<unknown>;
 }) {
   const t = useT();
+  // While automatic: the width on screen, for the separator's value.
+  const [shown, setShown] = useState(LIST_TITLE_MIN);
+  useLayoutEffect(() => {
+    if (listRef.current) setShown(clampListTitleWidth(shownWidth(listRef.current)));
+  }, [listRef, width]);
   const [drag, setDrag] = useState<{ startX: number; startWidth: number; width: number } | null>(null);
   // From the width on screen, where the handle is (lib/list-title-width.ts).
   const current = () => listTitleStart(listRef.current ? shownWidth(listRef.current) : 0, width);
@@ -102,7 +107,7 @@ export function ListTitleResizer({
       role="separator"
       aria-orientation="vertical"
       aria-label={t("Breite des Titels", "Title width")}
-      aria-valuenow={drag?.width ?? width ?? undefined}
+      aria-valuenow={drag?.width ?? width ?? shown}
       aria-valuemin={LIST_TITLE_MIN}
       aria-valuemax={LIST_TITLE_MAX}
       title={t("Ziehen, um die Breite des Titels zu ändern; Doppelklick: automatisch", "Drag to change the title width; double-click: automatic")}

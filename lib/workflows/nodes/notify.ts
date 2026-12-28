@@ -3,12 +3,12 @@
 // wording) – in the app and, as chosen per node, by push, e-mail and chat
 // apps; the person's own settings per kind and channel always win. A link
 // only goes to recipients who may see the page or record.
+import { recordTitle } from "../../record-title";
 import { all, id, nowText, one, run } from "../../db";
 import { isAtom, type InlineRun } from "../../inline-markdown";
 import { pageRole } from "../../permissions";
 import { hiddenRowIds } from "../../row-access";
 import { hiddenFieldsFor, stripCells } from "../../field-access";
-import { cellText } from "../../cell-text";
 import type { Identity, Page } from "../../types";
 import { headerSafe, isEmpty, renderText, renderValue } from "../placeholders";
 import { hasNotifyMarkup, MAX_NOTIFY_MARKUP, notifyEscape, notifyMarkup, notifyPlain, renderNotifyRuns } from "../../notify-text";
@@ -74,7 +74,7 @@ export const notifyPerson: NodeImpl = async (ctx) => {
   // The rules' wording (lib/automations.ts notify()).
   let body: string;
   if (automation) {
-    const title = cellText(cells[inline.fields[0]?.id || "title"]) || "Ohne Titel";
+    const title = (await recordTitle(inline.fields, cells)) || "Ohne Titel";
     body = message ? `${message} – „${title}“` : `${c.ruleName || "Automation"}: „${title}“ in „${inline.databasePage.title}“`;
     if (markup) markup = `${markup} – „${notifyEscape(title)}“`;
   } else {

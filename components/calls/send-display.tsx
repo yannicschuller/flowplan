@@ -80,7 +80,7 @@ export default function SendDisplay({ view, session, onClose }: { view: SessionV
                       <small>{[s.joined ? t("Im Anruf", "In the call") : t("Kommt gleich dazu …", "Joining in a moment …"), s.by && t(`gesendet von ${s.by}`, `sent by ${s.by}`)].filter(Boolean).join(" · ")}</small>
                     </span>
                     {s.mayEnd && (
-                      <button type="button" className="button compact" aria-label={t(`${s.name} aus dem Anruf nehmen`, `Take ${s.name} out of the call`)} onClick={() => void run(s.id, `send/${s.id}/end`)} disabled={!!busy}>
+                      <button type="button" className="button compact" aria-label={`${t("Beenden", "End||stop showing")}: ${t(`${s.name} aus dem Anruf nehmen`, `Take ${s.name} out of the call`)}`} onClick={() => void run(s.id, `send/${s.id}/end`)} disabled={!!busy}>
                         {t("Beenden", "End||stop showing")}
                       </button>
                     )}

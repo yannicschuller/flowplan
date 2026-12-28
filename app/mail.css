@@ -1394,6 +1394,7 @@ label.mail-search-scope {
 }
 .mail-team-note-head time {
   flex: 1;
+  color: var(--secondary);
 }
 .mail-team-notes li p {
   margin: var(--space-1) 0 0;

@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Ein geöffneter Datenbankeintrag springt nicht mehr nach oben, während sein Inhalt lädt. Ein früher Klick trifft jetzt, worauf du zeigst.",
+  "en": "An opened database record no longer jumps up while its content loads. An early click now hits what you point at.",
+  "fr": "Un enregistrement ouvert ne saute plus vers le haut pendant le chargement de son contenu. Un clic rapide atteint désormais ce que vous visez.",
+  "zh": "打开的数据库记录在加载内容时不再向上跳动，提前点击也能准确点中目标。"
+}

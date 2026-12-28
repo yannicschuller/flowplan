@@ -428,7 +428,7 @@ export default function ExpandViewer({
             <button
               type="button"
               className="expand-viewer-button expand-viewer-actual"
-              aria-label={t("Originalgröße", "Actual size")}
+              aria-label={`1:1, ${t("Originalgröße", "Actual size")}`}
               title={t("Originalgröße", "Actual size")}
               aria-pressed={!!view && Math.abs(view.scale - 1) < 0.01}
               onClick={actual}

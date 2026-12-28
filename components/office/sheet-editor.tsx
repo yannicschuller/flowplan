@@ -209,6 +209,20 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
 
   useEffect(() => (host && !readOnly ? catchTyping(host) : undefined), [host, readOnly]);
 
+  // The library's own fields (in the cell and in the bar above the grid) have
+  // no name, and come anew with the sheet.
+  useEffect(() => {
+    if (!host) return;
+    const name = t("Inhalt der Zelle", "Cell content");
+    const label = () => {
+      for (const field of host.querySelectorAll(".ic-editor-container textarea")) if (field.getAttribute("aria-label") !== name) field.setAttribute("aria-label", name);
+    };
+    const watch = new MutationObserver(label);
+    watch.observe(host, { childList: true, subtree: true });
+    label();
+    return () => watch.disconnect();
+  }, [host, t]);
+
   // The grid draws itself again after a key it knows, and this one does
   // nothing else (view.ts). Rendering it anew would throw away what is being
   // written in a cell.

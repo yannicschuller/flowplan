@@ -83,7 +83,7 @@ export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) 
   label.textContent = languageLabel(language);
   actions.className = "code-block-actions";
   copy.type = "button";
-  confirmingCopy(copy, text);
+  confirmingCopy(copy, text, pre);
   body.className = "code-block-body";
   codeBox.className = "code-block-code";
   fade.className = "code-block-fade";
@@ -177,7 +177,7 @@ export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) 
 
 // The copy button of a static block: the same confirmation as
 // components/confirm-button.tsx (app/confirm-button.css), without React.
-function confirmingCopy(button: HTMLButtonElement, text: string) {
+function confirmingCopy(button: HTMLButtonElement, text: string, code: HTMLElement) {
   const label = document.createElement("span"),
     shown = document.createElement("span");
   const idle = tr("Kopieren", "Copy"),
@@ -206,7 +206,9 @@ function confirmingCopy(button: HTMLButtonElement, text: string) {
   show("idle");
   const confirmation = createConfirmation(show);
   button.onclick = async () => {
-    const copied = await confirmation.run(() => copyToClipboard(text));
-    if (!copied) shown.textContent = tr("Kopieren fehlgeschlagen", "Copying failed");
+    if (await confirmation.run(() => copyToClipboard(text))) return;
+    // Refused: the code is selected in its place, to copy by hand.
+    document.getSelection()?.selectAllChildren(code);
+    shown.textContent = tr("Kopieren fehlgeschlagen", "Copying failed");
   };
 }

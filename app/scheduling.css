@@ -12,7 +12,7 @@
   margin: 24px auto 0;
   padding: 48px 20px;
 }
-.meetings-empty h3 {
+.meetings-empty h2 {
   font-size: var(--text-lg);
 }
 .meetings-empty p {

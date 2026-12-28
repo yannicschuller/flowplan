@@ -93,7 +93,7 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
 
   // Crop and rotate: buttons in the bar, or in "…" on narrow images (phones).
   const more = () => toolbar.getByRole("button", { name: "Weitere Bildaktionen", exact: true });
-  const sheet = page.getByRole("menu").or(page.locator(".block-menu-sheet"));
+  const sheet = page.locator(".block-menu, .block-menu-sheet");
   const openCrop = async () => {
     const button = toolbar.getByRole("button", { name: "Zuschneiden", exact: true });
     if (await button.isVisible()) return button.click();

@@ -306,3 +306,9 @@ test("a pattern with more fixed text wins over one with more placeholders", asyn
   assert.equal(translateCatalog("x-order", "The beginning of #launch."), "Début de #launch.");
   assert.equal(translateCatalog("x-order", "Page 3 of 7"), "Page 3 / 7");
 });
+
+test("only a context at the end is left out, not a name that holds ||", () => {
+  const name = "A || B";
+  for (const locale of ["en", "en-US", "fr"] as const) assert.equal(translate(locale)(`Seite x „${name}“ fehlt`, `Page x “${name}” is missing`), "Page x “A || B” is missing");
+  assert.equal(translate("en")("Kalenderwoche", "Week||calendar week"), "Week");
+});

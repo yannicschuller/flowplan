@@ -82,16 +82,16 @@ test("presentations and text documents dropped into a document: cards, the slide
   await page.keyboard.press("Enter");
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await drop(page, [{ name: "bericht.pptx", type: "application/vnd.openxmlformats-officedocument.presentationml.presentation", data: await deck() }]);
-  const slidesCard = editor.getByRole("button", { name: "Vorschau von „bericht.pptx“ öffnen" });
+  const slidesCard = editor.getByRole("button", { name: /^bericht\.pptx .*Vorschau öffnen/ });
   await expect(slidesCard).toBeVisible({ timeout: 20_000 });
   await expect(slidesCard).toContainText("Präsentation · Vorschau öffnen");
   await drop(page, [{ name: "protokoll.docx", type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", data: await letter() }]);
-  const docCard = editor.getByRole("button", { name: "Vorschau von „protokoll.docx“ öffnen" });
+  const docCard = editor.getByRole("button", { name: /^protokoll\.docx .*Vorschau öffnen/ });
   await expect(docCard).toBeVisible({ timeout: 20_000 });
   await expect(docCard).toContainText("Textdokument · Vorschau öffnen");
   await drop(page, [{ name: "alt.ppt", type: "application/vnd.ms-powerpoint", data: Buffer.from("d0cf11e0a1b11ae1", "hex") }]);
   // The old format: only the download, which the card says.
-  const old = editor.getByRole("link", { name: "„alt.ppt“ herunterladen" });
+  const old = editor.getByRole("link", { name: /^alt\.ppt .*nur Download/ });
   await expect(old).toBeVisible({ timeout: 20_000 });
   await expect(old).toContainText("PowerPoint 97–2003 · nur Download");
   await expect(old).toHaveAttribute("download", "alt.ppt");

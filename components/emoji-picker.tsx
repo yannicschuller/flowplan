@@ -119,7 +119,7 @@ export default function EmojiPicker({
         </label>
       </div>
       <p className="muted" role="status">
-        {entries ? `${found.length} ${t("Emojis gefunden", "emojis found")}` : t("Emojis werden geladen …", "Loading emojis …")}
+        {entries ? found.length === 1 ? t("1 Emoji gefunden", "1 emoji found") : `${found.length} ${t("Emojis gefunden", "emojis found")}` : t("Emojis werden geladen …", "Loading emojis …")}
       </p>
       <div className="emoji-grid" role="group" aria-label={t("Emoji-Auswahl", "Emoji picker")}>
         {found.slice(0, limit).map((e) => (

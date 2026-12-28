@@ -4,6 +4,7 @@
 // active and may still read the database, and shows only records visible
 // to that person. Repeating entries become RRULE/EXDATE, so calendar apps
 // show the series themselves.
+import { recordTitle } from "./record-title";
 import { createHash, randomBytes } from "node:crypto";
 import { id, one, run } from "./db";
 import { HttpError } from "./auth";
@@ -13,7 +14,6 @@ import { journalLocked } from "./journal-extras";
 import { queryDatabaseRows } from "./database-query";
 import { calendarRange, calendarSchema } from "./database-calendar";
 import { scheduleFields } from "./database-timeline";
-import { cellText } from "./cell-text";
 import { eventDecor } from "./calendar-event-context";
 import { icsRecurrenceLines, parseRecurrence } from "./recurrence";
 import type { Field, Identity, Page, Row, View } from "./types";
@@ -113,7 +113,6 @@ export async function calendarFeed(token: string) {
   // records, as before.
   // A view placed by a formula (#1385) needs the records' computed cells.
   const shown = (await queryDatabaseRows(user, page, fields, view, { related: { related: {}, relatedSchemas: {} }, computed: scheduleFields(fields, view).computed })).rows;
-  const titleField = fields[0];
   // The view's properties in title and description (#844); null: as before.
   const decor = await eventDecor(user, page, fields, view, zone);
   const host = new URL(appUrl()).host;
@@ -132,7 +131,7 @@ export async function calendarFeed(token: string) {
   for (const row of shown) {
     const range = calendarRange(row, fields, view, zone);
     if (!range) continue;
-    const title = cellText(row.cells[titleField?.id || ""]) || "Ohne Titel";
+    const title = (await recordTitle(fields, row.cells)) || "Ohne Titel";
     const link = `${appUrl()}/#page=${page.id}&row=${row.id}`;
     lines.push(
       "BEGIN:VEVENT",

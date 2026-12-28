@@ -1,4 +1,5 @@
 "use client";
+import { counted } from "@/lib/counted";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ChartMeasures } from "./chart-measures";
 import { useT } from "./i18n";
@@ -1241,13 +1242,13 @@ export default function DatabaseChart({
     setEntryPage(0);
   };
   return (
-    <section className={`database-chart${valuesFolded ? " in-tile" : ""}`} aria-label={t("Datenbankdiagramm", "Database chart")}>
+    <section className={`database-chart${valuesFolded ? " in-tile" : ""}`} aria-label={`${t("Datenbankdiagramm", "Database chart")}: ${view.name}, ${title}`}>
       <div className="chart-heading">
         <div>
           {/* In a tile with several values the legend names them. */}
-          {!(valuesFolded && measured) && <h3>{title}</h3>}
+          {!(valuesFolded && measured) && (valuesFolded ? <h3>{title}</h3> : <h2>{title}</h2>)}
           <p className="muted">
-            {rows.length} {t("Einträge ·", "records ·")}{" "}{points.length} {flow ? t("Flüsse", "Flows") : t("Gruppen", "Groups")}
+            {counted(t, "records", rows.length)} · {counted(t, flow ? "flows" : "groups", points.length)}
           </p>
         </div>
         <div className="chart-actions">
@@ -1293,7 +1294,7 @@ export default function DatabaseChart({
             className={`chart-scroll ${config.showGrid === false ? "no-grid" : ""}`}
             tabIndex={0}
             role="region"
-            aria-label={t("Diagramm, bei Bedarf horizontal scrollen", "Chart, scroll horizontally if needed")}
+            aria-label={`${view.name}, ${title}: ${t("Diagramm, bei Bedarf horizontal scrollen", "Chart, scroll horizontally if needed")}`}
           >
             {flowData ? (
               <FlowGraphic data={flowData} config={config} />
@@ -1424,7 +1425,7 @@ export default function DatabaseChart({
         onClose={() => setSelected(null)}
       >
         <p className="muted">
-          {selectedPoint?.rows.length || 0} {t("Einträge ·", "records ·")}{" "}{title}:{" "}
+          {counted(t, "records", selectedPoint?.rows.length || 0)} · {title}:{" "}
           {(selectedSeries === undefined ? number : numberOf(selectedSeries))(selectedPoint?.value ?? null)}
         </p>
         <div className="chart-entry-list">

@@ -4,6 +4,7 @@
 // list, JSON import/export and the NetBox import. Racks, devices and cables
 // are ordinary board elements (lib/whiteboard-rack.ts), so everything here
 // is a normal, undoable board edit that collaborators see live.
+import { counted } from "@/lib/counted";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -439,7 +440,7 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
         <small>
           {device.mount === "left" || device.mount === "right" ? "0U" : `${device.height} U`}
           {device.powerW ? ` · ${formatPower(device.powerW)}` : ""}
-          {device.ports.length ? ` · ${device.ports.length} ${t("Ports", "ports")}` : ""}
+          {device.ports.length ? ` · ${counted(t, "ports", device.ports.length)}` : ""}
         </small>
       </button>
       {extra}
@@ -470,7 +471,7 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
       <div className="wb-lib-results">
         {!query.trim() && (
           <section aria-label="Racks">
-            <h3>Racks</h3>
+            <h2>Racks</h2>
             <div className="wb-rack-presets">
               {rackPresets.map((u) => (
                 <button
@@ -496,13 +497,13 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
         )}
         {groups.map((g) => (
           <section key={g.id} aria-label={t(...g.name)}>
-            <h3>{t(...g.name)}</h3>
+            <h2>{t(...g.name)}</h2>
             <div className="wb-rack-lib-list">{g.list.map((d) => deviceButton(d.key, t(...d.name), templateDevice(d), undefined))}</div>
           </section>
         ))}
         {!!ownFound.length && (
           <section aria-label={t("Eigene Geräte", "Own devices")}>
-            <h3>{t("Eigene Geräte", "Own devices")}</h3>
+            <h2>{t("Eigene Geräte", "Own devices")}</h2>
             <div className="wb-rack-lib-list">
               {ownFound.map((o) =>
                 deviceButton(

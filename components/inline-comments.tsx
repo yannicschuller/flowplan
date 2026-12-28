@@ -753,7 +753,7 @@ export function InlineComments({
           aria-label={t("Textkommentare", "Text comments")}
         >
           <header>
-            <h3>{t("Textkommentare", "Text comments")}</h3>
+            <h2>{t("Textkommentare", "Text comments")}</h2>
             <span className="inline-comment-header-actions">
               <button
                 className="button compact"

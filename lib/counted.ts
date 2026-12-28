@@ -47,6 +47,9 @@ export const COUNTED = {
   decisions: (t: T, n: number, s: string) => (n === 1 ? t("1 Entscheidung", "1 decision") : t(`${s} Entscheidungen`, `${s} decisions`)),
   openQuestions: (t: T, n: number, s: string) => (n === 1 ? t("1 offene Frage", "1 open question") : t(`${s} offene Fragen`, `${s} open questions`)),
   actionItems: (t: T, n: number, s: string) => (n === 1 ? t("1 Aufgabe", "1 action item") : t(`${s} Aufgaben`, `${s} action items`)),
+  conditions: (t: T, n: number, s: string) => (n === 1 ? t("1 Bedingung", "1 condition") : t(`${s} Bedingungen`, `${s} conditions`)),
+  flows: (t: T, n: number, s: string) => (n === 1 ? t("1 Fluss", "1 flow||chart") : t(`${s} Flüsse`, `${s} flows||chart`)),
+  ports: (t: T, n: number, s: string) => (n === 1 ? t("1 Port", "1 port") : t(`${s} Ports`, `${s} ports`)),
 } as const;
 export type Counted = keyof typeof COUNTED;
 

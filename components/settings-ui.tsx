@@ -354,6 +354,7 @@ export function EmptyState({ icon, title, children, action }: { icon?: ReactNode
 // is the card's title, the others follow with their header as label.
 export type Column<T> = { key: string; header: string; render: (row: T) => ReactNode; align?: "end"; primary?: boolean; hideOnPhone?: boolean };
 export function ResponsiveTable<T>({ label, columns, rows, rowKey, empty }: { label: string; columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; empty?: ReactNode }) {
+  const t = useT();
   if (!rows.length && empty) return <>{empty}</>;
   return (
     <table className="responsive-table" aria-label={label}>
@@ -361,7 +362,7 @@ export function ResponsiveTable<T>({ label, columns, rows, rowKey, empty }: { la
         <tr>
           {columns.map((c) => (
             <th key={c.key} scope="col" className={c.align === "end" ? "end" : undefined}>
-              {c.header}
+              {c.header || <span className="sr-only">{t("Aktionen", "Actions")}</span>}
             </th>
           ))}
         </tr>

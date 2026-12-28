@@ -152,7 +152,6 @@ export function MediaPickerList({
               className="media-picker-pick"
               disabled={!!choosing}
               onClick={() => void choose(item)}
-              aria-label={t(`${item.name} einfügen (aus „${item.pageTitle}“)`, `Insert ${item.name} (from “${item.pageTitle}”)`)}
             >
               <span className="media-picker-thumb">
                 {item.kind === "image" ? (
@@ -166,7 +165,7 @@ export function MediaPickerList({
               </span>
               <span className="media-picker-name" title={item.name}>
                 {item.name}
-              </span>
+              </span>{" "}
               <small className="muted">
                 {size(item.size)} · {item.pageTitle || t("Ohne Titel", "Untitled")}
               </small>

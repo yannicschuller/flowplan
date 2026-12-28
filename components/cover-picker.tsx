@@ -345,13 +345,8 @@ export function CoverPicker({
           </button>
         ))}
       </div>
-      <fieldset
-        disabled={busy}
-        className="cover-controls"
-        id={`${uploadId}-panel`}
-        role="tabpanel"
-        aria-labelledby={`${uploadId}-tab-${tab}`}
-      >
+      <div id={`${uploadId}-panel`} role="tabpanel" aria-labelledby={`${uploadId}-tab-${tab}`}>
+      <fieldset disabled={busy} className="cover-controls">
         {tab === "media" ? (
           <MediaPickerList
             workspaceId={page.workspace_id}
@@ -385,7 +380,7 @@ export function CoverPicker({
           />
         ) : (
         <>
-        <h4 className="cover-group-title">{t("Farbe", "Colour")}</h4>
+        <h3 className="cover-group-title">{t("Farbe", "Colour")}</h3>
         <div className="cover-colors">
           {[
             "#dce7f5",
@@ -407,7 +402,7 @@ export function CoverPicker({
         </div>
         {/* The file field as one of Flowplan's buttons: the input stays
             focusable but hidden, its label is the button. */}
-        <h4 className="cover-group-title">{t("Eigenes Bild", "Own image")}</h4>
+        <h3 className="cover-group-title">{t("Eigenes Bild", "Own image")}</h3>
         <div className="file-pick">
           <input
             id={uploadId}
@@ -515,6 +510,7 @@ export function CoverPicker({
           </label>
         )}
       </fieldset>
+      </div>
       {error && (
         <p role="alert" className="form-error">
           {error}

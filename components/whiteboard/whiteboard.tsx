@@ -490,6 +490,8 @@ export default function Whiteboard({
     keptUpTo.current = written.current;
     void parts.current?.keep({ update: sharedUpdate(doc, lastVector.current) });
   }, [doc, pageId]);
+  // Whose text went when two write in one element (lib/whiteboard-lost-text.ts).
+  const texts = useRef<ReturnType<typeof watchTexts> | null>(null);
   useEffect(() => {
     parts.current = null;
     if (guest || localBoard || !editable) return;
@@ -499,7 +501,10 @@ export default function Whiteboard({
     // Kept by an earlier window and not sent yet: shown here, sent by the sender.
     void waitingParts<BoardPart>(name, writer?.key).then((waiting) => {
       if (parts.current !== writer) return;
-      for (const part of waiting) Y.applyUpdate(doc, part.content.update, "remote");
+      for (const part of waiting) {
+        Y.applyUpdate(doc, part.content.update, "remote");
+        texts.current?.kept(part.content.update);
+      }
     });
     // Closed, not forgotten: the save on leaving (below) runs after this and
     // still keeps its changes.
@@ -819,8 +824,8 @@ export default function Whiteboard({
   const openText = useRef<string | null>(null);
   openText.current = editing;
   useEffect(
-    () =>
-      watchTexts(itemsMap, {
+    () => {
+      const watch = watchTexts(itemsMap, {
         lost: tellOverwritten,
         replaced: (element, text) => {
           const field = openText.current === element ? container.current?.querySelector<HTMLTextAreaElement>("textarea.wb-editor") : null;
@@ -829,7 +834,13 @@ export default function Whiteboard({
           field.value = text;
           field.setSelectionRange(at, at);
         },
-      }),
+      });
+      texts.current = watch;
+      return () => {
+        watch.stop();
+        texts.current = null;
+      };
+    },
     [itemsMap],
   );
   // Start with the whole board in view (or the last view on this device).
@@ -4638,7 +4649,7 @@ export default function Whiteboard({
         <Minus size={16} />
       </button>
       <button
-        aria-label={t("Zoom zurücksetzen", "Reset zoom")}
+        aria-label={`${Math.round(view.zoom * 100)} %, ${t("Zoom zurücksetzen", "Reset zoom")}`}
         className="wb-zoom-value"
         onClick={resetZoom}
       >
@@ -4726,14 +4737,14 @@ export default function Whiteboard({
       </div>
       {panelShown.map((s) => (
         <section key={s.key} aria-label={s.title}>
-          <h3>{s.title}</h3>
+          <h2>{s.title}</h2>
           <div className={tiles ? "wb-sheet-grid" : "wb-plus-grid"}>
             {s.items.map((a) => (
               <button
                 key={a.key}
                 className={a.active ? "active" : undefined}
                 aria-pressed={a.pressed}
-                aria-label={a.label}
+                aria-label={tiles ? a.label : undefined}
                 title={a.title}
                 onClick={() => pickPanelItem(a)}
               >
@@ -4850,6 +4861,7 @@ export default function Whiteboard({
       ref={container}
       className={`whiteboard${shownDark ? ` ${DARK_CANVAS_CLASS}` : ""}${fullscreen ? " wb-fullscreen" : ""}${layout.dock ? " wb-layout-dock" : ""}${layout.menu ? " wb-layout-menu" : ""}${showCables ? "" : " wb-cables-hidden"}`}
       tabIndex={0}
+      role="group"
       aria-label={t("Whiteboard", "Whiteboard")}
       {...mind.boardProps}
       // Each press and each command key begins an undo step of its own:

@@ -217,8 +217,12 @@ export function TagView({
             : t("Seiten und Einträge nach Tags. In der Suche findet #Tag dasselbe.", "Pages and records by tag. In the search, #tag finds the same.")}
         </p>
       </div>
-      <div className={`tag-view-cloud${branches ? " tag-view-tree" : ""}`} role="list" aria-label={t("Alle Tags", "All tags")}>
-        {tree.map(node)}
+      <div className={`tag-view-cloud${branches ? " tag-view-tree" : ""}`}>
+        {tree.length > 0 && (
+          <div className="tag-view-list" role="list" aria-label={t("Alle Tags", "All tags")}>
+            {tree.map(node)}
+          </div>
+        )}
         {(taxonomy?.manage || !!taxonomy?.manageSpaces?.length) && (
           <a className="text-button tag-view-manage" href="#settings/tags">
             <GearSix size={14} aria-hidden /> {t("Tags verwalten", "Manage tags")}

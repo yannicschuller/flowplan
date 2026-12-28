@@ -62,7 +62,8 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
     const menu = page.locator("[data-chat-notify-menu]");
     const opened = async () => {
       await expect(menu).toBeVisible();
-      await expect(menu).toHaveAttribute("role", "menu");
+      // On a phone a sheet (a dialog) with the menu in it.
+      await expect(menu).toHaveAttribute("role", phone ? "dialog" : "menu");
       // Its unfolding (a few ms) is over.
       await expect.poll(() => menu.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
     };

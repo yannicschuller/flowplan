@@ -352,13 +352,12 @@ export default function FormulaEditor({
                 type="button"
                 disabled={disabled}
                 onClick={() => insert(suggestion)}
-                aria-label={suggestion.kind === "property" ? t(`Eigenschaft ${suggestion.name} einfügen`, `Insert property ${suggestion.name}`) : t(`Funktion ${suggestion.name} einfügen`, `Insert function ${suggestion.name}`)}
               >
                 <strong>
                   {suggestion.kind === "function"
                     ? suggestion.fn.signature
                     : suggestion.name}
-                </strong>
+                </strong>{" "}
                 <small>
                   {suggestion.kind === "property"
                     ? t("Eigenschaft einfügen", "Insert property")

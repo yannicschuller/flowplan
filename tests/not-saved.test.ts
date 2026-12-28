@@ -34,3 +34,18 @@ test("saved again takes only its own message away", () => {
   assert.equal(currentToast()!.id, other);
   dismissToast();
 });
+
+test("another message covers it only for as long as it shows", () => {
+  const notSaved = createNotSaved();
+  notSaved.show("text", "Fehler-ID: abc", () => {});
+  const first = currentToast()!.id;
+  showToast({ text: "Kopiert" });
+  const second = showToast({ text: "Link kopiert" });
+  dismissToast(second);
+  assert.equal(currentToast()!.id, first);
+  // Saved meanwhile, under another message: it does not come back.
+  const third = showToast({ text: "Kopiert" });
+  notSaved.clear();
+  dismissToast(third);
+  assert.equal(currentToast(), null);
+});

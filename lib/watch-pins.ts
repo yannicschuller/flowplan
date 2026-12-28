@@ -195,7 +195,7 @@ export async function quickEntries(user: Identity, max = 40): Promise<QuickEntry
           rowId: row.id,
           fieldId: field.id,
           label: clip(pin.label || field.name, 40),
-          record: clip(rowTitle(loaded, row) || untitled(), 60),
+          record: clip((await rowTitle(loaded, row)) || untitled(), 60),
           database: clip(access.page.title || untitled(), 40),
           kind: quickKind(field)!,
           value: field.type === "checkbox" ? raw === true : field.type === "number" ? (typeof raw === "number" ? raw : null) : raw == null || raw === "" ? null : clip(cellText(raw), 200),

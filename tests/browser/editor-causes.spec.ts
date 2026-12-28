@@ -51,7 +51,12 @@ test("⌫ and ⌦ around a toggle move into its title, which stays", async ({ pa
   await editor.locator(".toggle-arrow").click();
   await expect(editor.locator("details")).not.toHaveAttribute("open", "");
   await editor.getByText("Danach", { exact: true }).click();
+  // The caret has come from the title into the line, then to its start: keys
+  // within the same few milliseconds would still belong to the old place.
+  const caret = () => page.evaluate(() => `${getSelection()?.anchorNode?.textContent}:${getSelection()?.anchorOffset}`);
+  await expect.poll(caret).toMatch(/^Danach:/);
   await page.keyboard.press("Home");
+  await expect.poll(caret).toBe("Danach:0");
   await page.keyboard.press("Backspace");
   await expect(editor.locator("details")).toHaveAttribute("open", "");
   await expect(editor.getByText("Danach", { exact: true })).toBeVisible();
@@ -63,7 +68,7 @@ test("turning text inside a toggle into a heading keeps the toggle", async ({ pa
   await editor.getByText("Inhalt", { exact: true }).click();
   await page.keyboard.press("End");
   for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowLeft");
-  await page.locator(".text-menu.selection").getByRole("button", { name: "Umwandeln in: Text" }).click();
+  await page.locator(".text-menu.selection").getByRole("menuitem", { name: "Umwandeln in: Text" }).click();
   await page.getByRole("menuitem", { name: /Überschrift 2/ }).or(page.getByRole("menuitemradio", { name: /Überschrift 2/ })).first().click();
   await expect(editor.locator("details h2")).toHaveText("Inhalt");
   await expect(editor.locator(".toggle-title")).toHaveText("Titel");

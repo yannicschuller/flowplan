@@ -545,7 +545,7 @@ export function PhoneGroupHeader({
 }) {
   const t = useT();
   return (
-    <h3 className="phone-group-head">
+    <h2 className="phone-group-head">
       <button type="button" aria-expanded={!folded} onClick={() => onFold(!folded)}>
         <CaretDown size={14} className="phone-group-caret" aria-hidden />
         <span className="phone-group-label">{chip ?? label}</span>
@@ -554,7 +554,7 @@ export function PhoneGroupHeader({
         </span>
         <span className="sr-only">{count === 1 ? t("1 Eintrag", "1 record") : t(`${count} Einträge`, `${count} records`)}</span>
       </button>
-    </h3>
+    </h2>
   );
 }
 
@@ -1048,7 +1048,7 @@ export function PhoneSelectBar({
         </div>
       </div>
       {open && (
-        <Modal sheet open title={t(`${open.name} für ${count} Einträge`, `${open.name} for ${count} records`)} onClose={() => setOpen(null)} className="phone-bulk-sheet">
+        <Modal sheet open title={count === 1 ? t(`${open.name} für 1 Eintrag`, `${open.name} for 1 record`) : t(`${open.name} für ${count} Einträge`, `${open.name} for ${count} records`)} onClose={() => setOpen(null)} className="phone-bulk-sheet">
           <div className="phone-sheet-body">
             {editor(open.fieldId, value, setValue)}
             <div className="phone-sheet-actions">

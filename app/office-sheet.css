@@ -103,6 +103,10 @@
   font-weight: 600;
   line-height: 1;
 }
+/* An icon drawn with the sign of the language, not a text. */
+.sheet-digits::before {
+  content: attr(data-text);
+}
 .sheet-toolbar .ui-icon-button > svg {
   width: 16px;
   height: 16px;

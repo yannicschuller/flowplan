@@ -559,7 +559,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
     >
       <div className="ink-panel-inner">
         <header className="ink-panel-head">
-          <h3>{editing ? t("Lieblingsstifte", "Favourite pens") : title}</h3>
+          <h2>{editing ? t("Lieblingsstifte", "Favourite pens") : title}</h2>
           {styled && !editing && (
             <div className="ink-panel-head-favs" role="group" aria-label={t("Lieblingsstifte", "Favourite pens")}>
               <FavoriteChips editor={editor} className="ink-preset" />

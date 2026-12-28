@@ -39,7 +39,7 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
   const menu = page.getByRole("menu", { name: "Textmenü" });
   await expect(menu).toBeVisible();
   // Behind one icon at the end of the formats.
-  await menu.getByRole("button", { name: "Auf den Absatz reagieren" }).click();
+  await menu.getByRole("menuitem", { name: "Auf den Absatz reagieren" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Mit 🎉 reagieren" }).click();
   await expect(menu).toHaveCount(0);
   const pill = editor.locator(".block-reaction", { hasText: "🎉 1" });

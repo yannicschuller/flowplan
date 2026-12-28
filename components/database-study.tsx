@@ -168,7 +168,7 @@ export default function DatabaseStudy({
     return (
       <div className="study-overview study-empty">
         <Cards size={32} aria-hidden />
-        <h3>{t("Lernkarten aus dieser Datenbank", "Flashcards from this database")}</h3>
+        <h2>{t("Lernkarten aus dieser Datenbank", "Flashcards from this database")}</h2>
         <p className="muted">
           {t(
             "Jeder Eintrag wird zur Karte: Wähle, was auf die Vorderseite und was auf die Rückseite kommt. Flowplan plant die Wiederholungen für jede Person einzeln.",
@@ -190,8 +190,8 @@ export default function DatabaseStudy({
   const filters = filterCount(effectiveFilterGroup(view));
   return (
     <div className="study-overview">
-      <section className="study-today" aria-labelledby={`study-today-${view.id}`}>
-        <h3 id={`study-today-${view.id}`}>{t("Heute", "Today")}</h3>
+      <section className="study-today">
+        <h2>{t("Heute", "Today")}</h2>
         {error && <p className="study-error" role="alert">{error}</p>}
         <StudyPendingNote count={pending} />
         {overview?.blocked === "hidden" && (

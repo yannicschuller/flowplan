@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Holst du eine gelöschte oder in einen anderen Typ umgewandelte beidseitige Verknüpfung mit „Rückgängig“ zurück, bleiben beide Seiten wieder im Gleichschritt.",
+  "en": "Databases: when you bring back a two-way relation with “Undo”, after removing it or changing its type, both sides follow each other again.",
+  "fr": "Bases de données : quand vous rétablissez avec « Annuler » une relation bidirectionnelle supprimée ou changée de type, les deux côtés restent à nouveau synchronisés.",
+  "zh": "数据库：用“撤销”恢复已删除或已更改类型的双向关联后，两侧会重新保持同步。"
+}

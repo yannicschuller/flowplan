@@ -78,6 +78,10 @@
   color: var(--muted);
   font-weight: 500;
 }
+/* A mark: the day's name says the whole weekday. */
+.sidebar-week-letter::before {
+  content: attr(data-letter);
+}
 .sidebar-week-day .sidebar-month-day > span:last-child {
   display: inline-flex;
   align-items: center;
@@ -311,6 +315,7 @@
 .sidebar-calendar-link {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 5px;
   font-size: var(--text-sm);
   color: var(--muted);

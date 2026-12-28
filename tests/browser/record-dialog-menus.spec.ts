@@ -58,10 +58,11 @@ test("meeting block in a record: the settings menu and its Language level take c
   const menu = page.getByRole("menu", { name: "Einstellungen der Besprechung" });
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: /^Sprache/ }).click();
-  const english = menu.getByRole("menuitemradio", { name: "English" });
+  // The second level: a menu of its own name in the same surface.
+  const english = page.locator(".block-menu").getByRole("menu", { name: "Sprache" }).getByRole("menuitemradio", { name: "English" });
   await expect(english).toBeVisible();
   await english.click();
-  await expect(menu).toHaveCount(0);
+  await expect(page.locator(".block-menu")).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await gear.click();
   await expect(menu.getByRole("menuitem", { name: /^Sprache/ })).toContainText("English");

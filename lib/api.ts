@@ -359,7 +359,7 @@ import { assertMayPublish } from "./public-sharing";
 import { recordShareCommand, recordShares } from "./record-share";
 import { creatableRelations, relatedForView, validateDatabaseRelations } from "./related-data";
 import { configureRelation } from "./two-way-relations";
-import { relationPairs, restoreRelationPairs } from "./relation-sync";
+import { pairedFields, relationPairs, restoreRelationPairs } from "./relation-sync";
 import { duplicatePageTree, withDeferredCopyPlacement } from "./page-tree";
 import { privateSpaceOf, requireCopyBeside, requireTakeOut } from "./private-spaces";
 import { PAGES_BULK_MAX } from "./bulk-limits";
@@ -3745,7 +3745,7 @@ async function runCommand(
         // A removed property's values leave the records with it (its read
         // rule goes too, lib/removed-field-values.ts): the database as it
         // was stays a version first.
-        if (!versionKept && (await holdsValues(pid(), [...deletedFields])))
+        if (!versionKept && ((await holdsValues(pid(), [...deletedFields])) || (await pairedFields(pid(), [...deletedFields]))))
           await databaseSnapshot(user, await write());
         // Conditions on properties hidden from this person: the ones a view
         // already had stay (they are its owner's), new ones are left out –
@@ -3919,7 +3919,7 @@ async function runCommand(
           const numbers = await withRowActivity({ k: "tickets" }, () => takeOverTicketNumbers(pid(), before, d.fields, copy), user.id);
           result = { ticketNumbers: numbers, ...(copy ? { copyField: copy.id } : {}) };
         }
-        await typesBack?.();
+        await typesBack?.values();
         if (typeVersion) result = { ...(result as object), typeVersion: await keepTypeVersion(user, await write(), typeVersion) };
         await run(
           "UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?",
@@ -3927,10 +3927,11 @@ async function runCommand(
           JSON.stringify(views),
           pid(),
         );
+        await typesBack?.pairs();
         await dropCells(pid(), (key) => deletedFields.has(key), [...deletedFields]);
         // "Rückgängig" of a removal (lib/undo.ts): the values come back
         // from the version kept above.
-        if (b.restoreValues === true) await restoreRemovedValues(pid(), d.fields, fields);
+        if (b.restoreValues === true) await restoreRemovedValues(pid(), d.fields, fields, user);
         await forgetAiFields(pid(), aiChanges.removed);
         await configureRelation(user, pid(), d.version, b.relation);
         // A new "Letzter Kontakt" / "Nächster Schritt" (#1440): filled at once.

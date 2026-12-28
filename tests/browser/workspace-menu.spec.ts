@@ -69,7 +69,7 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   // a line between.
   await expect(menu.locator(".workspace-menu-list + .dropdown-item")).toHaveText("Arbeitsbereich erstellen");
   // On phones a sheet with a title of its own.
-  if (phone) await expect(menu.locator(".modal-heading")).toContainText("Arbeitsbereich & Konto");
+  if (phone) await expect(page.locator(".menu-sheet > .modal-heading")).toContainText("Arbeitsbereich & Konto");
   // The account's entries in one group below (#1374): the person's
   // settings, the workspace's, "Was ist neu", the design; signing out last, in the danger
   // colour. "Über Flowplan" is in the help menu (#1704), on phones here in

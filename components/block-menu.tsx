@@ -395,8 +395,13 @@ export function BlockMenu({
       />
     </div>
   ) : null;
+  // A menu holds only its entries. With the search field, "back" or a form
+  // above or below them the surface is a dialog and the menu lies in it; the
+  // phone's sheet is one anyway.
+  const inDialog = phone || searchable || !!back || !!current.content;
+  const menuRole = inDialog ? { role: "menu", "aria-label": (!back && label) || current.title } : {};
   const results = (
-    <div className="block-menu-items" onKeyDown={keys(0, null)}>
+    <div className="block-menu-items" {...(found.length ? menuRole : {})} onKeyDown={keys(0, null)}>
       {found.length ? (
         found.map(({ item, context }, index) => row(item, `found-${index}`, 0, context))
       ) : (
@@ -409,7 +414,7 @@ export function BlockMenu({
   const list = searching ? (
     results
   ) : (
-    <div className="block-menu-items" onKeyDown={keys(0, back)}>
+    <div className="block-menu-items" {...(current.items.length ? menuRole : {})} onKeyDown={keys(0, back)}>
       {items(current.items, view, 0)}
       {current.note && <p className="block-menu-note">{current.note}</p>}
     </div>
@@ -460,7 +465,7 @@ export function BlockMenu({
         data-layer=""
         data-flyout-level="0"
         className={`dropdown record-menu block-menu ${className}`}
-        role="menu"
+        role={inDialog ? "dialog" : "menu"}
         aria-label={label || current.title}
         tabIndex={-1}
       >

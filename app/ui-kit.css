@@ -88,13 +88,12 @@
   opacity: 0.8;
   cursor: progress;
 }
-/* The shortcut in the button's own colour, quieter. */
+/* The shortcut in the button's own colour. */
 .ui-button-kbd {
   margin-inline-start: var(--space-1);
   border-color: color-mix(in srgb, currentColor 30%, transparent);
   border-radius: var(--radius-xs);
   color: inherit;
-  opacity: 0.75;
   line-height: 1.4;
 }
 
@@ -251,7 +250,7 @@ button.ui-chip[aria-expanded="true"] {
   padding: 0 5px;
   border-radius: var(--radius-full);
   background: var(--count-emphasis);
-  color: var(--blue);
+  color: var(--accent-strong);
   font-weight: 600;
   text-align: center;
 }
@@ -356,8 +355,13 @@ button.ui-chip[aria-expanded="true"] {
   flex: none;
   width: var(--space-4);
 }
+/* 24 px to hit in the width of 16. */
 .ui-list-row-toggle {
   height: auto;
+  width: var(--space-6);
+  margin-inline: calc((var(--space-4) - var(--space-6)) / 2);
+  position: relative;
+  z-index: 1;
   padding: 0;
   border-radius: var(--radius-xs);
   color: var(--muted);
@@ -539,6 +543,7 @@ button.ui-section-header-label:hover {
   .ui-list-row-toggle,
   .ui-list-row-toggle-space {
     width: var(--space-6);
+    margin-inline: 0;
   }
 }
 

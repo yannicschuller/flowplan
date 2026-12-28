@@ -116,7 +116,7 @@ test("cloze, typed and multiple choice cards in the focus mode", async ({ page }
   await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
   await expect(focus.locator(".cloze-answer")).toHaveText("Madrid");
   await page.screenshot({ path: `test-results/study-cloze-${info.project.name}.png` });
-  await focus.getByRole("button", { name: /^Leicht, / }).click();
+  await focus.getByRole("button", { name: /^Leicht ?, / }).click();
   await page.keyboard.press("Escape");
 
   // Typed: the comparison suggests a rating, Enter takes it.
@@ -133,10 +133,10 @@ test("cloze, typed and multiple choice cards in the focus mode", async ({ page }
   // The expected answer once: the back that only repeats it is left out (#346).
   await expect(focus.locator(".study-typed-expected")).toContainText("der Bahnhof");
   await expect(focus.locator(".study-back")).not.toContainText("der Bahnhof");
-  await expect(focus.getByRole("button", { name: /^Schwer, .*\(Vorschlag\)$/ })).toBeVisible();
+  await expect(focus.getByRole("button", { name: /^Schwer ?, .*\(Vorschlag\)$/ })).toBeVisible();
   await page.screenshot({ path: `test-results/study-typed-${info.project.name}.png` });
   // The person may rate otherwise: Easy instead of the suggestion.
-  await focus.getByRole("button", { name: /^Leicht, / }).click();
+  await focus.getByRole("button", { name: /^Leicht ?, / }).click();
   await expect(focus.getByRole("heading", { name: /geschafft/i })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -158,7 +158,7 @@ test("cloze, typed and multiple choice cards in the focus mode", async ({ page }
   await expect(focus.locator(".study-choice.right .study-choice-mark")).toHaveText("richtig");
   await expect(focus.locator(".study-choice.wrong .study-choice-mark")).toHaveText("deine Wahl, falsch");
   await expect(focus.locator(".study-back")).not.toContainText("Madrid");
-  await expect(focus.getByRole("button", { name: /^Nochmal, .*\(Vorschlag\)$/ })).toBeVisible();
+  await expect(focus.getByRole("button", { name: /^Nochmal ?, .*\(Vorschlag\)$/ })).toBeVisible();
   await page.screenshot({ path: `test-results/study-choice-${info.project.name}.png` });
   await page.keyboard.press("Enter");
   // Again: the card comes back after its learning step – the wait screen.
@@ -190,12 +190,12 @@ test("#study lists the due decks, the widget counts them, the journal shows what
   const focus = page.getByRole("dialog", { name: /^Lernen: / });
   for (let i = 0; i < 2; i++) {
     await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
-    await focus.getByRole("button", { name: /^Leicht, / }).click();
+    await focus.getByRole("button", { name: /^Leicht ?, / }).click();
   }
   await focus.getByRole("button", { name: `Weiter mit Beta ${stamp}` }).click();
   await expect(focus).toContainText("rojo");
   await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
-  await focus.getByRole("button", { name: /^Leicht, / }).click();
+  await focus.getByRole("button", { name: /^Leicht ?, / }).click();
   await focus.getByRole("button", { name: "Zurück zum Stapel" }).click();
   await expect(alpha.locator(".study-deck-count.new")).toHaveText("0 neu");
   // The sidebar and the command palette lead here too.

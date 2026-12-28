@@ -103,6 +103,33 @@ test("records become pages outside a private space only by who manages it", asyn
   await act(f.anna, { ...convert, spaceId: f.team });
 });
 
+test("records and files leave a private space only by who manages it", async () => {
+  const f = await fixture();
+  const list = await f.newPage(f.anna, f.secret, "List", { kind: "database" }),
+    row = id();
+  await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,?,0)", row, list, JSON.stringify({ title: "Entry" }));
+  const where = async () => (await one<{ page_id: string }>("SELECT page_id FROM rows WHERE id=?", row))!.page_id;
+  const move = { action: "rows.transfer", pageId: list, rowIds: [row], targetPageId: f.teamDb, mode: "move" };
+  await refused(act(f.ben, move));
+  assert.equal(await where(), list);
+  // Within the space it stays theirs to move.
+  const second = await f.newPage(f.ben, f.secret, "Second", { kind: "database" });
+  await act(f.ben, { ...move, targetPageId: second });
+  assert.equal(await where(), second);
+  await act(f.anna, { ...move, pageId: second });
+  assert.equal(await where(), f.teamDb);
+
+  const folder = await f.newPage(f.anna, f.secret, "Files", { kind: "folder" }),
+    open = await f.newPage(f.anna, f.team, "Shared files", { kind: "folder" }),
+    file = id();
+  await run("INSERT INTO files(id,page_id,name,mime,size,created_by,in_folder) VALUES(?,?,?,?,?,?,1)", file, folder, "a.txt", "text/plain", 1, f.anna.id);
+  const home = async () => (await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", file))!.page_id;
+  await refused(act(f.ben, { action: "file.move", fileIds: [file], targetId: open }));
+  assert.equal(await home(), folder);
+  await act(f.anna, { action: "file.move", fileIds: [file], targetId: open });
+  assert.equal(await home(), open);
+});
+
 test("a sub-space with inherited access leaves a private space only by who manages that", async () => {
   const f = await fixture();
   const sub = await f.newSpace(f.ben, "Sub", { parentId: f.secret });

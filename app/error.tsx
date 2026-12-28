@@ -36,13 +36,14 @@ export default function AppError({ error, retry, reset }: { error: unknown; retr
     };
   }, [retry]);
   return (
-    <main className="empty-state app-error" role="alert">
+    <main>
+      <div className="empty-state app-error" role="alert">
       {offline ? <CloudSlash size={32} aria-hidden /> : <WarningCircle size={32} aria-hidden />}
-      <h3>
+      <h1>
         {offline
           ? t("Nicht offline verfügbar – versuche es wieder, wenn du online bist.", "Not available offline – try again when you're online.")
           : t("Etwas ist schiefgelaufen.", "Something went wrong.")}
-      </h3>
+      </h1>
       <div className="app-error-actions">
         <button type="button" className="button primary" onClick={() => (navigator.onLine ? retry() : reset())}>
           {t("Erneut versuchen", "Try again")}
@@ -60,6 +61,7 @@ export default function AppError({ error, retry, reset }: { error: unknown; retr
         >
           {t("Zur Startseite", "Go to the start page")}
         </button>
+      </div>
       </div>
     </main>
   );

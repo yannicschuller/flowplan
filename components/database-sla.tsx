@@ -201,10 +201,12 @@ export function DatabaseSla({
         <legend>{t("Fristen", "Targets")}</legend>
         <div className="sla-targets" role="table" aria-label={t("Fristen", "Targets")}>
           <div className="sla-target-row sla-target-head" role="row">
-            <span role="columnheader">{byField ? byField.name : ""}</span>
+            <span role="columnheader">{byField ? byField.name : <span className="sr-only">{t("Einträge", "Records")}</span>}</span>
             <span role="columnheader">{t("Erste Antwort", "First response")}</span>
             <span role="columnheader">{t("Lösung", "Resolution")}</span>
-            <span role="columnheader" />
+            <span role="columnheader">
+              <span className="sr-only">{t("Entfernen", "Remove")}</span>
+            </span>
           </div>
           <div className="sla-target-row" role="row">
             <span role="cell">{draft.rules.length ? t("Sonst", "Otherwise") : t("Alle Einträge", "All records")}</span>

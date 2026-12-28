@@ -552,8 +552,7 @@ export function MailCompose({
         }}
         onKeyDown={onBodyKey}
         onBlur={() => setTimeout(() => setSlash(null), 150)}
-        role={slashItems.length ? "combobox" : undefined}
-        aria-expanded={slashItems.length ? true : undefined}
+        aria-autocomplete={snippets.length ? "list" : undefined}
         aria-controls={slashItems.length ? `${bodyId}-snippets` : undefined}
         aria-activedescendant={slashItems.length ? `${bodyId}-snippets-${slashActive}` : undefined}
         autoFocus={!!draft.to}

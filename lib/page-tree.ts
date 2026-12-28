@@ -19,6 +19,8 @@ import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { keepProtection } from "./protected-pages";
 import { hiddenFileIds } from "./row-files";
+import { linkFile } from "./file-links";
+import { pageUsesFile } from "./file-usage";
 import { createPage } from "./seed";
 import { hiddenRecordPageIds } from "./record-pages";
 import { cleanHtml, storedDocument } from "./document-server";
@@ -169,6 +171,25 @@ export async function duplicatePages(
     ))
       if (!hiddenFiles.has(f.id)) fileIds.set(f.id, id());
   }
+  // Files of other pages the copied ones show (#947, lib/file-links.ts): a
+  // picture that was already in the workspace. The copy shows the same file,
+  // through a link of its own; in another workspace, where links do not
+  // reach, it gets the file itself.
+  const links: { page: string; file: string }[] = [],
+    adopted = new Map<string, string>();
+  for (const p of tree)
+    for (const f of await all<{ id: string }>("SELECT f.id FROM files f JOIN file_links l ON l.file_id=f.id WHERE l.page_id=? AND f.page_id<>? AND f.deleted_at IS NULL", p.id, p.id)) {
+      if (hiddenFiles.has(f.id) || !(await pageUsesFile(p.workspace_id, p.id, f.id))) continue;
+      if (!fileIds.has(f.id)) {
+        const own = workspaceId !== p.workspace_id;
+        fileIds.set(f.id, own ? id() : f.id);
+        if (own) {
+          adopted.set(f.id, p.id);
+          continue;
+        }
+      }
+      links.push({ page: p.id, file: f.id });
+    }
   const rewrite = (value: string) =>
     value
       .replace(/(\/api\/files\/)([\w-]+)/g, (match, prefix, fid) =>
@@ -234,13 +255,10 @@ export async function duplicatePages(
         p.icon_size || "",
         target,
       );
-      for (const f of await all<{
-        id: string;
-        name: string;
-        mime: string;
-        size: number;
-        in_folder: number;
-      }>("SELECT * FROM files WHERE page_id=?", p.id)) {
+      type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; in_folder: number };
+      const files = await all<FileRow>("SELECT * FROM files WHERE page_id=?", p.id);
+      for (const [file, page] of adopted) if (page === p.id) files.push(...(await all<FileRow>("SELECT * FROM files WHERE id=?", file)));
+      for (const f of files) {
         if (hiddenFiles.has(f.id)) continue;
         const fid = fileIds.get(f.id)!,
           dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
@@ -258,7 +276,7 @@ export async function duplicatePages(
           f.mime,
           f.size,
           owner.id,
-          f.in_folder || 0,
+          (f.page_id === p.id && f.in_folder) || 0,
         );
       }
       if (p.kind === "workflow") {
@@ -383,6 +401,7 @@ export async function duplicatePages(
           );
       }
     }
+    for (const link of links) await linkFile(fileIds.get(link.file)!, pageIds.get(link.page)!, owner.id);
     for (const pair of await relationPairs())
       if (pageIds.has(pair.left_page) && pageIds.has(pair.right_page)) {
         const copied = {

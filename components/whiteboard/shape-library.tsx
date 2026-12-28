@@ -156,13 +156,13 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
       <div className="wb-lib-results" ref={grid} onKeyDown={navigate} onScroll={(e) => !query && storeScroll(e.currentTarget.scrollTop)}>
         {timelineMatches && (
           <section aria-label={t("Planung", "Planning")}>
-            <h3>{t("Planung", "Planning")}</h3>
+            <h2>{t("Planung", "Planning")}</h2>
             <div className="wb-lib-grid">{shapeButton("timeline", ["Zeitleiste", "Timeline"], 1, 1)}</div>
           </section>
         )}
         {groups.map((g) => (
           <section key={g.id} aria-label={t(...librarySetNames[g.id])}>
-            <h3>{t(...librarySetNames[g.id])}</h3>
+            <h2>{t(...librarySetNames[g.id])}</h2>
             <div className="wb-lib-grid">{g.shapes.map((s) => shapeButton(s.id, s.name, s.w, s.h))}</div>
           </section>
         ))}

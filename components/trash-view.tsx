@@ -219,7 +219,7 @@ export default function TrashView({
             </button>
             <button
               className="button danger compact"
-              aria-label={t(`„${p.title}“ endgültig löschen`, `Delete “${p.title}” permanently`)}
+              aria-label={t(`„${p.title}“ endgültig löschen`, `Delete permanently: “${p.title}”`)}
               onClick={() => setPurging(p)}
             >
               {t("Endgültig löschen", "Delete permanently")}
@@ -469,7 +469,7 @@ function FileTrash({
               </button>
               <button
                 className="button danger compact"
-                aria-label={t(`„${e.name}“ endgültig löschen`, `Delete “${e.name}” permanently`)}
+                aria-label={t(`„${e.name}“ endgültig löschen`, `Delete permanently: “${e.name}”`)}
                 onClick={() => setPurging(e)}
               >
                 {t("Endgültig löschen", "Delete permanently")}

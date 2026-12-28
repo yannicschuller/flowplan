@@ -441,7 +441,7 @@ export default function SerialMailDialog({
               <dt>{t("Betreff", "Subject")}</dt>
               <dd data-testid="serial-mail-preview-subject">{preview.subject}</dd>
             </dl>
-            <pre className="serial-mail-preview-text" data-testid="serial-mail-preview-text">
+            <pre className="serial-mail-preview-text" tabIndex={0} role="group" aria-label={t("Text der Mail", "Text of the mail")} data-testid="serial-mail-preview-text">
               {preview.text}
             </pre>
           </section>

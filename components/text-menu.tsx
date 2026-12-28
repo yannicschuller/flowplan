@@ -714,7 +714,7 @@ export function TextMenu({
   const subMenu = (props: { label: string; trigger: React.ReactNode; className?: string; title?: string; children: React.ReactNode }) => (
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger asChild>
-        <button type="button" className={props.className} aria-label={props.label} title={props.title ?? props.label} onMouseDown={(e) => e.preventDefault()}>
+        <button type="button" role="menuitem" className={props.className} aria-label={props.label} title={props.title ?? props.label} onMouseDown={(e) => e.preventDefault()}>
           {props.trigger}
         </button>
       </Dropdown.Trigger>
@@ -897,7 +897,7 @@ export function TextMenu({
           {marks.has("strike") &&
             mark("strike", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough size={16} />, () => editor.chain().focus().toggleStrike().run())}
           {mark("code", "Code", <Code size={16} />, () => editor.chain().focus().toggleCode().run())}
-          <button type="button" aria-label="Link" title="Link" onClick={run(onLink)}>
+          <button type="button" role="menuitem" aria-label="Link" title="Link" onClick={run(onLink)}>
             <LinkSimple size={16} />
           </button>
           {rich &&
@@ -990,6 +990,7 @@ export function TextMenu({
           {full && tools && (
             <button
               type="button"
+              role="menuitem"
               aria-label={t("Inline-Formel", "Inline formula")}
               title={t("Inline-Formel", "Inline formula")}
               onClick={run(() => tools.inlineMath())}
@@ -1000,6 +1001,7 @@ export function TextMenu({
           {full && (
             <button
               type="button"
+              role="menuitem"
               aria-label={t("Formatierung entfernen", "Clear formatting")}
               title={t("Formatierung entfernen", "Clear formatting")}
               onClick={run(() => {

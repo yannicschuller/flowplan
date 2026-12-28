@@ -94,7 +94,7 @@ test("images: a corner toolbar with caption, download, full screen and more", as
   // "…": centred.
   await showToolbar();
   await toolbar.getByRole("button", { name: "Weitere Bildaktionen" }).click();
-  const more = page.getByRole("menu", { name: "Bild" }).or(page.locator(".block-menu-sheet"));
+  const more = page.locator(".block-menu, .block-menu-sheet");
   for (const name of ["Links", "Mitte", "Rechts", "Bild markieren", "Bild kopieren", "Link zum Block kopieren", "Löschen"])
     await expect(more.getByRole("menuitem", { name, exact: true }).or(more.getByRole("menuitemradio", { name, exact: true })), name).toHaveCount(1);
   await more.getByRole("menuitemradio", { name: "Mitte", exact: true }).click();

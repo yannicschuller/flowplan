@@ -147,3 +147,40 @@ test("names only of people and records the acting person may see", async () => {
   await convertTypes(guest, pageRow, before, after);
   assert.deepEqual((await cells(page))[0], { title: "A", who: "Gast, Nicht verfügbar", to: "Nicht verfügbar, Nicht verfügbar" });
 });
+
+test("a two-way relation is one again after undoing another type or its removal", async () => {
+  const target = await make([title], "Kunden");
+  const page = await make([title, { id: "to", name: "Kunde", type: "relation", relationPage: target }], "Aufträge");
+  const [nord, sued, weg] = [await add(target, { title: "Nord" }), await add(target, { title: "Süd" }), await add(target, { title: "Weg" })];
+  const [a, b] = [await add(page, { title: "A", to: [nord, weg] }), await add(page, { title: "B" })];
+  const d = await database(page);
+  await act(owner, { action: "database.update", pageId: page, version: d.version, fields: d.fields, views: d.views, relation: { fieldId: "to", enabled: true, name: "Aufträge", targetVersion: (await database(target)).version } });
+  const back = (await database(target)).fields.at(-1)!.id;
+  const links = async (row: string, field: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", row))!.cells)[field] ?? [];
+  const link = async (row: string, field: string, to: string[]) => {
+    const { page_id, version } = (await one<{ page_id: string; version: number }>("SELECT page_id,version FROM rows WHERE id=?", row))!;
+    await act(owner, { action: "row.update", pageId: page_id, rowId: row, version, cells: { [field]: to } });
+  };
+  const inStep = async () => {
+    await link(a, "to", [sued]);
+    assert.deepEqual([await links(nord, back), await links(sued, back)], [[], [a]]);
+    await link(a, "to", [nord]);
+    assert.deepEqual([await links(nord, back), await links(sued, back)], [[a], []]);
+  };
+  const { undo } = await retype(page, "to", { type: "text", relationPage: undefined });
+  assert.equal((await all("SELECT id FROM two_way_relations")).length, 0);
+  // Meanwhile a link on the other side, and a linked record gone.
+  await link(sued, back, [b]);
+  await run("DELETE FROM rows WHERE id=?", weg);
+  await undo();
+  assert.deepEqual([await links(a, "to"), await links(b, "to")], [[nord], [sued]]);
+  await link(b, "to", []);
+  await inStep();
+
+  const now = await database(page);
+  await act(owner, { action: "database.update", pageId: page, version: now.version, fields: now.fields.filter((f) => f.id !== "to"), views: now.views });
+  assert.equal((await all("SELECT id FROM two_way_relations")).length, 0);
+  await act(owner, { action: "database.update", pageId: page, version: now.version + 1, fields: now.fields, views: now.views, restoreValues: true });
+  assert.deepEqual(await links(a, "to"), [nord]);
+  await inStep();
+});

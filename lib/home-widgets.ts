@@ -11,6 +11,7 @@
 // entered, only a status for end-to-end encrypted spaces –, limited to the
 // workspace the start page belongs to. Actions go through the mobile widget
 // actions and so through the web app's commands.
+import { recordTitle } from "./record-title";
 import { serverError } from "./request-context";
 import { z } from "zod";
 import { Fragment } from "@tiptap/pm/model";
@@ -19,7 +20,6 @@ import { all, audit, one, transaction } from "./db";
 import { HttpError } from "./auth";
 import { allow } from "./action-limits";
 import { command } from "./api";
-import { cellText } from "./cell-text";
 import { ct } from "./content-locale";
 import { taskKey } from "./doc-tasks";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
@@ -397,7 +397,7 @@ const activity: Builder<"activity"> = async (ctx, scope, config) => {
       try {
         cells = JSON.parse(r.cells);
       } catch {}
-      const title = (first && shown.includes(first) ? clip(cellText(cells[first.id]), 80) : "") || untitled();
+      const title = (first && shown.includes(first) ? clip(await recordTitle(fields, cells), 80) : "") || untitled();
       const at = Date.parse(`${r.updated_at.replace(" ", "T")}Z`);
       items.push({ type: "record", pageId: p.id, rowId: r.id, title, page: clip(p.title || untitled(), 60), icon: p.icon, by: await nameOf(r.updated_by), mine: r.updated_by === user.id, at: Number.isFinite(at) ? at : 0 });
       if (++records >= config.max) break;

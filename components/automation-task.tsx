@@ -4,6 +4,7 @@
 // database – text with placeholders (and a heading with them, #413; both
 // with the placeholder picker), person, due date relative to the run, and
 // for a database the properties it fills.
+import { counted } from "@/lib/counted";
 import { useWorkspaceChanges } from "./use-workspace-changes";
 import { useEffect, useState, type ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
@@ -58,7 +59,7 @@ export function taskLabel(a: TaskAction, databases: DatabaseRef[], t: T) {
     a.target === "document"
       ? t("im Eintrag", "in the record")
       : t(`in „${databases.find((d) => d.id === a.database)?.title || "?"}“`, `in “${databases.find((d) => d.id === a.database)?.title || "?"}”`);
-  const due = a.due === null ? "" : ` · ${t("fällig", "due")} ${a.due >= 0 ? "+" : "−"}${Math.abs(a.due)} ${t("Tage", "days")}`;
+  const due = a.due === null ? "" : ` · ${t("fällig", "due")} ${a.due >= 0 ? "+" : "−"}${counted(t, "days", Math.abs(a.due))}`;
   return t(`Aufgabe „${a.text}“ ${where}`, `task “${a.text}” ${where}`) + due;
 }
 

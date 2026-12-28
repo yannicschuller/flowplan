@@ -389,6 +389,9 @@ async function main() {
       context.setDefaultTimeout(10_000);
       const page = await context.newPage();
       page.on("pageerror", (e) => result.pageErrors.push(e.message.split("\n")[0]));
+      // What an error boundary caught is only in the console.
+      const logged: string[] = [];
+      page.on("console", (m) => void (m.type() === "error" && logged.push(m.text().split("\n")[0].slice(0, 200))));
       const ctx: SceneContext = {
         origin: origin!,
         ids,
@@ -400,7 +403,11 @@ async function main() {
         settle: () => settlePage(page),
         open: async (path: string) => {
           if (!scene.realTime) await page.clock.setFixedTime(FIXED_TIME);
-          await page.goto(path.startsWith("#") ? `${origin}/${path}` : `${origin}${path}`);
+          const url = path.startsWith("#") ? `${origin}/${path}` : `${origin}${path}`;
+          // The address that is open already: going there again would load
+          // nothing, and what the scene made meanwhile would be missing.
+          if (page.url() === url) await page.reload();
+          else await page.goto(url);
           if (path.startsWith("#")) await page.locator(".sidebar").first().waitFor({ state: "attached" });
           await settlePage(page);
         },
@@ -430,6 +437,8 @@ async function main() {
             // Popovers place themselves a frame after they open.
             await settlePage(page, scene.steps ? 1000 : 0);
             await page.waitForTimeout(200);
+            // The app's last resort (app/error.tsx) in place of the scene.
+            if (await page.locator(".app-error").count()) throw new Error(`The app crashed: ${[...result.pageErrors, ...logged].slice(-6).join(" · ")}`);
           })(),
           timeout,
           `Scene timed out after ${timeout / 1000}s`,

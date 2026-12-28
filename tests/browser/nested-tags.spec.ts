@@ -53,7 +53,7 @@ test("a path tag: ancestors, short chip, children suggested, tree and counts in 
   expect(parent.pagesWithin).toBe(1);
   await page.goto("/#tags");
   const cloud = page.getByRole("list", { name: "Alle Tags" });
-  await expect(cloud).toHaveClass(/tag-view-tree/);
+  await expect(page.locator(".tag-view-cloud").filter({ has: cloud })).toHaveClass(/tag-view-tree/);
   const branch = cloud.getByRole("list", { name: `Unter #${root}` });
   await expect(branch.getByRole("button", { name: /^Haut/ })).toBeVisible();
   await expect(cloud.getByRole("button", { name: new RegExp(`^${root}`) }).locator(".tag-view-count")).toHaveText("1");

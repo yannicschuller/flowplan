@@ -143,7 +143,7 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
 
   // The type scale: page title 40 px / 700 on wide windows.
   if (!phone && (page.viewportSize()?.width ?? 0) > 1200) {
-    const title = page.getByLabel("Seitentitel");
+    const title = page.getByRole("textbox", { name: "Seitentitel", exact: true });
     await expect.poll(() => title.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("700");
     await expect.poll(() => title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("40px");
   }

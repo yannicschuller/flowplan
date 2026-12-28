@@ -169,7 +169,9 @@ export function DatabaseWorkflow({
                 <caption>{t("Von (Zeile) nach (Spalte) erlaubt", "Allowed from (row) to (column)")}</caption>
                 <thead>
                   <tr>
-                    <th scope="col" />
+                    <th scope="col">
+                      <span className="sr-only">{t("Zeile", "Row")}</span>
+                    </th>
                     {options.map((o) => (
                       <th key={o} scope="col">
                         {o}

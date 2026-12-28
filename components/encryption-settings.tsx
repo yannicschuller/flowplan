@@ -82,7 +82,9 @@ export function EncryptionSettings({ status, onChange }: { status: EncryptionSta
               (objects.files === 0
                 ? t("Noch keine Dateien im Bucket.", "No files in the bucket yet.")
                 : objects.behind === 0
-                  ? t(`Alle ${objects.files} Dateien im Bucket sind verschlüsselt.`, `All ${objects.files} files in the bucket are encrypted.`)
+                  ? objects.files === 1
+                    ? t("Die Datei im Bucket ist verschlüsselt.", "The file in the bucket is encrypted.")
+                    : t(`Alle ${objects.files} Dateien im Bucket sind verschlüsselt.`, `All ${objects.files} files in the bucket are encrypted.`)
                   : t(
                       `${objects.behind} von ${objects.files} Dateien im Bucket sind noch nicht mit diesem Schlüssel verschlüsselt (von vorher oder mit einem früheren Schlüssel).`,
                       `${objects.behind} of ${objects.files} files in the bucket are not yet encrypted with this key (from before, or with an earlier key).`,
@@ -99,7 +101,7 @@ export function EncryptionSettings({ status, onChange }: { status: EncryptionSta
                   void run(async () => {
                     setNote("");
                     const r = await api<{ queued: number }>("/api/admin/encrypt-existing", {});
-                    setNote(t(`${r.queued} Dateien werden im Hintergrund verschlüsselt hochgeladen.`, `${r.queued} files are being uploaded encrypted in the background.`));
+                    setNote(r.queued === 1 ? t("1 Datei wird im Hintergrund verschlüsselt hochgeladen.", "1 file is being uploaded encrypted in the background.") : t(`${r.queued} Dateien werden im Hintergrund verschlüsselt hochgeladen.`, `${r.queued} files are being uploaded encrypted in the background.`));
                     onChange();
                   })
                 }

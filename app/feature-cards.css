@@ -125,7 +125,7 @@
   line-height: 1.35;
 }
 .feature-card.off .feature-card-body > strong {
-  opacity: 0.6;
+  color: var(--muted);
 }
 .feature-card-body > p {
   margin: 0;

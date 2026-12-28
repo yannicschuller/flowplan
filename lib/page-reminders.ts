@@ -29,6 +29,7 @@
 // out (late, as a missed one would). "Meine Erinnerungen" and the bells
 // show it as paused. When a recurring task is ticked off, its reminders
 // move on to the next one (shiftTaskReminders, moveRecordReminders).
+import { recordTitle } from "./record-title";
 import { z } from "zod";
 import { all, id, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -36,7 +37,6 @@ import { pageRole, requirePage } from "./permissions";
 import { requireRow } from "./row-documents";
 import { journalLocked } from "./journal-extras";
 import { mayHear } from "./comment-recipients";
-import { cellText } from "./cell-text";
 import { isEncryptedPage } from "./e2ee-server";
 import { Temporal, validZone } from "./date-values";
 import { doneRule, isDone, settingsSchema, type DatabaseSettings } from "./database-settings-schema";
@@ -100,7 +100,7 @@ async function titleOf(page: Page, rowId: string | null) {
   const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
   const cells = row ? (JSON.parse(row.cells || "{}") as Record<string, unknown>) : {};
-  return (fields[0] && cellText(cells[fields[0].id]).slice(0, 200)) || "";
+  return (await recordTitle(fields, cells)).slice(0, 200);
 }
 function shape(r: Stored, title: string, icon: string, paused = false, task = false): PageReminder {
   return {

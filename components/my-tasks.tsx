@@ -2046,7 +2046,7 @@ export function MyTasks({
       >
         <input
           type="checkbox"
-          aria-label={`${task.text} erledigt`}
+          aria-label={t(`${task.text} erledigt`, `${task.text} completed`)}
           checked={checked}
           disabled={busy === key}
           onChange={(e) => void change(task, { checked: e.target.checked })}

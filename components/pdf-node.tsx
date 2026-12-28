@@ -85,7 +85,7 @@ function ModelCard({ node, selected }: NodeViewProps) {
           {drawing ? <Blueprint size={30} weight="duotone" /> : <Cube size={30} weight="duotone" />}
         </span>
         <span className="model-card-text">
-          <span className="model-card-name">{name}</span>
+          <span className="model-card-name">{name}</span>{" "}
           <small>
             {format ? `${MODEL_FORMAT_LABELS[format]} · ` : ""}
             {drawing ? t("Im Zeichnungs-Viewer öffnen", "Open in drawing viewer") : t("Im 3D-Viewer öffnen", "Open in 3D viewer")}
@@ -102,12 +102,12 @@ function HtmlCard({ node, selected }: NodeViewProps) {
   const name = useLiveFileName(src, title) || "HTML";
   return (
     <NodeViewWrapper className={`html-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-html-file="true" data-title={title} contentEditable={false}>
-      <button type="button" className="model-card html-card" onClick={() => openHtml(src, name)} aria-label={t(`Vorschau von „${name}“ öffnen`, `Open preview of “${name}”`)}>
+      <button type="button" className="model-card html-card" onClick={() => openHtml(src, name)}>
         <span className="model-card-icon" aria-hidden>
           <FileHtml size={30} weight="duotone" />
         </span>
         <span className="model-card-text">
-          <span className="model-card-name">{name}</span>
+          <span className="model-card-name">{name}</span>{" "}
           <small>HTML · {t("Vorschau öffnen", "Open preview")}</small>
         </span>
       </button>

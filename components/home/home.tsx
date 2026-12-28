@@ -19,6 +19,7 @@ import { isServerKind, type HomeLayout } from "@/lib/home-layout-schema";
 import { HomeEnvContext, WidgetBody, WidgetFrame, widgetHidden, type HomeEnv, type WidgetResult } from "./widgets";
 import { localDay, localZone } from "./format";
 import { headerStyle } from "./look";
+import { ScreenHeading } from "../screen-heading";
 import { HOME_WIDGET_MODULE, moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { useMasonry } from "../use-masonry";
@@ -207,6 +208,7 @@ export default function HomeScreen(props: HomeProps) {
         <div className={`home-content density-${look.density} width-${look.width}${editing ? " editing" : ""}`}>
           {editing && draft ? (
             <ViewBoundary>
+            <ScreenHeading title={t("Startseite", "Home")} />
             <HomeEditor
               draft={draft}
               setDraft={setDraft}

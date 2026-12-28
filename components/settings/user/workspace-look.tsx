@@ -37,8 +37,8 @@ import { BrandAssetRow, uploadBrandFile } from "../brand-assets";
 
 // Flowplan's own colours (app/globals.css), for the preview of the default.
 const DEFAULT_COLOURS: Record<Mode, { text: string; muted: string; blue: string; blueLight: string; onAccent: string }> = {
-  light: { text: "#1d1c22", muted: "#6f6b78", blue: "#3b3fd8", blueLight: "#ecebfc", onAccent: "#ffffff" },
-  dark: { text: "#ecebf1", muted: "#8e8a98", blue: "#959bff", blueLight: "#2a2a55", onAccent: "#121117" },
+  light: { text: "#1d1c22", muted: "#696572", blue: "#3b3fd8", blueLight: "#ecebfc", onAccent: "#ffffff" },
+  dark: { text: "#ecebf1", muted: "#9995a3", blue: "#959bff", blueLight: "#2a2a55", onAccent: "#121117" },
 };
 
 const sameTheme = (a: WorkspaceTheme | null, b: WorkspaceTheme | null) => JSON.stringify(normalizeTheme(a ?? {})) === JSON.stringify(normalizeTheme(b ?? {}));

@@ -162,7 +162,7 @@ function ChatDefault() {
       </SettingRow>
       <SettingRow
         label={t("Chat überall einschalten", "Switch chat on everywhere")}
-        description={done === null ? t("In allen bestehenden Arbeitsbereichen.", "In all existing workspaces.") : t(`Eingeschaltet in ${done} Arbeitsbereichen.`, `Switched on in ${done} workspaces.`)}
+        description={done === null ? t("In allen bestehenden Arbeitsbereichen.", "In all existing workspaces.") : done === 1 ? t("Eingeschaltet in 1 Arbeitsbereich.", "Switched on in 1 workspace.") : t(`Eingeschaltet in ${done} Arbeitsbereichen.`, `Switched on in ${done} workspaces.`)}
       >
         <button type="button" className="button compact" disabled={busy} onClick={() => void allOn()}>
           {t("Jetzt einschalten", "Switch on now")}

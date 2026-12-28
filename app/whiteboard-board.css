@@ -223,7 +223,7 @@ a.wb-mention:hover {
   --hover: #ebe8e0;
   --border: #e4e0d6;
   --text: #1d1c22;
-  --muted: #6f6b78;
+  --muted: #696572;
   --secondary: #5e5a66;
   color: var(--paint-grey-25);
   color-scheme: light;
@@ -1189,7 +1189,7 @@ p.wb-frame-notes {
   --hover: #29272f;
   --border: #2e2c35;
   --text: #ecebf1;
-  --muted: #8e8a98;
+  --muted: #9995a3;
   --secondary: #b3afbd;
   color: var(--text);
   color-scheme: dark;

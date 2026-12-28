@@ -185,8 +185,9 @@ test("a notification's ⋯ menu works with the keyboard and lies above the rows"
   await page.keyboard.press("Home");
   await expect(items.first()).toBeFocused();
   // The shared dropdown, above every row (not under the next one).
-  await expect(menu).toHaveClass(/\bdropdown\b/);
-  const top = await menu.evaluate((el) => {
+  // On a phone the menu lies in the sheet, which is that dropdown.
+  const surface = page.locator(".dropdown").filter({ has: items.first() });
+  const top = await surface.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + box.width / 2, box.bottom - 6);
     return { inside: !!hit && el.contains(hit), z: getComputedStyle(el).zIndex };

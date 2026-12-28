@@ -203,7 +203,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
   goRef.current = go;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("[role=dialog]:not(.present-remote), [role=alertdialog]")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("[role=dialog]:not(.present-remote-overlay), [role=alertdialog]")) return;
       const at = live.current.index;
       const step: Record<string, number> = {
         ArrowRight: at + 1,
@@ -239,18 +239,18 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
 
   if (ended)
     return (
-      <main className="present-remote present-remote-ended">
+      <div className="present-remote present-remote-ended">
         <p role="status">{t("Die Präsentation auf dem Bildschirm ist beendet. Vielleicht präsentiert dort jetzt jemand anderes.", "The presentation on the display has ended. Maybe somebody else presents there now.")}</p>
         <button type="button" className="button primary" onClick={onClose}>
           {t("Schließen", "Close")}
         </button>
-      </main>
+      </div>
     );
   if (!info)
     return (
-      <main className="present-remote present-remote-ended">
+      <div className="present-remote present-remote-ended">
         <p role="status">{offline ? t("Keine Verbindung. Es wird weiter versucht …", "No connection. Still trying …") : t("Lädt …", "Loading …")}</p>
-      </main>
+      </div>
     );
   const slide = slides[index],
     next = slides[index + 1];
@@ -258,7 +258,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
   const at = SCALES.findIndex((s) => s >= zoom.scale);
   return (
-    <main className="present-remote" aria-label={t("Fernbedienung der Präsentation", "Presentation remote")}>
+    <div className="present-remote">
       <header className="present-remote-header">
         <h1>{info.title || t("Ohne Titel", "Untitled")}</h1>
         <span className="present-remote-where">
@@ -326,7 +326,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
         )}
       </section>
       {phone && <PhoneCode id={id} onClose={() => setPhone(false)} />}
-    </main>
+    </div>
   );
 }
 

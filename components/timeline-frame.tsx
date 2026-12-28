@@ -783,17 +783,18 @@ export function OffscreenChip({
     last = w.start + (view.left + lane.width) / dayWidth;
   const side = range.end + 1 <= first ? "left" : range.start >= last ? "right" : null;
   if (!side) return null;
+  const day = text ?? format(range.start, tag, { day: "numeric", month: "short" });
   return (
     <button
       type="button"
       className={`timeline-offscreen ${side}`}
       style={{ left: side === "left" ? view.left + 6 : view.left + lane.width - 6 }}
-      aria-label={label}
+      aria-label={`${label}, ${day}`}
       title={title || label}
       onClick={() => frame.goTo(range.start - 2)}
     >
       <span aria-hidden="true">{side === "left" ? "←" : "→"}</span>
-      {text ?? format(range.start, tag, { day: "numeric", month: "short" })}
+      {day}
     </button>
   );
 }

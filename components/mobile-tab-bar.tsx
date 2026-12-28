@@ -401,7 +401,7 @@ export function MobileTabBar({
       >
         <span className="mobile-tab-icon" aria-hidden="true">
           <Bell size={22} weight={current === "inbox" ? "fill" : "regular"} />
-          {unread > 0 && <span className="mobile-tab-badge">{unread > 99 ? "99+" : unread}</span>}
+          {unread > 0 && <span className="mobile-tab-badge" data-count={unread > 99 ? "99+" : unread} />}
         </span>
         {/* One line of about 70 px: languages whose inbox has a long name
             use its short word here (#1574). */}
@@ -426,7 +426,7 @@ export function MobileTabBar({
       >
         <span className="mobile-tab-icon" aria-hidden="true">
           {menuOpen ? <X size={22} /> : <List size={22} />}
-          {newTasks + mailUnread > 0 && !menuOpen && <span className="mobile-tab-badge">{newTasks + mailUnread > 99 ? "99+" : newTasks + mailUnread}</span>}
+          {newTasks + mailUnread > 0 && !menuOpen && <span className="mobile-tab-badge" data-count={newTasks + mailUnread > 99 ? "99+" : newTasks + mailUnread} />}
         </span>
         {/* Part of the name ("Navigation öffnen"), as WCAG 2.5.3 asks of a visible label. */}
         <span aria-hidden="true">{t("Navigation", "Navigation")}</span>

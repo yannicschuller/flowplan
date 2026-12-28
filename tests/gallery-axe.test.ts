@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { KNOWN_FILE, causesOf, compareKnown } from "../scripts/gallery/axe-check";
+import { KNOWN_FILE, causesOf, compareKnown, knownText } from "../scripts/gallery/axe-check";
 import type { AxeFinding } from "../scripts/gallery/axe";
 import { SCENES } from "../scripts/gallery/scenes";
 import { STATES, WAYS } from "../scripts/gallery/states";
@@ -25,6 +25,15 @@ test("the list of known axe findings has every cause once", () => {
   const { causes } = JSON.parse(readFileSync(KNOWN_FILE, "utf8")) as { causes: { rule: string; where: string }[] };
   const keys = causes.map((c) => `${c.rule} ${c.where}`);
   assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
+});
+
+test("a cause that stays keeps its reason when the list is written again", () => {
+  const list = [
+    { rule: "region", where: "div.toast", impact: "moderate", reason: "Meant that way." },
+    { rule: "button-name", where: "button.x", impact: "critical" },
+  ];
+  const written = JSON.parse(knownText(list)).causes as { rule: string; reason?: string }[];
+  assert.deepEqual(written.map((c) => [c.rule, c.reason]), [["button-name", undefined], ["region", "Meant that way."]]);
 });
 
 // The nightly site, the visual baselines and the pull requests' screenshots

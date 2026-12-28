@@ -200,7 +200,7 @@ test("the meeting block: one handle at its header, none for its parts, inner blo
   await handle.click();
   const menu = page.getByRole("menu", { name: "Besprechung · Wochentermin" });
   await expect(menu).toBeVisible();
-  await expect(menu.locator(".block-menu-kind")).toHaveText("Besprechung");
+  await expect(page.locator(".block-menu-kind")).toHaveText("Besprechung");
   await expect(menu.getByRole("menuitem", { name: "Duplizieren" })).toBeEnabled();
   await expect(menu.getByRole("menuitem", { name: "Löschen" })).toBeEnabled();
   await page.keyboard.press("Escape");

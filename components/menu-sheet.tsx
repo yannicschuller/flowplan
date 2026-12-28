@@ -6,8 +6,9 @@
 // menu rises from the bottom edge as a sheet with the grab handle and the
 // SheetHeader (title, close) of the building blocks, is swiped down to
 // close (components/sheet-drag.ts) and keeps clear of the home indicator
-// and the keyboard (app/mobile-ux.css, .menu-sheet). Its items, roles and
-// arrow keys stay Radix's.
+// and the keyboard (app/mobile-ux.css, .menu-sheet). Its items and arrow
+// keys stay Radix's. The sheet is a dialog with the menu in it: a title and
+// a close button are no entries of a menu (screen readers count those).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
 import { useMedia } from "./use-media";
@@ -29,7 +30,7 @@ const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSh
 // Such a release counts only after the pointer was moved to the entry.
 let press: { x: number; y: number; inMenu: boolean } | null = null;
 if (typeof window !== "undefined")
-  window.addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, inMenu: e.target instanceof Element && !!e.target.closest("[role=menu]") }), true);
+  window.addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, inMenu: e.target instanceof Element && !!e.target.closest("[data-radix-menu-content]") }), true);
 const openingPress = (e: PointerEvent) => !!press && !press.inMenu && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8;
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
@@ -59,10 +60,15 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
   useEffect(() => {
     if (phone) void loadChrome();
   }, [phone]);
+  // The menu inside the sheet has the sheet's name (Radix: its button's).
+  const nameItems = useCallback((node: HTMLDivElement | null) => {
+    const name = node?.parentElement?.getAttribute("aria-labelledby");
+    if (name) node!.setAttribute("aria-labelledby", name);
+  }, []);
   return (
     <Dropdown.Content
       {...props}
-      {...(phone ? { side: "bottom" as const, align: "center" as const, avoidCollisions: false, sideOffset: 0 } : {})}
+      {...(phone ? { role: "dialog", "aria-orientation": undefined, side: "bottom" as const, align: "center" as const, avoidCollisions: false, sideOffset: 0 } : {})}
       ref={setRef}
       onPointerUpCapture={(e) => {
         props.onPointerUpCapture?.(e);
@@ -75,7 +81,13 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
           <MenuSheetChrome element={element} label={props["aria-label"]} sheetTitle={sheetTitle} />
         </Suspense>
       )}
-      {children}
+      {phone ? (
+        <div ref={nameItems} role="menu" aria-orientation="vertical" aria-label={props["aria-label"]} className="menu-sheet-items">
+          {children}
+        </div>
+      ) : (
+        children
+      )}
     </Dropdown.Content>
   );
 });

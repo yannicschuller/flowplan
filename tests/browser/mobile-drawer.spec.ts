@@ -240,3 +240,32 @@ test("the closed drawer takes no taps: the buttons at the top left react", async
   await expectDrawer(page, true);
   await expect(drawer(page)).toHaveCSS("pointer-events", "auto");
 });
+
+// Closed, the drawer was only moved out of view: the Tab key walked through
+// all of its rows, unseen, before it reached the page.
+test("the keyboard passes the closed drawer, and reaches it once it is open", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
+  const { create } = await setUp(page, false);
+  const first = await create("document", "Drawer keyboard");
+  await page.goto(`/#page=${first.id}`);
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const inDrawer = () => page.evaluate(() => !!document.activeElement?.closest(".app-shell > .sidebar"));
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    expect(await inDrawer(), `Tab ${i + 1}`).toBe(false);
+  }
+
+  await page.locator(".topbar .mobile-menu").tap();
+  await expectDrawer(page, true);
+  await expect.poll(inDrawer).toBe(true);
+  await page.keyboard.press("Tab");
+  expect(await inDrawer()).toBe(true);
+
+  // Closed again with the focus in it: it goes to the page.
+  await page.keyboard.press("Escape");
+  await expectDrawer(page, false);
+  await expect.poll(inDrawer).toBe(false);
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+});

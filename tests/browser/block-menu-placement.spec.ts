@@ -49,14 +49,14 @@ test("the block menu opens left of the handle, its flyouts further left, with th
   await editor.getByText("Alpha", { exact: true }).hover();
   const alpha = handle(page, "Absatz · Alpha");
   await alpha.click();
-  const menu = page.getByRole("menu", { name: "Absatz · Alpha" });
+  const menu = page.getByRole("dialog", { name: "Absatz · Alpha" });
   await expect(menu).toBeVisible();
   const h = (await settled(alpha));
   const m = (await settled(menu));
   // Its right edge beside the handle, not over the text.
   expect(m.x + m.width).toBeLessThanOrEqual(h.x);
   expect(h.x - (m.x + m.width)).toBeLessThan(12);
-  await expect(menu.locator(".block-menu-kind")).toHaveText("Absatz");
+  await expect(page.locator(".block-menu-kind")).toHaveText("Absatz");
   // Rows about 28–30 px with a mouse.
   const row = (await settled(menu.getByRole("menuitem", { name: "Duplizieren" })));
   expect(row.height).toBeGreaterThanOrEqual(26);
@@ -118,17 +118,17 @@ test("the block menu opens left of the handle, its flyouts further left, with th
   expect(f.x + f.width, JSON.stringify({ f, m2, h2 })).toBeLessThanOrEqual(m2.x + 4);
   await page.screenshot({ path: `${RESULTS}/block-menu-left.png` });
   // The search hides the heading; the entries still work.
-  const search = menu.getByRole("searchbox", { name: "Aktionen und Blocktypen suchen" });
+  const search = page.getByRole("searchbox", { name: "Aktionen und Blocktypen suchen" });
   await search.fill("dupl");
   await expect(flyout).toHaveCount(0);
-  await expect(menu.locator(".block-menu-kind")).toHaveCount(0);
+  await expect(page.locator(".block-menu-kind")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(editor.getByText("Alpha", { exact: true })).toHaveCount(2);
 
   // A task: the menu is the task list's kind.
   await editor.getByText("Einkaufen", { exact: true }).hover();
   await handle(page, "Aufgabe · Einkaufen").click();
-  await expect(page.getByRole("menu", { name: "Aufgabe · Einkaufen" }).locator(".block-menu-kind")).toHaveText("Aufgabenliste");
+  await expect(page.getByRole("dialog", { name: "Aufgabe · Einkaufen" }).locator(".block-menu-kind")).toHaveText("Aufgabenliste");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -147,7 +147,7 @@ test("without room left of the handle, the menu opens right of it (#253)", async
   // A narrow window (not yet a phone): no room for the menu left of the handle.
   expect(near.x).toBeLessThan(290);
   await alpha.click();
-  const menu = page.getByRole("menu", { name: "Absatz · Alpha" });
+  const menu = page.getByRole("dialog", { name: "Absatz · Alpha" });
   await expect(menu).toBeVisible();
   const m = (await settled(menu));
   expect(m.x).toBeGreaterThanOrEqual(near.x + near.width);

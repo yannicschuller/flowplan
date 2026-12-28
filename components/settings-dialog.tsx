@@ -42,7 +42,7 @@
 //     Speichern (children): at a group's foot or as the dialog's `footer`;
 //     render it only while something changed, or always for a form that
 //     saves as a whole.
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { CaretRight, type Icon } from "@phosphor-icons/react";
 import { Modal } from "./ui";
 import { SaveState, type SaveStatus } from "./settings-ui";
@@ -170,6 +170,10 @@ export function SettingsSection({ title, hint, status, children, className = "" 
   );
 }
 
+// The level of the groups' titles: below a dialog's title (h2) by default,
+// right below the screen's own (h1) where a screen is made of groups.
+export const GroupHeading = createContext<"h2" | "h3">("h3");
+
 // A bordered group of rows with a small uppercase label.
 export function SettingsGroup({
   title,
@@ -189,14 +193,15 @@ export function SettingsGroup({
   id?: string;
 }) {
   const titleId = useId();
+  const Title = useContext(GroupHeading);
   const classes = `sd-group${danger ? " sd-danger" : ""}${className ? ` ${className}` : ""}`;
   const named = labelled && !!title;
   const inner = (
     <>
       {title && (
-        <h4 className="sd-group-title" id={titleId}>
+        <Title className="sd-group-title" id={titleId}>
           {title}
-        </h4>
+        </Title>
       )}
       {children}
     </>

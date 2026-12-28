@@ -142,7 +142,7 @@ test("the viewer's Als Datenbank: the shown sheet as a new database next to the 
   await page.keyboard.type("Zahlen:");
   await page.keyboard.press("Enter");
   await drop(page, [{ name: "umsatz.xlsx", type: XLSX, data: book }]);
-  const card = page.getByLabel("Dokumentinhalt", { exact: true }).getByRole("button", { name: "Vorschau von „umsatz.xlsx“ öffnen" });
+  const card = page.getByLabel("Dokumentinhalt", { exact: true }).getByRole("button", { name: /^umsatz\.xlsx .*Vorschau öffnen/ });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.click();
   const viewer = page.getByRole("dialog", { name: "umsatz.xlsx" });

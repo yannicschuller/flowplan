@@ -203,7 +203,7 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
           {info.reviews.length === 0 ? (
             <p className="muted">{t("Noch nicht gelernt.", "Not studied yet.")}</p>
           ) : (
-            <div className="study-info-table-wrap">
+            <div className="study-info-table-wrap" tabIndex={0} role="group" aria-label={t("Verlauf", "History")}>
               <table className="study-info-table">
                 <thead>
                   <tr>

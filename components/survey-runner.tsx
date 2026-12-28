@@ -493,7 +493,9 @@ function Answer({
           <table className="survey-matrix">
             <thead>
               <tr>
-                <th scope="col" />
+                <th scope="col">
+                  <span className="sr-only">{t("Zeile", "Row")}</span>
+                </th>
                 {q.columns.map((c) => (
                   <th scope="col" key={c}>
                     {c}

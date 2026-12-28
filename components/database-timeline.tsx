@@ -979,7 +979,7 @@ export default function DatabaseTimeline({
       const count = line.type === "group" ? line.count : descendants(outline.childrenOf, id).length;
       const text =
         line.type === "group"
-          ? t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)}, ${count} Einträge`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)}, ${count} records`)
+          ? count === 1 ? t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)}, 1 Eintrag`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)}, 1 record`) : t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)}, ${count} Einträge`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)}, ${count} records`)
           : t(`${name}: ${dayKey(summary.start)} bis ${dayKey(summary.end)} (aus ${count} Untereinträgen)`, `${name}: ${dayKey(summary.start)} to ${dayKey(summary.end)} (from ${count} sub-records)`);
       const side = box ? besideLabel(box, width) : null;
       return (

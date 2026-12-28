@@ -559,7 +559,10 @@ html:has(.booking-embed-clear) {
   gap: var(--space-4);
   padding: var(--space-4) 22px;
 }
-.booking-numbers h4 {
+.booking-numbers h3 {
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
   margin: 0 0 var(--space-2);
   overflow-wrap: anywhere;
 }

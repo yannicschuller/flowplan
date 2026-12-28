@@ -110,7 +110,6 @@ export function InkToolbar({
               aria-checked={on}
               aria-label={label}
               aria-haspopup={hasPanel ? "dialog" : undefined}
-              aria-expanded={hasPanel ? panel === "tool" : undefined}
               title={label + toolKey(id) + (hasPanel ? ` – ${t("noch einmal tippen für Einstellungen", "tap again for settings")}` : "")}
               className={`${on ? "active" : ""}${hasPanel && panel === "tool" ? " is-open" : ""}`}
               onClick={(e) => {

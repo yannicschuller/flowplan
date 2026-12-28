@@ -11,7 +11,7 @@ export function PageMissing({ status, onBack, onHome }: { status: number; onBack
   return (
     <div className="empty-state page-missing" role="alert" data-status={status}>
       <FileX size={38} aria-hidden="true" />
-      <h3>{t("Diese Seite gibt es nicht (mehr) – oder du hast keinen Zugriff", "This page doesn't exist (any more) – or you have no access")}</h3>
+      <h2>{t("Diese Seite gibt es nicht (mehr) – oder du hast keinen Zugriff", "This page doesn't exist (any more) – or you have no access")}</h2>
       <ul className="page-missing-reasons">
         <li>
           <strong>{t("Gelöscht?", "Deleted?")}</strong>{" "}

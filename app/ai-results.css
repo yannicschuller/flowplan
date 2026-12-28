@@ -226,7 +226,7 @@
   font-size: var(--text-sm);
   white-space: nowrap;
 }
-.ai-results-items > li.blocked :is(input, .fp-select, .icon-button, .ai-results-source) {
+.ai-results-items > li.blocked :is(input, .fp-select, .icon-button) {
   opacity: 0.55;
 }
 .ai-results-items > li.blocked .fp-select > .fp-select-native {

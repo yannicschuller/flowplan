@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "In einem schmalen Fenster wählte das Loslassen der Maustaste manchmal gleich einen Eintrag des Menüs, das sich gerade erst geöffnet hatte.",
+  "en": "In a narrow window, letting go of the mouse button sometimes chose an entry of the menu that had only just opened.",
+  "fr": "Dans une fenêtre étroite, relâcher le bouton de la souris choisissait parfois une entrée du menu qui venait de s’ouvrir.",
+  "zh": "在窄窗口中，松开鼠标按钮有时会直接选中刚刚打开的菜单中的某一项。"
+}

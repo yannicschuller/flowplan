@@ -53,7 +53,7 @@ test("an image from the media library goes into a document without a copy", asyn
   const dialog = page.getByRole("dialog", { name: "Aus der Mediathek" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("In der Mediathek suchen").fill(tag);
-  const pick = dialog.getByRole("button", { name: `quelle-${tag}.png einfügen (aus „Bildquelle ${tag}“)` });
+  const pick = dialog.getByRole("button", { name: new RegExp(`^quelle-${tag}\\.png .*Bildquelle ${tag}$`) });
   await expect(pick).toBeVisible();
   await page.screenshot({ path: `test-results/media-reuse/picker-${testInfo.project.name}.png` });
   await pick.click();

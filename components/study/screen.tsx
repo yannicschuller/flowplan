@@ -171,7 +171,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
       {due && !decks.length && (
         <div className="study-empty">
           <Cards size={32} aria-hidden />
-          <h3>{t("Noch keine Lernkarten", "No flashcards yet")}</h3>
+          <h2>{t("Noch keine Lernkarten", "No flashcards yet")}</h2>
           <p className="muted">
             {t(
               "Erstelle eine neue Datenbank der Art „Lernkarten“ oder füge einer Datenbank die Ansicht „Lernen“ hinzu – jeder Eintrag wird zur Karte.",
@@ -186,13 +186,13 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
               cards in the learning phase and due reviews. "Fällig" is only
               the reviews, the same word as in each deck's counts below. */}
           <div className="study-screen-total" aria-live="polite">
-            <h3 id="study-screen-today">
+            <h2 id="study-screen-today">
               {total === 0
                 ? t("Für heute ist alles gelernt.", "Everything is studied for today.")
                 : total === 1
                   ? t("Heute dran: 1 Karte", "Today: 1 card")
                   : t(`Heute dran: ${total} Karten`, `Today: ${total} cards`)}
-            </h3>
+            </h2>
             {total > 0 && <StudyCounts counts={sum} />}
           </div>
           <div className="study-actions">

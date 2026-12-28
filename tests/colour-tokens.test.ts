@@ -30,6 +30,14 @@ test("--danger keeps 4.5:1 as text and --on-danger 4.5:1 on --danger-solid, ligh
   }
 });
 
+test("grey text keeps 4.5:1 on every ground it stands on, selected rows and tinted areas included", () => {
+  for (const [name, block] of [["light", light], ["dark", dark]] as const)
+    for (const ground of ["bg", "surface", "hover", "blue-light"]) {
+      const ratio = contrast(token(block, "muted"), token(block, ground));
+      assert.ok(ratio >= 4.5, `${name}: --muted on --${ground} ${ratio.toFixed(2)}`);
+    }
+});
+
 test("no style sheet uses the undefined --red or --background, nor a fallback for --danger (#678)", () => {
   for (const [file, text] of stylesheets()) {
     assert.ok(!/var\(--red\b/.test(text), `${file}: var(--red)`);

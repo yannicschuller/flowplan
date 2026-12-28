@@ -202,6 +202,14 @@ label.theme-editor-number {
   pointer-events: none;
   user-select: none;
 }
+/* The light pane inside a dark app: the chips' light pair (app/globals.css),
+   which only the root declares. */
+.theme-preview-pane[data-theme="light"] {
+  --chip-blue-bg: #e9f0fc;
+  --chip-blue-fg: #3f6aa8;
+  --chip-green-bg: #e8f3ec;
+  --chip-green-fg: #3f6d52;
+}
 .theme-preview-app {
   position: absolute;
   top: 0;

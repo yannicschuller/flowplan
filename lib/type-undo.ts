@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { all, id, one, run } from "./db";
 import { databaseVersionJson } from "./database-operations";
 import { holdsValues } from "./removed-field-values";
+import { pairedFields, reconnectPairs } from "./relation-sync";
 import { packVersion, versionHtml } from "./version-payload";
 import type { Field, Identity, Page } from "./types";
 
@@ -27,7 +28,7 @@ export const retypedFields = (before: Field[], after: Field[]) =>
 // Before the values change; null: there are none to bring back.
 export async function versionBeforeTypes(pageId: string, before: Field[], after: Field[]) {
   const ids = retypedFields(before, after);
-  return ids.length && (await holdsValues(pageId, ids)) ? { ids, json: await databaseVersionJson(pageId) } : null;
+  return ids.length && ((await holdsValues(pageId, ids)) || (await pairedFields(pageId, ids))) ? { ids, json: await databaseVersionJson(pageId) } : null;
 }
 // After it: stores that version with the fingerprints; its id.
 export async function keepTypeVersion(user: Identity, page: Page, { ids, json }: { ids: string[]; json: string }) {
@@ -46,17 +47,19 @@ export async function keepTypeVersion(user: Identity, page: Page, { ids, json }:
 }
 
 // The values to bring back from the caller's own version `versionId`, read
-// before the types change back; the function writes them after it.
+// before the types change back; `values` writes them after it.
 export async function valuesBeforeTypes(user: Identity, pageId: string, versionId: string, before: Field[], after: Field[]) {
   const stored = await one<{ html: string | null; html_gzip: Uint8Array | null }>(
     "SELECT html,html_gzip FROM snapshots WHERE id=? AND page_id=? AND created_by=?",
     versionId, pageId, user.id,
   );
-  const data = stored && (JSON.parse(versionHtml(stored)) as { database: { fields: Field[] }; rows: { id: string; cells: Cells }[]; rowTemplates: { id?: string; cells: Cells }[]; typeChange?: Prints });
+  const data = stored && (JSON.parse(versionHtml(stored)) as { database: { fields: Field[] }; rows: { id: string; cells: Cells }[]; rowTemplates: { id?: string; cells: Cells }[]; typeChange?: Prints; relationPairs?: unknown });
   const back = new Map<string, Cells>();
+  let fields: string[] = [];
   if (data?.typeChange) {
     const changed = new Set(retypedFields(before, after));
     const ids = after.filter((f) => changed.has(f.id) && data.database.fields.some((o) => o.id === f.id && shape(o) === shape(f))).map((f) => f.id);
+    fields = ids;
     const old = new Map([...data.rows, ...data.rowTemplates].map((r) => [r.id, r.cells]));
     await eachRecord(pageId, (_table, row, cells) => {
       const was = old.get(row),
@@ -65,7 +68,7 @@ export async function valuesBeforeTypes(user: Identity, pageId: string, versionI
       if (mine.length) back.set(row, Object.fromEntries(mine.map((f) => [f, was![f]])));
     });
   }
-  return async () => {
+  const values = async () => {
     if (!back.size) return;
     await eachRecord(pageId, async (table, row, cells) => {
       const values = back.get(row);
@@ -74,4 +77,7 @@ export async function valuesBeforeTypes(user: Identity, pageId: string, versionI
       if (table === "rows") await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", pageId, row);
     });
   };
+  // Once the properties are stored: two-way relations follow each other again.
+  const pairs = async () => await reconnectPairs(user, pageId, data?.relationPairs, new Set(fields));
+  return { values, pairs };
 }

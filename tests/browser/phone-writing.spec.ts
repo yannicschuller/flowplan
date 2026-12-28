@@ -82,7 +82,7 @@ test("the bar fits what one is doing, the rest is behind Mehr", async ({ page })
   await expect.poll(async () => (await names(page)).slice(0, 3)).toEqual(["Fett", "Kursiv", "Link"]);
   await bar.getByRole("button", { name: "Mehr Formatierung" }).tap();
   const more = page.getByRole("menu", { name: "Mehr Formatierung" });
-  await expect(more).toHaveClass(/menu-sheet/);
+  await expect(page.locator(".menu-sheet").filter({ has: more })).toBeVisible();
   // Nothing is lost: styles, lists and alignment as rows, the rest by name.
   for (const name of ["Unterstrichen", "Durchgestrichen", "Inline-Code", "Hochgestellt", "Block nach oben", "Inline-Formel", "Wiederholen", "Inhaltsverzeichnis"]) await expect(more.getByText(name, { exact: true })).toHaveCount(1);
   await expect(more.getByRole("menuitemradio", { name: "Zentriert" })).toHaveCount(1);

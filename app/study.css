@@ -3,13 +3,13 @@
    ratings are tokens with a dark variant; a colour never stands alone –
    every button and swipe label has its word. */
 :root {
-  --study-again: #c2362f;
-  --study-hard: #a15c00;
-  --study-good: #1f7a3a;
+  --study-again: #b93029;
+  --study-hard: #935400;
+  --study-good: #1b6f34;
   --study-easy: #2c5fc9;
   --study-new: #2c5fc9;
   --study-learning: #b4441f;
-  --study-review: #1f7a3a;
+  --study-review: #1b6f34;
 }
 [data-theme="dark"] {
   --study-again: #f0857c;
@@ -36,11 +36,12 @@
   max-width: 520px;
   color: var(--muted);
 }
-.study-empty h3 {
+.study-empty h2 {
   color: var(--text);
   margin: 0;
+  font-size: var(--text-base);
 }
-.study-today h3 {
+.study-today h2 {
   margin: 0 0 10px;
   font-size: var(--text-lg);
 }
@@ -417,8 +418,9 @@
 }
 .study-reveal kbd,
 .study-rate kbd {
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  color: inherit;
   font-size: var(--text-xs);
-  opacity: 0.75;
 }
 .study-ratings {
   display: grid;
@@ -958,7 +960,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.study-import-preview h4 {
+.study-import-preview h3 {
+  line-height: inherit;
   margin: 0 0 4px;
   font-size: var(--text-md);
 }
@@ -1297,7 +1300,7 @@
   align-items: baseline;
   gap: 4px 14px;
 }
-.study-today .study-screen-total h3 {
+.study-today .study-screen-total h2 {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 600;

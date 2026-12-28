@@ -126,6 +126,11 @@
     box-shadow: var(--shadow);
     animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
   }
+  /* The entries (role menu, components/menu-sheet.tsx) lie in the sheet as
+     if they were its own children. */
+  .menu-sheet > .menu-sheet-items {
+    display: contents;
+  }
   .menu-sheet > .modal-heading {
     margin-bottom: var(--space-2);
   }
@@ -328,7 +333,7 @@
   .home-agenda-day h3,
   .home-board-column h3,
   .home-gallery h3,
-  .empty-state :is(h2, h3),
+  .empty-state :is(h1, h2, h3),
   .ui-empty-state-title,
   .login-card h1,
   .public-page h1,

@@ -130,7 +130,7 @@ test("chat text not sent yet survives the end of the app, for this account and u
   const channel = (db.prepare("SELECT id FROM chat_channels WHERE space_id=? AND general=1").get(spaceId) as { id: string }).id;
   expect(channel).toBeTruthy();
   const context = page.context();
-  const field = (p: Page) => p.getByRole("combobox", { name: "Nachricht an #Allgemein" });
+  const field = (p: Page) => p.getByRole("textbox", { name: "Nachricht an #Allgemein" });
   // A new tab of the same browser: what the system ended starts anew.
   const chat = async () => {
     const next = await context.newPage();

@@ -1,3 +1,4 @@
+import { recordTitle } from "./record-title";
 import { z } from "zod";
 import { all, id, lockFor, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -5,7 +6,6 @@ import { pageRole } from "./permissions";
 import { rowRole } from "./row-access";
 import { hiddenFieldsFor } from "./field-access";
 import { requireRow } from "./row-documents";
-import { cellText } from "./database";
 import {
   formatDateValue,
   validDateValue,
@@ -308,10 +308,7 @@ export async function processDateReminders(
       hiddenFor.set(hiddenKey, await hiddenFieldsFor(person, page, fields.get(reminder.page_id)!, role));
     if (hiddenFor.get(hiddenKey)!.has(field.id)) continue;
     const cells = JSON.parse(reminder.cells) as Record<string, unknown>;
-    const titleField = fields.get(reminder.page_id)![0];
-    const title =
-      (titleField && cellText(cells[titleField.id]).slice(0, 200)) ||
-      "Ohne Titel";
+    const title = (await recordTitle(fields.get(reminder.page_id)!, cells)).slice(0, 200) || "Ohne Titel";
     await transaction(async () => {
       if (
         !(await run(

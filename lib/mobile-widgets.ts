@@ -12,6 +12,7 @@
 // not entered ("locked") and only a status for end-to-end encrypted spaces,
 // whose content the server cannot read anyway. Titles follow the language
 // of the profile, else the app's (`lang`, Accept-Language).
+import { recordTitle } from "./record-title";
 import { serverError } from "./request-context";
 import { toPlain } from "./inline-markdown";
 import { createHash } from "node:crypto";
@@ -270,9 +271,9 @@ export async function valueText(field: Field, value: unknown, where: { zone?: st
       return typeof value === "object" && !Array.isArray(value) ? "" : cellText(value);
   }
 }
-export const rowTitle = (loaded: Pick<Loaded, "fields" | "shown">, row: Row) => {
+export const rowTitle = async (loaded: Pick<Loaded, "fields" | "shown">, row: Row) => {
   const first = loaded.fields[0];
-  return first && loaded.shown.includes(first) ? clip(cellText(row.cells[first.id])) || untitled() : untitled();
+  return first && loaded.shown.includes(first) ? clip(await recordTitle(loaded.fields, row.cells)) || untitled() : untitled();
 };
 
 // What an action sends back unchanged: links and identities are never cut.
@@ -432,7 +433,7 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
           source: "row",
           pageId: page.id,
           rowId: row.id,
-          text: rowTitle({ fields, shown }, row),
+          text: await rowTitle({ fields, shown }, row),
           due: date,
           done: finished,
           page: database,
@@ -530,7 +531,7 @@ export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
         source: "row",
         pageId: access.page.id,
         rowId: row.id,
-        text: rowTitle(loaded, row),
+        text: await rowTitle(loaded, row),
         due,
         done: false,
         page: heading,
@@ -658,7 +659,7 @@ export async function sourceEvents(user: Identity, src: { pageId: string; viewId
         const covered = range.timed ? zonedDay(startMs!, zone) <= d && d <= zonedDay(Math.max(startMs!, endMs! - 1), zone) : o.from <= d && d <= shift(o.from, Temporal.PlainDate.from(startDay).until(endDay, { largestUnit: "days" }).days);
         if (!covered) continue;
         events.push({
-          title: rowTitle(loaded, row),
+          title: await rowTitle(loaded, row),
           day: d,
           start: range.timed ? new Date(startMs!).toISOString() : o.from,
           end: range.timed ? new Date(endMs!).toISOString() : shift(o.from, Temporal.PlainDate.from(startDay).until(endDay, { largestUnit: "days" }).days),
@@ -843,7 +844,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
       properties: props.map((f) => clip(f.name, 30)),
       items: await mapAsync(loaded.rows.slice(0, config.max), async (row) => ({
         id: row.id,
-        title: rowTitle(loaded, row),
+        title: await rowTitle(loaded, row),
         values: await mapAsync(props, async (f) => clip(await valueText(f, row.cells[f.id], where), 40)),
         url: url(access.page.id, row.id),
       })),
@@ -1212,11 +1213,11 @@ async function formsData(ctx: Context, config: WidgetConfig<"forms">) {
     new: fresh.length,
     since: new Date(since).toISOString(),
     url: url(access.page.id),
-    items: rows.slice(0, config.max).map((r) => {
+    items: await mapAsync(rows.slice(0, config.max), async (r) => {
       const cells = parse<Record<string, unknown>>(r.cells as unknown as string, {});
       return {
         id: r.id,
-        title: (fields[0] && shown.includes(fields[0]) ? clip(cellText(cells[fields[0].id])) : "") || untitled(),
+        title: (fields[0] && shown.includes(fields[0]) ? clip(await recordTitle(fields, cells)) : "") || untitled(),
         createdAt: `${String(r.created_at).replace(" ", "T")}Z`,
         new: String(r.created_at) >= sinceSql,
         url: url(access.page.id, r.id),

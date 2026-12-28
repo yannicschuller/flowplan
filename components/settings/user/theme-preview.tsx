@@ -183,7 +183,7 @@ const PREVIEW_WIDTH = 1024;
 
 export function ThemePreview({ theme, fonts = [] }: { theme: ThemeFile; fonts?: ThemeFont[] }) {
   return (
-    <div className="theme-preview" aria-hidden>
+    <div className="theme-preview" aria-hidden inert>
       <Pane theme={theme} mode="light" fonts={fonts} />
       <Pane theme={theme} mode="dark" fonts={fonts} />
     </div>

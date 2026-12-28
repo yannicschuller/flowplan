@@ -660,7 +660,7 @@ async function renderPublishedPage({
             );
           })}
           {records.length > 50 && (
-            <p className="muted">{records.length - 50} {t("weitere Einträge – in der Tabelle oder Liste zu sehen.", "more records – visible in the table or list.")}</p>
+            <p className="muted">{records.length === 51 ? t("1 weiterer Eintrag – in der Tabelle oder Liste zu sehen.", "1 more record – visible in the table or list.") : <>{records.length - 50} {t("weitere Einträge – in der Tabelle oder Liste zu sehen.", "more records – visible in the table or list.")}</>}</p>
           )}
         </div>
       ) : d && !record && activeView?.type === "checklist" ? (

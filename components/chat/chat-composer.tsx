@@ -360,8 +360,7 @@ export function ChatComposer({
           disabled={disabled}
           aria-label={label}
           placeholder={placeholder}
-          role="combobox"
-          aria-expanded={open}
+          // A text of several lines stays a text field (no combobox).
           aria-controls={open ? listId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={open ? `${listId}-${active}` : undefined}

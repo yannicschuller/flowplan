@@ -279,5 +279,10 @@ const css = `
 .api-props li, .api-responses li { margin: 0.15rem 0; }
 .api-type { color: var(--muted, #666); }
 .api-desc { color: var(--muted, #666); }
+/* Links among the words and lists: known without their colour, and with room
+   between them. */
+.api-docs :is(p, .api-type, .api-desc, .api-variants) a { text-decoration: underline; text-underline-offset: 2px; }
+.api-variants li { padding: 0.2rem 0; }
+.api-variants a { display: inline-block; min-height: 24px; }
 .api-required { color: var(--blue, #2a5aa0); font-size: 0.8em; }
 `;

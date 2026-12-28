@@ -85,6 +85,9 @@
   overflow: auto;
   background: var(--bg);
 }
+.present-remote-overlay:focus {
+  outline: none;
+}
 .present-remote {
   display: grid;
   grid-template-areas:

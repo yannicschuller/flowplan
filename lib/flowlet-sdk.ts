@@ -38,7 +38,7 @@ export const FLOWLET_SDK_CSS = `/* Flowplan Flowlet SDK 1 – base styles on the
   --fp-hover: #ebe8e0;
   --fp-border: #e4e0d6;
   --fp-text: #1d1c22;
-  --fp-muted: #6f6b78;
+  --fp-muted: #696572;
   --fp-accent: #3b3fd8;
   --fp-accent-soft: #ecebfc;
   --fp-accent-strong: #2c2fb5;

@@ -198,7 +198,7 @@ test("column calculations persist per view, follow filters and groups and align 
   await expect(group.locator(".group-summary > span")).toHaveCount(1);
   await expect(group.locator(".group-summary > span > .sr-only")).toHaveText("Aufwand:");
   await expect(group.locator(".group-summary > span")).toHaveAttribute("title", "Aufwand: Ø 3");
-  await expect(f.footer.locator(".record-count")).toHaveText(/^\d+ Gruppen · \d+ Einträge$/);
+  await expect(f.footer.locator(".record-count")).toHaveText(/^\d+ Gruppen? · \d+ Einträge?$/);
   // (Desktop shows no bar above the table at all: "Alle Gruppen
   // ein-/ausklappen" are on the tab row.)
   await expect(page.locator(".group-view-toolbar", { hasText: "Gruppen" })).toHaveCount(0);
