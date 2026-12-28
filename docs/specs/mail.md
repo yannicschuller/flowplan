@@ -300,6 +300,26 @@ where that is for good (`removesForGood`: in the trash, or without one),
 in a list, where `aria-selected` has no meaning: a chosen row says ",
 ausgewählt" in its name, and a status region announces the count.
 
+## Collapsed accounts
+
+Maintainer's decision for #1911. Code: `lib/mail-app/sidebar-folders.ts`
+(pure, `tests/mail-sidebar-folders.test.ts`), `components/mail/mail-sidebar.tsx`,
+`components/mail/collapsed-folders-dialog.tsx`.
+
+- **Which folders stay:** `settings.collapsedFolders` in the person's own
+  vault, `{ <account id>: [key] }`; a folder's key is its use (`:sent`) or its
+  path (`/Work/2026`). No entry: only the inbox. The open folder always shows.
+  Keys without a folder (deleted, renamed) are skipped, with none left the
+  inbox stands in. Shared mailboxes too: the shared account itself is not
+  touched. Chosen from the account's menu, which members have as well.
+- **What is collapsed:** `localStorage`, per person, account ids only
+  (`flowplan-mail-collapsed:<user>`). No vault write per click.
+- **Unread:** the heading's count adds up the hidden folders the sidebar has
+  counts for, without trash, junk, "All mail" and "Flagged".
+- **Older clients:** `normalizeContents` builds the settings anew from what it
+  knows, so a tab from before 0.17.1 that saves the vault drops the choice
+  (back to the inbox). What is collapsed is not affected.
+
 ## Website icons
 
 Maintainer's decision for #1903: fetched by the Flowplan server from the

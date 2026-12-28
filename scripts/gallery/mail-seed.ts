@@ -69,7 +69,7 @@ export function galleryMailVault(ctx: SceneContext) {
           sentSavedByServer: false,
         },
       ],
-      settings: { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: false, undoSeconds: 5, notify: false, contactsDatabase: null, iconAccounts: [] },
+      settings: { remoteSenders: [], aiNoticeSkip: false, markReadOnOpen: false, undoSeconds: 5, notify: false, contactsDatabase: null, iconAccounts: [], collapsedFolders: {} },
       recents: [],
       snippets: [
         { id: "snipthanks1", name: "thanks", text: "Thanks a lot, I'll get back to you by Friday." },

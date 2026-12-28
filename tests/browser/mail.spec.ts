@@ -294,6 +294,18 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
     await back.click();
     await expect(list).toBeVisible();
+
+    // The account's heading in the menu collapses it with a tap (#1911).
+    await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü/ }).click();
+    await page.getByRole("tab", { name: "Mail" }).click();
+    const sidebar = page.locator(".mail-sidebar");
+    const heading = sidebar.locator(".ui-section-header-label");
+    await expect(sidebar.getByRole("button", { name: "Gesendet", exact: true })).toBeVisible();
+    expect((await heading.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await heading.tap();
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar.getByRole("button", { name: "Gesendet", exact: true })).toHaveCount(0);
+    await expect(sidebar.getByRole("button", { name: /^Posteingang/ })).toBeVisible();
   } finally {
     await fake.close();
     mailClientOff();
@@ -815,6 +827,21 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await question.getByRole("button", { name: "Endgültig löschen" }).click();
     await expect(rows).toHaveCount(1);
     await expect.poll(() => count("Trash")).toBeLessThan(4);
+
+    // The row's own menu asks as well.
+    const left = count("Trash");
+    await links.nth(0).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Löschen (#)" }).click();
+    await expect(question).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(question).toBeHidden();
+    await expect(rows).toHaveCount(1);
+    expect(count("Trash")).toBe(left);
+    await links.nth(0).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Löschen (#)" }).click();
+    await question.getByRole("button", { name: "Endgültig löschen" }).click();
+    await expect(rows).toHaveCount(0);
+    await expect.poll(() => count("Trash")).toBe(0);
   } finally {
     await fake.close();
     mailClientOff();
@@ -864,6 +891,89 @@ test("mail: website icons – off by default, the initials at once, the icon fro
     await page.locator(".mail-sidebar").getByRole("button", { name: "Spam", exact: true }).click();
     await expect(rows.filter({ hasText: "Gewonnen" }).locator(".mail-row-avatar")).toHaveText("W");
     expect(asked).not.toContain("spam-domain.test");
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail: an account collapsed to its chosen folders, the open one always there, both kept after a reload (#1911)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The phone's test above taps the heading.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-collapse.flowplan.test";
+  const fake = await startFake(host);
+  // A folder of one's own with an unread mail.
+  fake.mailboxes.set("Projekte", { path: "Projekte", specialUse: null, uidValidity: 3000, uidNext: 1, messages: [] });
+  fake.deliver("Projekte", `From: Ben <ben@partner.test>\r\nTo: anna@${host}\r\nSubject: Projektplan\r\nMessage-ID: <projekt-1@fake.test>\r\nDate: Mon, 02 Nov 2026 10:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHallo\r\n`);
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const rows = page.locator(".mail-list .mail-row");
+    await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    await page.getByRole("tab", { name: "Mail" }).click();
+    const sidebar = page.getByRole("navigation", { name: "Mail" });
+    const heading = sidebar.locator(".ui-section-header-label");
+    const folder = (name: string) => sidebar.locator(".ui-list-row").filter({ hasText: name });
+    await expect(folder("Projekte")).toContainText("1 ungelesen", { timeout: 30_000 });
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).not.toContainText("ungelesen");
+
+    // By keyboard, at once and without saving the vault.
+    let saves = 0;
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/mail/vault") && r.method() === "PUT") saves++;
+    });
+    await heading.focus();
+    await page.keyboard.press("Enter");
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await expect(heading).toBeFocused();
+    await expect(folder("Posteingang")).toBeVisible();
+    for (const name of ["Gesendet", "Papierkorb", "Projekte"]) await expect(folder(name)).toHaveCount(0);
+    await expect(heading).toContainText("1 ungelesen in ausgeblendeten Ordnern");
+    expect(saves).toBe(0);
+
+    // The open folder stays until another one is opened.
+    await page.keyboard.press("Enter");
+    await folder("Papierkorb").getByRole("button").click();
+    await heading.click();
+    await expect(folder("Papierkorb")).toBeVisible();
+    await folder("Posteingang").getByRole("button").click();
+    await expect(folder("Papierkorb")).toHaveCount(0);
+
+    // Which folders stay: chosen once, saved once, encrypted.
+    await sidebar.getByRole("button", { name: `Aktionen für anna@${host}` }).click();
+    await page.getByRole("menuitem", { name: "Ordner beim Einklappen …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Ordner beim Einklappen" });
+    await expect(dialog.getByLabel("Posteingang")).toBeChecked();
+    await expect(dialog.getByLabel("Gesendet")).not.toBeChecked();
+    await dialog.getByLabel("Projekte").check();
+    const stored = page.waitForResponse((r) => r.url().endsWith("/api/mail/vault") && r.request().method() === "PUT");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    expect((await stored).status()).toBe(200);
+    expect((await stored).request().postData()).not.toContain("Projekte");
+    await expect(dialog).toBeHidden();
+    await expect(folder("Projekte")).toBeVisible();
+    await expect(folder("Gesendet")).toHaveCount(0);
+    await expect(heading).not.toContainText("ungelesen");
+
+    // Renamed on the server, it only leaves the list; both choices are kept.
+    const box = fake.mailboxes.get("Projekte")!;
+    fake.mailboxes.delete("Projekte");
+    fake.mailboxes.set("Vorhaben", { ...box, path: "Vorhaben" });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    await page.getByRole("tab", { name: "Mail" }).click();
+    await expect(folder("Posteingang")).toBeVisible({ timeout: 30_000 });
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await expect(folder("Vorhaben")).toHaveCount(0);
+    await heading.click();
+    await expect(folder("Vorhaben")).toBeVisible();
   } finally {
     await fake.close();
     mailClientOff();

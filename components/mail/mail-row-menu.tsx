@@ -29,6 +29,7 @@ import { mailGroups } from "@/lib/mail-app/selection";
 import { useT } from "../i18n";
 import { ContextMenu, type ContextMenuItem } from "../context-menu";
 import { downloadBlob } from "../ui";
+import { confirmRemoval } from "./confirm-removal";
 import { FolderIcon, folderName } from "./folder-icon";
 import type { MailLinkAction } from "./mail-actions";
 import type { ReplyKind } from "./mail-reader";
@@ -67,6 +68,10 @@ export function MailRowMenu({
   const each = (work: (account: string, folder: string, uids: number[]) => Promise<unknown>, leaves = false) => {
     if (leaves) onLeaves();
     act(() => Promise.all(mailGroups(row.messages).map((g) => work(g.account, g.folder, g.uids))));
+  };
+  // For good only after a question, as with the Delete key.
+  const remove = async () => {
+    if (await confirmRemoval(runtime, mailGroups(row.messages), t)) each((account, folder, uids) => runtime.remove(account, folder, uids), true);
   };
   // The newest mail's content (parsed once, kept by the runtime).
   const withMail = (use: (mail: ParsedMail) => void) => act(() => runtime.message(e.account, e.folder, e.uid).then(use));
@@ -109,7 +114,7 @@ export function MailRowMenu({
     ...(folders.length > 0 ? [{ icon: <FolderSimple />, label: t("Verschieben nach …", "Move to …"), keepOpen: true, run: () => setMoving(true) }] : []),
     ...(archive && archive.path !== e.folder ? [{ icon: <Archive />, label: t("Archivieren (E)", "Archive (E)"), run: () => each((account, folder, uids) => runtime.move(account, folder, uids, archive.path), true) }] : []),
     ...(onSnooze ? [{ icon: <ClockCountdown />, label: t("Zurückstellen …", "Snooze …"), run: () => onSnooze(row.messages.filter((m) => m.folder === e.folder && m.account === e.account)) }] : []),
-    { icon: <Trash />, label: t("Löschen (#)", "Delete (#)"), danger: true, run: () => each((account, folder, uids) => runtime.remove(account, folder, uids), true) },
+    { icon: <Trash />, label: t("Löschen (#)", "Delete (#)"), danger: true, run: () => act(remove) },
     "separator",
     { icon: <CheckSquare />, label: t("Als Aufgabe …", "As a task …"), run: () => withMail((mail) => onLink("task", mail, e)) },
     { icon: <FileText />, label: t("Als Seite …", "As a page …"), run: () => withMail((mail) => onLink("page", mail, e)) },

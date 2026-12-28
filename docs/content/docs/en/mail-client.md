@@ -12,7 +12,7 @@ With the mail client everyone reads and writes their own email in Flowplan – b
 
 The mail client is **off** on every instance at first. Admins switch it on under **Settings → Instance → Name & version → Mail → Switch on the mail client**. Then everyone gets a **Mail** tab next to **Pages**, **Chat** and **Calendar** and connects their own mail accounts there. Who does not need the tab hides it for themselves in the tab row's menu (right click or long press).
 
-Switched off, there is no tab, and the server answers every request to the mail client with "not found". The environment variable `FLOWPLAN_MAIL_CLIENT=off` switches it off for good, even when it is on in the settings. Demo accounts never get the mail client, and neither do accounts that still have to set up two-factor sign-in.
+Switched off, there is no tab, and the server answers mail requests with "not found". The environment variable `FLOWPLAN_MAIL_CLIENT=off` switches it off for good, even when it is on in the settings. Demo accounts never get the mail client, and neither do accounts that still have to set up two-factor sign-in.
 
 Mail is also the building block **Email**: admins switch it off under **Settings → Instance → Features of this instance** ([Features of the instance](/instance-features)), owners hide it for their workspace, everyone for themselves under **Settings → Features**. Hiding deletes nothing.
 
@@ -20,11 +20,11 @@ Mail is also the building block **Email**: admins switch it off under **Settings
 
 Open the **Mail** tab in the sidebar (or **Open mail** in the search). The first time, Flowplan walks you through **Set up mail**:
 
-1. Choose a **mail passphrase** – at least 10 characters, not your sign-in password. A hint below the field shows how strong it is; a sentence of several words is easy to remember and strong.
-2. Flowplan shows your **recovery key** once. Copy or download it and keep it safe, then confirm and finish the setup.
+1. Choose a **mail passphrase** – at least 10 characters, not your sign-in password. A sentence of several words is strong and easy to remember.
+2. Flowplan shows your **recovery key** once. Copy or download it and keep it safe, then confirm.
 3. **Add account** connects your first mailbox.
 
-After a reload and after a while without activity, mail is **locked**: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. How many minutes until mail locks itself is set in the **Mail settings** (the gear), 30 minutes by default. There you also change the passphrase, create a new recovery key, add a **passkey to unlock** or delete the vault.
+After a reload and after a while without activity, mail is **locked**: the keys are gone from the browser's memory. Unlock with the passphrase, a passkey or – if you forgot the passphrase – with the recovery key and a new passphrase. The **Mail settings** (the gear) set after how long, 30 minutes by default. There you also change the passphrase, create a new recovery key, add a **passkey to unlock** or delete the vault.
 
 **Unlock faster with Touch ID, Face ID or Windows Hello:** if your device has a built-in fingerprint or face sign-in, Flowplan asks once after you unlock with the passphrase: **Unlock with … next time?**. **Set up** creates a passkey on this device that opens the vault; from then on the lock screen shows **Unlock with a passkey**. **Later** asks again next time, **Don't ask again** is remembered on this device. Until then, a line on the lock screen leads to the setting. Without WebAuthn's PRF extension (most current browsers have it), the passphrase stays the way in.
 
@@ -38,6 +38,10 @@ Many providers need an **app password** for mail programs, which you create in y
 
 **Test connection and save** signs in to IMAP and SMTP as a test and only then puts the account into your vault. You can connect several accounts; **All inboxes** then shows their inboxes together. With **…** next to an account you edit it (own label, signature, password) or remove it – the mail at the provider stays.
 
+### Collapsing accounts {since=0.17.1}
+
+A click on an account's heading in the **Mail** tab collapses it: only the inbox and the open folder stay. **…** → **Folders when collapsed …** picks other folders. The number beside the name counts unread mail in hidden folders. Both apply only to you, also for shared mailboxes. Your vault keeps the choice of folders, each device what is collapsed.
+
 ## Reading mail {since=0.16.0}
 
 The list shows the newest mail first, replies grouped into conversations, with sender, subject, start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder and the **Mail** tab (phones: the menu). **Load older** fetches more. New mail comes in by itself while unlocked.
@@ -46,7 +50,7 @@ Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms,
 
 The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. The mail settings decide whether an opened mail counts as read.
 
-Right-clicking a mail in the list (a long press on phones, the context menu key or `Shift`+`F10` on the keyboard) opens the same actions as a menu without opening the mail, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**. For a conversation, mark as read, flag, move, archive and delete apply to all its mails.
+Right-clicking a mail in the list (long press on phones, context menu key or `Shift`+`F10`) opens the same actions as a menu without opening the mail, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**.
 
 | Key | |
 | --- | --- |
@@ -63,9 +67,9 @@ Right-clicking a mail in the list (a long press on phones, the context menu key 
 
 ## Conversations {since=0.16.0}
 
-Replies share one row with the mails before them, with the count and everyone involved. Flowplan finds them by the mails' headers and, where the server can do it, by its grouping; otherwise a reply ("Re:", "AW:") with the same subject joins if the conversation rested at most 14 days.
+Replies share one row with the mails before them, with the count and everyone involved. Flowplan finds them by the mails' headers and, if possible, the server's grouping; otherwise a reply ("Re:", "AW:") with the same subject joins if the conversation rested at most 14 days.
 
-Opened, read older mails are folded to a line; a click opens one, a click on its sender folds it. Quoted text waits behind **…**. An open mail's bar acts on that mail only; in the list and the right-click menu, flag, move, archive and delete apply to the whole conversation. **Show as conversations** in the mail settings turns this off for you on this device.
+Opened, read older mails are folded to a line; a click opens one, a click on its sender folds it. Quoted text waits behind **…**. An open mail's bar acts on that mail only; in the list and the right-click menu, mark as read, flag, move, archive and delete apply to the whole conversation. **Show as conversations** in the mail settings turns this off for you on this device.
 
 ## Writing and sending {since=0.16.0}
 
@@ -115,9 +119,9 @@ A contact's record shows the mails with them; attach single ones on purpose ([CR
 
 ## Mail cards in pages {since=0.16.0}
 
-**Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard, so you paste it anywhere in any page with blocks.
+**Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard for any page with blocks.
 
-What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with **Open mail** (if mail is locked, after unlocking). Everyone else sees only the card with a note that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date.
+What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with **Open mail** (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date.
 
 ## Sharing mailboxes {since=0.16.0}
 
@@ -125,9 +129,9 @@ Share an account you connected with single people or a whole workspace: **…** 
 
 Shared mailboxes appear in the **Mail** tab under **Shared mailboxes**, with “Shared by …” or “Shared with …”; **All inboxes** includes them. Mail is sent as the mailbox's address; Flowplan does not store who sent it.
 
-Shared, too, the server never sees the sign-in data: your browser encrypts the account with a key of the mailbox's own and seals that key for each person's mail vault separately. People without a mail vault get access once they have set up mail and someone with access opens mail. Guests never.
+Shared, too, the server never sees the sign-in data: your browser encrypts the account with the mailbox's own key and seals that key for each person's mail vault. People without one get access once they have set up mail and someone with access opens mail. Guests never.
 
-**Manage sharing …** removes people. The mailbox then gets a new key right away. But who had it may already know the password: change it at the provider and enter it again under **Edit account** (with **Sign in with Microsoft**: sign in again and end old sessions). **Stop sharing** puts the account back into your vault; members can **leave** a mailbox.
+**Manage sharing …** removes people and gives the mailbox a new key right away. But who had it may already know the password: change it at the provider and enter it again under **Edit account** (with **Sign in with Microsoft**: sign in again and end old sessions). **Stop sharing** puts the account back into your vault; members can **leave** a mailbox.
 
 Assigning, statuses and internal notes: [Team inbox](/crm#team-inbox).
 
@@ -135,7 +139,7 @@ Admins switch sharing off under **Mail** with **Allow sharing mailboxes** (defau
 
 ## Notifications {since=0.16.0}
 
-Switch on **Announce new mail** in the mail settings and allow notifications in the browser. While Flowplan is open and mail is unlocked, the browser announces new mail with sender and subject – put together in the browser, none of it goes to the server. With **Do not disturb** in the chat the notifications stay quiet.
+Switch on **Announce new mail** in the mail settings and allow notifications in the browser. While Flowplan is open and mail is unlocked, the browser announces new mail with sender and subject – put together in the browser, not on the server. With **Do not disturb** in the chat the notifications stay quiet.
 
 In the [desktop app](/desktop-app) (1.6.0 and later) Flowplan also announces new mail while its window is closed or mail is locked: switch on **Announce new mail also when Flowplan is closed (only on this Mac/PC)** per account in the mail settings. The page then hands this one account's sign-in (IMAP server, user name and password, for Microsoft the sign-in token) straight to the app on this computer, never to the server. The app keeps it encrypted in the system's key store and connects to the mail server itself. While it runs, also only in the menu bar or notification area, it announces new mail with sender and subject; a click opens the mail, and the app icon counts these inboxes' unread mail too. It never loads a mail's content.
 
@@ -151,11 +155,11 @@ Mail needs a connection to the Flowplan server. Lists and opened mails stay cach
 
 ## Limits {since=0.16.0}
 
-- The mail server must support **TLS 1.3**; older servers that only speak TLS 1.2 can't be connected.
-- IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS). There are no unencrypted connections.
+- The mail server must support **TLS 1.3**; servers with only TLS 1.2 can't be connected.
+- IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS), never unencrypted.
 - You write mail as plain text; HTML mail you read, but answer as text.
-- Mail only works while Flowplan is open, without push notifications through the server. Only the desktop app announces new mail with its window closed ([Notifications](#notifications)).
+- Mail only works while Flowplan is open, without push notifications through the server; only the desktop app announces new mail with its window closed ([Notifications](#notifications)).
 
 ## Privacy and the relay {since=0.16.0}
 
-What the server sees of your mail, how the mail vault protects your accounts, AI for mail, signing in with Microsoft and the relay's limits for admins: [Mail: privacy and the relay](/mail-privacy).
+What the server sees, the mail vault, AI for mail, signing in with Microsoft and the relay's limits: [Mail: privacy and the relay](/mail-privacy).

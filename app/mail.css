@@ -282,6 +282,35 @@
 .mail-sidebar-account {
   margin-top: var(--space-2);
 }
+/* The heading collapses the account; unread mail in the folders it then
+   hides counts beside the name (components/ui-kit SectionHeader). */
+.mail-sidebar-account .ui-section-header-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mail-sidebar-account-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Folders when collapsed (components/mail/collapsed-folders-dialog.tsx). */
+.mail-folder-choice {
+  max-height: 50dvh;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.mail-folder-choice .mail-check {
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.mail-folder-indent {
+  flex: none;
+  width: var(--space-3);
+}
 .mail-sidebar-note {
   margin: var(--space-1) var(--space-3);
   font-size: var(--text-sm);

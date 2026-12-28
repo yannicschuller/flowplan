@@ -21,7 +21,6 @@ import { INBOX, mailHash, UNIFIED, type MailPlace } from "@/lib/mail-app/route";
 import type { DevicePrefs } from "@/lib/mail-app/prefs";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
-import { confirmDanger } from "../confirm-dialog";
 import { showToast } from "../toast";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { AccountDialog } from "./account-dialog";
@@ -33,6 +32,7 @@ import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-acti
 import { pendingMailCardOpen, pendingMailCompose, subscribeMailKnown, takeMailCardOpen, takeMailCompose } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
+import { confirmRemoval } from "./confirm-removal";
 import { RowAvatar } from "./row-avatar";
 import { haptic } from "@/lib/haptics";
 import { MailSettingsDialog } from "./mail-settings";
@@ -577,16 +577,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     removing.current = true;
     try {
       const groups = mailGroups(messages);
-      const final = await Promise.all(groups.map((g) => runtime.removesForGood(g.account, g.folder)));
-      const n = groups.reduce((sum, g, i) => sum + (final[i] ? g.uids.length : 0), 0);
-      if (
-        n > 0 &&
-        !(await confirmDanger(
-          n === 1 ? t("Diese Mail endgültig löschen? Das lässt sich nicht rückgängig machen.", "Delete this mail for good? This cannot be undone.") : t(`${n} Mails endgültig löschen? Das lässt sich nicht rückgängig machen.`, `Delete ${n} mails for good? This cannot be undone.`),
-          t("Endgültig löschen", "Delete permanently"),
-        ))
-      )
-        return;
+      if (!(await confirmRemoval(runtime, groups, t))) return;
       if (closes) open(null);
       clearChosen();
       // The next deletion need not wait for the server.

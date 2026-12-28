@@ -79,6 +79,7 @@ import {
 import { serverThreadIds } from "@/lib/mail-app/threads";
 import { FlagEdits } from "@/lib/mail-app/flag-edits";
 import { INBOX, UNIFIED } from "@/lib/mail-app/route";
+import { withChosenFolders } from "@/lib/mail-app/sidebar-folders";
 import { SiteIcons } from "@/lib/mail-app/site-icons";
 import { UndoSendQueue, type QueuedSend } from "@/lib/mail-app/send-queue";
 import { CommandQueue } from "@/lib/mail-app/command-queue";
@@ -1001,7 +1002,13 @@ export class MailRuntime {
       this.shared.delete(id);
       this.publishShares();
     } else await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== id) }));
-    if (this.contents.settings.iconAccounts.includes(id)) await this.updateSettings({ iconAccounts: this.contents.settings.iconAccounts.filter((a) => a !== id) });
+    // Its settings go along.
+    const { iconAccounts, collapsedFolders } = this.contents.settings;
+    if (iconAccounts.includes(id) || Object.hasOwn(collapsedFolders, id))
+      await this.update((c) => ({
+        ...c,
+        settings: { ...c.settings, iconAccounts: c.settings.iconAccounts.filter((a) => a !== id), collapsedFolders: withChosenFolders(c.settings.collapsedFolders, id, null) },
+      }));
     await desktopMailWatch()?.disable(id).catch(() => undefined);
     await this.forgetAccount(id);
   }

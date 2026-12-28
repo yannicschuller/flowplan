@@ -12056,6 +12056,62 @@ const mailScenes: Scene[] = [
       await page.getByText("Shared by Grace Hopper").waitFor();
     },
   },
+  // Collapsed accounts (#1911): one's own to "Sent", so the unread mail of
+  // the hidden inbox counts beside its name; the shared one to its inbox.
+  // Chosen in the browser only – the vault is not saved.
+  {
+    id: "mail-collapsed",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: collapsed accounts in the Mail tab",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["lib/mail-app/sidebar-folders.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await page.route("**/api/mail/vault", async (route) => {
+        const body = route.request().method() === "PUT" ? (route.request().postDataJSON() as { baseVersion: number | null }) : null;
+        // The key pair for shared mailboxes is stored as always.
+        if (body && choosing) await route.fulfill({ json: { version: (body.baseVersion ?? 0) + 1, updatedAt: Date.now() } });
+        else await route.fallback();
+      });
+      let choosing = false;
+      await routeGallerySharedMailbox(page, ctx);
+      await openGalleryMail(page, ctx);
+      if (ctx.phone) await openDrawer(page);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).nth(1).waitFor({ timeout: 20_000 });
+      choosing = true;
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Folders when collapsed …" }).click();
+      const folders = dialog(page, "Folders when collapsed");
+      await folders.getByLabel("Sent").check();
+      await folders.getByLabel("Inbox").uncheck();
+      await folders.getByRole("button", { name: "Save" }).click();
+      await folders.waitFor({ state: "detached" });
+      for (const heading of await page.locator(".mail-sidebar .ui-section-header-label").all()) await heading.click();
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).first().waitFor({ state: "detached" });
+    },
+  },
+  {
+    id: "mail-collapsed-folders",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: choose the folders of a collapsed account",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/collapsed-folders-dialog.tsx", "lib/mail-app/sidebar-folders.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      if (ctx.phone) await openDrawer(page);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar .ui-list-row", { hasText: "Trash" }).waitFor({ timeout: 20_000 });
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).click();
+      await page.getByRole("menuitem", { name: "Folders when collapsed …" }).click();
+      const folders = dialog(page, "Folders when collapsed");
+      await folders.getByLabel("Sent").check();
+    },
+  },
   // The team inbox of a shared mailbox (#1442, docs/specs/mail.md "Team
   // inbox"): the views over the list, rows with assignee and status, the
   // open conversation's panel with an internal note; and the Mail tab's
