@@ -49,6 +49,7 @@ async function mount(t: TestContext, { extraPanels = false, directoryFailure }: 
     { status: 200, error: null },
   ]
   const reads: string[] = []
+  const alertResults: boolean[] = []
   let attempts = 0
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if (init.method !== "POST") reads.push(url)
@@ -75,7 +76,7 @@ async function mount(t: TestContext, { extraPanels = false, directoryFailure }: 
   })
   function TestAlert() {
     const ops = useOps(false)
-    return h("button", { id: "test-alert", disabled: ops.busy, onClick: () => ops.send({ action: "alerts.test" }) }, ops.note)
+    return h("button", { id: "test-alert", disabled: ops.busy, onClick: async () => alertResults.push(await ops.send({ action: "alerts.test" })) }, ops.note)
   }
   function Directory() {
     return h(AdminDirectory, { directory: useDirectory(onError) })
@@ -105,7 +106,7 @@ async function mount(t: TestContext, { extraPanels = false, directoryFailure }: 
     win.document.querySelector("#scim form")!.dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }))
   })
   const respond = () => act(async () => token.resolve(Response.json({ ...directory, token: "one-time-secret" })))
-  return { act, doc, errors, digest, client, create, respond, reads, token }
+  return { act, doc, errors, digest, client, create, respond, reads, token, alertResults }
 }
 
 test("report decisions, AI rules and workflow limits keep the reason for a refused change", async (t) => {
@@ -237,7 +238,7 @@ test("a failed digest save rolls back, hides the exception and allows a retry", 
 })
 
 test("alert tests show only safe HTTP or network details, allow retry and never refetch other panels", async (t) => {
-  const { act, doc, client, errors, reads } = await mount(t)
+  const { act, doc, client, errors, reads, alertResults } = await mount(t)
   const button = doc.querySelector<HTMLButtonElement>("#test-alert")!
   for (const note of ["Test failed: HTTP 503", "Test failed: Network error", "Test failed: Network error", ""]) {
     await act(async () => button.click())
@@ -245,6 +246,7 @@ test("alert tests show only safe HTTP or network details, allow retry and never 
     assert.equal(button.disabled, false)
     assert.doesNotMatch(JSON.stringify(client.getQueriesData({})), /private host|url with credentials/)
   }
+  assert.deepEqual(alertResults, [false, false, false, true])
   assert.deepEqual(errors, [])
   assert.deepEqual(reads, ["/api/admin/directory", "/api/admin/monitoring?view=errors&range=24h"])
 })
