@@ -933,23 +933,24 @@
 .record-dialog-phone :is(.person-cell-name, .tag) {
   text-align: start;
 }
-/* Long values (relations, files, formatted text) below their name. */
-.record-dialog-phone .row-property:has(.record-value-wrap[data-wide]) {
+/* Long values (relations, files, formatted text) below their name. A room's
+   name is short: only its editor is wide. */
+.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap[data-wide]) {
   flex-wrap: wrap;
   row-gap: 0;
   padding-top: 8px;
   padding-bottom: 6px;
 }
-.record-dialog-phone .row-property:has(.record-value-wrap[data-wide]) > .row-property-name {
+.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap[data-wide]) > .row-property-name {
   max-width: none;
   min-height: 28px;
 }
-.record-dialog-phone .row-property:has(.record-value-wrap[data-wide]) > .row-property-value {
+.record-dialog-phone .row-property:not(.record-room):has(.record-value-wrap[data-wide]) > .row-property-value {
   flex-basis: 100%;
   justify-content: flex-start;
   text-align: left;
 }
-.record-dialog-phone .record-value-wrap[data-wide] > .record-value {
+.record-dialog-phone .row-property:not(.record-room) .record-value-wrap[data-wide] > .record-value {
   justify-content: space-between;
   padding-left: 0;
   text-align: left;

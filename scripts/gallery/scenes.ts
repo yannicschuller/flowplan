@@ -2650,6 +2650,8 @@ const pages: Scene[] = [
     title: "Chat – channel members with the status from calendars",
     covers: ["components/chat/channel-settings.tsx", "components/chat/presence.tsx"],
     realTime: true,
+    // Four rounds of 25 s below, longer than a scene otherwise gets.
+    timeout: 130_000,
     steps: async (page, ctx) => {
       const me = ((await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "") as string;
       const pageId = await ctx.fixture({ title: "Busy times", kind: "database" });

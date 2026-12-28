@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy steht der Raum eines Termins wie die anderen Eigenschaften neben seinem Namen, und die Aktionen unter einem Flowlet brechen nicht mehr in schmale Spalten um.",
+  "en": "On a phone, an event's room stands beside its name like the other properties, and the actions below a Flowlet no longer wrap into narrow columns.",
+  "fr": "Sur un téléphone, la salle d’un événement se trouve à côté de son nom comme les autres propriétés, et les actions sous un Flowlet ne se répartissent plus en colonnes étroites.",
+  "zh": "在手机上，日程的会议室与其他属性一样显示在名称旁边，Flowlet 下方的操作也不再挤成狭窄的多列。"
+}
