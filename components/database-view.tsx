@@ -2622,6 +2622,8 @@ function DatabaseViewBody({
   // a device calendar keeps.
   const rights = { editable, readOnlyFields: [...(data.readOnlyFields || []), ...(data.deviceCalendar?.fields || [])] };
   const canGroupEdit = fieldWritable(rights, groupField);
+  // A new record in a board's column gets the column's value.
+  const canGroupCreate = groupField ? canGroupEdit : editable;
   const canSubEdit = canGroupEdit && fieldWritable(rights, subField);
   // In a view grouped by a property that can be changed, a move sets the
   // record's group with it: not of a record this person only reads.
@@ -6916,13 +6918,13 @@ function DatabaseViewBody({
                   </button>
                 )}
                 {!collapsed(g.key) && groupMoveButtons(g, true)}
-                {editable && !collapsed(g.key) && (
+                {canGroupCreate && !collapsed(g.key) && (
                   <button
                     className="icon-button"
                     title={t(`Eintrag in ${g.label} hinzufügen`, `Add record in ${g.label}`)}
                     onClick={() =>
                       createRow(
-                        groupField && canGroupEdit
+                        groupField
                           ? {
                               [groupField.id]: groupCellValue(
                                 groupField,
@@ -6950,12 +6952,12 @@ function DatabaseViewBody({
                   }
                 />
               )}
-              {editable && !collapsed(g.key) && (
+              {canGroupCreate && !collapsed(g.key) && (
                 <button
                   className="new-record"
                   onClick={() =>
                     createRow(
-                      groupField && canGroupEdit
+                      groupField
                         ? {
                             [groupField.id]: groupCellValue(
                               groupField,
