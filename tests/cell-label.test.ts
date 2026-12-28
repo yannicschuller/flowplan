@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellLabel } from "../modules/database-model/cell-label";
+import { cellLabel, rollupNames } from "../modules/database-model/cell-label";
 import { formatFieldDate, formatFieldNumber } from "../modules/database-model/field-format";
 import type { Field } from "../modules/shared/types";
 
@@ -31,6 +31,14 @@ test("related records by title, sprints and files by name", () => {
   assert.equal(cellLabel(rel, ["r1", "r2", "gone"], { related }), "Druckerei, Untitled, Not available");
   assert.equal(cellLabel(field({ id: "sp", type: "sprint" }), "s1", { sprints: [{ id: "s1", name: "Sprint 4" }] }), "Sprint 4");
   assert.equal(cellLabel(field({ id: "f", type: "files" }), ["/api/files/abc"], { files: [{ url: "/api/files/abc", name: "plan.pdf" }] }), "plan.pdf");
+});
+
+test("an export without the sprints' names keeps what a rollup lists", () => {
+  const fields = [field({ id: "rel", type: "relation", relationPage: "db2" })],
+    rollup = field({ id: "ro", type: "rollup", relationField: "rel", rollupField: "sp", rollup: "original" } as Partial<Field> & Pick<Field, "id" | "type">),
+    schemas = { db2: [field({ id: "title", type: "text" }), field({ id: "sp", type: "sprint" })] };
+  assert.equal(rollupNames(rollup, ["s1"], { fields, schemas }), null);
+  assert.equal(rollupNames(rollup, ["s1"], { fields, schemas, sprints: [{ id: "s1", name: "Sprint 4" }] }), "Sprint 4");
 });
 
 test("selects as their labels, dates and numbers formatted, checkboxes named", () => {

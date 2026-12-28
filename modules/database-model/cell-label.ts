@@ -60,11 +60,13 @@ const NAMED = new Set<Field["type"]>(["person", "created_by", "updated_by", "rel
 export const listsNames = (field: Pick<Field, "type">) => NAMED.has(field.type);
 
 // Exports keep values as stored, but the ids a rollup lists of people,
-// records, files or sprints as names; null: any other rollup or property.
+// records, files or sprints as names; null: any other rollup or property, and
+// sprints whose names the caller does not have (their ids stay).
 export function rollupNames(field: Field, value: Row["cells"][string], ctx: CellLabelContext): string | null {
   if (field.type !== "rollup" || !Array.isArray(value)) return null;
   const target = rollupTarget(field, ctx);
-  return target && listsNames(target) ? cellLabel(field, value, ctx) : null;
+  if (!target || !listsNames(target) || (target.type === "sprint" && !ctx.sprints)) return null;
+  return cellLabel(field, value, ctx);
 }
 
 const checklistItem = z.object({ done: z.unknown().optional() });
