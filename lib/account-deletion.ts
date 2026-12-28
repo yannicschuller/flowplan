@@ -151,6 +151,7 @@ const PERSONAL = [
   "user_status",
   // Directory links: SCIM provisioning and LDAP sign-in.
   "scim_users",
+  "scim_user_aliases",
   "scim_group_members",
   "directory_group_members",
   "ldap_accounts",
