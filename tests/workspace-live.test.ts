@@ -266,3 +266,13 @@ test("a stopped tab hears nothing; a deleted page is not named", async () => {
   memberTab.stop();
   otherTab.stop();
 });
+
+test("the first tab after a quiet time hears of a change made right after it connected", async () => {
+  // Nobody follows: the versions are forgotten (the last round's end).
+  await settle();
+  const first = tab(owner);
+  await create({ title: "Direkt danach" });
+  await settle(heard(first, "tree"));
+  assert.ok(heard(first, "tree")(), "the page list changed after the tab was ready");
+  first.stop();
+});
