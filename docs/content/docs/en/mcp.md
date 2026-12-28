@@ -128,6 +128,7 @@ Clients that speak Streamable HTTP and accept their own headers use this configu
 | `append_to_page` | Appends Markdown to the end of a document | Write |
 | `update_page` | Changes a document's title and emoji, replaces its text or one section, or appends to it {since=0.9.8} | Write |
 | `set_page_properties` | Sets a page's [tags and properties](/mcp-tools#tags-and-properties-of-a-page) {since=0.17.0} | Write |
+| `list_tags`, `manage_tags` | List [tags](/mcp-tools#tidying-up-the-tags) with their use; merge, delete or rescope several {since=0.17.1} | Read, write |
 | `move_page` | Moves a page below another page or record, to the top of a space or next to a page {since=0.9.8} | Write |
 | `duplicate_page` | Copies a page with its sub-pages and records, right after the original {since=0.16.0} | Write |
 | `trash_page` | Moves a page and the pages below it to the trash {since=0.9.8} | Write |

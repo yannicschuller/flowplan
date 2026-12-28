@@ -26,6 +26,14 @@ Außerdem ist jede Seite als **Ressource** `flowplan://page/<ID>` abrufbar (dein
 
 `read_page` zeigt Tags und Eigenschaften als Frontmatter am Anfang des Textes. `create_page` und `update_page` (beim Ersetzen des ganzen Textes) übernehmen solches Frontmatter als Tags, Eigenschaften und Aliasse; was darin nicht steht, bleibt unverändert. Was sich nicht setzen lässt, bleibt als YAML-Block am Anfang des Textes stehen, und die Antwort nennt es.
 
+## Tags aufräumen {since=0.17.1}
+
+`list_tags` listet die [Tags](/page-tags), die du siehst: nach Namen, bis zu 500 pro Aufruf, mit Geltungsbereich und der Zahl der Seiten und Einträge, die sie tragen. Bei Tags, die du verwaltest, zählt jede Verwendung, auch im Papierkorb und wo du nicht lesen darfst; `elsewhere` zählt Texte, Filter, Automationen, gespeicherte Suchen, Dashboards, Workflows und Vorlagen, die den Tag nur nennen. `unused: true` listet nur Tags, die nichts benutzt.
+
+`manage_tags` ändert bis zu 200 Tags pro Aufruf: `merge` setzt einen Tag an die Stelle mehrerer, `delete` löscht sie, `scope` lässt sie in einem Bereich oder im ganzen Arbeitsbereich gelten. Dafür braucht es ein Schreib-Token und dieselben Rechte wie unter **Einstellungen → Tags & Eigenschaften**. Nichts davon lässt sich rückgängig machen, deshalb soll der Assistent dir die Liste vorher zeigen. Benutzte Tags löscht nur `deleteUsed`; die Antwort enthält ein Ergebnis für jeden Tag.
+
+Zum Beispiel: „Liste meine unbenutzten Tags auf. Schlag dann vor, welche der übrigen zusammengehören, und führe sie zusammen, sobald ich zugestimmt habe.“
+
 ## Datenbank-Eigenschaften {since=0.13.2}
 
 Mit `properties` bekommt eine neue Datenbank aus `create_page` genau diese [Eigenschaften](/database-properties) nach ihrer Titel-Eigenschaft „Name“ statt der Aufgabenliste (Status, Priorität …) – jede mit `name`, `type` und den Einstellungen ihres Typs (Optionen, Zahlenformat, verknüpfte Datenbank, Formel …; das Werkzeug nennt alle). Wird eine abgelehnt, entsteht keine Datenbank.

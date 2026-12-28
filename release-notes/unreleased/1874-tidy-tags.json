@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Tags aufräumen: Unter „Tags & Eigenschaften“ suchst du Tags, wählst mehrere aus, führst sie zusammen oder löschst sie. Unbenutzte Tags siehst du erst als Liste und löschst sie dann auf einmal. Ein KI-Assistent kann das mit deiner Zustimmung über MCP erledigen.",
+  "en": "Tidy up tags: under “Tags & properties” you can search tags, select several and merge or delete them. Unused tags are listed first and then deleted in one go. An AI assistant can do the same through MCP once you agree.",
+  "fr": "Ranger les étiquettes : sous « Étiquettes et propriétés », recherchez-les, sélectionnez-en plusieurs, fusionnez-les ou supprimez-les. Les étiquettes inutilisées sont d’abord listées, puis supprimées d’un coup. Un assistant IA peut le faire via MCP avec votre accord.",
+  "zh": "整理标签：在“标签与属性”中可以搜索标签、选择多个标签并合并或删除。未使用的标签会先列出，再一次性删除。经你同意后，AI 助手也可以通过 MCP 完成这些操作。",
+  "issues": [
+    1874
+  ]
+}

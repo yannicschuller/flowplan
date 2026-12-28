@@ -11916,6 +11916,17 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: Werkzeuge im Detail",
+   "heading": "Tags aufräumen",
+   "anchor": "tags-aufraeumen",
+   "paragraphs": [
+    "list_tags listet die Tags, die du siehst: nach Namen, bis zu 500 pro Aufruf, mit Geltungsbereich und der Zahl der Seiten und Einträge, die sie tragen. Bei Tags, die du verwaltest, zählt jede Verwendung, auch im Papierkorb und wo du nicht lesen darfst; elsewhere zählt Texte, Filter, Automationen, gespeicherte Suchen, Dashboards, Workflows und Vorlagen, die den Tag nur nennen. unused: true listet nur Tags, die nichts benutzt.",
+    "manage_tags ändert bis zu 200 Tags pro Aufruf: merge setzt einen Tag an die Stelle mehrerer, delete löscht sie, scope lässt sie in einem Bereich oder im ganzen Arbeitsbereich gelten. Dafür braucht es ein Schreib-Token und dieselben Rechte wie unter Einstellungen → Tags & Eigenschaften. Nichts davon lässt sich rückgängig machen, deshalb soll der Assistent dir die Liste vorher zeigen. Benutzte Tags löscht nur deleteUsed; die Antwort enthält ein Ergebnis für jeden Tag.",
+    "Zum Beispiel: „Liste meine unbenutzten Tags auf. Schlag dann vor, welche der übrigen zusammengehören, und führe sie zusammen, sobald ich zugestimmt habe.“"
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: Werkzeuge im Detail",
    "heading": "Datenbank-Eigenschaften",
    "anchor": "datenbank-eigenschaften",
    "paragraphs": [
@@ -12144,6 +12155,7 @@
     "append_to_page Hängt Markdown ans Ende eines Dokuments an Schreiben",
     "update_page Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} Schreiben",
     "set_page_properties Setzt Tags und Eigenschaften einer Seite {since=0.17.0} Schreiben",
+    "list_tags, manage_tags Listen Tags mit ihrer Verwendung; führen mehrere zusammen, löschen sie oder ändern ihren Geltungsbereich {since=0.17.1} Lesen, Schreiben",
     "move_page Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} Schreiben",
     "duplicate_page Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} Schreiben",
     "trash_page Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} Schreiben",
@@ -15748,6 +15760,7 @@
     "– POST /api/command mit page.collapseProperties: { \"action\": \"page.collapseProperties\", \"pageId\": \"…\", \"collapsed\": true } klappt die Leiste mit Tags und Eigenschaften für dich ein (false auf, null zurück zur Voreinstellung). Gilt nur für dich, auf allen Geräten; Leserecht auf der Seite genügt.",
     "– pages.tag vergibt oder entfernt Tags auf bis zu 500 Seiten auf einmal.",
     "– Eigentümer (für Tags und Eigenschaften eines Bereichs auch dessen Eigentümer): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. Neue Tags (tag.save ohne tagId) mit spaceId dürfen auch Mitglieder anlegen, die in dem Bereich schreiben dürfen; ohne spaceId (oder null) gilt ein neuer Tag bzw. eine neue Eigenschaft im ganzen Arbeitsbereich (nur Eigentümer).",
+    "– Mehrere Tags auf einmal {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) zählt, wo Tags benutzt werden, die du verwaltest (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; ohne used: true bleiben benutzte Tags) und tag.scopeMany (bis zu 200 Tags, sonst wie tag.scope) antworten mit einem Ergebnis je Tag.",
     "– Geltungsbereiche (mehr): Tags und Eigenschaften in GET /api/tags tragen spaceId (null: ganzer Arbeitsbereich); GET /api/tags/?sameName=1 nimmt gleichnamige Tags anderer Bereiche dazu. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, nur Eigentümer) ändern den Geltungsbereich, meta.usage ({ workspaceId, kind, id, spaceId }) zeigt vorher die Verwendung außerhalb des Ziels.",
     "– Verschieben: page.moveCheck (wie page.move) listet die Tags und Eigenschaften des bisherigen Bereichs, die das Ziel nicht hat (foreign, mit sameName und candidates). page.move und pages.bulk nehmen dafür meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } oder kurz \"auto\" (gleichnamige zuordnen, sonst kopieren), \"copy\", \"remove\". Fehlt die Wahl, antwortet page.move mit 409 statt Werte zu verwerfen.",
     "– Vorlagen: template.save gehört ohne spaceId zum Bereich der Seite, mit spaceId: null zum ganzen Arbeitsbereich (Eigentümer; Tags des Bereichs: 409 oder spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) listet, was eine Vorlage eines anderen Bereichs mitbringt (Schlüssel tag:, property:); page.create, template.apply und template.copy ({ workspaceId, templateId, spaceId, meta? }) nehmen die Wahl als meta, template.update ändert mit spaceId den Geltungsbereich einer Vorlage. GET /api/templates liefert space_id und space_name.",
@@ -16083,6 +16096,19 @@
   {
    "slug": "page-tags",
    "page": "Tags, Eigenschaften und Aliasse",
+   "heading": "Viele Tags auf einmal",
+   "anchor": "viele-tags-auf-einmal",
+   "paragraphs": [
+    "Einstellungen → Tags & Eigenschaften sucht Tags nach dem Namen. Hake mehrere oder alle gefundenen an und wähle:",
+    "– Zusammenführen …: Alles mit einem davon bekommt den Tag, den du wählst.",
+    "– Löschen …: zeigt vorher, wie oft jeder benutzt wird.",
+    "Unbenutzte Tags löschen … listet sie erst auf; nimm den Haken weg, wo einer bleiben soll. Ein Tag gilt als benutzt, wenn ihn eine Seite oder ein Eintrag trägt (auch im Papierkorb und in Bereichen, die du nicht siehst), wenn ihn ein Text, ein Filter, eine Automation, eine gespeicherte Suche, ein Dashboard, ein Workflow oder eine Vorlage nennt oder wenn ein Tag darunter benutzt wird.",
+    "Nichts davon lässt sich rückgängig machen. Ein Assistent kann dasselbe über MCP."
+   ]
+  },
+  {
+   "slug": "page-tags",
+   "page": "Tags, Eigenschaften und Aliasse",
    "heading": "Tag-Ansicht",
    "anchor": "tag-ansicht",
    "paragraphs": [
@@ -16095,7 +16121,7 @@
    "heading": "Farbe und Symbol eines Tags",
    "anchor": "farbe-und-symbol-eines-tags",
    "paragraphs": [
-    "Jeder Tag hat eine der neun Farben, die auch die Optionen von Auswahl-Eigenschaften haben – im hellen und im dunklen Design gut lesbar. Dazu kann er ein Symbol bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seiten-Icons. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche. Eigene Bilder gibt es für Tags nicht; ohne Symbol sieht ein Tag aus wie bisher.",
+    "Jeder Tag hat eine der neun Farben, die auch Auswahl-Optionen haben. Dazu kann er ein Symbol bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seiten-Icons. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche.",
     "– Beim Anlegen: Unter + Tag wählst du unter der Liste die Farbe des neuen Tags, in Einstellungen → Tags & Eigenschaften neben dem Namen. Automatisch ist die Voreinstellung.",
     "– Später: Farbe und Symbol in der Tag-Ansicht (neben dem Namen) oder das Smiley-Symbol in der Zeile des Tags in den Einstellungen. Jede Wahl gilt sofort; Symbol entfernen nimmt das Symbol wieder weg. Das dürfen dieselben wie beim Umbenennen.",
     "– Automatische Farbe: Heißt ein Tag wie eine Farbe – „Blau“, „blue“, „Rot“, „grün“, „Lila“, „grau“ und dieselben Wörter in den anderen Sprachen der Oberfläche –, bekommt er diese Farbe, auch beim Import (z. B. aus Obsidian oder Notion). „Braun“ wird Orange. Andere Tags bekommen die Farben reihum.",
@@ -34451,6 +34477,17 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: tools in detail",
+   "heading": "Tidying up the tags",
+   "anchor": "tidying-up-the-tags",
+   "paragraphs": [
+    "list_tags lists the tags you see: by name, up to 500 per call, with their scope and how many pages and records carry them. For tags you manage, all uses count, also in the trash and where you cannot read; elsewhere counts texts, filters, automations, saved searches, dashboards, workflows and templates that only name the tag. unused: true lists only tags nothing uses.",
+    "manage_tags changes up to 200 tags per call: merge puts one tag in the place of several, delete removes them, scope makes them valid in one space or the whole workspace. It needs a write token and the same rights as Settings → Tags & properties. None of it can be undone, so the assistant is told to show you the list first. Tags in use are only deleted with deleteUsed; the answer has a result for every tag.",
+    "For example: “List my unused tags. Then suggest which of the others belong together, and merge them once I have agreed.”"
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: tools in detail",
    "heading": "Database properties",
    "anchor": "database-properties",
    "paragraphs": [
@@ -34679,6 +34716,7 @@
     "append_to_page Appends Markdown to the end of a document Write",
     "update_page Changes a document's title and emoji, replaces its text or one section, or appends to it {since=0.9.8} Write",
     "set_page_properties Sets a page's tags and properties {since=0.17.0} Write",
+    "list_tags, manage_tags List tags with their use; merge, delete or rescope several {since=0.17.1} Read, write",
     "move_page Moves a page below another page or record, to the top of a space or next to a page {since=0.9.8} Write",
     "duplicate_page Copies a page with its sub-pages and records, right after the original {since=0.16.0} Write",
     "trash_page Moves a page and the pages below it to the trash {since=0.9.8} Write",
@@ -38284,6 +38322,7 @@
     "– POST /api/command with page.collapseProperties: { \"action\": \"page.collapseProperties\", \"pageId\": \"…\", \"collapsed\": true } collapses the bar with tags and properties for you (false expands, null back to the default). Applies only to you, on all devices; read access to the page is enough.",
     "– pages.tag adds or removes tags on up to 500 pages at once.",
     "– Owners (for a space's tags and properties also that space's owners): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. New tags (tag.save without tagId) with spaceId may also be created by members who may write in that space; without spaceId (or null) a new tag or property applies to the whole workspace (owners only).",
+    "– Several tags at once {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) counts where tags you manage are used (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; without used: true, tags in use stay) and tag.scopeMany (up to 200 tags, else like tag.scope) answer with one result per tag.",
     "– Scopes (more): tags and properties in GET /api/tags carry spaceId (null: the whole workspace); GET /api/tags/?sameName=1 adds same-named tags of other spaces. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, owners only) change the scope, meta.usage ({ workspaceId, kind, id, spaceId }) shows the use outside the target first.",
     "– Moving: page.moveCheck (like page.move) lists the tags and properties of the current space the destination lacks (foreign, with sameName and candidates). page.move and pages.bulk take the choice as meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } or short \"auto\" (map to the same-named ones, else copy), \"copy\", \"remove\". Without a choice, page.move answers 409 instead of dropping values.",
     "– Templates: template.save without spaceId belongs to the page's space, with spaceId: null to the whole workspace (owners; a space's tags: 409 or spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) lists what a template of another space brings (keys tag:, property:); page.create, template.apply and template.copy ({ workspaceId, templateId, spaceId, meta? }) take the choice as meta, template.update changes a template's scope with spaceId. GET /api/templates returns space_id and space_name.",
@@ -38574,7 +38613,7 @@
    "paragraphs": [
     "With many tags and properties the bar gets long. The arrow at its far left collapses it into one line: the first tags as small chips (two on a phone, three otherwise), “+3” for the rest and the number of properties, e.g. “6 properties”. Clicking the line – or Enter/Space while it has focus – expands the bar again.",
     "– Your choice is per page and only yours. It is stored in your account, so it applies on all your devices; others keep seeing the page the way they chose. This works in reading mode and without edit rights too.",
-    "– Until you choose, the bar is expanded while it is small and collapsed when the page shows more than four properties (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens – the bar never folds away while you are filling in values.",
+    "– Until you choose, the bar is expanded while it is small and collapsed when the page shows more than four properties (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens.",
     "– An empty bar (only + Tag and + Property) cannot be collapsed.",
     "– Printing and exports always show all tags and properties, even when the bar is collapsed.",
     "– Guests without an account who open a shared link see no bar, so there is nothing to remember there.",
@@ -38619,6 +38658,19 @@
   {
    "slug": "page-tags",
    "page": "Tags, properties and aliases",
+   "heading": "Many tags at once",
+   "anchor": "many-tags-at-once",
+   "paragraphs": [
+    "Under Settings → Tags & properties, search tags, tick several or all found, and choose:",
+    "– Merge …: everything with one of them gets the tag you choose.",
+    "– Delete …: shows first how much each is used.",
+    "Delete unused tags … lists them first; untick what should stay. A tag is used when any page or record carries it (also in the trash and in spaces you do not see), when a text, filter, automation, saved search, dashboard, workflow or template names it, or when a tag below it is used.",
+    "None of this can be undone. An assistant can do the same through MCP."
+   ]
+  },
+  {
+   "slug": "page-tags",
+   "page": "Tags, properties and aliases",
    "heading": "Tag view",
    "anchor": "tag-view",
    "paragraphs": [
@@ -38631,7 +38683,7 @@
    "heading": "A tag's colour and icon",
    "anchor": "a-tag-s-colour-and-icon",
    "paragraphs": [
-    "Every tag has one of the nine colours that the options of select properties have too – readable in the light and the dark theme. It can also get an icon: an emoji or a symbol from the same choice as page icons. Icons show inside the tag in its colour, wherever tags appear: under the page title, in databases, in the tag view, in the search. Tags take no images of their own; without an icon a tag looks as before.",
+    "Every tag has one of the nine colours of select options. It can also get an icon: an emoji or a symbol from the same choice as page icons. Icons show inside the tag in its colour, wherever tags appear: under the page title, in databases, in the tag view, in the search.",
     "– When creating: under + Tag you choose the new tag's colour below the list, in Settings → Tags & properties next to the name. Automatic is the default.",
     "– Later: Colour and icon in the tag view (next to the name) or the smiley icon in the tag's row in the settings. Every choice applies at once; Remove icon takes the icon away again. Whoever may rename the tag may do this.",
     "– Automatic colour: a tag named like a colour – “blue”, “Blau”, “red”, “green”, “purple”, “grey” and the same words in the other interface languages – gets that colour, also on import (e.g. from Obsidian or Notion). “Brown” becomes orange. Other tags take the colours in turn.",

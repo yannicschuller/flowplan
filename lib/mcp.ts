@@ -78,6 +78,8 @@ import {
 } from "./mcp-properties";
 // Tags and properties of pages (#1749): lib/mcp-page-properties.ts.
 import { applyFrontmatter, frontmatterPlan, pagePropertiesInput, setPageProperties } from "./mcp-page-properties";
+// The workspace's tags (#1874): lib/mcp-tags.ts.
+import { tagTools } from "./mcp-tags";
 // Views (#921) and spaces (#922): lib/mcp-structure.ts.
 import { structureTools, viewInfo } from "./mcp-structure";
 import {
@@ -1512,6 +1514,8 @@ const tools: Tool[] = [
     destructive: true,
     run: setPageProperties as Tool["run"],
   },
+  // list_tags, manage_tags (#1874).
+  ...tagTools,
   {
     name: "move_page",
     title: "Move a page",

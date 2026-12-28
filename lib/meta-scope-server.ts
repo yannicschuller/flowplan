@@ -40,7 +40,7 @@ import {
   type TagRow,
 } from "./page-properties-server";
 import { cleanName, cleanTagName, foldName, isTagField, MAX_OPTIONS, MAX_PROPERTY_NAME, MAX_TAG_NAME, type PortableMeta } from "./page-properties";
-import { rewriteTagValues, syncTagFieldOptions } from "./tag-fields";
+import { rewriteTagValues, syncTagFieldOptions, type TagChange } from "./tag-fields";
 import { choiceFor, metaKey, type ForeignMeta, type MetaChoice, type MetaKind, type MetaPlan } from "./meta-scope";
 import type { Field, Identity, Page, Space } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
@@ -199,6 +199,12 @@ async function recordTagNames(dbs: TagDb[]) {
   return counts;
 }
 
+type RecordTagNames = Awaited<ReturnType<typeof recordTagNames>>;
+const workspaceTagNames = async (workspaceId: string, except: string | null = null) =>
+  await recordTagNames(
+    await tagDatabasesOf((await all<{ id: string; space_id: string }>("SELECT id,space_id FROM pages WHERE workspace_id=?", workspaceId)).filter((p) => p.space_id !== except).map((p) => p.id)),
+  );
+
 // ---- Moving pages ----
 
 export type MoveTarget = { workspaceId: string; spaceId: string };
@@ -330,7 +336,9 @@ export type ScopeUsage = { spaceId: string; spaceName: string; pages: number; re
 // the tags as options. Pages in the trash count too (restored, they keep it).
 // Titles only of pages `reader` may open (an owner manages every scope but
 // does not read other people's private spaces or journals behind a PIN).
-export async function usageOutside(item: ScopeItem, target: string | null, reader?: Identity): Promise<ScopeUsage[]> {
+// `names`: the tag names in all records of the workspace, when several tags
+// are looked at in a row.
+export async function usageOutside(item: ScopeItem, target: string | null, reader?: Identity, names?: RecordTagNames): Promise<ScopeUsage[]> {
   if (!target) return [];
   const bySpace = new Map<string, ScopeUsage>();
   const entry = async (spaceId: string) => {
@@ -351,9 +359,8 @@ export async function usageOutside(item: ScopeItem, target: string | null, reade
     if (usage.titles.length < 5 && (!reader || ((await pageRole(reader, p)) && !(await journalLocked(reader, p))))) usage.titles.push(p.title);
   }
   if (item.kind === "tag") {
-    const dbs = (await all<{ id: string; space_id: string }>("SELECT id,space_id FROM pages WHERE workspace_id=? AND space_id<>?", item.workspace_id, target)).map((p) => p.id);
-    for (const list of (await recordTagNames(await tagDatabasesOf(dbs))).get(foldName(item.name)) ?? [])
-      if (!item.space_id || item.space_id === list.spaceId) (await entry(list.spaceId)).records += list.records;
+    for (const list of (names ?? (await workspaceTagNames(item.workspace_id, target))).get(foldName(item.name)) ?? [])
+      if (list.spaceId !== target && (!item.space_id || item.space_id === list.spaceId)) (await entry(list.spaceId)).records += list.records;
   }
   return [...bySpace.values()];
 }
@@ -383,7 +390,13 @@ export async function metaUsage(user: Identity, input: Record<string, unknown>) 
 // "tag.scope" / "property.scope": { workspaceId, tagId | propertyId,
 // spaceId (null: whole workspace), resolve?: "block" | "copy" | "remove",
 // mergeSameName? }.
-export async function changeScope(user: Identity, kind: MetaKind, input: Record<string, unknown>) {
+//
+// `batch`: one of several tags (tag.scopeMany, lib/tag-bulk-server.ts). The
+// records are read once for all of them, and what leaves them is collected
+// in `changes` for one pass at the end, with the options of the databases –
+// the caller does both. `folded`: same-named tags merged into another.
+export type ScopeBatch = { changes: TagChange[]; folded: Set<string>; names?: RecordTagNames };
+export async function changeScope(user: Identity, kind: MetaKind, input: Record<string, unknown>, batch?: ScopeBatch) {
   const b = z
     .object({
       workspaceId: uuid,
@@ -409,7 +422,8 @@ export async function changeScope(user: Identity, kind: MetaKind, input: Record<
     throw new HttpError(409, "Gleichnamige Eigenschaften eines anderen Typs lassen sich nicht zusammenführen.");
   // Uses outside the target space: copied for the other spaces, removed
   // there, or the change is refused.
-  const usage = await usageOutside(item, b.spaceId);
+  if (batch && b.spaceId) batch.names ??= await workspaceTagNames(b.workspaceId);
+  const usage = await usageOutside(item, b.spaceId, undefined, batch?.names);
   if (usage.length && b.resolve === "block")
     throw new HttpError(
       409,
@@ -435,14 +449,19 @@ export async function changeScope(user: Identity, kind: MetaKind, input: Record<
       const copy = await createCopy(kind, item, b.workspaceId, use.spaceId, user.id);
       if (kind === "tag") {
         await relinkTag(pageIds, item.id, copy.id);
-        if (foldName(copy.name) !== foldName(item.name)) await rewriteTagValues(user, b.workspaceId, item.name, copy.name, use.spaceId, dbs);
+        if (foldName(copy.name) !== foldName(item.name)) {
+          await rewriteTagValues(user, b.workspaceId, item.name, copy.name, use.spaceId, dbs);
+          if (batch) batch.names = undefined;
+        }
       } else await relinkValues(pageIds, item as DefRow, (await one<DefRow>("SELECT * FROM page_property_defs WHERE id=?", copy.id))!);
     } else if (kind === "tag") {
       await relinkTag(pageIds, item.id, null);
-      await rewriteTagValues(user, b.workspaceId, item.name, null, use.spaceId, dbs);
+      if (batch) batch.changes.push({ from: item.name, to: null, spaceId: use.spaceId });
+      else await rewriteTagValues(user, b.workspaceId, item.name, null, use.spaceId, dbs);
     } else await relinkValues(pageIds, item as DefRow, null);
   }
-  if (kind === "tag") await syncTagFieldOptions(b.workspaceId);
+  if (batch) for (const clash of clashes) batch.folded.add(clash.id);
+  else if (kind === "tag") await syncTagFieldOptions(b.workspaceId);
   await audit(user.id, `${kind}.scope`, item.id, `${item.name}: ${item.space_id ?? "workspace"} → ${b.spaceId ?? "workspace"}`);
   return { ok: true, id: item.id };
 }

@@ -127,6 +127,10 @@ export const sharing: Area = {
   "tag.merge": { as: OWNER, body: (c) => ({ workspaceId: workspace, tagId: c.pTag, into: c.pTag2 }) },
   "tag.reorder": { as: OWNER, body: (c) => ({ workspaceId: workspace, order: [c.pTag2, c.pTag] }) },
   "tag.scope": { as: OWNER, body: (c) => ({ workspaceId: workspace, tagId: c.pTag, spaceId: null }) },
+  "tag.usage": { as: OWNER, body: (c) => ({ workspaceId: workspace, tagIds: [c.pTag] }) },
+  "tag.mergeMany": { as: OWNER, body: (c) => ({ workspaceId: workspace, tagIds: [c.pTag], into: c.pTag2 }) },
+  "tag.deleteMany": { as: OWNER, body: (c) => ({ workspaceId: workspace, tagIds: [c.pTag, c.pTag2], used: true }) },
+  "tag.scopeMany": { as: OWNER, body: (c) => ({ workspaceId: workspace, tagIds: [c.pTag], spaceId: null }) },
   "meta.usage": { as: OWNER, body: (c) => ({ workspaceId: workspace, kind: "tag", id: c.pTag, spaceId: null }) },
 
   // ---- Collections (saved searches) ----

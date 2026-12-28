@@ -8005,6 +8005,8 @@ const journalScenes: Scene[] = [
   },
 ];
 
+// The settings of many tags at once (#1874), see manyTags.
+const TAG_BULK_COVERS = ["components/settings/user/tags.tsx", "components/settings/user/tag-bulk.tsx", "app/page-properties.css"];
 const dialogScenes: Scene[] = [
   {
     id: "search-palette",
@@ -9398,7 +9400,80 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Delete your account?");
     },
   },
+  // Several tags at once (#1874): chosen in the list, merged into one, and
+  // the unused ones with what counts as used.
+  {
+    id: "settings-tags-selected",
+    group: "Settings",
+    title: "Tags: several selected",
+    covers: TAG_BULK_COVERS,
+    steps: async (page, ctx) => {
+      await manyTags(page, ctx);
+      await pickTags(page);
+      await page.getByRole("region", { name: "Actions for several tags" }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-tags-merge",
+    group: "Settings",
+    title: "Tags: merge several",
+    covers: TAG_BULK_COVERS,
+    steps: async (page, ctx) => {
+      await manyTags(page, ctx);
+      await pickTags(page);
+      await page.getByRole("region", { name: "Actions for several tags" }).getByRole("button", { name: "Merge …", exact: true }).click();
+      await waitDialog(page, "Merge 3 tags");
+      await dialog(page, "Merge 3 tags").getByRole("radio", { name: "Client Workspace", exact: true }).check();
+      await dialog(page, "Merge 3 tags").getByText("Affects:").waitFor();
+    },
+  },
+  {
+    id: "settings-tags-unused",
+    group: "Settings",
+    title: "Tags: delete unused ones",
+    covers: TAG_BULK_COVERS,
+    steps: async (page, ctx) => {
+      await manyTags(page, ctx);
+      await button(page, "Delete unused tags …").click();
+      await waitDialog(page, "Delete unused tags");
+      await button(dialog(page, "Delete unused tags"), "Delete 4 tags").waitFor();
+    },
+  },
 ];
+
+// Settings → Tags & properties with more tags than anybody wants (#1874):
+// tags and how much they are used as stand-ins, in this browser only.
+async function manyTags(page: Page, ctx: SceneContext) {
+  const tags = (
+    [
+      ["Client", "blue", 14, 31],
+      ["client-old", "gray", 0, 0],
+      ["Clients", "blue", 2, 6],
+      ["customer", "teal", 1, 0],
+      ["Health", "green", 5, 0],
+      ["Health/Skin", "green", 3, 2],
+      ["import 2024", "gray", 0, 0],
+      ["import 2025", "gray", 0, 0],
+      ["Idea", "yellow", 9, 4],
+      ["tmp", "red", 0, 0],
+    ] as const
+  ).map(([name, color, pages, records], position) => ({ id: `00000000-0000-4000-8000-0000001874${10 + position}`, name, color, position, spaceId: null, pages, records }));
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON() as { action?: string; tagIds?: string[] };
+    if (body?.action !== "tag.usage") return route.fallback();
+    const wanted = body.tagIds ? tags.filter((x) => body.tagIds!.includes(x.id)) : tags;
+    await route.fulfill({ json: { tags: wanted.map(({ id, name, pages, records }) => ({ id, name, spaceId: null, pages, records, elsewhere: 0, below: 0, unused: !pages && !records })) } });
+  });
+  const id = await ctx.fixture({ title: "Many tags" });
+  await withBootstrap(page, ctx, id, (boot) => ({ taxonomy: { ...(boot.taxonomy as object), tags: tags.map(({ id, name, color, position, spaceId }) => ({ id, name, color, position, spaceId })) } }));
+  await page.evaluate(() => {
+    location.hash = "settings/tags";
+  });
+  await page.locator(".tag-settings-row").nth(9).waitFor();
+}
+const pickTags = async (page: Page) => {
+  for (const name of ["client-old", "Clients", "customer"]) await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
+};
 
 // One scene per section of the settings and the administration
 // (lib/settings-sections.ts), so a new section shows up by itself.
@@ -9419,7 +9494,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx"],
   "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
-  "settings-tags": ["components/settings/user/tags.tsx"],
+  "settings-tags": ["components/settings/user/tags.tsx", "app/page-properties.css"],
   "settings-ai": ["components/ai-settings.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
