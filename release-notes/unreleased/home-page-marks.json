@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Startseite: Schreibgeschützte Seiten zeigen dort jetzt das Schloss und mit Passwort geschützte den Schlüssel, wie im Seitenbaum, etwa unter „Zuletzt bearbeitet“ und „Favoriten“.",
+  "en": "Home page: read-only pages now show the lock there and password-protected ones the key, as in the page tree, for example under “Recently edited” and “Favourites”.",
+  "fr": "Page d’accueil : les pages en lecture seule y affichent désormais le cadenas et celles protégées par mot de passe la clé, comme dans l’arborescence, par exemple dans les pages récentes et les favoris.",
+  "zh": "主页：只读页面现在会显示锁形图标，受密码保护的页面会显示钥匙图标，与页面树中一致，例如在最近编辑和收藏中。",
+  "issues": [1880]
+}

@@ -35,6 +35,8 @@ Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite 
 | **Links** | Deine Lesezeichen an einem Ort. |
 | **Instanz-Status** | Sicherungen, Fehlerquote, Hintergrunddienste und Speicher – nur für Admins. |
 
+**Schreibgeschützte und geschützte Seiten** tragen hinter dem Titel dasselbe Zeichen wie im Seitenbaum: ein Schloss für **Schreibgeschützt**, einen Schlüssel für **Mit Passwort geschützt**. Das gilt für alle Widgets, die Seiten nennen, etwa **Zuletzt bearbeitet**, **Favoriten** und **In deinem Arbeitsbereich**. {since=0.17.1}
+
 In der Auswahl stehen sie in vier Gruppen: **Überblick**, **Planen**, **Schreiben & erfassen** und **Werkzeuge**. Flowlets des Arbeitsbereichs kommen als fünfte dazu, **Flowlets**. {since=0.16.0}
 
 ## Flowlets {since=0.16.0}

@@ -4049,6 +4049,42 @@ const pages: Scene[] = [
       );
     },
   },
+  // Lock and key behind the titles of read-only and protected pages (#1880),
+  // a short and a long title. The marks go into this browser's bootstrap only:
+  // a real protection would close the seeded space for other scenes.
+  {
+    id: "home-page-marks",
+    group: "Pages",
+    title: "Start page: read-only and protected pages",
+    covers: ["components/home/widgets.tsx", "components/page-marks.tsx"],
+    steps: async (page, ctx) => {
+      const locked = await ctx.fixture({ title: "Travel policy" });
+      const secret = await ctx.fixture({ title: "Salaries and bonuses of the whole team for the coming year" });
+      const both = await ctx.fixture({ title: "Contract" });
+      await withHomeLayout(
+        ctx,
+        [
+          { id: "recent-cards", kind: "recent", size: "full", config: { mode: "edited", style: "cards", max: 4 } },
+          { id: "favorites", kind: "favorites", size: "s", config: { max: 5 } },
+          { id: "recent-list", kind: "recent", size: "m", config: { mode: "edited", style: "list", max: 6 } },
+          { id: "pinned", kind: "pinned", size: "s", config: { pageId: locked, preview: true } },
+        ],
+        async () => {
+          await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => ({
+            favorites: [locked, secret, both],
+            pages: (boot.pages as { id: string }[]).map((p) => ({
+              ...p,
+              ...(p.id === locked || p.id === both ? { locked: 1 } : {}),
+              ...(p.id === secret || p.id === both ? { protected_at: "2026-10-01 09:00:00" } : {}),
+            })),
+          }));
+          await page.evaluate(() => void (location.hash = "home"));
+          await page.locator(".kind-favorites .page-mark").first().waitFor();
+          await page.locator(".recent-grid .page-mark").first().waitFor();
+        },
+      );
+    },
+  },
   // The Agenda widget as a month and "Recently edited" as a row (#1495):
   // the month's answer is given here around the gallery's fixed day
   // (FIXED_TIME, 2026-10-15), so nothing depends on today's date; a day
@@ -4085,7 +4121,7 @@ const pages: Scene[] = [
       );
     },
   })),
-  { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx"] },
+  { id: "document", group: "Pages", title: "Document", path: docPath, steps: documentReady, covers: ["app/sidebar.css", "components/page-tree-row.tsx", "components/page-marks.tsx"] },
   {
     id: "document-reading",
     group: "Pages",

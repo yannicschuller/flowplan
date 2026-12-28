@@ -9119,6 +9119,7 @@
     "Fokus & Zeit Fokuszeit starten, Zeit auf einen Eintrag buchen, laufende Zeiterfassung und Stunden dieser Woche (siehe unten).",
     "Links Deine Lesezeichen an einem Ort.",
     "Instanz-Status Sicherungen, Fehlerquote, Hintergrunddienste und Speicher – nur für Admins.",
+    "Schreibgeschützte und geschützte Seiten tragen hinter dem Titel dasselbe Zeichen wie im Seitenbaum: ein Schloss für Schreibgeschützt, einen Schlüssel für Mit Passwort geschützt. Das gilt für alle Widgets, die Seiten nennen, etwa Zuletzt bearbeitet, Favoriten und In deinem Arbeitsbereich. {since=0.17.1}",
     "In der Auswahl stehen sie in vier Gruppen: Überblick, Planen, Schreiben & erfassen und Werkzeuge. Flowlets des Arbeitsbereichs kommen als fünfte dazu, Flowlets. {since=0.16.0}"
    ]
   },
@@ -31658,6 +31659,7 @@
     "Focus & time Start a focus session, track time on a record, the running timer and this week's hours (see below).",
     "Links Your bookmarks in one place.",
     "Instance status Backups, error rate, background workers and storage – for administrators only.",
+    "Read-only and protected pages carry the same mark after their title as in the page tree: a lock for Read-only, a key for Protected with password. This holds for every widget that names pages, such as Recently edited, Favourites and In your workspace. {since=0.17.1}",
     "In the gallery they sit in four groups: Overview, Plan, Write & capture and Tools. Flowlets of the workspace add a fifth, Flowlets. {since=0.16.0}"
    ]
   },

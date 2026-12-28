@@ -423,6 +423,7 @@ import type { ChatContext } from "./chat/chat-view";
 import { PROTECTABLE_KINDS } from "@/lib/protected-kinds";
 import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "./page-reminder-open";
 import { queueDrawioOpen, setDrawioEditor } from "@/lib/drawio-prefs";
+import { PageMarks } from "./page-marks";
 import { PersonalFontStyle } from "./personal-font-style";
 import { TextSizeStyle } from "./text-size-style";
 import { setTextSizeLocal, useTextSize } from "@/lib/text-size-pref-client";
@@ -6982,13 +6983,7 @@ export default function WorkspaceApp({
             <PageIcon name={shownPageIcon(p.icon, p.kind)} emojiSize={SIDEBAR_EMOJI} />
             <span>{p.title}</span>
             {/* Locked and protected as in the page tree (#1007). */}
-            {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Schreibgeschützt", "Read-only")} />}
-            {!!p.protected_at && (
-              <span className="favorite-mark tree-protected" title={t("Mit Passwort geschützt", "Protected with password")}>
-                <Key size={12} weight="fill" aria-hidden />
-                <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
-              </span>
-            )}
+            <PageMarks page={p} />
             <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
           </button>
         ))}

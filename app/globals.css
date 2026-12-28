@@ -1505,12 +1505,6 @@ a.icon-button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Locked and protected marks (#1007): the title gives way, not the lock. */
-.favorite-nav > .favorite-mark {
-  flex: none;
-  overflow: visible;
-  color: var(--muted);
-}
 /* A journal's "Heute" link (#537): the calendar in the icon's place. */
 .favorite-nav.today-favorite > svg {
   flex: none;
@@ -45337,6 +45331,33 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .home-list svg {
   color: var(--secondary);
+}
+/* Lock and key behind a page's title (components/page-marks.tsx): the title
+   gives way, not the mark. In the tree in the row's own colour. */
+svg.page-mark {
+  flex: none;
+  width: 12px;
+  color: var(--muted);
+}
+.page-nav-title > .page-mark {
+  color: inherit;
+}
+/* A marked title of the start page (#1880), in the element that holds it. */
+.home-marked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.home-marked > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-page-row .home-marked > span {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .home-inbox li.unread > button {
   font-weight: 550;

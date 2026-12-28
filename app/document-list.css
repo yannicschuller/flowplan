@@ -250,9 +250,7 @@ button.doclist-place:hover {
   font-weight: 550;
   font-size: var(--text-sm);
 }
-.doclist-mark {
-  flex-shrink: 0;
-  color: var(--muted);
+.doclist-title-row > .page-mark {
   align-self: center;
 }
 .doclist-date {

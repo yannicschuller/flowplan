@@ -38,6 +38,7 @@ import { moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { settingsHash } from "@/lib/settings-sections";
 import { WidgetSkeleton } from "../skeleton";
+import { PageMarks } from "../page-marks";
 import { api, PageIcon } from "../ui";
 import { Sparkline } from "../sparkline";
 import { BarChart, ChartTable } from "../charts";
@@ -183,6 +184,17 @@ function Heading({ widget, action, children }: { widget: HomeWidget; action?: Re
       {children}
       {action}
     </div>
+  );
+}
+// A page's title with its marks (lock, key) as in the page tree (#1880),
+// inside the element that holds the title: it shortens itself, they stay.
+function MarkedTitle({ page, children }: { page: Page | undefined; children: ReactNode }) {
+  if (!page?.locked && !page?.protected_at) return children;
+  return (
+    <span className="home-marked">
+      <span>{children}</span>
+      <PageMarks page={page} />
+    </span>
   );
 }
 function Empty({ children }: { children: ReactNode }) {
@@ -382,7 +394,9 @@ function RecentWidget({ widget, config }: Props<"recent">) {
           {shown.map(({ page: p, at }) => (
             <button key={p.id} type="button" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
               <PageIcon name={shownPageIcon(p.icon, p.kind)} size={16} />
-              <span>{p.title || t("Ohne Titel", "Untitled")}</span>
+              <span>
+                <MarkedTitle page={p}>{p.title || t("Ohne Titel", "Untitled")}</MarkedTitle>
+              </span>
               <small>{when(at)}</small>
             </button>
           ))}
@@ -416,7 +430,9 @@ function RecentCard({ page: p, index, note }: { page: Page; index: number; note:
       </div>
       <div className="recent-card-title">
         <PageIcon name={shownPageIcon(p.icon, p.kind)} />
-        <strong>{p.title || t("Ohne Titel", "Untitled")}</strong>
+        <strong>
+          <MarkedTitle page={p}>{p.title || t("Ohne Titel", "Untitled")}</MarkedTitle>
+        </strong>
       </div>
       <small>{note}</small>
     </button>
@@ -528,7 +544,9 @@ function PagesWidget({ widget, config }: Props<"pages">) {
           <span className="page-row-icon">
             <PageIcon name={shownPageIcon(p.icon, p.kind)} size={20} />
           </span>
-          <strong>{p.title || t("Ohne Titel", "Untitled")}</strong>
+          <strong>
+            <MarkedTitle page={p}>{p.title || t("Ohne Titel", "Untitled")}</MarkedTitle>
+          </strong>
           <span>{kindLabel(p.kind, t)}</span>
           <ArrowUpRight size={17} />
         </button>
@@ -552,7 +570,9 @@ function FavoritesWidget({ widget, config }: Props<"favorites">) {
           <li key={p.id}>
             <button type="button" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
               <PageIcon name={shownPageIcon(p.icon, p.kind)} size={16} />
-              <span>{p.title || t("Ohne Titel", "Untitled")}</span>
+              <span>
+                <MarkedTitle page={p}>{p.title || t("Ohne Titel", "Untitled")}</MarkedTitle>
+              </span>
             </button>
           </li>
         ))}
@@ -1066,13 +1086,17 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
         )}
       </>
     );
-  const name = journal.name || env.pages.find((p) => p.id === journal.id)?.title || "";
+  const journalPage = env.pages.find((p) => p.id === journal.id);
+  const name = journal.name || journalPage?.title || "";
+  const named = (
+    <span className="home-count">
+      <MarkedTitle page={journalPage}>{name}</MarkedTitle>
+    </span>
+  );
   if (journal.locked)
     return (
       <>
-        <Heading widget={widget}>
-          <span className="home-count">{name}</span>
-        </Heading>
+        <Heading widget={widget}>{named}</Heading>
         <Protected onOpen={() => open(journal.url)} />
       </>
     );
@@ -1088,7 +1112,7 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
   return (
     <>
       <Heading widget={widget} action={<More onClick={() => open(journal.today)}>{journal.written ? t("Öffnen", "Open") : t("Schreiben", "Write")}</More>}>
-        {name && <span className="home-count">{name}</span>}
+        {name && named}
       </Heading>
       <div className="home-journal-status">
         <span className={journal.written ? "written" : ""}>
@@ -1402,12 +1426,14 @@ function DatabaseWidget({ widget, config, data }: DataProps<"database">) {
         <Unconfigured>{t("Wähle in den Einstellungen des Widgets eine Datenbank.", "Choose a database in the widget's settings.")}</Unconfigured>
       </>
     );
-  const title = config.title || data.title || env.pages.find((p) => p.id === config.pageId)?.title || widgetName(widget, t);
+  const page = env.pages.find((p) => p.id === config.pageId);
+  const title = config.title || data.title || page?.title || widgetName(widget, t);
   const head = (
     <div className="section-heading home-widget-head">
       <h2 id={`home-widget-${widget.id}`}>
         <Table size={18} aria-hidden />
         {title}
+        <PageMarks page={page} />
       </h2>
       {data.view && <span className="home-count">{data.view}</span>}
       {data.url && <More onClick={() => open(data.url)}>{t("Öffnen", "Open")}</More>}
@@ -1508,6 +1534,7 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
         <h2 id={`home-widget-${widget.id}`}>
           <PageIcon name={icon} size={18} />
           {title}
+          <PageMarks page={page} />
         </h2>
         <More onClick={() => env.openPage(data.id)}>{t("Öffnen", "Open")}</More>
       </div>
@@ -1522,7 +1549,9 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
                 <li key={item.id}>
                   <button type="button" onClick={() => open(item.url)}>
                     <PageIcon name={shownPageIcon(item.icon, item.kind)} size={16} />
-                    <span>{item.title}</span>
+                    <span>
+                      <MarkedTitle page={env.pages.find((p) => p.id === item.id)}>{item.title}</MarkedTitle>
+                    </span>
                     {item.values && item.values.filter(Boolean).length > 0 && <small>{item.values.filter(Boolean).join(" · ")}</small>}
                   </button>
                 </li>
@@ -1909,14 +1938,17 @@ function ActivityWidget({ widget, data }: { widget: HomeWidget; data: Record<str
       <ul className="home-list home-activity">
         {items.map((item, i) => {
           // Titles of encrypted spaces come decrypted from the sidebar.
-          const title = item.type === "page" ? env.pages.find((p) => p.id === item.pageId)?.title || item.title : item.title;
+          const page = item.type === "page" ? env.pages.find((p) => p.id === item.pageId) : undefined;
+          const title = page?.title || item.title;
           const who = item.mine ? t("Du", "You") : item.by || t("Jemand", "Someone");
           return (
             <li key={`${item.pageId}:${item.rowId}:${i}`}>
               <button type="button" onClick={() => env.openPage(item.pageId, { pageId: item.pageId, ...(item.rowId ? { rowId: item.rowId } : {}) })}>
                 <PageIcon name={item.type === "record" ? "file" : item.icon} size={16} />
                 <span>
-                  <strong>{title}</strong>
+                  <strong>
+                    <MarkedTitle page={page}>{title}</MarkedTitle>
+                  </strong>
                   <small>
                     {item.type === "record" ? t(`${who} · in ${item.page}`, `${who} · in ${item.page}`) : who}
                   </small>
@@ -1988,6 +2020,7 @@ function InstanceWidget({ widget, data }: { widget: HomeWidget; data: Record<str
 type StudyDeckLine = { pageId: string; title: string; icon: string; new: number; learning: number; review: number };
 function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string, any> }) {
   const t = useT();
+  const env = useEnv();
   const decks = (data.decks || []) as StudyDeckLine[];
   const due = Number(data.due || 0);
   const streak = Number(data.streak || 0);
@@ -2017,7 +2050,9 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
           <li key={d.pageId}>
             <a href={`/#page=${d.pageId}`}>
               <PageIcon name={shownPageIcon(d.icon, "database")} size={15} />
-              <span className="home-study-title">{d.title || t("Ohne Titel", "Untitled")}</span>
+              <span className="home-study-title">
+                <MarkedTitle page={env.pages.find((p) => p.id === d.pageId)}>{d.title || t("Ohne Titel", "Untitled")}</MarkedTitle>
+              </span>
               <small>{t(`${d.new} neu · ${d.learning + d.review} fällig`, `${d.new} new · ${d.learning + d.review} due`)}</small>
             </a>
           </li>

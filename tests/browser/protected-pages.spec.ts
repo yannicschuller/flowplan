@@ -43,7 +43,7 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
   await page.getByRole("menuitemcheckbox", { name: "Mit Passwort schützen", checked: false }).click();
   // (On phones the sidebar is closed.)
   if (info.project.name === "desktop")
-    await expect(page.locator(".page-nav-title").filter({ hasText: title }).first().locator(".tree-protected")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".page-nav-title").filter({ hasText: title }).first().getByRole("img", { name: "Mit Passwort geschützt" })).toBeVisible({ timeout: 15_000 });
   // Who set the password has the space open in this session: "Passwort wieder verlangen".
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await menuLevel(page);
