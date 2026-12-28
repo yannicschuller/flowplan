@@ -331,13 +331,16 @@ export function ImageTools({
             button(t("Bild ersetzen", "Replace image"), <ImageSquare size={16} />, () => {
               // A file picker of its own, outside the editor (its own
               // upload field stays the only one there).
-              const pos = shown.pos;
+              // The picture, not its place: others may write above it while the
+              // picker is open.
+              const image = holdNode(editor.state, shown.pos);
               const input = document.createElement("input");
               input.type = "file";
               input.accept = "image/*";
               input.addEventListener("change", () => {
                 const chosen = input.files?.[0];
-                if (chosen) onReplace(pos, chosen);
+                const pos = editor.isDestroyed ? undefined : heldNode(editor.state, image);
+                if (chosen && pos !== undefined) onReplace(pos, chosen);
               });
               input.click();
             })}
