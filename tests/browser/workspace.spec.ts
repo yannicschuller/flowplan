@@ -2157,8 +2157,7 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
     .getByRole("button", { name: "Ansicht erstellen", exact: true })
     .click();
   const chart = page.getByRole("region", {
-    name: "Datenbankdiagramm",
-    exact: true,
+    name: /^Datenbankdiagramm: Auswertung/,
   });
   await expect(chart).toBeVisible();
   const configure = async () =>
