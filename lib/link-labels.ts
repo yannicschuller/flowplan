@@ -50,11 +50,16 @@ export function labelWithTitle(text: string, title: string) {
   return plain(title) + (block < 0 ? "" : text.trim().slice(block));
 }
 
-// The text of a piece of stored HTML. An unclosed tag goes as well, so no "<"
-// of the markup is left; what is written back always goes through encode().
-const decode = (text: string) =>
-  text
-    .replace(/<[^>]*>?/g, "")
+// What stands between the tags. Cut at every "<", an unclosed tag up to the
+// end, so none of the markup is left; what is written back always goes
+// through encode().
+const withoutTags = (html: string) =>
+  html
+    .split("<")
+    .map((part, i) => (i === 0 ? part : part.includes(">") ? part.slice(part.indexOf(">") + 1) : ""))
+    .join("");
+const decode = (html: string) =>
+  withoutTags(html)
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
