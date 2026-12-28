@@ -80,7 +80,7 @@ import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors,
 import { blocksToTabs, tabsToBlocks } from "@/lib/tabs-commands";
 import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels, type BlockColorName } from "@/lib/block-colors";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { windowRange } from "@/lib/block-window";
 import * as pmView from "@tiptap/pm/view";
@@ -104,6 +104,7 @@ import {
   mapBlockSelection,
 } from "@/lib/block-bookmarks";
 import { applyBlockChange } from "@/lib/block-shortcuts";
+import { blockEscapeKey, escapeChoosesBlock, writeAt, writesText, writingPlace } from "@/lib/block-escape";
 import { nestBlocks } from "@/lib/toggle-nesting";
 import { canShiftBlocks, followBlocks, pressTab, textSelectionOver } from "@/lib/block-indent";
 import { blockMenuTasks, bulkTasks, canBulkTasks, type BulkTaskAction } from "@/lib/task-bulk";
@@ -1671,7 +1672,18 @@ export function DocumentBlockControls({
       done();
       const handle = surface.current?.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${Math.min(...selected.current)}"]`);
       if (handle) setMenu({ anchor: handle.getBoundingClientRect(), handle, view: "main" });
+      return;
     }
+    // Typing on (Esc in the middle of writing): the choice ends and the key
+    // goes into the text, at the end of the line. Not prevented: with the
+    // focus there now, the browser writes it. A focused button keeps its
+    // space bar.
+    if (!writesText(event) || (key === " " && target?.closest("button, a, summary"))) return;
+    const place = writingPlace(editor.state, selected.current, (pos) => !inClosedToggle(editor, pos));
+    if (place === null) return;
+    event.stopPropagation();
+    endSelection(false);
+    writeAt(editor.view, place);
   };
   // While blocks are chosen: their keys, the clipboard, and a click into
   // the text (or elsewhere) ends it.
@@ -1765,34 +1777,28 @@ export function DocumentBlockControls({
     // Esc after every other handler of the editor (the "/" menu, a
     // calculation hint …): a plugin of the lowest priority. ProseMirror
     // itself marks every Esc as handled, so a DOM listener cannot tell.
-    const escapeKey = new PluginKey("blockSelectionEscape");
     editor.registerPlugin(
-      new Plugin({
-        key: escapeKey,
-        props: {
-          handleKeyDown(view, event) {
-            if (event.key !== "Escape" || event.isComposing || event.shiftKey || selectingRef.current || pickingRef.current) return false;
-            // A click just before may not have reached the editor's selection yet.
-            (view as unknown as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
-            const blocks = live.current.handled();
-            const known = new Set(blocks.map((b) => b.pos));
-            const { selection } = view.state;
-            // Where the caret is on screen (the editor's own selection can
-            // lag behind a click that just moved it).
-            let $at = selection.$from;
-            const dom = window.getSelection();
-            if (dom?.anchorNode && dom.isCollapsed && view.dom.contains(dom.anchorNode))
-              try {
-                $at = view.state.doc.resolve(view.posAtDOM(dom.anchorNode, dom.anchorOffset));
-              } catch {}
-            let pos: number | null =
-              selection instanceof NodeSelection && known.has(selection.from) && $at.pos === selection.from ? selection.from : null;
-            for (let d = $at.depth; pos === null && d > 0; d--) if (known.has($at.before(d))) pos = $at.before(d);
-            if (pos === null) return false;
-            live.current.startSelection([pos]);
-            return true;
-          },
-        },
+      escapeChoosesBlock((view) => {
+        if (selectingRef.current || pickingRef.current) return false;
+        // A click just before may not have reached the editor's selection yet.
+        (view as unknown as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
+        const blocks = live.current.handled();
+        const known = new Set(blocks.map((b) => b.pos));
+        const { selection } = view.state;
+        // Where the caret is on screen (the editor's own selection can
+        // lag behind a click that just moved it).
+        let $at = selection.$from;
+        const dom = window.getSelection();
+        if (dom?.anchorNode && dom.isCollapsed && view.dom.contains(dom.anchorNode))
+          try {
+            $at = view.state.doc.resolve(view.posAtDOM(dom.anchorNode, dom.anchorOffset));
+          } catch {}
+        let pos: number | null =
+          selection instanceof NodeSelection && known.has(selection.from) && $at.pos === selection.from ? selection.from : null;
+        for (let d = $at.depth; pos === null && d > 0; d--) if (known.has($at.before(d))) pos = $at.before(d);
+        if (pos === null) return false;
+        live.current.startSelection([pos]);
+        return true;
       }),
     );
     // ⌘A (#264, like Notion): first the text of the block with the caret,
@@ -1825,7 +1831,7 @@ export function DocumentBlockControls({
     host.addEventListener("keydown", all, true);
     return () => {
       host.removeEventListener("keydown", all, true);
-      if (!editor.isDestroyed) editor.unregisterPlugin(escapeKey);
+      if (!editor.isDestroyed) editor.unregisterPlugin(blockEscapeKey);
     };
   }, [editor]);
   // The rectangle: pressed with the mouse in the page margin or empty space

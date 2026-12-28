@@ -101,6 +101,22 @@ test("the mention dialog is used with the arrow keys, Enter and Escape", async (
   await expect(editor).toBeFocused();
   await page.keyboard.type(" Ende");
   await expect(editor).toContainText(`@nichts ${tag} @x Ende`);
+  // "@" again right after: the closed dialog, slow on a busy page, does not
+  // take the focus from the new one ("x@").
+  await page.keyboard.type(" ");
+  await page.keyboard.press("@");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("@");
+  await expect(search).toBeFocused();
+  await page.waitForTimeout(200);
+  await expect(search).toBeFocused();
+  await page.keyboard.type("zwei");
+  await page.keyboard.press("Escape");
+  await expect(editor).toContainText("@zwei");
+  await expect(editor).toBeFocused();
   // After a letter or digit – an e-mail address – "@" is typed at once.
   await page.keyboard.type(" ada");
   await page.keyboard.press("@");

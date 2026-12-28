@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "„@Ben“ und Enter erwähnt jetzt Ben: Passende Personen stehen vor Seiten, Einträgen und Textstellen. Esc beim Schreiben, etwa nach „/“ ohne Treffer, lässt keine Buchstaben mehr verschwinden, und „@“ gleich nach einer abgebrochenen Erwähnung klappt wieder.",
+  "en": "“@Ben” and Enter now mentions Ben: people whose name matches come before pages, records and passages. Pressing Esc while writing, for example after “/” without matches, no longer makes letters disappear, and “@” right after a cancelled mention works again.",
+  "fr": "« @Ben » puis Entrée mentionne désormais Ben : les personnes correspondantes passent avant les pages, entrées et passages. Échap en écrivant, par exemple après « / » sans résultat, ne fait plus disparaître de lettres, et « @ » juste après une mention annulée fonctionne à nouveau.",
+  "zh": "输入“@Ben”并按 Enter 现在会提及 Ben：姓名匹配的人员排在页面、记录和文段之前。书写时按 Esc（例如“/”没有匹配项之后）不再导致字母丢失，取消提及后立即再次输入“@”也能正常使用。"
+}

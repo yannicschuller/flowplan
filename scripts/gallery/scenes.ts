@@ -4859,7 +4859,7 @@ const editorScenes: Scene[] = [
     id: "page-comments-add",
     group: "Documents & editor",
     title: "Page comments above the text: “Add a comment” in the header",
-    covers: ["components/page-chrome.tsx", "components/title-save.ts", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
+    covers: ["components/page-chrome.tsx", "components/title-save.ts", "components/page-title-field.tsx", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Delivery", html: "<p>The delivery arrives on Tuesday.</p>" });
       await commentsAbove(page, ctx, id);
