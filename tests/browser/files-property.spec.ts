@@ -53,6 +53,18 @@ test("files & media cells upload several files, add links, remove entries and sh
       .media;
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  await entry.waitFor();
+  // The record's top edge does not depend on how much of it has loaded: a
+  // record that grows never moves a value away from under the click.
+  if (testInfo.project.name === "desktop") {
+    const top = () => entry.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    await entry.locator(".record-toolbar").waitFor();
+    await expect.poll(() => entry.evaluate((el) => el.getAnimations().length)).toBe(0);
+    const full = await top();
+    await entry.evaluate((el) => (el.querySelector<HTMLElement>(".row-main")!.style.display = "none"));
+    expect(await top()).toBe(full);
+    await entry.evaluate((el) => (el.querySelector<HTMLElement>(".row-main")!.style.display = ""));
+  }
   // The files' editor opens on the value (#519; a bottom sheet on phones).
   await entry.getByRole("button", { name: "Anhänge: leer, ändern" }).click();
   const group = page.getByRole("group", { name: "Anhänge", exact: true });

@@ -6090,6 +6090,14 @@ tr:hover .row-open,
 .modal.record-dialog > .error-alert {
   scroll-margin-top: 8px;
 }
+/* Its content arrives after it has opened (the editor, comments). Centred,
+   the record would move up while it grows, away from under a click: its top
+   edge stands from the start where a full one has it. */
+@media (min-width: 768px) {
+  .modal.record-dialog:not(.modal-full, .modal-side) {
+    margin-block: max(var(--modal-margin), calc((15dvh - var(--safe-top) - var(--safe-bottom)) / 2)) auto;
+  }
+}
 /* Sticky parts of the content stop below the heading (phones place the
    outline button at the bottom edge instead). */
 @media (min-width: 768px) {
