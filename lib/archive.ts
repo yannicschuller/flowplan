@@ -115,6 +115,7 @@ import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { publishUpload, uploadSource } from "./storage";
 import { withOptionColors } from "./option-colors";
 import { FORMER_NAMES_MAX, formerNames } from "./file-live-names";
+import { labelsFor } from "./link-labels-server";
 
 export const ARCHIVE_LIMIT = 100 * 1024 * 1024;
 // Workspace archives stream files from and to disk, so they may be large.
@@ -795,9 +796,7 @@ async function snapshotFor(user: Identity, wid: string) {
               },
             }
           : {
-              html:
-                (await one("SELECT html FROM documents WHERE page_id=?", p.id))?.html ||
-                "",
+              html: await labelsFor(user, String((await one("SELECT html FROM documents WHERE page_id=?", p.id))?.html || "")),
               ...(p.kind === "whiteboard"
                 ? { whiteboard: (await whiteboardData(p)).state }
                 : {}),

@@ -51,6 +51,7 @@ import { metaFrontmatter } from "./page-properties-server";
 import { viewRowIds } from "./row-window";
 import { PDF_MAX_RECORDS } from "./print-options";
 import { withLiveFileNames } from "./file-live-names-server";
+import { labelledItems, labelsFor, memberLabels } from "./link-labels-server";
 
 export type ExportSelection = {
   pageId?: string;
@@ -361,7 +362,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     const page = await readable(pageId);
     if (!page || page.kind !== "whiteboard") return null;
     if (!boards.has(page.id)) {
-      const items = await whiteboardSnapshotItems(page);
+      const items = await labelledItems(await whiteboardSnapshotItems(page), memberLabels(user));
       boards.set(
         page.id,
         await withLookups<WhiteboardSvgContext, ReturnType<typeof whiteboardSvg>>(
@@ -416,7 +417,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     return source ? await still(source, html) : html;
   };
   const expand = async (host: Page, html: string, rowId?: string) =>
-    await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, await still(host, html, rowId), embedMemo, [host.id], embedded), queryMemo), {
+    await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, await still(host, await labelsFor(user, html), rowId), embedMemo, [host.id], embedded), queryMemo), {
       workspaceId,
       readable: async (id) => !!(await fileInfo(`/api/files/${id}`)),
     });

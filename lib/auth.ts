@@ -444,6 +444,15 @@ export async function acceptInvite(user: Pick<User, "id">, inv: Invite) {
         inv.workspace_id,
         user.id,
       );
+    // Already here as a guest: the role caps what is shared with them
+    // (as lib/page-share.ts sharePage), so it follows the invitation.
+    if (!added && inv.guest && inv.role === "editor")
+      await run(
+        "UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=? AND role='viewer' AND EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=members.workspace_id AND g.user_id=members.user_id)",
+        inv.workspace_id,
+        user.id,
+      );
+    const by = added ? null : await one<{ id: string; name: string }>("SELECT u.id,u.name FROM invites i JOIN users u ON u.id=i.created_by WHERE i.id=?", inv.id);
     await addInviteGroups(user.id, inv.workspace_id, stored.group_ids, `invite:${inv.id}`);
     // Pages shared before the account existed (lib/page-share.ts).
     for (const g of await all<{ resource_id: string; role: string }>(
@@ -451,9 +460,21 @@ export async function acceptInvite(user: Pick<User, "id">, inv: Invite) {
       inv.email,
       inv.workspace_id,
     )) {
-      if (!(await one("SELECT 1 FROM pages WHERE id=? AND workspace_id=? AND deleted_at IS NULL", g.resource_id, inv.workspace_id))) continue;
+      const page = await one<{ title: string }>("SELECT title FROM pages WHERE id=? AND workspace_id=? AND deleted_at IS NULL", g.resource_id, inv.workspace_id);
+      if (!page) continue;
       await run("DELETE FROM grants WHERE resource_id=? AND user_id=? AND group_id=''", g.resource_id, user.id);
       await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,'page',?)", g.resource_id, user.id, "", g.role, inv.workspace_id);
+      // Who just joined hears of it with the workspace (above); who was here
+      // already hears of each page, as when it is shared directly.
+      if (!added)
+        await run(
+          `INSERT INTO notifications(id,user_id,body,page_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,'share',${NOTIFICATION_FIELD_VALUES})`,
+          id(),
+          user.id,
+          `${by?.name || "Jemand"} hat „${page.title}“ mit dir geteilt`,
+          g.resource_id,
+          ...notificationFields({ actorId: by?.id, subtype: "share", params: { actor: by?.name, page: page.title } }),
+        );
     }
     await run("DELETE FROM invite_grants WHERE lower(email)=lower(?) AND workspace_id=?", inv.email, inv.workspace_id);
     await run("DELETE FROM invites WHERE id=?", inv.id);

@@ -48,7 +48,7 @@ import { quotaStatus } from "./quota";
 import { nameLookup, recordLines, recordTitle, sourceText } from "./sources";
 import { editable, members, storedCells } from "./actions";
 import { pageOutline, snapshotOf, type BlockSnapshot } from "./page-edits";
-import { storedDocument } from "./page-edit";
+import { readDocument } from "./page-edit";
 import { previewPlan } from "./plan";
 import { PLAN_LIMITS, type PlanEvent, type PlanOutcome, type PlanReadItem, type PlanTokens } from "./plan-shared";
 
@@ -253,7 +253,7 @@ async function readPage(ctx: ReadContext, pageHandle?: string) {
     const source = await sourceText(page.id, null);
     return [head, ...meta, (source?.chunks || []).join("\n\n").slice(0, ctx.limit)].join("\n");
   }
-  const outline = pageOutline(await storedDocument(page.id), ctx.limit);
+  const outline = pageOutline(await readDocument(ctx.user, page.id), ctx.limit);
   ctx.handles.blocks.set(page.id, new Map(outline.blocks.map((b) => [b.handle, snapshotOf(b)])));
   return [head, ...meta, outline.text || "(leer)", ...(outline.truncated ? ["[… the page is longer; only blocks shown here can be changed]"] : [])].join("\n");
 }

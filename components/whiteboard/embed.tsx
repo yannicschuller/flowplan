@@ -13,6 +13,7 @@ import { loadView } from "../load-view";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { PageIcon } from "../ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
+import { keepLinkTexts } from "../page-link-icons-store";
 
 // The board's renderer (shapes, racks, timelines … about 55 KB) loads with
 // the first embedded board, not with every document.
@@ -58,6 +59,7 @@ export function useBoard(pageId: string) {
           );
         if (data.page?.kind !== "whiteboard" || !data.whiteboard)
           throw new Error(t("Diese Seite ist kein Whiteboard.", "This page is not a whiteboard."));
+        keepLinkTexts(String(data.html || ""));
         if (alive)
           setBoard({
             title: data.page.title,

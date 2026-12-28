@@ -1,4 +1,5 @@
 "use client";
+import { useOnce } from "./use-once";
 import { counted } from "@/lib/counted";
 import { useWorkspaceChanges } from "./use-workspace-changes";
 import { CopyButton } from "./confirm-button";
@@ -831,6 +832,7 @@ function DatabaseViewBody({
     [filterOpen, setFilterOpen] = useState(false),
     [newField, setNewField] = useState(false),
     [newView, setNewView] = useState(false),
+    creatingView = useOnce(),
     [rowId, setLocalRowId] = useState<string | null>(record?.id ?? null),
     [fieldDraft, setFieldDraft] = useState<
       Field & { bidirectional?: boolean; inverseName?: string }
@@ -9568,28 +9570,30 @@ function DatabaseViewBody({
         sheet
       >
         <form
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            const vid = crypto.randomUUID();
-            const r = await updateSchema(fields, [
-              ...data.database.views,
-              {
-                id: vid,
-                name: viewName,
-                type: viewType,
-                ...(viewType === "flowlet" && newFlowlet ? { flowlet: viewPlacement(newFlowlet, vid) } : {}),
-                filters: [],
-                sorts: [],
-                // New timelines draw calm arrows (#395).
-                ...(viewType === "timeline" ? { timeline: NEW_TIMELINE } : {}),
-                // New galleries show the cover, else the first image (#982).
-                ...(viewType === "gallery" ? { gallery: newGallery } : {}),
-              },
-            ]);
-            if (r) {
-              setViewId(vid);
-              setNewView(false);
-            }
+            void creatingView.run(async () => {
+              const vid = crypto.randomUUID();
+              const r = await updateSchema(fields, [
+                ...data.database.views,
+                {
+                  id: vid,
+                  name: viewName,
+                  type: viewType,
+                  ...(viewType === "flowlet" && newFlowlet ? { flowlet: viewPlacement(newFlowlet, vid) } : {}),
+                  filters: [],
+                  sorts: [],
+                  // New timelines draw calm arrows (#395).
+                  ...(viewType === "timeline" ? { timeline: NEW_TIMELINE } : {}),
+                  // New galleries show the cover, else the first image (#982).
+                  ...(viewType === "gallery" ? { gallery: newGallery } : {}),
+                },
+              ]);
+              if (r) {
+                setViewId(vid);
+                setNewView(false);
+              }
+            });
           }}
         >
           <fieldset className="view-type-picker">
@@ -9633,7 +9637,7 @@ function DatabaseViewBody({
             <button type="button" className="button" onClick={() => setNewView(false)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button className="button primary" disabled={viewType === "flowlet" && !newFlowlet}>{t("Ansicht erstellen", "Create view")}</button>
+            <button className="button primary" disabled={creatingView.busy || (viewType === "flowlet" && !newFlowlet)}>{t("Ansicht erstellen", "Create view")}</button>
           </div>
         </form>
       </Modal>
@@ -10883,6 +10887,7 @@ function AddBoardGroup({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const adding = useOnce();
   const submit = async () => {
     const value = name.trim();
     if (!value) return setOpen(false);
@@ -10899,7 +10904,7 @@ function AddBoardGroup({
       className="board-add-group open"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit();
+        void adding.run(submit);
       }}
     >
       <input

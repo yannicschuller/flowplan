@@ -14,7 +14,7 @@ import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { HttpError } from "../auth";
 import { one } from "../db";
-import { cleanHtml, htmlState, htmlJson } from "../document-server";
+import { cleanHtml, htmlState, htmlJson, jsonHtml } from "../document-server";
 import { rewriteDocument, rewriteSchema } from "../document-rewrite";
 import { ct } from "../content-locale";
 import { requirePage } from "../permissions";
@@ -23,6 +23,7 @@ import { aiMarkdownToHtml } from "./insert";
 import { applyPageEdits, pageOutline, parsePageEdits, snapshotOf, type ApplyFailure } from "./page-edits";
 import { isLocalProvider } from "./resolve";
 import { aiComplete, requireAi, type AiRunInput } from "./run";
+import { labelsFor } from "../link-labels-server";
 
 export const PAGE_EDIT_LIMITS = {
   // The page as numbered blocks: smaller for models on the own server.
@@ -104,6 +105,14 @@ export async function storedDocument(pageId: string) {
     ydoc.destroy();
   }
 }
+// The same for reading (outlines in prompts): links name only pages this
+// person may open.
+export async function readDocument(user: Identity, pageId: string) {
+  const doc = await storedDocument(pageId);
+  const html = jsonHtml(doc.toJSON());
+  const shown = await labelsFor(user, html);
+  return shown === html ? doc : PMNode.fromJSON(rewriteSchema(), htmlJson(shown));
+}
 // Markdown of an edit → blocks of the document schema.
 export const parseMarkdown = (markdown: string) =>
   PMNode.fromJSON(rewriteSchema(), htmlJson(cleanHtml(aiMarkdownToHtml(markdown, null, { raw: true })) || "<p></p>")).content;
@@ -126,7 +135,7 @@ export async function suggestPageEdits(user: Identity, raw: unknown, signal?: Ab
   if (page.locked) throw new HttpError(403, "Die Seite ist schreibgeschützt.");
   const resolved = await requireAi(user, "ask", { workspaceId: page.workspace_id, pageId: page.id });
   const local = resolved.config.kind === "ollama" || isLocalProvider(resolved.config);
-  const outline = pageOutline(await storedDocument(page.id), local ? PAGE_EDIT_LIMITS.outlineChars.local : PAGE_EDIT_LIMITS.outlineChars.remote);
+  const outline = pageOutline(await readDocument(user, page.id), local ? PAGE_EDIT_LIMITS.outlineChars.local : PAGE_EDIT_LIMITS.outlineChars.remote);
   const answer = await aiComplete(
     user,
     "ask",

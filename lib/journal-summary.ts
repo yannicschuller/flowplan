@@ -24,6 +24,7 @@ import { journalReview, plainText } from "./journal-extras";
 import { aiSummaryKey, monthPattern, monthRange, reviewPeriod, summaryKey } from "./journal-nav";
 import { aiMarkdownToHtml } from "./ai/insert";
 import type { Identity, Page } from "./types";
+import { commonLabels, withLinkLabels } from "./link-labels-server";
 
 const moodFaces = ["😞", "🙁", "😐", "🙂", "😄"];
 const MAX_TASKS = 50;
@@ -56,6 +57,10 @@ export async function existingSummary(user: Identity, journal: Page, month: stri
 let cachedSchema: Awaited<ReturnType<typeof documentSchema>> | undefined;
 const schema = () => (cachedSchema ??= documentSchema());
 
+// The day's text for the summary, which everybody reads who may read the
+// journal: links name only pages all of them may open.
+const commonText = async (journal: Page, html: string) => await withLinkLabels(html, commonLabels({ pageId: journal.id }, { quick: true }));
+
 // Tasks written down up to the month's end that are still open now. Open
 // tasks move on to each new day (lib/journal.ts), so they live on the
 // journal's latest day, marked with the day they were first written; copied
@@ -68,8 +73,9 @@ export async function stillOpenTasks(journal: Page, from: string, to: string) {
   );
   if (!latest) return [];
   const row = await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM documents WHERE page_id=?", latest.id);
+  const shown = await commonText(journal, row?.html || "");
   const ydoc = new Y.Doc();
-  Y.applyUpdate(ydoc, row?.state || htmlState(row?.html || ""));
+  Y.applyUpdate(ydoc, (shown === row?.html && row.state) || htmlState(shown));
   const doc = PMNode.fromJSON(schema(), yDocToProsemirrorJSON(ydoc, "default"));
   ydoc.destroy();
   return openTasks(doc).flatMap((task) => {
@@ -155,7 +161,7 @@ export async function summaryHtml(journal: Page, month: string) {
   const excerpts = new Map<string, string>();
   for (const day of review.days) {
     const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", day.id))?.html || "";
-    const text = plainText(html);
+    const text = plainText(await commonText(journal, html));
     excerpts.set(day.id, text.length > 140 ? `${text.slice(0, 140).trimEnd()} …` : text);
   }
   parts.push(

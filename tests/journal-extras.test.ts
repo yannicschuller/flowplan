@@ -113,7 +113,7 @@ test("trackers and place are stored per day and count as an entry", async () => 
   // Only the tracker values were set: the day still stays.
   await roll("2026-10-04");
   assert.ok(await one("SELECT id FROM pages WHERE id=?", day.id));
-  const details = (await journalDayDetails(journalId)).find((d) => d.id === day.id)!;
+  const details = (await journalDayDetails(user, journalId)).find((d) => d.id === day.id)!;
   assert.equal(details.place, "Hamburg");
   assert.equal(details.values.mood, 4);
 });

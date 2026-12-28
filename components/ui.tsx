@@ -65,6 +65,7 @@ import {
   useState,
   type ReactNode,
   type Ref,
+  type SyntheticEvent,
 } from "react";
 const icons = {
   file: FileText,
@@ -154,6 +155,11 @@ export const viewIcons = {
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 export { SHEET_MEDIA };
+const swallow = (event: SyntheticEvent) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
 export function Modal({
   open,
   onClose,
@@ -309,6 +315,9 @@ export function Modal({
             if (!event.defaultPrevented) keepDialogForLayer(content.current, event);
           }}
           ref={contentRef}
+          // The second of two quick clicks on “Create” still hits the form
+          // while the closed dialog moves out: it does nothing any more.
+          onSubmitCapture={open ? undefined : swallow}
         >
           <div className="modal-scroll-sentinel" aria-hidden />
           {/* The shared heading of the building blocks (components/ui-kit):

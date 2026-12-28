@@ -71,7 +71,7 @@ function Stack({ children }: { children: ReactNode }) {
 export default function DataSection() {
   const t = useT();
   const { boot, mutate, onRefresh, owner } = useUserSettings();
-  const canWrite = boot.workspace.role !== "viewer";
+  const canWrite = boot.workspace.role !== "viewer" && !boot.workspace.guest;
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [spaceExport, setSpaceExport] = useState(false);
@@ -81,7 +81,8 @@ export default function DataSection() {
   const [wizard, setWizard] = useState(false);
   const [anki, setAnki] = useState<{ file: File | null; spaceId: string } | null>(null);
   // Imports go to plain spaces (not end-to-end encrypted).
-  const importSpaces = boot.spaces.filter((s) => !(s as { encrypted?: number }).encrypted && !(s as { encrypt_titles?: number }).encrypt_titles);
+  // Only spaces the person writes in.
+  const importSpaces = boot.spaces.filter((s) => !s.deleted_at && (!boot.writableSpaces || boot.writableSpaces.includes(s.id)) && !(s as { encrypted?: number }).encrypted && !(s as { encrypt_titles?: number }).encrypt_titles);
   const [results, setResults] = useState<Record<string, Result>>({});
   // Link rules, faces or a theme of a restored archive that did not pass
   // the settings' checks (lib/archive.ts omittedSettings).

@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Angeboten wird nur noch, was auch geht: Wer keine Seiten anlegen darf, sieht „Neue Seite“ und „Eine erste Seite schreiben“ nicht mehr, und der CSV-Import nennt keine Seiten aus dem Papierkorb mehr als übergeordnete Seite.",
+  "en": "Only what works is offered: whoever may not create pages no longer sees “New page” and “Write a first page”, and the CSV import no longer lists pages in the trash as the parent page.",
+  "fr": "Seul ce qui fonctionne est proposé : qui ne peut pas créer de pages ne voit plus « Nouvelle page » ni « Écrire une première page », et l’importation CSV ne propose plus les pages de la corbeille comme page parente.",
+  "zh": "只提供实际可用的选项：无权创建页面的人不再看到“新建页面”和“写第一个页面”，CSV 导入也不再把回收站中的页面列为上级页面。"
+}

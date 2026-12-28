@@ -17,6 +17,7 @@ import {
   commentContentInput,
   commentPresenter,
   trashDroppedAttachments,
+  commentBodyFor,
 } from "./comment-extras";
 import { z } from "zod";
 import * as Y from "yjs";
@@ -276,6 +277,7 @@ async function notify(
   note = "",
   // The message's plain text: its first words go to the inbox.
   text = "",
+  content: CommentNode | null = null,
 ) {
   const target = await one<{ row_id: string | null }>(
     "SELECT row_id FROM inline_threads WHERE id=?",
@@ -314,7 +316,7 @@ async function notify(
           actorId: user.id,
           subtype: mentions.includes(uid) ? "comment_mention" : first ? "comment_text" : "comment_reply",
           params: { actor: user.name, page: page.title },
-          excerpt: encrypted ? null : text,
+          excerpt: encrypted ? null : await commentBodyFor(uid, page.workspace_id, content, text),
         }),
       );
     }
@@ -409,6 +411,7 @@ export async function inlineCommentCommand(
       false,
       attachmentNote(messageInputValue.content),
       body,
+      messageInputValue.content,
     );
     await commentEvent(page.id, rowId || null, user.id, { id: messageId, text: body, inline: true, attachments: commentAttachments(messageInputValue.content).length });
     await slaCommented(page.id, rowId || null, user.id);
@@ -531,6 +534,7 @@ export async function inlineCommentCommand(
       false,
       attachmentNote(messageInputValue.content),
       body,
+      messageInputValue.content,
     );
     await commentEvent(page.id, thread.row_id || null, user.id, { id: messageId, text: body, inline: true, attachments: commentAttachments(messageInputValue.content).length });
     await slaCommented(page.id, thread.row_id || null, user.id);
@@ -616,6 +620,7 @@ export async function inlineCommentCommand(
           true,
           "",
           edited.body,
+          edited.content,
         );
       }
       if (action === "thread.deleteMessage")

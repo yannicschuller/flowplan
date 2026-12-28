@@ -17,6 +17,7 @@
 // narrow screens. Loaded on demand with the first split view or page in
 // the middle; the share's hook and the drop zones at the edges stay in the
 // shell (components/split-edge.tsx).
+import { useCanCreatePages } from "./create-rights";
 import dynamic from "next/dynamic";
 import { loadView } from "@/components/load-view";
 import { ViewBoundary } from "@/components/view-fallback";
@@ -225,6 +226,7 @@ export function SplitPane({
   variant?: "split" | "center";
 }) {
   const t = useT();
+  const canCreatePages = useCanCreatePages();
   // The page's kept copy (lib/swr-cache.ts): the one the main frame keeps
   // too, so a page open there shows here at once, also without a server.
   const kept = (id: string) => {
@@ -387,7 +389,7 @@ export function SplitPane({
           pages={pages}
           recordParents={recordParents}
           onOpen={(id) => onOpenPage(id)}
-          onAdd={editable ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
+          onAdd={editable && canCreatePages ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
         />
       )}
     </>
@@ -452,6 +454,7 @@ export function SplitPane({
         key={`${data.page.id}-${data.whiteboard.generation}`}
         pageId={data.page.id}
         state={data.whiteboard.state}
+        html={data.html}
         generation={data.whiteboard.generation}
         editable={editable}
         pages={pages.map((p) => ({ id: p.id, title: p.title, icon: p.icon, kind: p.kind, journal_date: p.journal_date, aliases: p.aliases }))}

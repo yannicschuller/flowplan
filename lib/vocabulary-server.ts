@@ -22,6 +22,7 @@ import { rowRoleResolver } from "./row-access";
 import type { Field, Identity, Page } from "./types";
 import { VOCABULARY_LIMITS, vocabularyColorField, vocabularyColorOf, type VocabularyAnswer, type VocabularyExplanation, type VocabularyList, type VocabularySettings } from "./vocabulary";
 import { markable } from "./vocabulary-match";
+import { labelsFor } from "./link-labels-server";
 
 type VocabularyPage = { page: Page; fields: Field[]; settings: VocabularySettings; role: NonNullable<Awaited<ReturnType<typeof pageRole>>> };
 
@@ -152,7 +153,7 @@ export async function vocabularyExplanation(user: Identity, pageId: string, rowI
   const content = firstBlocks(row.html ?? row.content ?? "");
   // Files renamed since show their current name, for files the person may read.
   const live = content.html.trim()
-    ? await withLiveFileNames(content.html, { workspaceId: page.workspace_id, readable: async (fileId) => !!(await readableFile(user, fileId).catch(() => null)) })
+    ? await withLiveFileNames(await labelsFor(user, content.html), { workspaceId: page.workspace_id, readable: async (fileId) => !!(await readableFile(user, fileId).catch(() => null)) })
     : "";
   const preview = live ? documentPreview(live) : null;
   if (preview?.hasContent) return { ...answer, html: preview.html, ...(content.truncated ? { truncated: true as const } : {}) };

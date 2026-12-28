@@ -124,7 +124,7 @@ export function PagePeople({
                   ? t(`${value} ist eingeladen. Diese Instanz verschickt keine E-Mails: Kopiere unten den Einladungslink und gib ihn der Person.`, `${value} is invited. This instance sends no e-mail: copy the invitation link below and give it to them.`)
                   : t(`${value} ist eingeladen, bekommt aber keine E-Mail. Den Einladungslink findet ein Eigentümer des Arbeitsbereichs unter Einstellungen → Mitglieder.`, `${value} is invited but gets no e-mail. An owner of the workspace finds the invitation link under Settings → Members.`)
                 : result.status === "invited"
-                ? t(`${value} hat noch kein Konto und bekommt eine Einladung. Die Seite ist da, sobald sich die Person mit dieser Adresse anmeldet.`, `${value} has no account yet and gets an invitation. The page is there as soon as they sign in with this address.`)
+                ? t(`${value} bekommt eine Einladung. Die Seite ist da, sobald die Person sie annimmt.`, `${value} gets an invitation. The page is there as soon as they accept it.`)
                 : t(`${result.name} hat jetzt Zugriff.`, `${result.name} has access now.`),
             );
           }}
@@ -196,7 +196,7 @@ export function PagePeople({
             <Avatar name={p.email} userId={null} />
             <span className="sh-who">
               <strong>{p.email}</strong>
-              <small>{t("Eingeladen, noch kein Konto", "Invited, no account yet")}</small>
+              <small>{t("Eingeladen, noch nicht angenommen", "Invited, not accepted yet")}</small>
             </span>
             {p.inviteToken && (
               <CopyButton

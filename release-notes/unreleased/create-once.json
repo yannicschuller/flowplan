@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Ein Doppelklick auf „Seite erstellen“ oder „Bereich erstellen“ legt nur noch eine Seite oder einen Bereich an, auch bei langsamer Verbindung. Dasselbe gilt für Vorlagen, Ansichten, Gruppen, Whiteboards, Webhooks und Umfragen im Anruf.",
+  "en": "A double click on “Create page” or “Create space” now makes only one page or space, also on a slow connection. The same goes for templates, views, groups, whiteboards, webhooks and polls in a call.",
+  "fr": "Un double-clic sur « Créer la page » ou « Créer l’espace » ne crée plus qu’une seule page ou un seul espace, même avec une connexion lente. Il en va de même pour les modèles, les vues, les groupes, les tableaux blancs, les webhooks et les sondages pendant un appel.",
+  "zh": "双击“创建页面”或“创建空间”现在只会创建一个页面或空间，网络较慢时也是如此。模板、视图、群组、白板、Webhook 和通话中的投票同样如此。"
+}

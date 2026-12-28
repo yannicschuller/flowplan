@@ -234,3 +234,25 @@ test("the invitation's link: only for owners of the workspace and only without e
   await assert.rejects(async () => await requirePage(lou, doc, true), /Keine Berechtigung/);
   assert.equal(await acceptInviteToken((await person("Mia", false)) as unknown as User, token), null);
 });
+
+test("a guest who is here already: a confirmed address at once, any other when the invitation is accepted", async () => {
+  const more = String((await as(ada)({ action: "page.create", spaceId: team, title: "Mehr", kind: "document" })).id);
+  const shares = async (user: Identity) => (await all<{ page_id: string }>("SELECT page_id FROM notifications WHERE user_id=? AND kind='share' AND page_id=?", user.id, more)).length;
+  // Wilma came with an invitation's link: her address is not proven.
+  const wilma = await person("Wilma", false);
+  await as(ada)({ action: "page.share", pageId: secret, email: wilma.email, role: "viewer" });
+  const tokenOf = async () => (await one<{ token: string }>("SELECT token FROM invites WHERE email=?", wilma.email))!.token;
+  assert.equal(await acceptInviteToken(wilma as unknown as User, await tokenOf()), wid);
+  const result = await as(ada)({ action: "page.share", pageId: more, email: wilma.email, role: "editor" });
+  assert.equal(result.status, "invited");
+  assert.ok(!(await canRead(wilma, more)), "an address nobody confirmed gives no access");
+  await acceptInviteToken(wilma as unknown as User, await tokenOf());
+  assert.ok(await requirePage(wilma, more, true), "the role chosen for this page");
+  assert.equal(await shares(wilma), 1, "and hears of it");
+  // Xaver's address is confirmed: at once.
+  const xaver = await person("Xaver");
+  await as(ada)({ action: "page.share", pageId: secret, email: xaver.email, role: "viewer" });
+  assert.equal((await as(ada)({ action: "page.share", pageId: more, email: xaver.email, role: "editor" })).status, "added");
+  assert.ok(await requirePage(xaver, more, true));
+  assert.equal(await shares(xaver), 1);
+});

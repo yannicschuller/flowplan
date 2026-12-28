@@ -45,6 +45,7 @@ import { pageInkDocs, pageInkState, writePageInk } from "./page-ink-store";
 import { emptyInk, inkFiles } from "./ink/model";
 import { createNotebook, notebookCommand, notebookOutline, notebookPaper, notebookSheets, type NotebookSheet } from "./notebook";
 import type { Identity, Page } from "./types";
+import { boardLabels, publicLabels } from "./link-labels-server";
 
 type Kind = "whiteboard" | "notebook";
 
@@ -121,6 +122,8 @@ type BoardContext = {
   shared: Set<string>;
   // Files the board shows (src/url) and whether the link may serve them.
   files: Map<string, boolean>;
+  // Texts without titles of pages outside the link (lib/link-labels-server.ts).
+  text?: (value: string) => string;
 };
 async function boardContext(token: string, page: Page, shared: Set<string>, items: Map<string, Props>): Promise<BoardContext> {
   const files = new Map<string, boolean>();
@@ -136,7 +139,8 @@ async function boardContext(token: string, page: Page, shared: Set<string>, item
     // of other pages only if the link publishes them there.
     files.set(fid, file.page_id === page.id || (await publicFile(token, fid).then(() => true, () => false)));
   }
-  return { token, page, shared, files };
+  const text = await boardLabels([...items.values()].map((raw) => raw.text), publicLabels(shared));
+  return { token, page, shared, files, text };
 }
 // A link on an element: web, mail, this board's elements, or elements of
 // boards of the link.
@@ -208,7 +212,8 @@ export function projectItem(raw: Props, ctx: BoardContext): Props {
         }));
     } else if (key === "stamps" && value && typeof value === "object") {
       out.stamps = Object.fromEntries(Object.entries(value as Props).map(([who, stamp]) => [who.startsWith("guest:") ? who : pseudonym(ctx.token, who), stamp]));
-    } else out[key] = value;
+    } else if (key === "text" && typeof value === "string") out.text = ctx.text ? ctx.text(value) : value;
+    else out[key] = value;
   }
   return out;
 }

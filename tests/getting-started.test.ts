@@ -95,6 +95,12 @@ test("who sees which items: invitations for owners, nothing to write for viewers
   await run("INSERT INTO members VALUES(?,?,?)", wid, eve.id, "editor");
   await command(eve, { action: "gettingStarted.start", workspaceId: wid, source: "obsidian", imported: true });
   assert.deepEqual(Object.keys(items((await bootstrap(eve, wid)).gettingStarted)), ["page", "task", "app", "search"]);
+  // A guest with edit rights makes no pages: only what they can do.
+  const guest = await person("Gustav");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
+  await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
+  await command(guest, { action: "gettingStarted.start", workspaceId: wid, goal: "study" });
+  assert.deepEqual(Object.keys(items((await bootstrap(guest, wid)).gettingStarted)), ["app", "search"]);
   // Not a member: no list, no command.
   const stranger = await person("Fritz");
   await assert.rejects(async () => await command(stranger, { action: "gettingStarted.start", workspaceId: wid }), /Berechtigung/);

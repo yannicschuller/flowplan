@@ -16,6 +16,7 @@ import {
   isTrelloJson,
   matchSources,
   pageFormat,
+  parentPages,
   readZipEntries,
   sheetInBatches,
   shownOptions,
@@ -25,6 +26,12 @@ import {
   zipSummary,
   type ZipEntryInfo,
 } from "../lib/import-wizard";
+
+test("the parent of a new database: pages of the space that are still there", () => {
+  const page = (id: string, more = {}) => ({ id, space_id: "s", kind: "document", deleted_at: null, template_draft: 0, ...more });
+  const pages = [page("a"), page("trash", { deleted_at: "2027-01-01 00:00:00" }), page("db", { kind: "database" }), page("draft", { template_draft: 1 }), page("other", { space_id: "x" }), page("folder", { kind: "folder" })];
+  assert.deepEqual(parentPages(pages, "s").map((p) => p.id), ["a", "folder"]);
+});
 
 const enc = new TextEncoder();
 const file = (name: string, size = 10) => ({ name, size });

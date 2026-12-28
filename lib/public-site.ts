@@ -19,6 +19,7 @@ import { moduleOff, pageModule } from "./instance-modules";
 import { publicTree } from "./publication";
 import { recordScope } from "./record-share";
 import type { Page } from "./types";
+import { publicLabels, withLinkLabels } from "./link-labels-server";
 
 export type SiteNode = { id: string; title: string; parentId: string | null };
 
@@ -115,6 +116,7 @@ export async function publicationSearch(token: string, raw: unknown): Promise<{ 
   const pages: Page[] = [];
   for (const p of tree.pages.slice(0, MAX_PAGES)) if (!(await moduleOff(pageModule(p)))) pages.push(p);
   const html = new Map<string, string>();
+  const labels = publicLabels(new Set(tree.pages.map((p) => p.id)));
   for (let i = 0; i < pages.length; i += 500) {
     const part = pages.slice(i, i + 500).map((p) => p.id);
     for (const d of await all<{ page_id: string; html: string | null }>(
@@ -122,7 +124,7 @@ export async function publicationSearch(token: string, raw: unknown): Promise<{ 
       ...part,
     ))
       // Without what a Flowlet handed over for the members' search (#1318).
-      html.set(d.page_id, d.html?.includes("data-plugin=") ? await withoutFlowletData(cleanHtml(d.html)) : d.html || "");
+      html.set(d.page_id, await withLinkLabels(d.html?.includes("data-plugin=") ? await withoutFlowletData(cleanHtml(d.html)) : d.html || "", labels));
   }
   return { results: searchPages(pages.map((p) => ({ id: p.id, title: p.title || "", text: documentText(html.get(p.id) || "") })), query) };
 }

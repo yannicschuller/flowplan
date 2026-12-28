@@ -259,6 +259,7 @@ import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
+import { keepLinkTexts } from "../page-link-icons-store";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -412,6 +413,7 @@ const NO_MEMBERS: { id: string; name: string }[] = [];
 export default function Whiteboard({
   pageId,
   state,
+  html,
   generation,
   editable,
   pages,
@@ -426,6 +428,9 @@ export default function Whiteboard({
   members = NO_MEMBERS,
   workspaceId,
 }: {
+  // The board's texts as the server lets this person read them: which
+  // mentions keep their wording (lib/link-labels.ts).
+  html?: string;
   // For "@" in texts (#567, board-mention.tsx): the workspace's people and
   // the workspace (records, journal days).
   members?: { id: string; name: string }[];
@@ -459,6 +464,7 @@ export default function Whiteboard({
     // The initial state only matters for this generation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, generation]);
+  useMemo(() => keepLinkTexts(html || ""), [html]);
   const itemsMap = useMemo(() => doc.getMap<Y.Map<unknown>>("items"), [doc]);
   // A board made offline (#370): kept on this device (IndexedDB) until the
   // offline queue created it and sent its content; the board then reloads
