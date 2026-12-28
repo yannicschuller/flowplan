@@ -7,8 +7,8 @@ import { z } from "zod";
 import type { CellStyle, CfRuleInput, Color, Dxf } from "@ironcalc/wasm";
 import { areaName, areaOf, cellName, columnName, inBlock, LAST_COLUMN, LAST_ROW, movedArea, movedSpan, shiftFormula, type Area, type Structural } from "./refs";
 import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, zip, type Attributes, type Parts } from "./package";
-import { ACROSS, borderName, BUILT_IN, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
-import { colourOf } from "./xml-values";
+import { borderName, BUILT_IN, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
+import { alignName, colourOf } from "./xml-values";
 import type { Book } from "./book";
 import { prepareCharts, writeCharts } from "./chart-file";
 import { listOf, listXml } from "./lists";
@@ -150,7 +150,7 @@ class Looks {
       this.groups.numFmts.push(`<numFmt numFmtId="${format}" formatCode="${escape(style.num_fmt)}"/>`);
     }
     const align: Attributes = {};
-    if (a?.horizontal && a.horizontal !== "general") align.horizontal = ACROSS.find((one) => one.toLowerCase() === a.horizontal.toLowerCase()) ?? a.horizontal;
+    if (a?.horizontal && a.horizontal !== "general") align.horizontal = alignName(a.horizontal);
     if (a?.vertical && a.vertical !== "bottom") align.vertical = a.vertical;
     if (a?.wrap_text) align.wrapText = "1";
     Object.assign(align, extra?.align);

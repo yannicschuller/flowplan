@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import init, { Model, type CfRuleInput } from "@ironcalc/wasm";
 import { openFile, writeFile, engine, type Workbook } from "@/modules/office/ui/sheet/file";
 import { bytesOf, read, unzip, zip } from "@/modules/office/ui/sheet/package";
+import { copyCells } from "@/modules/office/ui/sheet/clipboard";
+import { bookOds } from "@/modules/office/ui/sheet/ods";
 import { after, joined, listAt, restoring, without } from "@/modules/office/ui/sheet/own";
 import type { Op, Own } from "@/modules/office/ui/sheet/op";
 import { Session } from "@/modules/office/ui/sheet/session";
@@ -17,7 +19,7 @@ import { heading, region, sort, sorting } from "@/modules/office/ui/sheet/sort";
 import { nextHit, replaceAll, search, type Search } from "@/modules/office/ui/sheet/find";
 import { SheetView } from "@/modules/office/ui/sheet/view";
 import { fit, spare } from "@/modules/office/ui/sheet/ops";
-import { relativeFormula, type Area, type Shift } from "@/modules/office/ui/sheet/refs";
+import { LAST_ROW, relativeFormula, type Area, type Shift } from "@/modules/office/ui/sheet/refs";
 
 await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
 const EMPTY = { past: [], behind: {} };
@@ -225,14 +227,33 @@ test("rules of a file: shown, kept word for word, changed and written", async ()
   assert.deepEqual("format" in rule && rule.format, { font: { b: true, color: "#9C0006" }, fill: { color: "#FFC7CE" } });
 });
 
-test("a file with text centred across cells opens and keeps it", async () => {
+test("text centred across cells: in a cell, a column and a row, undone, written, copied", async () => {
   const parts = await unzip(await file("")),
-    put = (path: string, from: string, to: string) => parts.set(path, bytesOf(read(parts, path).replace(from, to)));
-  put("xl/styles.xml", "</cellXfs>", '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment horizontal="centerContinuous"/></xf></cellXfs>');
-  put("xl/worksheets/sheet1.xml", '<c r="A1">', '<c r="A1" s="1">');
+    put = (path: string, from: string, to: string) => parts.set(path, bytesOf(read(parts, path).replace(from, to))),
+    sheet = "xl/worksheets/sheet1.xml",
+    centred = "centerContinuous";
+  put("xl/styles.xml", "</cellXfs>", `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment horizontal="${centred}"/></xf></cellXfs>`);
+  put(sheet, '<c r="A1">', '<c r="A1" s="1">');
+  put(sheet, "<sheetData>", '<cols><col min="4" max="4" width="10" style="1"/></cols><sheetData>');
+  put(sheet, '<row r="5">', '<row r="5" s="1" customFormat="1">');
   const opened = await openFile(joinedBytes(await zip(parts)));
-  const { parts: written } = await changed(opened, (s) => s.change([type(2, 1, "7")]));
+  const across = (s: Session, r: number, c: number) => s.live.model.getCellStyle(0, r, c).style.alignment?.horizontal.toLowerCase();
+  const { parts: written } = await changed(opened, (s) => {
+    const seen = () => [across(s, 1, 1), across(s, 9, 4), across(s, 5, 9), across(s, 9, 9)];
+    const before = seen();
+    assert.deepEqual(before.slice(0, 3), Array(3).fill(centred.toLowerCase()));
+    s.change([{ k: "style", s: "s1", a: [1, 4, LAST_ROW, 4], p: "alignment.horizontal", v: "right" }]);
+    assert.equal(across(s, 9, 4), "right");
+    s.undo();
+    assert.deepEqual(seen(), before);
+  });
   assert.match(read(written, "xl/styles.xml"), /<alignment horizontal="centerContinuous"/);
+  const view = new SheetView(new Session(engine, opened.bytes, opened.info, "de", 0, "a", () => {}), "de", boom);
+  assert.match(copyCells(view, "f", false)!.html, /text-align:center[;"]/);
+  const ods = await bookOds(view, () => writeFile(opened));
+  assert.ok("file" in ods);
+  assert.match(read(await unzip(new Uint8Array(await ods.file.arrayBuffer())), "content.xml"), /fo:text-align="center"/);
+  view.session.free();
 });
 
 // ---- Sorting ----

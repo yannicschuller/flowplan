@@ -4,7 +4,7 @@
 // not know stays behind as the file's own XML (Kept) and goes back into it
 // when it is written (write.ts). The same file gives the same workbook in
 // every browser: people who open it at once each read it themselves.
-import { BorderStyle, type CellStyle, type Color, type Dxf, type HorizontalAlignment, type Link, type Model, type VerticalAlignment } from "@ironcalc/wasm";
+import { BorderStyle, type CellStyle, type Color, type Dxf, type Link, type Model, type VerticalAlignment } from "@ironcalc/wasm";
 import { areaOf, columnNumber, inBlock, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./refs";
 import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Attributes, type Parts, type Tag } from "./package";
 import type { BookInfo } from "./book";
@@ -13,7 +13,7 @@ import { readCharts, themeOf } from "./chart-file";
 import type { Rule } from "./op";
 import { listOf } from "./lists";
 import { addRules, areaList, ruleOf } from "./rules";
-import { bare, colourOf } from "./xml-values";
+import { ACROSS, alignName, bare, colourOf } from "./xml-values";
 
 // What a look has beyond the engine's: under a number in the font's family,
 // which the engine keeps with the cell wherever it goes.
@@ -91,7 +91,6 @@ const BORDERS = new Map([
   ["slantDashDot", BorderStyle.SlantDashDot],
 ]);
 export const borderName = (style: BorderStyle) => [...BORDERS].find(([name, own]) => own === style && !["hair", "dashed", "dashDot", "dashDotDot"].includes(name))?.[0] ?? style;
-export const ACROSS: HorizontalAlignment[] = ["general", "left", "center", "right", "fill", "justify", "centerContinuous", "distributed"];
 const DOWN: VerticalAlignment[] = ["top", "center", "bottom", "justify", "distributed"];
 function border(tag: Tag | undefined): CellStyle["border"] {
   const out: CellStyle["border"] = {};
@@ -163,7 +162,6 @@ function looks(parts: Parts, path: string): Looks {
     };
     if (horizontal || vertical || wrapText)
       look.alignment = { horizontal: ACROSS.find((one) => one === horizontal) ?? "general", vertical: DOWN.find((one) => one === vertical) ?? "bottom", wrap_text: wrapText === "1" || wrapText === "true" };
-    // The engine says "centercontinuous", and refuses the file's spelling.
     return JSON.parse(JSON.stringify(look, (key, value) => (key === "horizontal" ? value.toLowerCase() : value)));
   });
   const dxfs = list("dxfs", "dxf").map((dxf): Dxf => {
@@ -289,7 +287,7 @@ export async function readXlsx(data: Uint8Array, blank: () => Model): Promise<Re
       if (style.fill.color) put("fill.color", colourText(style.fill.color));
       if (style.num_fmt !== "general") put("num_fmt", style.num_fmt);
       if (style.alignment) {
-        put("alignment.horizontal", style.alignment.horizontal);
+        put("alignment.horizontal", alignName(style.alignment.horizontal));
         put("alignment.vertical", style.alignment.vertical);
         if (style.alignment.wrap_text) put("alignment.wrap_text", "true");
       }

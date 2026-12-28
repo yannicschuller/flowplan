@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { ClipCell, Op } from "./op";
 import { inBlock, LAST_COLUMN, LAST_ROW, type Area } from "./refs";
 import type { SheetView } from "./view";
+import { alignName } from "./xml-values";
 
 export const CELLS = "application/x-flowplan-cells";
 type Clip = { v: 1; id: string; file: string; s: string; a: Area; l: string; cells: [number, [number, ClipCell][]][]; values: [number, number, string][]; merged: Area[] };
@@ -67,7 +68,7 @@ function cssOf(style: CellStyle, hex: (colour: Color) => string, number: boolean
     f.color && `color:${hex(f.color)}`,
     `font-size:${f.sz}pt`,
     fill.color && `background-color:${hex(fill.color)}`,
-    a?.horizontal && a.horizontal !== "general" ? `text-align:${a.horizontal}` : number && "text-align:right",
+    a?.horizontal && a.horizontal !== "general" ? `text-align:${alignName(a.horizontal) === "centerContinuous" ? "center" : a.horizontal}` : number && "text-align:right",
     side("left"),
     side("right"),
     side("top"),

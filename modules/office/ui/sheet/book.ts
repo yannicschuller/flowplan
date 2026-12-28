@@ -8,6 +8,7 @@ import { edged, inBlock, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativ
 import { after, holds, restoring } from "./own";
 import { withFormulas } from "./charts";
 import { addRules, areaList } from "./rules";
+import { alignName } from "./xml-values";
 
 export type Engine = { fromBytes: (bytes: Uint8Array, language: string) => Model };
 // What happened to rows, columns and names since the file was read: the parts
@@ -769,5 +770,6 @@ function styleValue(style: CellStyle, path: string): string {
   const from = new Map<string, Color | boolean | number | CellStyle["border"]["left"]>(Object.entries(parts.get(group) ?? {}));
   const value = from.get(key === "size" || key === "size_delta" ? "sz" : key);
   if (value === undefined || value === null) return group === "alignment" ? (key === "horizontal" ? "general" : key === "vertical" ? "bottom" : "false") : key === "color" ? "" : "false";
+  if (key === "horizontal" && style.alignment) return alignName(style.alignment.horizontal);
   return Array.isArray(value) ? JSON.stringify(value) : String(value);
 }

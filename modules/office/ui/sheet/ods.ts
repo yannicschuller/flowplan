@@ -9,6 +9,7 @@ import { tr } from "@/modules/i18n/locale-tag";
 import type { OfficeExport } from "../types";
 import { blobPart, bytesOf, read as readPart, unzip, zip } from "./package";
 import type { SheetView } from "./view";
+import { alignName } from "./xml-values";
 
 const MOST = 100_000;
 type Sheet = { hidden: boolean; rows: number; columns: number; widths: number[]; heights: number[]; looks: Map<string, string>; rules: boolean };
@@ -140,7 +141,7 @@ function cellStyle({ fill, font, border, alignment, num_fmt }: CellStyle, hex: (
     const thick = one.style === "thick" ? "2.25pt" : one.style === "double" ? "2.25pt" : one.style.startsWith("medium") ? "1.5pt" : "0.75pt";
     return ` fo:border-${side}="${thick} ${one.style === "double" ? "double" : one.style === "dotted" ? "dotted" : /dash/i.test(one.style) ? "dashed" : "solid"} ${hex(one.color) || "#000000"}"`;
   };
-  const across = ALONG.get(alignment?.horizontal ?? "");
+  const across = ALONG.get(alignName(alignment?.horizontal ?? "general"));
   const cell = `${fill.color ? ` fo:background-color="${hex(fill.color)}"` : ""}${line("left")}${line("right")}${line("top")}${line("bottom")}${alignment?.wrap_text ? ' fo:wrap-option="wrap"' : ""}${alignment?.vertical === "top" ? ' style:vertical-align="top"' : alignment?.vertical === "center" ? ' style:vertical-align="middle"' : ' style:vertical-align="bottom"'}${across ? ' style:text-align-source="fix"' : ""}`;
   const ink = hex(font.color);
   // "Inter" in 12 points is what the grid gives a cell without a font.
