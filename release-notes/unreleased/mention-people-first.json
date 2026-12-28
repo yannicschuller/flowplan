@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Bei „@“ im Text stehen Personen, deren Name passt, jetzt vor Seiten, Einträgen und Textstellen. „@Ben“ und Enter erwähnt also Ben und benachrichtigt ihn.",
+  "en": "With “@” in a text, people whose name matches now come before pages, records and passages. “@Ben” and Enter therefore mentions Ben and notifies him.",
+  "fr": "Avec « @ » dans un texte, les personnes dont le nom correspond apparaissent désormais avant les pages, les entrées et les passages. « @Ben » puis Entrée mentionne donc Ben et l’avertit.",
+  "zh": "在正文中输入“@”时，姓名匹配的人员现在排在页面、记录和文段之前。因此输入“@Ben”并按 Enter 会提及 Ben 并通知他。"
+}
