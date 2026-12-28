@@ -27,7 +27,6 @@ import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import type { Identity } from "@/modules/shared/types";
 
 const input = z.object({ pageId: z.uuid().optional(), spaceId: z.uuid().optional(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190), start: z.enum(OFFICE_START_IDS).optional(), today: z.iso.date().optional() });
-const blankExtension = z.enum(["docx", "xlsx", "pptx", "odt", "ods", "odp"]);
 export async function newOfficeFile(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const { pageId: into, spaceId, kind, name, start, today } = input.parse(raw);
   if (start && !officeStarts(kind).includes(start)) throw new HttpError(400, "Ungültige Eingabe.");
@@ -37,9 +36,9 @@ export async function newOfficeFile(user: Identity, raw: Parameters<CommandRunne
   await requireModuleIn("folders", page.workspace_id);
   const offer = await officeOffer(5000);
   if (!offer || !newOfficeKinds(offer).includes(kind)) throw new HttpError(409, OFFICE_TEXTS.off);
-  const extension = blankExtension.parse(newOfficeExtension(offer.newFormat, kind));
+  const extension = newOfficeExtension(offer.newFormat, kind);
   // Another office server may want OpenDocument: those are only made empty.
-  if (start && !["docx", "xlsx", "pptx"].includes(extension)) throw new HttpError(400, "Ungültige Eingabe.");
+  if (start && offer.newFormat !== "ooxml") throw new HttpError(400, "Ungültige Eingabe.");
   const content = start ? (await import("@/modules/office/office-start")).startedOfficeFile(start, contentLocale(), today ? new Date(`${today}T00:00:00Z`) : undefined) : blankOfficeFile(extension);
   const file = { id: id(), name: sanitizeFileName(`${name.replace(new RegExp(`\\.${extension}$`, "i"), "")}.${extension}`), mime: OFFICE_MIMES[extension], size: content.length };
   mkdirSync(incomingDir(uploadsDir()), { recursive: true });

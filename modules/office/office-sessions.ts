@@ -88,11 +88,16 @@ export type OfficeSession = {
   // When the token ends (ms since 1970), as WOPI's access_token_ttl.
   ttl: number;
 };
+// How often one person may open files, in the office server's editor and in
+// K-Note's own ones together.
+export function limitOpening(user: Identity) {
+  if (!allow(`office:${user.id}`, 300, 3_600_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
+}
 export async function openOfficeFile(user: Identity, sessionHash: string | null, fileId: string, options: { origin: string; language: string; dark?: boolean; view?: boolean }): Promise<OfficeSession> {
   const server = await officeServer();
   if (!server) throw new HttpError(404, OFFICE_TEXTS.off);
   if (!sessionHash || user.apiScope) throw new HttpError(403, OFFICE_REFUSALS.session);
-  if (!allow(`office:${user.id}`, 300, 3_600_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
+  limitOpening(user);
   const { file, page, canEdit } = await officeAccess(user, fileId);
   if (await pageShielded(page.id)) throw new HttpError(409, OFFICE_REFUSALS.shielded);
   const extension = extensionOf(file.name);

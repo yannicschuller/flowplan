@@ -10,12 +10,13 @@ import { jsonMembers, type JsonMembers, type JsonValue } from "@/modules/shared/
 import type { SuperDoc } from "superdoc";
 import { keepEndnotes, repairDocument, type DocJson } from "@/modules/office/office-doc-repair";
 import { inOrder } from "@/modules/office/office-doc-page";
+import { OFFICE_MIMES } from "@/modules/shared/office-formats";
 import type { OfficeAwareness } from "./awareness";
 import { lazyCommands } from "./commands";
 import { followUndo, textFirst } from "./shared";
 import { inNote, isCore, type CommentRow, type DocCore, type DocView } from "./core";
 
-export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const DOCX = OFFICE_MIMES.docx;
 
 type ViewOptions = {
   host: HTMLElement;

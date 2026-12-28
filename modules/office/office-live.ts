@@ -30,8 +30,7 @@
 // it, both for the workspace (modules/admin/user-limits.ts, modules/admin/instance-ops.ts).
 import { rmSync } from "node:fs";
 import { z } from "zod";
-import { all, id, lockFor, one, run, transaction } from "@/modules/platform/db";
-import { allow } from "@/modules/platform/action-limits";
+import { all, id, one, run, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 import { extensionOf } from "@/modules/files/file-kinds";
@@ -43,10 +42,10 @@ import { pageShielded } from "@/modules/workspaces/page-locks";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { officeKindOf, OWN_OFFICE_MAX_BYTES, ownOfficeEdits, type OfficeKind, type OfficeMode } from "@/modules/files/office-edit";
 import { currentLock, lockFile, newSession, unlockFile } from "./office-locks";
-import { heldOverWebdav } from "@/modules/files/file-locks";
+import { fileLockTurn, heldOverWebdav } from "@/modules/files/file-locks";
 import { officeServer } from "./office-server";
 import { OFFICE_TEXTS } from "@/modules/instance/office-server-address";
-import { OFFICE_REFUSALS, officeAccess, type OfficeAccess } from "./office-sessions";
+import { limitOpening, OFFICE_REFUSALS, officeAccess, type OfficeAccess } from "./office-sessions";
 import { enforceUserStorage } from "@/modules/admin/user-limits";
 import type { Identity } from "@/modules/shared/types";
 import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
@@ -144,13 +143,13 @@ export type OpenedOffice = {
 const roomView = (room: Room): OfficeRoom => ({ generation: room.generation, lastSeq: room.last_seq, savedSeq: room.saved_seq, stateSeq: room.state_seq });
 // `fresh`: the changes of an earlier room that could not be kept are given up.
 export async function openOfficeLive(user: Identity, fileId: string, view = false, now = Date.now(), fresh = false): Promise<OpenedOffice> {
-  if (!allow(`office:${user.id}`, 300, 3_600_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
+  limitOpening(user);
   const { file, page, canEdit, kind } = await access(user, fileId);
   if (file.size > OWN_OFFICE_MAX_BYTES) throw new HttpError(413, OFFICE_LIVE_TEXTS.large);
   const edit = canEdit && !view;
   type Opening = { room: Room | undefined; busy?: true; rescue?: { url?: string }; lost?: true };
   const opened = await transaction(async (): Promise<Opening> => {
-    await lockFor(`office:${fileId}`);
+    await fileLockTurn(fileId);
     const current = (await fileRow(fileId))!;
     let room = await roomOf(fileId),
       lost: true | undefined;
@@ -246,7 +245,7 @@ export async function pushOfficeUpdate(user: Identity, fileId: string, update: N
   if (update.data.length > MAX_UPDATE_BYTES) throw new HttpError(413, OFFICE_LIVE_TEXTS.update);
   const { page } = await mayEdit(user, fileId);
   const done = await transaction(async () => {
-    await lockFor(`office:${fileId}`);
+    await fileLockTurn(fileId);
     const room = await currentRoom(fileId, update.generation);
     const known = await one<{ seq: number }>("SELECT seq FROM office_updates WHERE file_id=? AND generation=? AND op=?", fileId, room.generation, update.op);
     if (known) return { seq: Number(known.seq), known: true };
@@ -287,7 +286,7 @@ export async function storeOfficeState(user: Identity, fileId: string, generatio
   if (!data.length) throw new HttpError(400, "Ungültige Eingabe.");
   const { page } = await mayEdit(user, fileId);
   return await transaction(async () => {
-    await lockFor(`office:${fileId}`);
+    await fileLockTurn(fileId);
     const room = await currentRoom(fileId, generation);
     if (seq > room.last_seq || seq < 0) throw new HttpError(400, "Ungültige Eingabe.");
     if (room.state_seq !== null && seq <= room.state_seq) return { stateSeq: room.state_seq };
@@ -321,7 +320,7 @@ export async function saveOfficeFile(user: Identity, fileId: string, generation:
       if (seq !== room.last_seq) throw gone();
       const by = await one<{ user_id: string | null }>("SELECT user_id FROM office_updates WHERE file_id=? AND generation=? ORDER BY seq DESC LIMIT 1", fileId, generation);
       const kept = await keepAsVersion(user, fileId, incoming, by?.user_id ?? null, async () => {
-        await lockFor(`office:${fileId}`);
+        await fileLockTurn(fileId);
         // Only the first of several windows.
         await drop(await currentRoom(fileId, generation));
       });
@@ -332,7 +331,7 @@ export async function saveOfficeFile(user: Identity, fileId: string, generation:
     // Another save may have come first since the room was read: asked again
     // and noted together with the content, so an older one never replaces it.
     const begin = async () => {
-      await lockFor(`office:${fileId}`);
+      await fileLockTurn(fileId);
       const now = await currentRoom(fileId, generation);
       if (seq <= now.saved_seq) throw new Superseded(now);
       await run("UPDATE office_rooms SET saved_seq=? WHERE file_id=? AND generation=?", seq, fileId, generation);
@@ -514,7 +513,7 @@ export async function officeStillOpen(user: Identity, fileId: string, generation
 export async function officeLiveRound(now = Date.now()) {
   for (const { file_id } of await all<{ file_id: string }>("SELECT file_id FROM office_rooms WHERE active_at<? AND saved_seq>=last_seq LIMIT 200", now - 2 * EMPTY_MS)) {
     await transaction(async () => {
-      await lockFor(`office:${file_id}`);
+      await fileLockTurn(file_id);
       const room = await roomOf(file_id);
       if (room && room.active_at < now - 2 * EMPTY_MS && room.saved_seq >= room.last_seq) await drop(room);
     });

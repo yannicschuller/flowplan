@@ -4,6 +4,7 @@
 // write the file, too.
 import { Model } from "@ironcalc/wasm";
 import { z } from "zod";
+import { OFFICE_MIMES } from "@/modules/shared/office-formats";
 import { Book, type Engine } from "./book";
 import { blobPart, unzip, zip } from "./package";
 import { readXlsx, type Kept, type Loss, type Unseen } from "./read";
@@ -70,13 +71,12 @@ function joined(list: Uint8Array[]): Uint8Array {
   return out;
 }
 
-export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 // The xlsx, with pauses, so that nobody waits while typing.
 export async function writeFile({ bytes, info, kept, unseen }: Workbook): Promise<Blob> {
   const book = Book.open(engine, bytes, info, "en");
   try {
     const parts = await writeXlsx(book, kept, () => new Promise((done) => setTimeout(done)), !unseen.includes("dropdowns"));
-    return new Blob(parts.map(blobPart), { type: XLSX });
+    return new Blob(parts.map(blobPart), { type: OFFICE_MIMES.xlsx });
   } finally {
     book.free();
   }

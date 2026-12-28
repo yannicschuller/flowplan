@@ -25,8 +25,9 @@ export type OfficeKind = (typeof OFFICE_KINDS)[number];
 const NEW = {
   ooxml: { document: "docx", sheet: "xlsx", slides: "pptx" },
   odf: { document: "odt", sheet: "ods", slides: "odp" },
-} satisfies Record<OfficeFormat, Record<OfficeKind, OfficeExtension>>;
-export const newOfficeExtension = (format: OfficeFormat, kind: OfficeKind): OfficeExtension => NEW[format][kind];
+} as const satisfies Record<OfficeFormat, Record<OfficeKind, OfficeExtension>>;
+export type NewOfficeExtension = (typeof NEW)[OfficeFormat][OfficeKind];
+export const newOfficeExtension = (format: OfficeFormat, kind: OfficeKind): NewOfficeExtension => NEW[format][kind];
 // What can be made new: only what the office server can also edit.
 export const newOfficeKinds = (offer: OfficeOffer | null | undefined) => (offer ? OFFICE_KINDS.filter((kind) => offer.edit.includes(newOfficeExtension(offer.newFormat, kind))) : []);
 

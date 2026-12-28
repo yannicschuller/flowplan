@@ -4,7 +4,8 @@
 // accept, written by hand – no template file, nothing in it but an empty
 // page, sheet or slide. Without a language: the editor's applies.
 import { storedZipParts } from "@/modules/shared/stored-zip";
-import { OFFICE_MIMES, type OfficeExtension } from "@/modules/shared/office-formats";
+import type { NewOfficeExtension } from "@/modules/files/office-edit";
+import { OFFICE_MIMES } from "@/modules/shared/office-formats";
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const PACKAGE = "http://schemas.openxmlformats.org/package/2006",
@@ -153,9 +154,8 @@ const odf = (extension: "odt" | "ods" | "odp"): Parts => {
   ];
 };
 
-export type BlankExtension = Extract<OfficeExtension, "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp">;
-export const blankOfficeFile = (extension: BlankExtension): Buffer => packed(extension, extension === "docx" ? docx() : extension === "xlsx" ? xlsx() : extension === "pptx" ? pptx() : odf(extension));
-export function packed(extension: BlankExtension, parts: Parts): Buffer {
+export const blankOfficeFile = (extension: NewOfficeExtension): Buffer => packed(extension, extension === "docx" ? docx() : extension === "xlsx" ? xlsx() : extension === "pptx" ? pptx() : odf(extension));
+export function packed(extension: NewOfficeExtension, parts: Parts): Buffer {
   const encoder = new TextEncoder();
   const files = parts.map(([name, xml]) => ({ name, data: encoder.encode(XML + xml) }));
   // OpenDocument names its type in the first entry, uncompressed.
