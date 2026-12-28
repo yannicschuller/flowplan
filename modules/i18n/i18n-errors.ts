@@ -1604,6 +1604,7 @@ const exact = {
   "Gerade laufen zu viele Demos. Bitte in ein paar Minuten erneut versuchen.": "Too many demos are running right now. Please try again in a few minutes.",
   "Die Rechte haben sich gerade geändert. Bitte erneut versuchen.": "Access rights changed just now. Please try again.",
   "Dieses Journal ist gesperrt.": "This journal is locked.",
+  "Diese Seite ist gesperrt.": "This page is locked.",
   "Diese Wiederholung kann K-Note nicht abbilden (nur täglich, wöchentlich, monatlich oder jährlich mit Intervall, Anzahl oder Enddatum).":
     "K-Note cannot represent this repetition (only daily, weekly, monthly or yearly with an interval, a count or an end date).",
   "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.": "The task was changed in the meantime. Please reload.",

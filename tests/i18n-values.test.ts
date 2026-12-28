@@ -17,12 +17,14 @@ const fill = (text: string, values: string[]) => text.replace(/\{(\d+)\}/g, (_, 
 // Between "{0} {1}" nobody can tell where a name ends: the first is one word.
 const valuesFor = (key: string, values: string[]) =>
   values.map((value, i) => (new RegExp(`\\{${i}\\}\\s*\\{`).test(key) ? value.split(" ")[0] : value));
+// K-Note offers Japanese and English; the other catalogues come from upstream
+// and lack K-Note's own texts, so only their translated texts are checked.
 const patterns = Object.keys(german).filter((key) => key.includes("{0}") && /\p{L}/u.test(key.replace(/\{\d+\}/g, "")));
 
 // The texts that do not come out as the catalogue has them.
 function wrong(locale: Locale, keys: string[], names: string[]) {
   const t = translate(locale), catalog = read(`${locale}.json`);
-  return keys.flatMap((key) => {
+  return keys.filter((key) => locale === "ja" || catalog[key]).flatMap((key) => {
     const values = valuesFor(key, names);
     // The German of the call; English-only tables hand over the English.
     return (short[key] || [german[key] || key]).flatMap((de) => {
@@ -33,7 +35,7 @@ function wrong(locale: Locale, keys: string[], names: string[]) {
 }
 
 test("every offered language has a catalogue here", () => {
-  assert.deepEqual([...catalogs].sort(), LOCALES.filter((l) => !["de", "en", "en-US"].includes(l)).sort());
+  assert.deepEqual(LOCALES.filter((l) => !["en", "en-US"].includes(l) && !catalogs.includes(l)), []);
   assert.ok(patterns.length > 3000 && Object.keys(short).length > 250);
 });
 

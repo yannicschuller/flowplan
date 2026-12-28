@@ -7,6 +7,7 @@ import type { Field } from "@/modules/shared/types";
 
 export type PublicReader = Pick<CellLabelContext, "fields" | "sprints" | "hours" | "tag"> & { t: (de: string, en: string) => string };
 export function publicText(field: Field, value: Parameters<typeof cellLabel>[1], reader: PublicReader): string {
-  if (field.type === "checkbox") return value === true ? reader.t("Ja", "Yes") : reader.t("Nein", "No");
+  const { t } = reader;
+  if (field.type === "checkbox") return value === true ? t("Ja", "Yes") : t("Nein", "No");
   return cellLabel(field, value, { ...reader, zone: "UTC" });
 }

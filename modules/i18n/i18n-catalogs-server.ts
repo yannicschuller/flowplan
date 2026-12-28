@@ -42,9 +42,9 @@ export const loadShortTexts = () =>
       registerShortTexts(texts);
       return texts;
     },
-    (error: unknown) => {
+    (cause: unknown) => {
       shortTexts = undefined;
-      throw error;
+      throw cause;
     },
   ));
 

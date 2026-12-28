@@ -109139,6 +109139,32 @@
         "modules/ui/ui/local-day.tsx"
       ],
       "note": "K-Note writes days as 2026-12-15 (displayDate); only the long form follows the reader's language."
+    },
+    {
+      "from": "tests/i18n-values.test.ts",
+      "names": [],
+      "to": [
+        "tests/i18n-values.test.ts"
+      ],
+      "note": "K-Note offers Japanese and English: Japanese is checked completely, upstream's other catalogues only where they have a translation (K-Note's own texts are missing there)."
+    },
+    {
+      "from": "tests/fixtures/i18n-synonyms.json",
+      "names": [],
+      "to": [
+        "tests/fixtures/i18n-synonyms.json"
+      ],
+      "note": "The German wordings of K-Note's own texts; each pair was checked against the Japanese translation."
+    },
+    {
+      "from": "modules/publishing/public-value.ts",
+      "names": [
+        "publicText"
+      ],
+      "to": [
+        "modules/publishing/public-value.ts"
+      ],
+      "note": "The translator is called as t(…): the extraction reads calls by name (tests/i18n-parts.test.ts)."
     }
   ]
 }
