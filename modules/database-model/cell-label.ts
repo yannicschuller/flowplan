@@ -39,16 +39,16 @@ export type CellLabelContext = {
   t?: (de: string, en: string) => string;
 };
 
-type RollupErrorTexts = { [code: string]: [string, string] };
 // Why a rollup has no result, by its stored code.
 // i18n-table: 1 – [German, English] pairs
-export const ROLLUP_ERROR_TEXT: RollupErrorTexts = {
+export const ROLLUP_ERROR_TEXT = {
   "#ACCESS": ["Kein Zugriff auf die verknüpfte Datenbank", "No access to the linked database"],
   "#PROPERTY": ["Verknüpfte Eigenschaft fehlt", "Linked property missing"],
   "#RELATION": ["Relation fehlt", "Relation missing"],
   "#CYCLE": ["Zirkuläre Berechnung", "Circular calculation"],
   "#LIMIT": ["Berechnung zu komplex", "Calculation too complex"],
-};
+} satisfies { [code: string]: [string, string] };
+export const isRollupError = (value: Row["cells"][string]): value is keyof typeof ROLLUP_ERROR_TEXT => isCellText(value) && Object.hasOwn(ROLLUP_ERROR_TEXT, value);
 
 // The property a rollup reads in the linked database, where it is known.
 export function rollupTarget(field: Pick<Field, "relationField" | "rollupField">, ctx: Pick<CellLabelContext, "fields" | "schemas">): Field | undefined {
@@ -77,7 +77,7 @@ const checklistText = (value: Row["cells"][string]) => {
 
 // `depth`: a rollup of a rollup reads the property behind it, and so on.
 function rollupLabel(field: Field, value: Row["cells"][string], ctx: CellLabelContext, t: (de: string, en: string) => string, depth: number): string {
-  if (isCellText(value) && Object.hasOwn(ROLLUP_ERROR_TEXT, value)) return t(...ROLLUP_ERROR_TEXT[value]);
+  if (isRollupError(value)) return t(...ROLLUP_ERROR_TEXT[value]);
   if (!Array.isArray(value)) return rollupValueText(field, value, ctx.zone, ctx.hours, ctx.tag) ?? cellText(value);
   // "Show original values": each one as its own property shows it.
   const target = rollupTarget(field, ctx);

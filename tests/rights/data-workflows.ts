@@ -2,7 +2,7 @@
 // and activate them. Guests do not learn that a workflow exists.
 import type { Area, Case } from "./matrix";
 import { EDITORS, MEMBERS } from "./matrix";
-import { as, editor, owner, version, workspace, type Content, type Who } from "./world";
+import { as, made, editor, owner, version, workspace, type Content, type Who } from "./world";
 import { graphOf, manual } from "./data-world";
 const { id, run } = await import("../../modules/platform/db");
 
@@ -10,7 +10,7 @@ const READERS: readonly Who[] = MEMBERS.filter((w) => w !== "guest");
 const flow = (c: Content) => ({ pageId: c.flow });
 
 // The graph put into the draft and activated.
-const active = async (c: Content, graph: unknown) => {
+const active = async (c: Content, graph: ReturnType<typeof graphOf>) => {
   await as(owner, { action: "workflow.draft", pageId: c.flow, graph });
   await as(owner, { action: "workflow.activate", pageId: c.flow });
 };
@@ -75,7 +75,7 @@ export const workflows: Area = {
   "workflow.credential.set": { as: EDITORS, body: (c) => ({ ...flow(c), name: "API", kind: "bearer", host: "api.example.test", secret: secret() }) },
   "workflow.credential.remove": {
     as: EDITORS,
-    before: async (c) => { credential = (await as(owner, { action: "workflow.credential.set", ...flow(c), name: "API", kind: "bearer", host: "api.example.test", secret: secret() })).id; },
+    before: async (c) => { credential = await made(owner, { action: "workflow.credential.set", ...flow(c), name: "API", kind: "bearer", host: "api.example.test", secret: secret() }); },
     body: (c) => ({ ...flow(c), id: credential }),
   },
   "workflow.import": {

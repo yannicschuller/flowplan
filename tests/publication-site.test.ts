@@ -160,10 +160,10 @@ test("never what the publisher could not publish: no edit right, PIN journal, wo
 test("a template's open edits are no page of a published space", async () => {
   const space = await newSpace("With a template");
   const start = await create(owner, space, "Start");
-  const templateId = ((await command(owner, { action: "template.save", pageId: start, name: "Template" })) as { id: string }).id;
-  const draft = ((await command(owner, { action: "template.draft", workspaceId: wid, templateId, spaceId: space })) as { id: string }).id;
+  const templateId = createdResult(await command(owner, { action: "template.save", pageId: start, name: "Template" })).id;
+  const draft = createdResult(await command(owner, { action: "template.draft", workspaceId: wid, templateId, spaceId: space })).id;
   await run("UPDATE pages SET position=-1 WHERE id=?", draft);
-  const seen = (await command(reader, { action: "space.publication", spaceId: space })) as { pages: { id: string }[] };
+  const seen = z.object({ pages: z.array(z.object({ id: z.string() })) }).parse(await command(reader, { action: "space.publication", spaceId: space }));
   assert.deepEqual(seen.pages.map((p) => p.id), [start]);
   const state = await publishSpace(owner, space);
   assert.equal(state.startPageId, start);

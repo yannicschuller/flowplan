@@ -1,8 +1,10 @@
 // Pages themselves: creating, moving, copying, their text and versions.
+import { z } from "zod";
 import "./pages-content";
 import { EDITORS, MEMBERS, type Area, type Case } from "./matrix";
+import { parsedJson } from "../../modules/shared/json-value";
 import { as, owner, workspace, type Content } from "./world";
-const { one, id, run } = await import("../../modules/platform/db");
+const { one, run } = await import("../../modules/platform/db");
 const { database } = await import("../../modules/api/api");
 const { htmlState } = await import("../../modules/document-model/document-server");
 
@@ -13,13 +15,14 @@ const update = (text: string) => Buffer.from(htmlState(`<p>${text}</p>`)).toStri
 const refusedToGuest = (body: Case["body"]): Case => ({ name: "the page shared with the guest", as: EDITORS, body });
 const statusFields = { statusField: "state", doneValue: "Done", openValue: "Open" };
 
+const conversion = z.object({ rowIds: z.array(z.string()), restore: z.array(parsedJson) });
 // The records made of the task list, with what puts the list back.
 async function converted(c: Content) {
-  return await as<{ rowIds: string[]; restore: unknown[] }>(owner, {
+  return conversion.parse(await as(owner, {
     action: "page.tasksToDatabase", pageId: c.pTasks, databaseId: c.db, ...statusFields, document: "link",
-  });
+  }));
 }
-let undo: { rowIds: string[]; restore: unknown[] };
+let undo: z.infer<typeof conversion>;
 
 export const pageCases: Area = {
   "page.create": [
@@ -80,7 +83,7 @@ export const pageCases: Area = {
   "pages.bulk": [
     ...(["delete", "duplicate", "move"] as const).map((operation): Case => ({
       name: operation, as: EDITORS,
-      body: (c) => ({ workspaceId: workspace, operation, pageIds: [c.pText, c.child], ...(operation === "move" ? { spaceId: c.space, targetId: c.shared, placement: "inside" } : {}) }),
+      body: (c) => ({ workspaceId: workspace, operation, pageIds: [c.pText, c.child], ...(operation === "move" && { spaceId: c.space, targetId: c.shared, placement: "inside" }) }),
     })),
     ...(["lock", "archive"] as const).map((operation): Case => ({
       name: operation, as: EDITORS, nothing: skipped, body: (c) => ({ workspaceId: workspace, operation, pageIds: [c.pText, c.board] }),

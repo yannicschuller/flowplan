@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // One rule for every editor: what the interface showed as saved is on the
 // server afterwards; anything else stays on the device and is sent later, or
@@ -23,33 +24,33 @@ export const betweenTags = (markup: string) =>
 // elsewhere), `open` is still in it.
 export type Typed = "done" | "open";
 // The server's side, asked by somebody else in a browser of their own.
-export type Server = { browser: Browser; context: BrowserContext; request: APIRequestContext; command: (data: Record<string, unknown>) => Promise<{ id: string } & Record<string, unknown>>; boot: { workspace: { id: string }; spaces: { id: string }[] } };
+export type Server = { browser: Browser; context: BrowserContext; request: APIRequestContext; command: (data: JsonMembers) => Promise<{ id: string }>; boot: { workspace: { id: string }; spaces: { id: string }[] } };
 export type Editor = {
   // Which requests carry a change to the server.
   isSave: (request: Request) => boolean;
   // Opens it and waits until one can write.
-  open: (page: Page) => Promise<unknown>;
-  type: (page: Page, text: string, typed: Typed) => Promise<unknown>;
+  open: (page: Page) => Promise<void>;
+  type: (page: Page, text: string, typed: Typed) => Promise<void>;
   // Written here, whether or not it is on the server.
-  shows: (page: Page, text: string) => Promise<unknown>;
+  shows: (page: Page, text: string) => Promise<void>;
   // Says that something waits: never "Gespeichert" alone.
-  waiting: (page: Page) => Promise<unknown>;
-  saved: (page: Page) => Promise<unknown>;
+  waiting: (page: Page) => Promise<void>;
+  saved: (page: Page) => Promise<void>;
   // On the server, once, seen with other eyes than the page under test.
-  arrived: (text: string, timeout: number) => Promise<unknown>;
+  arrived: (text: string, timeout: number) => Promise<void>;
   // Changes that cannot get out when the tab closes: `kept` on this device
   // and sent with the next visit, or the browser `asks` before it closes.
   unsent: "kept" | "asks";
   // Two people change the same thing at the same time.
-  together: (page: Page, other: Page) => Promise<unknown>;
+  together: (page: Page, other: Page) => Promise<void>;
   // Held on this device (or on the server already), where that takes the
   // editor a moment.
-  held?: (page: Page) => Promise<unknown>;
+  held?: (page: Page) => Promise<void>;
   // Another version takes its place while a change could not be sent; `back`
   // gives the line back.
-  replaced: (page: Page, text: string, back: () => Promise<unknown>) => Promise<unknown>;
+  replaced: (page: Page, text: string, back: () => Promise<void>) => Promise<void>;
 };
-type Test = { page: Page; context: BrowserContext; browser: Browser; server: Server; editor: Editor };
+type Test<E extends Editor = Editor> = { page: Page; context: BrowserContext; browser: Browser; server: Server; editor: E };
 
 export async function signIn(request: APIRequestContext) {
   const response = await request.post(`${origin}/api/auth/demo`, { headers: { origin } });
@@ -68,24 +69,26 @@ async function serverOf(browser: Browser): Promise<Server> {
   return { browser, context, request: context.request, command, boot: await (await context.request.get("/api/bootstrap")).json() };
 }
 
+// A page may close before its question or its request is answered.
+const gone = (cause: unknown) => console.warn("Gone before the answer:", cause);
 // Every question before a page goes, answered with "leave".
 export function questions(page: Page) {
   const asked: string[] = [];
   page.on("dialog", (dialog) => {
     asked.push(dialog.type());
-    void dialog.accept().catch(() => {});
+    dialog.accept().catch(gone);
   });
   return asked;
 }
 // What happens to the changes on their way: `lose` them (no line), `hold`
 // them (a line so slow that nothing arrives), or whatever `answer` does.
-export async function saves(context: BrowserContext, editor: Editor, act: "lose" | "hold" | ((route: Route) => Promise<unknown>)) {
+export async function saves(context: BrowserContext, editor: Editor, act: "lose" | "hold" | ((route: Route) => Promise<void>)) {
   let count = 0;
   const handler = async (route: Route) => {
     if (!editor.isSave(route.request())) return await route.fallback();
     count++;
     if (act === "hold") return;
-    if (act === "lose") return await route.abort().catch(() => {});
+    if (act === "lose") return await route.abort().catch(gone);
     await act(route);
   };
   await context.route("**/api/**", handler);
@@ -96,13 +99,14 @@ export async function saves(context: BrowserContext, editor: Editor, act: "lose"
 }
 // Everything the page says from now on, also what is gone again at once.
 export async function words(page: Page) {
-  await page.evaluate(() => {
-    const said: string[] = ((window as unknown as { said: string[] }).said = []);
+  const heard = await page.evaluateHandle(() => {
+    const said: string[] = [];
     new MutationObserver((changes) => {
       for (const { addedNodes, target } of changes) for (const node of addedNodes.length ? addedNodes : [target]) said.push(node.textContent || "");
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    return said;
   });
-  return () => page.evaluate(() => (window as unknown as { said: string[] }).said.join("\n"));
+  return () => heard.evaluate((said) => said.join("\n"));
 }
 // Noted on this device – or shown as saved: a slow start of the test may
 // leave time for the save itself, which takes the note away again.
@@ -162,7 +166,7 @@ const DISTURBANCES = {
     const profile = mkdtempSync(join(tmpdir(), "flowplan-data-loss-"));
     const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
     const start = async () => {
-      const context = await chromium.launchPersistentContext(profile, { baseURL: origin, locale: "de-DE", viewport: { width: 1440, height: 1000 }, headless: true, ...(executablePath ? { executablePath } : {}) });
+      const context = await chromium.launchPersistentContext(profile, { baseURL: origin, locale: "de-DE", viewport: { width: 1440, height: 1000 }, headless: true, ...(!!executablePath && { executablePath }) });
       await context.addInitScript(() => localStorage.setItem("flowplan-offline-offer", "never"));
       await signIn(context.request);
       return context;
@@ -244,7 +248,7 @@ const DISTURBANCES = {
     await line.tried();
     await editor.replaced(page, "Vor der Wiederherstellung", line.back);
   },
-} satisfies Record<string, (t: Test) => Promise<unknown>>;
+} satisfies Record<string, (t: Test) => Promise<void>>;
 export type Disturbance = keyof typeof DISTURBANCES;
 
 // Every disturbance for one editor. `make` creates a fresh page or file for
@@ -265,7 +269,7 @@ export function dataLossTests(name: string, make: (server: Server) => Promise<Ed
     });
 }
 // A test of its own with the same start.
-export function withEditor(name: string, project: "desktop" | "mobile", make: (server: Server) => Promise<Editor>, run: (t: Test) => Promise<unknown>) {
+export function withEditor<E extends Editor>(name: string, project: "desktop" | "mobile", make: (server: Server) => Promise<E>, run: (t: Test<E>) => Promise<void>) {
   test(name, async ({ page, context, browser }, info) => {
     test.skip(info.project.name !== project, `For ${project}.`);
     test.setTimeout(180_000);
@@ -279,7 +283,7 @@ export function withEditor(name: string, project: "desktop" | "mobile", make: (s
     }
   });
 }
-export const createPage = (server: Server, kind: string, title: string, more: Record<string, unknown> = {}) =>
+export const createPage = (server: Server, kind: string, title: string, more: JsonMembers = {}) =>
   server.command({ action: "page.create", workspaceId: server.boot.workspace.id, spaceId: server.boot.spaces[0].id, kind, title: `${title} ${Date.now()}`, ...more });
 export const commandSaves = (...actions: string[]) => (request: Request) =>
   request.url().endsWith("/api/command") && actions.some((action) => (request.postData() || "").includes(`"${action}"`));

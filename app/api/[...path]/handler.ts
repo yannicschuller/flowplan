@@ -1777,9 +1777,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
               stop();
             }
           };
-          const ping = setInterval(() => void look(), 15_000);
+          const recheck = () => {
+            look().catch(() => stop());
+          };
+          const ping = setInterval(recheck, 15_000);
           const unfollow = watchChanges(({ trees }) => {
-            if (trees.has("*")) void look();
+            if (trees.has("*")) recheck();
           });
           stop = () => {
             clearInterval(ping);

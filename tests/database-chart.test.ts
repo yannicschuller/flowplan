@@ -539,7 +539,7 @@ test("fixed value ranges and axis titles validate and clip to the plot", async (
 // #1609: counting records, the value axis has whole steps only.
 test("an axis that counts records has whole steps and ends on one", async () => {
   const { chartDomain } = await import("../modules/database-model/database-chart");
-  const count = { kind: "bar", aggregate: "count", dateBucket: "month", order: "label_asc", includeEmpty: true, showValues: true } as ChartConfig;
+  const count: ChartConfig = { kind: "bar", aggregate: "count", dateBucket: "month", order: "label_asc", includeEmpty: true, showValues: true };
   const ticks = (values: number[], config = count) => chartDomain(values, config).ticks;
   assert.deepEqual(ticks([7, 2]), [0, 2, 4, 6, 8]);
   assert.deepEqual(ticks([1]), [0, 1]);
@@ -557,7 +557,7 @@ test("an axis that counts records has whole steps and ends on one", async () => 
   // A range set by hand stays, with whole steps in it.
   assert.deepEqual(ticks([3], { ...count, valueMax: 7 }), [0, 2, 4, 6]);
   // Sums and averages: round steps, and the axis ends on one (#1813).
-  const sum = { ...count, aggregate: "sum" } as ChartConfig;
+  const sum: ChartConfig = { ...count, aggregate: "sum" };
   assert.deepEqual(ticks([7], sum), [0, 2, 4, 6, 8]);
   assert.deepEqual(ticks([2299], sum), [0, 500, 1000, 1500, 2000, 2500]);
   assert.deepEqual(ticks([0.3], sum), [0, 0.1, 0.2, 0.3]);

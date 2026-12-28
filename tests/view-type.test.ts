@@ -10,7 +10,7 @@ const gallery: View = {
   name: "Offene Punkte",
   type: "gallery",
   gallery: { cover: "document", fit: "contain", size: "large" },
-  filters: [{ field: "status", op: "is", value: "Offen" }] as unknown as View["filters"],
+  filters: [{ field: "status", op: "eq", value: "Offen" }],
   sorts: [{ field: "title", direction: "asc" }],
   groupBy: "status",
   hiddenFields: ["notes"],

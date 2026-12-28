@@ -208,16 +208,20 @@ test("a record deleted elsewhere comes back whole (#1412)", () => {
   assert.deepEqual(recreatedCells(old, null, [...fields]), { status: "Done" });
 });
 
+function updateOf(change: QueuedChange) {
+  if (change.kind !== "update") throw new Error(`not a change of a record: ${change.kind}`);
+  return change;
+}
 test("a waiting change is made on the values the person saw, not on those shown when the sending failed", () => {
   const b = { action: "row.update", pageId: "p", rowId: "r", version: 3, base: { note: "Alt" }, cells: { note: "Meins" } };
   // A colleague's value arrived while the request was on its way.
-  const change = queuedChange(b, [row("r", { note: "Fremd", other: 1 }, 4)], 5, "key-12345678") as Extract<QueuedChange, { kind: "update" }>;
+  const change = updateOf(queuedChange(b, [row("r", { note: "Fremd", other: 1 }, 4)], 5, "key-12345678"));
   assert.deepEqual(change.base, { note: "Alt" });
   assert.deepEqual(change.snapshot, { note: "Fremd", other: 1 });
   assert.ok("conflict" in mergeChange(change, row("r", { note: "Fremd" }, 4)), "a conflict to decide, not overwritten");
   // Without them (an older caller): the shown ones.
   const { base: _, ...plain } = b;
-  assert.deepEqual((queuedChange(plain, [row("r", { note: "Fremd" })], 5, "key-12345678") as typeof change).base, { note: "Fremd" });
+  assert.deepEqual(updateOf(queuedChange(plain, [row("r", { note: "Fremd" })], 5, "key-12345678")).base, { note: "Fremd" });
 });
 
 test("what a closed window left on its way is taken over once, in order", () => {

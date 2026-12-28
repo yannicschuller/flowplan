@@ -18,10 +18,10 @@ export function useWorkspaceChanges(run: () => void, pages?: readonly (string | 
       now: () => Date.now(),
       hidden: () => document.visibilityState === "hidden",
       setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-      clearTimeout: (id) => window.clearTimeout(id as number),
+      clearTimeout: (id) => window.clearTimeout(id),
     });
     const changed = (event: Event) => {
-      if (concerned((event as CustomEvent<string[]>).detail)) reload.signal();
+      if (concerned(event instanceof CustomEvent ? event.detail : undefined)) reload.signal();
     };
     window.addEventListener("flowplan:workspace-changed", changed);
     document.addEventListener("visibilitychange", reload.shown);

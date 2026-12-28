@@ -278,7 +278,7 @@ function server(user: string, options: { failPut?: (offset: number, attempt: num
           const taken = await takeUpload(user, id, JSON.parse(String(init.body)).size);
           const content = readFileSync(taken.file.path);
           await taken.discard();
-          if (typeof fail === "number") return json({ error: "kaputt" }, fail);
+          if (fail && fail !== "drop") return json({ error: "kaputt" }, fail);
           completed.set(id, { ok: true, file: completed.size + 1, size: content.length, sha: content.toString("base64").slice(0, 40) });
         }
         if (fail === "drop") throw new TypeError("Failed to fetch");
@@ -388,12 +388,12 @@ test("a completion that loses its connection is sent again and makes one file", 
   const data = randomBytes(2 * MB);
   const file = new File([data], "film.mp4", { lastModified: 2 });
   const waits: number[] = [];
-  const wait = async (ms: number) => void waits.push(ms);
+  const wait = async (ms: number) => { waits.push(ms); };
   // Never arrived, then still at work, then the answer lost.
   const lossy = server(user, { failComplete: (n) => (["error", "busy", "drop"] as const)[n - 1] ?? null });
   const storage = memory();
   const response = await uploadInParts(file, { purpose: "upload", fields: {}, fetch: lossy.fetch, storage, wait });
-  assert.equal(((await response.json()) as { file: number }).file, 1);
+  assert.equal(z.object({ file: z.number() }).parse(await response.json()).file, 1);
   assert.equal(lossy.completed.size, 1);
   assert.deepEqual(waits, [1000, 2000, 2000]);
   assert.equal(storage.map.size, 0);
@@ -407,7 +407,7 @@ test("a completion that loses its connection is sent again and makes one file", 
   online = true;
   away.calls.length = 0;
   const later = await uploadInParts(file, { purpose: "upload", fields: {}, fetch: away.fetch, storage, wait });
-  assert.equal(((await later.json()) as { file: number }).file, 1);
+  assert.equal(z.object({ file: z.number() }).parse(await later.json()).file, 1);
   assert.equal(away.completed.size, 1);
   assert.equal(storage.map.size, 0);
   assert.deepEqual(away.calls.map((c) => c.replace(/[0-9a-f-]{36}/, "ID")), ["GET /api/uploads/ID", "POST /api/uploads/ID/complete"]);

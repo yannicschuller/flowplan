@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pages } from "./rights/pages";
 import { attempt, runArea, undone } from "./rights/matrix";
-import { as, editor, hidden, open, outsider, owner, viewer, workspace } from "./rights/world";
+import { as, made, editor, hidden, open, outsider, owner, viewer, workspace } from "./rights/world";
 const { all, one } = await import("../modules/platform/db");
 
-runArea(pages);
+await runArea(pages);
 
 // Actions that name no content, but go through all of the workspace's.
 const there = async (sql: string, ...ids: string[]) => (await Promise.all(ids.map(async (i) => !!(await one(sql, i))))).filter(Boolean).length;
@@ -38,8 +38,8 @@ test("clearing unused files leaves those the person may not see", async () => {
 
 test("the order of collections holds only those the person sees", async () => {
   await undone(async () => {
-    const shared = (await as(owner, { action: "collection.create", workspaceId: workspace, name: "Ours", query: "is:open", shared: true })).id;
-    const own = (await as(owner, { action: "collection.create", workspaceId: workspace, name: "Mine", query: "is:open" })).id;
+    const shared = await made(owner, { action: "collection.create", workspaceId: workspace, name: "Ours", query: "is:open", shared: true });
+    const own = await made(owner, { action: "collection.create", workspaceId: workspace, name: "Mine", query: "is:open" });
     const order = async (user: typeof viewer) => {
       const outcome = await attempt(() => as(user, { action: "collection.reorder", workspaceId: workspace, order: [own, shared] }));
       assert.ok(outcome.ok);

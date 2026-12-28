@@ -4,13 +4,14 @@ import type { Area, Case } from "./matrix";
 import { EDITORS, EVERYONE, MEMBERS } from "./matrix";
 import { ADMIN, coOwner, inWorkspace, join, NOBODY, OWNER, OWNERS } from "./access-common";
 import { as, editor, elsewhere, guest, outsider, owner, viewer, workspace, type Content } from "./world";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { id, one, run } = await import("../../modules/platform/db");
 
 // "Owners manage members, groups and spaces" (docs/content/docs/en/
 // workspaces-and-permissions.md): nobody else changes the workspace itself.
-const ownerOnly = (body: Record<string, unknown> | (() => Promise<Record<string, unknown>>), before?: Case["before"], name?: string): Case => ({
+const ownerOnly = (body: JsonMembers | (() => Promise<JsonMembers>), before?: Case["before"], name?: string): Case => ({
   as: OWNER,
-  body: async () => ({ ...inWorkspace, ...(typeof body === "function" ? await body() : body) }),
+  body: async () => ({ ...inWorkspace, ...(body instanceof Function ? await body() : body) }),
   before,
   name,
 });
@@ -18,7 +19,7 @@ const ownerOnly = (body: Record<string, unknown> | (() => Promise<Record<string,
 const ownerOf = (body: Case["body"], before?: Case["before"], name?: string): Case => ({ as: OWNER, body, before, name });
 
 const GROUP = "Rights group";
-const group = async () => void (await as(owner, { action: "group.create", ...inWorkspace, name: GROUP }));
+const group = async () => { await as(owner, { action: "group.create", ...inWorkspace, name: GROUP }); };
 const groupId = async () => (await one<{ id: string }>("SELECT id FROM groups WHERE workspace_id=? AND name=?", workspace, GROUP))!.id;
 
 const INVITED = "rights-invited@example.test";
@@ -107,7 +108,7 @@ export const accessWorkspace: Area = {
   "invite.cancel": ownerOnly(async () => ({ inviteId: await inviteId() }), invited),
   "invite.resend": ownerOnly(async () => ({ inviteId: await inviteId() }), invited),
   "inviteLink.create": ownerOnly({ role: "viewer", expires: "7d" }),
-  "inviteLink.revoke": ownerOnly(async () => ({ linkId: await linkId() }), async () => void (await as(owner, { action: "inviteLink.create", ...inWorkspace, role: "viewer", expires: "7d" }))),
+  "inviteLink.revoke": ownerOnly(async () => ({ linkId: await linkId() }), async () => { await as(owner, { action: "inviteLink.create", ...inWorkspace, role: "viewer", expires: "7d" }); }),
 
   "group.create": ownerOnly({ name: "Another group" }),
   "group.rename": ownerOf(async () => ({ groupId: await groupId(), name: "Renamed" }), group),

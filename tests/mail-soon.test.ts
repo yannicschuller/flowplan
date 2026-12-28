@@ -3,6 +3,7 @@
 // where the worker runs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setInterval } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,9 +15,11 @@ const { transaction } = await import("../modules/platform/db");
 const { queueMail, setMailSender, startMailWorker } = await import("../modules/notifications/mail");
 
 const sent: string[] = [];
-setMailSender(async (m) => void sent.push(m.subject));
+setMailSender(async (m) => { sent.push(m.subject); });
 const until = async (n: number) => {
-  for (let i = 0; i < 50 && sent.length < n; i++) await new Promise((done) => setTimeout(done, 100));
+  if (sent.length >= n) return;
+  let rounds = 0;
+  for await (const _ of setInterval(100)) if (sent.length >= n || ++rounds === 50) return;
 };
 
 test("queued mail is sent by itself within seconds, each once", async () => {
@@ -24,7 +27,7 @@ test("queued mail is sent by itself within seconds, each once", async () => {
   await new Promise((done) => setTimeout(done, 1300));
   assert.deepEqual(sent, []);
   startMailWorker(async () => 0);
-  await transaction(async () => void (await queueMail("eva@example.org", "In a transaction", "x", "x")));
+  await transaction(async () => { await queueMail("eva@example.org", "In a transaction", "x", "x"); });
   await queueMail("eva@example.org", "Right after", "x", "x");
   await until(3);
   assert.deepEqual([...sent].sort(), ["Before the worker", "In a transaction", "Right after"]);

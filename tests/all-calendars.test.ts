@@ -9,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import type { Field, Identity, Row, View } from "../modules/shared/types";
 import { calendarSwatch, parseAllCalendarsPrefs } from "../modules/shared/calendar-color";
 import { calendarDays, calendarRange } from "../modules/database-model/database-calendar";
@@ -88,7 +89,7 @@ test("two views, only one of them with the end: one entry, with its end", async 
   const space = (await bootstrap(anna, second)).spaces[0].id;
   for (const [name, order] of [["Open first", ["open", "ends"]], ["End first", ["ends", "open"]]] as const) {
     const pageId = await calendar(second, space, name);
-    const view = (viewId: string) => ({ id: viewId, name: viewId, type: "calendar", filters: [], sorts: [], dateField: "when", ...(viewId === "ends" ? { endDateField: "until" } : {}) });
+    const view = (viewId: string) => ({ id: viewId, name: viewId, type: "calendar", filters: [], sorts: [], dateField: "when", ...(viewId === "ends" && { endDateField: "until" }) });
     await command(anna, { action: "database.update", pageId, version: (await database(pageId)).version, fields: FIELDS, views: order.map(view) });
     // Shorter than the hour an entry without an end gets.
     await add(pageId, name, "2031-05-07T09:00:00Z", "2031-05-07T09:30:00Z");
@@ -102,8 +103,8 @@ test("a date is a text: an object is refused, not kept as [object Object]", asyn
 });
 
 test("a new record's date is one: other text and numbers are refused as in a change", async () => {
-  const create = async (when: unknown, more = {}) => await command(anna, { action: "row.create", pageId: team, cells: { title: "Kein Datum", when }, ...more }) as { id: string };
-  for (const when of ["kaputt", 5, "2031-02-30", true]) await assert.rejects(create(when), (e: { status?: number; message: string }) => e.status === 400 && /: Ungültiges Datum\.$/.test(e.message), String(when));
+  const create = async (when: string | number | boolean | null, more = {}) => createdResult(await command(anna, { action: "row.create", pageId: team, cells: { title: "Kein Datum", when }, ...more }));
+  for (const when of ["kaputt", 5, "2031-02-30", true]) await assert.rejects(create(when), (e: { status?: number; message: string }) => e.status === 400 && e.message.endsWith(": Ungültiges Datum."), String(when));
   const ids = [];
   for (const when of ["", null, "2031-06-07", "2031-06-07T09:30:00Z"]) ids.push((await create(when)).id);
   // Made offline: the device's queue is not held up.

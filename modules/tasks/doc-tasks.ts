@@ -34,6 +34,7 @@ import { journalLocked } from "@/modules/page-locks/page-locks";
 import { notificationOn } from "@/modules/platform/notification-kinds";
 import { rememberTaskTarget, taskKey } from "@/modules/notifications/notification-targets";
 import { asRecipient, mayHear } from "@/modules/document-model/comment-recipients";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
@@ -577,7 +578,7 @@ function withAssignee(paragraph: PMNode, mention: PMNode | null, keep: ReadonlyS
 // states of the task and of the subtasks closed with it (`at`: which task
 // below it), and of a recurring one its rule, the task put after it (as a
 // hash) and the reminders moved on.
-type StateAttrs = Record<string, unknown>;
+type StateAttrs = { checked?: JsonValue; status?: JsonValue; symbol?: JsonValue; journalWas?: JsonValue };
 type DocNote = {
   before: StateAttrs;
   after: StateAttrs;

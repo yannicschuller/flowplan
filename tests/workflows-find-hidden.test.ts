@@ -3,6 +3,8 @@
 // in a view, and neither can probe their values. A regression guard.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createdResult } from "./helpers/created-result";
+import type { Field } from "../modules/shared/types";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,9 +40,9 @@ test("find records neither filters nor sorts on a property hidden from the runne
 });
 
 test("a trigger does not start for changes of a property hidden from the runner", async () => {
-  const dbFields = [...fields, { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }, { id: "note", name: "Note", type: "text" }];
-  const dbId = await makeDatabase("Reviews", dbFields as never);
-  const rid = ((await act({ action: "row.create", pageId: dbId, cells: { title: "First", secret: "a", note: "" } })) as { id: string }).id;
+  const dbFields: Field[] = [...fields, { id: "secret", name: "Secret", type: "text", access: { read: "owners" } }, { id: "note", name: "Note", type: "text" }];
+  const dbId = await makeDatabase("Reviews", dbFields);
+  const rid = createdResult(await act({ action: "row.create", pageId: dbId, cells: { title: "First", secret: "a", note: "" } })).id;
   const flow = async (name: string, watched: string[], who = editor) => {
     const t = node("trigger.record.changed", { database: dbId, fields: watched }, "Changed");
     return (await workflow(name, chain(t, node("logic.set", { values: [{ name: "x", value: "1", type: "text" }] }, "Set")), who)).pageId;

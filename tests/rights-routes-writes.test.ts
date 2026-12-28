@@ -2,4 +2,4 @@ import "./rights/routes-content";
 import { writeRoutes } from "./rights/routes-writes";
 import { runRoutes } from "./rights/routes-common";
 
-runRoutes(writeRoutes);
+await runRoutes(writeRoutes);

@@ -35,7 +35,7 @@ test("related records by title, sprints and files by name", () => {
 
 test("an export without the sprints' names keeps what a rollup lists", () => {
   const fields = [field({ id: "rel", type: "relation", relationPage: "db2" })],
-    rollup = field({ id: "ro", type: "rollup", relationField: "rel", rollupField: "sp", rollup: "original" } as Partial<Field> & Pick<Field, "id" | "type">),
+    rollup = field({ id: "ro", type: "rollup", relationField: "rel", rollupField: "sp" }),
     schemas = { db2: [field({ id: "title", type: "text" }), field({ id: "sp", type: "sprint" })] };
   assert.equal(rollupNames(rollup, ["s1"], { fields, schemas }), null);
   assert.equal(rollupNames(rollup, ["s1"], { fields, schemas, sprints: [{ id: "s1", name: "Sprint 4" }] }), "Sprint 4");

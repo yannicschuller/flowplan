@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 import type { Locale } from "../modules/i18n/i18n";
 
@@ -25,56 +26,59 @@ const { SUBPAGE_WORDS, RECORD_WORDS } = await import("../modules/import-export/e
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Mara", "mara@example.test");
-const owner = { id: uid, name: "Mara", email: "mara@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const owner: Identity = { id: uid, name: "Mara", email: "mara@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Languages");
 await bootstrap(owner, wid);
-const act = async (b: Record<string, unknown>) => (await command(owner, { workspaceId: wid, ...b })) as { id: string };
-const newSpace = async (name: string) => (await act({ action: "space.create", name })).id;
+const act = async <Input extends { action: string }>(b: Input) => await command(owner, { workspaceId: wid, ...b });
+const made = async <Input extends { action: string }>(b: Input) => createdResult(await act(b)).id;
+const newSpace = async (name: string) => await made({ action: "space.create", name });
 const write = (pid: string, html: string) => run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pid);
 
 const source = await newSpace("Source");
-const root = (await act({ action: "page.create", spaceId: source, title: "Start", kind: "document" })).id;
+const root = await made({ action: "page.create", spaceId: source, title: "Start", kind: "document" });
 await write(root, "<p>Root text.</p>");
-const child = (await act({ action: "page.create", spaceId: source, title: "Child", kind: "document", parentId: root })).id;
+const child = await made({ action: "page.create", spaceId: source, title: "Child", kind: "document", parentId: root });
 await write(child, "<p>Child text.</p><h2>Links</h2><ul><li><p>one</p></li></ul>");
 await act({ action: "page.create", spaceId: source, title: "Grandchild", kind: "document", parentId: child });
 const titles = ["", "=1+1", "- dash", "+49 30", "@home", "Twin", "Twin", "", "Record", "a [b](c) | d"];
 const makeDatabase = async (title: string, only?: string) => {
-  const db = (await act({ action: "page.create", spaceId: source, title, kind: "database", parentId: root })).id;
+  const db = await made({ action: "page.create", spaceId: source, title, kind: "database", parentId: root });
   if (only) {
     const { version, views } = await database(db);
     await act({ action: "database.update", pageId: db, version, fields: [{ id: "title", name: only, type: "text" }], views });
   }
   for (const [i, title] of titles.entries()) {
-    const row = (await act({ action: "row.create", pageId: db, cells: { title } })).id;
+    const row = await made({ action: "row.create", pageId: db, cells: { title } });
     await run("UPDATE rows SET content=?,position=? WHERE id=?", `<p>Body ${i}.</p>`, i, row);
   }
   return db;
 };
 const db = await makeDatabase("Things");
 const single = await makeDatabase("Titles only", "Name");
-const recordPage = (await act({ action: "page.create", spaceId: source, title: "Below a record", kind: "document", parentId: db })).id;
+const recordPage = await made({ action: "page.create", spaceId: source, title: "Below a record", kind: "document", parentId: db });
 await run("UPDATE pages SET parent_row_id=(SELECT id FROM rows WHERE page_id=? AND position=0) WHERE id=?", db, recordPage);
 
 const tree = async (spaceId: string) => {
   const list = await all<{ id: string; title: string; kind: string; parent_id: string | null; parent_row_id: string | null }>("SELECT id,title,kind,parent_id,parent_row_id FROM pages WHERE space_id=? AND deleted_at IS NULL", spaceId);
-  return { list, shape: list.map((p) => `${p.kind}:${p.title} <- ${list.find((x) => x.id === p.parent_id)?.title ?? "-"}${p.parent_row_id ? " (record)" : ""}`).sort() };
+  return { list, outline: list.map((p) => `${p.kind}:${p.title} <- ${list.find((x) => x.id === p.parent_id)?.title ?? "-"}${p.parent_row_id ? " (record)" : ""}`).sort() };
 };
-const zipIn = async (locale: Locale, options: Record<string, string> = { pageId: root }) => {
+type Exported = { pageId?: string; spaceId?: string };
+const zipIn = async (locale: Locale, options: Exported = { pageId: root }) => {
   await ensureCatalog(locale);
-  return (await withContentLocale(locale, () => exportMarkdown(owner, { ...options, format: "zip", includeSubpages: true }))).bytes as Buffer;
+  return (await withContentLocale(locale, () => exportMarkdown(owner, { ...options, format: "zip", includeSubpages: true }))).bytes;
 };
 const bodies = async (pid: string) => (await rows(pid)).map((r) => [r.cells.title || "", /Body \d+/.exec(String(r.content))?.[0]]);
 const expected = titles.map((title, i) => [title, `Body ${i}`]);
 
 for (const locale of ["de", "en", "fr", "pl", "zh-Hant", "hi"] as const)
   test(`round trip of an export in ${locale}`, async () => {
-    for (const options of [{ pageId: root }, { spaceId: source }] as Record<string, string>[]) {
+    const exports: Exported[] = [{ pageId: root }, { spaceId: source }];
+    for (const options of exports) {
       const target = await newSpace(`Target ${locale}`);
       const result = await importZip(owner, wid, target, await zipIn(locale, options));
       assert.equal(result.report, undefined, JSON.stringify(result.report));
-      const { list, shape } = await tree(target);
-      assert.deepEqual(shape, (await tree(source)).shape);
+      const { list, outline } = await tree(target);
+      assert.deepEqual(outline, (await tree(source)).outline);
       const at = (title: string) => list.find((p) => p.title === title)!.id;
       for (const title of ["Things", "Titles only"]) assert.deepEqual(await bodies(at(title)), expected, title);
       const html = async (title: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", at(title)))!.html;
@@ -98,10 +102,10 @@ test("a record file without its record stays a page and is reported", async () =
   const target = await newSpace("Incomplete");
   const result = await importZip(owner, wid, target, await writeZip(entries));
   assert.ok(result.report, "a report was written");
-  const { list, shape } = await tree(target);
-  assert.ok(shape.includes("document:=1+1 <- Titles only"), shape.join("\n"));
-  assert.equal(shape.filter((line) => line.startsWith("document:") && line.endsWith(" <- Things")).length, titles.length, shape.join("\n"));
-  assert.ok(shape.includes("document:Below a record <- Enregistrement"), shape.join("\n"));
+  const { list, outline } = await tree(target);
+  assert.ok(outline.includes("document:=1+1 <- Titles only"), outline.join("\n"));
+  assert.equal(outline.filter((line) => line.startsWith("document:") && line.endsWith(" <- Things")).length, titles.length, outline.join("\n"));
+  assert.ok(outline.includes("document:Below a record <- Enregistrement"), outline.join("\n"));
   const kept = await bodies(list.find((p) => p.title === "Titles only")!.id);
   const sorted = (list: unknown[][]) => list.map((x) => JSON.stringify(x)).sort();
   assert.deepEqual(sorted(kept), sorted(expected.filter(([title]) => title !== "=1+1")));
@@ -109,7 +113,7 @@ test("a record file without its record stays a page and is reported", async () =
 
 test("a checkbox stays a checkbox in every language", async () => {
   const space = await newSpace("Checkboxes");
-  const done = (await act({ action: "page.create", spaceId: space, title: "Done", kind: "database" })).id;
+  const done = await made({ action: "page.create", spaceId: space, title: "Done", kind: "database" });
   const { version, views } = await database(done);
   await act({ action: "database.update", pageId: done, version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "done", name: "Done", type: "checkbox" }], views });
   const values = [true, false, true, false, true];
@@ -127,7 +131,7 @@ test("a checkbox stays a checkbox in every language", async () => {
 
 test("the words of the export are known in every language", () => {
   for (const file of readdirSync("locales").filter((f) => f.endsWith(".json"))) {
-    const catalog = JSON.parse(readFileSync(join("locales", file), "utf8")) as Record<string, string>;
+    const catalog: { [text: string]: string } = JSON.parse(readFileSync(join("locales", file), "utf8"));
     assert.ok(SUBPAGE_WORDS.includes(catalog["Sub-pages"]), `${file}: ${catalog["Sub-pages"]}`);
     assert.deepEqual([yesNoWord(catalog.Yes), yesNoWord(catalog.No)], [true, false], file);
     assert.ok(RECORD_WORDS.includes(catalog.Record), `${file}: ${catalog.Record}`);

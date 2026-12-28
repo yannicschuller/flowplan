@@ -1,9 +1,10 @@
 // Notebooks: their sheets, contents, stickers and paper templates.
+import { z } from "zod";
 import { EDITORS, MEMBERS, type Area, type Case } from "./matrix";
 import { forGuest, sheets } from "./pages-content";
 import { editor, owner, workspace, type Content } from "./world";
 import type { Identity } from "../../modules/shared/types";
-const { id, one, run } = await import("../../modules/platform/db");
+const { id, run } = await import("../../modules/platform/db");
 const { command } = await import("../../modules/api/api");
 
 const READERS = ["owner", "editor", "viewer"] as const;
@@ -25,6 +26,7 @@ const paperTemplate = (by: Identity) => async () => {
 };
 let trashed: string[] = [];
 
+const deleted = z.object({ trashed: z.array(z.string()) });
 export const notebooks: Area = {
   "notebook.paper": write((c) => ({ pageId: c.notebook, paper })),
   "notebook.sheet.add": write((c) => ({ pageId: c.notebook, count: 1, after: c.pSheet })),
@@ -51,7 +53,7 @@ export const notebooks: Area = {
   },
   "notebook.trash.restore": {
     as: EDITORS,
-    before: async (c) => { trashed = ((await command(owner, { action: "notebook.sheet.delete", pageId: c.notebook, sheetId: c.pSheet })) as { trashed: string[] }).trashed; },
+    before: async (c) => { trashed = deleted.parse(await command(owner, { action: "notebook.sheet.delete", pageId: c.notebook, sheetId: c.pSheet })).trashed; },
     body: (c) => ({ pageId: c.notebook, trashIds: trashed }),
   },
   "notebook.pictures": [

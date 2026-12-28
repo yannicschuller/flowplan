@@ -6,10 +6,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { access } from "./rights/access";
 import { data } from "./rights/data";
-import { attempt, check, EDITORS, type Case } from "./rights/matrix";
+import { attempt, check, EDITORS, type Call, type Case } from "./rights/matrix";
 import { pages } from "./rights/pages";
 import { personal } from "./rights/personal";
 import type { Identity } from "../modules/shared/types";
+import type { JsonMembers, JsonValue } from "../modules/shared/json-value";
 const { HttpError } = await import("../modules/platform/http-error");
 const { command } = await import("../modules/api/api");
 const { one, run } = await import("../modules/platform/db");
@@ -28,19 +29,19 @@ test("every action stands in exactly one area of the rights matrix", () => {
 
 test("the matrix notices a missing check, a leak and a slipped-in id", async () => {
   const comment: Case = { as: EDITORS, body: (c) => ({ pageId: c.doc, commentId: c.comment }) };
-  const finds = async (call: (user: Identity, action: string, body: Record<string, unknown>) => Promise<unknown>, item = comment) => {
+  const finds = async (call: Call, item = comment) => {
     const outcome = await attempt(() => check("x", item, call));
     return outcome.ok ? "" : outcome.message;
   };
-  const allowed = async (user: Identity, body: Record<string, unknown>) =>
+  const allowed = async (user: Identity, body: JsonMembers) =>
     await command(user, { action: "page.update", pageId: body.pageId, patch: {} });
-  const textOf = async (id: unknown) => (await one<{ body: string }>("SELECT body FROM comments WHERE id=?", id as string))!.body;
+  const textOf = async (id: JsonValue | undefined) => (await one<{ body: string }>("SELECT body FROM comments WHERE id=?", String(id)))!.body;
   assert.match(await finds(async () => ({})), /viewer must be refused/);
   assert.match(await finds(async (user, _, body) => { await allowed(user, body); return await textOf(body.commentId); }), /reads something private with a private comment/);
-  assert.match(await finds(async (user, _, body) => { await allowed(user, body); await run("DELETE FROM comments WHERE id=?", body.commentId as string); }), /changes something private with a private comment/);
+  assert.match(await finds(async (user, _, body) => { await allowed(user, body); await run("DELETE FROM comments WHERE id=?", String(body.commentId)); }), /changes something private with a private comment/);
   assert.match(await finds(async () => { throw new HttpError(400, "Ungültig"); }), /owner should be able to/);
   assert.equal(await finds(async (user, _, body) => {
     await allowed(user, body);
-    if (!(await one("SELECT 1 FROM comments WHERE id=? AND page_id=?", body.commentId as string, body.pageId as string))) throw new HttpError(404, "Nicht gefunden");
+    if (!(await one("SELECT 1 FROM comments WHERE id=? AND page_id=?", String(body.commentId), String(body.pageId)))) throw new HttpError(404, "Nicht gefunden");
   }), "");
 });

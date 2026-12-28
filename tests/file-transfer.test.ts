@@ -30,7 +30,7 @@ function place(options: { reads?: (Error | null)[]; sends?: ("lost" | "answer lo
         const error = options.trash?.shift();
         if (error) throw error;
       },
-      async () => void log.push("purge"),
+      async () => { log.push("purge"); },
     ],
     wait: async () => {},
   });

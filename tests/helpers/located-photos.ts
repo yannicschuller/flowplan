@@ -31,7 +31,8 @@ export function tiff() {
 }
 export const XMP = latin(`<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description exif:GPSLatitude="52,31.2N"/></rdf:RDF></x:xmpmeta>`);
 
-export function webp({ exif = tiff(), xmp = XMP as Buffer | null, picture = randomBytes(501) } = {}) {
+type Webp = { exif?: Buffer; xmp?: Buffer | null; picture?: Buffer };
+export function webp({ exif = tiff(), xmp = XMP, picture = randomBytes(501) }: Webp = {}) {
   const chunk = (type: string, data: Buffer) => {
     const size = Buffer.alloc(4);
     size.writeUInt32LE(data.length);
@@ -48,9 +49,10 @@ export const box = (type: string, ...parts: Buffer[]) => {
   const data = Buffer.concat(parts);
   return Buffer.concat([u32(8 + data.length), latin(type), data]);
 };
+type Heif = { brand?: string; where?: "mdat" | "idat" | "pieces"; xmp?: Buffer; wide?: boolean; picture?: Buffer };
 // `where`: the metadata behind the picture in mdat, in the idat box, or in
 // mdat in two pieces with others between them.
-export function heif({ brand = "heic", where = "mdat" as "mdat" | "idat" | "pieces", xmp = XMP, wide = false, picture = randomBytes(700) } = {}) {
+export function heif({ brand = "heic", where = "mdat", xmp = XMP, wide = false, picture = randomBytes(700) }: Heif = {}) {
   const exif = Buffer.concat([u32(6), latin("Exif\0\0"), tiff()]);
   const infe = (id: number, type: string, more = "") => box("infe", Buffer.from([2, 0, 0, 0]), u16(id), u16(0), latin(`${type}\0${more}`));
   const iinf = box("iinf", u32(0), u16(3), infe(1, "hvc1"), infe(2, "Exif"), infe(3, "mime", "application/rdf+xml\0"));

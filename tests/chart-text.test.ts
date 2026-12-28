@@ -47,8 +47,8 @@ test("a bar chart fits a phone and a small tile, with every amount whole or none
 });
 
 test("the CSV of a chart has no digits of binary fractions", () => {
-  const point = { key: "a", label: "A", value: 764.8919999999999, rows: [] } as unknown as Parameters<typeof chartCsvRows>[0][number];
-  const values = new Map([["a", new Map([["s", { value: 0.1 + 0.2, rows: [] }]])]]) as unknown as Parameters<typeof chartCsvRows>[2];
-  const series = [{ key: "s", label: "S" }] as unknown as Parameters<typeof chartCsvRows>[1];
+  const point = { key: "a", label: "A", value: 764.8919999999999, rows: [], numericCount: 0 };
+  const values = new Map([["a", new Map([["s", { value: 0.1 + 0.2, rows: [] }]])]]);
+  const series = [{ key: "s", label: "S" }];
   assert.deepEqual(chartCsvRows([point], series, values, { withSeries: true, measured: false }, (_de, en) => en), [{ Group: "A", S: 0.3, Total: 764.892, Records: 0 }]);
 });

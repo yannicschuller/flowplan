@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 const dir = mkdtempSync(join(tmpdir(), "flowplan-storage-counting-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -21,10 +22,11 @@ const KB = 1024;
 async function person(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const wid = await createWorkspace(uid, name);
-  const act = async (body: Record<string, unknown>) => (await command(user, body)) as { id: string; ids: string[] };
-  return { user, wid, space: (await bootstrap(user, wid)).spaces[0].id as string, act };
+  const act = async <Input extends { action: string }>(body: Input) => await command(user, body);
+  const made = async <Input extends { action: string }>(body: Input) => createdResult(await act(body)).id;
+  return { user, wid, space: (await bootstrap(user, wid)).spaces[0].id, act, made };
 }
 type Person = Awaited<ReturnType<typeof person>>;
 async function storedFile(p: Person, pageId: string, bytes: number) {
@@ -36,16 +38,16 @@ async function storedFile(p: Person, pageId: string, bytes: number) {
 }
 // A page with a file, saved as a template (the template keeps a copy).
 async function savedTemplate(p: Person, bytes: number) {
-  const page = (await p.act({ action: "page.create", workspaceId: p.wid, spaceId: p.space, title: "Protokoll" })).id;
+  const page = await p.made({ action: "page.create", workspaceId: p.wid, spaceId: p.space, title: "Protokoll" });
   const fid = await storedFile(p, page, bytes);
   await run("UPDATE documents SET html=? WHERE page_id=?", `<p><a href="/api/files/${fid}">Anlage</a></p>`, page);
-  return (await p.act({ action: "template.save", pageId: page, name: "Protokoll" })).id;
+  return await p.made({ action: "template.save", pageId: page, name: "Protokoll" });
 }
 
 test("copying records into another database asks the workspace's quota", async () => {
   const p = await person("rows");
   const table = async (title: string) => {
-    const pageId = (await p.act({ action: "page.create", workspaceId: p.wid, spaceId: p.space, kind: "database", title })).id;
+    const pageId = await p.made({ action: "page.create", workspaceId: p.wid, spaceId: p.space, kind: "database", title });
     const { version, views } = await database(pageId);
     await p.act({ action: "database.update", pageId, version, views, fields: [{ id: "title", name: "Name", type: "text" }, { id: "doc", name: "Datei", type: "files" }] });
     return pageId;
@@ -53,7 +55,7 @@ test("copying records into another database asks the workspace's quota", async (
   const from = await table("Von"),
     to = await table("Nach");
   const fid = await storedFile(p, from, 600 * KB);
-  const row = (await p.act({ action: "row.create", pageId: from, cells: { title: "A", doc: [`/api/files/${fid}`] } })).id;
+  const row = await p.made({ action: "row.create", pageId: from, cells: { title: "A", doc: [`/api/files/${fid}`] } });
   const copy = () => p.act({ action: "rows.transfer", pageId: from, rowIds: [row], targetPageId: to, mode: "copy" });
   await setWorkspaceQuota(p.wid, 1);
   await assert.rejects(copy, /Speicherkontingent/);
@@ -104,8 +106,8 @@ test("restoring an archive asks for the files of its templates too", async () =>
 test("a contact's photo asks the storage of the person it is booked on", async () => {
   const { storeContactPhoto } = await import("../modules/contacts/contact-photo");
   const p = await person("contacts");
-  const pageId = (await p.act({ action: "page.create", workspaceId: p.wid, spaceId: p.space, kind: "database", title: "Kontakte" })).id;
-  const row = (await p.act({ action: "row.create", pageId, cells: { title: "Kim" } })).id;
+  const pageId = await p.made({ action: "page.create", workspaceId: p.wid, spaceId: p.space, kind: "database", title: "Kontakte" });
+  const row = await p.made({ action: "row.create", pageId, cells: { title: "Kim" } });
   await setUserLimits(p.user.id, { storageMb: 1 });
   await storedFile(p, pageId, 1000 * KB);
   const photo = (author: string | null) => transaction(() => storeContactPhoto({ id: pageId, workspace_id: p.wid }, row, Buffer.concat([Buffer.from([0xff, 0xd8]), randomBytes(100 * KB - 2)]), author));
@@ -124,7 +126,7 @@ test("an import counts each file once: what fits is taken, what does not is refu
   // Four pictures of 200 KB: 800 KB of 1 MB, on two pages.
   const files = (n: number) =>
     new Map<string, Buffer>([
-      ...Array.from({ length: n }, (_, i) => [`img${i}.png`, png(200 * KB)] as [string, Buffer]),
+      ...Array.from({ length: n }, (_, i): [string, Buffer] => [`img${i}.png`, png(200 * KB)]),
       ["A.md", Buffer.from("# A\n\n![](img0.png)\n\n![](img1.png)\n")],
       ["B.md", Buffer.from(`# B\n\n${Array.from({ length: n - 2 }, (_, i) => `![](img${i + 2}.png)`).join("\n\n")}\n`)],
     ]);
@@ -143,14 +145,14 @@ test("an import counts each file once: what fits is taken, what does not is refu
   assert.equal(await userBytes(tooMany.user.id), 0);
 
   const records = await limited("records");
-  const pageId = (await records.act({ action: "page.create", workspaceId: records.wid, spaceId: records.space, kind: "database", title: "Notizen" })).id;
+  const pageId = await records.made({ action: "page.create", workspaceId: records.wid, spaceId: records.space, kind: "database", title: "Notizen" });
   await importMarkdownRecords(records.user, pageId, files(4));
   assert.equal(await count(records), 4);
 
   const boards = await limited("boards");
-  const board = (await boards.act({ action: "page.create", workspaceId: boards.wid, spaceId: boards.space, kind: "whiteboard", title: "Board" })).id;
+  const board = await boards.made({ action: "page.create", workspaceId: boards.wid, spaceId: boards.space, kind: "whiteboard", title: "Board" });
   const images = Array.from({ length: 4 }, (_, i) => ({ id: `img${i}`, mime: "image/png", data: png(200 * KB) }));
-  await transaction(() => storeBoardImages(boards.user, board, boards.wid, { format: "excalidraw", images, replaced: 0, items: [] } as never));
+  await transaction(() => storeBoardImages(boards.user, board, boards.wid, { format: "excalidraw", images, replaced: 0, items: [] }));
   assert.equal(await count(boards), 4);
 });
 
@@ -167,8 +169,8 @@ test("the administration shows the sum the limit counts", async () => {
   assert.equal(await userBytes(p.user.id), 11_120);
   assert.equal(await workspaceBytes(p.wid), 11_120);
   for (const usage of await usersUsage()) assert.equal(usage.bytes, await userBytes(usage.id));
-  const { myLimits } = (await bootstrap(p.user, p.wid)) as unknown as { myLimits: { usedBytes: number } };
-  assert.equal(myLimits.usedBytes, 11_120);
+  const { myLimits } = await bootstrap(p.user, p.wid);
+  assert.equal(myLimits?.usedBytes, 11_120);
 });
 
 // Every module that writes stored bytes, and where both limits are asked. A
@@ -176,7 +178,7 @@ test("the administration shows the sum the limit counts", async () => {
 const PERSON = "booked on the person; asks both in the transaction of the insert";
 const COMMAND = "booked on the person; quotaCheckpoint here, the person's storage with the command (modules/api/api.ts)";
 const NOBODY = "sent without an account, booked on nobody; asks the workspace's quota and the day's budget";
-const WRITERS: Record<string, string> = {
+const WRITERS = {
   "app/api/forms/[token]/handler.ts": "the workspace's quota before the answer; booked on a signed-in person, whose storage is asked with the insert, else on nobody with the day's budget",
   "modules/import-export/archive.ts": "restored archive: booked on who restores; quotaCheckpoint and all its bytes against the person's storage",
   "modules/chat/chat-recording.ts": PERSON,
@@ -209,7 +211,7 @@ const WRITERS: Record<string, string> = {
 const STORES = /INSERT (?:OR \w+ )?INTO (?:files|file_versions|template_files|notebook_stickers|notebook_templates|workspace_fonts)\s*\(|\.insert\(\s*(?:files|fileVersions|templateFiles|notebookStickers|notebookTemplates|workspaceFonts)Table\b/;
 test("every module that stores files is known, with who it counts for", () => {
   const found = ["modules", "app"].flatMap((root) =>
-    (readdirSync(root, { recursive: true }) as string[])
+    readdirSync(root, { recursive: true, encoding: "utf8" })
       .map((name) => `${root}/${name.replaceAll("\\", "/")}`)
       .filter((name) => /\.tsx?$/.test(name) && STORES.test(readFileSync(name, "utf8"))),
   );

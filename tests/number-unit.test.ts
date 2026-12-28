@@ -115,7 +115,7 @@ test("group labels, the clipboard and the CSV import know the unit; the CSV expo
 // #1802: the footer of a formula column shows the formula's format too.
 test("the calculation below a formula column keeps its currency and unit", () => {
   const f: Field = { id: "f", name: "F", type: "formula", formula: "1", format: "eur" };
-  const data = [1000, 353.28].map((n, i) => ({ id: String(i), cells: { f: n } })) as unknown as Parameters<typeof columnSummary>[1];
+  const data = [1000, 353.28].map((n) => ({ cells: { f: n } }));
   assert.equal(nbsp(summaryText(columnSummary(f, data, "sum")!, f)), "Σ 1.353,28 €");
   assert.ok(!summaryText(columnSummary(f, data, "count")!, f).includes("€"));
   const bare: Field = { ...f, format: undefined };

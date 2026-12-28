@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 type Texts = Record<string, string[]>;
-const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as Texts;
+const read = (path: string): Texts => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 // Written by `npm run i18n` ("Generated files" in CI keeps it current).
 const code = read("../locales/generated/german-texts.json");
 const accepted = read("./fixtures/i18n-synonyms.json");

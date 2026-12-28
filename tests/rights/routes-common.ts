@@ -17,9 +17,10 @@
 import { inRequestScope } from "../helpers/next-request";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attempt, check, EVERYONE, undone, type Case } from "./matrix";
-import { as, editor, hidden, open, owner, people, ROLES, SECRET, workspace, type Content, type Who } from "./world";
+import { attempt, check, EVERYONE, undone, type Call, type Case } from "./matrix";
+import { made, editor, hidden, open, owner, people, ROLES, SECRET, workspace, type Content, type Who } from "./world";
 import type { Identity } from "../../modules/shared/types";
+import type { JsonMembers, JsonValue } from "../../modules/shared/json-value";
 
 process.env.APP_URL ??= "https://flowplan.example.test";
 // Everything on this thread: only it sees what an open transaction wrote.
@@ -29,14 +30,18 @@ const ORIGIN = new URL(process.env.APP_URL).origin;
 const { adminGroup, cookieName, createSession } = await import("../../modules/auth/auth");
 const { HttpError } = await import("../../modules/platform/http-error");
 const { readExportZip } = await import("../helpers/read-export-zip");
+const { routeMethod } = await import("../../modules/platform/api-routes");
 const route = await import("../../app/api/[...path]/route");
 
-type Make = (c: Content, me: Identity) => unknown;
+type Payload = JsonMembers | BodyInit | undefined;
+type Make = (c: Content, me: Identity) => Payload | Promise<Payload>;
+const isJson = (body: Payload): body is JsonMembers => typeof body === "object" && Object.getPrototypeOf(body) === Object.prototype;
+const isText = (value: JsonValue): value is string => typeof value === "string";
 type Request_ = {
   name?: string;
   query?: string | ((c: Content, me: Identity) => string | Promise<string>);
   // JSON (with [names]), or a function that answers JSON, a form or bytes.
-  body?: Record<string, unknown> | Make;
+  body?: JsonMembers | Make;
   headers?: Record<string, string> | ((c: Content, me: Identity) => Record<string, string> | Promise<Record<string, string>>);
   // Without the session: the secret in the address or a header is the key.
   signedOut?: boolean;
@@ -86,10 +91,10 @@ export type Routes = Record<string, AnyCase | AnyCase[]>;
 // else may read of it either, not even the owner of the workspace (who sees
 // the space's name, to manage it).
 export const EDITORS_OWN = "EDITORSOWN";
-const editorsSpace = (await as(editor, { action: "space.create", workspaceId: workspace, name: "The editor's space", private: true })).id;
-export const editorsPage = (await as(editor, { action: "page.create", workspaceId: workspace, spaceId: editorsSpace, title: `${EDITORS_OWN} page`, kind: "document" })).id;
+const editorsSpace = await made(editor, { action: "space.create", workspaceId: workspace, name: "The editor's space", private: true });
+export const editorsPage = await made(editor, { action: "page.create", workspaceId: workspace, spaceId: editorsSpace, title: `${EDITORS_OWN} page`, kind: "document" });
 
-const sessions = {} as Record<string, string>;
+const sessions: { [userId: string]: string } = {};
 for (const who of ROLES) sessions[people[who].id] = (await createSession(people[who].id, who === "admin" ? [adminGroup()] : [], undefined, {}, new Headers())).token;
 export const sessionOf = (user: Identity) => sessions[user.id];
 
@@ -102,20 +107,18 @@ export function fill(text: string, c: Content) {
     throw new Error(`${whole} is not in the content`);
   });
 }
-const fillAll = (value: unknown, c: Content): unknown =>
-  typeof value === "string"
-    ? fill(value, c)
-    : Array.isArray(value)
-      ? value.map((v) => fillAll(v, c))
-      : value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype
-        ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fillAll(v, c)]))
-        : value;
+function fillAll(value: JsonValue, c: Content): JsonValue {
+  if (isText(value)) return fill(value, c);
+  if (Array.isArray(value)) return value.map((v) => fillAll(v, c));
+  return value instanceof Object ? fillMembers(value, c) : value;
+}
+const fillMembers = (value: JsonMembers, c: Content): JsonMembers => Object.fromEntries(Object.entries(value).map(([k, v]) => [k, v === undefined ? undefined : fillAll(v, c)]));
 
-type Sent = { path: string; query: string; body?: unknown; headers?: Record<string, string>; signedOut?: boolean };
+type Sent = { path: string; query: string; body?: Payload; headers?: Record<string, string>; signedOut?: boolean };
 export async function requestOf(key: string, item: Request_, c: Content, me: Identity): Promise<Sent> {
   const query = typeof item.query === "function" ? await item.query(c, me) : fill(item.query ?? "", c);
   const headers = typeof item.headers === "function" ? await item.headers(c, me) : item.headers;
-  const body = typeof item.body === "function" ? await item.body(c, me) : fillAll(item.body, c);
+  const body = typeof item.body === "function" ? await item.body(c, me) : item.body && fillMembers(item.body, c);
   return { path: fill(key.slice(key.indexOf(" ") + 1), c), query, body, headers, signedOut: item.signedOut };
 }
 
@@ -141,19 +144,20 @@ async function textOf(res: Response) {
     await reader.cancel();
   } else {
     const bytes = Buffer.from(await res.arrayBuffer());
-    body = bytes.subarray(0, 2).toString("latin1") === "PK" ? [...(await readExportZip(bytes))].map(([name, data]) => `${name}\n${data}`).join("\n") : bytes.toString("utf8");
+    body = bytes.subarray(0, 2).toString("latin1") === "PK" ? [...(await readExportZip(bytes))].map(([name, data]) => `${name}\n${data.toString("utf8")}`).join("\n") : bytes.toString("utf8");
   }
   return `${head.join("\n")}\n\n${body}`;
 }
 
+const runtime: typeof globalThis & { flowplanMeetingJobs?: Map<string, Promise<void>> } = globalThis;
 export async function send(user: Identity | null, method: string, sent: Sent) {
   const headers = new Headers({ origin: ORIGIN, host: new URL(ORIGIN).host, ...sent.headers });
   if (user && !sent.signedOut) headers.set("cookie", [`${cookieName}=${sessions[user.id]}`, headers.get("cookie")].filter(Boolean).join("; "));
-  let body = sent.body as BodyInit | undefined;
-  if (body && typeof body === "object" && Object.getPrototypeOf(body) === Object.prototype) {
-    body = JSON.stringify(body);
+  let body: BodyInit | undefined;
+  if (isJson(sent.body)) {
+    body = JSON.stringify(sent.body);
     headers.set("content-type", "application/json");
-  }
+  } else body = sent.body;
   const url = `${ORIGIN}/api/${sent.path}${sent.query ? `?${sent.query}` : ""}`;
   // As a browser sends it: with its type and length.
   const plain = new Request(url, { method, headers, body });
@@ -165,14 +169,14 @@ export async function send(user: Identity | null, method: string, sent: Sent) {
   }
   const req = new Request(url, init);
   Object.defineProperty(req, "nextUrl", { value: new URL(url) });
-  const handler = (route as unknown as Record<string, (req: Request, context: unknown) => Promise<Response>>)[method];
+  const handler = routeMethod(route, method);
   const path = sent.path.split("/").map(decodeURIComponent);
-  const { value, settled } = await inRequestScope(req, () => handler(req, { params: Promise.resolve({ path }) }));
+  const { value, settled } = await inRequestScope(req, async () => await handler(req, { params: Promise.resolve({ path }) }));
   const text = await textOf(value);
   await settled;
   // A meeting is processed after its answer, here inside the transaction the
   // matrix takes back: wait for its end.
-  await Promise.all((globalThis as { flowplanMeetingJobs?: Map<string, Promise<void>> }).flowplanMeetingJobs?.values() ?? []);
+  if (runtime.flowplanMeetingJobs) await Promise.all(runtime.flowplanMeetingJobs.values());
   return { status: value.status, text };
 }
 
@@ -190,28 +194,27 @@ async function checkRoute(key: string, item: RouteCase) {
   // With the place in the answer; the matrix itself shows the beginning.
   const read: string[] = [];
   let shown = false;
-  const outcome = await attempt(() =>
-    check(key, { ...rest, body: async (c, me) => ({ sent: await requestOf(key, item, c, me) }) }, async (user, _action, input) => {
-      const { status, text } = await send(user, method, input.sent as Sent);
-      const word = user.id !== owner.id && leak(text);
-      if (word) read.push(`${user.name} reads something private: ${around(text, word)}`);
-      // Records of a database one may read that stay the owner's all the same.
-      // A relation keeps the ids it links, as saving the cell needs them; the
-      // record behind one is not named.
-      const plain = text.replace(/"after":\[[^\]]*\]/g, "");
-      const named = JSON.stringify(input.sent);
-      for (const name of ["locked", "lockedCard"])
-        if (user.id !== owner.id && status < 400 && plain.includes(open[name]) && !named.includes(open[name])) read.push(`${user.name} reads the id of the ${name} record: ${around(plain, open[name])}`);
-      if (user.id !== owner.id && status < 400)
-        for (const [name, value] of uuids(hidden))
-          if (text.includes(value) && !named.includes(value) && !knows?.ids.includes(name)) read.push(`${user.name} reads the id of the private ${name}: ${around(text, value)}`);
-      if (user.id !== editor.id && text.includes(EDITORS_OWN)) read.push(`${user.name} reads the editor's private space: ${around(text, EDITORS_OWN)}`);
-      if (status >= 400) throw new HttpError(status, text);
-      if (empty?.is.test(text.slice(text.indexOf("\n\n") + 2))) throw new HttpError(404, text);
-      if (shows && (typeof shows === "string" ? text.includes(shows) : shows.test(text))) shown = true;
-      return text;
-    }),
-  );
+  const ask: Call<Sent> = async (user, _action, sent) => {
+    const { status, text } = await send(user, method, sent);
+    const word = user.id !== owner.id && leak(text);
+    if (word) read.push(`${user.name} reads something private: ${around(text, word)}`);
+    // Records of a database one may read that stay the owner's all the same.
+    // A relation keeps the ids it links, as saving the cell needs them; the
+    // record behind one is not named.
+    const plain = text.replace(/"after":\[[^\]]*\]/g, "");
+    const named = JSON.stringify(sent);
+    for (const name of ["locked", "lockedCard"])
+      if (user.id !== owner.id && status < 400 && plain.includes(open[name]) && !named.includes(open[name])) read.push(`${user.name} reads the id of the ${name} record: ${around(plain, open[name])}`);
+    if (user.id !== owner.id && status < 400)
+      for (const [name, value] of uuids(hidden))
+        if (text.includes(value) && !named.includes(value) && !knows?.ids.includes(name)) read.push(`${user.name} reads the id of the private ${name}: ${around(text, value)}`);
+    if (user.id !== editor.id && text.includes(EDITORS_OWN)) read.push(`${user.name} reads the editor's private space: ${around(text, EDITORS_OWN)}`);
+    if (status >= 400) throw new HttpError(status, text);
+    if (empty?.is.test(text.slice(text.indexOf("\n\n") + 2))) throw new HttpError(404, text);
+    if (shows && (shows instanceof RegExp ? shows.test(text) : text.includes(shows))) shown = true;
+    return text;
+  };
+  const outcome = await attempt(() => check(key, { ...rest, body: (c, me) => requestOf(key, item, c, me) }, ask));
   assert.deepEqual(read, []);
   if (!outcome.ok) assert.fail(outcome.message);
   if (shows) assert.ok(shown, `no answer holds ${shows}`);
@@ -233,7 +236,7 @@ async function checkList(key: string, item: ListCase) {
         return text;
       });
     });
-    const text = outcome.ok ? (JSON.parse(outcome.answer) as string) : outcome.message;
+    const text: string = outcome.ok ? JSON.parse(outcome.answer) : outcome.message;
     const about = `${who}: ${text.slice(0, 400)}`;
     if (item.list.includes(who)) assert.ok(outcome.ok, `should get an answer – ${about}`);
     else assert.ok(!outcome.ok && [401, 403, 404].includes(outcome.status ?? -1), `must be refused – ${about}`);
@@ -285,10 +288,10 @@ async function checkGate(key: string, item: GateCase) {
   }
 }
 
-export function runRoutes(routes: Routes) {
+export async function runRoutes(routes: Routes) {
   for (const [key, cases] of Object.entries(routes))
     for (const item of [cases].flat())
-      test(item.name ? `${key}, ${item.name}` : key, async () =>
+      await test(item.name ? `${key}, ${item.name}` : key, async () =>
         "list" in item ? await checkList(key, item) : "link" in item ? await checkLink(key, item) : "gate" in item ? await checkGate(key, item) : await checkRoute(key, item));
 }
 

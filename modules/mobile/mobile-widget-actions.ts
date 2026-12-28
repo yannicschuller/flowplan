@@ -50,6 +50,7 @@ import {
   writableJournals,
   writerOf,
 } from "./mobile-widgets";
+import { isCellText } from "@/modules/database-model/empty-value";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { actionSchemas, widgetActions } from "./mobile-widget-schema";
 import { markLiveActivity } from "@/modules/notifications/live-activity-queue";
@@ -359,7 +360,7 @@ async function completeTask(user: Identity, input: z.infer<(typeof actionSchemas
   if (!input.done) {
     // Open already (reopened elsewhere meanwhile): its state stays.
     // requireRow reads the row as stored: its cells are JSON text.
-    const cells = typeof row.cells === "string" ? storedCells(row.cells) : row.cells;
+    const cells = isCellText(row.cells) ? storedCells(row.cells) : row.cells;
     if (!isDone(rule, cells)) return { done: false };
     // Un-ticked: back to the status from before, a repeating record's
     // successor goes and rule and reminders return (modules/database-model/completion-undo.ts).

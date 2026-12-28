@@ -29,7 +29,9 @@ const namesOf = (store: ListStore, prefix: string) => {
 };
 function parse<T>(raw: string | null): T | null {
   try {
-    return raw === null ? null : (JSON.parse(raw) as T);
+    if (raw === null) return null;
+    const value: T = JSON.parse(raw);
+    return value;
   } catch {
     return null;
   }
@@ -169,7 +171,11 @@ export const isListKey = (key: string | null, userId: string) => key === null ||
 // ---- One tab at a time ----
 
 type Locks = Pick<LockManager, "request">;
-export const tabLocks = (): Locks | undefined => (typeof navigator === "undefined" ? undefined : (navigator as { locks?: LockManager }).locks);
+export function tabLocks(): Locks | undefined {
+  // A plain http address has none, whatever the DOM types say.
+  const locks: LockManager | undefined = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks;
+}
 // Runs `task` once no other tab holds `name`. The browser lets go of what a
 // tab held when it is gone; without locks (a plain http address) at once.
 export const whenFree = async (locks: Locks | undefined, name: string, task: () => Promise<void>): Promise<void> => {

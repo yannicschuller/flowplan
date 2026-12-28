@@ -19,10 +19,11 @@ import { ct } from "@/modules/platform/content-locale";
 import { requireRow } from "@/modules/record-access/require-row";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { validDateValue } from "@/modules/shared/date-values";
-import type { Identity } from "@/modules/shared/types";
+import type { Identity, Row } from "@/modules/shared/types";
 import { isCellText } from "./empty-value";
 
-type Cells = Record<string, unknown>;
+type Cells = Row["cells"];
+type MarkedRow = Pick<Row, "version" | "icon" | "cover" | "access" | "repeat" | "recurrence"> & { cells: string };
 const NOTE_DAYS = 7;
 const PREFIX = "completion:";
 const oldest = () => String(Date.now() - NOTE_DAYS * 86_400_000).padStart(13, "0");
@@ -52,7 +53,8 @@ export async function writeNote<Note>(key: string, note: Note) {
 export async function readNote<T>(key: string): Promise<T | null> {
   const value = (await one<{ value: string }>("SELECT value FROM instance_state WHERE key=?", PREFIX + key))?.value;
   if (!value || value.slice(0, 13) < oldest()) return null;
-  return JSON.parse(value.slice(13)) as T;
+  const note: T = JSON.parse(value.slice(13));
+  return note;
 }
 export const dropNote = (key: string) => run("DELETE FROM instance_state WHERE key=?", PREFIX + key);
 // Retention (modules/documents/version-history.ts startRetentionWorker).
@@ -94,7 +96,7 @@ const recordKey = (rowId: string) => `row:${rowId}`;
 // Everything of a record a person can change, as one hash: its properties,
 // look, access and rule, its document, comments, times, entries, sub-pages.
 async function recordMark(rowId: string) {
-  const row = await one<Record<string, unknown>>("SELECT version,cells,icon,cover,access,repeat,recurrence FROM rows WHERE id=?", rowId);
+  const row = await one<MarkedRow>("SELECT version,cells,icon,cover,access,repeat,recurrence FROM rows WHERE id=?", rowId);
   const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowId))?.html ?? "";
   const grants = await all("SELECT user_id,group_id,role FROM row_grants WHERE row_id=? ORDER BY user_id,group_id", rowId);
   const count = async (from: string) => Number((await one<{ n: number }>(`SELECT COUNT(*) n FROM ${from}=?`, rowId))!.n);

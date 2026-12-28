@@ -39,7 +39,7 @@ function contactsData(databaseId: string): Promise<ContactsData> {
 // Records or properties changed meanwhile: read again at the next use.
 if (typeof window !== "undefined")
   window.addEventListener("flowplan:workspace-changed", (event) => {
-    const pages = (event as CustomEvent<string[]>).detail;
+    const pages: string[] | undefined = event instanceof CustomEvent ? event.detail : undefined;
     for (const id of contactsCache.keys()) if (concernsPages(pages, [id])) contactsCache.delete(id);
   });
 

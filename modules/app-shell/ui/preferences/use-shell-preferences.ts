@@ -216,6 +216,10 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     if (!previous || previous.postponeKey !== postponeKey) setPostponeOptionsLocal(JSON.parse(postponeKey));
     // "Beim Öffnen auf dem Handy" (modules/shared/start-screen.ts): the settings show it.
     if (!previous || previous.boot.startScreen !== boot.startScreen) setStartScreenLocal(boot.startScreen);
+    // Vocabulary terms marked in texts (#1799, modules/vocabulary/ui/vocabulary-store.ts):
+    // nothing is loaded where there is no vocabulary to read.
+    if (!previous || previous.boot.vocabulary !== boot.vocabulary || previous.boot.workspace.id !== boot.workspace.id || previous.boot.vocabularyMarks !== boot.vocabularyMarks)
+      configureVocabulary({ workspaceId: boot.vocabulary ? boot.workspace.id : null, marks: boot.vocabularyMarks !== false });
     appliedPreferences.current = { boot, myTasksFolded, postponeKey };
     return subscribeToAppCacheClear(() => {
       appliedPreferences.current = null;
@@ -228,14 +232,6 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     setOfficeOffer(officeOffer);
     return () => setOfficeOffer(null);
   }, [officeOffer]);
-  // Vocabulary terms marked in texts (#1799, modules/vocabulary/ui/vocabulary-store.ts):
-  // nothing is loaded where there is no vocabulary to read.
-  const vocabularyOf = boot.vocabulary ? boot.workspace.id : null;
-  const vocabularyMarks = boot.vocabularyMarks !== false;
-  useSubscription(() => {
-    configureVocabulary({ workspaceId: vocabularyOf, marks: vocabularyMarks });
-    return () => {};
-  }, [vocabularyOf, vocabularyMarks]);
   const linkIcon = useExternalLinkIcon();
   useSubscription(() => {
     const root = document.documentElement;

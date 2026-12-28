@@ -190,7 +190,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
     today = dateInZone(zone),
     // Placed by a formula (#1385): the dates are computed, so entries are
     // not dragged, resized, unscheduled or created on a day.
-    rights = { editable, readOnlyFields },
+    rights = useMemo(() => ({ editable, readOnlyFields }), [editable, readOnlyFields]),
     // Entries can be placed at all: the start property is writable. Which
     // one may be moved: `movable`.
     canEdit = editable && !!start && !invalidEnd && !computed && fieldWritable(rights, start),

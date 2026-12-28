@@ -13,21 +13,22 @@
 //   4. No answer and no error message contains a word of the private space.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { people, ROLES, SECRET, open, hidden, type Content, type Who } from "./world";
+import { as, people, ROLES, SECRET, open, hidden, type Content, type Who } from "./world";
+import type { CommandAnswer } from "../../modules/shared/command-answer";
 import type { Identity } from "../../modules/shared/types";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { all, transaction } = await import("../../modules/platform/db");
 const { onPostgres } = await import("../helpers/backend");
-const { command } = await import("../../modules/api/api");
 const { HttpError } = await import("../../modules/platform/http-error");
 
-export type Case = {
+export type Case<Body = JsonMembers> = {
   name?: string;
   // Who may. Everybody else has to be refused.
   as: readonly Who[];
   // The input without `action`. `c` is the content it names, `me` who asks.
-  body: (c: Content, me: Identity) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  body: (c: Content, me: Identity) => Body | Promise<Body>;
   // Prepares the case, in the same transaction.
-  before?: (c: Content, me: Identity) => Promise<unknown>;
+  before?: (c: Content, me: Identity) => Promise<CommandAnswer>;
   // Who may with private content; default: the owner, if they are in `as`.
   hidden?: readonly Who[];
   // Leaves out check 2 or 3 – with the reason.
@@ -58,12 +59,18 @@ export async function undone<T>(fn: () => Promise<T>): Promise<T> {
   return value!.is;
 }
 type Outcome = { ok: true; answer: string } | { ok: false; status: number | null; message: string };
-export async function attempt(fn: () => Promise<unknown>): Promise<Outcome> {
+export async function attempt<T>(fn: () => Promise<T>): Promise<Outcome> {
   try {
     return { ok: true, answer: JSON.stringify((await fn()) ?? null) };
   } catch (error) {
     return { ok: false, status: error instanceof HttpError ? error.status : null, message: error instanceof Error ? `${error.name}: ${error.message}` : String(error) };
   }
+}
+
+// For a `before`: whoever may not prepare it is refused, which is no failure.
+export function refused(cause: unknown) {
+  if (!(cause instanceof HttpError)) throw cause;
+  return null;
 }
 
 // Every stored row that names something of the private space – without the
@@ -85,9 +92,15 @@ async function privateRows() {
 }
 
 // Which entries of the content a body names.
-async function named(item: Case, me: Identity) {
+async function named<Body>(item: Case<Body>, me: Identity) {
   const used = new Set<string>();
-  const watch = new Proxy(open, { get: (target, key) => { if (typeof key === "string" && key in target && key !== "word") used.add(key); return target[key as string]; } });
+  const watch = new Proxy(open, {
+    get: (target, key) => {
+      const name = String(key);
+      if (name in target && name !== "word") used.add(name);
+      return target[name];
+    },
+  });
   await undone(async () => {
     await item.before?.(open, me);
     await item.body(watch, me);
@@ -97,17 +110,17 @@ async function named(item: Case, me: Identity) {
 const tell = (o: Outcome) => (o.ok ? `allowed: ${o.answer.slice(0, 300)}` : `${o.status ?? "no HttpError"}: ${o.message.slice(0, 300)}`);
 const clean = (o: Outcome) => !(o.ok ? o.answer : o.message).includes(SECRET);
 
-type Call = (user: Identity, action: string, body: Record<string, unknown>) => Promise<unknown>;
-const send: Call = (user, action, body) => command(user, { action, ...body });
+export type Call<Body = JsonMembers> = (user: Identity, action: string, body: Body) => Promise<CommandAnswer | string>;
+const send: Call = (user, action, body) => as(user, { action, ...body });
 
-export async function check(action: string, item: Case, call: Call = send) {
-  const tryIt = (who: Who, content: Content) =>
-    undone(async () => {
+export async function check<Body>(action: string, item: Case<Body>, call: Call<Body>) {
+  const tryIt = (who: Who, content: Content): Promise<Outcome> =>
+    undone(async (): Promise<Outcome> => {
       await item.before?.(content, people[who]);
       const body = await item.body(content, people[who]);
       return await attempt(() => call(people[who], action, body));
     });
-  const expect = async (who: Who, content: Content, may: boolean, where: string) => {
+  const expect = async (who: Who, content: Content, may: boolean, where: string): Promise<void> => {
     const outcome = await tryIt(who, content);
     const nothing = outcome.ok && !!item.nothing?.is(JSON.parse(outcome.answer));
     if (may) assert.ok(!nothing, `${who} should be able to (${where}), but nothing happened: ${tell(outcome)}`);
@@ -128,12 +141,12 @@ export async function check(action: string, item: Case, call: Call = send) {
   for (const key of used) {
     let before: string[] = [];
     let after: string[] = [];
-    const mixed = { ...open, [key]: hidden[key] } as Content;
-    const outcome = await undone(async () => {
+    const mixed: Content = { ...open, [key]: hidden[key] };
+    const outcome: Outcome = await undone(async (): Promise<Outcome> => {
       await item.before?.(open, people[intruder]);
       const body = await item.body(mixed, people[intruder]);
       before = await privateRows();
-      const result = await attempt(() => call(people[intruder], action, body));
+      const result: Outcome = await attempt(() => call(people[intruder], action, body));
       after = await privateRows();
       return result;
     });
@@ -142,7 +155,7 @@ export async function check(action: string, item: Case, call: Call = send) {
   }
 }
 
-export function runArea(area: Area, call?: Call) {
+export async function runArea(area: Area, call: Call = send) {
   for (const [action, cases] of Object.entries(area))
-    for (const item of [cases].flat()) test(item.name ? `${action}, ${item.name}` : action, () => check(action, item, call));
+    for (const item of [cases].flat()) await test(item.name ? `${action}, ${item.name}` : action, () => check(action, item, call));
 }

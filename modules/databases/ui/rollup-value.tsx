@@ -1,7 +1,7 @@
-import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
+import { isCellNumber } from "@/modules/database-model/empty-value";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { Field } from "@/modules/shared/types";
-import { cellLabel, ROLLUP_ERROR_TEXT, type CellLabelContext } from "@/modules/database-model/cell-label";
+import { cellLabel, isRollupError, ROLLUP_ERROR_TEXT, type CellLabelContext } from "@/modules/database-model/cell-label";
 import { percentAggregate } from "@/modules/database-model/rollups";
 import { formatFieldNumber, ratingMax, rollupValueText } from "@/modules/database-model/field-format";
 export function RollupValue({
@@ -15,7 +15,7 @@ export function RollupValue({
   names?: CellLabelContext;
 }) {
   const t = useT();
-  if (isCellText(value) && Object.hasOwn(ROLLUP_ERROR_TEXT, value))
+  if (isRollupError(value))
     return (
       <span className="rollup-error" title={t(...ROLLUP_ERROR_TEXT[value])}>
         {t(...ROLLUP_ERROR_TEXT[value])}

@@ -4,6 +4,7 @@
 // first change only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setInterval, setTimeout as delay } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,25 +17,35 @@ const { waitForJob, refusal, ImportBusy, ImportCancelled } = await import("../mo
 const owner = { id: id() };
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", owner.id, owner.id, "follow", "follow@example.test");
 const JOB = "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00";
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const json = <T>(body: T, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+// A job runs beside the test: asked until it is over.
+async function over(job: string) {
+  for await (const _ of setInterval(5)) if ((await jobs.jobOutcome(owner, job))?.status !== "running") return;
+}
+function replaceGlobal<T>(name: string, value: T) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  return () => {
+    if (previous) Object.defineProperty(globalThis, name, previous);
+  };
+}
 
 // The answers one after the other, without the real waiting between them.
 async function follow(answers: (Response | Error)[]) {
-  const realFetch = globalThis.fetch,
-    realTimeout = globalThis.setTimeout;
+  const realTimeout = globalThis.setTimeout;
   let asked = 0;
-  globalThis.fetch = (async () => {
+  const answer = async () => {
     const next = answers[asked++];
     if (!next) throw new Error("asked too often");
     if (next instanceof Error) throw next;
     return next;
-  }) as typeof fetch;
-  globalThis.setTimeout = ((run: () => void) => realTimeout(run, 0)) as typeof setTimeout;
+  };
+  const restore = [replaceGlobal("fetch", answer), replaceGlobal("setTimeout", (run: () => void) => realTimeout(run, 0))];
   try {
     return { value: await waitForJob(JOB, () => {}), asked };
   } finally {
-    globalThis.fetch = realFetch;
-    globalThis.setTimeout = realTimeout;
+    for (const back of restore) back();
   }
 }
 
@@ -64,7 +75,7 @@ test("the refusal of a second import names the one that runs", () => {
 });
 test("an import whose end could not be written does not block the next one", async () => {
   const job = await jobs.launchJob(owner, "import", "Notion", () => 1);
-  while ((await jobs.jobOutcome(owner, job))?.status === "running") await new Promise((r) => setTimeout(r, 5));
+  await over(job);
   // As if the last write had failed: the row still says "running".
   await run("UPDATE background_jobs SET status='running',outcome=NULL,finished_at=NULL WHERE id=?", job);
   assert.equal(await jobs.runningJob(owner, "import"), false);
@@ -91,9 +102,10 @@ test("once it writes, an import is no longer cancelled", async () => {
   );
   await writing;
   assert.equal(await jobs.cancelJob(owner, job), false);
-  assert.equal(((await jobs.jobOutcome(owner, job)) as { cancellable?: boolean }).cancellable, undefined);
+  const state = await jobs.jobOutcome(owner, job);
+  assert.ok(state && !("cancellable" in state && state.cancellable));
   release();
-  while ((await jobs.jobOutcome(owner, job))?.status === "running") await new Promise((r) => setTimeout(r, 5));
+  await over(job);
   assert.deepEqual(await jobs.jobOutcome(owner, job), { status: "done", value: "written" });
   assert.equal((await one<{ error: string | null }>("SELECT error FROM background_jobs WHERE id=?", job))?.error, null);
 });
@@ -116,7 +128,7 @@ test("asked to cancel just before it writes, it stops without writing", async ()
   assert.equal(await jobs.cancelJob(owner, job), true);
   assert.equal((await jobs.personJobs(owner)).find((j) => j.id === job)?.error, null, "the mark is not an error");
   release();
-  while ((await jobs.jobOutcome(owner, job))?.status === "running") await new Promise((r) => setTimeout(r, 5));
+  await over(job);
   assert.equal((await jobs.jobOutcome(owner, job))?.status, "failed");
   assert.equal(wrote, false);
 });
@@ -144,7 +156,7 @@ test("cancelled, and whether it was cannot be read: it does not write", async (t
   );
   assert.equal(await jobs.cancelJob(owner, job), true);
   release();
-  while ((await jobs.jobOutcome(owner, job))?.status === "running") await new Promise((r) => setTimeout(r, 5));
+  await over(job);
   assert.equal((await jobs.jobOutcome(owner, job))?.status, "failed");
   assert.equal(wrote, false);
 });
@@ -155,7 +167,7 @@ test("an import that ends while its state is being read is done, not interrupted
     const job = await jobs.launchJob(owner, "import", "short", async () => round);
     const seen = await Promise.all(
       Array.from({ length: 12 }, async (_, i) => {
-        await new Promise((resolve) => setTimeout(resolve, i / 4));
+        await delay(i / 4);
         return await jobs.jobOutcome(owner, job);
       }),
     );

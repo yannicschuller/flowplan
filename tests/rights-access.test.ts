@@ -6,7 +6,7 @@ import { as, editor, outsider, owner, workspace } from "./rights/world";
 import { withSettings } from "./rights/access-common";
 const { all, one } = await import("../modules/platform/db");
 
-runArea(access);
+await runArea(access);
 
 // These answer "ok" for something of somebody else's, like for something
 // that is gone: what counts is that it stays.

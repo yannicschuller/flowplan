@@ -7,6 +7,7 @@ import { hidden, open, people, type Content } from "./world";
 import { today } from "./routes-content";
 import { gate, READERS, sessionOf, type ListCase, type RouteCase, type Routes } from "./routes-common";
 import type { Identity } from "../../modules/shared/types";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { id, run } = await import("../../modules/platform/db");
 const { hash } = await import("../../modules/auth/auth");
 
@@ -14,7 +15,8 @@ type Kind = "phone" | "share" | "watch" | "clipper";
 const tokens = new Map<string, Record<Kind, string>>();
 const PREFIX = { phone: "fpd", share: "fps", watch: "fpw", clipper: "fp" };
 for (const me of Object.values(people)) {
-  const mine = Object.fromEntries(Object.entries(PREFIX).map(([kind, prefix]) => [kind, `${prefix}_${randomBytes(30).toString("base64url")}`])) as Record<Kind, string>;
+  const token = (kind: Kind) => `${PREFIX[kind]}_${randomBytes(30).toString("base64url")}`;
+  const mine = { phone: token("phone"), share: token("share"), watch: token("watch"), clipper: token("clipper") };
   tokens.set(me.id, mine);
   const session = hash(sessionOf(me));
   const now = Date.now();
@@ -33,7 +35,7 @@ const list = (kind: Kind, more: Partial<ListCase> = {}): ListCase => ({ list: EV
 const one = (kind: Kind, as: RouteCase["as"], body: RouteCase["body"], more: Partial<RouteCase> = {}): RouteCase => ({ as, body, ...by(kind), ...more });
 
 const shorthand = { today, zone: "UTC" };
-const widget = (kind: string, config: Record<string, unknown> = {}) => ({ kind, config });
+const widget = (kind: string, config: JsonMembers = {}) => ({ kind, config });
 // Widgets that show whatever is the person's, and ones set to a page, as if
 // it had been readable when they were set up.
 const own = ["tasks", "calendar", "pinned", "mentions", "journal", "time", "meeting", "study", "event", "reading", "inbox", "chat", "call", "onthisday", "progress", "jobs"].map((kind) => widget(kind));
@@ -49,8 +51,8 @@ const over = (c: Content) => [
   widget("study", { pageIds: [c.deck] }),
   widget("event", { calendars: [`${c.plan}:days`] }),
 ];
-const widgets = (list: object[]) => ({ ...shorthand, widgets: list });
-const batch = (type: string, more: Record<string, unknown>) => ({ ...shorthand, actions: [{ clientId: id(), type, ...more }] });
+const widgets = (list: ReturnType<typeof widget>[]) => ({ ...shorthand, widgets: list });
+const batch = (type: string, more: JsonMembers) => ({ ...shorthand, actions: [{ clientId: id(), type, ...more }] });
 const NOT_DONE = { is: /"ok":false/, why: "a batch answers for each action whether it was done" };
 
 export const deviceRoutes: Routes = {

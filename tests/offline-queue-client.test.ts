@@ -1,4 +1,4 @@
-import { after, test, type TestContext } from "node:test";
+import { after, mock, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -327,21 +327,10 @@ test("switching offline use on while the record is read keeps no copy, and the n
 
 // No room for entries whose name holds `full`.
 let full = "";
-const device = localStorage;
-const store = (key: string, value: string) => {
+const store = localStorage.setItem.bind(localStorage);
+mock.method(localStorage, "setItem", (key: string, value: string) => {
   if (full && key.includes(full)) throw new Error("QuotaExceededError");
-  device.setItem(key, value);
-};
-Object.defineProperty(globalThis, "localStorage", {
-  value: new Proxy(device, {
-    get: (target, name) => {
-      if (name === "setItem") return store;
-      const value: unknown = Reflect.get(target, name, target);
-      return value instanceof Function ? value.bind(target) : value;
-    },
-  }),
-  configurable: true,
-  writable: true,
+  store(key, value);
 });
 const onDevice = (part: string) => Object.keys(localStorage).filter((key) => key.includes(part)).length;
 
@@ -387,15 +376,14 @@ test("a page the server refuses takes nothing along that another tab added meanw
   const other = openList(localStorage, me.id, "queue");
   // Stored by another tab while the page is on its way; this one has not heard.
   const send = globalThis.fetch;
-  globalThis.fetch = async (...args: Parameters<typeof fetch>) => {
+  t.mock.method(globalThis, "fetch", async (...args: Parameters<typeof fetch>) => {
     const answer = await send(...args);
     if (args[1]?.method === "POST") {
       const known = other.read();
       if (known.map((c) => c.id).join() === page.id) other.write(known, [...known, queuedChange({ action: "row.update", pageId, rowId: row.id, version: row.version, cells: { p: "theirs" } }, [], Date.now(), id())]);
     }
     return answer;
-  };
-  t.after(() => { globalThis.fetch = send; });
+  });
   await client.flush();
   assert.equal(client.queue().failed.length, 1);
   assert.equal(await saved(), "theirs", client.notices.join(", "));

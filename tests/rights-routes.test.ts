@@ -19,7 +19,7 @@ import { writeRoutes } from "./rights/routes-writes";
 const tables = { appRoutes, deviceRoutes, linkRoutes, listRoutes, pageRoutes, postRoutes, singleRoutes, writeRoutes };
 const keys = Object.values(tables).flatMap((table) => Object.keys(table));
 
-const EXCEPTIONS: Record<string, string> = {
+const EXCEPTIONS = {
   "GET auth/[action]": "signing in itself: there is no role yet; tests/auth*.test.ts",
   "POST auth/[action]": "signing in itself: there is no role yet; tests/auth*.test.ts",
 };

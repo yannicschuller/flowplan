@@ -52,7 +52,7 @@ test("an error reaches the caller and the button goes back to idle", async () =>
 
 test("work that takes a moment shows busy, and a second click does not run it twice", async () => {
   const b = button();
-  let finish = (_: boolean) => {};
+  let finish: (done: boolean) => void = () => {};
   let runs = 0;
   const work = () => {
     runs++;
@@ -87,7 +87,7 @@ test("nothing is set any more once the button is gone", async () => {
   b.unmount();
   mock.timers.tick(DONE_MS);
   assert.deepEqual(b.seen, ["done"]);
-  let finish = (_: boolean) => {};
+  let finish: (done: boolean) => void = () => {};
   const c = button();
   const running = c.run(() => new Promise<boolean>((resolve) => (finish = resolve)));
   c.unmount();

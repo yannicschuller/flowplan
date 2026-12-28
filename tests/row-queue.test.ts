@@ -194,16 +194,18 @@ test("a refused creation takes the changes made meanwhile along", async () => {
 test("changes without an answer are known, also those waiting behind another, each with the key it is sent with", async () => {
   const changes = createRowChanges();
   const keys: (string | undefined)[] = [];
-  let finish: (value: unknown) => void = () => {};
-  const send = (body: Record<string, unknown>) => {
+  type Answer = { rowVersion: number } | null;
+  let finish: (value: Answer) => void = () => {};
+  const send = (body: Parameters<typeof idempotencyKeyOf>[0]) => {
     keys.push(idempotencyKeyOf(body));
-    return new Promise<unknown>((done) => (finish = done));
+    return new Promise<Answer>((done) => (finish = done));
   };
   const first = changes.run({ action: "row.update", pageId: "p", rowId: "r", version: 1, cells: { a: "1" } }, () => 1, send);
   const second = changes.run({ action: "row.update", pageId: "p", rowId: "r", version: 1, cells: { b: "2" } }, () => 1, send);
   // A move is no typed text: not kept.
-  void changes.run({ action: "row.move", rowId: "other", rowVersion: 1 }, () => 1, async () => null);
+  const moved = changes.run({ action: "row.move", rowId: "other", rowVersion: 1 }, () => 1, async () => null);
   const open = changes.unsent();
+  assert.equal(await moved, null);
   assert.deepEqual(open.map((u) => u.body.cells), [{ a: "1" }, { b: "2" }]);
   finish({ rowVersion: 2 });
   await first;

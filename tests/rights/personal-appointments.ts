@@ -3,8 +3,9 @@
 // Members only. Pages go online with a mail server, so none does here, and
 // no calendar is asked: nobody connected one.
 import { EDITORS, EVERYONE, type Area, type Case } from "./matrix";
-import { as, editor, extend, owner, version, viewer, workspace, type Who } from "./world";
+import { as, made, editor, extend, owner, version, viewer, workspace, type Who } from "./world";
 import type { Identity } from "../../modules/shared/types";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { id, run } = await import("../../modules/platform/db");
 const { database } = await import("../../modules/api/api");
 
@@ -14,11 +15,11 @@ const HOUR = 3600e3;
 
 // A type, a link and an upcoming booking of the editor; the names tell
 // nobody else anything. The owner of the workspace gets none of it.
-const { id: type } = await as(editor, { action: "appointments.create", workspaceId: workspace, name: "Consultation" });
+const type = await made(editor, { action: "appointments.create", workspaceId: workspace, name: "Consultation" });
 await run("UPDATE appt_pages SET enabled=1 WHERE user_id=?", editor.id);
 // A database visitors can be entered in: with an e-mail property.
 await extend(async (c) => {
-  const { id: visitors } = await as(owner, { action: "page.create", workspaceId: workspace, spaceId: c.space, title: `${c.word} visitors`, kind: "database" });
+  const visitors = await made(owner, { action: "page.create", workspaceId: workspace, spaceId: c.space, title: `${c.word} visitors`, kind: "database" });
   const fields = [{ id: "title", name: "Name", type: "text" }, { id: "email", name: "E-mail", type: "email" }];
   await as(owner, { action: "database.update", pageId: visitors, version: await version(visitors), fields, views: (await database(visitors)).views });
   return { visitors };
@@ -26,7 +27,7 @@ await extend(async (c) => {
 // Team pages. In the first the viewer manages and hosts, the editor
 // only hosts; the second has the owner and the editor as hosts. The editor
 // has not answered yet whether they join the third.
-const team = async (title: string) => (await as(owner, { action: "appointments.team", workspaceId: workspace, title })).id;
+const team = async (title: string) => await made(owner, { action: "appointments.team", workspaceId: workspace, title });
 const join = async (teamId: string, who: Identity, more: { hosts?: boolean; manages?: boolean }, agree = true) => {
   await as(owner, { action: "appointments.teamMember", teamId, userId: who.id, ...more });
   if (agree && more.hosts) await as(who, { action: "appointments.teamAnswer", teamId, agree: true });
@@ -39,17 +40,17 @@ await join(support, owner, { hosts: true });
 await join(support, editor, { hosts: true });
 const asked = await team("Asked");
 await join(asked, editor, { hosts: true }, false);
-const teamType = async (teamId: string) => (await as(owner, { action: "appointments.create", workspaceId: workspace, teamId, name: "Talk" })).id;
+const teamType = async (teamId: string) => await made(owner, { action: "appointments.create", workspaceId: workspace, teamId, name: "Talk" });
 const salesType = await teamType(sales);
 const supportType = await teamType(support);
 await run("UPDATE appt_pages SET enabled=1 WHERE id=?", sales);
-const { id: link } = await as(editor, { action: "appointments.link", typeId: type });
-const { id: salesLink } = await as(owner, { action: "appointments.link", typeId: salesType });
+const link = await made(editor, { action: "appointments.link", typeId: type });
+const salesLink = await made(owner, { action: "appointments.link", typeId: salesType });
 
 let slot = 0;
 async function booking(host: Identity, typeId: string, teamId: string | null = null, past = false) {
   const start = Math.ceil(Date.now() / HOUR) * HOUR + (past ? -48 : 24 * 30 + ++slot * 2) * HOUR;
-  const { id: meeting } = await as(host, { action: "scheduling.create", workspaceId: workspace, title: "Talk", start: new Date(start).toISOString().slice(0, 16), timeZone: "UTC", duration: 30 });
+  const meeting = await made(host, { action: "scheduling.create", workspaceId: workspace, title: "Talk", start: new Date(start).toISOString().slice(0, 16), timeZone: "UTC", duration: 30 });
   const bid = id();
   await run(
     "INSERT INTO appt_bookings(id,workspace_id,host_id,type_id,type_name,meeting_id,state,starts_at,ends_at,place,nonce,since,created_at,team_id) VALUES(?,?,?,?,'Talk',?,'confirmed',?,?,?,?,1,1,?)",
@@ -73,7 +74,7 @@ await run("UPDATE appt_calendars SET busy=1 WHERE connection_id=?", connection);
 const EDITORS_OWN: readonly Who[] = ["editor"];
 const MANAGE: readonly Who[] = ["owner", "viewer"];
 // One's own thing, and the same of a team page the viewer manages.
-const both = (body: (which: "own" | "team") => Record<string, unknown>): Case[] => [
+const both = (body: (which: "own" | "team") => JsonMembers): Case[] => [
   { name: "somebody else's", as: EDITORS_OWN, body: () => body("own") },
   { name: "a team's", as: MANAGE, body: () => body("team") },
 ];

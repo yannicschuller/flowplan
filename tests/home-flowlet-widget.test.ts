@@ -133,7 +133,7 @@ test("availability: the start page offers what a page offers – members only, F
   assert.deepEqual(await ids(viewer), [pluginId]);
   assert.deepEqual(await ids(viewer), onPage);
   // "Edit" in the widget's menu, for whom the page offers it too.
-  const canEdit = async (who: Identity) => (await plugins.pluginsForHome(who, wid)).plugins.map((p) => (p as { canEdit?: boolean }).canEdit);
+  const canEdit = async (who: Identity) => z.array(z.object({ canEdit: z.boolean().optional() })).parse((await plugins.pluginsForHome(who, wid)).plugins).map((p) => p.canEdit);
   assert.deepEqual([await canEdit(owner), await canEdit(viewer)], [[true], [false]]);
   await fails(() => plugins.pluginsForHome(stranger, wid), 403);
   // Switched off by the owners, blocked by an administrator, Flowlets off

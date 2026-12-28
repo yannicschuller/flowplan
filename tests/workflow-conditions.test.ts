@@ -2,6 +2,7 @@
 // periods as the editor writes them, saved ones with a lone `value`, days in
 // the workflow's time zone, groups without conditions, and the order of
 // Find (empty values last).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -11,7 +12,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Field } from "../modules/shared/types";
 import type { NodeRun } from "../modules/workflows/nodes/types";
-import type { WorkflowConditionGroup } from "../modules/workflows/catalog";
+import type { WorkflowCondition, WorkflowConditionGroup } from "../modules/workflows/catalog";
+import type { FormContext } from "../modules/workflows/ui/config-form";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-conditions-"));
 const { act, owner, makeDatabase, wid } = await import("./helpers/workflow-setup");
@@ -36,13 +38,27 @@ for (const cells of [
 ])
   await act({ action: "row.create", pageId: db, cells });
 
-type Rule = Record<string, unknown>;
-const group = (rules: Rule[], join = "and") => ({ kind: "group", join, rules }) as unknown as WorkflowConditionGroup;
-const rule = (left: string, op: string, more: Rule = {}): Rule => ({ kind: "condition", left, op, value: "", ...more });
-const run = (config: Rule, values: Rule = {}) => ({ config, scope: { values, timeZone: "Europe/Berlin", locale: "en" }, runner: owner, actor: owner, run: { id: "", pageId: db, workspaceId: wid, mode: "live", depth: 0 } }) as unknown as NodeRun;
-const find = async (filter: WorkflowConditionGroup, more: Rule = {}, values: Rule = {}) =>
-  ((await recordFind(run({ database: db, filter, limit: 10, ...more }, values))) as { output: { records: { title: string }[] } }).output.records.map((r) => r.title);
-const holds = (rules: Rule[], values: Rule = {}) => evaluateConditions(group(rules), run({}, values).scope, "Europe/Berlin");
+type Config = NodeRun["config"];
+type Values = NodeRun["scope"]["values"];
+type Operator = WorkflowCondition["op"];
+type More = Partial<Omit<WorkflowCondition, "kind" | "left" | "op">>;
+const group = (rules: WorkflowConditionGroup["rules"], join: WorkflowConditionGroup["join"] = "and"): WorkflowConditionGroup => ({ kind: "group", join, rules });
+const rule = (left: string, op: Operator, more: More = {}): WorkflowCondition => ({ kind: "condition", left, op, value: "", ...more });
+const nodeOf = (type: string, config: Config): NodeRun["node"] => ({ id: "n_1", type, typeVersion: 1, label: "Node", note: "", position: { x: 0, y: 0 }, disabled: false, config });
+const graphOf = (node: NodeRun["node"]): NodeRun["graph"] => ({ format: "flowplan.workflow", version: 1, settings: { timeZone: "Europe/Berlin", triggerOnOwnChanges: false, limits: {} }, nodes: [node], edges: [] });
+const run = (config: Config, values: Values = {}): NodeRun => {
+  const node = nodeOf("logic.if", config);
+  return {
+    graph: graphOf(node), node, config, scope: { values, timeZone: "Europe/Berlin", locale: "en" }, runner: owner, actor: owner,
+    run: { id: "", pageId: db, workspaceId: wid, mode: "live", depth: 0, triggerNodeId: "" },
+    workflowPage: null, trigger: { pageId: null, rowId: null }, warn: process.emitWarning, attempt: 0, iteration: "",
+  };
+};
+const foundRecords = z.object({ output: z.object({ records: z.array(z.object({ title: z.string() })) }) });
+const takenPort = z.object({ port: z.string() });
+const find = async (filter: WorkflowConditionGroup, more: Config = {}, values: Values = {}) =>
+  foundRecords.parse(await recordFind(run({ database: db, filter, limit: 10, ...more }, values))).output.records.map((r) => r.title);
+const holds = (rules: WorkflowConditionGroup["rules"], values: Values = {}) => evaluateConditions(group(rules), run({}, values).scope, "Europe/Berlin");
 
 test("any of / none of: several values, and a saved lone value", async () => {
   assert.deepEqual(await find(group([rule("status", "none_of", { values: ["Closed", "Open"] })])), ["Later"]);
@@ -54,13 +70,13 @@ test("any of / none of: several values, and a saved lone value", async () => {
 });
 
 test("switch cases: several values and between", async () => {
-  const kase = (id: string, op: string, more: Rule) => switchCaseSchema.parse({ id, op, ...more });
-  const port = async (value: unknown, cases: unknown[]) => await logicSwitch(run({ value: "{{t.v}}", cases }, { t: { v: value } }));
+  const kase = (id: string, op: Operator, more: More) => switchCaseSchema.parse({ id, op, ...more });
+  const port = async (value: Config[string], cases: unknown[]) => await logicSwitch(run({ value: "{{t.v}}", cases }, { t: { v: value } }));
   const cases = [kase("a", "any_of", { values: ["bug", "crash"] }), kase("b", "between", { value: "5", to: "9" }), kase("c", "any_of", { value: "idea" })];
   assert.deepEqual(await port("Crash", cases), { port: "case:a", output: { case: "bug, crash" } });
-  assert.equal(((await port(7, cases)) as { port: string }).port, "case:b");
-  assert.equal(((await port("idea", cases)) as { port: string }).port, "case:c");
-  assert.equal(((await port("else", cases)) as { port: string }).port, "default");
+  assert.equal(takenPort.parse(await port(7, cases)).port, "case:b");
+  assert.equal(takenPort.parse(await port("idea", cases)).port, "case:c");
+  assert.equal(takenPort.parse(await port("else", cases)).port, "default");
 });
 
 test("dates count for the day in the workflow's time zone", async () => {
@@ -76,12 +92,12 @@ test("dates count for the day in the workflow's time zone", async () => {
   assert.equal(await holds([rule("{{t.at}}", "after", { value: "2026-03-01" })], at), true);
   assert.equal(await holds([rule("{{t.day}}", "eq", { value: "2026-03-09" })], at), true);
   const sw = await logicSwitch(run({ value: "{{t.at}}", cases: [{ id: "a", label: "", op: "eq", value: "2026-03-02" }] }, at));
-  assert.equal((sw as { port: string }).port, "case:a");
+  assert.equal(takenPort.parse(sw).port, "case:a");
 });
 
 test("find: a group without conditions restricts nothing, also in an or group", async () => {
-  const empty = group([group([]) as unknown as Rule]);
-  assert.deepEqual(await find(group([rule("status", "eq", { value: "Open" }), empty as unknown as Rule], "or")), ["Undated"]);
+  const empty = group([group([])]);
+  assert.deepEqual(await find(group([rule("status", "eq", { value: "Open" }), empty], "or")), ["Undated"]);
   assert.equal((await find(empty)).length, 3);
 });
 
@@ -106,11 +122,11 @@ test("another operator keeps the value where both have one", () => {
 });
 
 test("the editor shows several values, the end of a range and the number of days", () => {
-  const html = (type: string, config: Rule) => {
-    const node = { id: "n_1", type, typeVersion: 1, label: "Node", note: "", position: { x: 0, y: 0 }, disabled: false, config };
-    const ws = { pages: [], spaces: [], members: [{ id: "u1", name: "Mara" }], fields: new Map(), databases: new Map() };
-    const ctx = { node, ws, databases: new Map([[db, { fields }]]), picker: { graph: { nodes: [node], edges: [] }, nodeId: "n_1", ws, values: new Map() }, triggerDatabase: null, disabled: false };
-    return renderToStaticMarkup(createElement(ConfigForm, { ctx: ctx as never, onChange: () => {} }));
+  const html = (type: string, config: Config) => {
+    const node = nodeOf(type, config);
+    const ws: FormContext["ws"] = { pages: [], spaces: [], members: [{ id: "u1", name: "Mara" }], fields: new Map() };
+    const ctx: FormContext = { node, ws, databases: new Map([[db, { fields, templates: [], rows: [], views: [] }]]), picker: { graph: graphOf(node), nodeId: "n_1", ws, values: new Map() }, triggerDatabase: null, disabled: false };
+    return renderToStaticMarkup(createElement(ConfigForm, { ctx, onChange: () => {} }));
   };
   const found = html("action.record.find", {
     database: db,

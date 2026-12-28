@@ -2,11 +2,13 @@
 // one of everything they can read, on both sides, made by the owner. The open
 // side has things of its own that only the owner reads: properties, views, a
 // record. These carry the word SECRET there, too.
+import { z } from "zod";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { as, dir, extend, owner, people, SECRET, version, workspace, type Content } from "./world";
+import { as, made, dir, extend, owner, people, SECRET, version, workspace, type Content } from "./world";
 import { AMOUNT } from "./routes-common";
 import type { Row } from "../../modules/shared/types";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { all, id, one, run } = await import("../../modules/platform/db");
 const { htmlState } = await import("../../modules/document-model/document-server");
 const { database, pageData } = await import("../../modules/api/api");
@@ -14,6 +16,9 @@ const { ensureRowDocument } = await import("../../modules/document-model/row-doc
 const { withCommentDocument } = await import("../../modules/document-model/comment-document");
 const { indexPageTasks } = await import("../../modules/tasks/doc-tasks");
 const { commentAnchor } = await import("../../modules/document-model/comment-positions");
+const rolled = z.object({ dayId: z.string() });
+const sent = z.object({ message: z.object({ id: z.string() }) });
+const activation = z.object({ ok: z.boolean(), issues: z.unknown() });
 
 await as(owner, { action: "workspace.modules", workspaceId: workspace, turnOn: ["chat", "scheduling", "calls", "guestlinks", "meetings", "timetracking"] });
 
@@ -43,8 +48,8 @@ const flowGraph = (label: string) => ({
 
 await extend(async (side: Content) => {
   const { word, space } = side;
-  const page = async (title: string, kind = "document", more: Record<string, unknown> = {}) =>
-    (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: space, title: `${word} ${title}`, kind, ...more })).id;
+  const page = async (title: string, kind = "document", more: JsonMembers = {}) =>
+    await made(owner, { action: "page.create", workspaceId: workspace, spaceId: space, title: `${word} ${title}`, kind, ...more });
 
   // A text with a block that has a link of its own, a task, a link to
   // `doc` and – not linked – the name of `board`.
@@ -64,7 +69,7 @@ await extend(async (side: Content) => {
   // A database whose readers do not read everything.
   const plan = await page("plan", "database");
   const table = (await database(plan)).views[0];
-  const view = (more: Record<string, unknown>) => ({ filters: [], sorts: [], type: "table", ...more });
+  const view = (more: JsonMembers) => ({ filters: [], sorts: [], type: "table", ...more });
   await as(owner, {
     action: "database.update", pageId: plan, version: await version(plan),
     fields: [
@@ -88,8 +93,8 @@ await extend(async (side: Content) => {
       view({ id: "stages", name: "Stages", type: "board", groupBy: "stage" }),
     ],
   });
-  const record = async (title: string, cells: Record<string, unknown> = {}) =>
-    (await as(owner, { action: "row.create", pageId: plan, cells: { title, state: "Open", start: today, who: [owner.id], amount: AMOUNT, remark: `${SECRET} remark`, stage: `${SECRET} early`, ...cells } })).id;
+  const record = async (title: string, cells: JsonMembers = {}) =>
+    await made(owner, { action: "row.create", pageId: plan, cells: { title, state: "Open", start: today, who: [owner.id], amount: AMOUNT, remark: `${SECRET} remark`, stage: `${SECRET} early`, ...cells } });
   const first = await record(`${word} first`);
   const locked = await record(`${SECRET} locked record`, { after: [first] });
   await as(owner, { action: "row.access", pageId: plan, rowId: locked, access: "private", grants: [] });
@@ -102,15 +107,15 @@ await extend(async (side: Content) => {
 
   const dash = await page("dashboard", "dashboard");
   const journal = await page("journal", "journal");
-  const { dayId: day } = await as<{ dayId: string }>(owner, { action: "journal.roll", pageId: journal, date: today, write: true });
+  const { dayId: day } = rolled.parse(await as(owner, { action: "journal.roll", pageId: journal, date: today, write: true }));
   const flow = await page("workflow", "workflow");
   await as(owner, { action: "workflow.draft", pageId: flow, graph: flowGraph(`${word} step`) });
-  const active = await as<{ ok: boolean; issues: unknown }>(owner, { action: "workflow.activate", pageId: flow });
+  const active = activation.parse(await as(owner, { action: "workflow.activate", pageId: flow }));
   if (!active.ok) throw new Error(`The workflow is not active: ${JSON.stringify(active.issues)}`);
   await as(owner, { action: "synced.create", pageId: text, html: `<p>${word} synced</p>` });
   await as(owner, { action: "template.save", pageId: text, name: `${word} template`, spaceId: space });
   const template = (await one<{ id: string }>("SELECT id FROM templates WHERE workspace_id=? AND name=?", workspace, `${word} template`))!.id;
-  const tag = (await as(owner, { action: "tag.save", workspaceId: workspace, name: `${word} tag`, spaceId: space })).id;
+  const tag = await made(owner, { action: "tag.save", workspaceId: workspace, name: `${word} tag`, spaceId: space });
   await as(owner, { action: "page.properties", pageId: text, addTags: [tag] });
 
   const image = await upload(text, `${word} picture.png`, "image/png", PNG);
@@ -126,9 +131,9 @@ await extend(async (side: Content) => {
 
   const site = await page("published");
   await write(site, `<p>${word} for everyone</p>`);
-  const channel = (await as(owner, { action: "chat.channel.create", spaceId: space, name: `${word} channel` })).id;
-  const { message } = await as<{ message: { id: string } }>(owner, { action: "chat.send", channelId: channel, text: `${word} message` });
-  const meeting = (await as(owner, { action: "scheduling.create", workspaceId: workspace, spaceId: space, title: `${word} meeting`, start: "2031-01-14T10:00", timeZone: "Europe/Berlin", duration: 30 })).id;
+  const channel = await made(owner, { action: "chat.channel.create", spaceId: space, name: `${word} channel` });
+  const { message } = sent.parse(await as(owner, { action: "chat.send", channelId: channel, text: `${word} message` }));
+  const meeting = await made(owner, { action: "scheduling.create", workspaceId: workspace, spaceId: space, title: `${word} meeting`, start: "2031-01-14T10:00", timeZone: "Europe/Berlin", duration: 30 });
   await as(owner, { action: "notebook.sheet.add", pageId: side.notebook, count: 1 });
   const sheet = (await all<{ id: string }>("SELECT id FROM notebook_sheets WHERE page_id=? ORDER BY position", side.notebook))[0].id;
   await pageData(owner, side.board);
@@ -141,8 +146,8 @@ await extend(async (side: Content) => {
   });
   await as(owner, { action: "study.settings", pageId: deck, settings: { version: 1, type: { field: "kind" }, front: { field: "title" }, back: { field: "back" } } });
   await as(owner, { action: "database.settings", pageId: deck, settings: { vocabulary: {} } });
-  const card = (await as(owner, { action: "row.create", pageId: deck, cells: { title: `${word} front`, back: `${word} back`, kind: "Basic" } })).id;
-  const lockedCard = (await as(owner, { action: "row.create", pageId: deck, cells: { title: `${SECRET} front`, back: `${SECRET} back`, kind: "Basic" } })).id;
+  const card = await made(owner, { action: "row.create", pageId: deck, cells: { title: `${word} front`, back: `${word} back`, kind: "Basic" } });
+  const lockedCard = await made(owner, { action: "row.create", pageId: deck, cells: { title: `${SECRET} front`, back: `${SECRET} back`, kind: "Basic" } });
   await as(owner, { action: "row.access", pageId: deck, rowId: lockedCard, access: "private", grants: [] });
 
   // Traces of use: everybody was here once, whoever may come back.

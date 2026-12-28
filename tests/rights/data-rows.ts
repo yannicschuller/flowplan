@@ -4,10 +4,12 @@
 // whether a change of them succeeds.
 import * as Y from "yjs";
 import type { Area, Case } from "./matrix";
-import { EDITORS } from "./matrix";
+import { EDITORS, refused } from "./matrix";
 import { as, owner, rowVersion, SECRET, version, type Content } from "./world";
 import { at } from "./data-world";
 import { groupKey } from "../../modules/database-model/database-groups";
+import type { CommandAnswer } from "../../modules/shared/command-answer";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { one } = await import("../../modules/platform/db");
 const { rowDocumentData } = await import("../../modules/document-model/row-document");
 
@@ -20,12 +22,12 @@ const remove = async (pageId: string, rowId: string) => {
   await as(owner, { action: "row.delete", pageId, rowId, version: await rowVersion(rowId) });
 };
 const update = Buffer.from(Y.encodeStateAsUpdate(new Y.Doc())).toString("base64");
-const generation = async (pageId: string, rowId: string) => (await rowDocumentData(owner, pageId, rowId).catch(() => null))?.generation;
+const generation = async (pageId: string, rowId: string) => (await rowDocumentData(owner, pageId, rowId).catch(refused))?.generation;
 const snapshotOf = async (rowId: string) => (await one<{ id: string }>("SELECT id FROM row_snapshots WHERE row_id=?", rowId))?.id;
 
 // The same command once with a record every member sees (editors) and once
 // with the record only the owner may open.
-const both = (item: Omit<Case, "as" | "body" | "before">, body: (c: Content, rowId: string) => Promise<Record<string, unknown>> | Record<string, unknown>, before?: (c: Content, rowId: string) => Promise<unknown>): Case[] => [
+const both = (item: Omit<Case, "as" | "body" | "before">, body: (c: Content, rowId: string) => Promise<JsonMembers> | JsonMembers, before?: (c: Content, rowId: string) => Promise<CommandAnswer>): Case[] => [
   { ...item, as: EDITORS, before: before && ((c) => before(c, c.first)), body: (c) => body(c, c.first) },
   { ...item, name: `${item.name ? `${item.name}, ` : ""}a record of the owner's own`, as: OWNER, before: before && ((c) => before(c, c.locked)), body: (c) => body(c, c.locked) },
 ];

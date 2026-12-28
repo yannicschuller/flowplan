@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { Area, Case } from "./matrix";
 import { EDITORS, EVERYONE } from "./matrix";
 import { coOwner, inWorkspace, NOBODY, OWNER, OWNERS, signedIn, TEAM, withSettings } from "./access-common";
-import { as, editor, extend, guest, open, owner, viewer, type Content, type Who } from "./world";
+import { as, made, editor, extend, guest, open, owner, viewer, type Content, type Who } from "./world";
 const { id, one, run } = await import("../../modules/platform/db");
 
 // ---- Encrypted content ----
@@ -18,11 +18,11 @@ const ciphertext = (first = 1) => Buffer.concat([Buffer.from([first]), randomByt
 const TITLE = JSON.stringify({ v: 1, d: bytes(40) });
 
 for (const who of [owner, editor, viewer, guest]) await as(who, { action: "e2ee.identity.setup", ...identity() });
-const addMember = async (vault: string, userId: string, role: string) => void (await as(owner, { action: "e2ee.member.add", spaceId: vault, userId, role, keys: [{ version: 1, sealed: sealed() }] }));
+const addMember = async (vault: string, userId: string, role: string) => { await as(owner, { action: "e2ee.member.add", spaceId: vault, userId, role, keys: [{ version: 1, sealed: sealed() }] }); };
 await extend(async (side) => {
   const vault = id();
   await as(owner, { action: "space.create", ...inWorkspace, id: vault, name: `${side.word} vault`, private: true, encrypted: { key: sealed() } });
-  const page = async (title: string, kind: string) => (await as(owner, { action: "page.create", ...inWorkspace, spaceId: vault, title: `${side.word} ${title}`, kind })).id;
+  const page = async (title: string, kind: string) => await made(owner, { action: "page.create", ...inWorkspace, spaceId: vault, title: `${side.word} ${title}`, kind });
   const vaultDoc = await page("encrypted document", "document"),
     vaultFolder = await page("encrypted folder", "folder"),
     vaultFolder2 = await page("other encrypted folder", "folder"),
@@ -33,9 +33,9 @@ await extend(async (side) => {
 await addMember(open.vault, editor.id, "editor");
 await addMember(open.vault, viewer.id, "viewer");
 const update = (pageId: string) => ({ pageId, version: 1, data: ciphertext() });
-const written = async (c: Content) => void (await as(owner, { action: "e2ee.append", ...update(c.vaultDoc) }));
+const written = async (c: Content) => { await as(owner, { action: "e2ee.append", ...update(c.vaultDoc) }); };
 const lastSeq = async () => (await one<{ seq: number }>("SELECT max(seq) seq FROM e2ee_updates"))!.seq;
-const encryptedTitles = async (c: Content) => void (await run("UPDATE spaces SET encrypt_titles=1 WHERE id=?", c.vault));
+const encryptedTitles = async (c: Content) => { await run("UPDATE spaces SET encrypt_titles=1 WHERE id=?", c.vault); };
 const holders = (c: Content) => (c.vault === open.vault ? [owner, editor, viewer] : [owner]);
 const newKeys = (c: Content) => ({ spaceId: c.vault, version: 2, keys: holders(c).map((u) => ({ userId: u.id, sealed: sealed() })) });
 
@@ -98,7 +98,7 @@ export const accessPersonal: Area = {
     }),
   ],
 
-  "e2ee.identity.setup": { as: EVERYONE, before: async (_, me) => void (await run("DELETE FROM e2ee_identities WHERE user_id=?", me.id)), body: identity },
+  "e2ee.identity.setup": { as: EVERYONE, before: async (_, me) => { await run("DELETE FROM e2ee_identities WHERE user_id=?", me.id); }, body: identity },
   // Only after signing in again (POST /api/auth/…): a session alone is not enough.
   "e2ee.identity.update": [
     { as: NOBODY, before: withIdentity(false), body: () => ({ version: 1, wrappedPrivate: wrapped() }) },
@@ -121,7 +121,7 @@ export const accessPersonal: Area = {
   "e2ee.rotate": [
     { as: OWNERS, before: coOwner, body: newKeys },
     { name: "without managing the space", as: OWNER, body: newKeys },
-    { name: "after a member left", as: EDITORS, before: async (c) => void (await run("UPDATE spaces SET rotate_pending=1 WHERE id=?", c.vault)), body: newKeys },
+    { name: "after a member left", as: EDITORS, before: async (c) => { await run("UPDATE spaces SET rotate_pending=1 WHERE id=?", c.vault); }, body: newKeys },
   ],
   "e2ee.append": { as: EDITORS, body: (c) => update(c.vaultDoc) },
   "e2ee.compact": { as: EDITORS, before: written, body: async (c) => ({ ...update(c.vaultDoc), upto: await lastSeq() }) },

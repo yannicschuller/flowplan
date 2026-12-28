@@ -7,18 +7,17 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 test("the property pickers follow the database", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const db = (await command({ action: "page.create", ...where, title: "Aufträge 1827", kind: "database" })).id as string;
-  const workflow = (await command({ action: "page.create", ...where, title: "Ablauf 1827", kind: "workflow" })).id as string;
+  const { id: db }: { id: string } = await command({ action: "page.create", ...where, title: "Aufträge 1827", kind: "database" });
+  const { id: workflow }: { id: string } = await command({ action: "page.create", ...where, title: "Ablauf 1827", kind: "workflow" });
   const fields = async (names: string[]) => {
     const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
     await command({

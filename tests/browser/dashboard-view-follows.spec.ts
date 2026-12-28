@@ -6,30 +6,29 @@ import { expect, test } from "@playwright/test";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 test("an open dashboard view follows records and properties changed elsewhere", async ({ page }) => {
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const db = (await command({ action: "page.create", ...where, title: "Kosten", kind: "database" })).id as string;
+  const { id: db }: { id: string } = await command({ action: "page.create", ...where, title: "Kosten", kind: "database" });
   const property = async (name: string, type: string) => {
     const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
     await command({
       action: "database.update",
       pageId: db,
       version: database.version,
-      fields: [{ id: "title", name: "Name", type: "text" }, { id: "cost", name, type, ...(type === "number" ? { format: "eur" } : {}) }],
+      fields: [{ id: "title", name: "Name", type: "text" }, { id: "cost", name, type, ...(type === "number" && { format: "eur" }) }],
       views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
     });
   };
   await property("Betrag", "text");
   await command({ action: "row.create", pageId: db, cells: { title: "Miete", cost: "1.234,5" } });
-  const board = (await command({ action: "page.create", ...where, title: "Übersicht", kind: "dashboard" })).id as string;
+  const { id: board }: { id: string } = await command({ action: "page.create", ...where, title: "Übersicht", kind: "dashboard" });
   await command({
     action: "dashboard.save",
     pageId: board,

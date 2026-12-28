@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { betweenTags, commandSaves, createPage, dataLossTests, goTo, toBackground, withEditor, type Editor, type Server } from "./data-loss";
+import { betweenTags, commandSaves, createPage, dataLossTests, goTo, questions, toBackground, withEditor, type Editor, type Server } from "./data-loss";
 
 // A page's text (modules/screens/ui/editor.tsx). The shared table of disturbances:
 // ./data-loss.ts.
@@ -10,7 +10,7 @@ async function document(server: Server): Promise<Editor & { id: string; html: ()
   const read = async () => (await server.request.get(`/api/pages/${id}`)).json();
   const { htmlState } = await import("../../modules/document-model/document-server");
   await server.command({ action: "document.sync", pageId: id, generation: (await read()).generation, update: Buffer.from(htmlState("<p>Anfang.</p>")).toString("base64") });
-  const html = async () => (await read()).html as string;
+  const html = async (): Promise<string> => (await read()).html;
   const badge = (page: Page) => page.locator(".topbar .save-status");
   const editor: Editor = {
     isSave: commandSaves("document.sync"),
@@ -37,7 +37,7 @@ async function document(server: Server): Promise<Editor & { id: string; html: ()
       // The same for both; the other's cursor carries a name, which is no text.
       const seen = (tab: Page) =>
         text(tab).evaluate((el) => {
-          const copy = el.cloneNode(true) as HTMLElement;
+          const copy = el.ownerDocument.importNode(el, true);
           for (const cursor of copy.querySelectorAll(".collaborator-cursor")) cursor.remove();
           return (copy.textContent || "").replace(/[\u2060\u200b\ufeff]/g, "");
         });
@@ -60,8 +60,8 @@ async function document(server: Server): Promise<Editor & { id: string; html: ()
 dataLossTests("Document", document);
 
 withEditor("Document: the title typed just before the tab closes on a slow line", "desktop", document, async ({ page, context, editor, server }) => {
-  const { id } = editor as Editor & { id: string };
-  page.on("dialog", (dialog) => void dialog.accept().catch(() => {}));
+  const { id } = editor;
+  questions(page);
   await editor.open(page);
   // The first request with the title is on its way for ever.
   let sent = 0;

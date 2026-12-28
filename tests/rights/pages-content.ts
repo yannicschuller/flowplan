@@ -1,10 +1,12 @@
 // What the page areas of the rights matrix need besides tests/rights/world.ts,
 // once per side, made by the owner. All keys start with "p", so that they
 // never meet those of another area.
-import { extend, as, dir, guest, open, owner, viewer, version, workspace, type Content } from "./world";
+import { z } from "zod";
+import { extend, as, made, dir, guest, open, owner, viewer, version, workspace, type Content } from "./world";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Identity, Row } from "../../modules/shared/types";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { all, one, run, id } = await import("../../modules/platform/db");
 const { htmlState } = await import("../../modules/document-model/document-server");
 const { withCommentDocument } = await import("../../modules/document-model/comment-document");
@@ -51,11 +53,12 @@ export const sheets = async (page: string) =>
   (await all<{ id: string }>("SELECT id FROM notebook_sheets WHERE page_id=? ORDER BY position", page)).map((s) => s.id);
 
 export const BLOCK = "pBlock1";
+const shared = z.object({ token: z.string() });
 
 await extend(async (side: Content) => {
   const { space, word } = side;
-  const page = async (title: string, kind = "document", more: Record<string, unknown> = {}) =>
-    (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: space, title: `${word} ${title}`, kind, ...more })).id;
+  const page = async (title: string, kind = "document", more: JsonMembers = {}) =>
+    await made(owner, { action: "page.create", workspaceId: workspace, spaceId: space, title: `${word} ${title}`, kind, ...more });
   const pText = await page("text");
   await write(pText, `<p data-block-id="${BLOCK}">${word} words of a text</p><p>${word} second</p>`);
   await as(owner, { action: "page.snapshot", pageId: pText });
@@ -92,9 +95,8 @@ await extend(async (side: Content) => {
   await write(pPublic, `<p>${word} for everyone</p>`);
   await as(owner, { action: "page.publish", pageId: pPublic, enabled: true, allowCopy: true });
   const pPublicToken = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pPublic))!.public_token;
-  const link = await as<{ token: string }>(owner, { action: "share.create", pageId: pText, name: `${word} link`, role: "viewer" });
-  const pLink = link.token;
-  const pCollect = (await as(owner, { action: "collect.create", pageId: side.folder, title: `${word} collecting` })).id;
+  const { token: pLink } = shared.parse(await as(owner, { action: "share.create", pageId: pText, name: `${word} link`, role: "viewer" }));
+  const pCollect = await made(owner, { action: "collect.create", pageId: side.folder, title: `${word} collecting` });
 
   await as(owner, { action: "template.save", pageId: pText, name: `${word} template`, spaceId: space });
   await as(owner, { action: "template.save", pageId: pText, name: `${word} old template`, spaceId: space });
@@ -103,8 +105,8 @@ await extend(async (side: Content) => {
   const pOldTemplate = await template("old template");
   await as(owner, { action: "template.delete", workspaceId: workspace, templateId: pOldTemplate, version: await templateVersion(pOldTemplate) });
 
-  const pTag = (await as(owner, { action: "tag.save", workspaceId: workspace, name: `${word} tag`, spaceId: space })).id;
-  const pTag2 = (await as(owner, { action: "tag.save", workspaceId: workspace, name: `${word} other tag`, spaceId: space })).id;
+  const pTag = await made(owner, { action: "tag.save", workspaceId: workspace, name: `${word} tag`, spaceId: space });
+  const pTag2 = await made(owner, { action: "tag.save", workspaceId: workspace, name: `${word} other tag`, spaceId: space });
 
   const byOwner = await thread(pText, owner, `${word} text comment`);
   const byViewer = await thread(pText, viewer, `${word} reader's text comment`);

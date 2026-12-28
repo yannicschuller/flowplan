@@ -112,12 +112,11 @@ test("on a phone a saved title width keeps the stacked rows, without a handle", 
 // #1825: a list shows as many of its properties as fit into the line, none
 // of them half; phones show three.
 test("a list shows every property that fits", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const { db } = await setup(page, `Listenbreite ${info.project.name} ${Date.now()}`);
   const { database } = await (await page.request.get(`/api/pages/${db.id}`)).json();
   const names = Array.from({ length: 12 }, (_, i) => `p${i + 1}`);
-  const post = async (data: Record<string, unknown>) => {
+  const post = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
   };

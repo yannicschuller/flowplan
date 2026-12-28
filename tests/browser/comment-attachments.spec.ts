@@ -132,13 +132,17 @@ test("letters typed while the composer still loads are kept", async ({ page }, t
   const panel = await openComments(page);
   const plain = panel.getByPlaceholder("Schreibe einen Kommentar …");
   await expect(plain).toBeVisible({ timeout: LOAD });
+  // The editor's code arrives in the middle of the sentence.
+  const arrival = Promise.withResolvers<void>();
   await page.route("**/_next/static/**", async (route) => {
-    await new Promise((done) => setTimeout(done, 1200));
+    await arrival.promise;
     await route.continue();
   });
   const text = "Alles bleibt da, vom ersten Buchstaben an.";
   await plain.click();
-  await page.keyboard.type(text, { delay: 60 });
+  await page.keyboard.type(text.slice(0, 20), { delay: 60 });
+  arrival.resolve();
+  await page.keyboard.type(text.slice(20), { delay: 60 });
   const field = panel.locator(".comment-input");
   await expect(field).toBeFocused({ timeout: LOAD });
   await expect(field).toHaveText(text);

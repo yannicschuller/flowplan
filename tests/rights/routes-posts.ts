@@ -7,6 +7,7 @@ import { EDITORS, EVERYONE } from "./matrix";
 import { as, open, owner, workspace, type Content } from "./world";
 import { PNG, today } from "./routes-content";
 import { gate, mine, READERS, upload, type RouteCase, type Routes } from "./routes-common";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { id, one, run } = await import("../../modules/platform/db");
 const { writeZip } = await import("../../modules/import-export/archive");
 const { exportTemplate } = await import("../../modules/templates/template-exchange");
@@ -27,14 +28,14 @@ await run(
 );
 await run("INSERT INTO plugin_versions(plugin_id,hash,manifest,created_by,created_at) VALUES(?,?,?,?,1)", FLOWLET, RUNNING, JSON.stringify(manifest), owner.id);
 await as(owner, { action: "flowlet.approve", pluginId: FLOWLET, hash: RUNNING, pageId: open.doc });
-const records = (more: Record<string, unknown>, title = "title") => ({
+const records = (more: JsonMembers, title = "title") => ({
   pluginId: FLOWLET, pageId: "[doc]", source: "tasks", binding: { database: "[plan]", properties: { title } }, ...more,
 });
 const draft = async () => (await one<{ hash: string }>("SELECT hash FROM plugin_versions WHERE plugin_id=? AND draft_by IS NOT NULL", FLOWLET))!.hash;
 // Everybody has a draft of their own of the Flowlet; it opens for whoever
 // made the Flowlet or owns the workspace.
 const ownDraft: RouteCase["before"] = async (_c, me) =>
-  void (await run("INSERT INTO plugin_versions(plugin_id,hash,manifest,created_by,created_at,draft_by) VALUES(?,?,?,?,1,?)", FLOWLET, "d".repeat(64), JSON.stringify(manifest), me.id, me.id));
+  { await run("INSERT INTO plugin_versions(plugin_id,hash,manifest,created_by,created_at,draft_by) VALUES(?,?,?,?,1,?)", FLOWLET, "d".repeat(64), JSON.stringify(manifest), me.id, me.id); };
 const drafted = { as: OWNER, before: ownDraft };
 
 const edit = (body: RouteCase["body"], more: Partial<RouteCase> = {}): RouteCase => ({ as: EDITORS, body, ...more });

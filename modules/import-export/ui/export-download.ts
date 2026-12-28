@@ -1,7 +1,6 @@
 "use client";
 // The document exports (app/api/export/*): a Word file, e-book or PDF to
 // download, the combined print view handed to the print dialog.
-import { tr } from "@/modules/i18n/locale-tag";
 import { fetchExport } from "@/modules/document-model/ui/export-fetch";
 import { downloadBlob } from "@/modules/ui/ui/ui";
 import { printDocument } from "@/modules/ui/ui/print-page";

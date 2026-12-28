@@ -2,7 +2,8 @@
 // edit the meeting's space (without one: the workspace); changed by the
 // organiser and those editors. Guests of the workspace are not invited.
 import { EDITORS, EVERYONE, type Area, type Case } from "./matrix";
-import { as, editor, extend, owner, viewer, workspace, type Who } from "./world";
+import { as, made, editor, extend, owner, viewer, workspace, type Who } from "./world";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { id, one, run } = await import("../../modules/platform/db");
 const { htmlState } = await import("../../modules/document-model/document-server");
 
@@ -10,7 +11,7 @@ await as(owner, { action: "workspace.modules", workspaceId: workspace, turnOn: [
 const FULL: readonly Who[] = ["owner", "editor", "viewer"];
 const WHEN = { start: "2031-01-14T10:00", timeZone: "Europe/Berlin", duration: 30 };
 const poll = ["2031-01-14T10:00", "2031-01-15T10:00"];
-const plan = async (title: string, more: Record<string, unknown> = {}) => (await as(owner, { action: "scheduling.create", workspaceId: workspace, title, ...WHEN, ...more })).id;
+const plan = async (title: string, more: JsonMembers = {}) => await made(owner, { action: "scheduling.create", workspaceId: workspace, title, ...WHEN, ...more });
 const guestOf = async (meeting: string) => {
   const gid = id();
   await run("INSERT INTO sched_guests(id,meeting_id,name,state,created_at,seen_at) VALUES(?,?,'Gast','waiting',?,?)", gid, meeting, Date.now(), Date.now());
@@ -34,7 +35,7 @@ const slots = async (meeting: string) => (await one<{ id: string }>("SELECT id F
 
 // Whoever moderates, in a space and in the workspace: the viewer sees the
 // second meeting but does not run it.
-const moderated = (body: (meeting: string, guest: string) => Record<string, unknown>): Case[] => [
+const moderated = (body: (meeting: string, guest: string) => JsonMembers): Case[] => [
   { name: "in a space", as: EDITORS, body: (c) => body(c.meeting, c.visitor) },
   { name: "with the viewer invited", as: EDITORS, body: () => body(invited, visitor) },
 ];

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, FieldType, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { keysOf } from "./helpers/keys-of";
+import type { Field, FieldType, Identity, Row } from "../modules/shared/types";
 
 // The places that write a record's values on the server, over one database
 // with every property type: the query block, notices, a record's history,
@@ -23,11 +25,12 @@ const { withContentLocale } = await import("../modules/platform/content-locale")
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Anna", "anna@example.test");
-const anna = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const anna: Identity = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(uid, "Agentur");
 const spaceId = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>) => (await command(anna, input)) as { id: string };
-const page = async (title: string, kind = "database") => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
+const act = async <Input extends { action: string }>(input: Input) => await command(anna, input);
+const made = async <Input extends { action: string }>(input: Input) => createdResult(await act(input)).id;
+const page = async (title: string, kind = "database") => await made({ action: "page.create", workspaceId: wid, spaceId, title, kind });
 const setFields = async (pageId: string, fields: Field[]) => {
   const d = await database(pageId);
   await act({ action: "database.update", pageId, version: d.version, fields, views: d.views });
@@ -37,10 +40,11 @@ await setFields(customers, [
   { id: "title", name: "Name", type: "text" },
   { id: "owner", name: "Betreuung", type: "person" },
 ]);
-const customer = (await act({ action: "row.create", pageId: customers, cells: { title: "Druckerei", owner: uid } })).id;
+const customer = await made({ action: "row.create", pageId: customers, cells: { title: "Druckerei", owner: uid } });
 const SPRINT = "5b0c0c4e-3f6e-4b44-9d43-2c2f1a6a7b11";
 
-const SHOWN: Partial<Record<FieldType, { field?: Partial<Field>; value?: unknown; text: string }>> = {
+type Shown = { field?: Partial<Field>; value?: Row["cells"][string]; text: string };
+const SHOWN = {
   number: { field: { format: "eur" }, value: 1234.5, text: "1.234,50 €" },
   // The fork's date format, whatever the language.
   date: { value: "2026-12-01", text: "2026-12-01" },
@@ -54,12 +58,12 @@ const SHOWN: Partial<Record<FieldType, { field?: Partial<Field>; value?: unknown
   formula: { field: { formula: 'prop("number") * 2', format: "eur" }, text: "2.469,00 €" },
   created_by: { text: "Anna" },
   sprint: { value: SPRINT, text: "Sprint 4" },
-};
+} satisfies Partial<Record<FieldType, Shown>>;
 const db = await page("Projekte");
-const types = Object.entries(SHOWN) as [FieldType, NonNullable<(typeof SHOWN)[FieldType]>][];
-await setFields(db, [{ id: "title", name: "Name", type: "text" }, { id: "note", name: "note", type: "text" }, ...types.map(([type, s]) => ({ id: type, name: type, type, ...s.field }) as Field)]);
+const types = keysOf(SHOWN).map((type): [FieldType, Shown] => [type, SHOWN[type]]);
+await setFields(db, [{ id: "title", name: "Name", type: "text" }, { id: "note", name: "note", type: "text" }, ...types.map(([type, s]): Field => ({ id: type, name: type, type, ...s.field }))]);
 await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify({ sprints: [{ id: SPRINT, name: "Sprint 4", start: "2026-12-01", end: "2026-12-14" }] }), db);
-const row = (await act({ action: "row.create", pageId: db, cells: { title: "Webseite", note: "**Fett**", ...Object.fromEntries(types.filter(([, s]) => s.value !== undefined).map(([type, s]) => [type, s.value])) } })).id;
+const row = await made({ action: "row.create", pageId: db, cells: { title: "Webseite", note: "**Fett**", ...Object.fromEntries(types.filter(([, s]) => s.value !== undefined).map(([type, s]) => [type, s.value])) } });
 const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
 const BAD = /[0-9a-f]{8}-[0-9a-f]{4}-|\{"|\*\*/;
 

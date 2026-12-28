@@ -1,17 +1,19 @@
 // Properties and records only some people read: what an editor gets back,
 // and what is stored where they can see it, does not depend on them. (Who
 // may call the actions at all: tests/rights/.)
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { as, editor, guest, hidden, open as c, outsider, owner, rowVersion, SECRET, version, viewer } from "./rights/world";
 import { undone } from "./rights/matrix";
 import { graphOf, ownersOnly } from "./rights/data-world";
+import type { JsonMembers } from "../modules/shared/json-value";
 const { database, pageData } = await import("../modules/api/api");
 const { id, one } = await import("../modules/platform/db");
 const { exportWorkflow } = await import("../modules/workflows/portable");
 const { sprintCharts } = await import("../modules/databases/sprints");
 
-const refused = async (body: Record<string, unknown>, status: number) =>
+const refused = async (body: JsonMembers, status: number) =>
   await assert.rejects(as(editor, body), (e: { status?: number; message: string }) => {
     assert.equal(e.status, status, e.message);
     assert.ok(!e.message.includes(SECRET), e.message);
@@ -91,7 +93,7 @@ test("a workflow's file and its import know only properties the person reads", (
       graph: graphOf({ id: "n_start1", type: "trigger.record.changed", config: { database: old, fields: ["f1"] } }),
       references: { [old]: { kind: "database", title: "", fields: [{ id: "f1", name, type: "number" }] } },
     });
-    const preview = async (user: typeof owner, name: string) => ((await as(user, { action: "workflow.import", pageId: c.flow, preview: true, mapping: { [old]: c.plan }, data: file(name) })) as unknown as { unresolved: unknown }).unresolved;
+    const preview = async (user: typeof owner, name: string) => z.object({ unresolved: z.unknown() }).parse(await as(user, { action: "workflow.import", pageId: c.flow, preview: true, mapping: { [old]: c.plan }, data: file(name) })).unresolved;
     const amount = fields.find((f) => f.id === "amount")!.name;
     assert.notDeepEqual(await preview(owner, amount), await preview(owner, "No such property"));
     const [unseen, missing] = [await preview(editor, amount), await preview(editor, "No such property")];
@@ -126,8 +128,8 @@ test("fitting a deck's parameters is for those who read it", async () => {
 test("a rating given offline says nothing about a card the person does not read", () =>
   undone(async () => {
     const rate = async (user: typeof owner, pageId: string, rowId: string) => {
-      const answer = (await as(user, { action: "study.reviews", reviews: [{ id: id(), pageId, rowId, sub: "", rating: 3, reviewedAt: Date.now(), zone: "UTC" }] })) as unknown as { results: Record<string, unknown>[] };
-      return answer.results.map(({ id: _, ...rest }) => rest);
+      const answer = z.object({ results: z.array(z.looseObject({ id: z.string(), status: z.string() })) }).parse(await as(user, { action: "study.reviews", reviews: [{ id: id(), pageId, rowId, sub: "", rating: 3, reviewedAt: Date.now(), zone: "UTC" }] }));
+      return answer.results.map((result) => ({ ...result, id: "" }));
     };
     assert.equal((await rate(viewer, c.deck, c.card))[0].status, "ok");
     for (const [user, pageId, rowId] of [[viewer, c.deck, c.lockedCard], [editor, hidden.deck, hidden.card], [guest, c.deck, c.card], [outsider, c.deck, c.card]] as const)

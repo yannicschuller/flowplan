@@ -21,15 +21,16 @@ async function database(server: Server) {
   });
   const { id: rowId } = await server.command({ action: "row.create", pageId: id, cells: { title: "Alpha", note: "Alt" } });
   await server.command({ action: "page.snapshot", pageId: id });
-  const rows = async () => (await read()).rows as { id: string; version: number; cells: Cells }[];
-  const record = async () => (await (await server.request.get(`/api/pages/${id}/rows/${rowId}`)).json()) as { html: string; snapshots: { kind?: string }[] };
+  const rows = async (): Promise<{ id: string; version: number; cells: Cells }[]> => (await read()).rows;
+  const record = async (): Promise<{ html: string; snapshots: { kind?: string }[] }> => (await server.request.get(`/api/pages/${id}/rows/${rowId}`)).json();
   const restore = async () => server.command({ action: "snapshot.restore", pageId: id, snapshotId: (await read()).snapshots.at(-1).id });
   return { id, rowId, rows, record, restore };
 }
 const alert = (page: Page) => page.getByText(/Datensatz wurde geändert|von jemand anderem geändert/);
 const pending = (page: Page) => page.locator(".offline-pending");
 
-type Cell = Editor & { rows: () => Promise<{ version: number; cells: Cells }[]>; id: string; rowId: string; input: (page: Page) => ReturnType<Page["getByRole"]> };
+type Row = Editor & { rows: () => Promise<{ version: number; cells: Cells }[]>; id: string; rowId: string };
+type Cell = Row & { input: (page: Page) => ReturnType<Page["getByRole"]> };
 async function cell(server: Server): Promise<Cell> {
   const { id, rowId, rows, restore } = await database(server);
   const row = (page: Page) => page.locator(`.data-table tbody tr[data-row-id="${rowId}"]`);
@@ -85,7 +86,7 @@ async function cell(server: Server): Promise<Cell> {
 dataLossTests("Cell", cell);
 
 withEditor("Cell: somebody else's value arrives while one is still typing", "desktop", cell, async ({ page, editor, server }) => {
-  const { id, rowId, rows, input } = editor as Cell;
+  const { id, rowId, rows, input } = editor;
   const theirs = async (cells: Partial<Cells>) => {
     await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells });
     await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
@@ -115,7 +116,7 @@ withEditor("Cell: somebody else's value arrives while one is still typing", "des
 
 withEditor("Record page: somebody else's title arrives while one is still typing", "desktop", recordPage, async ({ page, editor, server }) => {
   await editor.open(page);
-  const { id, rowId, rows } = editor as Editor & { id: string; rowId: string; rows: () => Promise<{ version: number }[]> };
+  const { id, rowId, rows } = editor;
   const title = page.getByRole("textbox", { name: "Titel des Eintrags" });
   await title.fill("Halb fertig");
   await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells: { title: "Von anderen" } });
@@ -125,7 +126,7 @@ withEditor("Record page: somebody else's title arrives while one is still typing
 });
 
 withEditor("Cell: two quick changes, the tab closed while the first is on its way", "desktop", cell, async ({ page, context, editor }) => {
-  const { rows, rowId } = editor as Cell;
+  const { rows, rowId } = editor;
   questions(page);
   await editor.open(page);
   const line = await saves(context, editor, "hold");
@@ -139,12 +140,12 @@ withEditor("Cell: two quick changes, the tab closed while the first is on its wa
   await closeTab(page);
   await line.back();
   const again = await context.newPage();
-  await again.goto(`/#page=${(editor as Cell).id}`);
+  await again.goto(`/#page=${editor.id}`);
   await expect.poll(async () => (await rows()).map((r) => `${r.cells.title}|${r.cells.note}`), { timeout: 60_000 }).toEqual(["Beta|Zuerst"]);
 });
 
 withEditor("Cell: a new record whose answer is lost is there once, and nothing says it was thrown away", "desktop", cell, async ({ page, context, editor }) => {
-  const { rows } = editor as Cell;
+  const { rows } = editor;
   await editor.open(page);
   const said = await words(page);
   let lost = 0;
@@ -171,7 +172,7 @@ withEditor("Cell: the app goes to the background while one is still typing", "mo
 
 // The record as a page: the text goes the way of a document, the title that
 // of a cell.
-async function recordPage(server: Server): Promise<Editor> {
+async function recordPage(server: Server): Promise<Row> {
   const { id, rowId, rows, record, restore } = await database(server);
   const title = (page: Page) => page.getByRole("textbox", { name: "Titel des Eintrags" });
   const text = (page: Page) => page.locator(".row-document .tiptap");
@@ -231,7 +232,7 @@ async function recordPage(server: Server): Promise<Editor> {
 dataLossTests("Record page", recordPage);
 
 withEditor("Cell: two tabs share what waits, and each change goes once", "desktop", cell, async ({ page, context, editor }) => {
-  const { rows, rowId } = editor as Cell;
+  const { rows, rowId } = editor;
   const second = await context.newPage();
   await editor.open(page);
   await editor.open(second);

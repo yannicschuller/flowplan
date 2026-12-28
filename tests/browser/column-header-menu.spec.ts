@@ -35,7 +35,7 @@ async function setup(page: Page, title: string) {
   });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Beta", short: "ab", long: LONG } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha", short: "x", long: "kurz" } });
-  const view = async () => z.looseObject({ sorts: z.array(z.looseObject({ field: z.string(), direction: z.string() })), hiddenFields: z.array(z.string()).optional(), columnWidths: z.record(z.string(), z.number()).optional() }).parse((await read()).database.views[0]);
+  const view = async () => z.looseObject({ sorts: z.array(z.looseObject({ field: z.string(), direction: z.string() })), hiddenFields: z.array(z.string()).optional(), columnWidths: z.record(z.string(), z.number()).optional(), filterGroup: z.looseObject({ rules: z.array(z.looseObject({ field: z.string(), op: z.string() })) }).optional() }).parse((await read()).database.views[0]);
   return { db, view, command };
 }
 
@@ -147,9 +147,8 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
 // with a value is saved.
 test("add filter from a column header: the column is chosen, the value has the focus", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "right click");
-  test.setTimeout(120_000);
   const { db, view, command } = await setup(page, `Spaltenfilter ${Date.now()}`);
-  const conditions = async () => ((await view()) as { filterGroup?: { rules: { field: string; op: string; value: string }[] } }).filterGroup?.rules ?? [];
+  const conditions = async () => (await view()).filterGroup?.rules ?? [];
   await page.goto(`/#page=${db.id}`);
   await expect(page.locator(".data-table tbody tr")).toHaveCount(2, { timeout: 30_000 });
   const open = async () => {

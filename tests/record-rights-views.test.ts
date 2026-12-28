@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Field, View } from "../modules/shared/types";
+import type { DatabaseData } from "../modules/database-model/database-data";
+import type { Database, Field, View } from "../modules/shared/types";
 
 // Every view with every kind of right: a control that changes a record (or
 // the view) is there only for who may do it – the class of #1836 and #1837.
 // The server refuses the change anyway; here the interface must not offer it.
 const { fieldWritable, recordsWritable, recordWritable, scheduleEdge, scheduleWritable } = await import("../modules/database-model/record-rights");
-const { makeRow, renderDatabase, DATABASE_ID } = await import("./helpers/render-database");
+const { makePage, makeRow, renderDatabase, DATABASE_ID } = await import("./helpers/render-database");
 const today = new Date().toISOString().slice(0, 10);
 const SPRINT = "5b0c0c4e-3f6e-4b44-9d43-2c2f1a6a7b11";
 const fields: Field[] = [
@@ -20,21 +21,25 @@ const fields: Field[] = [
 ];
 const cells = (title: string) => ({ title, status: "Offen", done: false, day: today, end: today, sprint: SPRINT });
 const rows = [makeRow(1, cells("Meiner")), makeRow(2, cells("Fremder"), { role: "viewer" })];
-const settings = { sprints: [{ id: SPRINT, name: "Sprint 4", start: today, end: today, state: "active" }] };
+const settings: Database["settings"] = { sprints: [{ id: SPRINT, name: "Sprint 4", start: today, end: today, goal: "", state: "active" }] };
 const timed = { startField: "day", endField: "end" };
-const VIEWS: Record<Exclude<View["type"], "form" | "chart" | "study" | "flowlet">, Record<string, unknown>[]> = {
-  table: [{}, { groupBy: "status" }, { groupBy: "status", subgroupBy: "sprint" }],
-  board: [{ groupBy: "status" }, { groupBy: "status", subgroupBy: "sprint" }],
+type DrawnType = Exclude<View["type"], "form" | "chart" | "study" | "flowlet">;
+const MODES = ["month", "week"] as const;
+const VIEWS = {
+  table: [{}, { groupBy: "status" }, { groupBy: "status", subGroupBy: "done" }],
+  board: [{ groupBy: "status" }, { groupBy: "status", subGroupBy: "done" }],
   list: [{}, { groupBy: "status" }],
   gallery: [{}, { groupBy: "status" }],
   feed: [{}],
   checklist: [{}],
-  calendar: ["month", "week"].map((mode) => ({ dateField: "day", endDateField: "end", calendar: { mode, timeZone: "UTC", showWeekends: true } })),
+  calendar: MODES.map((mode) => ({ dateField: "day", endDateField: "end", calendar: { mode, timeZone: "UTC", showWeekends: true } })),
   timeline: [{ ...timed, dateField: "day", endDateField: "end", timeline: { scale: "month", showWeekends: true, dependencyField: "after" } }],
   sprint: [{}],
-};
-const all = Object.entries(VIEWS).flatMap(([type, options]) => options.map((o, i) => ({ type: type as View["type"], at: `${type} ${i}`, view: { type: type as View["type"], ...o } })));
-const draw = (view: Partial<View> & { type: View["type"] }, data = {}, props = {}) => renderDatabase({ fields, rows, view, settings, data, props });
+} satisfies { [type in DrawnType]: Partial<View>[] };
+const TYPES: DrawnType[] = ["table", "board", "list", "gallery", "feed", "checklist", "calendar", "timeline", "sprint"];
+const optionsOf = (type: DrawnType): Partial<View>[] => VIEWS[type];
+const all = TYPES.flatMap((type) => optionsOf(type).map((o, i) => ({ at: `${type} ${i}`, view: { type, ...o } })));
+const draw = (view: Partial<View> & { type: View["type"] }, data: Partial<DatabaseData> = {}, props: Parameters<typeof renderDatabase>[0]["props"] = {}) => renderDatabase({ fields, rows, view, settings, data, props });
 // What a control is called: its label or its title, disabled ones left out.
 const controls = (html: string) =>
   [...html.matchAll(/<(button|input|select|textarea)\b([^>]*)>([^<]*)/g)]
@@ -48,13 +53,24 @@ test("the matrix has every control it looks for, for someone who may change ever
   for (const [at, found] of seen) assert.ok(found.some((c) => /Fremder|Meiner|Eintrag|Neu/.test(c)), `${at}: ${found.join(" | ")}`);
 });
 
+test("the second grouping level is drawn: rows below a table's groups, a board's lanes", async () => {
+  const nested = { table: /class="database-group-row database-subgroup-row"/, board: /<section class="board-lane [^>]*aria-label="Swimlane Nicht abgehakt"/ };
+  for (const type of ["table", "board"] as const) {
+    const [once, twice] = [await draw({ type, groupBy: "status" }), await draw({ type, groupBy: "status", subGroupBy: "done" })];
+    assert.doesNotMatch(once, nested[type], type);
+    assert.match(twice, nested[type], type);
+    assert.match(twice, /Nicht abgehakt/, type);
+  }
+  for (const type of ["table", "board"] as const) assert.ok(all.some(({ view }) => view.type === type && view.subGroupBy === "done"), `${type}: in the matrix`);
+});
+
 test("a record this person only reads offers no change in any view", async () => {
   const wrong: string[] = [];
   for (const { at, view } of all)
     for (const c of controls(await draw(view)))
       // The order is the view's, not the record's, where no group comes with
       // it; an arrow from a record is written on the one it points to.
-      if (/Fremder/.test(c) && CHANGES.test(c) && !/^Abhängigkeit von/.test(c) && !(/^Eintrag verschieben/.test(c) && !("groupBy" in view))) wrong.push(`${at}: ${c}`);
+      if (/Fremder/.test(c) && CHANGES.test(c) && !c.startsWith("Abhängigkeit von") && !(c.startsWith("Eintrag verschieben") && !("groupBy" in view))) wrong.push(`${at}: ${c}`);
   assert.deepEqual(wrong, []);
 });
 
@@ -70,10 +86,18 @@ test("read-only properties: no moving between their groups, no new record in one
   assert.deepEqual(wrong, []);
 });
 
+const READING: [string, Partial<DatabaseData>, Parameters<typeof draw>[2]][] = [
+  ["viewer", { role: "viewer" }, { editable: false }],
+  ["editor of a locked page", { role: "editor" }, { editable: false, page: makePage({ locked: 1 }) }],
+];
 test("a database open for reading only, or a locked page: nothing that changes it", async () => {
   const wrong: string[] = [];
-  for (const { at, view } of all)
-    for (const c of controls(await draw(view, { role: "viewer" }, { editable: false }))) if (CHANGES.test(c)) wrong.push(`${at}: ${c}`);
+  for (const [who, data, props] of READING)
+    for (const { at, view } of all) {
+      const html = await draw(view, data, props);
+      assert.match(html, /Meiner/, `${who}, ${at}: the records are drawn`);
+      for (const c of controls(html)) if (CHANGES.test(c)) wrong.push(`${who}, ${at}: ${c}`);
+    }
   assert.deepEqual(wrong, []);
 });
 
@@ -86,8 +110,8 @@ test("reading mode of an embedded database: records change, the view does not (#
 });
 
 test("the rules behind it: records, properties and the edges of a period", () => {
-  const mine = { role: undefined, cells: { day: today, end: today } } as never,
-    read = { role: "viewer", cells: {} } as never;
+  const mine = makeRow(1, { day: today, end: today }),
+    read = makeRow(2, {}, { role: "viewer" });
   const [, , , day, end] = fields;
   const who = { editable: true, readOnlyFields: ["end"] };
   assert.equal(recordsWritable({ editable: true }, [mine, read]), false, "all or none");
@@ -97,6 +121,6 @@ test("the rules behind it: records, properties and the edges of a period", () =>
   assert.equal(fieldWritable(who, end), false);
   // Moving writes both dates, an edge only its own.
   assert.deepEqual((["move", "resize-start", "resize-time-end", "clear"] as const).map((o) => scheduleWritable(who, mine, day, end, scheduleEdge(o))), [false, true, false, false]);
-  assert.equal(scheduleWritable(who, { cells: { day: today } } as never, day, end), true, "no end that would change");
+  assert.equal(scheduleWritable(who, makeRow(1, { day: today }), day, end), true, "no end that would change");
   assert.equal(scheduleWritable({ editable: true }, read, day, end), false);
 });

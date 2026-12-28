@@ -1,10 +1,12 @@
 // What people do with databases for themselves: studying, tasks, calendars –
 // and what the workspace connects: PDF templates, mail inboxes, Git, issue
 // trackers, the assistant's access.
+import { z } from "zod";
 import type { Area, Case } from "./matrix";
-import { EDITORS, EVERYONE, MEMBERS } from "./matrix";
-import { as, owner, workspace, type Content, type Who } from "./world";
+import { EDITORS, EVERYONE, MEMBERS, refused } from "./matrix";
+import { as, made, owner, workspace, type Content, type Who } from "./world";
 import type { Identity } from "../../modules/shared/types";
+import { parsedJson, type JsonMembers, type JsonValue } from "../../modules/shared/json-value";
 const { id, run } = await import("../../modules/platform/db");
 const { tapeMasks } = await import("../../modules/notebooks/notebook-organize-model");
 
@@ -15,19 +17,20 @@ const zone = "UTC";
 
 /* ---------- Studying: whoever reads the deck, for themselves ---------- */
 
-const study = (body: (c: Content) => Record<string, unknown>, before?: Case["before"]): Case => ({ as: READERS, before, body: (c) => ({ pageId: c.deck, zone, ...body(c) }) });
+const study = (body: (c: Content) => JsonMembers, before?: Case["before"]): Case => ({ as: READERS, before, body: (c) => ({ pageId: c.deck, zone, ...body(c) }) });
 const cardOf = (c: Content, key: "card" | "lockedCard" = "card") => ({ rowId: c[key], sub: "" });
 // A card of a record only the owner may open is not there for the others.
-const ownCard = (body: (c: Content) => Record<string, unknown>): Case => ({ name: "a record of the owner's own", as: OWNER, body: (c) => ({ pageId: c.deck, zone, ...body(c) }) });
+const ownCard = (body: (c: Content) => JsonMembers): Case => ({ name: "a record of the owner's own", as: OWNER, body: (c) => ({ pageId: c.deck, zone, ...body(c) }) });
 let review = "";
 let event = "";
 const rate = async (c: Content, me: Identity) => {
   review = id();
   await as(owner, { action: "study.queue", pageId: c.deck, zone });
-  await as(me, { action: "study.review", pageId: c.deck, zone, ...cardOf(c), rating: 3, id: review }).catch(() => null);
+  await as(me, { action: "study.review", pageId: c.deck, zone, ...cardOf(c), rating: 3, id: review }).catch(refused);
 };
 const masks = tapeMasks([{ id: "t1", x: 72, y: 100, w: 200, h: 24 }], { width: 595, height: 842 });
 
+const suspended = z.object({ action: z.object({ id: z.string().nullish() }).optional() }).nullable();
 const studying: Area = {
   "study.settings": [
     { as: EDITORS, body: (c) => ({ pageId: c.db, settings: { version: 1, front: { field: "title" }, back: { field: "note" } } }) },
@@ -51,7 +54,7 @@ const studying: Area = {
   "study.card.undo": study(
     () => ({ id: event }),
     async (c, me) => {
-      const done = (await as(me, { action: "study.card", pageId: c.deck, zone, op: "suspend", cards: [cardOf(c)] }).catch(() => null)) as { action?: { id?: string | null } } | null;
+      const done = suspended.parse(await as(me, { action: "study.card", pageId: c.deck, zone, op: "suspend", cards: [cardOf(c)] }).catch(refused));
       event = done?.action?.id ?? id();
     },
   ),
@@ -68,15 +71,17 @@ const studying: Area = {
 /* ---------- Tasks ---------- */
 
 const task = (c: Content) => ({ pageId: c.todo, index: 0, text: `${c.word} task` });
-let taken: { removed?: unknown } = {};
-let moved: { undo?: unknown } = {};
+const deleted = z.object({ removed: parsedJson });
+const moving = z.object({ undo: z.record(z.string(), parsedJson.optional()) });
+let taken: JsonValue = null;
+let moved: JsonMembers = {};
 const tasks: Area = {
   "task.update": { as: EDITORS, body: (c) => ({ ...task(c), checked: true }) },
   "task.delete": { as: EDITORS, body: task },
   "task.restore": {
     as: EDITORS,
-    before: async (c) => { taken = await as(owner, { action: "task.delete", ...task(c) }); },
-    body: (c) => ({ pageId: c.todo, removed: taken.removed }),
+    before: async (c) => { taken = deleted.parse(await as(owner, { action: "task.delete", ...task(c) })).removed; },
+    body: (c) => ({ pageId: c.todo, removed: taken }),
   },
   "task.move": [
     { as: EDITORS, body: (c) => ({ source: { kind: "task", ...task(c) }, targetId: c.doc }) },
@@ -85,8 +90,8 @@ const tasks: Area = {
   ],
   "task.move.undo": {
     as: EDITORS,
-    before: async (c) => { moved = await as(owner, { action: "task.move", source: { kind: "task", ...task(c) }, targetId: c.doc }); },
-    body: () => ({ ...(moved.undo as object) }),
+    before: async (c) => { moved = moving.parse(await as(owner, { action: "task.move", source: { kind: "task", ...task(c) }, targetId: c.doc })).undo; },
+    body: () => ({ ...moved }),
   },
   "task.moveTargets": { as: MEMBERS, body: () => ({ workspaceId: workspace }) },
   "task.add": { as: EDITORS, body: () => ({ workspaceId: workspace, text: "Buy milk", today: "2027-03-01" }) },
@@ -145,21 +150,21 @@ const calendars: Area = {
 /* ---------- What the workspace connects ---------- */
 
 let template = "";
-const pdf = (more: (c: Content) => Record<string, unknown>): Case["before"] => async (c) => {
-  template = (await as(owner, { action: "pdfTemplate.save", template: { name: `${c.word} template`, source: "= Text", ...more(c) } })).id;
+const pdf = (more: (c: Content) => JsonMembers): Case["before"] => async (c) => {
+  template = await made(owner, { action: "pdfTemplate.save", template: { name: `${c.word} template`, source: "= Text", ...more(c) } });
 };
 const ofWorkspace = pdf(() => ({ workspaceId: workspace }));
 const ofDatabase = pdf((c) => ({ databaseId: c.db }));
 let inbox = "";
 let held = "";
 const address: Case["before"] = async (c) => {
-  inbox = (await as(owner, { action: "inbound.save", workspaceId: workspace, pageId: c.doc, senders: ["example.test"] })).id;
+  inbox = await made(owner, { action: "inbound.save", workspaceId: workspace, pageId: c.doc, senders: ["example.test"] });
   held = id();
   await run("INSERT INTO inbound_review(id,address_id,row_id,reason,sender,subject,message_id,payload,received_at) VALUES(?,?,NULL,'unknown','a@example.test','','m1','{}',1)", held, inbox);
 };
 let tracker = "";
 const track: Case["before"] = async () => {
-  tracker = (await as(owner, { action: "issueSync.connect", workspaceId: workspace, provider: "github", repo: "acme/web", token: "placeholder" })).id;
+  tracker = await made(owner, { action: "issueSync.connect", workspaceId: workspace, provider: "github", repo: "acme/web", token: "placeholder" });
 };
 const map = (c: Content) => ({ pageId: c.db, connectionId: tracker, repo: "acme/web", config: { title: "title" } });
 const connections: Area = {

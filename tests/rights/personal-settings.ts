@@ -2,7 +2,8 @@
 // page, theme, shortcuts. Everybody changes their own, nobody names another
 // person in it; what lies in a workspace is for its members.
 import { EVERYONE, MEMBERS, type Area, type Case } from "./matrix";
-import { extend, owner, workspace } from "./world";
+import { extend, owner, workspace, type Content } from "./world";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { id, run } = await import("../../modules/platform/db");
 const { defaultToolbarLayout } = await import("../../modules/shared/toolbar-layout");
 const { defaultSidebarLayout } = await import("../../modules/shared/sidebar-layout");
@@ -10,9 +11,9 @@ const { defaultLayout, makeWidget } = await import("../../modules/shared/home-la
 const { BUILTIN_THEMES } = await import("../../modules/appearance/ui-theme");
 
 // Everybody's own setting: nothing but its value goes in.
-const own = (body: Record<string, unknown> = {}): Case => ({ as: EVERYONE, body: () => body });
+const own = (body: JsonMembers = {}): Case => ({ as: EVERYONE, body: () => body });
 // The person's own in this workspace; guests are members of it.
-const here = (body: Record<string, unknown>): Case => ({ as: MEMBERS, body: () => ({ workspaceId: workspace, ...body }) });
+const here = (body: JsonMembers): Case => ({ as: MEMBERS, body: () => ({ workspaceId: workspace, ...body }) });
 
 const notify = async (userId: string, body: string) => {
   const nid = id();
@@ -36,13 +37,13 @@ const instanceTheme = await themed("instance", "Instance theme");
 
 const layout = { ...defaultLayout(), widgets: [makeWidget("notes", "pad"), makeWidget("myActivity", "act")] };
 // Whoever asks has a start page of their own with these widgets.
-const withLayout = async (_: unknown, me: { id: string }) =>
+const withLayout = async (_: Content, me: { id: string }) =>
   await run("INSERT INTO home_layouts(user_id,workspace_id,layout,updated_at) VALUES(?,?,?,1)", me.id, workspace, JSON.stringify(layout));
-const withChecklist = async (_: unknown, me: { id: string }) =>
+const withChecklist = async (_: Content, me: { id: string }) =>
   await run("INSERT INTO getting_started(user_id,workspace_id,started_at,done) VALUES(?,?,1,'{}')", me.id, workspace);
 // `mine`: made for whoever asks, just before.
 let mine = "";
-const withNotification = async (_: unknown, me: { id: string }) => void (mine = await notify(me.id, "Mine"));
+const withNotification = async (_: Content, me: { id: string }) => { mine = await notify(me.id, "Mine"); };
 
 export const settings: Area = {
   "profile.onboarded": own(),

@@ -3,11 +3,10 @@
 // belongs to – while people are in the call, only for those who may see the
 // meeting; and the person's calls on their other devices (GET
 // /api/calls/mine, modules/calls/store.ts myCalls) hold only their own calls.
-import { readFileSync } from "node:fs";
 import { createdResult } from "./helpers/created-result";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";

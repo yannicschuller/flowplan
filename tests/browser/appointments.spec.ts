@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { z } from "zod";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -108,7 +109,7 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await own.getByRole("button", { name: "Terminart hinzufügen" }).click({ timeout: 30_000 });
     const dialog = opened(own); // its title is the name being typed
     // Closed without saving, a new type is gone again; typed text is asked about.
-    const typeCount = () => withDb((db) => (db.prepare("SELECT COUNT(*) n FROM appt_types t JOIN appt_pages p ON p.id=t.page_id JOIN users u ON u.id=p.user_id WHERE u.name='Mara Termin' AND t.enabled<>0").get() as { n: number }).n);
+    const typeCount = () => withDb((db) => z.object({ n: z.number() }).parse(db.prepare("SELECT COUNT(*) n FROM appt_types t JOIN appt_pages p ON p.id=t.page_id JOIN users u ON u.id=p.user_id WHERE u.name='Mara Termin' AND t.enabled<>0").get()).n);
     const bookable = typeCount();
     await dialog.getByLabel("Name", { exact: true }).fill("Doch nicht");
     expect(typeCount()).toBe(bookable);

@@ -2,13 +2,14 @@
 import type { Area, Case } from "./matrix";
 import { EDITORS, EVERYONE } from "./matrix";
 import { ADMIN, coOwner, inWorkspace, NOBODY, OWNER, OWNERS, signedIn, TEAM, withEnv, withSettings } from "./access-common";
-import { as, editor, extend, hidden, open, owner, workspace, type Content } from "./world";
+import { as, made, editor, extend, hidden, open, owner, workspace, type Content } from "./world";
+import type { CommandAnswer } from "../../modules/shared/command-answer";
 import type { Space } from "../../modules/shared/types";
 const { id, nowText, one, run } = await import("../../modules/platform/db");
 
 // A sub-space of each side, made by the owner.
 await extend(async (side) => ({
-  sub: (await as(owner, { action: "space.create", ...inWorkspace, name: `${side.word} sub-space`, parentId: side.space })).id,
+  sub: await made(owner, { action: "space.create", ...inWorkspace, name: `${side.word} sub-space`, parentId: side.space }),
 }));
 const row = async (spaceId: string) => (await one<Space>("SELECT * FROM spaces WHERE id=?", spaceId))!;
 
@@ -16,7 +17,7 @@ const row = async (spaceId: string) => (await one<Space>("SELECT * FROM spaces W
 // the workspace. They rename, move and delete also what they cannot open
 // (docs/content/docs/en/workspaces-and-permissions.md), so a second owner is
 // allowed with private content, too – and must not read a word of it.
-const managed = (body: Case["body"], before?: (c: Content) => Promise<unknown>, more: Partial<Case> = {}): Case => ({
+const managed = (body: Case["body"], before?: (c: Content) => Promise<CommandAnswer>, more: Partial<Case> = {}): Case => ({
   as: OWNERS,
   hidden: OWNERS,
   body,
@@ -34,8 +35,8 @@ const lifecycle = async (c: Content) => {
   return { spaceId: s.id, version: s.version, confirmName: s.name };
 };
 // The editor owns the sub-space without owning the workspace.
-const editorsSub = async (c: Content) => void (await run("UPDATE spaces SET owner_id=? WHERE id=?", editor.id, c.sub));
-const ownSub = (body: Case["body"], before?: (c: Content) => Promise<unknown>): Case => ({
+const editorsSub = async (c: Content) => { await run("UPDATE spaces SET owner_id=? WHERE id=?", editor.id, c.sub); };
+const ownSub = (body: Case["body"], before?: (c: Content) => Promise<CommandAnswer>): Case => ({
   name: "a sub-space of one's own",
   as: EDITORS,
   hidden: EDITORS,
@@ -47,13 +48,13 @@ const ownSub = (body: Case["body"], before?: (c: Content) => Promise<unknown>): 
 });
 
 const PASSWORD = "a good protection password";
-const protectedSpace = async (c: Content) => void (await as(owner, { action: "protection.set", spaceId: c.space, password: PASSWORD }));
+const protectedSpace = async (c: Content) => { await as(owner, { action: "protection.set", spaceId: c.space, password: PASSWORD }); };
 const published = async (c: Content) => {
   await withSettings({ customDomains: true });
   await as(owner, { action: "page.publish", pageId: c.doc, enabled: true });
 };
 const HOST = "docs.example.org";
-const sampleOf = (who: typeof owner) => async () => void (await as(who, { action: "sample.create", ...inWorkspace }));
+const sampleOf = (who: typeof owner) => async () => { await as(who, { action: "sample.create", ...inWorkspace }); };
 
 export const accessSpace: Area = {
   "space.create": [

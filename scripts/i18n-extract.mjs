@@ -40,9 +40,9 @@ function text(node) {
 // fixed text (alternatives, optional groups).
 function regexText(source) {
   let n = 0;
-  const plain = source.replace(/^\^|\$$/g, "").replace(/\((?!\?)[^()|]*\)(?![?*+{])/g, () => `\0${n++}\0`).replace(/\\([.()[\]{}*+?^$|/\\])/g, "\x01$1");
-  if (/(?<!\x01)[()[\]{}*+?^$|\\]/.test(plain) || /(?<!\x01)\./.test(plain)) return null;
-  return plain.replaceAll("\x01", "").replace(/\0(\d+)\0/g, "{$1}");
+  const plain = source.replace(/^\^|\$$/g, "").replace(/\((?!\?)[^()|]*\)(?![?*+{])/g, () => `\uE000${n++}\uE000`).replace(/\\([.()[\]{}*+?^$|/\\])/g, "\uE001$1");
+  if (/(?<!\uE001)[()[\]{}*+?^$|\\]/.test(plain) || /(?<!\uE001)\./.test(plain)) return null;
+  return plain.replaceAll("\uE001", "").replace(/\uE000(\d+)\uE000/g, "{$1}");
 }
 const astNode = z.object({ type: z.string() });
 function walk(node, visit) {

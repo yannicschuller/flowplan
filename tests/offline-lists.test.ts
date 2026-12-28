@@ -29,6 +29,11 @@ class Store implements ListStore {
   }
 }
 const change = (key: string, at = 1): QueuedChange => queuedChange({ action: "row.update", pageId: "p", rowId: `row-${key}`, version: 1, cells: { title: key } }, [], at, key);
+function changed(key: string): Conflict["change"] {
+  const made = change(key);
+  if (made.kind !== "update") throw new Error("not a change of a record");
+  return made;
+}
 const keys = (list: QueuedChange[]) => list.map((c) => c.key!);
 // A tab: the list as it last read it, as modules/offline/ui/offline-queue.tsx has it.
 function tab(store: Store) {
@@ -63,8 +68,8 @@ test("what one tab sent does not come back through the other, and what the other
   const b = tab(store);
   a.make((now) => now.filter((c) => c.key !== "1"));
   // b still knows all three.
-  b.make((now) => now.map((c) => (c.key === "1" || c.key === "2" ? ({ ...c, version: 7 } as QueuedChange) : c)));
-  assert.deepEqual(a.look().map((c) => [c.key, (c as { version?: number }).version]), [["2", 7], ["3", 1]]);
+  b.make((now) => now.map((c) => ((c.key === "1" || c.key === "2") && c.kind === "update" ? { ...c, version: 7 } : c)));
+  assert.deepEqual(a.look().map((c) => [c.key, "version" in c ? c.version : undefined]), [["2", 7], ["3", 1]]);
   b.make((now) => [...now, change("4")]);
   assert.deepEqual(keys(a.look()), ["2", "3", "4"]);
 });
@@ -81,8 +86,8 @@ test("entries that did not change stay the same objects", () => {
 test("the lists of the version before are read, in their order, and none is lost or doubled", () => {
   const store = new Store();
   const old = [change("1", 100), change("2", 100), change("3", 90)];
-  const failed = { change: change("f"), reason: "Nein", at: 5 } as unknown as FailedChange,
-    conflict = { change: change("c"), current: null } as unknown as Conflict;
+  const failed: FailedChange = { change: change("f"), reason: "Nein", at: 5 },
+    conflict: Conflict = { change: changed("c"), current: null, fields: [] };
   store.setItem(queueKey(USER), JSON.stringify(old));
   store.setItem(`${queueKey(USER)}:failed`, JSON.stringify([failed]));
   store.setItem(`${queueKey(USER)}:conflicts`, JSON.stringify([conflict]));
@@ -164,26 +169,33 @@ test("the names another tab's changes are heard by", () => {
 });
 
 // The browser's locks, for all tabs.
-function browserLocks() {
-  const tails = new Map<string, Promise<unknown>>();
-  return {
-    request(name: string, a: unknown, b?: unknown) {
-      const task = (b ?? a) as () => Promise<unknown>,
-        signal = (b ? (a as LockOptions).signal : undefined) as AbortSignal | undefined;
-      const before = tails.get(name) ?? Promise.resolve();
-      let given = false;
-      const result = new Promise((done, failed) => {
-        signal?.addEventListener("abort", () => !given && failed(new DOMException("", "AbortError")));
-        void before.then(() => {
-          if (signal?.aborted) return;
-          given = true;
-          Promise.resolve(task()).then(done, failed);
-        });
-      });
-      tails.set(name, result.catch(() => {}));
-      return result;
-    },
-  } as unknown as Pick<LockManager, "request">;
+function browserLocks(): Pick<LockManager, "request"> {
+  const tails = new Map<string, Promise<void>>();
+  async function request<T>(name: string, task: LockGrantedCallback<T>): Promise<Awaited<T>>;
+  async function request<T>(name: string, options: LockOptions, task: LockGrantedCallback<T>): Promise<Awaited<T>>;
+  async function request<T>(name: string, a: LockOptions | LockGrantedCallback<T>, b?: LockGrantedCallback<T>) {
+    const task = a instanceof Function ? a : b;
+    const signal = a instanceof Function ? undefined : a.signal;
+    if (!task) throw new TypeError("A lock needs its task");
+    const before = tails.get(name) ?? Promise.resolve();
+    let given = false;
+    const result = new Promise<Awaited<T>>((resolve, reject) => {
+      signal?.addEventListener("abort", () => !given && reject(new DOMException("", "AbortError")));
+      const held = async () => {
+        await before;
+        if (signal?.aborted) return;
+        given = true;
+        resolve(await task(null));
+      };
+      held().catch(reject);
+    });
+    const settled = async () => {
+      await Promise.allSettled([result]);
+    };
+    tails.set(name, settled());
+    return await result;
+  }
+  return { request };
 }
 const wait = (ms = 5) => new Promise((done) => setTimeout(done, ms));
 
@@ -194,7 +206,7 @@ test("a hidden tab's request is not taken over while it runs: refused, the perso
   const taken: string[] = [];
   const takes = () =>
     whenFree(locks, mine, async () => {
-      const left = JSON.parse(store.getItem(mine) || "[]") as QueuedChange[];
+      const left: QueuedChange[] = JSON.parse(store.getItem(mine) || "[]");
       taken.push(...keys(left));
     });
   // Tab A goes behind another; the server still works on its save.
@@ -233,6 +245,6 @@ test("one tab sends at a time; one that hangs does not hold the others up for ev
   assert.deepEqual(said, ["a+", "b+", "b-", "a-"]);
   await assert.rejects(alone(locks, "x", () => Promise.reject(new Error("own"))), /own/);
   let ran = 0;
-  await alone(undefined, "queue", async () => void ran++);
+  await alone(undefined, "queue", async () => { ran++; });
   assert.equal(ran, 1);
 });

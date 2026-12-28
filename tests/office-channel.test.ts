@@ -98,9 +98,12 @@ test("what is on its way when the editor is left still arrives, and only then th
   await soon();
   assert.deepEqual([log.map((u) => atob(u.data)), mine, channel.pending], [["one", "two"], 2, 0]);
   assert.equal(closing(), true);
-  assert.equal(beacons.length, 1);
-  assert.match(beacons[0].url, new RegExp(`/leave\\?client=${channel.client}&generation=${ROOM}`));
-  assert.deepEqual(await lastWords(), []);
+  // Asked while something was still on its way, the window has also sent that.
+  const goodbyes = beacons.filter((beacon) => !beacon.url.includes("&stays=1"));
+  assert.equal(goodbyes.length, 1);
+  assert.equal(goodbyes[0], beacons.at(-1));
+  assert.match(goodbyes[0].url, new RegExp(`/leave\\?client=${channel.client}&generation=${ROOM}`));
+  assert.deepEqual(await lastWords(beacons.length - 1), []);
 });
 
 test("an editor that is still making the changes to send holds the goodbye up", async () => {

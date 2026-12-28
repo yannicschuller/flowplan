@@ -3,16 +3,17 @@
 // private space – no title, no id. A guest finds the one page shared with
 // them.
 import { hidden, open } from "./world";
-import { ADMIN, OWNER, TEAM } from "./access-common";
+import { ADMIN, OWNER } from "./access-common";
 import { EDITORS, EVERYONE, MEMBERS } from "./matrix";
 import { today } from "./routes-content";
 import { READERS, type ListCase, type Routes } from "./routes-common";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 const members = (more: Partial<ListCase> = {}): ListCase => ({ list: MEMBERS, query: "workspace=[workspace]", ...more });
 const everyone = (more: Partial<ListCase> = {}): ListCase => ({ list: EVERYONE, ...more });
 const both = (name: string) => `${open[name]},${hidden[name]}`;
 
-const block = (config: Record<string, unknown>) => `page=${open.shared}&config=${encodeURIComponent(JSON.stringify(config))}`;
+const block = (config: JsonMembers) => `page=${open.shared}&config=${encodeURIComponent(JSON.stringify(config))}`;
 const WIDGETS = [
   { id: "tasks", kind: "tasks", config: { filter: "open", max: 10 } },
   { id: "view", kind: "tasks", config: { source: "view", filter: "open", pageId: hidden.plan, viewId: "table" } },
@@ -69,7 +70,7 @@ export const listRoutes: Routes = {
   "GET notifications": everyone(),
   "GET notifications/inbox": everyone(),
   "GET home/options": ["calendar", "habits", "study", "time"].map((kind) =>
-    members({ name: kind, query: `workspace=[workspace]&kind=${kind}&q=record`, ...(kind === "habits" ? { ownerSeesNothingPrivate: "no database keeps habits" } : {}) })),
+    members({ name: kind, query: `workspace=[workspace]&kind=${kind}&q=record`, ...(kind === "habits" && { ownerSeesNothingPrivate: "no database keeps habits" }) })),
   "GET live": members({ ownerSeesNothingPrivate: "a stream of what changes from now on" }),
   "GET link-targets": everyone({ query: `ids=${both("doc")},${both("db")},${both("row")}` }),
   "GET page-excerpts": everyone({ query: `ids=${both("text")}` }),

@@ -17,7 +17,7 @@ import { editor, hidden, open, workspace } from "./rights/world";
 // Owners manage every space, tag and template of the workspace, by name.
 const MANAGED = ["space", "tag", "template"];
 // A template carries what it was made from, also a link to another page.
-const CARRIED: Record<string, string[]> = { "GET backup": ["doc"] };
+const CARRIED = new Map([["GET backup", ["doc"]]]);
 
 for (const [key, cases] of Object.entries({ ...listRoutes, ...singleRoutes, ...appRoutes }))
   for (const item of [cases].flat().filter((c): c is ListCase => "list" in c && !c.ownerSeesNothingPrivate))
@@ -31,7 +31,7 @@ for (const [key, cases] of Object.entries({ ...listRoutes, ...singleRoutes, ...a
       assert.ok(status < 500, text.slice(0, 400));
       const asked = JSON.stringify([sent.query, sent.body]);
       const known = Object.entries(hidden).filter(([, value]) => /^[0-9a-f-]{36}$/.test(value) && text.includes(value) && !asked.includes(value));
-      assert.deepEqual(known.map(([name]) => name).filter((name) => ![...MANAGED, ...(CARRIED[key] ?? [])].includes(name)), []);
+      assert.deepEqual(known.map(([name]) => name).filter((name) => ![...MANAGED, ...(CARRIED.get(key) ?? [])].includes(name)), []);
     });
 
 // A template is managed by its creator and the owners of the workspace, with

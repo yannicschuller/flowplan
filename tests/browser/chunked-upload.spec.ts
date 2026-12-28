@@ -163,7 +163,6 @@ test("a Markdown ZIP above the threshold is imported after going up in parts", a
 });
 
 test("an upload whose last answer is lost still arrives, once", async ({ page }, info) => {
-  test.setTimeout(90_000);
   await smallParts(page);
   let lost = 0;
   // The server takes the file, its answer never comes back.

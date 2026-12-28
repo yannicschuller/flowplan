@@ -5,7 +5,10 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../../modules/shared/types";
+import { commandAnswerSchema, type CommandAnswer } from "../../modules/shared/command-answer";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR ??= mkdtempSync(join(tmpdir(), "flowplan-rights-"));
 export const dir = process.env.FLOWPLAN_DATA_DIR;
@@ -24,7 +27,7 @@ async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)", uid, uid, name, `${name}@example.test`, Date.now());
   await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,created_at) VALUES(?,?,?,?,1,?)", uid, `${name}@example.test`, "-", isAdmin ? 1 : 0, Date.now());
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
 
 export const people = {
@@ -44,15 +47,19 @@ await run("INSERT INTO members VALUES(?,?,?)", workspace, viewer.id, "viewer");
 await run("INSERT INTO members VALUES(?,?,?)", workspace, guest.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", workspace, guest.id);
 
-export const as = async <T = { id: string }>(user: Identity, body: Record<string, unknown>) => (await command(user, body)) as T;
+const answer = z.custom<CommandAnswer>((value) => commandAnswerSchema.safeParse(value).success);
+export const as = async (user: Identity, body: JsonMembers) => answer.parse(await command(user, body));
+const something = z.looseObject({ id: z.string() });
+// The id of what an action made.
+export const made = async (user: Identity, body: JsonMembers) => something.parse(await as(user, body)).id;
 export const version = async (page: string) => (await database(page)).version;
 
 export const rowVersion = async (row: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!.version;
 
 // The same content in both spaces. An area adds its own with extend().
 async function content(space: string, word: string) {
-  const page = async (title: string, kind = "document", more: Record<string, unknown> = {}) =>
-    (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: space, title: `${word} ${title}`, kind, ...more })).id;
+  const page = async (title: string, kind = "document", more: JsonMembers = {}) =>
+    await made(owner, { action: "page.create", workspaceId: workspace, spaceId: space, title: `${word} ${title}`, kind, ...more });
   const doc = await page("document");
   const child = await page("sub-page", "document", { parentId: doc });
   const db = await page("database", "database");
@@ -66,13 +73,13 @@ async function content(space: string, word: string) {
       { id: "files", name: "Files", type: "files" },
     ],
   });
-  const row = (await as(owner, { action: "row.create", pageId: db, cells: { title: `${word} record`, note: `${word} note`, state: "Open", due: "2027-03-01" } })).id;
-  const row2 = (await as(owner, { action: "row.create", pageId: db, cells: { title: `${word} second record`, state: "Done" } })).id;
+  const row = await made(owner, { action: "row.create", pageId: db, cells: { title: `${word} record`, note: `${word} note`, state: "Open", due: "2027-03-01" } });
+  const row2 = await made(owner, { action: "row.create", pageId: db, cells: { title: `${word} second record`, state: "Done" } });
   const board = await page("whiteboard", "whiteboard");
   const notebook = await page("notebook", "notebook");
   const folder = await page("folder", "folder");
-  const comment = (await as(owner, { action: "comment.create", pageId: doc, body: `${word} comment` })).id;
-  const rowComment = (await as(owner, { action: "comment.create", pageId: db, rowId: row, body: `${word} record comment` })).id;
+  const comment = await made(owner, { action: "comment.create", pageId: doc, body: `${word} comment` });
+  const rowComment = await made(owner, { action: "comment.create", pageId: db, rowId: row, body: `${word} record comment` });
   mkdirSync(join(dir, "uploads"), { recursive: true });
   const upload = async (pageId: string, name: string) => {
     const fid = id();
@@ -89,11 +96,11 @@ async function content(space: string, word: string) {
 export type Content = Awaited<ReturnType<typeof content>> & Record<string, string>;
 
 const firstSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? AND visibility='team'", workspace))!.id;
-const privateSpace = (await as(owner, { action: "space.create", workspaceId: workspace, name: `${SECRET} space`, private: true })).id;
-export const open = (await content(firstSpace, "Shown")) as Content;
-export const hidden = (await content(privateSpace, SECRET)) as Content;
-open.shared = (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: firstSpace, title: "Shown to the guest", kind: "document" })).id;
-hidden.shared = (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: privateSpace, title: `${SECRET} not shared`, kind: "document" })).id;
+const privateSpace = await made(owner, { action: "space.create", workspaceId: workspace, name: `${SECRET} space`, private: true });
+export const open: Content = await content(firstSpace, "Shown");
+export const hidden: Content = await content(privateSpace, SECRET);
+open.shared = await made(owner, { action: "page.create", workspaceId: workspace, spaceId: firstSpace, title: "Shown to the guest", kind: "document" });
+hidden.shared = await made(owner, { action: "page.create", workspaceId: workspace, spaceId: privateSpace, title: `${SECRET} not shared`, kind: "document" });
 await run("INSERT INTO grants(resource_id,resource_kind,workspace_id,user_id,role) VALUES(?,?,?,?,?)", open.shared, "page", workspace, guest.id, "viewer");
 
 // More content of an area, made once per side by the owner.

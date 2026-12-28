@@ -299,7 +299,6 @@ test("record dialog: the header of a database in the record sticks below the dia
 // the header right below it. Phones let it scroll away.
 test("the bar of selected records stays above the header", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Phones show cards.");
-  test.setTimeout(150_000);
   const { database } = await fixture(page);
   const db = await database(60);
   await page.goto(`/#page=${db}`);

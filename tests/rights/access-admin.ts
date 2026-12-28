@@ -1,7 +1,7 @@
 // Rights matrix: administration, the own account, SSO mappings.
 import type { Area, Case } from "./matrix";
 import { EVERYONE } from "./matrix";
-import { ADMIN, forCase, inWorkspace, join, newPerson, NOBODY, withEnv, withMail, withSettings } from "./access-common";
+import { ADMIN, forCase, inWorkspace, join, newPerson, NOBODY, withEnv, withMail } from "./access-common";
 import { admin, as, editor, viewer, workspace } from "./world";
 const { id, one, run } = await import("../../modules/platform/db");
 const { exportLimitsFile } = await import("../../modules/admin-console/limits-file");
@@ -91,7 +91,7 @@ export const accessAdmin: Area = {
   "admin.directoryGroupMembers": adminOnly(() => ({ name: "Staff" })),
   "admin.directoryGroupRemove": adminOnly(
     () => ({ userId: editor.id, name: "Staff" }),
-    async () => void (await as(admin, { action: "admin.directoryGroupAdd", userId: editor.id, name: "Staff" })),
+    async () => { await as(admin, { action: "admin.directoryGroupAdd", userId: editor.id, name: "Staff" }); },
   ),
   "admin.directoryGroups": adminOnly(() => ({ userId: editor.id })),
   "admin.groupLimits": adminOnly(() => ({ target: "dir:Staff", limits: null })),

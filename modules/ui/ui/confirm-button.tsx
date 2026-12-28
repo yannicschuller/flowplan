@@ -81,9 +81,9 @@ export function ConfirmButton({ state: given, onClick, icon, done, label, childr
       aria-busy={state === "busy" || undefined}
       aria-label={rest["aria-label"] ?? label}
       title={isDone && (title || label) ? done : (title ?? label)}
-      onClick={(e) => {
+      onClick={async (e) => {
         if (given !== undefined) onClick?.(e);
-        else own.run(() => onClick?.(e));
+        else await own.run(() => onClick?.(e));
       }}
     >
       {icon && (isDone ? check : state === "busy" ? spinner : icon)}

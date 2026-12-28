@@ -8,13 +8,13 @@ const TOKEN = "fp_example-token-shown-once";
 async function newToken(page: Page, clipboardWorks: boolean) {
   await page.addInitScript((works) => {
     const texts: string[] = [];
-    Object.assign(window, { copiedTexts: texts });
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: {
         writeText: async (text: string) => {
           if (!works) throw new DOMException("Refused.", "NotAllowedError");
           texts.push(text);
+          sessionStorage.setItem("copied-texts", JSON.stringify(texts));
         },
       },
     });
@@ -48,7 +48,7 @@ test("a copied token turns the button green with a check mark, for two seconds a
   expect(Math.abs((await width(button)) - before)).toBeLessThan(0.6);
   // The area has run through the whole button.
   await expect.poll(() => button.evaluate((el) => getComputedStyle(el).backgroundSize)).toBe("100% 100%");
-  expect(await page.evaluate(() => (window as unknown as { copiedTexts: string[] }).copiedTexts)).toEqual([TOKEN]);
+  expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem("copied-texts") ?? "[]"))).toEqual([TOKEN]);
 
   await expect(button).toHaveAttribute("data-confirm", "idle", { timeout: 5000 });
   await expect(button).toHaveText("Kopieren");

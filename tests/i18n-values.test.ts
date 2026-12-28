@@ -6,13 +6,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { translate, LOCALES, type Locale } from "../modules/i18n/i18n";
+import { z } from "zod";
+import { compileFunction } from "node:vm";
+import { translate, CATALOG_LOCALES, LOCALES, type Locale } from "../modules/i18n/i18n";
 import { ensureCatalog } from "../modules/i18n/i18n-catalogs-server";
 
-const read = (path: string) => JSON.parse(readFileSync(new URL(`../locales/${path}`, import.meta.url), "utf8")) as Record<string, string>;
+const text = (path: string) => readFileSync(new URL(`../locales/${path}`, import.meta.url), "utf8");
+const read = (path: string): Record<string, string> => JSON.parse(text(path));
 const german = read("reference/de.json");
-const short = read("generated/short-texts.json") as unknown as Record<string, string[]>;
-const catalogs = readdirSync(new URL("../locales", import.meta.url)).filter((f) => f.endsWith(".json") && f !== "en.json").map((f) => f.replace(".json", "") as Locale);
+const short: Record<string, string[]> = JSON.parse(text("generated/short-texts.json"));
+const files = readdirSync(new URL("../locales", import.meta.url)).filter((f) => f.endsWith(".json") && f !== "en.json");
+const catalogs = CATALOG_LOCALES.filter((locale) => files.includes(`${locale}.json`));
 const fill = (text: string, values: string[]) => text.replace(/\{(\d+)\}/g, (_, n) => values[Number(n)] ?? "");
 // Between "{0} {1}" nobody can tell where a name ends: the first is one word.
 const valuesFor = (key: string, values: string[]) =>
@@ -36,6 +40,7 @@ function wrong(locale: Locale, keys: string[], names: string[]) {
 
 test("every offered language has a catalogue here", () => {
   assert.deepEqual(LOCALES.filter((l) => !["en", "en-US"].includes(l) && !catalogs.includes(l)), []);
+  assert.equal(catalogs.length, files.length, "every catalogue is checked");
   assert.ok(patterns.length > 3000 && Object.keys(short).length > 250);
 });
 
@@ -59,8 +64,9 @@ test("one word, numbers and names that hold words of other texts", async () => {
 test("the browser gets the short texts with its catalogue", async () => {
   const { catalogScript } = await import("../modules/i18n/i18n-catalogs-server");
   const script = await catalogScript("fr");
-  const page = {} as { flowplanShortTexts?: Record<string, string[]>; flowplanCatalogs?: Record<string, Record<string, string>> };
-  new Function("globalThis", script!.body)(page);
-  assert.deepEqual(page.flowplanShortTexts?.["Sum of {0}"], ["Summe von {0}"]);
-  assert.equal(page.flowplanCatalogs?.fr["Sum of {0}"], "Somme de {0}");
+  const window = {};
+  compileFunction(script!.body, ["globalThis"])(window);
+  const page = z.object({ flowplanShortTexts: z.record(z.string(), z.array(z.string())), flowplanCatalogs: z.record(z.string(), z.record(z.string(), z.string())) }).parse(window);
+  assert.deepEqual(page.flowplanShortTexts["Sum of {0}"], ["Summe von {0}"]);
+  assert.equal(page.flowplanCatalogs.fr["Sum of {0}"], "Somme de {0}");
 });

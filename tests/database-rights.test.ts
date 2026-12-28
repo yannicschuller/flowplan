@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import type { JsonMembers } from "../modules/shared/json-value";
+import type { Field, Identity, Row } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-database-rights-"));
 const { id, run, one, all, transaction } = await import("../modules/platform/db");
@@ -19,9 +21,9 @@ const { processScheduledAutomations } = await import("../modules/workflows/autom
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const refused = async (fn: () => Promise<unknown>, status: number, message?: RegExp) =>
+const refused = async <T>(fn: () => Promise<T>, status: number, message?: RegExp) =>
   await assert.rejects(fn, (e: { status?: number; message?: string }) => e.status === status && (!message || message.test(e.message || "")));
 
 // Olga owns the workspace, Emil edits in it and has one of his own.
@@ -33,7 +35,8 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, emil.id, "editor");
 const spaceOf = async (w: string) => (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? ORDER BY position LIMIT 1", w))!.id;
 const space = await spaceOf(wid),
   ownSpace = await spaceOf(own);
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, { workspaceId: wid, ...body });
+const act = async <Input extends { action: string }>(who: Identity, body: Input) => await command(who, { workspaceId: wid, ...body });
+const create = async <Input extends { action: string }>(who: Identity, body: Input) => createdResult(await act(who, body)).id;
 const plain: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "status", name: "Status", type: "select", options: ["Open", "Done"] },
@@ -45,13 +48,13 @@ const guarded: Field[] = [
   { id: "approved", name: "Freigabe", type: "text", access: { write: "owners" } },
 ];
 async function newDatabase(fields: Field[], parentId?: string) {
-  const pid = (await act(olga, { action: "page.create", spaceId: space, title: "Personal", kind: "database", parentId })).id as string;
+  const pid = await create(olga, { action: "page.create", spaceId: space, title: "Personal", kind: "database", parentId });
   await act(olga, { action: "database.update", pageId: pid, version: (await database(pid)).version, fields, views: (await database(pid)).views });
   return pid;
 }
-const newRow = async (who: Identity, pageId: string, cells: Record<string, unknown>) => (await act(who, { action: "row.create", pageId, cells })).id as string;
+const newRow = async (who: Identity, pageId: string, cells: Row["cells"]) => await create(who, { action: "row.create", pageId, cells });
 const cells = async (rid: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells);
-const update = async (who: Identity, pageId: string, rid: string, patch: Record<string, unknown>) =>
+const update = async (who: Identity, pageId: string, rid: string, patch: Row["cells"]) =>
   await act(who, { action: "row.update", pageId, rowId: rid, version: (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version, cells: patch });
 const rules = async (who: Identity, pageId: string, automations: unknown[]) => await act(who, { action: "database.settings", pageId, settings: { automations } });
 const carryOff = async (who: Identity, pageId: string) => await act(who, { action: "page.move", pageId, spaceId: ownSpace, parentId: null });
@@ -62,7 +65,7 @@ test("moving to another workspace: databases with restricted properties only by 
   await refused(() => carryOff(emil, pid), 403, /Nur Besitzer/);
   assert.equal(await workspaceOf(pid), wid);
   // Below another page, and in the trash.
-  const top = (await act(olga, { action: "page.create", spaceId: space, title: "Projekt", kind: "document" })).id;
+  const top = await create(olga, { action: "page.create", spaceId: space, title: "Projekt", kind: "document" });
   const child = await newDatabase(guarded, top);
   await refused(() => carryOff(emil, top), 403, /Nur Besitzer/);
   await run("UPDATE pages SET deleted_at='2026-01-01 00:00:00' WHERE id=?", child);
@@ -101,7 +104,7 @@ test("the owner still moves such a database", async () => {
   await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", own, olga.id);
 });
 
-const onDone = (actions: unknown[], extra: Record<string, unknown> = {}) => ({ id: "r", name: "Regel", trigger: { type: "changed", field: "status", to: "Done" }, actions, ...extra });
+const onDone = (actions: unknown[], extra: JsonMembers = {}) => ({ id: "r", name: "Regel", trigger: { type: "changed", field: "status", to: "Done" }, actions, ...extra });
 
 test("rules: an editor's placeholders do not read hidden properties", async () => {
   const pid = await newDatabase(guarded);
@@ -109,7 +112,7 @@ test("rules: an editor's placeholders do not read hidden properties", async () =
   await rules(emil, pid, [rule]);
   const rid = await newRow(olga, pid, { title: "A", salary: "4711", status: "Open" });
   await update(emil, pid, rid, { status: "Done" });
-  let note = (await cells(rid)).note as string;
+  let note: string = (await cells(rid)).note;
   assert.match(note, /Done/);
   assert.doesNotMatch(note, /4711/);
   // The trigger's other values: what the record had before.
@@ -118,7 +121,7 @@ test("rules: an editor's placeholders do not read hidden properties", async () =
   await rules(emil, pid, [onDone([{ type: "set", field: "note", value: `{{${trigger} | json}}` }])]);
   await update(emil, pid, rid, { status: "Open" });
   await update(olga, pid, rid, { status: "Done", salary: "4712" });
-  note = (await cells(rid)).note as string;
+  note = (await cells(rid)).note;
   assert.match(note, /Done/);
   assert.doesNotMatch(note, /471[12]|salary/);
   // Messages of notifications as well.
@@ -207,7 +210,7 @@ test("rules: rights count when the rule runs", async () => {
 test("rules: a template sets only what the rule's person may change", async () => {
   const pid = await newDatabase(guarded);
   const source = await newRow(olga, pid, { title: "Vorlage", note: "Text", approved: "ja", salary: "1" });
-  const template = (await act(olga, { action: "row.template.save", pageId: pid, rowId: source, name: "V" })).id;
+  const template = await create(olga, { action: "row.template.save", pageId: pid, rowId: source, name: "V" });
   await rules(emil, pid, [onDone([{ type: "template", template }])]);
   const rid = await newRow(olga, pid, { title: "A", status: "Open" });
   await update(emil, pid, rid, { status: "Done" });

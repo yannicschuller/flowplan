@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Field, FieldType } from "../modules/shared/types";
+import { keysOf } from "./helpers/keys-of";
+import type { Field, FieldType, Row, View } from "../modules/shared/types";
 
 // Every property type in every place that writes a value (#1822, #1823,
 // #1643, #1802): one row per type – and per kind of result a formula or
@@ -38,6 +39,8 @@ const ANNA = "cea38fa8-8e61-4144-aa88-90f1d0c0ffee",
   RECORD = "1b0c0c4e-3f6e-4b44-9d43-2c2f1a6a7b10",
   SPRINT = "5b0c0c4e-3f6e-4b44-9d43-2c2f1a6a7b11",
   FILE = "/api/files/7b0c0c4e-3f6e-4b44-9d43-2c2f1a6a7b12";
+type Cell = Row["cells"][string];
+const row = (id: string, cells: Row["cells"]): Row => ({ id, page_id: "p", cells, position: 0, version: 1, created_at: "", updated_at: "", created_by: ANNA, updated_by: ANNA });
 const members = [{ id: ANNA, name: "Anna Schmidt" }];
 const sprints = [{ id: SPRINT, name: "Sprint 4" }];
 const files = [{ url: FILE, name: "plan.pdf" }];
@@ -51,22 +54,22 @@ const linked: Field[] = [
   { id: "note", name: "Notiz", type: "text" },
   { id: "ok", name: "Fertig", type: "checkbox" },
 ];
-const related = { there: [{ id: RECORD, cells: { title: "Druckerei" } }] };
+const related = { there: [row(RECORD, { title: "Druckerei" })] };
 const schemas = { there: linked };
 
 // `text`: what people read. `not`: what must never show. `places`: places
 // that say it another way on purpose, with their own text.
 type Place = "label" | "clipboard" | "group" | "chart" | "display" | "event" | "placeholder" | "public" | "widget" | "title";
 const localDate = (text: string) => ({ display: text, placeholder: text, widget: text });
-type Sample = { field?: Partial<Field>; value: unknown; text: string; places?: Partial<Record<Place, string>> };
-const rollup = (rollupField: string, aggregate: Field["aggregate"], value: unknown, text: string, places?: Sample["places"]): Sample => ({
+type Sample = { field?: Partial<Field>; value: Cell; text: string; places?: Partial<Record<Place, string>> };
+const rollup = (rollupField: string, aggregate: Field["aggregate"], value: Cell, text: string, places?: Sample["places"]): Sample => ({
   field: { relationField: "rel", rollupField, aggregate },
   value,
   text,
   places,
 });
 const list = { clipboard: "", placeholder: "" };
-const SAMPLES: Record<FieldType, Sample[]> = {
+const SAMPLES = {
   text: [{ value: "**Fett** und mehr", text: "Fett und mehr" }],
   number: [
     { field: { format: "eur" }, value: 1234.5, text: "1.234,50 €" },
@@ -119,28 +122,30 @@ const SAMPLES: Record<FieldType, Sample[]> = {
   sla: [{ value: "risk", text: "Gefährdet" }],
   last_contact: [{ value: "2026-12-01", text: "2026-12-01", places: localDate("1. Dez. 2026") }],
   next_step: [{ value: "2026-12-01", text: "2026-12-01", places: localDate("1. Dez. 2026") }],
-};
+} satisfies Record<FieldType, Sample[]>;
 const de = (text: string) => text;
 const plain = (text: string) => text.replace(/[\u00a0\u202f\u2009]/g, " ");
 const relation: Field = { id: "rel", name: "Bezug", type: "relation", relationPage: "there" };
 const title: Field = { id: "title", name: "Name", type: "text" };
-const samples = (Object.entries(SAMPLES) as [FieldType, Sample[]][]).flatMap(([type, all]) =>
-  all.map((s) => ({ ...s, type, field: { id: "f", name: "Feld", type, ...s.field } as Field, at: `${type} ${JSON.stringify(s.field?.aggregate ?? s.field?.format ?? "")} ${JSON.stringify(s.value)}` })),
+const samplesOf = (type: FieldType): Sample[] => SAMPLES[type];
+const fieldOf = (type: FieldType, more: Partial<Field> = {}): Field => ({ id: "f", name: "Feld", type, ...more });
+const samples = keysOf(SAMPLES).flatMap((type) =>
+  samplesOf(type).map((s) => ({ ...s, type, field: fieldOf(type, s.field), at: `${type} ${JSON.stringify(s.field?.aggregate ?? s.field?.format ?? "")} ${JSON.stringify(s.value)}` })),
 );
 const ctx = (field: Field) => ({ fields: [title, relation, field], members, related, schemas, sprints, files, zone: "UTC", t: de });
 
-const PLACES: Record<Place, (field: Field, value: unknown) => string | null | Promise<string | null>> = {
+const PLACES = {
   label: (f, v) => cellLabel(f, v, ctx(f)),
   clipboard: (f, v) => clipboardCell(f, v, { ...ctx(f), yes: "Ja", no: "Nein", untitled: "Ohne Titel", unavailable: "Nicht verfügbar" }, f.type === "text"),
   // Tables, boards, lists and galleries by group; one entry of a list each.
-  group: (f, v) => (canGroupField(f) ? databaseGroups([{ id: "r", cells: { f: v } } as never], f, related as never, members, de, ctx(f)).filter((g) => g.rows.length).map((g) => g.label).join(", ") : null),
+  group: (f, v) => (canGroupField(f) ? databaseGroups([row("r", { f: v })], f, related, members, de, ctx(f)).filter((g) => g.rows.length).map((g) => g.label).join(", ") : null),
   chart: (f, v) =>
     chartGroupField(f)
-      ? chartPoints([{ id: "r", cells: { f: v } } as never], [title, relation, f], { kind: "bar", xField: "f", aggregate: "count", dateBucket: "day", order: "label_asc", includeEmpty: true, showValues: true }, related as never, members, de, { schemas, sprints })
+      ? chartPoints([row("r", { f: v })], [title, relation, f], { kind: "bar", xField: "f", aggregate: "count", dateBucket: "day", order: "label_asc", includeEmpty: true, showValues: true }, related, members, de, { schemas, sprints })
           .map((p) => chartDateLabel(p.key, p.label, f, "day", de))
           .join(", ")
       : null,
-  display: (f, v) => cell(f, v, { fields: [title, relation, f], members: new Map([[ANNA, "Anna Schmidt"]]), related: related as never, schemas, sprints, lang: "de", zone: "UTC", hour12: false })?.text ?? "",
+  display: (f, v) => cell(f, v, { fields: [title, relation, f], members: new Map([[ANNA, "Anna Schmidt"]]), related, schemas, sprints, lang: "de", zone: "UTC", hour12: false })?.text ?? "",
   event: (f, v) => eventValues(f, v, ctx(f)).join(", "),
   placeholder: (f, v) =>
     f.type === "text" ? null : placeholderValue(f, v, { tag: "de-DE", zone: "UTC", person: () => "Anna Schmidt", relation: () => ["Druckerei"], file: () => "plan.pdf", sprint: () => "Sprint 4" }),
@@ -149,9 +154,9 @@ const PLACES: Record<Place, (field: Field, value: unknown) => string | null | Pr
   widget: (f, v) => (["person", "created_by", "updated_by"].includes(f.type) || (f.type === "rollup" && Array.isArray(v)) ? null : valueText(f, v, { zone: "UTC", sprints })),
   // The properties a title can be (modules/database-model/title-input.ts).
   title: (f, v) => (["number", "date", "formula", "rollup", "person", "created_by", "updated_by", "created_at", "updated_at", "checkbox", "multiselect", "id"].includes(f.type) && !(f.type === "rollup" && Array.isArray(v)) ? titleDisplayText(f, v, { zone: "UTC", members }) : null),
-};
+} satisfies Record<Place, (field: Field, value: Cell) => string | null | Promise<string | null>>;
 
-for (const place of Object.keys(PLACES) as Place[])
+for (const place of keysOf(PLACES))
   test(`every property type reads the same: ${place}`, async () => {
     const wrong: string[] = [];
     for (const s of samples) {
@@ -169,12 +174,12 @@ test("a rollup in a cell says what the label says", () => {
     assert.equal(plain(html.split(/<[^>]+>/).join("")), s.text, s.at);
   }
   // Why there is no result, in words.
-  assert.equal(cellLabel({ ...SAMPLES.rollup[0].field, id: "f", name: "F", type: "rollup" } as Field, "#ACCESS", { t: de }), "Kein Zugriff auf die verknüpfte Datenbank");
+  assert.equal(cellLabel(fieldOf("rollup", samplesOf("rollup")[0].field), "#ACCESS", { t: de }), "Kein Zugriff auf die verknüpfte Datenbank");
 });
 
 test("no place shows an id, JSON or rounding noise, and empty stays empty", async () => {
   for (const s of samples)
-    for (const place of Object.keys(PLACES) as Place[]) {
+    for (const place of keysOf(PLACES)) {
       const shown = (await PLACES[place](s.field, s.value)) ?? "";
       assert.doesNotMatch(shown, /[0-9a-f]{8}-[0-9a-f]{4}-|\{"|0000000/, `${place}: ${s.at}`);
       for (const empty of [null, undefined, "", []]) {
@@ -196,19 +201,18 @@ test("exports keep what is stored, but never an id", () => {
 test("groups by name keep the order of the stored values", async () => {
   const { configuredGroups } = await import("../modules/database-model/database-groups");
   const day: Field = { id: "f", name: "Tag", type: "date" };
-  const rows = ["2027-01-02", "2026-12-01", "2026-02-10"].map((v, i) => ({ id: String(i), cells: { f: v } }) as never);
-  const view = { id: "v", name: "V", type: "board", filters: [], sorts: [], groupSettings: { sort: "asc", hideEmpty: true, collapsed: [] } } as never;
+  const rows = ["2027-01-02", "2026-12-01", "2026-02-10"].map((v, i) => row(String(i), { f: v }));
+  const view: View = { id: "v", name: "V", type: "board", filters: [], sorts: [], groupSettings: { sort: "asc", hideEmpty: true, collapsed: [] } };
   assert.deepEqual(configuredGroups(databaseGroups(rows, day, {}, [], de), view).map((g) => g.label), ["2026-02-10", "2026-12-01", "2027-01-02"]);
 });
 
 test("published values are written in the visitor's language", () => {
-  const f = (type: FieldType, more: Partial<Field> = {}) => ({ id: "f", name: "F", type, ...more }) as Field;
   const en = { t: (_: string, text: string) => text, tag: "en-US", hours: 12 as const };
-  assert.equal(publicText(f("date"), "2026-12-01", en), "2026-12-01");
-  assert.equal(publicText(f("number"), 1234.5, en), "1,234.5");
-  assert.equal(publicText(f("formula"), 0.5, en), "0.5");
-  assert.equal(publicText(f("created_at"), "2026-12-01 21:05:00", en), "2026-12-01 21:05");
-  assert.equal(publicText(f("sla"), "risk", en), "At risk");
-  assert.equal(publicText(f("checkbox"), false, en), "No");
-  assert.equal(displayText(f("rollup", { aggregate: "percent_checked" }), 0.5, "UTC", 24, "en-US"), "50%");
+  assert.equal(publicText(fieldOf("date"), "2026-12-01", en), "2026-12-01");
+  assert.equal(publicText(fieldOf("number"), 1234.5, en), "1,234.5");
+  assert.equal(publicText(fieldOf("formula"), 0.5, en), "0.5");
+  assert.equal(publicText(fieldOf("created_at"), "2026-12-01 21:05:00", en), "2026-12-01 21:05");
+  assert.equal(publicText(fieldOf("sla"), "risk", en), "At risk");
+  assert.equal(publicText(fieldOf("checkbox"), false, en), "No");
+  assert.equal(displayText(fieldOf("rollup", { aggregate: "percent_checked" }), 0.5, "UTC", 24, "en-US"), "50%");
 });

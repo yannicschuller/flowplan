@@ -1,7 +1,8 @@
 // A person's own things on pages everybody shares: favourites, reminders,
 // capture and its inbox, saved searches; and journals, which are pages.
+import { z } from "zod";
 import { EDITORS, EVERYONE, MEMBERS, type Area, type Case } from "./matrix";
-import { as, editor, extend, owner, workspace, type Who } from "./world";
+import { as, made, editor, extend, owner, workspace, type Who } from "./world";
 const { run } = await import("../../modules/platform/db");
 const { htmlState } = await import("../../modules/document-model/document-server");
 
@@ -10,23 +11,25 @@ const READERS: readonly Who[] = ["owner", "editor", "viewer"];
 const PIN = "471108";
 const FUTURE = Date.now() + 30 * 86400e3;
 const today = new Date().toISOString().slice(0, 10);
+const rolled = z.object({ dayId: z.string() });
+const reminded = z.object({ reminder: z.object({ id: z.string() }) });
 
 await extend(async (c) => {
   const page = async (title: string, kind = "document") =>
-    (await as(owner, { action: "page.create", workspaceId: workspace, spaceId: c.space, title: `${c.word} ${title}`, kind })).id;
+    await made(owner, { action: "page.create", workspaceId: workspace, spaceId: c.space, title: `${c.word} ${title}`, kind });
   const journal = await page("journal", "journal");
-  const { dayId: day } = await as<{ dayId: string }>(owner, { action: "journal.roll", pageId: journal, date: today, write: true });
+  const { dayId: day } = rolled.parse(await as(owner, { action: "journal.roll", pageId: journal, date: today, write: true }));
   // Names the document and the second record in its text.
   const source = await page("source");
   const html = `<p>See ${c.word} document and ${c.word} second record.</p>`;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), source);
-  const { reminder } = await as<{ reminder: { id: string } }>(owner, { action: "pageReminder.set", pageId: c.doc, at: FUTURE, note: `${c.word} reminder` });
-  const { id: search } = await as(owner, { action: "search.save", workspaceId: workspace, name: `${c.word} search`, query: `${c.word}`, kind: "all" });
+  const { reminder } = reminded.parse(await as(owner, { action: "pageReminder.set", pageId: c.doc, at: FUTURE, note: `${c.word} reminder` }));
+  const search = await made(owner, { action: "search.save", workspaceId: workspace, name: `${c.word} search`, query: `${c.word}`, kind: "all" });
   return { journal, day, source, reminder: reminder.id, search };
 });
 // Shared with everybody but guests, by the editor.
-const { id: sharedSearch } = await as(editor, { action: "collection.create", workspaceId: workspace, name: "Shared search", query: "record", shared: true });
-const { id: ownersView } = await as(owner, { action: "recordView.save", workspaceId: workspace, name: "SECRET view", filter: {} });
+const sharedSearch = await made(editor, { action: "collection.create", workspaceId: workspace, name: "Shared search", query: "record", shared: true });
+const ownersView = await made(owner, { action: "recordView.save", workspaceId: workspace, name: "SECRET view", filter: {} });
 
 // Whoever asks captures into this database.
 const inbox: Case["before"] = async (c, me) =>

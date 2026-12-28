@@ -1,5 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { setInterval } from "node:timers/promises";
 import { z } from "zod";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -729,9 +730,10 @@ test("a running Notion import can be cancelled while it reads: nothing is create
   assert.equal((await running()).cancelling, true);
   release();
   let outcome = await jobOutcome(owner, job);
-  for (let i = 0; i < 200 && outcome?.status === "running"; i++) {
-    await new Promise((r) => setTimeout(r, 20));
+  let asked = 0;
+  for await (const _ of setInterval(20)) {
     outcome = await jobOutcome(owner, job);
+    if (outcome?.status !== "running" || ++asked === 200) break;
   }
   assert.ok(outcome?.status === "failed");
   assert.equal(z.object({ status: z.number() }).parse(outcome.error).status, 499);

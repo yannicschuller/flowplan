@@ -2,8 +2,9 @@
 // workspace's pages have in common: templates, tags, collections, sources.
 import { EDITORS, EVERYONE, MEMBERS, type Area, type Case } from "./matrix";
 import { templateVersion } from "./pages-content";
-import { editor, elsewhere, open, owner, people, workspace, type Content } from "./world";
+import { made as create, editor, elsewhere, open, owner, people, workspace, type Content } from "./world";
 import type { Identity } from "../../modules/shared/types";
+import type { JsonMembers } from "../../modules/shared/json-value";
 const { id, one, run } = await import("../../modules/platform/db");
 const { command } = await import("../../modules/api/api");
 
@@ -12,6 +13,7 @@ const READERS = ["owner", "editor", "viewer"] as const;
 const FROM = "colleague@example.test";
 
 let made = "";
+const draftOf = (templateId: string) => create(owner, { action: "template.draft", workspaceId: workspace, templateId });
 // A request of the reader to let somebody in, for the owner to decide.
 const requested = async (c: Content) => {
   made = id();
@@ -22,7 +24,7 @@ const byEditor = (key: string) => async (c: Content) => { await run("UPDATE temp
 const ofTemplate = async (c: Content, key: string) => ({ workspaceId: workspace, templateId: c[key], version: await templateVersion(c[key]) });
 // Their maker keeps managing them (docs: "ihr Ersteller oder ein Eigentümer"),
 // also when their space is not theirs to open any more.
-const managed = (key: string, more: Record<string, unknown> = {}): Case[] => [
+const managed = (key: string, more: JsonMembers = {}): Case[] => [
   { name: "the own one", as: EDITORS, hidden: EDITORS, before: byEditor(key), body: async (c) => ({ ...(await ofTemplate(c, key)), ...more }) },
   { name: "somebody else's", as: OWNER, body: async (c) => ({ ...(await ofTemplate(c, key)), ...more }) },
 ];
@@ -30,7 +32,7 @@ const collection = (by: Identity, shared: boolean, deleted = false) => async () 
   made = id();
   await run("INSERT INTO collections(id,workspace_id,owner_id,name,query,shared,created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,1,1,?)", made, workspace, by.id, "Mine", "is:open", shared ? 1 : 0, deleted ? 1 : null);
 };
-const ofCollection = (more: Record<string, unknown> = {}, deleted = false): Case[] => [
+const ofCollection = (more: JsonMembers = {}, deleted = false): Case[] => [
   { name: "the own one", as: MEMBERS, before: async (_, me) => await collection(me, false, deleted)(), body: () => ({ collectionId: made, ...more }) },
   { name: "the editor's, shared", as: EDITORS, before: collection(editor, true, deleted), body: () => ({ collectionId: made, ...more }) },
   { name: "the editor's, not shared", as: ["editor"], before: collection(editor, false, deleted), body: () => ({ collectionId: made, ...more }) },
@@ -109,7 +111,7 @@ export const sharing: Area = {
   ],
   "template.draft.discard": {
     name: "the own one", as: OWNER,
-    before: async (c) => { made = ((await command(owner, { action: "template.draft", workspaceId: workspace, templateId: c.pTemplate })) as { id: string }).id; },
+    before: async (c) => { made = await draftOf(c.pTemplate); },
     body: () => ({ pageId: made }),
   },
   "template.content": [

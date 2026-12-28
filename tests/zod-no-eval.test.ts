@@ -20,7 +20,8 @@ test("the client's start switches off Zod's attempt to compile", async () => {
   let tried = 0;
   globalThis.Function = new Proxy(real, {
     construct: (target, args) => (tried++, Reflect.construct(target, args)),
-    apply: (target, self, args) => (tried++, Reflect.apply(target, self, args)),
+    // Called or constructed, Function does the same.
+    apply: (target, _self, args) => (tried++, Reflect.construct(target, args)),
   });
   try {
     const { z } = await import("zod");

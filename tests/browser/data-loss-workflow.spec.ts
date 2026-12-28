@@ -11,7 +11,7 @@ async function workflow(server: Server): Promise<Editor> {
   const start = (n: number, label: string, note: string) => ({ id: `n_start00${n}`, type: "trigger.manual", typeVersion: 1, label, note, position: { x: 0, y: n * 160 }, disabled: false, config: {} });
   const draft = (first: string) => server.command({ action: "workflow.draft", pageId: id, graph: { nodes: [start(1, first, "Eins"), start(2, "Zweiter", "Zwei")], edges: [] } });
   await draft("Erster");
-  const nodes = async () => (await (await server.request.get(`/api/pages/${id}`)).json()).workflow.draft.graph.nodes as { label: string; note: string }[];
+  const nodes = async (): Promise<{ label: string; note: string }[]> => (await (await server.request.get(`/api/pages/${id}`)).json()).workflow.draft.graph.nodes;
   const notes = async () => (await nodes()).map((n) => n.note);
   // The panel of a node, opened if it is not.
   const note = async (page: Page, label: string) => {

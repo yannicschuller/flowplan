@@ -10,10 +10,10 @@ const note = (page: Page, n = 0) => board(page).locator(".wb-sticky").nth(n);
 async function whiteboard(server: Server): Promise<Editor> {
   const { id } = await createPage(server, "whiteboard", "Verlust Whiteboard");
   const read = async () => {
-    const { whiteboard: stored, snapshots } = await (await server.request.get(`/api/pages/${id}`)).json();
+    const { whiteboard: stored, snapshots }: { whiteboard: { state: string; generation: string }; snapshots: { id: string }[] } = await (await server.request.get(`/api/pages/${id}`)).json();
     const doc = new Y.Doc();
     Y.applyUpdate(doc, Buffer.from(stored.state, "base64"));
-    return { doc, generation: stored.generation as string, snapshots: snapshots as { id: string }[] };
+    return { doc, generation: stored.generation, snapshots };
   };
   const texts = async () => [...(await read()).doc.getMap<Y.Map<unknown>>("items").values()].map((item) => String(item.get("text") ?? ""));
   const { doc, generation } = await read();

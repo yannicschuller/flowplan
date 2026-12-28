@@ -1559,26 +1559,6 @@ function DatabaseViewBody({
     if (!picked) delete calculations[f.id];
     return updateView({ calculations }).catch(reportError);
   }
-  // "Filter" in a column header's menu (#1793): the filter row (the sheet on
-  // phones) with a new condition on the column; the full editor for nested
-  // groups and where there is neither row nor sheet.
-  function addFilter(id: string) {
-    if (compact || (phoneLayout && !phoneBar) || hasNestedFilterGroups(effectiveFilterGroup(view))) {
-      setFilterStart(id);
-      return setFilterOpen(true);
-    }
-    if (phoneBar) {
-      setPhoneFilterSeed({ view: view.id, field: id });
-      return setPhoneSheet("filter");
-    }
-    setFilterRowView(view.id);
-    setFilterRowSeed({ view: view.id, field: id });
-    setFilterRowMount((n) => n + 1);
-  }
-  function closeFilters() {
-    setFilterStart(undefined);
-    setFilterOpen(false);
-  }
   // "Fit width to content" (#796): measured in the rows on screen, saved
   // like a drag.
   async function fitColumns(ids: string[]) {
@@ -2543,6 +2523,26 @@ function DatabaseViewBody({
   // The sheet's body spends the seed when it goes (the sheet closed, the
   // phone turned past the breakpoint): no later sheet takes it again.
   const spendPhoneFilterSeed = useCallback(() => () => setPhoneFilterSeed(null), []);
+  // "Filter" in a column header's menu (#1793): the filter row (the sheet on
+  // phones) with a new condition on the column; the full editor for nested
+  // groups and where there is neither row nor sheet.
+  function addFilter(id: string) {
+    if (compact || (phoneLayout && !phoneBar) || hasNestedFilterGroups(effectiveFilterGroup(view))) {
+      setFilterStart(id);
+      return setFilterOpen(true);
+    }
+    if (phoneBar) {
+      setPhoneFilterSeed({ view: view.id, field: id });
+      return setPhoneSheet("filter");
+    }
+    setFilterRowView(view.id);
+    setFilterRowSeed({ view: view.id, field: id });
+    setFilterRowMount((n) => n + 1);
+  }
+  function closeFilters() {
+    setFilterStart(undefined);
+    setFilterOpen(false);
+  }
   const choosePhoneSheet = (next: PhoneSheet) => {
     setPhoneSheet(next);
     setPhoneFilterSeed(null);

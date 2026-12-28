@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 process.env.TZ = "Europe/Berlin";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-times-"));
@@ -25,10 +26,10 @@ const BERLIN = "Europe/Berlin";
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Anna", "anna@example.test");
-const anna = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+const anna: Identity = { id: uid, name: "Anna", email: "anna@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const db = ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Termine", kind: "database" })) as { id: string }).id;
+const db = createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Termine", kind: "database" })).id;
 {
   const at = (await one<{ version: number; views: string }>("SELECT version,views FROM databases WHERE page_id=?", db))!;
   await command(anna, {
@@ -46,8 +47,8 @@ const db = ((await command(anna, { action: "page.create", workspaceId: wid, spac
   });
 }
 const add = async (title: string, cells: Record<string, string>) =>
-  ((await command(anna, { action: "row.create", pageId: db, cells: { title, status: "Offen", who: anna.id, ...cells } })) as { id: string }).id;
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, string>;
+  createdResult(await command(anna, { action: "row.create", pageId: db, cells: { title, status: "Offen", who: anna.id, ...cells } })).id;
+const cellsOf = async (rowId: string): Promise<Record<string, string>> => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells);
 
 test("another day keeps the time of day, also when the clocks change in between", () => {
   const item = { due: "2027-03-26", dueAt: "2027-03-26T08:00:00Z", canTime: true };
