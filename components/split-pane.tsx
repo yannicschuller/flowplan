@@ -179,6 +179,7 @@ export function SplitPane({
   spaces,
   recordParents,
   allPagesWide,
+  wideFromAbove,
   onAddSubPage,
   onChanged,
   reloadRef,
@@ -208,6 +209,8 @@ export function SplitPane({
   recordParents: { pageId: string; rowId: string }[] | undefined;
   // "Volle Breite" for every page (lib/page-width-pref.ts).
   allPagesWide: boolean;
+  // Folders at full width through a folder above them (lib/folder-width.ts).
+  wideFromAbove: ReadonlySet<string>;
   // "Unterseite hinzufügen": the new-page dialog of the main frame.
   onAddSubPage: (parentId: string, spaceId: string) => void;
   // After a change made here: the main frame and the tree follow.
@@ -539,7 +542,7 @@ export function SplitPane({
           {loading ? (
             <PageLoadingContent
               page={page}
-              fullWidth={showsFullWidth(page?.full_width, allPagesWide)}
+              fullWidth={showsFullWidth(page?.full_width || (page && wideFromAbove.has(page.id)), allPagesWide)}
               editable={!page || openMode({ id: page.id, spaceId: page.space_id, offline: page.offline }) !== "read"}
             />
           ) : !data ? (
@@ -547,7 +550,7 @@ export function SplitPane({
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
             </article>
           ) : (
-            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom, extra: `${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}>
+            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width || wideFromAbove.has(data.page.id), allPagesWide), blockRoom: !!blockRoom, extra: `${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}>
               {!boardFull && !compactHead && <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />}
               {!boardFull && !compactHead && pageHead}
               {!boardFull && !compactHead && pageMeta}

@@ -484,6 +484,7 @@ import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/lib/postpone-options-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
 import { fullWidthPagesOf, showsFullWidth } from "@/lib/page-width-pref";
+import { foldersWideFromAbove } from "@/lib/folder-width";
 import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
 import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-client";
 import { visiblePoll } from "@/lib/visible-poll";
@@ -3972,6 +3973,9 @@ export default function WorkspaceApp({
   const compactHead = screen === "page" && !!data && !data.locked && compactHeaderOn(data.page, data.database?.settings);
   // Drafts of saved templates (#461) are opened from the templates only:
   // not in the tree, the pickers or the lists.
+  // Folders at full width through a folder above them (#1899).
+  const wideFromAbove = useMemo(() => foldersWideFromAbove(boot.pages), [boot.pages]);
+  const showsWide = (page: { id: string; full_width?: number } | null | undefined) => showsFullWidth(page?.full_width || (page && wideFromAbove.has(page.id)), allPagesWide);
   const activePages = useMemo(() => titledPages.filter((p) => !p.deleted_at && !p.template_draft), [titledPages]),
     // By id, once per page list: the tree looks parents up in every render.
     activeById = useMemo(() => new Map(activePages.map((p) => [p.id, p])), [activePages]),
@@ -7371,6 +7375,19 @@ export default function WorkspaceApp({
         )}
       </>
     ) : null;
+  // "Auch in Unterordnern" (#1899) below a folder's "Volle Breite".
+  const subfoldersWide = (folder: Page) => (
+    <PageMenu.CheckboxItem
+      className="dropdown-item"
+      checked={!!folder.full_width_below || wideFromAbove.has(folder.id)}
+      disabled={wideFromAbove.has(folder.id)}
+      onSelect={() => void act({ action: "page.update", pageId: folder.id, patch: { full_width_below: !folder.full_width_below } })}
+    >
+      <FolderSimple />
+      {t("Auch in Unterordnern", "Subfolders as well")}
+      <MenuSwitch on={!!folder.full_width_below || wideFromAbove.has(folder.id)} />
+    </PageMenu.CheckboxItem>
+  );
   return (
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>
@@ -8609,8 +8626,8 @@ export default function WorkspaceApp({
                           applies for everyone else. */}
                       <PageMenu.CheckboxItem
                         className="dropdown-item"
-                        checked={showsFullWidth(data.page.full_width, allPagesWide)}
-                        disabled={allPagesWide}
+                        checked={showsWide(data.page)}
+                        disabled={allPagesWide || wideFromAbove.has(data.page.id)}
                         title={
                           allPagesWide
                             ? t(
@@ -8629,9 +8646,10 @@ export default function WorkspaceApp({
                       >
                         <ArrowsOutLineHorizontal />
                         {t("Volle Breite", "Full width")}
-                        {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
-                        <MenuSwitch on={showsFullWidth(data.page.full_width, allPagesWide)} />
+                        {allPagesWide ? <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small> : wideFromAbove.has(data.page.id) && <small className="dropdown-hint">{t("Vom Ordner darüber", "From the folder above")}</small>}
+                        <MenuSwitch on={showsWide(data.page)} />
                       </PageMenu.CheckboxItem>
+                      {data.page.kind === "folder" && mayEdit && subfoldersWide(data.page)}
                       {/* "Kompakter Kopf" (#1078, lib/compact-header.ts):
                           stored with the database, for everyone. */}
                       {data.page.kind === "database" && mayEdit && !data.locked && !recordFull && (
@@ -9123,7 +9141,7 @@ export default function WorkspaceApp({
               <div className={pageLoadingLayoutClass(pageSkeletonVariant(openingPage?.kind))}>
                 <PageLoadingContent
                   page={openingPage}
-                  fullWidth={showsFullWidth(openingPage?.full_width, allPagesWide)}
+                  fullWidth={showsWide(openingPage)}
                   editable={!!openingPage && writesIn(openingPage.space_id) && openMode({ id: openingPage.id, spaceId: openingPage.space_id, offline: openingPage.offline }) !== "read"}
                   view={viewShapeOf(pageId)}
                 />
@@ -9146,7 +9164,7 @@ export default function WorkspaceApp({
               <div className={`page-layout ${comments && commentsShown && !recordFull && !commentsAbove ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
                 <article
                   data-revalidating={revalidating ? "true" : undefined}
-                  className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
+                  className={pageContentClass(data.page, { fullWidth: showsWide(data.page), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
                 >
                   {/* A record as a page of its own (#231): only the record. */}
                   {!recordFull && (<>
@@ -9876,6 +9894,7 @@ export default function WorkspaceApp({
                     spaces={boot.spaces}
                     recordParents={boot.recordParents}
                     allPagesWide={allPagesWide}
+                    wideFromAbove={wideFromAbove}
                     onAddSubPage={(parentId, spaceId) => addPage("document", parentId, spaceId)}
                     onChanged={() => void refresh().catch(() => {})}
                     reloadRef={reload}
@@ -11234,15 +11253,16 @@ export default function WorkspaceApp({
                         </PageMenu.Item>
                         <PageMenu.CheckboxItem
                           className="dropdown-item"
-                          checked={showsFullWidth(target.full_width, allPagesWide)}
-                          disabled={allPagesWide}
+                          checked={showsWide(target)}
+                          disabled={allPagesWide || wideFromAbove.has(target.id)}
                           onSelect={() => void act({ action: "page.update", pageId: target.id, patch: { full_width: !target.full_width } })}
                         >
                           <ArrowsOutLineHorizontal />
                           {t("Volle Breite", "Full width")}
-                          {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
-                          <MenuSwitch on={showsFullWidth(target.full_width, allPagesWide)} />
+                          {allPagesWide ? <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small> : wideFromAbove.has(target.id) && <small className="dropdown-hint">{t("Vom Ordner darüber", "From the folder above")}</small>}
+                          <MenuSwitch on={showsWide(target)} />
                         </PageMenu.CheckboxItem>
+                        {target.kind === "folder" && subfoldersWide(target)}
                       </PageMenu.Sub>
                     )}
                     <PageMenu.More>
@@ -11551,6 +11571,7 @@ export default function WorkspaceApp({
         spaces={boot.spaces}
         recordParents={boot.recordParents}
         allPagesWide={allPagesWide}
+        wideFromAbove={wideFromAbove}
         onAddSubPage={(parentId, spaceId) => {
           setCenterId(null);
           addPage("document", parentId, spaceId);

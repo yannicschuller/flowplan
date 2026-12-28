@@ -2288,10 +2288,19 @@ function migrate(d: DatabaseSync) {
   // office_updates, there only while somebody edits a file. An older version
   // ignores them, so no new number.
   migrateOfficeLive(d);
+  // Full width for a folder's subfolders as well (#1899,
+  // lib/folder-width.ts): pages.full_width_below. An older version ignores
+  // the column and shows the subfolders at their own width, so the number stays.
+  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "full_width_below"))
+    d.exec("ALTER TABLE pages ADD COLUMN full_width_below INTEGER NOT NULL DEFAULT 0");
   // Schema 226 – apps that connect to /api/mcp by signing in (#1862,
   // lib/oauth.ts). A connection has its row in api_tokens; an older version
   // would show it as a personal token without its app, hence the number.
   migrateConnectedApps(d);
+  // Earlier SCIM ids of merged accounts (lib/scim.ts, lib/account-merge.ts):
+  // scim_user_aliases. An older version ignores the table and answers such
+  // an id with 404, as before; the rows go with the account. No new number.
+  migrateScimAliases(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4605,6 +4614,12 @@ export function migrateCollectLinks(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS collect_visits_last ON collect_visits(last_at);
     CREATE TABLE IF NOT EXISTS collect_files(id TEXT PRIMARY KEY,visit_id TEXT NOT NULL REFERENCES collect_visits(id) ON DELETE CASCADE,file_id TEXT UNIQUE REFERENCES files(id) ON DELETE CASCADE,upload_id TEXT,name TEXT NOT NULL,size INTEGER NOT NULL,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS collect_files_visit ON collect_files(visit_id);`);
+}
+// scim_user_aliases: the SCIM id of an account that was merged into another
+// one with a SCIM id of its own. Only GET /Users/{id} follows it.
+export function migrateScimAliases(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS scim_user_aliases(scim_id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS scim_user_aliases_user ON scim_user_aliases(user_id);`);
 }
 // Flowplan's own office editors (lib/office-live.ts).
 // office_rooms: one editing session of a file. last_seq, saved_seq, state_seq:

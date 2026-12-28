@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Selbst gehostet mit S3: Lokale Kopien lassen sich nach einer Zeit ohne Nutzung automatisch entfernen, etwa nach 7 Tagen. Der Bucket behält alle Dateien.",
+  "en": "Self-hosted with S3: local copies can be removed automatically after a time without use, such as 7 days. The bucket keeps every file.",
+  "fr": "Auto-hébergé avec S3 : les copies locales peuvent être supprimées automatiquement après une période sans utilisation, par exemple 7 jours. Le bucket garde tous les fichiers.",
+  "zh": "使用 S3 自托管：本地副本可在一段时间未使用后自动移除，例如 7 天。存储桶保留所有文件。",
+  "issues": [
+    1896
+  ]
+}

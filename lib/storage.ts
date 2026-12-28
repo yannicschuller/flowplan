@@ -28,7 +28,8 @@
 // the bucket always stay. Whole-instance copies (backup, SFTP mirror, move)
 // read the evicted ones from the bucket without putting them back into the
 // cache (withUploadFile, openUploadStream). The SQLite database is never
-// part of this.
+// part of this. S3_LOCAL_CACHE_MAX_AGE (#1896, e.g. "7d") removes what was
+// not used for that long as well, alone or together with the size limit.
 import { AwsClient } from "aws4fetch";
 import { createReadStream, createWriteStream, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
@@ -252,7 +253,7 @@ export async function setupStorage(d?: DatabaseSync) {
       })
       .catch((error) => console.error("Dateispeicher: LISTEN fehlgeschlagen, nur die Abfrage alle 15 s", (error as Error).message));
   setImmediate(kickStorage);
-  // In cluster mode and with S3_LOCAL_CACHE the local folder is a cache of
+  // In cluster mode and with S3_LOCAL_CACHE(_MAX_AGE) the local folder is a cache of
   // the bucket: files come when a request needs them (ensureLocal), not all
   // at every start (that would refill what was evicted on purpose), and the
   // least used go again when it grows past the limit – at the start, after
@@ -260,10 +261,15 @@ export async function setupStorage(d?: DatabaseSync) {
   const raw = process.env.S3_LOCAL_CACHE?.trim();
   if (raw && parseCacheSize(raw) === null)
     console.error(`Dateispeicher: S3_LOCAL_CACHE="${raw.slice(0, 40)}" nicht verstanden (z. B. 2GB, 500MB) – alle Dateien bleiben lokal.`);
+  const rawAge = process.env.S3_LOCAL_CACHE_MAX_AGE?.trim();
+  if (rawAge && parseCacheAge(rawAge) === null)
+    console.error(`Dateispeicher: S3_LOCAL_CACHE_MAX_AGE="${rawAge.slice(0, 40)}" nicht verstanden (z. B. 7d, 24h) – keine Zeitgrenze.`);
   if (!localCacheMode()) setImmediate(() => void hydrate());
   else {
     const limit = cacheLimitBytes();
-    if (!clusterMode()) console.log(`Dateispeicher: lokaler Zwischenspeicher auf ${formatSize(limit)} begrenzt (S3_LOCAL_CACHE), der Bucket hält alle Dateien.`);
+    const maxAge = cacheMaxAgeMs();
+    if (!clusterMode() && limit) console.log(`Dateispeicher: lokaler Zwischenspeicher auf ${formatSize(limit)} begrenzt (S3_LOCAL_CACHE), der Bucket hält alle Dateien.`);
+    if (maxAge) console.log(`Dateispeicher: lokale Kopien gehen nach ${Math.round(maxAge / 360_000) / 10} Stunden ohne Nutzung (S3_LOCAL_CACHE_MAX_AGE), der Bucket hält alle Dateien.`);
     current.prune = setInterval(() => schedulePrune(0), 5 * 60_000);
     current.prune.unref?.();
     schedulePrune(5_000);
@@ -764,11 +770,24 @@ export function cacheLimitBytes(env: Record<string, string | undefined> = proces
   if (configured) return configured;
   return clusterMode(env) ? Math.max(0, Number(env.FLOWPLAN_CACHE_MAX_MB) || 0) * 1024 * 1024 : 0;
 }
+// S3_LOCAL_CACHE_MAX_AGE (#1896): "7d", "24h", "90m", "2w", counted from the
+// last use. Empty or 0: no limit (0); not understood: null (then ignored,
+// with a log line).
+const AGE_UNITS: Record<string, number> = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 7 * 86_400_000 };
+export function parseCacheAge(value: string | undefined): number | null {
+  const text = (value ?? "").trim();
+  if (!text || text === "0") return 0;
+  const match = /^(\d+(?:[.,]\d+)?)\s*([mhdw])$/i.exec(text);
+  if (!match) return null;
+  return Math.floor(Number(match[1].replace(",", ".")) * AGE_UNITS[match[2].toLowerCase()]);
+}
+export const cacheMaxAgeMs = (env: Record<string, string | undefined> = process.env) => parseCacheAge(env.S3_LOCAL_CACHE_MAX_AGE) || 0;
 // Whether the uploads folder is only a cache of the bucket: cluster mode, or
-// a single instance with S3_LOCAL_CACHE. Without S3 never.
+// a single instance with S3_LOCAL_CACHE or S3_LOCAL_CACHE_MAX_AGE. Without
+// S3 never.
 export function localCacheMode(env: Record<string, string | undefined> = process.env) {
   if (!env.S3_BUCKET?.trim()) return false;
-  return clusterMode(env) || !!parseCacheSize(env.S3_LOCAL_CACHE);
+  return clusterMode(env) || !!parseCacheSize(env.S3_LOCAL_CACHE) || !!cacheMaxAgeMs(env);
 }
 
 // When each file was last used: in memory (a Map entry per read, nothing
@@ -837,11 +856,13 @@ const CACHE_GRACE_MS = 10 * 60_000;
 // round (scheduled right away when the cache is still too full) goes on.
 const PRUNE_CHECKS = 200;
 
-// Removes the least recently used files confirmed in the bucket until the
-// cache is below 80 % of the limit. Returns what was removed.
-export async function pruneUploadCache(now = Date.now(), limit = cacheLimitBytes()) {
+// Removes files confirmed in the bucket, the least recently used first:
+// all not used for longer than maxAge (0: no such limit), and once the
+// cache is above the size limit (0: none) more until it is below 80 % of
+// it. Returns what was removed.
+export async function pruneUploadCache(now = Date.now(), limit = cacheLimitBytes(), maxAge = cacheMaxAgeMs()) {
   const config = storageConfig();
-  if (!config || !localCacheMode() || !limit) return { removed: 0, bytes: 0 };
+  if (!config || !localCacheMode() || (!limit && !maxAge)) return { removed: 0, bytes: 0 };
   flushUseStamps();
   let names: string[] = [];
   try {
@@ -869,14 +890,23 @@ export async function pruneUploadCache(now = Date.now(), limit = cacheLimitBytes
   let removed = 0,
     bytes = 0,
     checks = 0;
-  if (total > limit) {
+  const full = !!limit && total > limit;
+  const expired = (file: { at: number }) => !!maxAge && now - file.at > maxAge;
+  // Stopped at the checks of one round with more to do.
+  let more = false;
+  if (full || files.some(expired)) {
     const sealed = new Map((await all<{ key: string; key_id: string }>("SELECT key,key_id FROM storage_sealed")).map((r) => [String(r.key), String(r.key_id ?? "")]));
     const queued = new Set((await all<{ key: string }>("SELECT key FROM storage_queue")).map((r) => String(r.key)));
     // Checked and not confirmed: asked again after an hour at the earliest.
     const unverified = (cacheState.flowplanCacheUnverified ??= new Map());
     for (const file of files.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key))) {
-      if (total <= limit * 0.8 || checks >= PRUNE_CHECKS) break;
       if (now - file.at < CACHE_GRACE_MS) break; // the rest is newer
+      // The oldest come first: past the last expired one only the size counts.
+      if (!expired(file) && !(full && total > limit * 0.8)) break;
+      if (checks >= PRUNE_CHECKS) {
+        more = true;
+        break;
+      }
       const keyId = sealed.get(file.key);
       if (keyId === undefined || queued.has(file.key) || inUse().has(file.key) || now - (unverified.get(file.key) ?? -Infinity) < 3_600_000) continue;
       checks++;
@@ -906,7 +936,7 @@ export async function pruneUploadCache(now = Date.now(), limit = cacheLimitBytes
   }
   if (removed) console.log(`Dateispeicher: ${removed} Dateien (${formatSize(bytes)}) aus dem lokalen Zwischenspeicher entfernt, sie liegen im Bucket`);
   await recordCacheStats(now, limit, files.length - removed, total);
-  if (total > limit * 0.8 && checks >= PRUNE_CHECKS) schedulePrune(1_000);
+  if (more) schedulePrune(1_000);
   return { removed, bytes };
 }
 async function recordCacheStats(now: number, limit: number, localFiles: number, localBytes: number) {
@@ -923,7 +953,7 @@ async function recordCacheStats(now: number, limit: number, localFiles: number, 
 // One round at a time; a later request for one moves it no further out.
 function schedulePrune(delay: number) {
   const s = state.flowplanStorage;
-  if (!s || !localCacheMode() || !cacheLimitBytes()) return;
+  if (!s || !localCacheMode() || !(cacheLimitBytes() || cacheMaxAgeMs())) return;
   if (s.pruneSoon) {
     if (delay) return;
     clearTimeout(s.pruneSoon);
@@ -939,7 +969,8 @@ function schedulePrune(delay: number) {
   s.pruneSoon.unref?.();
 }
 // For Admin → Storage & backup and /api/health: the cache's limit (0: none,
-// cluster mode without FLOWPLAN_CACHE_MAX_MB), what is here and what only
+// cluster mode without FLOWPLAN_CACHE_MAX_MB, or only an age limit), the age
+// limit in seconds (0: none), what is here and what only
 // in the bucket – from the last round, counted now when that is older than
 // a quarter of an hour. null: no cache (every file stays local).
 export async function uploadCacheStatus(now = Date.now()) {
@@ -964,6 +995,7 @@ export async function uploadCacheStatus(now = Date.now()) {
   }
   return {
     limitBytes: stats.limit,
+    maxAgeSeconds: Math.round(cacheMaxAgeMs() / 1000),
     bytes: stats.bytes,
     files: stats.files,
     onlyInBucketFiles: stats.remoteFiles,

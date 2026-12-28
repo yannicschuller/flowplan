@@ -31,6 +31,12 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 - In ein ZIP passen höchstens 20.000 Dateien und 50 GB, und pro Person laufen zwei gleichzeitig.
 - Wird eine Datei während des Downloads gelöscht, nennt sie `Fehlende Dateien.txt` im ZIP.
 
+## Volle Breite mit Unterordnern {since=0.17.1}
+
+Im Menü **⋯** des Ordners oder im Seitenbaum steht unter **Darstellung** neben **Volle Breite** der Schalter **Auch in Unterordnern**. Er zeigt den Ordner und alle Unterordner in voller Breite, auf jeder Ebene und auch die, die später dazukommen. Dokumente und Datenbanken im Ordner behalten ihre eigene Breite.
+
+In den Unterordnern steht dann „Vom Ordner darüber“. Schaltest du es oben wieder aus, hat jeder Unterordner wieder seine eigene Einstellung.
+
 ## Dateien finden und ansehen {since=0.17.0}
 
 - **Liste oder Kacheln**: Der Umschalter rechts oben wechselt die Darstellung. Das Gerät merkt sie sich, ebenso die Sortierung nach Name, Datum, Größe, Art oder Person.

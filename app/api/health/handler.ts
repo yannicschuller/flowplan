@@ -86,6 +86,7 @@ export async function GET(request: Request) {
               ? {
                   localCache: {
                     limitBytes: cache.limitBytes,
+                    maxAgeSeconds: cache.maxAgeSeconds,
                     bytes: cache.bytes,
                     files: cache.files,
                     onlyInBucketFiles: cache.onlyInBucketFiles,

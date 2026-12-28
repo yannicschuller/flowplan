@@ -2508,11 +2508,13 @@ async function runCommand(
             cover_position: z.number().finite().min(0).max(100).optional(),
             locked: z.boolean().optional(),
             full_width: z.boolean().optional(),
+            full_width_below: z.boolean().optional(),
             caption_numbers: z.boolean().optional(),
             font: z.enum(["sans", "serif", "mono"]).optional(),
             icon_size: iconSizeSchema.optional(),
           })
           .parse(b.patch);
+        if (data.full_width_below && p.kind !== "folder") throw new HttpError(400, NOT_A_FOLDER);
         if (data.cover !== undefined || data.cover_position !== undefined) {
           if (p.locked && data.locked !== false)
             throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
@@ -2539,7 +2541,7 @@ async function runCommand(
         if (data.icon !== undefined) await validateIcon(p.id, data.icon);
         if (data.title !== undefined && data.title !== p.title)
           afterCommit.push(...await followRename(user, p.workspace_id, { pageId: p.id }, p.title, data.title));
-        for (const [key, val] of Object.entries(data))
+        for (const [key, val] of Object.entries(p.kind === "folder" ? folderWidthPatch(data) : data))
           await run(
             `UPDATE pages SET ${key}=?,updated_at=? WHERE id=?`,
             typeof val === "boolean" ? Number(val) : val, nowText(),
@@ -6571,7 +6573,8 @@ import { copyPublication } from "./publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "./row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "./file-trash";
 import { renameFile } from "./file-rename-server";
-import { copyFiles, folderRevision, moveCheck, moveFiles } from "./folders";
+import { NOT_A_FOLDER, copyFiles, folderRevision, moveCheck, moveFiles } from "./folders";
+import { folderWidthPatch } from "./folder-width";
 import { useFile } from "./file-links";
 import { mediaToPage, mediaToRecord } from "./media-reuse";
 import { mergeFiles } from "./file-duplicates";
