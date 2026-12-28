@@ -47,10 +47,11 @@ async function signUp(page: Page, ctx: SceneContext, name: string) {
   if (!response.ok()) throw new Error(`register: ${response.status()}`);
   await page.request.post(`${ctx.origin}/api/command`, { headers: { origin: ctx.origin }, data: { action: "profile.onboarded" } });
 }
-async function share(page: Page, ctx: SceneContext) {
+// `shot`: a way that opens it twice takes the menu's picture once.
+async function share(page: Page, ctx: SceneContext, shot = true) {
   if (!ctx.phone) return await page.locator(".topbar .share-button").first().click();
   await button(page, "Page actions").click();
-  await ctx.shot("phone-page-menu", "where a phone has “Share”");
+  if (shot) await ctx.shot("phone-page-menu", "where a phone has “Share”");
   const menu = page.getByRole("menu").last();
   const entry = menu.getByRole("menuitem", { name: "Share", exact: true });
   if (!(await entry.count())) await menu.getByRole("menuitem", { name: "More …", exact: true }).click();
@@ -294,7 +295,7 @@ export const WAY_SCENES: Scene[] = [
     await guest.getByText("Fish rolls").first().waitFor(LONG_WAIT);
     await ctx.shot("09-guest-page", "the shared page", guest);
     await ctx.open(`#page=${pageId}`);
-    await share(page, ctx).catch(() => {});
+    await share(page, ctx, false).catch(() => {});
     await page.waitForTimeout(1000);
     await ctx.shot("10-owner", "the owner looks again: has the guest come?");
   }),
