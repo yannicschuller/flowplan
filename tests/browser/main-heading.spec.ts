@@ -20,7 +20,8 @@ test("the main heading is the page's title, a record's dialog names the record",
   const db = (await command({ action: "page.create", ...where, title: "Vorgänge", kind: "database" })).id as string;
   const row = (await command({ action: "row.create", pageId: db, cells: { title: "Angebot prüfen" } })).id as string;
 
-  const main = page.getByRole("heading", { level: 1 });
+  // By hand: Playwright reads an <h1> as level 1 even with an aria-level of its own.
+  const main = page.locator('[role="heading"][aria-level="1"], h1:not([aria-level])');
   await page.goto(`/#page=${doc}`);
   const text = page.getByLabel("Dokumentinhalt", { exact: true });
   await text.click();
@@ -28,7 +29,7 @@ test("the main heading is the page's title, a record's dialog names the record",
   await expect(text.locator("h1")).toHaveText("Ergebnisse");
   await expect(main).toHaveCount(1);
   await expect(main).toHaveAccessibleName("Protokoll der Runde");
-  await expect(text.getByRole("heading", { level: 2, name: "Ergebnisse" })).toBeVisible();
+  await expect(text.locator("h1")).toHaveAttribute("aria-level", "2");
 
   await page.goto(`/#page=${db}`);
   await expect(main).toHaveAccessibleName("Vorgänge");

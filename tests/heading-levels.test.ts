@@ -24,6 +24,15 @@ test("a document's headings are one level below the page's title", () => {
   assert.deepEqual([...root.querySelectorAll("[aria-level]")].map((h) => `${h.tagName} ${h.getAttribute("aria-level")}`), ["H1 2", "H2 3", "H4 5"]);
 });
 
+test("a document without level 1 headings already fits below the title", () => {
+  const without = html.replace("<h1>Ergebnisse</h1>", "");
+  assert.equal(headingLevels(documentSchema().nodeFromJSON(generateJSON(without, documentExtensions))).find().length, 0);
+  const root = new Window().document.createElement("div") as unknown as HTMLElement;
+  root.innerHTML = without;
+  applyHeadingLevels(root);
+  assert.equal(root.querySelectorAll("[aria-level]").length, 0);
+});
+
 test("every editor of a page's text has them, and the open page's heading says its title", () => {
   for (const file of ["editor", "encrypted-editor", "shared-editor"]) assert.match(readFileSync(`components/${file}.tsx`, "utf8"), /^\s+HeadingLevels,$/m, file);
   assert.match(readFileSync("components/read-only-document.tsx", "utf8"), /applyHeadingLevels\(root\)/);
