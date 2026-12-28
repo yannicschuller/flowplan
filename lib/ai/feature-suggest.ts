@@ -129,7 +129,7 @@ export async function suggestFeatures(user: Identity, raw: unknown, signal?: Abo
   const b = featureSuggestInput.parse(raw);
   if (b.workspaceId) await requireMember(user, b.workspaceId);
   // "KI" hidden in Settings → Funktionen: no free text for this person.
-  if (await hidesModule(user.id, "ai")) throw new HttpError(403, ct("Du hast KI unter Einstellungen → Funktionen ausgeblendet.", "You hid AI under Settings → Features."));
+  if (await hidesModule(user.id, "ai")) throw new HttpError(403, ct("KI ist unter Einstellungen → Funktionen für dich ausgeblendet.", "AI is hidden for you under Settings → Features."));
   const { token: _token, ...prompt } = featurePrompt({ text: b.text, locale: b.locale, audience: b.audience });
   const answer = await aiJson(user, "assistant", prompt, featureAnswerSchema, { workspaceId: b.workspaceId, signal });
   const blocks = parseFeatureBlocks(answer);
