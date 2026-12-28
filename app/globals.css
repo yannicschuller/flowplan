@@ -18181,7 +18181,9 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   background: var(--bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
-  z-index: 3;
+  /* Over the title card (3, app/whiteboard-title-card.css): on a phone held
+     sideways there is no room below it. */
+  z-index: 4;
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
 }
 .wb-zoom {

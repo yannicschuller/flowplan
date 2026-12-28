@@ -145,3 +145,45 @@ test("a task's date picker stays on a phone's screen, whichever way it is held",
     await expect(due).toBeVisible();
   }
 });
+
+test("back closes the options of a board's tool, the board stays; sideways nothing lies over them", async ({ page }) => {
+  test.skip(!onPhone(page), "Phones only.");
+  test.setTimeout(90_000);
+  const { create } = await setup(page);
+  const id = await create("Ebenen Tafel", "whiteboard");
+  await page.goto(`/#page=${id}`);
+  const dock = page.locator(".wb-dock");
+  await expect(dock).toBeVisible({ timeout: LOAD });
+  await page.waitForTimeout(1_000);
+  for (const [tool, options] of [
+    ["Notizzettel", "Zettelfarbe"],
+    ["Form", "Formen"],
+    ["Zeichnen", "Stift"],
+  ]) {
+    await dock.getByRole("button", { name: tool, exact: true }).click();
+    const panel = page.locator(".wb-shape-menu").and(page.getByLabel(options, { exact: true }));
+    await expect(panel).toBeVisible();
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    await expect(dock).toBeVisible();
+    expect(page.url()).toContain(id);
+  }
+  // Held sideways the title card reaches down to the options.
+  for (const height of [390, 340]) {
+    await page.setViewportSize({ width: 844, height });
+    const draw = dock.getByRole("button", { name: "Zeichnen", exact: true });
+    if ((await draw.getAttribute("aria-expanded")) !== "true") await draw.click();
+    const panel = page.locator(".wb-pen-menu");
+    await expect(panel).toBeVisible();
+    await expect
+      .poll(() =>
+        panel.locator(".wb-draw-switch button").evaluateAll((buttons) =>
+          buttons.every((el) => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }),
+        ),
+      )
+      .toBe(true);
+  }
+});

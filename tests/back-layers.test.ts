@@ -89,3 +89,16 @@ test("what closes on a press elsewhere and on Escape closes on back too", () => 
     .filter((name) => !EXEMPT[name] && !NOT_A_LAYER[name]);
   assert.deepEqual(missing, []);
 });
+
+test("the options of every whiteboard tool close on back and lie over the title card", () => {
+  // They are groups, not menus: the search above does not find them.
+  const board = readFileSync(join(root, "components/whiteboard/whiteboard.tsx"), "utf8");
+  assert.match(board, /useBackLayer\(menuFor === tool && TOOL_MENUS\.has\(tool\) && !shapeMenuOpen, \(\) => setMenuFor\(null\)\)/);
+  const layer = (file: string, selector: string) => {
+    const css = readFileSync(join(root, file), "utf8");
+    const at = css.indexOf(`\n${selector} {\n  position: absolute;`);
+    assert.ok(at >= 0, selector);
+    return Number(/z-index: (\d+)/.exec(css.slice(at, css.indexOf("}", at)))![1]);
+  };
+  assert.ok(layer("app/globals.css", ".wb-shape-menu") > layer("app/whiteboard-title-card.css", ".wb-title-card"));
+});
