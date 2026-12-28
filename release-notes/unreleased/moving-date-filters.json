@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Datumsfilter mit beweglichem Wert: „vor“, „nach“ oder „ist“ nehmen auch „Heute“, „Heute minus N Tage“ oder „Anfang der Woche“. „Fällig vor Heute“ zeigt jeden Tag alles Überfällige. Auch in Automationen und Workflows.",
+  "en": "Date filters with a moving value: “before”, “after” or “is” also take “Today”, “Today minus N days” or “Start of the week”. “Due before Today” shows what is overdue, every day anew. In automations and workflows too.",
+  "fr": "Filtres de date à valeur mobile : « avant », « après » ou « est » acceptent aussi « Aujourd’hui », « Aujourd’hui moins N jours » ou « Début de la semaine ». Les retards s’affichent ainsi chaque jour. Aussi dans les automatisations et les workflows.",
+  "zh": "日期筛选支持动态值：“早于”“晚于”或“是”也可选择“今天”“今天减 N 天”或“本周开始”。例如“截止日期早于今天”每天自动显示所有逾期内容。自动化和工作流中同样可用。",
+  "issues": [
+    1863
+  ]
+}

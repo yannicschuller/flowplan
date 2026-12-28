@@ -640,6 +640,7 @@ export type Field = {
     rules: ({
       field: string;
       op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
       value: string;
       timeZone?: string;
       days?: number;
@@ -784,6 +785,7 @@ export type View = {
   filters: ({
     field: string;
     op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+    /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
     value: string;
     timeZone?: string;
     days?: number;
@@ -796,6 +798,7 @@ export type View = {
     rules: ({
       field: string;
       op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
       value: string;
       timeZone?: string;
       days?: number;
@@ -808,6 +811,7 @@ export type View = {
       rules: ({
         field: string;
         op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
         value: string;
         timeZone?: string;
         days?: number;
@@ -820,6 +824,7 @@ export type View = {
         rules: ({
           field: string;
           op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
           value: string;
           timeZone?: string;
           days?: number;
@@ -832,6 +837,7 @@ export type View = {
           rules: ({
             field: string;
             op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
             value: string;
             timeZone?: string;
             days?: number;
@@ -3759,6 +3765,7 @@ export type CommandDatabaseSettings = {
       conditions?: ({
         field: string;
         op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
         value: string;
         timeZone?: string;
         days?: number;
@@ -5094,6 +5101,7 @@ export type CommandDatabaseUpdate = {
       rules: ({
         field: string;
         op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
         value: string;
         timeZone?: string;
         days?: number;
@@ -5236,6 +5244,7 @@ export type CommandDatabaseUpdate = {
     filters: ({
       field: string;
       op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
       value: string;
       timeZone?: string;
       days?: number;
@@ -5248,6 +5257,7 @@ export type CommandDatabaseUpdate = {
       rules: ({
         field: string;
         op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
         value: string;
         timeZone?: string;
         days?: number;
@@ -5260,6 +5270,7 @@ export type CommandDatabaseUpdate = {
         rules: ({
           field: string;
           op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
           value: string;
           timeZone?: string;
           days?: number;
@@ -5272,6 +5283,7 @@ export type CommandDatabaseUpdate = {
           rules: ({
             field: string;
             op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
             value: string;
             timeZone?: string;
             days?: number;
@@ -5284,6 +5296,7 @@ export type CommandDatabaseUpdate = {
             rules: ({
               field: string;
               op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+              /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
               value: string;
               timeZone?: string;
               days?: number;

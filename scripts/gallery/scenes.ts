@@ -5663,6 +5663,31 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // Overdue and planned soon (#1863): dates compared with moving values.
+    id: "database-filter-moving-date",
+    group: "Databases",
+    title: "Filter with moving dates",
+    covers: ["components/moving-date.tsx", "app/moving-date.css", "lib/moving-dates.ts", "components/database-filter-editor.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Planned work" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      const rule = (op: string, value: string) => ({ kind: "condition", field: "planned", op, value, timeZone: "Europe/Berlin" });
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Task", type: "text" },
+          { id: "planned", name: "Planned", type: "date" },
+        ],
+        views: [{ id: "table", name: "To reschedule", type: "table", filters: [], sorts: [], default: true, filterGroup: { kind: "group", join: "and", rules: [rule("before", "@today"), rule("on_or_after", "@today-90"), rule("neq", "2026-01-01")] } }],
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page.getByLabel("Filter value: fixed or moving", { exact: true }).first().waitFor();
+    },
+  },
+  {
     id: "database-filter-advanced",
     group: "Databases",
     title: "Advanced filter",
@@ -9061,7 +9086,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Workflow: conditions",
     devices: ["desktop"],
-    covers: ["components/workflow/config-form.tsx"],
+    covers: ["components/workflow/config-form.tsx", "components/moving-date.tsx"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Support requests" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
@@ -9079,7 +9104,7 @@ const dialogScenes: Scene[] = [
       });
       const id = await ctx.fixture({ kind: "workflow", title: "Remind about open requests" });
       const rule = (left: string, op: string, more: Record<string, unknown>) => ({ kind: "condition", left, op, value: "", ...more });
-      const rules = [rule("status", "none_of", { values: ["Closed"] }), rule("hours", "between", { value: "2", to: "8" }), rule("due", "in_relative", { value: "next_days", days: 14 })];
+      const rules = [rule("status", "none_of", { values: ["Closed"] }), rule("hours", "between", { value: "2", to: "8" }), rule("due", "in_relative", { value: "next_days", days: 14 }), rule("due", "on_or_after", { value: "@today-30" })];
       await ctx.command({
         action: "workflow.draft",
         pageId: id,

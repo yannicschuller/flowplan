@@ -1,6 +1,6 @@
 // One condition of Find, If or Switch: how the editor changes it and the
 // filter it stands for (lib/database-filters.ts). Client-safe.
-import { isZonedDateCondition, multiValueOperators } from "../database-filters";
+import { isZonedDateCondition, movedByOperator, multiValueOperators } from "../database-filters";
 import { isRelativeOperator, relativeCellDay } from "../relative-dates";
 import type { Field, Filter } from "../types";
 import type { WorkflowCondition, WorkflowConditionGroup } from "./catalog";
@@ -20,14 +20,19 @@ export const comparedValues = (c: Comparison): string[] => (c.values?.length ? c
 // filter editor (components/database-filter-editor.tsx).
 export function withOperator<C extends Comparison>(c: C, op: string): C {
   const relative = isRelativeOperator(c.op);
-  const values = relative ? [] : multiValueOperators.has(c.op) ? comparedValues(c) : c.value?.trim() ? [c.value] : [];
-  const next: C = { ...c, op, value: values[0] || (relative ? "" : c.value || "") };
+  // Periods and moving dates (#1863) turn into each other.
+  const moved = movedByOperator(c as Pick<Filter, "op"> & { value?: string }, op);
+  const values = multiValueOperators.has(c.op) ? comparedValues(c) : (moved?.value ?? c.value ?? "").trim() ? [(moved?.value ?? c.value)!] : [];
+  const next: C = { ...c, op, value: moved?.value ?? (values[0] || c.value || "") };
   delete next.values;
   delete next.to;
   delete next.days;
   if (multiValueOperators.has(op)) return { ...next, value: "", values };
-  if (isRelativeOperator(op)) return { ...next, value: relative ? c.value : "today", ...(relative && c.days !== undefined ? { days: c.days } : {}) };
-  return op === "between" ? { ...next, to: c.to || "" } : next;
+  if (isRelativeOperator(op)) {
+    const days = relative ? c.days : moved?.days;
+    return { ...next, ...(days !== undefined ? { days } : {}) };
+  }
+  return op === "between" ? { ...next, to: moved?.to ?? c.to ?? "" } : next;
 }
 
 const DAY = 86_400_000;

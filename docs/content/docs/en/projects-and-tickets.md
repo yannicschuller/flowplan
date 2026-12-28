@@ -64,7 +64,7 @@ The rules apply everywhere: table and board, bulk edits, guests and the Git conn
 **… → Automations** takes care of recurring steps in the form *When … only if … then …*:
 
 - **When**: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an [SLA](#sla) deadline is at risk or missed, or it is time according to a schedule (see [Scheduled automations](#scheduled-automations)).
-- **Only if** (optional): conditions such as “Priority is High” or “Assignee is empty”.
+- **Only if** (optional): conditions such as “Priority is High”, “Assignee is empty” or “Due before [Today](/databases#filter-sort-group)”. {since=0.17.1}
 - **Then**: set properties, notify, **apply a template** or **create a task** (see [Creating tasks](#creating-tasks)).
   - Values for properties can be fixed, or *today*, *now*, *the person who triggered it* or *the creator*.
   - You can notify the person in a person property, the creator, the person who triggered it or a specific member.

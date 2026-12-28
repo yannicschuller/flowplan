@@ -29,7 +29,7 @@
 import { all, sql } from "./db";
 import type { Param } from "./db-driver/types";
 import { cellLabels, computedCells, needsRelatedRows, queryRows, rowComparator, type QueryLabels } from "./database";
-import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "./database-filters";
+import { effectiveFilterGroup, filterCount, matchesFilterGroup, withoutMovingDates } from "./database-filters";
 import { resolveMeGroup } from "./me-filter";
 import { calendarDay } from "./relative-dates";
 import { isFormattedText } from "./inline-markdown";
@@ -324,7 +324,9 @@ function or(parts: (Fragment | null)[]): Fragment | null {
 // The filter group as SQL, true for at least every record
 // matchesFilterGroup() keeps; null when nothing can be narrowed. `hidden`:
 // properties whose cells the reader does not see (they count as empty).
-export function filterSql(group: FilterGroup, fields: Field[], hidden: Set<string> = new Set()): Fragment | null {
+// `now`: the moment moving dates (#1863) stand for a day, the same as for
+// matchesFilterGroup().
+export function filterSql(group: FilterGroup, fields: Field[], hidden: Set<string> = new Set(), now: Date = new Date()): Fragment | null {
   const d = dialect();
   const byId = new Map(fields.map((f) => [f.id, f]));
   const node = (g: FilterGroup): Fragment | null => {
@@ -336,7 +338,7 @@ export function filterSql(group: FilterGroup, fields: Field[], hidden: Set<strin
       // matchesFilterGroup(): a condition on an unknown property is false.
       if (!field) return FALSE;
       if (hidden.has(field.id)) return null;
-      return condition(d, rule, field, fields);
+      return condition(d, withoutMovingDates(rule, field, now), field, fields);
     });
     return g.join === "and" ? and(parts) : or(parts);
   };
@@ -427,7 +429,7 @@ export async function queryDatabaseRows(
   // "Ich" stands for the reader (lib/me-filter.ts).
   const group = resolveMeGroup(effectiveFilterGroup(view), fields, user.id);
   view = { ...view, filters: [], filterGroup: group };
-  const where = filterSql(group, fields, hidden);
+  const where = filterSql(group, fields, hidden, now);
   if (where === FALSE) return { total: 0, rows: [] };
   const byId = new Map(fields.map((f) => [f.id, f]));
   const sorts = view.sorts || [];

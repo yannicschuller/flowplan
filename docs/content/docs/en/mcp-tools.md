@@ -36,7 +36,7 @@ With `properties`, a new database from `create_page` gets exactly these [propert
 
 ## Database views {since=0.13.3}
 
-`set_view` creates a [view](/views), changes one (`view`: ID or name) or deletes it (`delete: true`): name, layout, `groupBy`, `subGroupBy`, date properties, `filters` or nested `filterGroup`, `sorts`, visible `properties` and layout settings. Errors list the valid properties, operators and layouts; `read_page` and `query_database` list the views. Conditions on properties you can't read stay hidden and unchanged.
+`set_view` creates a [view](/views), changes one (`view`: ID or name) or deletes it (`delete: true`): name, layout, `groupBy`, `subGroupBy`, date properties, `filters` or nested `filterGroup`, `sorts`, visible `properties` and layout settings. Errors list the valid properties, operators and layouts; `read_page` and `query_database` list the views. Conditions on properties you can't read stay hidden and unchanged. Date comparisons also take moving values: `@today`, `@yesterday`, `@tomorrow`, `@today-7`, `@today+30`, `@week_start`, `@week_end`, `@month_start`, `@month_end`, `@year_start`, `@year_end`. {since=0.17.1}
 
 ## Spaces {since=0.13.3}
 
