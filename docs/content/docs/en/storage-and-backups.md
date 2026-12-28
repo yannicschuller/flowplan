@@ -41,6 +41,7 @@ MinIO, Garage, SeaweedFS, AWS S3 and other S3-compatible services are suitable.
 On a small server the bucket can hold the files on its own: with `S3_LOCAL_CACHE=2GB` (or `500MB`, `1.5GB`; 1 GB = 1024 MB), `uploads/` becomes a cache of that size.
 
 - When it grows beyond the limit, Flowplan removes the **least recently used** files locally – at startup, after uploads and every five minutes, until the cache is below 80 % of the limit. Only files that are **confirmed in the bucket** go: uploaded, nothing left to do for them, and the object there has the right size. Files that are not yet (or no longer) in the bucket, files used or written in the last ten minutes and files being read stay.
+- **By time** {since=0.17.1}: `S3_LOCAL_CACHE_MAX_AGE=7d` (or `24h`) removes files not used for that long, even when there is room. The same conditions apply. Set alone, there is no size limit; with `S3_LOCAL_CACHE` both apply.
 - If a removed file is needed – a download, a preview, the offline copy, an export, text recognition –, Flowplan fetches it from the bucket. Files removed on purpose are not fetched back in the background.
 - Backups keep working: the instance backup, the [SFTP mirror](#backup-via-sftp) and the [instance move](/move-instance) read the files that are only in the bucket from there, without filling the cache again.
 - The limit is a target, not a hard cap: many uploads within a few minutes can exceed it for a short time. Leave room on the disk for that.

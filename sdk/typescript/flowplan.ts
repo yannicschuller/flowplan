@@ -613,6 +613,8 @@ export type Page = {
   locked: number;
   public_token: string | null;
   full_width: number;
+  /** 1 when a folder shows the folders below it at full width as well */
+  full_width_below?: number;
   /** 1 when captions of images, tables and code blocks are numbered */
   caption_numbers?: number;
   icon_size?: "" | "small" | "medium" | "large";
@@ -3253,6 +3255,8 @@ export type CommandPageUpdate = {
     cover_position?: number;
     locked?: boolean;
     full_width?: boolean;
+    /** Folders only: full width for this folder and every folder below it, also later ones. true switches full_width on as well; full_width false switches this off */
+    full_width_below?: boolean;
     /** Number the captions of images, tables and code blocks (Figure 1, Table 1, Listing 1) */
     caption_numbers?: boolean;
     font?: "sans" | "serif" | "mono";

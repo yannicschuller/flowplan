@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // Folders in the page tree (#1658): "New page" → "Ordner", files go up
 // through the button, are shown as a list and as tiles, renamed, selected
@@ -159,4 +160,51 @@ test("a published folder shows its files read-only", async ({ page, browser }, t
   expect((await visitor.request.get(href!)).status()).toBe(404);
   await context.close();
   await command({ action: "page.delete", pageId: root });
+});
+
+test("full width for a folder and its subfolders, also a new one (#1899)", async ({ page }, info) => {
+  const { command, folder } = await setup(page);
+  const tag = `${info.project.name}${Date.now()}`;
+  const top = await folder(`Breit ${tag}`);
+  const sub = await folder(`Unterordner ${tag}`, top);
+  const content = page.locator(".split-primary .page-content").first();
+  const openAppearance = async () => {
+    await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+    await menuLevel(page, "Darstellung");
+    const appearance = page.getByRole("menuitem", { name: "Darstellung", exact: true });
+    if (await appearance.count()) await appearance.click();
+  };
+  const width = page.getByRole("menuitemcheckbox", { name: /Volle Breite/ });
+  const below = page.getByRole("menuitemcheckbox", { name: /Auch in Unterordnern/ });
+  await page.goto(`/#page=${top}`);
+  await expect(content).toBeVisible({ timeout: 30_000 });
+  await expect(content).not.toHaveClass(/full-width/);
+  await openAppearance();
+  await expect(below).not.toBeChecked();
+  if (info.project.name !== "mobile") {
+    // Over to the submenu the way a hand moves (as in compact-header.spec.ts):
+    // a jump leaves the submenu's pointer grace area and closes it.
+    const box = (await below.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  }
+  await below.click();
+  await expect(content).toHaveClass(/full-width/);
+
+  const later = await folder(`Neu ${tag}`, sub);
+  await page.goto("about:blank");
+  await page.goto(`/#page=${later}`);
+  await expect(content).toHaveClass(/full-width/, { timeout: 30_000 });
+  await openAppearance();
+  await expect(width).toBeChecked();
+  await expect(width).toContainText("Vom Ordner darüber");
+  await expect(width).toHaveAttribute("aria-disabled", "true");
+  await expect(below).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+
+  // Off at the top: the subfolder is back to its own width.
+  await command({ action: "page.update", pageId: top, patch: { full_width_below: false } });
+  await page.goto("about:blank");
+  await page.goto(`/#page=${sub}`);
+  await expect(content).toBeVisible({ timeout: 30_000 });
+  await expect(content).not.toHaveClass(/full-width/);
 });

@@ -411,6 +411,7 @@ Page = TypedDict("Page", {
     "locked": Required[int],  # 1 when locked
     "public_token": Required[Optional[str]],
     "full_width": Required[int],
+    "full_width_below": int,  # 1 when a folder shows the folders below it at full width as well
     "caption_numbers": int,  # 1 when captions of images, tables and code blocks are numbered
     "icon_size": Literal["", "small", "medium", "large"],
     "font": Required[str],

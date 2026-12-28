@@ -66,6 +66,7 @@ import { CardCheck } from "./card-check";
 import { SharedInteractions } from "./shared-interactions";
 import { SharedCanvas } from "./shared-canvas";
 import { isEncryptedPage } from "@/lib/e2ee-server";
+import { folderWideFromAbove } from "@/lib/folder-width-server";
 import {
   PublicCalendar,
   PublicChart,
@@ -412,7 +413,7 @@ async function renderPublishedPage({
     );
   return (
     <main
-      className={`${publicPageClass({ wide: !!page.full_width, database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}${nodes ? " with-site-nav" : ""}`}
+      className={`${publicPageClass({ wide: !!page.full_width || (await folderWideFromAbove(page)), database: page.kind === "database", compactHeader: compactHead, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}${nodes ? " with-site-nav" : ""}`}
     >
       {/* The look of the workspace (#196) with the publication's own accent
           over it – its palette derived for light and dark (#732). */}

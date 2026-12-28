@@ -384,6 +384,8 @@ export const archiveSchema = z.object({
         meta: portableMetaSchema,
         locked: z.number().int().min(0).max(1),
         full_width: z.number().int().min(0).max(1),
+        // Folders: also for the folders below (#1899); left out when off.
+        full_width_below: z.number().int().min(0).max(1).optional(),
         // Numbered captions (#84); left out when off.
         caption_numbers: z.number().int().min(0).max(1).optional(),
         font: z.enum(["sans", "serif", "mono"]),
@@ -726,6 +728,7 @@ async function snapshotFor(user: Identity, wid: string) {
         ...((await portableMeta(p.id)) ? { meta: await portableMeta(p.id) } : {}),
         locked: p.locked,
         full_width: p.full_width,
+        ...(p.full_width_below ? { full_width_below: 1 } : {}),
         ...(p.caption_numbers ? { caption_numbers: 1 } : {}),
         font: p.font,
         form: await (async () => {
@@ -1646,8 +1649,10 @@ async function importEntries(
           p.font,
           p.journal_date ?? null,
         );
-      for (const p of data.pages)
+      for (const p of data.pages) {
         if (p.caption_numbers) await run("UPDATE pages SET caption_numbers=1 WHERE id=?", pageMap.get(p.id)!);
+        if (p.full_width_below) await run("UPDATE pages SET full_width_below=1 WHERE id=?", pageMap.get(p.id)!);
+      }
       // Tags and property definitions (#70): definitions only by workspace
       // owners, tags by members who may create them.
       const manageTaxonomy = await canManageTaxonomy(user, wid);

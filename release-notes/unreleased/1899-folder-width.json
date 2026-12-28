@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Volle Breite für einen Ordner samt allen Unterordnern, auch künftigen: im Ordnermenü Darstellung → Auch in Unterordnern.",
+  "en": "Full width for a folder with all its subfolders, later ones too: Appearance → Subfolders as well in the folder's menu.",
+  "fr": "Pleine largeur pour un dossier et tous ses sous-dossiers, même futurs : Apparence → Aussi dans les sous-dossiers dans le menu du dossier.",
+  "zh": "文件夹及其所有子文件夹（包括以后新建的）都可以全宽显示：文件夹菜单中的“外观 → 同时用于子文件夹”。",
+  "issues": [
+    1899
+  ]
+}

@@ -106,6 +106,18 @@ test("S3_LOCAL_CACHE: sizes, the cluster's limit as fallback, only with a bucket
   assert.equal(storage.localCacheMode({ S3_BUCKET: "b", FLOWPLAN_CLUSTER: "1" }), true);
 });
 
+test("S3_LOCAL_CACHE_MAX_AGE (#1896): durations, a cache of its own, only with a bucket", () => {
+  assert.equal(storage.parseCacheAge("7d"), 7 * 24 * HOUR);
+  assert.equal(storage.parseCacheAge(" 24 H "), 24 * HOUR);
+  assert.equal(storage.parseCacheAge("90m"), 1.5 * HOUR);
+  assert.equal(storage.parseCacheAge("2w"), 14 * 24 * HOUR);
+  for (const off of ["", undefined, "0"]) assert.equal(storage.parseCacheAge(off), 0);
+  for (const wrong of ["7", "-1d", "sieben Tage", "7 days", "1y"]) assert.equal(storage.parseCacheAge(wrong), null, wrong);
+  assert.equal(storage.localCacheMode({ S3_LOCAL_CACHE_MAX_AGE: "7d" }), false, "ignored without S3");
+  assert.equal(storage.localCacheMode({ S3_BUCKET: "b", S3_LOCAL_CACHE_MAX_AGE: "7d" }), true);
+  assert.equal(storage.localCacheMode({ S3_BUCKET: "b", S3_LOCAL_CACHE_MAX_AGE: "bald" }), false, "not understood: ignored");
+});
+
 const files: Record<string, string> = {};
 test("least recently used first – and only files confirmed in the bucket", async () => {
   for (const name of ["a", "b", "c", "d", "unconfirmed", "wrongSize", "vanished", "queued"]) files[name] = await stored(randomBytes(100_000), `${name}.bin`);
@@ -153,6 +165,39 @@ test("reading a file moves it to the end of the order (kept across restarts as m
   assert.equal(here(files.d), false, "not read since – it went instead");
   assert.ok(Date.now() - statSync(join(uploads, files.c)).mtimeMs < 60_000, "the use was written as mtime");
   assert.equal(existsSync(leftover), false, "leftover temporary file removed");
+});
+
+test("not used for too long: goes below the size limit too, everything else stays (#1896)", async () => {
+  const now = Date.now();
+  // The files of the tests above are out of it.
+  for (const name of readdirSync(uploads).filter(storage.validKey)) age(name, now);
+  const names = ["expired", "young", "read", "open", "due", "unsealed"] as const;
+  const f = {} as Record<(typeof names)[number], string>;
+  for (const name of names) {
+    f[name] = await stored(randomBytes(1000), `${name}.bin`);
+    age(f[name], name === "young" ? now - 23 * HOUR : now - 25 * HOUR);
+  }
+  await storage.readUpload(f.read);
+  await run("INSERT INTO storage_queue(key,op,next_at) VALUES(?,?,?)", f.due, "put", now + HOUR);
+  await run("DELETE FROM storage_sealed WHERE key=?", f.unsealed);
+  // No size limit, and one far away: only the age counts.
+  assert.deepEqual(await storage.pruneUploadCache(now, 0, 0), { removed: 0, bytes: 0 }, "neither is set");
+  const pruned = await storage.withUploadFile(f.open, () => storage.pruneUploadCache(now, 1024 ** 3, 24 * HOUR));
+  assert.deepEqual(pruned, { removed: 1, bytes: 1000 });
+  assert.equal(here(f.expired), false);
+  for (const name of names.slice(1)) assert.equal(here(f[name]), true, name);
+  assert.deepEqual(await storage.pruneUploadCache(now, 0, 24 * HOUR), { removed: 1, bytes: 1000 }, "the copy that was open goes in the next round");
+  assert.equal(here(f.open), false);
+  assert.equal((await storage.readUpload(f.expired))?.length, 1000, "back from the bucket");
+  // Both limits: past the expired ones the size decides, as before.
+  storage.flushUseStamps(); // it was read just now
+  age(f.expired, now - 25 * HOUR);
+  const both = await storage.pruneUploadCache(now, 1, 24 * HOUR);
+  assert.equal(here(f.expired), false);
+  assert.equal(here(f.young), false, "above the size limit");
+  assert.ok(both.removed >= 2);
+  await run("DELETE FROM storage_queue WHERE key=?", f.due);
+  for (const name of ["due", "unsealed"] as const) age(f[name], now);
 });
 
 test("evicted files come back on demand: download, image placeholder, PDF text", async () => {
