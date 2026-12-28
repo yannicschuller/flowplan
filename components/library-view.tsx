@@ -35,6 +35,7 @@ import {
   type LibraryChapter,
   type LibraryEntry,
 } from "@/lib/library";
+import { titleInField } from "@/lib/untitled";
 import type { Page, Space } from "@/lib/types";
 
 type Hit = { id: string; rowId?: string; title: string; pageTitle?: string; icon: string; kind: string; snippet: string };
@@ -373,6 +374,7 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
           className="library-title-input"
           aria-label={label}
           value={draft}
+          placeholder={t("Ohne Titel", "Untitled")}
           maxLength={500}
           autoFocus
           onChange={(e) => setDraft(e.target.value)}
@@ -399,7 +401,7 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
           disabled={saving}
           title={t("Umbenennen", "Rename")}
           aria-label={t(`${title} umbenennen`, `Rename ${title}`)}
-          onClick={() => setDraft(page.title)}
+          onClick={() => setDraft(titleInField(page.title))}
         >
           <PencilSimple size={18} aria-hidden />
         </button>

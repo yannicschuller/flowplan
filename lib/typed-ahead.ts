@@ -129,8 +129,25 @@ export function typeAhead(): TypedAhead {
   };
 }
 
-// The title: a page without a name has "Ohne Titel" selected, so that
-// typing replaces it; nothing stands in front of what is typed.
+// Enter in a page's title: the caret goes to the start of the text below it.
+// Nothing happens without one (a database, a board) or before it has loaded.
+export function toStartOfText(title: Element) {
+  for (const dom of title.closest("article")?.querySelectorAll<HTMLElement & { editor?: Editor }>(".ProseMirror") ?? []) {
+    const { editor } = dom;
+    if (!loaded.has(dom) || !editor || editor.isDestroyed || !editor.isEditable) continue;
+    let start = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (start < 0 && node.isTextblock) start = pos + 1;
+      return start < 0;
+    });
+    if (start > 0) editor.chain().setTextSelection(start).scrollIntoView().run();
+    editor.view.focus();
+    return;
+  }
+}
+
+// The title: nothing stands in front of what is typed, and a page without a
+// name (the target "title") has nothing in it to keep.
 function intoTitle(title: HTMLTextAreaElement, typed: string, replace: boolean, focus: boolean) {
   const end = title.value.length;
   if (focus) {

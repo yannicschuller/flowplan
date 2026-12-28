@@ -1,6 +1,7 @@
 "use client";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { serverMessage } from "@/lib/server-message";
+import { titleInField } from "@/lib/untitled";
 import { useT } from "./i18n";
 import { useRef, useState } from "react";
 import { useSharedLive } from "./shared-live";
@@ -43,7 +44,7 @@ export function SharedInteractions({
   const router = useRouter();
   const [data, setData] = useState(initial),
     [editing, setEditing] = useState(false),
-    [title, setTitle] = useState(initial.title),
+    [title, setTitle] = useState(titleInField(initial.title)),
     [html, setHtml] = useState(initial.html),
     [cells, setCells] = useState(initial.cells),
     [name, setName] = useState(""),
@@ -126,7 +127,7 @@ export function SharedInteractions({
       const result = await response.json();
       if (!response.ok) throw new Error(serverMessage(result.error));
       setData(result);
-      setTitle(result.title);
+      setTitle(titleInField(result.title));
       setHtml(result.html);
       setCells(result.cells);
       setEditing(true);
@@ -162,6 +163,7 @@ export function SharedInteractions({
               <input
                 aria-label={t("Seitentitel", "Page title")}
                 maxLength={500}
+                placeholder={t("Ohne Titel", "Untitled")}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -219,7 +221,7 @@ export function SharedInteractions({
           <div className="shared-actions">
             <button
               className="button primary"
-              disabled={busy || !title.trim()}
+              disabled={busy}
               onClick={async () => {
                 if (data.canEditContent) {
                   try {
@@ -239,16 +241,18 @@ export function SharedInteractions({
                     )
                     .map((f) => [f.id, cells[f.id]]),
                 );
+                // Emptied: a page without a name (lib/untitled.ts).
+                const newName = title.trim() ? title : titleInField(data.title) ? t("Ohne Titel", "Untitled") : data.title;
                 // The content was saved live; only title and properties remain.
                 const result =
                   data.canEditContent &&
-                  title === data.title &&
+                  newName === data.title &&
                   !Object.keys(changedCells).length
                     ? data
                     : await send({
                         action: "save",
                         version: versionRef.current,
-                        title,
+                        title: newName,
                         ...(data.canEditContent ? {} : { html }),
                         cells: changedCells,
                       });

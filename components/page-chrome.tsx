@@ -19,6 +19,7 @@ import { OfflineMark } from "./offline-mark";
 import { PageReview } from "./page-review";
 import { PagePropertyBar } from "./page-properties";
 import { PageTitleField } from "./page-title-field";
+import { titleInField } from "@/lib/untitled";
 import { useTitleSave, type TitleSaveState } from "./title-save";
 import { RelatedPages } from "./related-pages";
 import { api, PageIcon } from "./ui";
@@ -130,7 +131,7 @@ export function PageHeader({
   // A title applied from the popover: the field shows it at once.
   const [applied, setApplied] = useState<{ pageId: string; title: string; n: number } | null>(null);
   const titles = !!aiTitle && !readOnly && !title;
-  const titleSave = useTitleSave({ pageId: page.id, title: page.title, onTitle, onState: onTitleState });
+  const titleSave = useTitleSave({ pageId: page.id, title: page.title, untitled: t("Ohne Titel", "Untitled"), onTitle, onState: onTitleState });
   useEffect(() => {
     setSuggest(false);
     setDismissed(titleHintDismissed(page.id));
@@ -176,7 +177,8 @@ export function PageHeader({
           key={`${page.id}-title-${applied?.pageId === page.id ? applied.n : 0}`}
           className="page-title"
           aria-label={t("Seitentitel", "Page title")}
-          defaultValue={shownTitle}
+          placeholder={t("Ohne Titel", "Untitled")}
+          defaultValue={titleInField(shownTitle)}
           readOnly={readOnly}
           onChange={(e) => {
             if (!readOnly) titleSave.change(e.target.value);
@@ -263,14 +265,14 @@ export function CompactPageTitle({
       : page.locked === 1
         ? t("Diese Seite ist schreibgeschützt.", "This page is read-only.")
         : "";
-  const titleSave = useTitleSave({ pageId: page.id, title: page.title, onTitle, onState: onTitleState });
+  const titleSave = useTitleSave({ pageId: page.id, title: page.title, untitled: t("Ohne Titel", "Untitled"), onTitle, onState: onTitleState });
   const field = useRef<HTMLInputElement>(null);
   // The title when the field took the focus: Escape goes back to it.
-  const before = useRef(page.title);
+  const before = useRef(titleInField(page.title));
   // Renamed elsewhere (the sidebar, another window): shown unless one types here.
   useEffect(() => {
     const el = field.current;
-    if (el && document.activeElement !== el) el.value = page.title;
+    if (el && document.activeElement !== el) el.value = titleInField(page.title);
   }, [page.title]);
   return (
     <div className="compact-page-head">
@@ -281,7 +283,8 @@ export function CompactPageTitle({
           ref={field}
           className="compact-page-title"
           aria-label={t("Seitentitel", "Page title")}
-          defaultValue={page.title}
+          placeholder={t("Ohne Titel", "Untitled")}
+          defaultValue={titleInField(page.title)}
           title={page.title}
           // As wide as the title (no `field-sizing` everywhere yet), the
           // row's share at most (app/globals.css).
@@ -302,10 +305,7 @@ export function CompactPageTitle({
           onChange={(e) => {
             if (!readOnly) titleSave.change(e.target.value.trim());
           }}
-          onBlur={(e) => {
-            titleSave.flush();
-            if (!e.target.value.trim()) e.target.value = page.title;
-          }}
+          onBlur={titleSave.flush}
         />
       )}
       {note && (
