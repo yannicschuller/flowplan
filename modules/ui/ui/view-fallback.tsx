@@ -106,14 +106,11 @@ export function loadView<Props extends object>(
       const [busy, setBusy] = useState(false);
       const retry = () => {
         setBusy(true);
-        // A reconnect may arrive while the offline request is still settling.
-        // If that request fails, give the restored connection its own attempt.
-        const attempt = pending && online() ? pending.catch(again) : again();
         const finish = () => {
           setBusy(false);
           setVersion((v) => v + 1);
         };
-        attempt.then(finish, finish);
+        again().then(finish, finish);
       };
       if (loaded) return createElement(loaded, props);
       if (options.quiet) return <OnlineAgain onRetry={retry} />;

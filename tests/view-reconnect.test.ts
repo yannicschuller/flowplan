@@ -4,7 +4,7 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { Window } from "happy-dom";
 
-test("reconnecting while an offline view is retrying starts a fresh import", async () => {
+test("reconnecting while an offline view is retrying starts a fresh import", async (t) => {
   const win = new Window();
   win.document.documentElement.lang = "en";
   for (const [key, value] of Object.entries({ window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true })) Object.assign(globalThis, { [key]: value });
@@ -23,6 +23,7 @@ test("reconnecting while an offline view is retrying starts a fresh import", asy
   const { loadView } = await import("../modules/ui/ui/view-fallback");
   hooks.deregister();
   const root = createRoot(document.body);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   let attempts = 0;
   const pending = Promise.withResolvers<never>();
   const view = await loadView(async () => {
@@ -41,6 +42,8 @@ test("reconnecting while an offline view is retrying starts a fresh import", asy
       win.dispatchEvent(new win.Event("online"));
       pending.reject(new Error("offline request finished after reconnect"));
     });
+    assert.equal(attempts, 2);
+    await act(async () => t.mock.timers.tick(700));
     assert.equal(document.body.textContent, "Recovered");
     assert.equal(attempts, 3);
   } finally {
