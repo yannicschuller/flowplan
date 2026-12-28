@@ -116,10 +116,15 @@ test("a wide first column stays below 40 % of a phone and the table scrolls side
   await swipe(cdp, page, { x: pinned.x + pinned.width - 10, y }, { x: 20, y: y + 3 });
   const scrolled = await scroller.evaluate((el) => el.scrollLeft);
   expect(scrolled).toBeGreaterThan(100);
-  // The pinned cells cover the table's edge: at its very start a pixel of
-  // what scrolls under showed.
-  const held = (await page.locator("tbody td.sticky-col-lead").nth(2).boundingBox())!;
-  expect(held.x).toBeLessThanOrEqual(box.x - 0.5);
+  // Nothing of what scrolls under shows left of the pinned cells: the
+  // table's first pixels stay the same whatever colour the others have.
+  const edge = async (color: string) => {
+    const style = await page.addStyleTag({ content: `.data-table tbody td:not(.sticky-col-lead) { background: ${color} !important; }` });
+    const shot = await page.screenshot({ clip: { x: box.x, y: cell.y + 4, width: 4, height: cell.height - 8 } });
+    await style.evaluate((el) => (el as HTMLStyleElement).remove());
+    return shot.toString("base64");
+  };
+  expect(await edge("red")).toBe(await edge("blue"));
   // Other columns now show to the right of the pinned one.
   const shown = await page.evaluate(
     ({ x, y }) => {

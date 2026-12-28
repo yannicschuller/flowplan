@@ -38967,7 +38967,7 @@ td.ai-filled {
   }
   /* The collapsed border left of it scrolls away with the column before: a
      pixel of what scrolls under showed there. */
-  .configurable-table tbody td.sticky-col-lead {
+  .configurable-table .sticky-col-lead {
     left: -1px;
   }
   /* Further frozen columns (#1172) scroll: two or more pinned columns left
