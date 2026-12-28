@@ -2660,9 +2660,12 @@ function DatabaseViewBody({
   const rollupRelation = fields.find(
     (f) => f.id === fieldDraft.relationField && f.type === "relation",
   );
-  const rollupFields = rollupRelation?.relationPage
-    ? data.relatedSchemas?.[rollupRelation.relationPage] || []
-    : [];
+  // The database whose properties the dialog offers: read when it opens and
+  // again after a change elsewhere, newer than what came with this one.
+  const targetPage = !newField ? undefined : fieldDraft.type === "relation" ? fieldDraft.relationPage : fieldDraft.type === "rollup" ? rollupRelation?.relationPage : undefined;
+  const targetFields = (pageId: string | undefined) =>
+    pageId === page.id ? fields : (relationTarget?.id === pageId && relationTarget?.fields) || data.relatedSchemas?.[pageId || ""];
+  const rollupFields = rollupRelation ? targetFields(rollupRelation.relationPage) || [] : [];
   const rollupProperty = rollupFields.find(
     (f) => f.id === fieldDraft.rollupField,
   );
@@ -2685,18 +2688,14 @@ function DatabaseViewBody({
     data.relatedSchemas?.[fieldDraft.relationPage]?.find(
       (f) => f.id === inverseField,
     )?.name;
-  useWorkspaceChanges(() => setTargetChanges((n) => n + 1), [fieldDraft.relationPage], newField && fieldDraft.type === "relation" && !!fieldDraft.relationPage);
+  useWorkspaceChanges(() => setTargetChanges((n) => n + 1), [targetPage], !!targetPage);
   useEffect(() => {
-    if (
-      !newField ||
-      fieldDraft.type !== "relation" ||
-      !fieldDraft.relationPage
-    ) {
+    if (!targetPage) {
       setRelationTarget(undefined);
       return;
     }
     let active = true;
-    const targetId = fieldDraft.relationPage;
+    const targetId = targetPage;
     // Read again after a change elsewhere: what is known stays meanwhile.
     setRelationTarget((known) => (known?.id === targetId ? known : { id: targetId }));
     api<{ database: Database; page: Page; role: string }>(
@@ -2723,7 +2722,7 @@ function DatabaseViewBody({
     return () => {
       active = false;
     };
-  }, [newField, fieldDraft.type, fieldDraft.relationPage, targetChanges]);
+  }, [targetPage, targetChanges]);
   // "Vorhandene Nummern übernehmen?" (#1087): a text or number property
   // that becomes the ticket number, with the preview of its values.
   const [takeover, setTakeover] = useState<TakeoverChoice>({ keep: true, keepOld: true });
@@ -9202,11 +9201,7 @@ function DatabaseViewBody({
           {fieldDraft.type === "relation" && editable && allowFieldChanges && (
             <RelationDefaultFilter
               field={fieldDraft}
-              fields={
-                fieldDraft.relationPage === page.id
-                  ? fields
-                  : (relationTarget?.id === fieldDraft.relationPage && relationTarget?.fields) || data.relatedSchemas?.[fieldDraft.relationPage || ""]
-              }
+              fields={targetFields(fieldDraft.relationPage)}
               members={members}
               onChange={(pickerFilter) => setFieldDraft((f) => ({ ...f, pickerFilter }))}
             />
