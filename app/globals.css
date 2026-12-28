@@ -5667,7 +5667,7 @@ tr:hover .row-open,
 .empty-state :is(.button, button) svg {
   color: currentColor;
 }
-.empty-state :is(h2, h3) {
+.empty-state :is(h1, h2, h3) {
   color: var(--secondary);
   margin: 0;
   font-size: var(--text-base);

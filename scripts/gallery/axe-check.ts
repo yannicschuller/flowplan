@@ -56,7 +56,7 @@ function main(args: string[]) {
   const complete = !args.includes("--partial") && parts.every((p) => p.complete) && !failed.length;
   const known: Known[] = existsSync(KNOWN_FILE) ? JSON.parse(readFileSync(KNOWN_FILE, "utf8")).causes : [];
   const { added, gone } = compareKnown(causes, known, complete);
-  const row = (c: Cause) => `| ${c.rule} | ${c.impact} | \`${c.where}\` | ${c.scenes.length} | ${c.variants.join(", ")} | ${c.details[0]?.replaceAll("|", "\\|") ?? ""} |`;
+  const row = (c: Cause) => `| ${c.rule} | ${c.impact} | \`${c.where}\` | ${c.scenes.length}: ${c.scenes.slice(0, 3).join(", ")} | ${c.variants.join(", ")} | ${c.details[0]?.replaceAll("|", "\\|") ?? ""} |`;
   const head = "| Rule | Impact | Where | Scenes | Variants | Detail |\n| --- | --- | --- | --- | --- | --- |";
   console.log(`### axe-core over the gallery\n\n${causes.length} causes, ${added.length} new, ${gone.length} gone${complete ? "" : " (not every scene was looked at)"}.`);
   if (added.length) console.log(`\nNew:\n\n${head}\n${added.map(row).join("\n")}`);

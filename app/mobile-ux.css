@@ -333,7 +333,7 @@
   .home-agenda-day h3,
   .home-board-column h3,
   .home-gallery h3,
-  .empty-state :is(h2, h3),
+  .empty-state :is(h1, h2, h3),
   .ui-empty-state-title,
   .login-card h1,
   .public-page h1,
