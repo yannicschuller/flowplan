@@ -15,7 +15,7 @@ import { citedWorks, parseItemAttribute, referenceText } from "@/lib/citations";
 import { tr } from "@/lib/locale-tag";
 import { emptyBibliography, renderReferences } from "./citation-views";
 import { finishDocumentHtml, wrapTables } from "@/lib/document-html";
-import { applyHeadingLevels } from "@/lib/heading-levels";
+import { applyHeadingLevels } from "@/lib/heading-levels-shown";
 import { mountPluginBlock } from "./plugin-block";
 import { mountWorkflowButton } from "./workflow-button";
 import { decorateLinkIcons, setLinkTargetPages } from "./page-link-icons-store";

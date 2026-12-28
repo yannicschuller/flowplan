@@ -13,7 +13,7 @@
 //     to somebody without access was saved again. Whoever may open the
 //     target sees its current title in its place.
 import { linkLocation } from "./page-link-icons";
-import { BLOCK_LINK_SEPARATOR } from "./block-ids";
+import { BLOCK_LINK_SEPARATOR } from "./block-find";
 import type { Locale } from "./i18n";
 
 export const TITLE_PLACEHOLDER = "…";

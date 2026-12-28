@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
 import { generateJSON } from "@tiptap/html/server";
 const { documentExtensions, documentSchema } = await import("../lib/document-schema");
-const { headingLevels, applyHeadingLevels } = await import("../lib/heading-levels");
+const { headingLevels } = await import("../lib/heading-levels");
+const { applyHeadingLevels } = await import("../lib/heading-levels-shown");
 
 const html = "<h1>Ergebnisse</h1><p>Text</p><h2>Offen</h2><h4>Klein</h4>";
 

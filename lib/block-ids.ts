@@ -8,7 +8,7 @@
 // be unique within their document. Shared by server and browser.
 import { Extension } from "@tiptap/core";
 import { Fragment, Slice, type Node } from "@tiptap/pm/model";
-import { linkableBlocks, validBlockId, type LinkableBlock } from "./block-find";
+import { BLOCK_LINK_SEPARATOR, linkableBlocks, validBlockId, type LinkableBlock } from "./block-find";
 
 // Finding blocks in a document needs no editor (lib/block-find.ts).
 export { BLOCK_ID, validBlockId, linkableBlocks, findBlock, type LinkableBlock } from "./block-find";
@@ -141,8 +141,8 @@ export function blockText(node: Node, max = 60): string {
   return chars.length > max ? chars.slice(0, max - 1).join("").trimEnd() + "…" : raw;
 }
 
+export { BLOCK_LINK_SEPARATOR };
 // "Page › start of the block", the text of a pasted block link.
-export const BLOCK_LINK_SEPARATOR = " › ";
 export function blockLinkLabel(pageTitle: string, text: string) {
   const title = pageTitle.replace(/\s+/g, " ").trim();
   return text ? `${title}${BLOCK_LINK_SEPARATOR}${text}` : title;

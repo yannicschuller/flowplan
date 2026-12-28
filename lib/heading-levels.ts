@@ -7,8 +7,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-
-const below = (level: number) => String(Math.min(level + 1, 6));
+import { below } from "./heading-levels-shown";
 
 const levelsKey = new PluginKey<DecorationSet>("headingLevels");
 export function headingLevels(doc: PMNode) {
@@ -35,8 +34,3 @@ export const HeadingLevels = Extension.create({
     ];
   },
 });
-
-// The same for a document shown without the editor (components/read-only-document.tsx).
-export function applyHeadingLevels(root: HTMLElement) {
-  for (const heading of root.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6")) heading.setAttribute("aria-level", below(Number(heading.tagName.slice(1))));
-}
