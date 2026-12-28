@@ -1,4 +1,2 @@
-present-display.spec.ts
-form-rich-text.spec.ts
+paste-picture.spec.ts
 notebook.spec.ts
-office-slides.spec.ts
