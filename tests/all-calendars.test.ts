@@ -160,4 +160,6 @@ test("what the screen remembers: month or week and the hidden calendars, nothing
   assert.deepEqual(parseAllCalendarsPrefs("{"), { mode: "month", hidden: [] });
   assert.deepEqual(parseAllCalendarsPrefs('{"mode":"day","hidden":"x"}'), { mode: "month", hidden: [] });
   assert.deepEqual(parseAllCalendarsPrefs(JSON.stringify({ mode: "week", hidden: [team, team, "meetings", 3, "<b>"] })), { mode: "week", hidden: [team, "meetings"] });
+  assert.deepEqual(parseAllCalendarsPrefs('{"mode":"overview","hidden":[],"weekNumbers":true}'), { mode: "overview", hidden: [], weekNumbers: true });
+  assert.deepEqual(parseAllCalendarsPrefs('{"mode":"week","hidden":[],"weekNumbers":"yes"}'), { mode: "week", hidden: [] });
 });

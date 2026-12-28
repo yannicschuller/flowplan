@@ -107,7 +107,8 @@ test("admin rights that went with the SSO group at sign-in are an incident too",
   const headers = new Headers({ "user-agent": "Mozilla/5.0 Chrome/130.0" });
   await createSession(sso.id, [adminGroup()], undefined, { sso: true }, headers);
   await createSession(sso.id, [], undefined, { sso: true }, headers);
-  await settled(async () => (await incidents("privilege_change")).length >= 1);
+  // The webhook as well, or it arrives in the middle of the next test.
+  await settled(reported("privilege_change"));
   const kinds = (await all<{ kind: string }>("SELECT kind FROM security_events WHERE kind LIKE 'admin.%'")).map((e) => e.kind);
   assert.deepEqual(kinds, ["admin.revoked"]);
   const [incident] = await incidents("privilege_change");

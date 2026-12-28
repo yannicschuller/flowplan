@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { formatWhen, type MeetingResponse } from "./meeting-format";
+import { formatWhen, formatWholeDay, type MeetingResponse } from "./meeting-format";
 import "@/app/scheduling.css";
 
 type Invitation = {
@@ -16,6 +16,7 @@ type Invitation = {
   startsAt: number;
   timeZone: string;
   duration: number;
+  allDay?: boolean;
   status: "scheduled" | "poll";
   response: MeetingResponse;
   poll: { id: string; startsAt: number; vote: string | null }[] | null;
@@ -70,7 +71,7 @@ export function InvitationAnswer({ token }: { token: string }) {
             {inv.organizer && <p className="muted">{t(`Eingeladen von ${inv.organizer}`, `Invited by ${inv.organizer}`)}</p>}
             {inv.status === "scheduled" && (
               <p>
-                {formatWhen(inv.startsAt, inv.duration, inv.timeZone, LOCALE_TAG)} · {inv.timeZone}
+                {inv.allDay ? `${formatWholeDay(inv.startsAt, inv.timeZone, LOCALE_TAG)} · ${t("Ganztägig", "All day")}` : `${formatWhen(inv.startsAt, inv.duration, inv.timeZone, LOCALE_TAG)} · ${inv.timeZone}`}
               </p>
             )}
             {inv.agenda.trim() && <p className="meeting-agenda">{inv.agenda}</p>}

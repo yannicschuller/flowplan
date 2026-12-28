@@ -1,3 +1,4 @@
+import { weekNumber } from "@/lib/calendar-week";
 import type { PublicReader } from "@/lib/public-value";
 import { requestClockHours, requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
@@ -213,6 +214,7 @@ export async function PublicCalendar({
         month={month}
         labels={weekdayLabels(config, locale)}
         weekends={weekends}
+        weeks={config.weekNumbers ? days.filter((_, i) => i % (weekends ? 7 : 5) === 0).map((day) => weekNumber(day, sunday ? "sunday" : "monday").week) : undefined}
         editable={editable}
         token={token}
         pageId={pageId}

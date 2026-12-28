@@ -80,7 +80,7 @@ async function meetingCalls(ctx: Context, until: number): Promise<{ calls: Call[
     for (const r of await all<{ row_id: string }>("SELECT row_id FROM sched_meetings WHERE workspace_id=? AND row_id IS NOT NULL", wid)) rows.add(r.row_id);
     const { meetings } = await listMeetings(ctx.user, { workspaceId: wid, from: ctx.now - DAY, to: until }, ctx.now);
     for (const m of meetings)
-      if (m.status === "scheduled" && m.response !== null && m.response !== "declined" && (m.end > ctx.now || m.callRunning))
+      if (m.status === "scheduled" && !m.allDay && m.response !== null && m.response !== "declined" && (m.end > ctx.now || m.callRunning))
         calls.push({ title: clip(m.title || untitled()), start: m.start, end: m.end, joinUrl: meetingLink(m.id), url: `/#meeting/${m.id}`, kind: "meeting" });
   }
   return { calls, rows };

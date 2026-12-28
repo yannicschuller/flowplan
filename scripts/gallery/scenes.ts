@@ -3412,11 +3412,11 @@ const pages: Scene[] = [
   // "All calendars" (components/all-calendars.tsx, #1738), opened from the
   // tab: month and week with the calendars in their colours, one of them
   // hidden; answered here with entries around the gallery's fixed day.
-  ...(["month", "week"] as const).map((mode) => ({
+  ...(["month", "week", "overview"] as const).map((mode) => ({
     id: `all-calendars-${mode}`,
     group: "Pages" as const,
     title: `All calendars – ${mode}`,
-    covers: ["components/all-calendars.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts"],
+    covers: ["components/all-calendars.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts", ...(mode === "overview" ? ["components/calendar-overview.tsx", "app/calendar-overview.css", "lib/calendar-week.ts"] : [])],
     steps: async (page: Page, ctx: SceneContext) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
       await routeSidebarAgenda(page);
@@ -3462,8 +3462,36 @@ const pages: Scene[] = [
         await screen.getByRole("checkbox", { name: "Birthdays" }).uncheck();
         await screen.locator(".calendar-time-event").first().waitFor();
       }
+      // The week overview with the week numbers (#1900, #1904).
+      if (mode === "overview") {
+        if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+        await screen.getByLabel("Calendar: view", { exact: true }).selectOption("overview");
+        await screen.getByLabel("Calendar: show week numbers", { exact: true }).check();
+        if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+        await screen.locator(".calendar-overview .calendar-chip").first().waitFor();
+      }
     },
   })),
+  // Planning from "All calendars" (#1901): the "+" of a day opens the
+  // meeting's steps with that day, all day.
+  {
+    id: "all-calendars-plan",
+    group: "Dialogs",
+    title: "All calendars – plan an all-day meeting on a day",
+    covers: ["components/all-calendars.tsx", "components/scheduling/schedule-button.tsx", "components/scheduling/meeting-wizard.tsx", "app/scheduling.css"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.open("#calendars");
+      const screen = page.locator(".all-calendars");
+      if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+      await screen.getByLabel("Calendar: view", { exact: true }).selectOption("overview");
+      await screen.locator(".calendar-today .calendar-add").click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Title", { exact: true }).fill("Team day");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+      await dialog.getByRole("checkbox", { name: "All day" }).waitFor();
+    },
+  },
   // A tab while its data still loads: placeholder rows in the list's shape
   // at once, never an empty panel (today's events held back here).
   {
@@ -6364,11 +6392,11 @@ const databaseScenes: Scene[] = [
   },
   // Its month and week in the calendar's own colour (#1737); the calendar is
   // moved to the fixed days.
-  ...(["month", "week"] as const).map((mode) => ({
+  ...(["month", "week", "overview"] as const).map((mode) => ({
     id: `database-device-calendar-${mode}`,
     group: "Databases" as const,
     title: `Device calendar – ${mode} in the calendar's colour`,
-    covers: ["components/database-calendar.tsx", "lib/calendar-color.ts"],
+    covers: ["components/database-calendar.tsx", "lib/calendar-color.ts", ...(mode === "overview" ? ["components/calendar-overview.tsx"] : [])],
     steps: async (page: Page, ctx: SceneContext) => {
       const event = (uid: string, title: string, start: string, end: string, allDay = false) => ({ uid, title, start, end, allDay });
       const answer = await ctx.api.post("/api/device-calendars/sync", {
@@ -6388,7 +6416,9 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${databaseId}&view=calendar`);
       if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
       await page.getByLabel("Calendar: date", { exact: true }).fill("2031-03-13");
-      if (mode === "week") await page.getByLabel("Calendar: view", { exact: true }).selectOption("week");
+      if (mode !== "month") await page.getByLabel("Calendar: view", { exact: true }).selectOption(mode);
+      // The month with its week numbers (#1904).
+      if (mode === "month") await page.getByLabel("Calendar: show week numbers", { exact: true }).check();
       if (ctx.phone) await page.getByRole("button", { name: "Calendar options" }).click();
       await page.locator(".calendar-tinted").first().waitFor();
     },

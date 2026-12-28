@@ -10,7 +10,7 @@ Plane Termine mit Einladung, Agenda und Protokollseite, finde eine Zeit, die all
 
 **Meetings planen** und **Gastlinks** sind zwei eigene Bausteine und in jedem Arbeitsbereich zunächst aus. Die Eigentümer schalten sie unter **Einstellungen → Arbeitsbereich → Funktionen** ein ([Funktionen des Arbeitsbereichs](/workspace-appearance#funktionen-des-arbeitsbereichs)). Gastlinks brauchen außerdem [Anrufe](/calls); ohne Anrufe ist ein Meeting eine Einladung mit Protokollseite, ohne Beitrittslink. Admins können beide für die ganze Instanz abschalten ([Funktionen dieser Instanz](/instance-features)).
 
-Meetings sind für Mitglieder des Arbeitsbereichs; Gäste des Arbeitsbereichs können nicht eingeladen werden. Personen ohne Konto lädst du per E-Mail ein.
+Meetings sind für Mitglieder des Arbeitsbereichs; Gäste des Arbeitsbereichs können nicht eingeladen werden. Wer im Arbeitsbereich nur liest, beantwortet Einladungen und tritt bei, plant aber keine eigenen Meetings. {since=0.17.1} Personen ohne Konto lädst du per E-Mail ein.
 
 ## Ein Meeting planen {since=0.14.0}
 
@@ -30,6 +30,12 @@ Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung),
 | **Gastlink erstellen** | Mit dem Baustein Gastlinks: ein Link, über den Menschen ohne Konto teilnehmen ([unten](#gastlinks-und-warteraum)). |
 
 **Planen** schickt allen Eingeladenen eine Benachrichtigung und eine E-Mail mit einer Kalenderdatei (`.ics`), die Kalender-Apps als Einladung erkennen. Als Absender steht die Adresse der Instanz mit deinem Namen – deine eigene Adresse geht an niemanden, und jede Person sieht in ihrer Datei nur sich selbst.
+
+### Ganztägige Meetings {since=0.17.1}
+
+Mit **Ganztägig** im Schritt **Wann** (oder beim Bearbeiten) belegt ein Meeting einen Tag ohne Uhrzeit, etwa einen Teamtag. Es steht für alle an diesem Tag, gleich in welcher Zeitzone, und die Kalenderdatei der Einladung enthält nur das Datum. Einen Anruf, einen Gastlink und eine Erinnerung hat es nicht, und es belegt niemandes Zeit: **Zeit finden** und dein Status übergehen es. Ein Raum ist dagegen den ganzen Tag gebucht. Wiederholen lässt es sich; Terminabstimmungen und gebuchte Termine haben immer eine Uhrzeit.
+
+Am schnellsten planst du es [aus „Alle Kalender“](/device-calendars#ein-meeting-vom-kalender-aus-planen). Machst du aus einem Meeting mit Uhrzeit ein ganztägiges, gilt sein Gastlink nicht mehr.
 
 ### Ändern und absagen
 

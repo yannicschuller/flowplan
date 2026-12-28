@@ -20,12 +20,12 @@ export const calendarSwatch = (calendar: { name: string; color?: string | null }
 // The scheduled meetings among the calendars that can be hidden.
 export const MEETINGS_CALENDAR = "meetings";
 // What the screen remembers on the device; anything broken: the defaults.
-export type AllCalendarsPrefs = { mode: "month" | "week"; hidden: string[] };
+export type AllCalendarsPrefs = { mode: "month" | "week" | "overview"; hidden: string[]; weekNumbers?: true };
 export function parseAllCalendarsPrefs(raw: string | null): AllCalendarsPrefs {
   try {
-    const stored = JSON.parse(raw || "{}") as { mode?: unknown; hidden?: unknown };
+    const stored = JSON.parse(raw || "{}") as { mode?: unknown; hidden?: unknown; weekNumbers?: unknown };
     const hidden = Array.isArray(stored.hidden) ? stored.hidden.filter((id): id is string => typeof id === "string" && (id === MEETINGS_CALENDAR || /^[0-9a-f-]{36}$/i.test(id))) : [];
-    return { mode: stored.mode === "week" ? "week" : "month", hidden: [...new Set(hidden)].slice(-500) };
+    return { mode: stored.mode === "week" || stored.mode === "overview" ? stored.mode : "month", hidden: [...new Set(hidden)].slice(-500), ...(stored.weekNumbers === true ? { weekNumbers: true as const } : {}) };
   } catch {
     return { mode: "month", hidden: [] };
   }

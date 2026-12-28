@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Kalender haben eine Wochenübersicht: die Tage der Woche als große Felder mit ihren Einträgen, ohne Stundenraster, auf dem Handy in zwei Spalten.",
+  "en": "Calendars have a week overview: the days of the week as large cells with their entries, without an hour grid, in two columns on phones.",
+  "fr": "Les calendriers ont un aperçu de la semaine : les jours en grandes cases avec leurs entrées, sans grille horaire, sur deux colonnes sur téléphone.",
+  "zh": "日历新增周概览：以大格子显示一周各天及其条目，不带小时网格，手机上为两列。",
+  "issues": [
+    1900
+  ]
+}

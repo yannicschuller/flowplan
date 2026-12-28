@@ -417,7 +417,7 @@ import { useMailUnread } from "@/lib/mail-unread";
 import { knownConversation as knownChat } from "./chat/chat-store";
 import { useActivityReport } from "./activity-report";
 import { parseMeetingHash, parseMeetingJoinHash } from "./scheduling/meeting-format";
-import { PLAN_MEETING_EVENT, type PlanMeeting } from "./scheduling/schedule-button";
+import { MayPlanMeetings, PLAN_MEETING_EVENT, type PlanMeeting } from "./scheduling/schedule-button";
 import { CONNECT_CALENDAR_EVENT, connectCalendar, type ConnectCalendar } from "./calendar-wizard-event";
 import type { ChatContext } from "./chat/chat-view";
 import { PROTECTABLE_KINDS } from "@/lib/protected-kinds";
@@ -4156,6 +4156,7 @@ export default function WorkspaceApp({
   // Who sees the screen of a switched-off block (components/feature-off.tsx).
   const featureOffFor = { guest: !!boot.workspace.guest, owner: boot.workspace.role === "owner", admin: !!boot.user.isAdmin };
   const meetingsShown = featureShown("scheduling") && !boot.workspace.guest;
+  const mayPlanMeetings = meetingsShown && boot.workspace.role !== "viewer";
   const meetingCtx = useMemo(
     () => ({
       workspaceId: boot.workspace.id,
@@ -6564,7 +6565,7 @@ export default function WorkspaceApp({
       ...(meetingsShown
         ? [
             { label: t("Meetings öffnen", "Open meetings"), keywords: t("meetings termine besprechung kalender", "meetings termine appointments calendar"), icon: CalendarCheck, module: "scheduling" as const, run: () => go("meetings") },
-            { label: t("Meeting planen", "Plan a meeting"), keywords: t("meeting einladen termin", "meeting invite schedule"), icon: CalendarCheck, module: "scheduling" as const, run: () => setPlanning({}) },
+            ...(mayPlanMeetings ? [{ label: t("Meeting planen", "Plan a meeting"), keywords: t("meeting einladen termin", "meeting invite schedule"), icon: CalendarCheck, module: "scheduling" as const, run: () => setPlanning({}) }] : []),
           ]
         : []),
       ...(!boot.user.demo
@@ -7393,6 +7394,7 @@ export default function WorkspaceApp({
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
     <StepDescribeProvider value={describePlace}>
+    <MayPlanMeetings.Provider value={mayPlanMeetings}>
     {identityRail && <DesktopIdentity workspace={boot.workspace} accent={boot.uiTheme?.theme ? boot.uiTheme.theme.tokens.colors.light.accent : shownLook?.theme?.accent} />}
     <div
       ref={shellRef}
@@ -9788,6 +9790,7 @@ export default function WorkspaceApp({
                 workspaceId={boot.workspace.id}
                 userId={boot.user.id}
                 meetings={meetingsShown}
+                canPlan={mayPlanMeetings}
                 navigate={(hash) => {
                   location.hash = hash;
                 }}
@@ -9956,14 +9959,17 @@ export default function WorkspaceApp({
         </div>
       </main>
       {newChat && <ChatNewDialogs ctx={chatCtx} kind={newChat} onClose={() => setNewChat(null)} />}
-      {planning && meetingsShown && (
+      {planning && mayPlanMeetings && (
         <MeetingWizard
           ctx={meetingCtx}
           calendar={planning.calendar ?? null}
           initialStart={planning.start}
+          initialAllDay={planning.allDay}
           onClose={() => setPlanning(null)}
-          onSaved={(id) => {
+          onSaved={(id, kind) => {
             setPlanning(null);
+            // A poll has no time to show there yet.
+            if (planning.onPlanned && kind === "time") return planning.onPlanned();
             location.hash = `meeting/${id}`;
           }}
         />
@@ -11618,6 +11624,7 @@ export default function WorkspaceApp({
         }}
       />
     )}
+    </MayPlanMeetings.Provider>
     </StepDescribeProvider>
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>

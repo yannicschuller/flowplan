@@ -10,7 +10,7 @@ Plan meetings with an invitation, an agenda and a minutes page, find a time that
 
 **Scheduled meetings** and **Guest links** are two building blocks of their own and start switched off in every workspace. The owners switch them on under **Settings → Workspace → Features** ([Workspace features](/workspace-appearance#workspace-features)). Guest links also need [Calls](/calls); without calls a meeting is an invitation with a minutes page and no join link. Admins can switch both off for the whole instance ([Features of this instance](/instance-features)).
 
-Meetings are for members of the workspace; workspace guests cannot be invited. People without an account are invited by e-mail.
+Meetings are for members of the workspace; workspace guests cannot be invited. Viewers of the workspace answer invitations and join, but plan no meetings of their own. {since=0.17.1} People without an account are invited by e-mail.
 
 ## Planning a meeting {since=0.14.0}
 
@@ -30,6 +30,12 @@ Planning goes in steps: **What** (title, a fixed time or a poll), **When**, **Wh
 | **Create a guest link** | With the Guest links block: a link through which people without an account take part ([below](#guest-links-and-the-waiting-room)). |
 
 **Plan** sends everyone invited a notification and an e-mail with a calendar file (`.ics`) that calendar apps recognise as an invitation. The sender is the instance's address with your name – your own address goes to nobody, and everyone sees only themselves in their file.
+
+### All-day meetings {since=0.17.1}
+
+With **All day** in the **When** step (or when editing), a meeting takes a day without a time, such as a team day. It is on that day for everyone, whatever their time zone, and the invitation's calendar file carries only the date. It has no call, no guest link and no reminder, and it takes up nobody's time: **Find a time** and your status pass over it. A room, however, is booked for the whole day. It can repeat; polls and booked appointments always have a time.
+
+The quickest way to plan one is [from “All calendars”](/device-calendars#planning-a-meeting-from-the-calendar). When you turn a meeting with a time into an all-day one, its guest link stops working.
 
 ### Changing and cancelling
 

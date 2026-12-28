@@ -34,9 +34,27 @@ The events show in the colour their calendar has on the device: in the database'
 
 ## All calendars in one view {since=0.17.0}
 
-**All calendars** at the bottom of the sidebar's **Calendar** [tab](/pages-and-spaces#tabs-in-the-sidebar) shows the events of every calendar in the workspace together, as a month or a week: the calendar and timeline views of the databases you may open, synced calendars, device calendars and [scheduled meetings](/scheduled-meetings). Every entry has its calendar's colour; calendars without one of their own get a fixed one.
+**All calendars** at the bottom of the sidebar's **Calendar** [tab](/pages-and-spaces#tabs-in-the-sidebar) shows the events of every calendar in the workspace together, as a month, a week or a week overview: the calendar and timeline views of the databases you may open, synced calendars, device calendars and [scheduled meetings](/scheduled-meetings). Every entry has its calendar's colour; calendars without one of their own get a fixed one.
 
-In the list beside it (above it on phones, under **Calendars**) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so.
+In the list beside it (above it on phones, under **Calendars**) you hide single calendars and show them again. Flowplan remembers that, and the view you chose, on this device. A click opens the event; move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so.
+
+### Planning a meeting from the calendar {since=0.17.1}
+
+With [scheduled meetings](/scheduled-meetings) switched on, and if you may edit in the workspace, you plan them right here:
+
+- **Double-click** a free time in the week to open **Plan a meeting** with the day and the start, to the half hour. With the keyboard, choose the hour and press ++Enter++.
+- **+** on a day (month, week overview) and **All day +** (week) open the dialog for an [all-day meeting](/scheduled-meetings#all-day-meetings) on that day. On phones, **+ Meeting** is above the day's list in the month.
+
+You stay in the calendar afterwards, and the meeting shows on its day. A poll opens instead, as it has no time yet.
+
+### Week numbers {since=0.17.1}
+
+**Week numbers** beside the choice of view shows the calendar weeks: before every row in the month, beside the month's name in the week and the week overview. A database's calendar view has the same switch; there it applies to the view. Which week is the first follows the week start:
+
+| Weeks start on | Week 1 |
+| --- | --- |
+| Monday | by ISO 8601: the week with the year's first Thursday |
+| Sunday | as in the US: the week with 1 January |
 
 ## The same calendar on several devices {since=0.17.0}
 
