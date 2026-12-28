@@ -17,7 +17,7 @@ async function setup(page: Page) {
   // Letters only, and in no page title, so the search finds this run's record alone.
   const name = `Bruecke${Array.from({ length: 8 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("")}`;
   const at = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const db = (await command({ action: "page.create", ...at, title: "Projekte", kind: "database" })).id as string;
+  const db = (await command({ action: "page.create", ...at, title: "Vorhaben im Text", kind: "database" })).id as string;
   const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
   await command({
     action: "database.update",
