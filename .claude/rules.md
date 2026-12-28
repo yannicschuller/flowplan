@@ -107,7 +107,8 @@ follows them; existing interface is changed only where he picked it.
   marker of the next server release. Desktop- and app-only docs carry no server marker.
 - The next server release is **0.17.1** (a stability release, Yannic's decision of 2026-12-27; 0.17.0 is
   released): new sections carry `{since=0.17.1}`, the release runs `release.yml` with `bump: patch`.
-  Only corrections and tests, no new features. Done when the rights and data-loss tests are green in
+  Corrections and tests, plus the features he picked for it on 2026-12-28 (#1862, #1863, #1874, #1879,
+  #1880, #1882, #1883); no further ones without his yes. Done when the rights and data-loss tests are green in
   CI, no known bug with data loss or wrong rights is open, and he did a short local round.
   `scripts/bring-main.mjs` reads this sentence.
 - The same release train (Yannic's decision of 2026-12-22): server **0.16.0**, desktop app **1.6.0**

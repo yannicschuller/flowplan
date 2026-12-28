@@ -94,7 +94,7 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: **Open**, **Duplicate**, **Copy to …**, **Move to …**, **Turn into page …** and **Delete**. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.
+A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Copy to …**, **Move to …**, **Turn into page …** and **Delete**. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.
 
 **Copying records:** select records and choose **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.
 
@@ -122,7 +122,7 @@ Every view has its own settings:
 - **Filters** with AND/OR groups; for date fields also relative periods ("this week", "last 30 days") that update themselves every day. On people, the value **Me** stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}
 - **Moving dates:** “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}
 - **Dates and time zone:** on **Created at**, **Edited at** and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.
-- **Sorting** by several properties. People, **Created by**, **Edited by** and sprints sort by name, relations by the title of the linked record – the way the table shows them.
+- **Sorting** by several properties. People and sprints sort by name, relations by the linked record's title.
 - **Grouping** by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).
 - **Search** within the database, record texts included, see [Search in a database](/search-and-notifications#search-in-a-database). {since=0.15.0}
 - **Column calculations** below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates and more.

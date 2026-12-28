@@ -5247,7 +5247,7 @@
    "heading": "Einträge kopieren und verschieben",
    "anchor": "eintraege-kopieren-und-verschieben",
    "paragraphs": [
-    "Ein Rechtsklick auf einen Eintrag – in Tabelle, Board, Liste, Galerie, Kalender oder Zeitleiste – öffnet sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
+    "Ein Rechtsklick auf einen Eintrag öffnet in jeder Ansicht sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
     "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage: in Excel, Numbers oder Google Sheets eine Zelle je Wert, in einem Dokument eine Tabelle.",
     "Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:",
     "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.",
@@ -5277,7 +5277,7 @@
     "– Filter mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich selbst aktualisieren. Bei Personen steht der Wert Ich für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}",
     "– Bewegliches Datum: „vor Heute“ zeigt alles Überfällige; auch „Heute minus N Tage“ oder „Anfang der Woche“ gehen. {since=0.17.1}",
     "– Datum und Zeitzone: Bei Erstellt am, Bearbeitet am und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (zuerst die deines Browsers, änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.",
-    "– Sortierung nach mehreren Eigenschaften. Personen, Erstellt von, Bearbeitet von und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags – so, wie die Tabelle sie zeigt.",
+    "– Sortierung nach mehreren Eigenschaften. Personen und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags.",
     "– Gruppierung nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).",
     "– Suche innerhalb der Datenbank, auch in den Texten der Einträge, siehe In einer Datenbank suchen. {since=0.15.0}",
     "– Spaltenberechnungen unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten und mehr."
@@ -27805,7 +27805,7 @@
    "heading": "Copy and move records",
    "anchor": "copy-and-move-records",
    "paragraphs": [
-    "A right-click on a record – in a table, board, list, gallery, calendar or timeline – opens its menu: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
+    "A right-click on a record opens its menu in every view: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
     "Copying records: select records and choose Copy in the selection bar (or ⌘/Ctrl C with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.",
     "In the dialog you choose the target database in the same workspace:",
     "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; a reference to any other file stays a reference and keeps that file's permissions.",
@@ -27835,7 +27835,7 @@
     "– Filters with AND/OR groups; for date fields also relative periods (\"this week\", \"last 30 days\") that update themselves every day. On people, the value Me stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}",
     "– Moving dates: “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}",
     "– Dates and time zone: on Created at, Edited at and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.",
-    "– Sorting by several properties. People, Created by, Edited by and sprints sort by name, relations by the title of the linked record – the way the table shows them.",
+    "– Sorting by several properties. People and sprints sort by name, relations by the linked record's title.",
     "– Grouping by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).",
     "– Search within the database, record texts included, see Search in a database. {since=0.15.0}",
     "– Column calculations below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates and more."
