@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { pageErrors } from "./engines";
 
 // Fewer block handles (#138): with a mouse the ⠿ handle shows at the block
 // under the pointer and a handle with keyboard focus (not the block with
@@ -31,8 +32,7 @@ const opacity = (page: Page, name: string) =>
 
 test("block handles show at the hovered block and with keyboard focus – or always, by choice", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Touch: the next test.");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const f = await fixture(page, `Handles ${Date.now()}`);
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });

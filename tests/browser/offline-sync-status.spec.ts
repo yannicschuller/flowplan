@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { pageErrors } from "./engines";
 
 // #644: while the offline copy is being made, its status stands right under
 // the switch and stays in view when you scroll; what waits for the sync is
 // disabled and says so, and works once the copy is ready.
 test("offline settings: the sync status stays in view and what waits for it is disabled", async ({ page, context }) => {
   test.setTimeout(300_000);
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
 

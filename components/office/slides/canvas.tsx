@@ -32,12 +32,15 @@ type Props = {
   onMenu?: (at: { x: number; y: number }) => void;
 };
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
+type Mark = { x: number; y: number; w: number; h: number };
 type Gesture = {
   kind: "move" | "resize" | "turn" | "end" | "mark";
   handle: string;
   x: number;
   y: number;
   moved: boolean;
+  // The frame drawn around elements, as the last move left it.
+  mark?: Mark;
   // What happens when nothing moved: a click.
   tap?: () => void;
   els: El[];
@@ -96,7 +99,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
   // What a gesture shows before it is done.
   const [drafts, setDrafts] = useState<Drafts>({});
   const [guides, setGuides] = useState<{ x?: number; y?: number }[]>([]);
-  const [mark, setMark] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [mark, setMark] = useState<Mark | null>(null);
   const gesture = useRef<Gesture | null>(null);
   // A finger's tap waits for the end of the touch. The mouse events the
   // browser sends after it are held back: opening a text moves the slide on a
@@ -230,7 +233,8 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
       if (g.touch) return;
       const a = point({ clientX: g.x, clientY: g.y }),
         b = point(event);
-      setMark({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+      g.mark = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      setMark(g.mark);
       return;
     }
     if (g.kind === "move") {
@@ -305,7 +309,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
     const g = gesture.current,
       done = latest.current;
     if (!g) return;
-    const marked = mark;
+    const marked = g.mark;
     stop();
     if (!g.moved) {
       if (g.touch) tapped.current = g.tap ?? null;

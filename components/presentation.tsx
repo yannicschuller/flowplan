@@ -6,7 +6,7 @@
 // slide holds speaker notes, shown in the presenter view – a second window
 // (app/presenter) kept in step over a BroadcastChannel. The slides print as
 // one landscape page each through the usual print path.
-import { enterFullscreen, leaveFullscreen } from "@/lib/fullscreen";
+import { enterFullscreen, leaveFullscreen, watchFullscreen } from "@/lib/fullscreen";
 import { prefersReducedMotion } from "@/lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Screencast, Sun, X } from "@phosphor-icons/react";
@@ -115,16 +115,13 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
   // Full screen while the browser allows it; leaving it ends the presentation.
   useEffect(() => {
     const el = root.current;
-    let entered = false;
-    const change = () => {
-      if (document.fullscreenElement) entered = true;
-      else if (entered) closeRef.current();
-    };
-    document.addEventListener("fullscreenchange", change);
+    const unwatch = watchFullscreen((full) => {
+      if (!full) closeRef.current();
+    });
     enterFullscreen(el);
     el?.focus();
     return () => {
-      document.removeEventListener("fullscreenchange", change);
+      unwatch();
       leaveFullscreen();
     };
   }, []);

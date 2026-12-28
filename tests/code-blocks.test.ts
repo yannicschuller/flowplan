@@ -324,3 +324,49 @@ test("code and display preferences survive page/record copies, templates, ZIP an
   assert.match((await sharedContent(read)).html, /data-code-wrap="true"/);
   assert.doesNotMatch((await sharedContent(read)).html, /<script/i);
 });
+const colouredAlone = (line: string, tokens: { from: number; to: number }[], word: string) => tokens.some((token) => line.slice(token.from, token.to).includes(word) && token.from > 0);
+test("the first code of a language is coloured to the end of its line, also when its grammar takes long to compile", async (t) => {
+  await loadLanguage("ruby");
+  // The first looks at the clock are 300 ms apart (compiling), the rest none.
+  let now = Date.now(),
+    slow = 5;
+  t.mock.method(Date, "now", () => (now += slow-- > 0 ? 300 : 0));
+  const line = 'def hello(name) puts "hi" end';
+  const tokens = highlightTokens("ruby", line)!;
+  assert.equal(line.slice(tokens[0].from, tokens[0].to), "def");
+  assert.ok(colouredAlone(line, tokens, '"hi"'), JSON.stringify(tokens));
+});
+
+test("a line that stays slow still ends: the first code of a language has a limit too", async (t) => {
+  await loadLanguage("php");
+  // Every look at the clock is 300 ms later, for ever.
+  let now = Date.now(),
+    looks = 0;
+  t.mock.method(Date, "now", () => (looks++, (now += 300)));
+  const line = `<?php function hello($name) { return "hi"; } ${"$a = 1; ".repeat(300)}`;
+  const tokens = highlightTokens("php", line)!;
+  // Given up within the line, after a few looks – not read to its end.
+  assert.ok(looks < 30, `${looks} looks at the clock`);
+  assert.ok(!colouredAlone(line, tokens, '"hi"'), JSON.stringify(tokens));
+});
+
+test("a very long line stays without colours, so that no text can freeze the page; the lines around it and long JSON keep theirs", async () => {
+  await Promise.all(["markdown", "javascript", "json", "kdl"].map(loadLanguage));
+  const slow = "*_a ".repeat(12_000);
+  const text = `# One\n${slow}\n# Two`;
+  const start = performance.now();
+  const tokens = highlightTokens("markdown", text)!;
+  // Took 40 seconds; plenty of room for a busy computer.
+  assert.ok(performance.now() - start < 5000);
+  const coloured = (from: number, to: number) => tokens.some((token) => token.from < to && token.to > from);
+  assert.ok(coloured(0, 5) && coloured(text.length - 5, text.length));
+  assert.ok(!coloured(6, 6 + slow.length));
+  // Shown whole.
+  assert.ok(renderCode(text, "markdown").includes(slow));
+  const of = (language: string, piece: string, length: number) => highlightTokens(language, piece.repeat(Math.ceil(length / piece.length)).slice(0, length))!.length;
+  assert.ok(of("javascript", "var a=1;", 3000) > 0);
+  assert.equal(of("javascript", "var a=1;", 3001), 0);
+  assert.ok(of("kdl", 'a "b" ', 1000) > 0);
+  assert.equal(of("kdl", 'a "b" ', 1001), 0);
+  assert.ok(of("json", '{"a":1},', 40_000) > 0);
+});

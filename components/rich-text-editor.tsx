@@ -41,6 +41,7 @@ import { formatCombo, isMacPlatform, shortcutLetter } from "@/lib/keymap";
 import { htmlRuns, mergeRuns, parseInline, safeHref, serializeInline, type HtmlNode, type InlineOptions, type InlineRun } from "@/lib/inline-markdown";
 import { isTextColorId, textColorList, type TextColorId } from "@/lib/text-colors";
 import { useT } from "./i18n";
+import { useSendAsTyped } from "./use-send-as-typed";
 
 // A document of exactly one paragraph.
 const SingleParagraph = Node.create({ name: "doc", topNode: true, content: "paragraph" });
@@ -349,6 +350,8 @@ export default function RichTextEditor({
   const saved = useRef(value);
   const live = useRef({ onChange, onTyping, onCancel, commit, multiline });
   live.current = { onChange, onTyping, onCancel, commit, multiline };
+  // Only with commit="change", where a button beside it saves.
+  const typed = useSendAsTyped(() => void live.current.onChange(saved.current));
   const [bar, setBar] = useState<{ x: number; y: number; below?: boolean } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -592,6 +595,7 @@ export default function RichTextEditor({
         const markdown = markdownOf(editor);
         if (markdown !== saved.current) {
           saved.current = markdown;
+          typed.current = true;
           void live.current.onChange(markdown);
         }
       } else if (markdownOf(editor) !== saved.current) live.current.onTyping?.({ value: saved.current });
@@ -621,6 +625,7 @@ export default function RichTextEditor({
     if (!editor || value === saved.current) return;
     if (editor.isFocused && (commit === "change" || markdownOf(editor) !== saved.current)) return;
     saved.current = value;
+    typed.current = false;
     editor.commands.setContent(parse(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, value]);

@@ -188,7 +188,11 @@ test("a text document: page setup for everybody and in the file", async ({ page:
   await expect(dialog.getByRole("button", { name: "Übernehmen" })).toBeDisabled();
   await dialog.getByRole("textbox", { name: "Links (cm)" }).fill("2");
   await dialog.getByRole("combobox", { name: "Position" }).selectOption("center");
-  await dialog.getByRole("checkbox", { name: "Mit Gesamtzahl" }).check();
+  // A finger on a phone: a mouse pressed there takes the focus from the field
+  // above, and the sheet moves with the keyboard before the button is let go.
+  const total = dialog.getByRole("checkbox", { name: "Mit Gesamtzahl" });
+  await (info.project.name === "mobile" ? total.tap() : total.click());
+  await expect(total).toBeChecked();
   await dialog.getByRole("button", { name: "Übernehmen" }).click();
   await expect(dialog).toHaveCount(0);
 

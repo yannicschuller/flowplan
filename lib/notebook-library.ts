@@ -28,6 +28,7 @@ import { hiddenFileIds } from "./row-files";
 import { isEncryptedPage } from "./e2ee-server";
 import { readUpload as readStored } from "./storage";
 import { storeUpload } from "./page-upload";
+import { pagePictureFiles } from "./page-ink-store";
 import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { imageInfo, jpegInfo } from "./image-decode";
@@ -99,7 +100,7 @@ export async function notebookPictures(user: Identity, pageId: unknown): Promise
 // Attachments of a page outside the trash (what exports may embed; saves
 // keep pictures of any file of the page, lib/page-ink-store.ts).
 export async function pageFileIds(pageId: string): Promise<Set<string>> {
-  return new Set((await all<{ id: string }>("SELECT id FROM files WHERE page_id=? AND deleted_at IS NULL", pageId)).map((r) => r.id.toLowerCase()));
+  return new Set((await pagePictureFiles(pageId)).filter((r) => !r.deleted_at).map((r) => r.id.toLowerCase()));
 }
 
 // A copy of bytes as an attachment of the page – or the attachment that

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { boardDraw, boardInsert, boardModeration, boardView } from "./whiteboard-ui";
 import { test, expect, type Page } from "@playwright/test";
+import { pageErrors } from "./engines";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page, title: string) {
@@ -32,8 +33,7 @@ test("whiteboards hold notes, shapes and connectors that persist", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { command, board } = await setup(page, `Board ${Date.now()}`);
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
@@ -107,8 +107,7 @@ test("two people see each other's board changes live", async ({
   page,
   browser,
 }, testInfo) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { command, board } = await setup(
     page,
     `Live ${testInfo.project.name} ${Date.now()}`,
@@ -119,7 +118,7 @@ test("two people see each other's board changes live", async ({
   });
   try {
     const second = await other.newPage();
-    second.on("pageerror", (e) => errors.push(e.message));
+    pageErrors(second, errors);
     await second.request.post(`${origin}/api/auth/demo`, {
       headers: { origin },
     });
@@ -158,8 +157,7 @@ test("two people see each other's board changes live", async ({
 test("whiteboards are embedded in documents and open from there", async ({
   page,
 }, testInfo) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const tag = `${testInfo.project.name} ${Date.now()}`;
   const { boot, command, board } = await setup(page, `Eingebettet ${tag}`);
   // Content through the API: one note.
@@ -216,8 +214,7 @@ test("pen, frames, emoji, page cards, images, undo and export work", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const tag = `${Date.now()}`;
   const { boot, command, board } = await setup(page, `Werkzeuge ${tag}`);
   const target = await command({
@@ -310,9 +307,42 @@ test("pen, frames, emoji, page cards, images, undo and export work", async ({
   await command({ action: "page.delete", pageId: target.id });
 });
 
+// A drag quicker than the board's next frame: its element still has 1 × 1 px
+// on the screen when the button is let go. It got the size of a click then
+// (Safari sends the moves of a quick drag between two frames).
+test("a frame and a line drawn in one quick move keep their size", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
+  const { command, board } = await setup(page, `Schnell ${Date.now()}`);
+  await page.goto(`/#page=${board.id}`);
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  const box = (await wb.locator(".wb-canvas").boundingBox())!;
+  const quick = async (from: { x: number; y: number }, dx: number, dy: number, drawn: string) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await expect(wb.locator(drawn)).toHaveCount(1);
+    // Moved and let go in the same task: no frame in between.
+    await wb.locator(".wb-canvas").evaluate(
+      (el, { x, y }) => {
+        for (const type of ["pointermove", "pointerup"])
+          el.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y, button: type === "pointerup" ? 0 : -1, buttons: type === "pointerup" ? 0 : 1 }));
+      },
+      { x: from.x + dx, y: from.y + dy },
+    );
+    await page.mouse.up();
+  };
+  await wb.getByRole("button", { name: "Rahmen", exact: true }).click();
+  await quick({ x: box.x + 200, y: box.y + 200 }, 300, 240, ".wb-frame");
+  const frame = wb.locator(".wb-frame rect").first();
+  await expect(frame).toHaveAttribute("width", "300");
+  await expect(frame).toHaveAttribute("height", "240");
+  await wb.getByRole("button", { name: "Verbindungslinie", exact: true }).click();
+  await quick({ x: box.x + 700, y: box.y + 200 }, 40, 240, ".wb-connector");
+  await expect.poll(async () => Math.round((await wb.locator(".wb-connector path").first().boundingBox())!.height)).toBeGreaterThan(200);
+  await command({ action: "page.delete", pageId: board.id });
+});
+
 test("board templates and presenting frames", async ({ page }, testInfo) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { command, board } = await setup(
     page,
     `Vorlagen ${testInfo.project.name} ${Date.now()}`,
@@ -362,8 +392,7 @@ test("comment pins, tables, voting, timer and full screen", async ({
   browser,
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { command, board } = await setup(page, `Workshop ${Date.now()}`);
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
@@ -455,7 +484,9 @@ test("comment pins, tables, voting, timer and full screen", async ({
   await boardView(wb, "Vollbild");
   await expect(wb).toHaveClass(/wb-fullscreen/);
   const full = (await wb.boundingBox())!;
-  expect(full.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
+  // The window's own width: Firefox's full screen has the size of its screen,
+  // not of the test's viewport.
+  expect(full.width).toBeGreaterThanOrEqual((await page.evaluate(() => innerWidth)) - 1);
   await page.screenshot({ path: "test-results/whiteboard/workshop.png" });
   await boardView(wb, "Vollbild beenden");
   await expect(wb).not.toHaveClass(/wb-fullscreen/);
@@ -467,8 +498,7 @@ test("desktop: a short tool rail, the + panel with search, moderation top right,
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "Desktop layout");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { command, board } = await setup(page, `Leiste ${Date.now()}`);
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
@@ -545,8 +575,7 @@ test("phones get one tool bar, a tool sheet and one actions menu, nothing clippe
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Phone layout");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { command, board } = await setup(page, `Handy ${Date.now()}`);
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
@@ -649,8 +678,7 @@ test("phones: tool options close by tapping, a tap on the board deselects, one r
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Touch");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { command, board } = await setup(page, `Tippen ${Date.now()}`);
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });

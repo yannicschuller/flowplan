@@ -18,6 +18,7 @@ const LONG = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverord
 // What is meant to be so, each with its reason.
 const ALLOWED: { kind: string; what: RegExp; reason: string }[] = [
   { kind: "small field", what: /./, reason: "Safari does not zoom into fields here (lib/app-zoom.ts, tests/app-zoom.test.ts)" },
+  { kind: "covered", what: /button\.my-record-main/, reason: "a record's title button spans both lines of a narrow row, its date and people lie on the second (app/globals.css); there is a record when another spec left one" },
   { kind: "cut off", what: /\.page-nav.*\.tree-toggle/, reason: "the arrow's area reaches out to the screen's edge on purpose (app/mobile-ux.css)" },
 ];
 
