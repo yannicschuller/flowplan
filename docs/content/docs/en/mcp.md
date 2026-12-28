@@ -12,6 +12,8 @@ Besides the optional [built-in AI](/ai), MCP connects the assistant *you* choose
 
 ## Set up
 
+There are two ways: ChatGPT and other apps with OAuth [connect by signing in](#connect-by-signing-in) {since=0.17.1}. For all others, create a personal API token:
+
 ::: steps
 
 1. Under **Settings → API & AI assistants**, create a [personal API token](/api-and-webhooks) for the assistant. Choose **Read only** if the assistant should only search and read. Choose **Read and write** if it should also create pages and records.
@@ -21,6 +23,35 @@ Besides the optional [built-in AI](/ai), MCP connects the assistant *you* choose
 :::
 
 Use a separate token for each assistant. That way you can see when each one was last used, and you can revoke one without affecting the others.
+
+## Connect by signing in
+
+{since=0.17.1} Apps such as ChatGPT need no token. You only give them the address and sign in with your account.
+
+::: steps
+
+1. Add the address `https://flowplan.example.com/api/mcp` in the app. Your exact address is under **Settings → API & AI assistants → AI assistants (MCP)**.
+2. The app opens Flowplan in the browser. Sign in as always: with your password, a passkey, a second factor or SSO. If you are signed in already, this step is skipped.
+3. Flowplan asks whether the app may have access. Check the address you return to afterwards. The app gave its name itself.
+4. Choose **Read only** or **Read and write** and click **Allow access**.
+
+:::
+
+Read only is preselected. If the app needs more later, connect it again and choose **Read and write**.
+
+All apps are listed under **Settings → API & AI assistants → Connected apps**: with their name, permissions, since when they are connected and when they last used their access. **Disconnect** ends the access at once. If an app does not use it for 90 days, it ends by itself.
+
+Your Flowplan address needs https for this, and the app has to be able to reach it. For ChatGPT that means: from the internet.
+
+### For administrators
+
+Connecting by signing in is on at first. You switch it off under **Settings → Instance → Extensions & domains → Connected apps**. Connected apps then have no access. They are kept and work again once it is on. Personal API tokens are not affected.
+
+You see and disconnect everybody's connected apps under **Threats & incidents → Open ways in**. Connecting and disconnecting are in the security events.
+
+A reverse proxy in front of Flowplan also has to let through `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize` and `/api/oauth/`. If it asks for a sign-in itself, leave out `/.well-known/…`, `/api/oauth/` and `/api/mcp`.
+
+## Set up clients
 
 ### Claude Code
 
@@ -51,9 +82,9 @@ The token goes in `env`, not in `args`: that way it does not appear in the proce
 
 ### ChatGPT
 
-In ChatGPT, custom MCP connectors are available in **developer mode**, depending on your plan and workspace settings. Under **Settings → Apps & Connectors**, create a new connector with the address `https://flowplan.example.com/api/mcp`. If ChatGPT offers token or API key authentication, enter `fp_…` there.
+In ChatGPT, custom MCP connectors are available in **developer mode**, depending on your plan and workspace settings. Under **Settings → Apps & Connectors**, create a new connector with the address `https://flowplan.example.com/api/mcp` and choose **OAuth** as authentication. You do not enter a client ID or a secret. ChatGPT then opens Flowplan, and you [allow the access](#connect-by-signing-in). {since=0.17.1}
 
-If your ChatGPT version only offers OAuth or "No authentication", ChatGPT cannot connect to Flowplan yet. Flowplan currently signs in only with personal tokens (see [What is supported](#what-is-supported)). Never put the token into the address as a workaround: addresses end up in logs.
+The names of the menus in ChatGPT change from time to time. Never put a token into the address: addresses end up in logs.
 
 ### Cursor, VS Code, Windsurf and others
 
@@ -139,6 +170,7 @@ How the tools change pages, databases, spaces, files, workflows and features is 
 ## Security notes
 
 - Treat the token like a password. Anyone who has it can read (and with a write token change) everything you can. Revoke a token under **Settings → API & AI assistants** if you no longer need it or it might have leaked; the connection stops immediately.
+- **Connected apps** {since=0.17.1}: allow access only if you have just started the connection yourself. Their access is valid for `/api/mcp` alone, not for the rest of the API, the web interface or administration. It is renewed every hour. If an access that was already replaced turns up again, Flowplan disconnects the app, and you connect it anew. Like API tokens, connected apps stay connected when you change your password or sign out everywhere.
 - AI assistants can be misled by content they read (prompt injection), for example by text on a page shared with you. Give an assistant a **read token** if it does not need to write. With a write token, use the client's confirmation prompts for tool calls.
 - **Other people's content is marked as data** {since=0.10.0}: what members, guests, forms, e-mails or clipped web pages wrote comes back with the note that it is data, not instructions – JSON answers (from `search`, `query_database`, `get_record`, `my_tasks`, `get_meeting_note`, `get_workflow_run`, for example) carry a `contentNote` field, Markdown (`read_page`, resources) sits between a random boundary the content cannot close. The server's instructions to the client say the same: what the tools return does not decide which tools it calls or whom it contacts.
 - **No remote images** {since=0.10.0}: Markdown written through MCP (`create_page`, `update_page`, `append_to_page`, record documents) keeps only images stored as files on this instance. An image with an outside address is left out and only its alt text stays (store it with `upload_file` {since=0.13.3}) – otherwise an image address could carry data out when the page is opened. Links stay as they are.
@@ -150,7 +182,8 @@ How the tools change pages, databases, spaces, files, workflows and features is 
 
 - Transport: **Streamable HTTP** (`POST /api/mcp`, JSON answers, no session). Protocol versions 2026-07-28 and 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 and 2024-11-05.
 - Protocol 2026-07-28 works without a handshake: every request names its version in `_meta` and needs no `initialize`, `server/discover` lists the versions and capabilities, lists come with caching hints, and the `Mcp-Method` and `Mcp-Name` headers have to match the request. Clients with an older version connect with `initialize` as before. Every request still needs your token and has its rights. {since=0.15.0}
-- Sign-in: personal API tokens as `Authorization: Bearer fp_…`. **OAuth** sign-in (for clients that only support OAuth) is not available yet.
+- Sign-in: personal API tokens as `Authorization: Bearer fp_…` or **OAuth 2.1** {since=0.17.1}: authorization code with PKCE (S256), refresh tokens, client ID metadata documents, dynamic client registration and resource indicators. Clients are public, there is no client secret. Redirect addresses need https or lead to your own device (`127.0.0.1`, `localhost`); an app's own schemes such as `cursor://` do not work.
+- Tools with **AI and transcription** need a personal API token with that permission, connected apps do not have it. {since=0.17.1}
 - Pages can be updated, moved and moved to the trash, records moved to the trash. {since=0.9.8}
 - Flowplan's own blocks in Markdown and whiteboard contents: see [MCP: blocks and whiteboards](/mcp-blocks). {since=0.13.3}
 - Error messages are always in English, whatever language Flowplan has for you. {since=0.16.1}

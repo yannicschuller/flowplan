@@ -12,6 +12,8 @@ Neben der optionalen [eingebauten KI](/ai) kannst du über MCP den Assistenten a
 
 ## Einrichten
 
+Es gibt zwei Wege: ChatGPT und andere Apps mit OAuth [verbindest du per Anmeldung](#per-anmeldung-verbinden) {since=0.17.1}. Für alle anderen legst du ein persönliches API-Token an:
+
 ::: steps
 
 1. Lege unter **Einstellungen → API & KI-Assistenten** ein [persönliches API-Token](/api-and-webhooks) für den Assistenten an. Wähle **Nur lesen**, wenn der Assistent nur suchen und lesen soll. Wähle **Lesen und schreiben**, wenn er auch Seiten und Datensätze anlegen soll.
@@ -21,6 +23,35 @@ Neben der optionalen [eingebauten KI](/ai) kannst du über MCP den Assistenten a
 :::
 
 Nimm für jeden Assistenten ein eigenes Token. So siehst du, wann welcher zuletzt zugegriffen hat, und kannst einen widerrufen, ohne die anderen zu treffen.
+
+## Per Anmeldung verbinden
+
+{since=0.17.1} Apps wie ChatGPT brauchen kein Token. Du gibst ihnen nur die Adresse und meldest dich mit deinem Konto an.
+
+::: steps
+
+1. Füge in der App die Adresse `https://flowplan.example.com/api/mcp` hinzu. Deine genaue Adresse steht unter **Einstellungen → API & KI-Assistenten → KI-Assistenten (MCP)**.
+2. Die App öffnet Flowplan im Browser. Melde dich an wie immer: mit Passwort, Passkey, zweitem Faktor oder SSO. Bist du schon angemeldet, entfällt das.
+3. Flowplan fragt, ob die App zugreifen darf. Prüfe die Adresse, zu der es danach zurückgeht. Den Namen hat die App selbst angegeben.
+4. Wähle **Nur lesen** oder **Lesen und schreiben** und klicke auf **Zugriff erlauben**.
+
+:::
+
+Nur lesen ist vorausgewählt. Braucht die App später mehr, verbinde sie noch einmal und wähle **Lesen und schreiben**.
+
+Alle Apps stehen unter **Einstellungen → API & KI-Assistenten → Verbundene Apps**: mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. **Trennen** beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.
+
+Deine Flowplan-Adresse braucht dafür https, und die App muss sie erreichen können. Bei ChatGPT heißt das: aus dem Internet.
+
+### Für Administratoren
+
+Das Verbinden per Anmeldung ist anfangs an. Du schaltest es unter **Einstellungen → Instanz → Erweiterungen & Domains → Verbundene Apps** aus. Dann haben verbundene Apps keinen Zugriff mehr. Sie bleiben gespeichert und gehen nach dem Einschalten wieder. Persönliche API-Tokens betrifft das nicht.
+
+Verbundene Apps aller Personen siehst und trennst du unter **Angriffe & Vorfälle → Offene Zugänge**. Verbinden und Trennen stehen in den Sicherheitsereignissen.
+
+Vor Flowplan muss der Reverse Proxy auch `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize` und `/api/oauth/` durchlassen. Fragt er selbst nach einer Anmeldung, nimm `/.well-known/…`, `/api/oauth/` und `/api/mcp` davon aus.
+
+## Clients einrichten
 
 ### Claude Code
 
@@ -51,9 +82,9 @@ Das Token steht in `env` und nicht in `args`: So taucht es nicht in der Prozessl
 
 ### ChatGPT
 
-In ChatGPT gibt es eigene MCP-Konnektoren im **Entwicklermodus**, je nach Tarif und Workspace-Einstellungen. Lege unter **Einstellungen → Apps & Konnektoren** einen neuen Konnektor mit der Adresse `https://flowplan.example.com/api/mcp` an. Bietet ChatGPT eine Anmeldung per Token oder API-Schlüssel an, trage dort `fp_…` ein.
+In ChatGPT gibt es eigene MCP-Konnektoren im **Entwicklermodus**, je nach Tarif und Workspace-Einstellungen. Lege unter **Einstellungen → Apps & Konnektoren** einen neuen Konnektor mit der Adresse `https://flowplan.example.com/api/mcp` an und wähle als Authentifizierung **OAuth**. Eine Client-ID oder ein Geheimnis trägst du nicht ein. ChatGPT öffnet dann Flowplan, und du [erlaubst den Zugriff](#per-anmeldung-verbinden). {since=0.17.1}
 
-Bietet deine ChatGPT-Version nur OAuth oder „Keine Authentifizierung“ an, kann sich ChatGPT noch nicht mit Flowplan verbinden. Flowplan meldet derzeit nur mit persönlichen Tokens an (siehe [Was unterstützt wird](#was-unterstuetzt-wird)). Schreibe das Token nie als Umweg in die Adresse: Adressen landen in Protokollen.
+Die Namen der Menüs in ChatGPT ändern sich gelegentlich. Schreibe nie ein Token in die Adresse: Adressen landen in Protokollen.
 
 ### Cursor, VS Code, Windsurf und andere
 
@@ -139,6 +170,7 @@ Wie die Werkzeuge Seiten, Datenbanken, Bereiche, Dateien, Workflows und Funktion
 ## Sicherheitshinweise
 
 - Behandle das Token wie ein Passwort. Wer es hat, kann alles lesen (und mit einem Schreib-Token ändern), was du kannst. Widerrufe ein Token unter **Einstellungen → API & KI-Assistenten**, wenn du es nicht mehr brauchst oder es in falsche Hände geraten sein könnte; die Verbindung endet sofort.
+- **Verbundene Apps** {since=0.17.1}: Erlaube den Zugriff nur, wenn du die Verbindung gerade selbst gestartet hast. Ihr Zugang gilt nur für `/api/mcp`, nicht für die übrige API, die Weboberfläche oder die Verwaltung. Er wird stündlich erneuert. Taucht ein schon ersetzter Zugang noch einmal auf, trennt Flowplan die App, und du verbindest sie neu. Wie API-Tokens bleiben verbundene Apps bestehen, wenn du dein Passwort änderst oder dich überall abmeldest.
 - KI-Assistenten lassen sich durch Inhalte, die sie lesen, in die Irre führen (Prompt Injection), etwa durch Text auf einer mit dir geteilten Seite. Gib einem Assistenten ein **Lese-Token**, wenn er nicht schreiben muss. Nutze bei einem Schreib-Token die Bestätigungsabfragen des Clients für Werkzeugaufrufe.
 - **Inhalte anderer sind als Daten markiert** {since=0.10.0}: Was Mitglieder, Gäste, Formulare, E-Mails oder ausgeschnittene Webseiten geschrieben haben, kommt mit dem Hinweis zurück, dass es Daten sind und keine Anweisungen – JSON-Antworten (etwa von `search`, `query_database`, `get_record`, `my_tasks`, `get_meeting_note`, `get_workflow_run`) tragen ein Feld `contentNote`, Markdown (`read_page`, Ressourcen) steht zwischen einer zufälligen Grenze, die der Inhalt nicht schließen kann. Auch die Anweisungen des Servers an den Client sagen: Was die Werkzeuge liefern, entscheidet nicht, welche Werkzeuge er aufruft oder wen er kontaktiert.
 - **Keine fremden Bilder** {since=0.10.0}: Markdown, das über MCP geschrieben wird (`create_page`, `update_page`, `append_to_page`, Dokumente von Datensätzen), behält nur Bilder, die als Datei auf dieser Instanz liegen. Ein Bild mit fremder Adresse fällt weg, nur sein Alternativtext bleibt (lege es mit `upload_file` ab {since=0.13.3}) – sonst könnte eine Bildadresse beim Öffnen der Seite Daten hinaustragen. Links bleiben, wie sie sind.
@@ -150,7 +182,8 @@ Wie die Werkzeuge Seiten, Datenbanken, Bereiche, Dateien, Workflows und Funktion
 
 - Transport: **Streamable HTTP** (`POST /api/mcp`, JSON-Antworten, ohne Sitzung). Protokollversionen 2026-07-28 und 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 und 2024-11-05.
 - Protokoll 2026-07-28 kommt ohne Handshake aus: Jede Anfrage nennt ihre Version in `_meta` und braucht kein `initialize`, `server/discover` nennt Versionen und Fähigkeiten, Listen kommen mit Hinweisen fürs Zwischenspeichern, und die Header `Mcp-Method` und `Mcp-Name` müssen zur Anfrage passen. Clients mit einer älteren Version verbinden sich wie bisher mit `initialize`. Jede Anfrage braucht weiterhin dein Token und hat seine Rechte. {since=0.15.0}
-- Anmeldung: persönliche API-Tokens als `Authorization: Bearer fp_…`. Eine Anmeldung per **OAuth** (für Clients, die nur OAuth können) gibt es noch nicht.
+- Anmeldung: persönliche API-Tokens als `Authorization: Bearer fp_…` oder **OAuth 2.1** {since=0.17.1}: Authorization Code mit PKCE (S256), Refresh Tokens, Client ID Metadata Documents, Dynamic Client Registration und Resource Indicators. Clients sind öffentlich, ein Client-Geheimnis gibt es nicht. Rücksprungadressen brauchen https oder führen auf dein eigenes Gerät (`127.0.0.1`, `localhost`); eigene App-Schemata wie `cursor://` gehen nicht.
+- Werkzeuge mit **KI und Transkription** brauchen ein persönliches API-Token mit dieser Berechtigung, verbundene Apps haben sie nicht. {since=0.17.1}
 - Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Datensätze in den Papierkorb legen. {since=0.9.8}
 - Die eigenen Blöcke von Flowplan in Markdown und Whiteboard-Inhalte: siehe [MCP: Blöcke und Whiteboards](/mcp-blocks). {since=0.13.3}
 - Fehlermeldungen sind immer englisch, egal welche Sprache Flowplan für dich hat. {since=0.16.1}

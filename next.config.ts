@@ -289,7 +289,8 @@ const config: NextConfig = {
       // could not be taken back there. Never for private links and
       // the pages that take files (#1661).
       { source: "/((?!book/).*)", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
-      ...["/book/m/:path*", "/book/link/:path*", "/collect/:path*"].map((source) => ({ source, headers: [{ key: "X-Frame-Options", value: "DENY" }] })),
+      // Nor the page that connects an app (#1862): nobody consents in a frame.
+      ...["/book/m/:path*", "/book/link/:path*", "/collect/:path*", "/oauth/:path*"].map((source) => ({ source, headers: [{ key: "X-Frame-Options", value: "DENY" }] })),
       // The HTML preview (#398, lib/html-preview.ts) sends no referrer at
       // all; a later rule wins over the one above (a route's own header
       // would not).

@@ -1022,7 +1022,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
     <SettingGroup
       id="access"
       title={t("Offene Zugänge", "Open ways in")}
-      description={t("API-Tokens, Freigabelinks und öffentliche Seiten der ganzen Instanz – was nicht mehr gebraucht wird, schließt du hier.", "API tokens, share links and public pages of the whole instance – close what is no longer needed here.")}
+      description={t("API-Tokens, verbundene Apps, Freigabelinks und öffentliche Seiten der ganzen Instanz – was nicht mehr gebraucht wird, schließt du hier.", "API tokens, connected apps, share links and public pages of the whole instance – close what is no longer needed here.")}
       actions={
         // Every share of the instance with people, groups, invitations and
         // forms too, filtered (#1232, Settings → Freigaben → Alle).
@@ -1031,14 +1031,14 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         </a>
       }
     >
-      <h3 className="security-sub">{t(`API-Tokens (${d.tokens.length})`, `API tokens (${d.tokens.length})`)}</h3>
+      <h3 className="security-sub">{t(`API-Tokens und verbundene Apps (${d.tokens.length})`, `API tokens and connected apps (${d.tokens.length})`)}</h3>
       <ResponsiveTable
         label={t("API-Tokens", "API tokens")}
         rows={d.tokens}
         rowKey={(r) => r.id}
         empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine Tokens.", "No tokens.")} />}
         columns={[
-          { key: "name", header: t("Token", "Token"), primary: true, render: (r) => `${r.name} (${r.prefix}…)` },
+          { key: "name", header: t("Token", "Token"), primary: true, render: (r) => (r.app ? t(`${r.name} (verbundene App, ${r.host || "localhost"})`, `${r.name} (connected app, ${r.host || "localhost"})`) : `${r.name} (${r.prefix}…)`) },
           { key: "owner", header: t("Person", "Person"), render: (r) => r.owner || r.email },
           { key: "scope", header: t("Recht", "Scope"), render: (r) => (r.scope === "write" ? <StatusBadge tone="warn">{t("schreiben", "write")}</StatusBadge> : r.scope) },
           { key: "used", header: t("Zuletzt benutzt", "Last used"), render: (r) => (r.lastUsedAt ? ago(r.lastUsedAt, t) : t("nie", "never")) },
@@ -1046,8 +1046,8 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
-                {t("Widerrufen", "Revoke")}
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
+                {r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}
               </button>
             ),
           },

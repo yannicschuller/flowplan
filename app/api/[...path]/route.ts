@@ -13,12 +13,13 @@
 //
 // Route files of their own stay where Next.js needs them or where the core
 // is not involved: pages and metadata files, proxy.ts and instrumentation.ts,
-// and the routes outside /api (/.well-known/flowplan-push, /i18n, /llms.txt,
+// and the routes outside /api (/.well-known/…, /i18n, /llms.txt,
 // and the files served from packages: /ironcalc, /libredwg, /occt, /pdfjs,
 // /typst, and the shipped draw.io, /drawio) –
 // moving those here would need rewrites, which give each a second address
 // under /api (with the API's headers and proxy rules), for little gain: of
-// them only /.well-known/flowplan-push and /llms.txt load the core.
+// them only /.well-known/flowplan-push, /.well-known/oauth-… and /llms.txt
+// load the core.
 import type { NextRequest } from "next/server";
 import { apiRoutes, matchApiRoute, routeMethod, type RouteModule } from "@/lib/api-routes";
 import { blockedRequest } from "@/lib/security-events";
@@ -50,6 +51,7 @@ import * as chatWebhooksToken from "../chat/webhooks/[token]/handler";
 import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
 import * as mcpUploadToken from "../mcp/upload/[token]/handler";
+import * as oauthAction from "../oauth/[action]/handler";
 import * as officeAction from "../office/[action]/handler";
 import * as officeFilesIdAction from "../office/files/[id]/[action]/handler";
 import * as webdavPath from "../webdav/[[...path]]/handler";
@@ -236,6 +238,7 @@ const routes = apiRoutes([
   ["me/[action]", meAction],
   ["book/[...path]", bookPath],
   ["collect/[token]/[[...path]]", collectTokenPath],
+  ["oauth/[action]", oauthAction],
   ["office/[action]", officeAction],
   ["office/files/[id]/[action]", officeFilesIdAction],
   ["webdav/[[...path]]", webdavPath],

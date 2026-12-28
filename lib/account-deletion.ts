@@ -137,6 +137,8 @@ const PERSONAL = [
   "call_answer_tickets",
   // Links for one file from an AI assistant (#1751).
   "mcp_upload_links",
+  // Consents for connected apps (#1862); the connections go with api_tokens.
+  "oauth_codes",
   "call_rings",
   // Rings of the call log (schema 190, lib/calls/history.ts).
   "call_history_rings",
