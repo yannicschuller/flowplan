@@ -98287,7 +98287,7 @@
       "to": [
         "tests/accent-literals.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn. The display's own page (display.css) may define K-Note's accent as its default palette (PAGE_TOKENS)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn. The display's own page (display.css) may define K-Note's accent as its default palette (PAGE_TOKENS). The default accent for widgets and displays is modules/shared/default-accent.ts."
     },
     {
       "from": "app/globals.css",
@@ -109253,6 +109253,58 @@
         "app/confirm-dialog.css"
       ],
       "note": "Tailwind: the legend and the two rows of four choices on a phone (max-phone:*:basis-2/5) are utilities in modules/ui/ui/confirm-dialog.tsx (listed as @source inline in modules/ui/ui/tailwind.css). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/issues/issue-sync.ts",
+      "names": [
+        "pushRecord",
+        "pushComments",
+        "push"
+      ],
+      "to": [
+        "modules/issues/issue-sync.ts"
+      ],
+      "note": "Fork fix: asks right before each issue and comment whether the database still syncs with the repository (tests/issue-sync-repos.test.ts)."
+    },
+    {
+      "from": "tests/issue-sync-repos.test.ts",
+      "names": [],
+      "to": [
+        "tests/issue-sync-repos.test.ts"
+      ],
+      "note": "Fork fixes: a repository removed during a run gets no issue and no comment any more; two repositories whose names shorten to one option are refused. Added tests only."
+    },
+    {
+      "from": "tests/import-follow.test.ts",
+      "names": [],
+      "to": [
+        "tests/import-follow.test.ts"
+      ],
+      "note": "Fork fix: a cancelled import does not write when the cancel mark cannot be read. Added test only."
+    },
+    {
+      "from": "tests/office-slides.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-slides.test.ts"
+      ],
+      "note": "Strict lint: ShapeEl is FigureEl, elements are narrowed by assertions instead of casts. Same tests."
+    },
+    {
+      "from": "tests/office-deck.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-deck.test.ts"
+      ],
+      "note": "Strict lint: a whole layout instead of a cast part. Same tests."
+    },
+    {
+      "from": "tests/browser/office-slides.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/office-slides.spec.ts"
+      ],
+      "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests."
     }
   ]
 }

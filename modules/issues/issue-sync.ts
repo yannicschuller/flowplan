@@ -396,8 +396,9 @@ async function pullComments(ctx: Context, rowId: string, issue: RemoteIssue) {
     added++;
   }
 }
+// False when the repository was removed before all of them were posted.
 async function pushComments(ctx: Context, rowId: string, number: number) {
-  if (!ctx.config.comments.push) return;
+  if (!ctx.config.comments.push) return true;
   // Imported history (#1263, #1285: notes, internal, system lines) stays here.
   const linked = orm.select({ one: sql`1` }).from(CL).where(eq(CL.comment_id, commentsTable.id));
   const comments = await orm
@@ -419,6 +420,7 @@ async function pushComments(ctx: Context, rowId: string, number: number) {
     .orderBy(asc(commentsTable.created_at))
     .limit(MAX_COMMENTS);
   for (const c of comments) {
+    if (!(await stillMapped(ctx))) return false;
     const posted = await ctx.api.comment(number, `**${c.name || "K-Note"}** (K-Note):\n\n${c.body}`);
     await transaction(async () =>
       await orm
@@ -427,6 +429,7 @@ async function pushComments(ctx: Context, rowId: string, number: number) {
         .onConflictDoNothing(),
     );
   }
+  return true;
 }
 
 async function pull(ctx: Context) {
@@ -596,16 +599,19 @@ async function push(contexts: Context[], scan: boolean, failed: Set<Context>, at
       await later();
       continue;
     }
+    let result: Awaited<ReturnType<typeof pushRecord>> = "gone";
     const reached = await attempt(target, async () => {
-      if (await pushRecord(target, rowId, row, done)) pushed++;
+      result = await pushRecord(target, rowId, row, done);
+      if (result === true) pushed++;
     });
-    if (!reached) await later();
+    if (!reached || result === "gone") await later();
   }
   state.lastPush = Date.now();
   state.pushed = pushed;
 }
 
-// One record to its issue (or a new one); false when there was nothing to do.
+// One record to its issue (or a new one); false when there was nothing to do,
+// "gone" when its repository was removed meanwhile: it stays queued.
 async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () => Promise<void>) {
   let link = await firstLink(eq(L.row_id, rowId));
   const cells = parse<Cells>(row.cells, {});
@@ -617,7 +623,7 @@ async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () =>
   }
   const localHash = hash(view);
   if (link && localHash === link.local_hash) {
-    await pushComments(ctx, rowId, link.number);
+    if (!(await pushComments(ctx, rowId, link.number))) return "gone";
     await done();
     return false;
   }
@@ -642,6 +648,9 @@ async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () =>
   }
   if (ctx.config.milestone && !ctx.milestones) ctx.milestones = await ctx.api.milestones();
   const change = issueFromView(ctx.config, ctx.fields, view, previous, ctx.milestones);
+  // The questions above took time: nothing private goes to a repository that
+  // was removed while they were on their way.
+  if (!(await stillMapped(ctx))) return "gone";
   const issue = link ? await ctx.api.update(link.number, change) : await ctx.api.create(change);
   await transaction(async () =>
     await quietly(async () => {
@@ -661,7 +670,7 @@ async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () =>
     }),
   );
   link = await firstLink(eq(L.row_id, rowId));
-  if (link) await pushComments(ctx, rowId, link.number);
+  if (link && !(await pushComments(ctx, rowId, link.number))) return "gone";
   return true;
 }
 

@@ -22905,7 +22905,7 @@
   "Where to look": "検索範囲",
   "Where to look?": "どこを検索しますか？",
   "Where you are signed in right now. Signing out ends the session on that device at once.": "現在ログインしている場所です。ログアウトすると、そのデバイスのセッションはすぐに終了します。",
-  "Where||target": "インポート先",
+  "Where||target": "追加先",
   "Whether {0} sees “New in K-Note” once after an update. Instance default: {1}. The person can change it under Appearance & language.": "更新後に、{0}に「K-Noteの新機能」を1回表示するかどうか。インスタンスの既定：{1}。本人は「外観と言語」で変更できます。",
   "Whether documents and records open for editing or in reading mode – then a click into the text places no cursor. The reading mode button at the top of the page switches it; the device remembers that choice for the page. What a space sets applies there before your choice. Pages you have just created always open for editing. Applies on all devices.": "ドキュメントとレコードを、編集モードで開くか閲覧モードで開くかを設定します。閲覧モードでは、テキストをクリックしてもカーソルは置かれません。ページ上部の閲覧モードボタンで切り替えられ、デバイスはそのページの選択を記憶します。スペースで設定した内容は、あなたの選択より前に適用されます。作成したばかりのページは常に編集モードで開きます。すべてのデバイスに適用されます。",
   "Whether new accounts see “New in K-Note” once after an update. Everyone can change it under Appearance & language, and you set it per person under Users; existing accounts keep their setting, accounts on “Instance default” follow this one.": "更新後に、新しいアカウントに「K-Noteの新機能」を1回表示するかどうか。各ユーザーは「外観と言語」で変更でき、管理者は「ユーザー」でユーザーごとに設定できます。既存のアカウントは現在の設定のままで、「インスタンスの既定」を選んでいるアカウントはこの設定に従います。",

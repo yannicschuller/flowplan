@@ -27,6 +27,7 @@ type Issue = { id: number; number: number; title: string; state: string; labels:
 class Repo {
   issues: Issue[] = [];
   labels: string[] = [];
+  comments: string[] = [];
   milestones: { number: number; due: string }[] = [];
   fail: IssueHttpResponse | null = null;
   constructor(public name: string) {}
@@ -46,13 +47,14 @@ const repo = (name: string) => {
   return made;
 };
 let requests: IssueHttpRequest[] = [];
-// Runs once, while the next list of issues is on its way.
-let meanwhile: (() => Promise<unknown>) | null = null;
+// Runs once, while the next answer of this kind is on its way.
+let meanwhile: (() => Promise<unknown>) | null = null,
+  during = "GET /issues";
 const answer = (data: unknown, status = 200, headers = {}): IssueHttpResponse => ({ status, headers, body: JSON.stringify(data) });
 setIssueSyncTransport(async (request) => {
   requests.push(request);
   const url = new URL(request.url);
-  if (meanwhile && request.method === "GET" && url.pathname.endsWith("/issues")) {
+  if (meanwhile && during === `${request.method} /${url.pathname.split("/").pop()}`) {
     const work = meanwhile;
     meanwhile = null;
     await work();
@@ -75,6 +77,11 @@ setIssueSyncTransport(async (request) => {
     updated_at: new Date(i.updated).toISOString(),
     comments: 0,
   });
+  if (part === "issues" && url.pathname.endsWith("/comments")) {
+    if (request.method === "GET") return answer([]);
+    target.comments.push(body.body);
+    return answer({ id: ++ids, body: body.body, created_at: new Date(tick()).toISOString(), user: { login: "x" } }, 201);
+  }
   if (part === "labels") return answer(target.labels.map((l) => ({ name: l })));
   if (part === "milestones") return answer(target.milestones.map((m) => ({ number: m.number, due_on: `${m.due}T07:00:00Z` })));
   if (part !== "issues") return answer({ full_name: target.name });
@@ -475,6 +482,40 @@ test("a repository removed while the others are read gets no issue any more", as
   assert.equal(await queued(rowId), true);
   await syncIssues(pageId);
   assert.deepEqual([removed.issues.length, await queued(rowId)], [0, false]);
+});
+
+test("a repository removed while its milestones are read gets no issue", async () => {
+  repo("mile/a").add("A");
+  const removed = repo("mile/b");
+  const pageId = await makeDatabase("Milestones");
+  await map(pageId, ["mile/a", "mile/b"]);
+  await syncIssues(pageId);
+  const rowId = await create(pageId, { title: "Private plan", repo: "mile/b" });
+  during = "GET /milestones";
+  meanwhile = async () => await map(pageId, ["mile/a"]);
+  await syncIssues(pageId, { scan: true });
+  during = "GET /issues";
+  assert.equal(meanwhile, null);
+  assert.deepEqual([removed.issues.length, await queued(rowId)], [0, true]);
+});
+
+test("a repository removed between two comments does not get the second", async () => {
+  repo("note/a").add("A");
+  const removed = repo("note/b");
+  removed.add("B");
+  const pageId = await makeDatabase("Comments"),
+    comments = { pull: false, push: true };
+  await map(pageId, ["note/a", "note/b"], { comments });
+  await syncIssues(pageId);
+  const { id: rowId } = await row(pageId, "B");
+  for (const body of ["first", "second"]) await act({ action: "comment.create", pageId, rowId, body });
+  during = "POST /comments";
+  meanwhile = async () => await map(pageId, ["note/a"], { comments });
+  await syncIssues(pageId, { scan: true });
+  during = "GET /issues";
+  assert.equal(meanwhile, null);
+  assert.equal(removed.comments.length, 1);
+  assert.match(removed.comments[0], /first/);
 });
 
 test("two long names with the same end are not one database's", async () => {

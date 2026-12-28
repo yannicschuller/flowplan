@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-import-follow-"));
 const { run, one, id } = await import("../modules/platform/db");
+const { orm } = await import("../modules/platform/orm");
 const jobs = await import("../modules/platform/background-jobs");
 const { waitForJob, refusal, ImportBusy, ImportCancelled } = await import("../modules/files/ui/import-client");
 
@@ -114,6 +115,34 @@ test("asked to cancel just before it writes, it stops without writing", async ()
   );
   assert.equal(await jobs.cancelJob(owner, job), true);
   assert.equal((await jobs.personJobs(owner)).find((j) => j.id === job)?.error, null, "the mark is not an error");
+  release();
+  while ((await jobs.jobOutcome(owner, job))?.status === "running") await new Promise((r) => setTimeout(r, 5));
+  assert.equal((await jobs.jobOutcome(owner, job))?.status, "failed");
+  assert.equal(wrote, false);
+});
+
+test("cancelled, and whether it was cannot be read: it does not write", async (t) => {
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => (release = resolve));
+  let wrote = false;
+  const job = await jobs.launchJob(
+    owner,
+    "import",
+    "Notion",
+    async () => {
+      await waiting;
+      const broken = t.mock.method(orm, "select", () => ({ from: () => ({ where: () => Promise.reject(new Error("no connection")) }) }));
+      try {
+        await jobs.jobWrites();
+        wrote = true;
+      } finally {
+        broken.mock.restore();
+      }
+    },
+    undefined,
+    { cancellable: true },
+  );
+  assert.equal(await jobs.cancelJob(owner, job), true);
   release();
   while ((await jobs.jobOutcome(owner, job))?.status === "running") await new Promise((r) => setTimeout(r, 5));
   assert.equal((await jobs.jobOutcome(owner, job))?.status, "failed");
