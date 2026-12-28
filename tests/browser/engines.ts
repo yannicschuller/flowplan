@@ -21,6 +21,47 @@ export async function selectAll(field: Locator) {
   await field.evaluate((el) => (el as HTMLElement & { editor: { commands: { selectAll(): boolean } } }).editor.commands.selectAll());
 }
 
+// The pointer events of a finger or a pen, on the element under `from`.
+async function pointerAt(page: Page, from: Point, pointerType: "touch" | "pen") {
+  const pressed = await page.evaluateHandle(({ x, y }) => document.elementFromPoint(x, y)!, from);
+  const send = (type: string, at: Point, pressure = 0) =>
+    pressed.evaluate(
+      (el, { type, at, pointerType, pressure }) => {
+        // The browser knows no such pointer: capturing it would throw.
+        const id = 99;
+        const { setPointerCapture, releasePointerCapture } = Element.prototype;
+        Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = () => {};
+        el.dispatchEvent(
+          new PointerEvent(type, { pointerId: id, pointerType, pressure, isPrimary: true, bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, button: type === "pointermove" ? -1 : 0, buttons: type === "pointerup" ? 0 : 1 }),
+        );
+        Object.assign(Element.prototype, { setPointerCapture, releasePointerCapture });
+      },
+      { type, at, pointerType, pressure },
+    );
+  return { send, done: () => pressed.dispose() };
+}
+
+// A line written with a pen, harder and softer. From the browser itself in
+// Chromium, as on a tablet; elsewhere as pointer events.
+export async function penStroke(page: Page, points: Point[]) {
+  const last = points[points.length - 1];
+  const force = (i: number) => 0.3 + (i % 6) * 0.1;
+  if (engine(page) === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    const base = { pointerType: "pen" as const, button: "left" as const, buttons: 1 };
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...points[0], clickCount: 1, force: 0.3, ...base });
+    for (const [i, p] of points.slice(1).entries()) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...p, force: force(i), ...base });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...last, clickCount: 1, ...base });
+    await cdp.detach();
+    return;
+  }
+  const { send, done } = await pointerAt(page, points[0], "pen");
+  await send("pointerdown", points[0], 0.3);
+  for (const [i, p] of points.slice(1).entries()) await send("pointermove", p, force(i));
+  await send("pointerup", last);
+  await done();
+}
+
 // A finger that rests on something, moves and lifts. Only Chromium takes
 // real touches from a test (CDP); elsewhere the page gets the pointer events
 // a finger sends, on the element it pressed.
@@ -40,27 +81,13 @@ export async function touchDrag(page: Page, from: Point, to: Point, beforeLift?:
     await cdp.detach();
     return;
   }
-  const pressed = await page.evaluateHandle(({ x, y }) => document.elementFromPoint(x, y)!, from);
-  const send = (type: string, at: Point) =>
-    pressed.evaluate(
-      (el, { type, at }) => {
-        // The browser knows no such pointer: capturing it would throw.
-        const id = 99;
-        const { setPointerCapture, releasePointerCapture } = Element.prototype;
-        Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = () => {};
-        el.dispatchEvent(
-          new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, button: type === "pointermove" ? -1 : 0, buttons: type === "pointerup" ? 0 : 1 }),
-        );
-        Object.assign(Element.prototype, { setPointerCapture, releasePointerCapture });
-      },
-      { type, at },
-    );
+  const { send, done } = await pointerAt(page, from, "touch");
   await send("pointerdown", from);
   await page.waitForTimeout(450);
   for (let i = 1; i <= steps; i++) await send("pointermove", between(i));
   await beforeLift?.();
   await send("pointerup", to);
-  await pressed.dispose();
+  await done();
 }
 
 // What went wrong in the page's own scripts, into `errors` (a spec expects
@@ -96,4 +123,20 @@ export async function readClipboard(page: Page) {
     el.remove();
     return (el as HTMLTextAreaElement).value;
   });
+}
+
+// A file pasted into a field. Firefox keeps the files out of a paste event
+// that a script makes – those of a real paste are there – so the event gets
+// them by hand.
+export async function pasteFile(field: Locator, name: string, type: string, bytes: Uint8Array) {
+  await field.evaluate(
+    (el, { name, type, bytes }) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File([new Uint8Array(bytes)], name, { type }));
+      const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+      if (!event.clipboardData?.files.length) Object.defineProperty(event, "clipboardData", { value: clipboardData });
+      el.dispatchEvent(event);
+    },
+    { name, type, bytes: [...bytes] },
+  );
 }

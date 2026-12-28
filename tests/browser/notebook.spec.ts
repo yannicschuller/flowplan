@@ -1,4 +1,5 @@
-import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { pageErrors, penStroke } from "./engines";
 import { keepInstanceAi } from "./instance-ai";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
@@ -7,8 +8,7 @@ import { samplePdf } from "../helpers/pdf";
 keepInstanceAi();
 
 // Notebooks (components/notebook) and drawing blocks (components/ink/
-// draw-block-editor.tsx): sheets, pen input from the browser itself
-// (DevTools protocol, as on a tablet), saving while writing, paper, PDF
+// draw-block-editor.tsx): sheets, pen input (penStroke in ./engines), saving while writing, paper, PDF
 // import and export, and handwriting recognition through a stubbed
 // window.FlowplanApp.recognizeInk (the contract of lib/ink/recognition.ts).
 test.use({ hasTouch: true });
@@ -17,14 +17,6 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.NOTEBOOK_SCREENSHOTS || "";
 type Point = { x: number; y: number };
 
-async function pen(cdp: CDPSession, points: Point[]) {
-  const base = { pointerType: "pen" as const, button: "left" as const, buttons: 1 };
-  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: points[0].x, y: points[0].y, clickCount: 1, force: 0.3, ...base });
-  for (const [i, p] of points.slice(1).entries())
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y, force: 0.3 + (i % 6) * 0.1, ...base });
-  const last = points[points.length - 1];
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: last.x, y: last.y, clickCount: 1, ...base });
-}
 const path = (from: Point, to: Point, steps = 14) =>
   Array.from({ length: steps + 1 }, (_, i) => ({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps + Math.sin(i) * 5 }));
 async function lasso(page: Page, box: { x: number; y: number; width: number; height: number }) {
@@ -69,8 +61,7 @@ async function openNotebook(page: Page, id: string, sheets = 1) {
 
 test("notebook: add and reorder sheets, write with the pen, reload, change paper, export as PDF", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Pen input runs on the desktop project.");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { create } = await setup(page);
   const id = await create(`Heft ${Date.now()}`, "notebook");
   const tools = await openNotebook(page, id);
@@ -88,9 +79,8 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
   if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
   await thumbs.getByRole("button", { name: "Blatt 1", exact: true }).click();
   await expect(controls.getByText("Blatt 1 von 2")).toBeVisible();
-  const cdp = await page.context().newCDPSession(page);
   const box = (await sheet(page, 0).boundingBox())!;
-  await pen(cdp, path({ x: box.x + 90, y: box.y + 140 }, { x: box.x + 380, y: box.y + 180 }));
+  await penStroke(page, path({ x: box.x + 90, y: box.y + 140 }, { x: box.x + 380, y: box.y + 180 }));
   await expect(strokes(sheet(page, 0))).toHaveCount(1);
   await expect(strokes(sheet(page, 0)).first()).toHaveAttribute("fill", "#1f1f1f");
   await expect(controls.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
@@ -169,9 +159,8 @@ test("a PDF becomes a notebook: one sheet per page, ink on top, exported again",
   if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
   await thumbs.getByRole("button", { name: "Blatt 2", exact: true }).click();
   await expect(controls.getByText("Blatt 2 von 3")).toBeVisible();
-  const cdp = await page.context().newCDPSession(page);
   const box = (await sheet(page, 1).boundingBox())!;
-  await pen(cdp, path({ x: box.x + 80, y: box.y + 200 }, { x: box.x + 300, y: box.y + 220 }));
+  await penStroke(page, path({ x: box.x + 80, y: box.y + 200 }, { x: box.x + 300, y: box.y + 220 }));
   await expect(strokes(sheet(page, 1))).toHaveCount(1);
   await expect(controls.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
   await expect(tools).toBeVisible();
@@ -212,9 +201,8 @@ test("drawing block in a document: /zeichnen, the pen draws, it is saved and com
   await expect(block.locator(".ink-layer")).toHaveCount(1, { timeout: 15_000 });
   await expect(block.locator(".notebook-paper line").first()).toBeAttached();
 
-  const cdp = await page.context().newCDPSession(page);
   const box = (await block.locator(".ink-block-surface").boundingBox())!;
-  await pen(cdp, path({ x: box.x + 60, y: box.y + 60 }, { x: box.x + 300, y: box.y + 110 }));
+  await penStroke(page, path({ x: box.x + 60, y: box.y + 60 }, { x: box.x + 300, y: box.y + 110 }));
   await expect(strokes(block)).toHaveCount(1);
   const tools = page.getByRole("toolbar", { name: "Zeichenwerkzeuge" });
   await expect(tools.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
@@ -263,9 +251,8 @@ test("handwriting recognition: search finds it, Convert to text replaces the str
   const id = await create(`Erkennung ${Date.now()}`, "notebook");
   const tools = await openNotebook(page, id);
   const controls = page.getByRole("toolbar", { name: "Notizbuch" });
-  const cdp = await page.context().newCDPSession(page);
   const box = (await sheet(page, 0).boundingBox())!;
-  await pen(cdp, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
+  await penStroke(page, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
   await expect(controls.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
 
   // After saving, the app was asked (pen strokes in pt of the sheet) and its text is searchable.
@@ -303,7 +290,7 @@ test("handwriting recognition: search finds it, Convert to text replaces the str
   const block = page.locator(".ink-block");
   await expect(block.locator(".ink-layer")).toHaveCount(1, { timeout: 15_000 });
   const area = (await block.locator(".ink-block-surface").boundingBox())!;
-  await pen(cdp, path({ x: area.x + 60, y: area.y + 60 }, { x: area.x + 260, y: area.y + 80 }));
+  await penStroke(page, path({ x: area.x + 60, y: area.y + 60 }, { x: area.x + 260, y: area.y + 80 }));
   await expect(strokes(block)).toHaveCount(1);
   const blockTools = page.getByRole("toolbar", { name: "Zeichenwerkzeuge" });
   await blockTools.getByRole("radio", { name: "Lasso", exact: true }).click();
@@ -326,9 +313,8 @@ test("without the app there is no Convert to text", async ({ page }, info) => {
   const { create } = await setup(page);
   const id = await create(`Ohne App ${Date.now()}`, "notebook");
   const tools = await openNotebook(page, id);
-  const cdp = await page.context().newCDPSession(page);
   const box = (await sheet(page, 0).boundingBox())!;
-  await pen(cdp, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
+  await penStroke(page, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
   await tools.getByRole("radio", { name: "Lasso", exact: true }).click();
   await lasso(page, { x: box.x + 80, y: box.y + 120, width: 250, height: 70 });
   const bar = page.getByRole("toolbar", { name: "Auswahl" });
@@ -342,10 +328,9 @@ test("lasso: tap selects one stroke, turn with the handle, cut and paste onto an
   const id = await create(`Lasso ${Date.now()}`, "notebook");
   const tools = await openNotebook(page, id);
   const controls = page.getByRole("toolbar", { name: "Notizbuch" });
-  const cdp = await page.context().newCDPSession(page);
   const box = (await sheet(page, 0).boundingBox())!;
-  await pen(cdp, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
-  await pen(cdp, path({ x: box.x + 100, y: box.y + 300 }, { x: box.x + 300, y: box.y + 310 }));
+  await penStroke(page, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
+  await penStroke(page, path({ x: box.x + 100, y: box.y + 300 }, { x: box.x + 300, y: box.y + 310 }));
   await expect(strokes(sheet(page, 0))).toHaveCount(2);
   await tools.getByRole("radio", { name: "Lasso", exact: true }).click();
   // A tap on the first stroke picks only it.
@@ -490,15 +475,14 @@ test("screenshots: iPad and desktop, light and dark", async ({ page }, info) => 
       await thumbs.getByRole("button", { name: "Blatt 1", exact: true }).click();
       await expect(controls.getByText("Blatt 1 von 2")).toBeVisible();
       const tools = page.getByRole("toolbar", { name: "Schreibwerkzeuge" });
-      const cdp = await page.context().newCDPSession(page);
       const box = (await sheet(page, 0).boundingBox())!;
       const s = box.width / 595;
       await tools.getByRole("radio", { name: "Textmarker", exact: true }).click();
-      await pen(cdp, path({ x: box.x + 96 * s, y: box.y + 108 * s }, { x: box.x + 300 * s, y: box.y + 108 * s }, 8).map((p) => ({ ...p, y: box.y + 110 * s })));
+      await penStroke(page, path({ x: box.x + 96 * s, y: box.y + 108 * s }, { x: box.x + 300 * s, y: box.y + 108 * s }, 8).map((p) => ({ ...p, y: box.y + 110 * s })));
       await tools.getByRole("radio", { name: "Stift", exact: true }).click();
       await tools.getByRole("radio", { name: "Farbe #1c5fd6" }).click();
       for (let line = 0; line < 4; line++)
-        await pen(cdp, path({ x: box.x + 100 * s, y: box.y + (150 + line * 40.5) * s }, { x: box.x + (330 + line * 30) * s, y: box.y + (152 + line * 40.5) * s }, 26));
+        await penStroke(page, path({ x: box.x + 100 * s, y: box.y + (150 + line * 40.5) * s }, { x: box.x + (330 + line * 30) * s, y: box.y + (152 + line * 40.5) * s }, 26));
       await tools.getByRole("radio", { name: "Text", exact: true }).click();
       await page.mouse.click(box.x + 100 * s, box.y + 86 * s);
       await page.keyboard.type("Newton: F = m · a");
@@ -521,10 +505,9 @@ test("screenshots: iPad and desktop, light and dark", async ({ page }, info) => 
   await page.keyboard.press("Enter");
   const block = page.locator(".ink-block");
   await expect(block.locator(".ink-layer")).toHaveCount(1, { timeout: 15_000 });
-  const cdp = await page.context().newCDPSession(page);
   const area = (await block.locator(".ink-block-surface").boundingBox())!;
-  await pen(cdp, path({ x: area.x + 60, y: area.y + 70 }, { x: area.x + 380, y: area.y + 90 }, 30));
-  await pen(cdp, path({ x: area.x + 60, y: area.y + 140 }, { x: area.x + 300, y: area.y + 150 }, 30));
+  await penStroke(page, path({ x: area.x + 60, y: area.y + 70 }, { x: area.x + 380, y: area.y + 90 }, 30));
+  await penStroke(page, path({ x: area.x + 60, y: area.y + 140 }, { x: area.x + 300, y: area.y + 150 }, 30));
   await page.screenshot({ path: `${shots}/notebook-draw-block-desktop-light.png` });
 });
 
@@ -618,8 +601,7 @@ test("page overview: bookmark, filter, select and delete with undo, contents, pr
 
 test("notebook: shapes snap when holding, stay editable, and the ruler straightens strokes", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Pen input runs on the desktop project.");
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const { create } = await setup(page);
   const id = await create(`Formen ${Date.now()}`, "notebook");
   const tools = await openNotebook(page, id);
