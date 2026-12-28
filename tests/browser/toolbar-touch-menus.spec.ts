@@ -6,7 +6,7 @@ import { wholeBar } from "./phone-bar";
 // started with the finger on the colour, alignment, text style (or list)
 // button opened that menu instead of scrolling the bar: Radix opens its
 // menus on pointerdown. A finger now opens them with a tap only
-// (modules/documents/ui/format-menus.tsx `ToolbarDropdown`); a mouse and the keys as
+// (modules/ui/ui/toolbar-dropdown.tsx `ToolbarDropdown`); a mouse and the keys as
 // before. Real touches through the DevTools protocol: a drag that scrolls
 // the bar opens nothing, a tap still opens the menu.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

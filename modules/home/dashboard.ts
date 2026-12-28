@@ -1,4 +1,4 @@
-// Dashboard pages (modules/shared/dashboard-schema.ts): saving the tiles and computing
+// Dashboard pages (modules/document-model/dashboard-schema.ts): saving the tiles and computing
 // what each tile shows for the person looking at it. Every tile checks its
 // source like the source itself does (requirePage, visible records, journal
 // locks); a tile the person may not see yields `{ available: false }` and
@@ -27,7 +27,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { markdownToHtml } from "@/modules/import-export/markdown-import";
 import { escaped } from "@/modules/document-model/document-server";
 import { flowletPatchSchema, keepStored } from "@/modules/shared/flowlet-surfaces";
-import { tilesSchema, type Tile, type TileLink } from "@/modules/shared/dashboard-schema";
+import { tilesSchema, type Tile, type TileLink } from "@/modules/document-model/dashboard-schema";
 import type { Field, Identity, Page, Role, View } from "@/modules/shared/types";
 import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
 import { dashboardTiles, linkedPages, mayKnow, readableSource, shownTiles } from "@/modules/document-model/dashboard-tiles";

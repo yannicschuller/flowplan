@@ -2,9 +2,9 @@
 // as JSON in dashboards.tiles; this schema checks them on every save and
 // again when they are read (older or hand-edited JSON never breaks a page).
 import { z } from "zod";
-import { flowletPlacement } from "./flowlet-surfaces";
-import { chartMeasuresSchema } from "./chart-schema";
-import { tileLookSchema } from "@/modules/document-model/tile-look";
+import { flowletPlacement } from "@/modules/shared/flowlet-surfaces";
+import { chartMeasuresSchema } from "@/modules/shared/chart-schema";
+import { tileLookSchema } from "./tile-look";
 
 export const tileSizes = ["small", "medium", "large", "full"] as const;
 export type TileSize = (typeof tileSizes)[number];

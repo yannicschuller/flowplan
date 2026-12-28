@@ -52,7 +52,7 @@ import {
 import { useT } from "@/modules/i18n/ui/i18n";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
-import { ToolbarDropdown } from "@/modules/documents/ui/format-menus";
+import { ToolbarDropdown } from "@/modules/ui/ui/toolbar-dropdown";
 import { Select } from "@/modules/ui/ui/select";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import type { Align, DeckTheme, Layout, Line, RunStyle } from "./model";

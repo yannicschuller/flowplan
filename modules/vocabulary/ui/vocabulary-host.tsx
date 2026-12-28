@@ -10,7 +10,7 @@
 // explanation is asked for then (GET /api/vocabulary/{database}/{record})
 // and drawn by the app's read-only document.
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { ArrowSquareOut, BookOpenText } from "@phosphor-icons/react";
 import { openModeOf, requestOpen } from "@/modules/settings-kit/open-place";
@@ -23,7 +23,6 @@ import { safeInsets } from "@/modules/ui/ui/safe-area";
 import { api } from "@/modules/ui/ui/ui";
 import { ADD_TERM_EVENT, knownTerm, openTerm, subscribeVocabulary } from "./vocabulary-store";
 
-const ReadOnlyDocument = dynamic(() => import("@/modules/documents/ui/read-only-document").then((m) => m.ReadOnlyDocument), { ssr: false });
 const VocabularyAdd = dynamic(() => import("./vocabulary-add").then((m) => m.VocabularyAdd), { ssr: false });
 
 type Shown = { target: HTMLElement; key: string; data: VocabularyExplanation | null; error?: string };
@@ -32,7 +31,11 @@ const OPEN_AFTER = 350;
 const CLOSE_AFTER = 200;
 const KEEP = 60_000;
 
-export function VocabularyHost() {
+// The app's read-only document, given by the shell: the documents show marks of
+// vocabularies themselves.
+type DocumentView = ComponentType<{ html: string; className?: string; pageId?: string; rowId?: string; title?: string }>;
+
+export function VocabularyHost({ Document }: { Document: DocumentView }) {
   const [term, setTerm] = useState<string | null>(null);
   const [used, setUsed] = useState(false);
   useEffect(() => {
@@ -49,13 +52,13 @@ export function VocabularyHost() {
   }, []);
   return (
     <>
-      <VocabularyCard />
+      <VocabularyCard Document={Document} />
       {used && <VocabularyAdd term={term} onClose={() => setTerm(null)} />}
     </>
   );
 }
 
-function VocabularyCard() {
+function VocabularyCard({ Document }: { Document: DocumentView }) {
   const t = useT();
   const [shown, setShown] = useState<Shown | null>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -232,7 +235,7 @@ function VocabularyCard() {
         ) : !data ? (
           <p className="muted">{t("Erklärung wird geladen …", "Loading the explanation …")}</p>
         ) : data.html ? (
-          <ReadOnlyDocument html={data.html} className="vocabulary-preview-text" pageId={pageId} rowId={rowId} title={title} />
+          <Document html={data.html} className="vocabulary-preview-text" pageId={pageId} rowId={rowId} title={title} />
         ) : data.text ? (
           <div className="vocabulary-preview-text"><InlineText value={data.text} /></div>
         ) : (

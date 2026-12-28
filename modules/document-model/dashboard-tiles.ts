@@ -10,7 +10,7 @@ import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { ct } from "@/modules/platform/content-locale";
 import { movedBindings } from "@/modules/shared/flowlet-surfaces";
-import { parseTiles, tileSchema, type Tile } from "@/modules/shared/dashboard-schema";
+import { parseTiles, tileSchema, type Tile } from "@/modules/document-model/dashboard-schema";
 import type { Identity, Page } from "@/modules/shared/types";
 import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
 

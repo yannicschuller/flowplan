@@ -18,7 +18,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { PlaceholderMenu, editorIn } from "@/modules/database-model/ui/placeholder-menu";
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import { isPendingRow, onPendingChange as subscribePending, sendPendingNow } from "@/modules/ui/offline-pending";
-import { offlineRowGeneration } from "@/modules/offline/ui/offline-uploads";
+import { offlineRowGeneration } from "@/modules/shared/offline-generation";
 import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/modules/ui/page-layout-prefs-client";
 const DocumentEditor = dynamic(() => loadView(() => loadHost("editor")), { ssr: false });
 type RowDocumentData = {

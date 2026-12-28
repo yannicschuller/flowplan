@@ -8,7 +8,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { PageIcon } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/shared/page-kind-icon";
-import { MAX_TILE_LINKS, type TileLink } from "@/modules/shared/dashboard-schema";
+import { MAX_TILE_LINKS, type TileLink } from "@/modules/document-model/dashboard-schema";
 import type { Page } from "@/modules/shared/types";
 
 export type LinkedPage = { id: string; title: string; icon: string; kind: string };

@@ -6,7 +6,7 @@ import type { Page, View, Field as Property } from "@/modules/shared/types";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
 import { DatabaseLabelsContext, DatabaseOptions, useDatabaseGroups } from "@/modules/database-model/ui/database-picker";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { fetchExport } from "@/modules/import-export/ui/export-download";
+import { fetchExport } from "@/modules/document-model/ui/export-fetch";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { windowUrl } from "@/modules/databases/ui/row-window";
 import { Select } from "@/modules/ui/ui/select";

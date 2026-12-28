@@ -4,7 +4,8 @@
 // the person may read, sub-spaces included (#1708). From the space's row in the sidebar and from
 // Settings → Data.
 import { useState } from "react";
-import { actionMessage, checkResponse, reportActionError } from "./action-error";
+import { actionMessage, reportActionError } from "./action-error";
+import { checkResponse } from "@/modules/document-model/ui/export-fetch";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { exportName } from "@/modules/shared/export-name";
 import { useT } from "@/modules/i18n/ui/i18n";

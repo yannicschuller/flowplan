@@ -15,7 +15,7 @@ import { restoreRecordings } from "@/modules/notebooks/notebook-audio";
 import { pageInkDocs, writeSurface, inkBlockIds } from "@/modules/notebooks/page-ink-store";
 import { emptyInk, hasInk, parseInk, serializeInk } from "@/modules/shared/ink/model";
 import { aliasList, pageAliases, storedAliases } from "@/modules/shared/aliases";
-import { MAX_TILES, parseTiles } from "@/modules/shared/dashboard-schema";
+import { MAX_TILES, parseTiles } from "@/modules/document-model/dashboard-schema";
 import { whiteboardData, writeWhiteboard } from "@/modules/whiteboards/whiteboard";
 import { parseRecordLayout, recordLayoutSchema } from "@/modules/database-model/record-layout";
 import { hiddenRowIds, visibleRows } from "@/modules/record-access/row-access";

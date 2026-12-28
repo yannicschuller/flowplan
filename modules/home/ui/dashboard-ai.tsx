@@ -12,7 +12,7 @@ import { aiLocale } from "@/modules/i18n/i18n";
 import { Modal, api, reportError } from "@/modules/ui/ui/ui";
 import { AiProviderFooter } from "@/modules/ui/ui/ai-context";
 import type { DashboardSources } from "@/modules/home/dashboard";
-import type { Tile, TileSize, TileType } from "@/modules/shared/dashboard-schema";
+import type { Tile, TileSize, TileType } from "@/modules/document-model/dashboard-schema";
 import type { DashboardAiRequest, DroppedTile, RepairedTile } from "@/modules/ai/dashboard-builder";
 
 export type DashboardProposal = {

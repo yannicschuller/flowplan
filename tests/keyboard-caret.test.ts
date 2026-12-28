@@ -1,9 +1,9 @@
-// Writing with the on-screen keyboard open (#181, modules/documents/keyboard-caret.ts):
+// Writing with the on-screen keyboard open (#181, modules/ui/keyboard-caret.ts):
 // the room a pane needs under its text and how far it scrolls to keep the
 // caret above the keyboard and the docked toolbar.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caretLine, caretScroll, coveredBelow, visibleBand } from "../modules/documents/keyboard-caret";
+import { caretLine, caretScroll, coveredBelow, visibleBand } from "../modules/ui/keyboard-caret";
 
 // Measured on an iPhone with iOS 26 for #120: the layout 714 high, the
 // visual viewport 384 high at 186 (innerHeight reported 528).

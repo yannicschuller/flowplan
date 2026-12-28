@@ -55,7 +55,7 @@ import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
 import { hiddenModulesSchema } from "@/modules/instance/feature-modules-schema";
 import { releaseNoteItemSchema } from "@/modules/admin/release-notes";
 import { MAX_HOME_WIDGETS, MAX_LAYOUT_BYTES, saveSchema } from "@/modules/shared/home-layout-schema";
-import { MAX_TILES, tileSizes, tileTypes } from "@/modules/shared/dashboard-schema";
+import { MAX_TILES, tileSizes, tileTypes } from "@/modules/document-model/dashboard-schema";
 import { PAPER_COLORS, PAPER_ORIENTATIONS, PAPER_SIZES, PAPER_TEMPLATES } from "@/modules/shared/notebook-paper";
 import { z } from "zod";
 import { field, view } from "@/modules/databases/database-schema";

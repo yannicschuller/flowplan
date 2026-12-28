@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { Minus, Plus } from "@phosphor-icons/react";
 import type { SuperDocUIState } from "superdoc/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { caretLine, caretScroll, coveredBelow, visibleBand } from "@/modules/documents/keyboard-caret";
+import { caretLine, caretScroll, coveredBelow, visibleBand } from "@/modules/ui/keyboard-caret";
 import { useMedia } from "@/modules/ui/ui/use-media";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";

@@ -1,5 +1,5 @@
 "use client";
-// Dashboard pages: a grid of tiles (modules/shared/dashboard-schema.ts) with data the
+// Dashboard pages: a grid of tiles (modules/document-model/dashboard-schema.ts) with data the
 // server computes per person (modules/home/dashboard.ts). Editors switch to edit
 // mode to add, configure, resize and reorder tiles (drag or menu); viewers
 // only read.
@@ -46,7 +46,7 @@ import { LinksFields, LinksTile } from "./dashboard-links";
 import { compactLook, tileColor } from "@/modules/document-model/tile-look";
 import { chartGroupField, chartNumberField } from "@/modules/database-model/database-chart";
 import { pageLocationHash } from "@/modules/ui/page-location";
-import { tileTypes, tileSizes, type Tile, type TileLink, type TileSize, type TileType } from "@/modules/shared/dashboard-schema";
+import { tileTypes, tileSizes, type Tile, type TileLink, type TileSize, type TileType } from "@/modules/document-model/dashboard-schema";
 import type { DashboardSources } from "@/modules/home/dashboard";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import type { Field, Page, Role, Row, MemberProfile, View } from "@/modules/shared/types";

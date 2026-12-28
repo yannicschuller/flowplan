@@ -6266,6 +6266,45 @@
         "confirmOf",
         "useSaveButton"
       ]
+    },
+    {
+      "from": "modules/documents/ui/format-menus.tsx",
+      "to": "modules/ui/ui/toolbar-dropdown.tsx",
+      "names": [
+        "ToolbarDropdown"
+      ]
+    },
+    {
+      "from": "modules/offline/ui/offline-uploads.ts",
+      "to": "modules/shared/offline-generation.ts",
+      "names": [
+        "offlineRowGeneration"
+      ]
+    },
+    {
+      "from": "modules/mobile/mobile-widget-theme.ts",
+      "to": "modules/shared/default-accent.ts",
+      "names": [
+        "FLOWPLAN_THEME"
+      ],
+      "importers": [
+        "modules/displays/state.ts"
+      ]
+    },
+    {
+      "from": "modules/import-export/ui/export-download.ts",
+      "to": "modules/document-model/ui/export-fetch.ts",
+      "names": [
+        "fetchExport"
+      ]
+    },
+    {
+      "from": "modules/import-export/ui/action-error.ts",
+      "to": "modules/document-model/ui/export-fetch.ts",
+      "names": [
+        "checkResponse",
+        "refusalMessage"
+      ]
     }
   ],
   "packages": [

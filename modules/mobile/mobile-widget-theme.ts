@@ -21,12 +21,13 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspaceActivityTable } from "@/modules/platform/db-schema/workspace-activity";
 import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
+import { FLOWPLAN_THEME } from "@/modules/shared/default-accent";
 import { derivePalette, lookChoiceOf, parsePersonalLook, parseTheme, type PersonalLook } from "@/modules/appearance/workspace-theme";
 import type { Identity } from "@/modules/shared/types";
 
 export type ThemeColours = { accent: string; accentDark: string; onAccent: string; onAccentDark: string };
 export type WidgetTheme = { workspaceId: string | null } & ThemeColours & { instance?: ThemeColours | null };
-export const FLOWPLAN_THEME = { accent: "#0069c4", accentDark: "#62aef0", onAccent: "#ffffff", onAccentDark: "#202020" } as const;
+export { FLOWPLAN_THEME };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 // The colours of one accent for light and dark (contrast-checked).

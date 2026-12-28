@@ -11,7 +11,7 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { usePhoneNewAction } from "@/modules/ui/ui/phone-new-action";
 import { useNavDrawerShown } from "@/modules/app-shell/nav-drawer";
-import { coveredBelow } from "@/modules/documents/keyboard-caret";
+import { coveredBelow } from "@/modules/ui/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/modules/app-shell/soft-keyboard";
 import { isMobileApp } from "@/modules/mobile/app-zoom";
 import { isUndoSink } from "@/modules/ui/system-undo";

@@ -1,5 +1,5 @@
 // A dashboard's tiles for a display (docs/specs/displays.md §6, Tile). The
-// tiles are the page's own (modules/shared/dashboard-schema.ts); every source is
+// tiles are the page's own (modules/document-model/dashboard-schema.ts); every source is
 // checked by itself (access.ts source()), and a tile that may not be shown
 // says so and nothing else. Personal tiles – my tasks, recently changed,
 // the journal's streak – never carry anything of the person who assigned
@@ -7,7 +7,7 @@
 // runs no foreign code and has no account a frame could ask as.
 import { dashboardTiles } from "@/modules/document-model/dashboard-tiles";
 import { errorMessage } from "@/modules/platform/error-message";
-import type { Tile as StoredTile } from "@/modules/shared/dashboard-schema";
+import type { Tile as StoredTile } from "@/modules/document-model/dashboard-schema";
 import { markdownToHtml } from "@/modules/document-model/markdown-import";
 import { board, calendar, chart, metric, openDatabase, recordTable, type Source } from "./records";
 import { documentBlocks } from "./documents";

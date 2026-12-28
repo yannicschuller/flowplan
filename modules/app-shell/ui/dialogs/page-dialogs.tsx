@@ -16,7 +16,7 @@ import { FileVersionsHost } from "@/modules/file-versions/ui/file-versions";
 import { EncryptedTransfersHost } from "@/modules/encrypted-folders/ui/encrypted-transfers-host";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers } from "@/modules/auth/ui/e2ee";
 import { formatDateTime } from "@/modules/ui/clock";
-import { MovePageDialog, PageExportDialog, CollectionEditor, WorkspaceWizard, ImportWizard, StudyAnkiImport, ItemQrDialog, InboxSort, PageReminderDialog, SheetDatabaseUpload, CoverPicker, FolderDrop, ShareDialog, VocabularyHost } from "../lazy-views";
+import { MovePageDialog, PageExportDialog, CollectionEditor, WorkspaceWizard, ImportWizard, StudyAnkiImport, ItemQrDialog, InboxSort, PageReminderDialog, SheetDatabaseUpload, CoverPicker, FolderDrop, ShareDialog, VocabularyHost, ReadOnlyDocument } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { SaveTemplateDialog } from "../templates/save-template-dialog";
 import { TemplateGallery } from "../templates/template-gallery";
@@ -113,7 +113,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
         zone={zone ?? undefined}
       />
       <LinkPreview members={boot.members} />
-      {boot.vocabulary && <VocabularyHost />}
+      {boot.vocabulary && <VocabularyHost Document={ReadOnlyDocument} />}
       {versionChanges && data && (
         <VersionChanges
           pageId={data.page.id}

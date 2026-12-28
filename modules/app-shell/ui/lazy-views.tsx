@@ -25,6 +25,7 @@ export const loadNotebookView = () => import("@/modules/notebooks/ui/notebook-vi
 // list) in a chunk of its own: loaded only when a theme other than K-Note's
 // is active.
 export const UiThemeStyle = dynamic(() => import("@/modules/appearance/ui/ui-theme-style").then((m) => m.UiThemeStyle));
+export const ReadOnlyDocument = dynamic(() => import("@/modules/documents/ui/read-only-document").then((m) => m.ReadOnlyDocument), { ssr: false })
 export const VocabularyHost = dynamic(() => import("@/modules/vocabulary/ui/vocabulary-host").then((m) => m.VocabularyHost), { ssr: false });
 // The template catalog loads on demand (modules/templates/template-catalog-client.ts):
 // the gallery and the template flows await it; code that runs after a

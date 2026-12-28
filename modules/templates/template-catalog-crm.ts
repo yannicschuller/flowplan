@@ -169,7 +169,7 @@ export function crmTemplate(w: W): CatalogTemplate<never> {
       ["deals.contact", "contacts.deals"],
       ["contacts.companies", "companies.contacts"],
     ],
-    // A dashboard page over the deals (modules/shared/dashboard-schema.ts): a tile's
+    // A dashboard page over the deals (modules/document-model/dashboard-schema.ts): a tile's
     // `source: "@<key>"` names a database of the template.
     dashboards: [
       {

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { tr } from "@/modules/i18n/locale-tag";
-import { serverMessage } from "@/modules/i18n/server-message";
-import { informative } from "@/modules/shared/error-kinds";
+import { checkResponse, refusalMessage } from "@/modules/document-model/ui/export-fetch";
 import { ApiError, OfflineNotice, reportError } from "@/modules/ui/ui/ui";
 import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { ImportRefused, importErrorText, type ImportLimit } from "@/modules/files/import-limit";
@@ -14,25 +13,8 @@ export function actionMessage(cause: unknown, fallback = tr("Das hat nicht gekla
   return refusalMessage(cause.message, fallback, ...secrets);
 }
 
-export function refusalMessage(detail: string, fallback = tr("Das hat nicht geklappt.", "That did not work."), ...secrets: string[]) {
-  if (!informative(detail) || /:\/\/[^\s)]|\/api\/|[\r\n]/i.test(detail) || secrets.some((s) => s.trim() && detail.includes(s.trim()))) return fallback;
-  return serverMessage(detail);
-}
-
 export function reportActionError(cause: unknown) {
   reportError(actionMessage(cause));
-}
-
-export async function checkResponse(response: Response, fallback = "") {
-  if (response.ok) return;
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiError(fallback, response.status);
-  }
-  const detail = z.string().safeParse(data?.error).data;
-  throw new ApiError(detail && response.status < 500 ? refusalMessage(detail, fallback) : fallback, response.status);
 }
 
 export async function importResponse(response: Response) {

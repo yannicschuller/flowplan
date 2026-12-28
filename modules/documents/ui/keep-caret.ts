@@ -6,9 +6,9 @@
 // – and then inside [0, visualViewport.height] of the window, ignoring how
 // far iOS moved the visible area down the page and the docked toolbar. So
 // while the keyboard is docked, the editor's pane is scrolled here instead
-// (modules/documents/keyboard-caret.ts has the arithmetic).
+// (modules/ui/keyboard-caret.ts has the arithmetic).
 import type { EditorView } from "@tiptap/pm/view";
-import { caretLine, caretScroll, visibleBand } from "@/modules/documents/keyboard-caret";
+import { caretLine, caretScroll, visibleBand } from "@/modules/ui/keyboard-caret";
 import { onKeyboardMove, remeasureKeyboard, scrollPane } from "@/modules/ui/ui/keyboard-area";
 import { TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
 

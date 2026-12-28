@@ -4,6 +4,7 @@
 // (IndexedDB, also in the iPhone/iPad and Android app's web view), the
 // handwriting of a notebook made offline (localStorage) and the names of
 // the IndexedDB stores the editor and the whiteboard keep their content in.
+import { offlineRowGeneration } from "@/modules/shared/offline-generation";
 import { z } from "zod";
 import type { InkItem } from "@/modules/shared/ink/model";
 
@@ -66,10 +67,6 @@ export async function keptUploads(userId: string): Promise<Stored[]> {
 // document's generation is "1", modules/platform/db.ts) and the whiteboard's of a board
 // made offline.
 export const documentStore = (userId: string, pageId: string) => `flowplan:${userId}:${pageId}:page:1`;
-// A record made offline: its document is created on the server with the
-// record's id as its generation (row.create documentGeneration), so the
-// editor opened offline goes on with the same store once it is there.
-export const offlineRowGeneration = (rowId: string) => rowId;
 export const rowDocumentStore = (userId: string, pageId: string, rowId: string) =>
   `flowplan:${userId}:${pageId}:${rowId}:${offlineRowGeneration(rowId)}`;
 export const OFFLINE_BOARD_GENERATION = "offline";

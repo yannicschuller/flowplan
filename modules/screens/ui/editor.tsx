@@ -202,7 +202,8 @@ import { TagSuggest, useTagSuggest } from "@/modules/documents/ui/tag-mention-su
 import { TagMentionView, useMentionTags } from "@/modules/documents/ui/tag-mention-view";
 import { tagsForPage } from "@/modules/document-model/tag-mention";
 import { useTagOptions } from "@/modules/document-model/ui/tag-options-context";
-import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
+import { AlignMenu, HeadingMenu, ListMenu, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
+import { ToolbarDropdown } from "@/modules/ui/ui/toolbar-dropdown";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/modules/editor-kit/slash-commands";
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import { Fragment, memo, type FocusEvent as ReactFocusEvent, type SyntheticEvent, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useId, useMemo, useRef, useState } from "react";

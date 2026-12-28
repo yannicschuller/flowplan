@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { tileSchema } from "@/modules/shared/dashboard-schema";
+import type { tileSchema } from "@/modules/document-model/dashboard-schema";
 import type { Field, Row, View } from "@/modules/shared/types";
 import type { TemplateCategory } from "@/modules/platform/template-categories";
 
@@ -32,7 +32,7 @@ export type CatalogPage = {
 // the workflow graph (modules/templates/template-catalog.ts names it).
 export type CatalogWorkflow<Graph = unknown> = { key: string; name: string; graph: Graph };
 // A dashboard page a template of several pages creates below its start page
-// (#1443): its tiles as modules/shared/dashboard-schema.ts checks them, a tile's
+// (#1443): its tiles as modules/document-model/dashboard-schema.ts checks them, a tile's
 // `source: "@<key>"` naming a database of the template. Left out where
 // dashboards are switched off.
 export type CatalogDashboard = { key: string; name: string; tiles: z.input<typeof tileSchema>[] };

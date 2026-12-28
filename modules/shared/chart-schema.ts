@@ -3,7 +3,7 @@ import { MAX_FLOW_UNIT } from "./flow-unit";
 
 // Further values next to the main one (e.g. costs beside revenue): each
 // becomes a series. Not combined with seriesField. Also in a dashboard's
-// chart tile (modules/shared/dashboard-schema.ts, #1812).
+// chart tile (modules/document-model/dashboard-schema.ts, #1812).
 export const chartMeasuresSchema = z
   .array(
     z.object({

@@ -60,7 +60,7 @@ export type ListPlacement = {
 // touch screen the on-screen keyboard counts: iOS (Safari and the app's
 // WKWebView) keeps the layout at full height and only shortens the visual
 // viewport, which it may move down the page – and iOS 26 shortens
-// innerHeight by that move as well (modules/documents/keyboard-caret.ts, measured for
+// innerHeight by that move as well (modules/ui/keyboard-caret.ts, measured for
 // #120), so innerHeight says neither where the visible area ends nor how
 // much lies below a field (#625: a record's options opened above the
 // search, out of the screen, with the room below left empty). With a mouse

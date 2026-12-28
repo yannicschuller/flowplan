@@ -18,7 +18,7 @@ import { languageHours } from "@/modules/shared/clock-pref";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 import { localeTag, type Locale } from "@/modules/i18n/i18n";
-import { FLOWPLAN_THEME } from "@/modules/mobile/mobile-widget-theme";
+import { FLOWPLAN_THEME } from "@/modules/shared/default-accent";
 import { roomState } from "@/modules/rooms";
 import { mediaServerConfigured } from "@/modules/instance/media-config";
 import { sharpModule } from "@/modules/platform/sharp-module";

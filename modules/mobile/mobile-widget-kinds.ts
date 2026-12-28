@@ -31,7 +31,7 @@ import { widgetCounterDaysTable } from "./db-schema/widget-counter-days";
 import { HttpError } from "@/modules/platform/http-error";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { computeMetric } from "@/modules/databases/dashboard-metric";
-import { parseTiles } from "@/modules/shared/dashboard-schema";
+import { parseTiles } from "@/modules/document-model/dashboard-schema";
 import { doneRule, dueDates, dueField, isDone, recordDueField, shownDue, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { hasOffset, instantOf, isTimed, validDateValue } from "@/modules/shared/date-values";
 import { openTasksEverywhere, taskKey } from "@/modules/tasks/doc-tasks";

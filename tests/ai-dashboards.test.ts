@@ -33,7 +33,7 @@ const { identityFromToken } = await import("../modules/auth/auth");
 const { command, bootstrap } = await import("../modules/api/api");
 const { aiStatus } = await import("../modules/ai/resolve");
 const { dashboardTiles } = await import("../modules/document-model/dashboard-tiles");
-const { MAX_TILES } = await import("../modules/shared/dashboard-schema");
+const { MAX_TILES } = await import("../modules/document-model/dashboard-schema");
 const quota = await import("../modules/ai/quota");
 const { proposeDashboard, sanitizeDashboardProposal, cleanTileText, dashboardAnswerSchema, DASHBOARD_SYSTEM } = await import("../modules/ai/dashboard-builder");
 const { startOllamaMock } = await import("./helpers/ai.test-utils");
@@ -41,7 +41,7 @@ const { createdResult } = await import("./helpers/created-result");
 const { HttpError } = await import("../modules/platform/http-error");
 import type { Field, Identity } from "../modules/shared/types";
 import type { DashboardMeta } from "../modules/ai/dashboard-builder";
-import type { Tile } from "../modules/shared/dashboard-schema";
+import type { Tile } from "../modules/document-model/dashboard-schema";
 
 async function person(name: string, groups: string[] = []): Promise<Identity> {
   const uid = id();

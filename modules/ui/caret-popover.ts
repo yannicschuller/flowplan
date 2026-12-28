@@ -6,7 +6,7 @@
 // With the on-screen keyboard open, iOS (Safari and the app's WKWebView)
 // keeps the layout at its full height and only shrinks the visual viewport,
 // and may move the visible area down the page (visualViewport.offsetTop); a
-// toolbar docks on the keyboard (modules/documents/keyboard-caret.ts, #120, #181). Placed
+// toolbar docks on the keyboard (modules/ui/keyboard-caret.ts, #120, #181). Placed
 // against innerHeight, the menu went below the caret behind the keyboard and
 // the docked toolbar, or above it up under the status bar, out of reach of
 // the finger that should scroll it.
