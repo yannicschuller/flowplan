@@ -129,7 +129,7 @@ async function chapters(tab: Page, names: string[]) {
     await tab.keyboard.press("Enter");
   }
 }
-const insert = async (tab: Page, item: string) => {
+const insert = async (tab: Page, item: string | RegExp) => {
   await tab.getByRole("button", { name: "Einfügen", exact: true }).click();
   await tab.getByRole("menuitem", { name: item, exact: true }).click();
 };
@@ -231,7 +231,7 @@ test("a text document: footnotes written, changed and deleted", async ({ page: t
 test("a text document: outline to jump with", async ({ page: tab }, info) => {
   const { done } = await fresh(tab, info, "Gliederung");
   await chapters(tab, ["Lage"]);
-  for (let i = 0; i < 2; i++) await insert(tab, "Seitenumbruch (Strg+↵)");
+  for (let i = 0; i < 2; i++) await insert(tab, /^Seitenumbruch \((Strg\+|⌘)↵\)$/);
   await chapters(tab, ["Ausblick"]);
   const toggle = tab.getByRole("button", { name: "Gliederung", exact: true });
   const nav = tab.getByRole("navigation", { name: "Gliederung" });

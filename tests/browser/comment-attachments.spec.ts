@@ -130,7 +130,7 @@ test("letters typed while the composer still loads are kept", async ({ page }, t
   const { p } = await setup(page, `Langsam ${Date.now()}`);
   await page.goto(`/#page=${p.id}`);
   const panel = await openComments(page);
-  const plain = panel.getByPlaceholder("Schreibe einen Kommentar …");
+  const plain = panel.getByPlaceholder("Kommentar hinzufügen …");
   await expect(plain).toBeVisible({ timeout: LOAD });
   // The editor's code arrives in the middle of the sentence.
   const arrival = Promise.withResolvers<void>();

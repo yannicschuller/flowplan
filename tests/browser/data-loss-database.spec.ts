@@ -94,19 +94,19 @@ test("Cell: somebody else's value arrives while one is still typing", withEditor
     await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells });
     await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
   };
-  const told = page.locator(".toast", { hasText: "Deine Eingabe wurde nicht gespeichert" });
   const row = page.locator(`.data-table tbody tr[data-row-id="${rowId}"]`);
   await editor.open(page);
-  // A plain field (a number) shows the new value – today's behaviour, who
-  // wins is an open question; what was typed is told.
+  // K-Note: a plain field (a number) keeps what is being typed too, and saves
+  // it over the new value.
   await row.locator("td").nth(3).click();
   const number = row.getByRole("textbox", { name: "Zahl", exact: true });
   await expect(number).toBeFocused();
   await page.keyboard.type("4711");
-  await theirs({ amount: 12 });
-  await expect(told).toContainText("4711", { timeout: 20_000 });
-  await expect(number).toHaveValue("12");
-  await page.keyboard.press("Escape");
+  await theirs({ amount: 12, title: "Gamma" });
+  await expect(row).toContainText("Gamma", { timeout: 20_000 });
+  await expect(number).toHaveValue("4711");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await rows())[0].cells.amount, { timeout: 20_000 }).toBe(4711);
   // A formatted text keeps what is being typed, and saves it over the new
   // value – today's behaviour, the same open question.
   await editor.type(page, "Noch nicht fertig", "open");

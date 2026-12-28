@@ -1531,8 +1531,8 @@ const officeScenes: Scene[] = [
     steps: async (page, ctx) => {
       await ownSheetScene(page, ctx, "Renovation (own database)");
       await button(page, "Data").first().click();
-      await page.getByRole("menuitem", { name: /^Insert Flowplan database/ }).click();
-      await page.getByRole("heading", { name: "Insert Flowplan database" }).waitFor();
+      await page.getByRole("menuitem", { name: /^Insert K-Note database/ }).click();
+      await page.getByRole("heading", { name: "Insert K-Note database" }).waitFor();
     },
   },
   {
@@ -7656,8 +7656,9 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       await frozenTable(page, ctx);
       await page.locator(".configurable-table th[data-field-id=status]").click({ button: "right" });
-      await page.getByRole("menuitem", { name: "Add filter" }).click();
-      await page.getByRole("dialog", { name: "Filters" }).getByRole("group", { name: "Condition 1" }).waitFor();
+      // K-Note: the filter row with the condition's own panel open.
+      await page.getByRole("menuitem", { name: "Filter", exact: true }).click();
+      await page.getByRole("dialog", { name: /^Filter: / }).waitFor();
     },
   },
   {
@@ -9187,7 +9188,7 @@ const dialogScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await page.locator(".react-flow__node", { hasText: "Find open requests" }).click();
       await page.locator(".wf-panel").getByLabel("Waiting").waitFor();
-      await page.locator(".wf-conditions").scrollIntoViewIfNeeded();
+      await page.locator(".wf-panel").getByLabel("Waiting").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
   },
   // Flowlets in workflows (#1318): the event that starts it and the action
@@ -9444,11 +9445,12 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       const copy = page.locator(".confirm-button").first();
       await copy.waitFor();
-      await page.evaluate(() => {
+      // As text, not a function (see fakeBiometricApp).
+      await page.evaluate(`{
         Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } });
         const later = window.setTimeout.bind(window);
-        Object.assign(window, { setTimeout: (run: () => void, ms?: number, ...rest: unknown[]) => (ms === 2000 ? 0 : later(run, ms, ...rest)) });
-      });
+        window.setTimeout = (run, ms, ...rest) => (ms === 2000 ? 0 : later(run, ms, ...rest));
+      }`);
       await copy.click();
       await page.locator('.confirm-button[data-confirm="done"]').waitFor();
     },

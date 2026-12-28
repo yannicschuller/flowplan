@@ -175,12 +175,14 @@ test("add filter from a column header: the column is chosen, the value has the f
   await expect((await open()).getByRole("textbox", { name: "Filterwert" })).toHaveValue("ab");
   await page.keyboard.press("Escape");
   await expect.poll(conditions).toHaveLength(1);
-  const chips = page.getByRole("group", { name: "Aktive Filter" }).getByRole("button", { name: /Kurz/ });
+  const chips = page.getByRole("group", { name: "Aktive Filter" }).getByRole("button", { name: /^Kurz enthält/ });
   await expect(chips).toHaveCount(1);
+  // K-Note: the icon opens the list for another filter, the row stays.
   await page.getByRole("button", { name: /^Filtern/ }).click();
-  await expect(chips).toHaveCount(0);
-  await page.getByRole("button", { name: /^Filtern/ }).click();
+  await expect(page.getByRole("dialog", { name: "Filter hinzufügen" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(chips).toHaveCount(1);
+  await expect.poll(conditions).toHaveLength(1);
   await page.goto("/#home");
   await command({ action: "page.delete", pageId: db.id });
 });

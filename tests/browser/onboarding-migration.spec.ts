@@ -82,7 +82,7 @@ test("moving from Notion: guide, import with the terms, starters, sample space a
   await expect(dialog.getByRole("status").filter({ hasText: "importiert" })).toContainText("Seiten", { timeout: 60_000 });
   await shot("onboarding-source-notion");
   // What it's called here: folded below the import.
-  await dialog.getByText("Was du aus Notion kennst – und wie es in Flowplan heißt.").click();
+  await dialog.getByText("Was du aus Notion kennst – und wie es in K-Note heißt.").click();
   const table = dialog.getByRole("table", { name: "Begriffe aus Notion und in K-Note" });
   await expect(table.getByRole("row", { name: /^Teamspace/ })).toContainText("Bereich");
   await expect(table.getByRole("row", { name: /^Synced block/ })).toContainText("Synchronisierter Block");
@@ -93,7 +93,7 @@ test("moving from Notion: guide, import with the terms, starters, sample space a
   await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
 
   // What for: other starters for projects, and a sample space to try.
-  await expect(dialog.getByRole("heading", { name: "Wofür nutzt du Flowplan vor allem?" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Wofür nutzt du K-Note vor allem?" })).toBeVisible();
   await dialog.getByRole("radio", { name: "Projekte & Tickets" }).check();
   await dialog.getByText("Gleich Seiten anlegen (optional)").click();
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toHaveCount(0);

@@ -25,8 +25,10 @@ async function workflow(server: Server): Promise<Editor> {
     return field;
   };
   const write = async (page: Page, label: string, text: string) => {
-    await (await note(page, label)).focus();
-    await page.keyboard.press("ControlOrMeta+End");
+    const field = await note(page, label);
+    await field.focus();
+    // Not with a key: "End" does not move the caret on macOS.
+    await field.evaluate((el) => el instanceof HTMLTextAreaElement && el.setSelectionRange(el.value.length, el.value.length));
     await page.keyboard.type(` ${text}`);
   };
   let first = "Erster";

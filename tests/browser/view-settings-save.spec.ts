@@ -87,19 +87,25 @@ test("a view changes to another layout and keeps its settings", async ({ page },
   await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot", status: "Offen" } });
   const stored = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.views[0];
   await page.goto(`/#page=${db.id}`);
-  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-  const layout = settings.getByLabel("Darstellung", { exact: true });
-  await expect(layout).toHaveValue("gallery");
-  await layout.selectOption("table");
+  // K-Note: tiles in the panel's "Layout", a select in the phone's dialog.
+  const settings = await openViewSettings(page, "layout");
+  const tiles = settings.getByRole("radiogroup", { name: "Layout", exact: true }),
+    list = settings.getByRole("combobox", { name: "Layout", exact: true }),
+    phone = info.project.name === "mobile";
+  const shows = (name: string) => (phone ? expect(list.locator("option:checked")).toHaveText(name) : expect(tiles.getByRole("radio", { name, exact: true })).toBeChecked());
+  const choose = async (name: string) => {
+    if (phone) await list.selectOption({ label: name });
+    else await tiles.getByRole("radio", { name, exact: true }).click();
+  };
+  await shows("Galerie");
+  await choose("Tabelle");
   await expect.poll(async () => (await stored()).type, { timeout: 15_000 }).toBe("table");
   expect(await stored()).toMatchObject({ id: "cards", name: "Tabelle", gallery: { size: "large" }, ...kept });
-  await expect(layout).toBeEnabled();
-  await layout.selectOption("board");
+  await shows("Tabelle");
+  await choose("Board");
   await expect.poll(async () => (await stored()).type, { timeout: 15_000 }).toBe("board");
   expect(await stored()).toMatchObject({ name: "Board", ...kept });
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await escapeViewSettings(page, settings);
   await expect(page.getByText("Angebot", { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

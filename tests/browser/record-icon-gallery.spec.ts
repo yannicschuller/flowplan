@@ -44,17 +44,31 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
   await expect.poll(icon).toBe("🚀");
 
   // Reading: icon, cover and trash are gone; back to editing they are there.
-  await recordAction(page, entry, "Lesemodus");
   if (onPhone(page)) {
+    await recordAction(page, entry, "Lesemodus");
     const sheet = await recordSheet(page, entry);
     await expect(sheet.getByRole("button", { name: "Lesemodus", exact: true })).toBeVisible();
     for (const name of ["Symbol ändern", "Cover hinzufügen", "In den Papierkorb"]) await expect(sheet.getByRole("button", { name, exact: true })).toHaveCount(0);
     return;
   }
-  await expect(entry.getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();
-  for (const name of ["Symbol ändern", "Cover hinzufügen", "In den Papierkorb"]) await expect(entry.getByRole("button", { name, exact: true })).toHaveCount(0);
-  await recordAction(page, entry, "Bearbeiten");
-  await expect(entry.getByRole("button", { name: "In den Papierkorb", exact: true })).toBeVisible();
+  // K-Note: the switch and the trash are in the record's menu.
+  const menu = page.getByRole("menu", { name: "Weitere Aktionen" }),
+    reading = menu.getByRole("menuitemcheckbox", { name: "Lesemodus" }),
+    trash = menu.getByRole("menuitem", { name: "In den Papierkorb" });
+  const openMenu = () => entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await openMenu();
+  await expect(trash).toBeVisible();
+  await reading.click();
+  await expect(menu).toHaveCount(0);
+  for (const name of ["Symbol ändern", "Cover hinzufügen"]) await expect(entry.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await openMenu();
+  await expect(reading).toBeChecked();
+  await expect(trash).toHaveCount(0);
+  await reading.click();
+  await expect(menu).toHaveCount(0);
+  await expect(entry.getByRole("button", { name: "Symbol ändern", exact: true })).toBeVisible();
+  await openMenu();
+  await expect(trash).toBeVisible();
 });
 
 // The same from a gallery in a document, grouped, with the record's own text
