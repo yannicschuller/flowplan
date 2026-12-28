@@ -140,7 +140,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
   await page
     .getByTitle("Eintrag in Done / Hoch hinzufügen", { exact: true })
     .click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect
@@ -321,7 +321,7 @@ test("board swimlanes group cards by a second property and move them across both
   await cell("Done", "Web")
     .getByTitle("Eintrag in Done / Web hinzufügen", { exact: true })
     .click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect

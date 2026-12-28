@@ -4,6 +4,7 @@
 // through the link (lib/share-canvas.ts), live with members and other
 // guests. The editor's code loads only then, and only for these pages.
 import dynamic from "next/dynamic";
+import { loadView } from "./load-view";
 import { useCallback, useMemo, useState } from "react";
 import { PencilSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
@@ -12,8 +13,8 @@ import { api } from "./ui";
 import { shareBoardUrl, shareNotebookUrl, type ShareGuest } from "./share-guest";
 import type { NotebookPayload } from "@/lib/notebook";
 
-const Whiteboard = dynamic(() => import("./whiteboard/whiteboard"), { ssr: false, loading: () => <Loading /> });
-const NotebookView = dynamic(() => import("./notebook/notebook-view"), { ssr: false, loading: () => <Loading /> });
+const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <Loading /> });
+const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <Loading /> });
 function Loading() {
   const t = useT();
   return <p className="muted shared-canvas-loading">{t("Editor wird geladen …", "Loading the editor …")}</p>;

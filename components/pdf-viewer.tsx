@@ -7,7 +7,7 @@
 // PDF block at full width (#1000): one page at a time with paging.
 import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
 import { ArrowsOut, CaretLeft, CaretRight, FilePdf, SidebarSimple } from "@phosphor-icons/react";
 import { ContextMenu } from "./context-menu";

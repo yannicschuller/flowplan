@@ -62,7 +62,7 @@ test("an open record steps through the view's order and goes back to the page it
   await expect(page.locator("tbody tr[data-row-id]")).toHaveCount(3);
   await expect(rowOf(rows.d.id)).toHaveCount(0);
   await rowOf(rows.c.id).locator(".row-title-link").click();
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible();
   const recordTitle = dialog.locator(".row-title-input");
   await expect(recordTitle).toHaveValue(title("Gamma"));

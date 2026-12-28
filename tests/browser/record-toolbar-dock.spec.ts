@@ -34,7 +34,7 @@ async function recordWithContent(page: Page) {
   const db = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Projekte ${Date.now()}`, kind: "database" });
   const row = await command(page, { action: "row.create", pageId: db.id, cells: { title: "Umzug" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   const editor = dialog.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toBeVisible();
   await editor.scrollIntoViewIfNeeded();

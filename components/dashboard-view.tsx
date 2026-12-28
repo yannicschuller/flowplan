@@ -5,7 +5,8 @@
 // only read.
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
+import { ViewBoundary } from "@/components/view-fallback";
 import {
   ArrowDown,
   ArrowUp,
@@ -53,7 +54,7 @@ const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { 
 const FlowletHost = dynamic(() => loadView(() => import("./flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });
 const DatabaseChart = dynamic(() => loadView(() => import("./database-chart")), { ssr: false });
 // "Mit KI erstellen" (#1277): loaded when opened.
-const DashboardAiDialog = dynamic(() => import("./dashboard-ai").then((m) => m.DashboardAiDialog), { ssr: false });
+const DashboardAiDialog = dynamic(() => loadView(() => import("./dashboard-ai").then((m) => m.DashboardAiDialog)), { ssr: false });
 
 export type DashboardPayload = {
   tiles: Tile[];

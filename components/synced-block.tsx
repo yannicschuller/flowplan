@@ -6,7 +6,7 @@ import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { useEditorEditable } from "./editor-editable";
 import { ArrowsClockwise, ArrowSquareOut, Trash } from "@phosphor-icons/react";

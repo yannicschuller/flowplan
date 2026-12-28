@@ -150,7 +150,7 @@ test("a new record: title, then status and priority right away", async ({ page }
 
   const created = reloadedAfter(page, db.id, "row.create");
   await (await newRecordButton(page)).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });
   await title.fill("test");
@@ -184,7 +184,7 @@ test("a new record: title, then status and priority right away", async ({ page }
 
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.reload();
-  const reopened = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const reopened = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(page.locator(".database")).toBeVisible();
   if (!(await reopened.isVisible())) await page.getByRole("button", { name: "Eintrag öffnen: test" }).first().click();
   await expect(reopened.getByRole("textbox", { name: "Titel des Eintrags" })).toHaveValue("test");
@@ -203,7 +203,7 @@ test("a new record: title, then right away the table's cells", async ({ page }, 
 
   const created = reloadedAfter(page, db.id, "row.create");
   await (await newRecordButton(page)).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });
   await title.fill("Zeile");

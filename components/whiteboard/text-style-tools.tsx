@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import { useRef, useState, type MutableRefObject } from "react";
 import { useT } from "../i18n";
 import { Modal, api as request } from "../ui";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { MediaSearch } from "./media-search";
 import { insertSymbol, setTextSize, type Edit, type TextSize } from "@/lib/whiteboard-richtext";
 import type { BoardFont } from "@/lib/whiteboard-text-style";

@@ -44,7 +44,7 @@ test("a missing record is created in the relation picker and linked", async ({ p
   // The introduction a new account sees first.
   const skip = page.getByRole("button", { name: "Überspringen" });
   if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await entry.getByRole("button", { name: /^Kunde: .*, ändern$/ }).click();
   const search = page.getByRole("searchbox", { name: "Kunde: Einträge suchen" });
   const offer = page.locator(".relation-create");
@@ -157,7 +157,7 @@ test("the relation picker filters by the linked database's properties", async ({
   await page.goto(`/#page=${orders}&row=${order}`);
   const skip = page.getByRole("button", { name: "Überspringen" });
   if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await entry.getByRole("button", { name: /^Kunde: .*, ändern$/ }).click();
   const picker = page.locator(".relation-picker");
   const search = picker.getByRole("searchbox", { name: "Kunde: Einträge suchen" });
@@ -320,7 +320,7 @@ test("the picker opens with the filter set on the property", async ({ page }, in
   const setting = async () => (await schema()).fields.find((f: { id: string }) => f.id === "customer").pickerFilter?.rules;
   await expect.poll(setting).toMatchObject([{ field: "state", op: "eq", value: "Aktiv" }]);
 
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const picker = page.locator(".relation-picker");
   const chips = picker.locator(".relation-filter .toolbar-chip");
   const open = async () => {

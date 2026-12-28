@@ -25,6 +25,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
 import { CircleHalf, Keyboard, Megaphone, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { loadView } from "../../load-view";
 import { LANGUAGES, LOCALES, isLocale } from "@/lib/i18n";
 import { clearLocale, setLocale, useT } from "../../i18n";
 import { Select } from "../../select";
@@ -85,7 +86,7 @@ import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
 import dynamic from "next/dynamic";
 
 // Themes (docs/specs/themes.md): loaded when its tab opens.
-const ThemesSection = dynamic(() => import("./themes"), { ssr: false });
+const ThemesSection = dynamic(() => loadView(() => import("./themes")), { ssr: false });
 import { clockPref, formatTimeOfDay, setClockPrefLocal } from "@/lib/clock";
 import { useClockPref, useClockVersion } from "@/lib/use-clock";
 import type { ClockPref } from "@/lib/clock-pref";

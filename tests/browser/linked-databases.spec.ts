@@ -136,7 +136,7 @@ test("linked databases insert, filter independently, edit source records, add vi
     "Gamma",
   ]);
   await first.locator(".title-cell").filter({ hasText: "Beta" }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   // The option search (#423).
   await entry.getByRole("button", { name: /^Status: / }).click();
   await page.getByRole("listbox", { name: "Optionen von Status" }).getByRole("option", { name: "Open", exact: true }).click();

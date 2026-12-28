@@ -40,7 +40,7 @@ test("records switch to reading and open across the full width", async ({ page }
   const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notizen ${Date.now()}`, kind: "database" })).id;
   const row = (await command({ action: "row.create", pageId: db, cells: { title: "Heizung" } })).id;
   await page.goto(`/#page=${db}&row=${row}`);
-  const record = page.getByRole("dialog", { name: "Eintrag" });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   const content = record.getByLabel("Dokumentinhalt", { exact: true });
   await expect(content).toHaveAttribute("contenteditable", "true", { timeout: 30_000 }); // The first editor of the session.
   await record.getByRole("button", { name: "Lesemodus" }).click();

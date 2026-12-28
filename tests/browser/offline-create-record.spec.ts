@@ -24,7 +24,7 @@ async function setUp(page: Page, title: string) {
   // The database and a record opened once online: the views' code is in this tab.
   await page.goto(`/#page=${db.id}`);
   await page.getByText("Vorhanden", { exact: true }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry.locator(".row-document .ProseMirror")).toBeVisible({ timeout: 30_000 });
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(entry).toHaveCount(0);

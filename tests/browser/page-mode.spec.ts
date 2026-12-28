@@ -95,7 +95,7 @@ test("records follow their database's space; a switch beats it", async ({ page }
   const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: wiki, title: `Artikel ${tag}`, kind: "database" })).id as string;
   const row = (await command({ action: "row.create", pageId: db, cells: { title: "Heizung" } })).id as string;
   await page.goto(`/#page=${db}&row=${row}`);
-  const record = page.getByRole("dialog", { name: "Eintrag" });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "false", { timeout: 60_000 });
   const toggle = record.locator(".read-mode-toggle").first();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");

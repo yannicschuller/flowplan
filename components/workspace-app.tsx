@@ -205,7 +205,8 @@ import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/
 import { Collapse, useLeaving } from "./motion";
 import dynamic from "next/dynamic";
 import { PageCommentField } from "./page-comment-field";
-import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
+import { ViewBoundary } from "@/components/view-fallback";
 import { FlowletEditorHost } from "@/components/flowlet-editor-host";
 import { showOnDisplay } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -500,9 +501,9 @@ import { OtherDeviceCall } from "./calls/other-device-call";
 import { isUndoSink } from "@/lib/system-undo";
 // The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
 // its own: loaded only when a theme other than Flowplan's is active.
-const FeatureOff = dynamic(() => import("./feature-off"), { ssr: false });
-const VocabularyHost = dynamic(() => import("./vocabulary-host").then((m) => m.VocabularyHost), { ssr: false });
-const UiThemeStyle = dynamic(() => import("./ui-theme-style").then((m) => m.UiThemeStyle));
+const FeatureOff = dynamic(() => loadView(() => import("./feature-off")), { ssr: false });
+const VocabularyHost = dynamic(() => loadView(() => import("./vocabulary-host").then((m) => m.VocabularyHost), { quiet: true }), { ssr: false });
+const UiThemeStyle = dynamic(() => loadView(() => import("./ui-theme-style").then((m) => m.UiThemeStyle), { quiet: true }));
 // Shown while the parts load, in the shape of the part (#1354): the
 // editor's toolbar and text below the page's head, the board's canvas.
 function Loading({ what }: { what: "document" | "whiteboard" }) {
@@ -557,7 +558,7 @@ const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder"
 // Folders (#1658): the view, and files dragged onto a folder in the tree.
 const loadFolderView = () => import("./folder-view");
 const FolderView = dynamic(() => loadView(loadFolderView), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const FolderDrop = dynamic(() => import("./folder-target-dialog").then((m) => m.FolderDrop), { ssr: false });
+const FolderDrop = dynamic(() => loadView(() => import("./folder-target-dialog").then((m) => m.FolderDrop)), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
 // The media library (#164): loaded when opened (#796: with its menus, not
 // with every page).
@@ -568,7 +569,7 @@ const LibraryView = dynamic(() => loadView(() => import("./library-view")), { ss
 const LibraryHome = dynamic(() => loadView(() => import("./library-home")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // A sub-space's overview page and "Unterbereich hinzufügen" (#818): loaded when opened.
 const SubspaceOverview = dynamic(() => loadView(() => import("./subspace-overview")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-const SubspaceCreate = dynamic(() => import("./subspace-create"), { ssr: false });
+const SubspaceCreate = dynamic(() => loadView(() => import("./subspace-create")), { ssr: false });
 // The split view's second frame and its divider (#279, #910) and a page in
 // the middle (#859): loaded when one opens.
 const SplitPane = dynamic(() => loadView(() => import("./split-pane").then((m) => ({ default: m.SplitPane }))), {
@@ -581,42 +582,42 @@ const SplitPane = dynamic(() => loadView(() => import("./split-pane").then((m) =
     </section>
   ),
 });
-const SplitDivider = dynamic(() => import("./split-pane").then((m) => m.SplitDivider), { ssr: false });
-const SplitUnsupported = dynamic(() => import("./split-pane").then((m) => m.SplitUnsupported), { ssr: false });
+const SplitDivider = dynamic(() => loadView(() => import("./split-pane").then((m) => m.SplitDivider), { quiet: true }), { ssr: false });
+const SplitUnsupported = dynamic(() => loadView(() => import("./split-pane").then((m) => m.SplitUnsupported)), { ssr: false });
 const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
 // The menu of a sub-space's row in the sidebar (#909).
-const SubspaceMenu = dynamic(() => import("./subspace-menu"), { ssr: false });
+const SubspaceMenu = dynamic(() => loadView(() => import("./subspace-menu")), { ssr: false });
 // "Im Web veröffentlichen …" of a space (lib/space-publication.ts).
-const SpacePublishDialog = dynamic(() => import("./space-publish-dialog"), { ssr: false });
+const SpacePublishDialog = dynamic(() => loadView(() => import("./space-publish-dialog")), { ssr: false });
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (lib/ai/flashcards.ts): loaded when opened.
-const StudyAiCards = dynamic(() => import("./study/ai-cards"), { ssr: false });
+const StudyAiCards = dynamic(() => loadView(() => import("./study/ai-cards")), { ssr: false });
 // The content manager and the archive of a space (#806): loaded when opened.
-const ContentManager = dynamic(() => import("./content-manager"), { ssr: false });
+const ContentManager = dynamic(() => loadView(() => import("./content-manager")), { ssr: false });
 type ContentManagerOpen = { spaceId?: string; filter?: "stale" | "unowned" | "overdue" | "archived"; archiveOnly?: boolean };
 // Spreadsheets as new databases from "Neue Seite" (#779): through the
 // database view (the database opens next) and the Excel import's chunk –
 // a lazy chunk of its own regrouped the shell's chunks (+2 KB everywhere).
-const SheetDatabaseUpload = dynamic(() => loadDatabaseView().then((m) => m.loadSheetDatabaseUpload()), { ssr: false });
+const SheetDatabaseUpload = dynamic(() => loadView(() => loadDatabaseView().then((m) => m.loadSheetDatabaseUpload())), { ssr: false });
 // "Lernen: <Stapel>" of the command palette: a session started from there.
-const StudyFocus = dynamic(() => import("./study/focus").then((m) => m.StudyFocus), { ssr: false });
+const StudyFocus = dynamic(() => loadView(() => import("./study/focus").then((m) => m.StudyFocus)), { ssr: false });
 // Notebooks bring the ink engine: loaded with the first notebook.
 const NotebookView = dynamic(() => loadView(loadNotebookView), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // Workflows bring the canvas (xyflow): loaded with the first workflow page.
 const WorkflowView = dynamic(() => loadView(() => import("./workflow/workflow-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 // The introduction (with its import and admin steps) and the checklist
 // "Erste Schritte": loaded only for the people who see them.
-const Onboarding = dynamic(() => import("./onboarding").then((m) => m.Onboarding), { ssr: false });
+const Onboarding = dynamic(() => loadView(() => import("./onboarding").then((m) => m.Onboarding)), { ssr: false });
 // A setup link (#839): only loaded when one is opened.
-const SetupLinkDialog = dynamic(() => import("./setup-link-dialog"), { ssr: false });
-const GettingStarted = dynamic(() => import("./getting-started"), { ssr: false });
+const SetupLinkDialog = dynamic(() => loadView(() => import("./setup-link-dialog")), { ssr: false });
+const GettingStarted = dynamic(() => loadView(() => import("./getting-started"), { quiet: true }), { ssr: false });
 // The desktop app's instance rail (desktop 1.5.0, components/desktop-identity.tsx):
 // loaded only inside an app that has it.
-const DesktopIdentity = dynamic(() => import("./desktop-identity").then((m) => m.DesktopIdentity), { ssr: false });
+const DesktopIdentity = dynamic(() => loadView(() => import("./desktop-identity").then((m) => m.DesktopIdentity), { quiet: true }), { ssr: false });
 const noIdentityChange = () => () => {};
 const identityRailHere = () => !!desktopApp()?.identity;
 // Offline use offered once on a further device (#295, lib/offline-offer.ts).
-const OfflineOfferPrompt = dynamic(() => import("./offline-offer"), { ssr: false });
+const OfflineOfferPrompt = dynamic(() => loadView(() => import("./offline-offer"), { quiet: true }), { ssr: false });
 const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
   ssr: false,
   loading: () => <Loading what="whiteboard" />,
@@ -628,12 +629,12 @@ const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
 const SettingsLoading = () => <SettingsScreenLoading home={typeof location !== "undefined" && !/^#(settings|admin)\/[^/]/.test(location.hash)} />;
 const Settings = dynamic(() => loadView(() => import("./settings")), { ssr: false, loading: SettingsLoading });
 // "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
-const TasksToDatabase = dynamic(() => import("./tasks-to-database"), { ssr: false });
+const TasksToDatabase = dynamic(() => loadView(() => import("./tasks-to-database")), { ssr: false });
 // "In Datenbank verschieben …" and files dropped on a database whose Files
 // property is not clear (#905), loaded when they open.
-const PageToRecord = dynamic(() => import("./page-to-record").then((m) => m.PageToRecord), { ssr: false });
-const PagesToRecords = dynamic(() => import("./page-to-record").then((m) => m.PagesToRecords), { ssr: false });
-const DroppedFilesToRecords = dynamic(() => import("./page-to-record").then((m) => m.DroppedFilesToRecords), { ssr: false });
+const PageToRecord = dynamic(() => loadView(() => import("./page-to-record").then((m) => m.PageToRecord)), { ssr: false });
+const PagesToRecords = dynamic(() => loadView(() => import("./page-to-record").then((m) => m.PagesToRecords)), { ssr: false });
+const DroppedFilesToRecords = dynamic(() => loadView(() => import("./page-to-record").then((m) => m.DroppedFilesToRecords)), { ssr: false });
 // Opened by an action: the presentation (KaTeX and the read-only document
 // renderer), the Ask panel, the AI summary, the space manager.
 const Presentation = dynamic(() => loadView(() => import("./presentation").then((m) => ({ default: m.Presentation }))), { ssr: false });
@@ -648,18 +649,18 @@ const SpaceManager = dynamic(() => loadView(() => import("./space-manager").then
 const ShareDialog = dynamic(() => loadView(() => import("./share-dialog").then((m) => ({ default: m.ShareDialog }))), { ssr: false });
 // "Meine Aufgaben" brings the task status commands (Yjs): loaded when opened.
 // The lock screen of a protected page (#950): loaded when one is opened locked.
-const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
+const ProtectedLockScreen = dynamic(() => loadView(() => import("./protected-lock")), { ssr: false });
 // Journals (components/journal-view.tsx, journal-parts.tsx): the overview,
 // the bar above a day and the PIN lock, loaded when a journal opens.
 const JournalView = dynamic(() => loadView(() => import("./journal-view").then((m) => ({ default: m.JournalView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-const JournalDayBar = dynamic(() => import("./journal-parts").then((m) => m.JournalDayBar), { ssr: false });
-const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
+const JournalDayBar = dynamic(() => loadView(() => import("./journal-parts").then((m) => m.JournalDayBar), { quiet: true }), { ssr: false });
+const JournalLockScreen = dynamic(() => loadView(() => import("./journal-parts").then((m) => m.JournalLockScreen)), { ssr: false });
 // The notifications screen (#inbox): loaded when it is opened.
 const Inbox = dynamic(() => loadView(() => import("./inbox").then((m) => ({ default: m.Inbox }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 // The shortcut overlay and the command palette: loaded with their first
 // opening (by shortcut too: they open as soon as their code is there).
-const KeyboardShortcuts = dynamic(() => import("./keyboard-shortcuts").then((m) => m.KeyboardShortcuts), { ssr: false });
-const CommandPalette = dynamic(() => import("./command-palette").then((m) => m.CommandPalette), { ssr: false });
+const KeyboardShortcuts = dynamic(() => loadView(() => import("./keyboard-shortcuts").then((m) => m.KeyboardShortcuts)), { ssr: false });
+const CommandPalette = dynamic(() => loadView(() => import("./command-palette").then((m) => m.CommandPalette)), { ssr: false });
 // The chat (#951, components/chat/): the screen and the sidebar section,
 // loaded only while chat is on for the workspace.
 const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
@@ -667,16 +668,16 @@ const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr
 // (never an empty panel); their chunks are asked for ahead when a tab is
 // hovered or pressed (components/sidebar-tab-preload.ts).
 const SidebarTabLoading = () => <ListSkeleton rows={5} />;
-const ChatNav = dynamic(loadChatNav, { ssr: false, loading: SidebarTabLoading });
+const ChatNav = dynamic(() => loadView(loadChatNav), { ssr: false, loading: SidebarTabLoading });
 // The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
-const SidebarCalendar = dynamic(loadSidebarCalendar, { ssr: false, loading: SidebarTabLoading });
+const SidebarCalendar = dynamic(() => loadView(loadSidebarCalendar), { ssr: false, loading: SidebarTabLoading });
 // The mail client (docs/specs/mail.md, part 3): everything of it in chunks
 // loaded on demand – the sidebar's Mail tab and the screen #mail/… .
-const SidebarMail = dynamic(loadSidebarMail, { ssr: false, loading: SidebarTabLoading });
+const SidebarMail = dynamic(() => loadView(loadSidebarMail), { ssr: false, loading: SidebarTabLoading });
 const MailView = dynamic(() => loadView(() => import("./mail/mail-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 // The Aufgaben tab (#1082): a compact My tasks, loaded when first shown.
-const SidebarTasks = dynamic(loadSidebarTasks, { ssr: false, loading: SidebarTabLoading });
-const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
+const SidebarTasks = dynamic(() => loadView(loadSidebarTasks), { ssr: false, loading: SidebarTabLoading });
+const ChatNewDialogs = dynamic(() => loadView(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs }))), { ssr: false });
 // Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
 const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-view")), { ssr: false, loading: () => <MeetingsLoading /> });
@@ -685,10 +686,10 @@ const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-
 // Office files in Flowplan's own editors: #office/<file>.
 const OfficeScreen = dynamic(() => loadView(() => import("./office/office-screen")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const AllCalendars = dynamic(() => loadView(() => import("./all-calendars")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const MeetingWizard = dynamic(() => import("./scheduling/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
+const MeetingWizard = dynamic(() => loadView(() => import("./scheduling/meeting-wizard").then((m) => ({ default: m.MeetingWizard }))), { ssr: false });
 // "Kalender verbinden" (components/calendar-wizard.tsx): settings, the
 // database's calendar sync, the command palette.
-const CalendarWizard = dynamic(() => import("./calendar-wizard").then((m) => ({ default: m.CalendarWizard })), { ssr: false });
+const CalendarWizard = dynamic(() => loadView(() => import("./calendar-wizard").then((m) => ({ default: m.CalendarWizard }))), { ssr: false });
 const MyTasks = dynamic(() => loadView(() => import("./my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <MyTasksLoading /> });
 type PageData = DatabaseData & {
   whiteboard?: { state: string; generation: string };
@@ -4040,6 +4041,9 @@ export default function WorkspaceApp({
   // the placeholder of a reload (lib/page-skeleton.ts, lib/route-pending.ts).
   const openingPage = screen === "page" && !data && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
   const openingTitle = openingPage && titledPages.find((p) => p.id === openingPage.id)?.title;
+  // The page's name for its heading (screen readers), loaded or not.
+  const headedPage = screen === "page" && pageId ? titledPages.find((p) => p.id === pageId) || (data?.page.id === pageId ? data.page : undefined) : undefined;
+  const openPageTitle = headedPage ? headedPage.title.trim() || t("Ohne Titel", "Untitled") : t("Seite", "Page");
   const openedKind = data?.page.kind,
     openedId = data?.page.id;
   useEffect(() => {
@@ -9083,7 +9087,7 @@ export default function WorkspaceApp({
             />
           )}
           {/* The title itself is a field to write in (components/page-chrome.tsx). */}
-          {screen === "page" && <ScreenHeading title={missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openingTitle || t("Seite", "Page")} />}
+          {screen === "page" && <ScreenHeading title={missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : openPageTitle} />}
           {screen === "page" && busy && <SlowLoad key={pageId} onRetry={openAgain} />}
           {screen === "page" && (busy || !data) ? (
             busy ? (

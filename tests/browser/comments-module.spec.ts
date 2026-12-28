@@ -57,7 +57,7 @@ async function documentComments(page: Page, docId: string) {
 async function recordComments(page: Page, dbId: string, rowId: string) {
   await page.goto("about:blank");
   await page.goto(`${origin}/#page=${dbId}&row=${rowId}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: LOAD });
   await page.waitForTimeout(500);
   const heading = entry.getByRole("heading", { name: "Kommentare", exact: true });

@@ -13,6 +13,7 @@
 // heading; the name, topic and description save together.
 import { clockOptions, formatClockTime, formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
@@ -34,7 +35,7 @@ import type { ChannelPerson } from "@/lib/chat-settings";
 import type { ChatWebhookView } from "@/lib/chat-webhooks";
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 
-const EmojiPicker = dynamic(() => import("../emoji-picker"), { ssr: false });
+const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), { ssr: false });
 
 // How many people one request adds to a private channel.
 const MEMBERS_ADDED = 50;

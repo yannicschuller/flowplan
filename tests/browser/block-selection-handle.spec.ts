@@ -131,7 +131,7 @@ test("the same in a record of a database (#264)", async ({ page }, info) => {
   });
   const row = await command(page, { action: "row.create", pageId: db.id, cells: { title: "Eintrag" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   const editor = dialog.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toBeVisible({ timeout: 20_000 });
   await editor.click();

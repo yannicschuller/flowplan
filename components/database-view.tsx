@@ -148,13 +148,13 @@ import { FileThumbnails } from "./file-thumbnails";
 import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@/lib/side-panel";
 import { useRecordDock } from "./record-dock";
 // The docked side panel (#392) loads with its first record.
-const SidePanel = lazy(() => import("./side-panel"));
+const SidePanel = lazy(() => loadView(() => import("./side-panel")));
 // A column header's menu (#796) loads when first opened.
-const ColumnHeaderMenu = lazy(() => import("./column-header-menu"));
+const ColumnHeaderMenu = lazy(() => loadView(() => import("./column-header-menu")));
 // The Excel import (#779) loads with the first workbook chosen.
-const SheetRecordsImport = lazy(() => import("./sheet-records-import"));
+const SheetRecordsImport = lazy(() => loadView(() => import("./sheet-records-import")));
 // Which column goes where (#779): loads with the first CSV or sheet.
-const ImportMapping = lazy(() => import("./import-mapping"));
+const ImportMapping = lazy(() => loadView(() => import("./import-mapping")));
 // "Datei hochladen …" in "Neue Seite" with the kind "Datenbank" (#779):
 // the workspace loads it through this chunk (components/workspace-app.tsx),
 // from the Excel import's.
@@ -352,7 +352,7 @@ import { mailAvailable } from "@/lib/mail-known";
 import { RecordCommentBox } from "./record-comment-box";
 import { usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { PageComment } from "./page-comment";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { mailClient } from "@/lib/mail-known";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
@@ -368,7 +368,7 @@ const DatabaseSprints = dynamic(() => loadView(() => import("./database-sprints"
   loading: () => <ViewSkeleton type="sprint" />,
 });
 // "Mail" on a record with e-mail properties (CRM, #1439): loaded with the first such record.
-const RecordMail = dynamic(() => import("./record-mail").then((m) => ({ default: m.RecordMail })), { ssr: false, loading: () => null });
+const RecordMail = dynamic(() => loadView(() => import("./record-mail").then((m) => ({ default: m.RecordMail })), { quiet: true }), { ssr: false, loading: () => null });
 const DatabaseStudy = dynamic(() => loadView(() => import("./database-study")), { ssr: false, loading: () => <ViewSkeleton type="study" /> });
 const DatabaseFeed = dynamic(() => loadView(() => import("./database-feed")), { ssr: false, loading: () => <ViewSkeleton type="feed" /> });
 const FlowletHost = dynamic(() => loadView(() => import("./flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });
@@ -1764,6 +1764,8 @@ function DatabaseViewBody({
   const valueText = (row: Row, f: Field) => cellLabel(f, row.cells[f.id], labelContext);
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
+  // The open record for screen readers, however it is shown.
+  const recordName = selected ? t(`Eintrag „${recordTitle}“`, `Record “${recordTitle}”`) : t("Eintrag", "Record");
   const reportRecord = useRef(onRecordView);
   reportRecord.current = onRecordView;
   useLayoutEffect(() => {
@@ -2637,6 +2639,8 @@ function DatabaseViewBody({
   // a device calendar keeps.
   const rights = { editable, readOnlyFields: [...(data.readOnlyFields || []), ...(data.deviceCalendar?.fields || [])] };
   const canGroupEdit = fieldWritable(rights, groupField);
+  // A new record in a board's column gets the column's value.
+  const canGroupCreate = groupField ? canGroupEdit : editable;
   const canSubEdit = canGroupEdit && fieldWritable(rights, subField);
   // In a view grouped by a property that can be changed, a move sets the
   // record's group with it: not of a record this person only reads.
@@ -2677,9 +2681,12 @@ function DatabaseViewBody({
   const rollupRelation = fields.find(
     (f) => f.id === fieldDraft.relationField && f.type === "relation",
   );
-  const rollupFields = rollupRelation?.relationPage
-    ? data.relatedSchemas?.[rollupRelation.relationPage] || []
-    : [];
+  // The database whose properties the dialog offers: read when it opens and
+  // again after a change elsewhere, newer than what came with this one.
+  const targetPage = !newField ? undefined : fieldDraft.type === "relation" ? fieldDraft.relationPage : fieldDraft.type === "rollup" ? rollupRelation?.relationPage : undefined;
+  const targetFields = (pageId: string | undefined) =>
+    pageId === page.id ? fields : (relationTarget?.id === pageId && relationTarget?.fields) || data.relatedSchemas?.[pageId || ""];
+  const rollupFields = rollupRelation ? targetFields(rollupRelation.relationPage) || [] : [];
   const rollupProperty = rollupFields.find(
     (f) => f.id === fieldDraft.rollupField,
   );
@@ -2702,18 +2709,14 @@ function DatabaseViewBody({
     data.relatedSchemas?.[fieldDraft.relationPage]?.find(
       (f) => f.id === inverseField,
     )?.name;
-  useWorkspaceChanges(() => setTargetChanges((n) => n + 1), [fieldDraft.relationPage], newField && fieldDraft.type === "relation" && !!fieldDraft.relationPage);
+  useWorkspaceChanges(() => setTargetChanges((n) => n + 1), [targetPage], !!targetPage);
   useEffect(() => {
-    if (
-      !newField ||
-      fieldDraft.type !== "relation" ||
-      !fieldDraft.relationPage
-    ) {
+    if (!targetPage) {
       setRelationTarget(undefined);
       return;
     }
     let active = true;
-    const targetId = fieldDraft.relationPage;
+    const targetId = targetPage;
     // Read again after a change elsewhere: what is known stays meanwhile.
     setRelationTarget((known) => (known?.id === targetId ? known : { id: targetId }));
     api<{ database: Database; page: Page; role: string }>(
@@ -2740,7 +2743,7 @@ function DatabaseViewBody({
     return () => {
       active = false;
     };
-  }, [newField, fieldDraft.type, fieldDraft.relationPage, targetChanges]);
+  }, [targetPage, targetChanges]);
   // "Vorhandene Nummern übernehmen?" (#1087): a text or number property
   // that becomes the ticket number, with the preview of its values.
   const [takeover, setTakeover] = useState<TakeoverChoice>({ keep: true, keepOld: true });
@@ -6954,13 +6957,13 @@ function DatabaseViewBody({
                   </button>
                 )}
                 {!collapsed(g.key) && groupMoveButtons(g, true)}
-                {editable && !collapsed(g.key) && (
+                {canGroupCreate && !collapsed(g.key) && (
                   <button
                     className="icon-button"
                     title={t(`Eintrag in ${g.label} hinzufügen`, `Add record in ${g.label}`)}
                     onClick={() =>
                       createRow(
-                        groupField && canGroupEdit
+                        groupField
                           ? {
                               [groupField.id]: groupCellValue(
                                 groupField,
@@ -6988,12 +6991,12 @@ function DatabaseViewBody({
                   }
                 />
               )}
-              {editable && !collapsed(g.key) && (
+              {canGroupCreate && !collapsed(g.key) && (
                 <button
                   className="new-record"
                   onClick={() =>
                     createRow(
-                      groupField && canGroupEdit
+                      groupField
                         ? {
                             [groupField.id]: groupCellValue(
                               groupField,
@@ -9252,11 +9255,7 @@ function DatabaseViewBody({
           {fieldDraft.type === "relation" && editable && allowFieldChanges && (
             <RelationDefaultFilter
               field={fieldDraft}
-              fields={
-                fieldDraft.relationPage === page.id
-                  ? fields
-                  : (relationTarget?.id === fieldDraft.relationPage && relationTarget?.fields) || data.relatedSchemas?.[fieldDraft.relationPage || ""]
-              }
+              fields={targetFields(fieldDraft.relationPage)}
               members={members}
               onChange={(pickerFilter) => setFieldDraft((f) => ({ ...f, pickerFilter }))}
             />
@@ -10222,7 +10221,7 @@ function DatabaseViewBody({
               <SidePanel
                 kind="record"
                 owner={`record:${page.id}`}
-                label={t(`Eintrag „${recordTitle}“`, `Record “${recordTitle}”`)}
+                label={recordName}
                 title={recordTitle}
                 actions={recordActions(selected)}
                 onClose={closeRecord}
@@ -10236,7 +10235,7 @@ function DatabaseViewBody({
           );
         if (pageRecord && selected)
           return (
-            <section className={`record-page${recordFullWidth ? " record-page-wide" : ""}${besideText ? " record-page-side" : ""}`} aria-label={t("Eintrag", "Record")}>
+            <section className={`record-page${recordFullWidth ? " record-page-wide" : ""}${besideText ? " record-page-side" : ""}`} aria-label={recordName}>
               <div className="record-page-bar">
                 <div className="modal-heading-actions">{recordActions(selected)}</div>
               </div>
@@ -10262,6 +10261,7 @@ function DatabaseViewBody({
           opener.focus();
         }}
         title={t("Eintrag", "Record")}
+        name={recordName}
         wide
         // Centred records are bottom sheets on phones.
         sheet={!phoneRecord && recordMode !== "full" && recordMode !== "side"}

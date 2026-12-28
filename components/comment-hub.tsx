@@ -13,7 +13,7 @@ import type { InlineThread } from "@/lib/inline-comment-types";
 import { liveOpenFor, THREADS_EVENT, threadsKey } from "@/lib/live-state";
 import { commentColorOf } from "@/lib/comment-colors";
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 
 // The replies and the reply field of a text comment (#450): loaded with the
 // first text comment shown here.

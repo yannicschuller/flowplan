@@ -11,6 +11,7 @@
 // a close button are no entries of a menu (screen readers count those).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
+import { loadView } from "./load-view";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";
@@ -18,8 +19,8 @@ import { phoneChunk } from "@/lib/phone-chunk";
 // The sheet's parts (title, grab handle, swiping, the lifted finger) load
 // once the screen is a phone's: desktop pages keep them out of their
 // bundles (the document budget, scripts/quality).
-const loadChrome = phoneChunk(() => import("./menu-sheet-chrome"), SHEET_MEDIA, { MenuSheetChrome: (() => null) as never });
-const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSheetChrome })));
+const loadChrome = phoneChunk(() => import("./menu-sheet-chrome"), SHEET_MEDIA);
+const MenuSheetChrome = lazy(() => loadView(() => loadChrome().then((m) => ({ default: m.MenuSheetChrome })), { quiet: true }));
 
 // A menu opens as its button is pressed, and Radix takes any release over an
 // entry as choosing it (press, drag, release). When what the button sits in
@@ -58,7 +59,7 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
   );
   // Fetched as soon as the screen is a phone's, before a menu opens.
   useEffect(() => {
-    if (phone) void loadChrome();
+    if (phone) loadChrome().catch(() => {});
   }, [phone]);
   // The menu inside the sheet has the sheet's name (Radix: its button's).
   const nameItems = useCallback((node: HTMLDivElement | null) => {

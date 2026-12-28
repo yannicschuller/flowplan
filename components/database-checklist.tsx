@@ -16,6 +16,7 @@ import { useT } from "./i18n";
 import { usePhoneGroupFolds } from "./database-phone";
 import { cellText } from "@/lib/cell-text";
 import {
+  checklistGroupField,
   canTick,
   checklistCanAdd,
   checklistConfig,
@@ -28,6 +29,7 @@ import {
   type ChecklistRule,
   type ChecklistSection,
 } from "@/lib/checklist-view";
+import { fieldWritable } from "@/lib/record-rights";
 import type { FeedFolds } from "@/lib/feed-folds";
 import type { Field, Row, User, View } from "@/lib/types";
 
@@ -102,7 +104,8 @@ export default function DatabaseChecklist({
   const config = checklistConfig(view);
   const { sections, done: doneAtEnd, grouped } = checklistSections(rows, fields, view, rule, { t, related, members });
   const meta = config.meta.map((id) => fields.find((f) => f.id === id)).filter((f): f is Field => !!f && f.id !== fields[0]?.id);
-  const canAdd = editable && checklistCanAdd(fields);
+  // A record typed into a group gets the group's value.
+  const canAdd = checklistCanAdd(fields) && (grouped ? fieldWritable({ editable, readOnlyFields }, checklistGroupField(fields, view)) : editable);
   const allDone = rows.filter((r) => isTicked(rule, r));
   const changeable = allDone.filter((r) => canTick(r, { editable, readOnlyFields }, rule));
   const deletable = allDone.filter((r) => editable && r.role !== "viewer");

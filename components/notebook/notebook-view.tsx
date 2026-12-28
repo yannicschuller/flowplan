@@ -13,6 +13,7 @@
 // image occlusion flashcards (tape-cards.tsx).
 import { postUpload } from "@/lib/upload-progress";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import {
   ArrowDown,
@@ -89,7 +90,7 @@ import { SheetLinks } from "./sheet-links";
 import { SheetTapes } from "./sheet-tapes";
 import { LinkDialog, TitleDialog, TransferDialog, TrashDialog } from "./notebook-dialogs";
 // "Lernkarten aus Klebeband" (#814): loaded when opened.
-const TapeCardsDialog = dynamic(() => import("./tape-cards").then((m) => m.TapeCardsDialog), { ssr: false });
+const TapeCardsDialog = dynamic(() => loadView(() => import("./tape-cards").then((m) => m.TapeCardsDialog)), { ssr: false });
 import { NotebookPresentation } from "./notebook-presentation";
 import { useNotebookLive } from "./use-notebook-live";
 import { NotebookAttachments, SheetSources } from "./notebook-attachments";

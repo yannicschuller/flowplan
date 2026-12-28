@@ -190,7 +190,7 @@ import { localeTag } from "@/lib/i18n";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { otherWidgetFilters } from "@/lib/home-task-filters";
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";

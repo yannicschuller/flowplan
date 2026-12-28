@@ -12,7 +12,7 @@ test("clip a link as a bookmark and import browser bookmarks", async ({ page }, 
   await page.getByRole("button", { name: "Als Lesezeichen speichern" }).click();
   // The record opens in the bookmarks database.
   await expect(page.locator(".page-title")).toHaveValue("Lesezeichen");
-  await expect(page.getByRole("dialog", { name: "Eintrag" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".data-table")).toContainText(`Artikel ${stamp}`);
   await expect(page.locator(".data-table")).toContainText("example.com");

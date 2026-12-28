@@ -22,6 +22,7 @@
 // its own (#settings/overview).
 import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import {
   ArrowsClockwise,
@@ -72,7 +73,7 @@ import type { SectionDef } from "./registry";
 import { useAdmin } from "./admin-context";
 
 // The hint on a newer release (lib/update-check.ts), loaded only when there is one.
-const UpdateHintCard = dynamic(() => import("./admin/update-hint"), { ssr: false });
+const UpdateHintCard = dynamic(() => loadView(() => import("./admin/update-hint"), { quiet: true }), { ssr: false });
 
 type StartProps = {
   boot: Bootstrap;

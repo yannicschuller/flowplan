@@ -49,7 +49,7 @@ import {
 } from "@phosphor-icons/react";
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SectionMeta, type SettingsArea } from "@/lib/settings-sections";
 import dynamic from "next/dynamic";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { AdminLoading } from "./shell";
 
 // Each section loads with its page (next/dynamic): the workspace bundle

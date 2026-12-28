@@ -269,7 +269,7 @@ test("record dialog: the header of a database in the record sticks below the dia
     ).toString("base64"),
   });
   await page.goto(`/#page=${host}&row=${record.id}`);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   const embed = dialog.locator(".linked-database");
   await expect(embed.locator("tbody tr")).toHaveCount(60, { timeout: 30_000 }); // The record's editor, then the linked view, load after the page.
   // The dialog's own scroller, and how far the table's top lies below it.

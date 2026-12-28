@@ -13,6 +13,7 @@
 // AI the ones that read the board are disabled with the reason. Turning
 // notes into records works without AI.
 import dynamic from "next/dynamic";
+import { loadView } from "../load-view";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type * as Y from "yjs";
 import { ArrowSquareOut, Database, FileText, Info, Sparkle, Stop, TreeStructure, UsersFour, Warning } from "@phosphor-icons/react";
@@ -42,7 +43,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { counted } from "@/lib/counted";
 
 // Loaded when opened.
-const BoardPictureDialog = dynamic(() => import("./ai-picture"), { ssr: false });
+const BoardPictureDialog = dynamic(() => loadView(() => import("./ai-picture")), { ssr: false });
 
 type Rect = { x: number; y: number; w: number; h: number };
 export type BoardAiControl = {

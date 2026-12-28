@@ -17,7 +17,7 @@ import { PropertyDialog, TagChip, TYPE_ICONS, typeLabel } from "../../page-prope
 import { ScopeBadge } from "../../meta-scope";
 import { PAGE_TAG_COLORS, type PagePropertyDef, type PageTag, type PageTagColor } from "@/lib/page-properties";
 import dynamic from "next/dynamic";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 // Loads when it opens (#948): the emoji and symbol pickers.
 const TagLookDialog = dynamic(() => loadView(() => import("../../tag-look-dialog")), { ssr: false });
 import { useUserSettings } from "../user-context";

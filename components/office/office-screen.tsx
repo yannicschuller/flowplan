@@ -8,6 +8,7 @@
 // that asks. The editors are parts of their own
 // (components/office/types.ts), loaded when a file of their kind opens.
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadView } from "../load-view";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, CloudArrowUp, CloudSlash, DownloadSimple, FileDoc, FilePpt, FileXls, FolderOpen, WarningCircle, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar, downloadBlob } from "../ui";
@@ -24,9 +25,9 @@ import type { OfficeEditorHandle, OfficeEditorProps } from "./types";
 import "@/app/office.css";
 
 const EDITORS = {
-  document: lazy(() => import("./document-editor")),
-  sheet: lazy(() => import("./sheet-editor")),
-  slides: lazy(() => import("./slides-editor")),
+  document: lazy(() => loadView(() => import("./document-editor"))),
+  sheet: lazy(() => loadView(() => import("./sheet-editor"))),
+  slides: lazy(() => loadView(() => import("./slides-editor"))),
 };
 const ICONS = { document: FileDoc, sheet: FileXls, slides: FilePpt };
 // Saved this long after the last change, or at the latest after a minute of

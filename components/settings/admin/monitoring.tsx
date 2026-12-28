@@ -12,6 +12,7 @@
 // tab and scroll to the card (monitoring-tabs.ts). The maintenance notice
 // has its own section (#settings/instance/maintenance).
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import { parseSettingsHash, settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
@@ -20,11 +21,11 @@ import type { ErrorSlot } from "./monitoring-errors";
 import type { Range } from "./monitoring-parts";
 import { cardOfAnchor, MONITORING_TABS, tabOfAnchor, type MonitoringTab } from "./monitoring-tabs";
 
-const OverviewTab = dynamic(() => import("./monitoring-overview"), { ssr: false, loading: () => <AdminLoading /> });
-const UsageTab = dynamic(() => import("./monitoring-usage"), { ssr: false, loading: () => <AdminLoading /> });
-const SecurityTab = dynamic(() => import("./monitoring-security"), { ssr: false, loading: () => <AdminLoading /> });
-const CommsCard = dynamic(() => import("./monitoring-comms").then((m) => m.CommsCard), { ssr: false, loading: () => <AdminLoading /> });
-const OperationsTab = dynamic(() => import("./monitoring-operations"), { ssr: false, loading: () => <AdminLoading /> });
+const OverviewTab = dynamic(() => loadView(() => import("./monitoring-overview")), { ssr: false, loading: () => <AdminLoading /> });
+const UsageTab = dynamic(() => loadView(() => import("./monitoring-usage")), { ssr: false, loading: () => <AdminLoading /> });
+const SecurityTab = dynamic(() => loadView(() => import("./monitoring-security")), { ssr: false, loading: () => <AdminLoading /> });
+const CommsCard = dynamic(() => loadView(() => import("./monitoring-comms").then((m) => m.CommsCard)), { ssr: false, loading: () => <AdminLoading /> });
+const OperationsTab = dynamic(() => loadView(() => import("./monitoring-operations")), { ssr: false, loading: () => <AdminLoading /> });
 
 // The anchor of the address while it is this section.
 const anchorNow = () => {

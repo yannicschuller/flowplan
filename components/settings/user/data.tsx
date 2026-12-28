@@ -6,6 +6,7 @@
 // Sicherungen (restoring a Flowplan archive; the instance's backups live in
 // the administration) and Papierkorb & Aufbewahrung.
 import { useState, type ReactNode } from "react";
+import { loadView } from "../../load-view";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "../../i18n";
@@ -20,9 +21,9 @@ import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { MarketplaceLink, TemplateFileButton } from "../../marketplace";
 import { SlackImportRow } from "./slack-import";
-const ImportWizard = dynamic(() => import("../../import-wizard").then((m) => ({ default: m.ImportWizard })), { ssr: false });
+const ImportWizard = dynamic(() => loadView(() => import("../../import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
 
-const StudyAnkiImport = dynamic(() => import("../../study/anki-import").then((m) => ({ default: m.StudyAnkiImport })), { ssr: false });
+const StudyAnkiImport = dynamic(() => loadView(() => import("../../study/anki-import").then((m) => ({ default: m.StudyAnkiImport }))), { ssr: false });
 
 // `link`: a page to open next to the text (the import report).
 type Result = { tone: "ok" | "error"; text: string; link?: { href: string; label: string } } | null;

@@ -2,6 +2,7 @@
 // Settings → Arbeitsbereich → Gruppen & Rechte: groups and their members,
 // SSO group mappings, and the access of groups to spaces. Owners only.
 import { useState } from "react";
+import { loadView } from "../../load-view";
 import { MagnifyingGlass, Plus, ShieldCheck, Users } from "@phosphor-icons/react";
 import type { Space } from "@/lib/types";
 import { useT } from "../../i18n";
@@ -17,9 +18,9 @@ import dynamic from "next/dynamic";
 
 // The group's AI (model and quota, lib/ai/model-policy.ts) – for the
 // instance's administrators only, loaded when the dialog opens.
-const AiRulePanel = dynamic(() => import("../admin/ai-rule").then((m) => m.AiRulePanel), { ssr: false });
+const AiRulePanel = dynamic(() => loadView(() => import("../admin/ai-rule").then((m) => m.AiRulePanel)), { ssr: false });
 // Rename and delete a group (#816), loaded when the dialog opens.
-const GroupEdit = dynamic(() => import("./group-edit"), { ssr: false });
+const GroupEdit = dynamic(() => loadView(() => import("./group-edit")), { ssr: false });
 
 function SpaceAccess({ space: s }: { space: Space }) {
   const t = useT();

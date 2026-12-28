@@ -10,6 +10,7 @@
 // "Assistent öffnen" asks the feature assistant's questions for the
 // instance (#838, components/feature-assistant.tsx).
 import dynamic from "next/dynamic";
+import { loadView } from "../../load-view";
 import { useRef, useState } from "react";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
@@ -25,7 +26,7 @@ import { FeatureCards, blockLabel, useFeatureCounts } from "../../feature-cards"
 import { useInstanceSettings } from "./parts";
 
 // The feature assistant (#838) loads when it is opened.
-const FeatureAssistantDialog = dynamic(() => import("../../feature-assistant").then((m) => m.FeatureAssistantDialog), { ssr: false });
+const FeatureAssistantDialog = dynamic(() => loadView(() => import("../../feature-assistant").then((m) => m.FeatureAssistantDialog)), { ssr: false });
 
 // A list of features as an instance setting: saved one after the other, a
 // failed save goes back; `after` once saved.

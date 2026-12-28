@@ -49,6 +49,7 @@ import { DrawBlock } from "@/lib/draw-block-node";
 import { DrawioBlock } from "@/lib/drawio-node";
 import { mountDrawioPreview } from "@/lib/drawio-preview";
 import { BlockDirectionExtension } from "@/lib/text-direction";
+import { HeadingLevels } from "@/lib/heading-levels";
 import {
   mermaidNodeView,
   DiagramEditorDialog,
@@ -218,6 +219,7 @@ export default function SharedEditor({
         ),
       // Captions below images, tables and code (lib/block-captions.ts).
       BlockCaptions,
+      HeadingLevels,
       ...(ydoc ? [Collaboration.configure({ document: ydoc }), RemoteSelection] : []),
       ...(ydoc && presence ? [guestCursors(presence)] : []),
     ],

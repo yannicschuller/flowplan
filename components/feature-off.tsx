@@ -63,7 +63,14 @@ export default function FeatureOff({ module, guest, owner, admin }: { module: Fe
     <EmptyState
       icon={icon}
       title={t(`„${label}“ ist für dich ausgeblendet`, `“${label}” is hidden for you`)}
-      text={t("Du hast es in deinen Einstellungen ausgeblendet.", "You hid it in your settings.")}
+      // Whoever never chose has the instance's default. A choice of one's own
+      // is the whole list and may still hold what the default hid when it
+      // was made: who hid this block it does not say, so neither do we.
+      text={
+        state.own
+          ? t("Einschalten gilt nur für dich.", "Turning it on applies to you only.")
+          : t("So ist es auf dieser Instanz voreingestellt. Einschalten gilt nur für dich.", "That is this instance's default. Turning it on applies to you only.")
+      }
       action={
         <Button variant="primary" onClick={turnOn}>
           {t("Einschalten", "Turn on")}

@@ -158,6 +158,7 @@ export function Modal({
   open,
   onClose,
   title,
+  name = title,
   children,
   wide = false,
   onCloseAutoFocus,
@@ -180,6 +181,9 @@ export function Modal({
   open: boolean;
   onClose: () => void;
   title: string;
+  // The dialog's name for screen readers, where the heading says only what
+  // it is ("Eintrag") and not which one.
+  name?: string;
   children: ReactNode;
   wide?: boolean;
   onCloseAutoFocus?: (event: Event) => void;
@@ -274,7 +278,7 @@ export function Modal({
           className={`modal ${wide ? "modal-wide" : ""}${sheet ? " modal-sheet" : ""} ${className}`}
           aria-describedby={undefined}
           aria-labelledby={undefined}
-          aria-label={title}
+          aria-label={name}
           aria-modal="true"
           onCloseAutoFocus={(event) => {
             // On a busy page this comes late (React runs the clean-up of the

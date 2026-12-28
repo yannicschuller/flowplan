@@ -56,7 +56,7 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
 
   // Changed in the record's layout, in its dialog.
   await page.goto(`/#page=${db.id}&row=${record.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry.locator(".row-document")).toContainText("Absatz 40");
   await recordAction(page, entry, "Layout anpassen");
   const layout = entry.getByRole("group", { name: "Layout der Einträge" });

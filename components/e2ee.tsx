@@ -3,7 +3,7 @@
 // setup with the recovery key, the unlock dialog, the page gate in front of
 // the encrypted editor, the members of a space and the key settings.
 import dynamic from "next/dynamic";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LockKey, LockKeyOpen, Printer, DownloadSimple, Warning } from "@phosphor-icons/react";
 import { Modal, download } from "./ui";

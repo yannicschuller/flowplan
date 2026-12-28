@@ -72,7 +72,7 @@ test("quick search finds compound words and records, filters by kind and opens e
   await dialog.getByRole("radio", { name: "Einträge", exact: true }).click();
   await expect(hit).toBeVisible();
   await hit.click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
   await expect(
     entry.getByRole("heading", { name: `Wartung ${tag}`, exact: true }),

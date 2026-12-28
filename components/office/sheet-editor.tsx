@@ -5,6 +5,7 @@
 // (sheet/session.ts), so several people can write at once; xlsx files are
 // read and written here in the browser (sheet/read.ts, sheet/write.ts).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { loadView } from "../load-view";
 import { init, IronCalc, type IronCalcHandle } from "@ironcalc/workbook";
 import "@ironcalc/workbook/style.css";
 import "@/app/office-sheet.css";
@@ -38,9 +39,9 @@ import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { catchTyping, waiting } from "./sheet/typing";
 import { columnsOnly, rowsOnly, SheetView } from "./sheet/view";
 
-const DatabasePanel = lazy(() => import("./sheet/database-panel").then((m) => ({ default: m.DatabasePanel })));
-const Charts = lazy(() => import("./sheet/chart-layer").then((m) => ({ default: m.Charts })));
-const ChartPanel = lazy(() => import("./sheet/chart-panel").then((m) => ({ default: m.ChartPanel })));
+const DatabasePanel = lazy(() => loadView(() => import("./sheet/database-panel").then((m) => ({ default: m.DatabasePanel }))));
+const Charts = lazy(() => loadView(() => import("./sheet/chart-layer").then((m) => ({ default: m.Charts }))));
+const ChartPanel = lazy(() => loadView(() => import("./sheet/chart-panel").then((m) => ({ default: m.ChartPanel }))));
 
 type Open = { view: SheetView; unseen: Unseen[] };
 const LIBRARY: Record<string, string> = { en: "en-US", de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT" };

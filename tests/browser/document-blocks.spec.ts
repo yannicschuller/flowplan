@@ -239,7 +239,7 @@ test("record and guest editors reorder blocks while guest duplication preserves 
   });
   await page.goto(`/#page=${f.host.id}`);
   await page.getByText("Block example", { exact: true }).dblclick();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await caretIn(entry.locator("p", { hasText: "First" }), info.project.name === "mobile");
   await entry
     .getByRole("button", { name: "Blockaktionen: Absatz · First", exact: true })

@@ -4,6 +4,7 @@ import { serverMessage } from "@/lib/server-message";
 import { titleInField } from "@/lib/untitled";
 import { useT } from "./i18n";
 import { useRef, useState } from "react";
+import { loadView } from "./load-view";
 import { useSharedLive } from "./shared-live";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -11,7 +12,7 @@ import { CellInput, FieldLabel, type CellFile } from "./cell-input";
 import type { SharedComment } from "@/lib/shared-content";
 import type { Field, Row } from "@/lib/types";
 import { compressImage } from "@/lib/image-compress";
-const SharedEditor = dynamic(() => import("./shared-editor"), { ssr: false });
+const SharedEditor = dynamic(() => loadView(() => import("./shared-editor")), { ssr: false });
 type Content = {
   pageId: string;
   rowId?: string;

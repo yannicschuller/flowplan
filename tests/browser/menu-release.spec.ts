@@ -18,7 +18,7 @@ test("letting go of the click that opened a menu chooses nothing", async ({ page
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Menü ${Date.now()}`, kind: "database" });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Idee" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record.getByLabel("Dokumentinhalt")).toBeVisible({ timeout: 30_000 });
   const more = record.getByRole("button", { name: "Weitere Aktionen" });
   const entry = page.getByRole("menuitem", { name: "In Seite umwandeln …", exact: true });

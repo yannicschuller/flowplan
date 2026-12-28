@@ -88,7 +88,7 @@ test("public forms take formatted long text with a pasted picture into the recor
   expect(rows[0].cells.desc).toBeUndefined();
   expect(rows[0].cells.notes).toBe("\\*bleibt\\* Text");
   await page.goto(`/#page=${p.id}&row=${rows[0].id}`);
-  const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record.locator(".ProseMirror strong", { hasText: "keine Antwort" })).toBeVisible();
   await expect(record.locator(".ProseMirror li")).toHaveCount(2);
   const image = record.locator('.ProseMirror img[src^="/api/files/"]');

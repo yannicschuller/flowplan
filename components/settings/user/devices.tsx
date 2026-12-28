@@ -12,7 +12,7 @@ import { desktopOnMac } from "@/lib/native-app";
 import { OfflineSettings } from "../../offline-settings";
 import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
 import { useT } from "../../i18n";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { useUserSettings } from "../user-context";
 
 const OwnDisplays = dynamic(() => loadView(() => import("./displays")), { ssr: false });

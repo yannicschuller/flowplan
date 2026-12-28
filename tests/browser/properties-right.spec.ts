@@ -60,7 +60,7 @@ test("properties right of the text: page, fold, dialog, narrow window, side pane
 
   // The default: above the text.
   await page.goto(`/#page=${db.id}&row=${record.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry.locator(".row-document")).toContainText("Absatz 60");
   expect(await above(entry.locator(".row-properties"), entry.locator(".row-document"))).toBe(true);
   await expect(entry.locator(".record-side-toggle")).toHaveCount(0);

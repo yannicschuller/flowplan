@@ -55,7 +55,7 @@ test.describe("on an iPhone", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     const { db, first, second } = await setup(page);
     await page.goto(`/#page=${db}&row=${first}`);
-    const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
     const group = entry.getByRole("group", { name: "Eigenschaften", exact: true });
     // Open on the full screen until folded by hand.
     const toggle = group.getByRole("button", { name: "Eigenschaften", exact: true });
@@ -115,7 +115,7 @@ test.describe("on an iPhone", () => {
       intro.getByRole("button", { name: "Überspringen" }).click(),
     );
     await large.goto(`/#page=${db}&row=${second}`);
-    const desk = large.getByRole("dialog", { name: "Eintrag", exact: true });
+    const desk = large.getByRole("dialog", { name: /^Eintrag „/ });
     await expect(desk.getByRole("button", { name: "Eigenschaften", exact: true })).toHaveAttribute("aria-expanded", "true");
     await expect(desk.getByRole("button", { name: /^Budget: / })).toBeVisible();
     await desktop.close();
@@ -129,7 +129,7 @@ test.describe("on a larger screen", () => {
   test("open by default; folding there leaves phones alone; printing shows all", async ({ page }) => {
     const { db, first, second } = await setup(page);
     await page.goto(`/#page=${db}&row=${first}`);
-    const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
     const toggle = entry.getByRole("button", { name: "Eigenschaften", exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(entry.getByRole("button", { name: /^Budget: / })).toBeVisible();

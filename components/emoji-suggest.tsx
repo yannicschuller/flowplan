@@ -18,7 +18,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { closedShortcodeAt, emojiTriggerAt, type EmojiTrigger } from "@/lib/emoji-trigger";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { layerHost } from "./layer-host";
 
 // What the loaded row offers the editor's keys.

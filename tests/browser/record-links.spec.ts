@@ -40,7 +40,7 @@ test("records are linked from the text, copied as link and list their backlinks"
 
   // The record lists the page under "Linked from".
   await page.goto(`/#page=${notes}&row=${heating}`);
-  const record = page.getByRole("dialog", { name: "Eintrag" });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   const linked = record.getByRole("region", { name: "Verknüpft von" });
   await expect(linked.getByRole("link", { name: `Haus ${tag}` })).toHaveAttribute("href", `#page=${doc}`);
   await expect(linked).toContainText("im Text verlinkt");
@@ -87,14 +87,14 @@ test("related pages and backlinks can be hidden below pages and records", async 
   });
 
   const pageLinks = page.locator(".backlinks");
-  const recordLinks = () => page.getByRole("dialog", { name: "Eintrag" }).getByRole("region", { name: "Verknüpft von" });
+  const recordLinks = () => page.getByRole("dialog", { name: /^Eintrag „/ }).getByRole("region", { name: "Verknüpft von" });
   // On by default.
   await page.goto(`/#page=${target}`);
   await expect(pageLinks).toContainText(`Quelle ${tag}`, { timeout: 20_000 });
   await page.goto(`/#page=${notes}&row=${record}`);
   await expect(recordLinks().getByRole("link", { name: `Quelle ${tag}` })).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Eintrag" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toHaveCount(0);
 
   // Off: gone below the page and the record, also after a reload.
   await page.goto("/#settings/appearance");
@@ -119,7 +119,7 @@ test("related pages and backlinks can be hidden below pages and records", async 
   await expect(pageLinks).toHaveCount(0);
   await expect(page.locator(".related-pages, .unlinked-mentions")).toHaveCount(0);
   await page.goto(`/#page=${notes}&row=${record}`);
-  const dialog = page.getByRole("dialog", { name: "Eintrag" });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await expect(dialog.getByText(`Heizung ${tag}`).first()).toBeVisible();
   await page.waitForTimeout(1500);

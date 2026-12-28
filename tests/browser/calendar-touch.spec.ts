@@ -165,7 +165,7 @@ test("weekly repeating entries show occurrences that open the original record", 
     cells: { title: "Jour fixe", date: `${month}-03` },
   });
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   // No recurrence row while none is set: it is added from the date's panel
   // and opens with its controls (#519, #521).
   await expect(entry.getByRole("button", { name: "Wiederholung: Keine, ändern" })).toHaveCount(0);

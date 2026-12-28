@@ -4,6 +4,7 @@
 // the print dialog offers. A person's own presets; the workspace's, which
 // owners define for everyone (members use them, the dialog marks them).
 import { useState } from "react";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import { FilePdf } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
@@ -12,7 +13,7 @@ import { useUserSettings } from "../user-context";
 import { PresetManager, savePresets } from "../../print-dialog";
 import type { PrintPreset, WorkspacePrintPresets } from "@/lib/print-options";
 // The PDF templates' editor (#1206) loads when it is opened.
-const PdfTemplateEditor = dynamic(() => import("../../pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor })), { ssr: false });
+const PdfTemplateEditor = dynamic(() => loadView(() => import("../../pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 
 export function PrintSection() {
   const t = useT();

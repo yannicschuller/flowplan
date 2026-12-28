@@ -71,7 +71,7 @@ test("relation values link to related records and records list incoming links", 
   // A plain click opens the project on top of the tasks (#192).
   await link.click();
   await expect(page).toHaveURL(new RegExp(`#page=${tasks}$`));
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(
     entry.getByRole("heading", { name: "Alpha", exact: true }),
   ).toBeVisible();

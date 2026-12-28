@@ -4,11 +4,12 @@
 // summary and progress (components/folder-tree-upload.tsx, loaded with the
 // first one).
 import { useCallback, useRef, useState, type InputHTMLAttributes } from "react";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import type { TreeSource } from "@/lib/folder-client";
 import type { TreeTarget } from "@/lib/tree-upload";
 
-const FolderTreeUpload = dynamic(() => import("./folder-tree-upload"), { ssr: false });
+const FolderTreeUpload = dynamic(() => loadView(() => import("./folder-tree-upload")), { ssr: false });
 // `name`: of the folder, page or space it goes into.
 export type TreePlace = TreeTarget & { name: string };
 

@@ -18,7 +18,8 @@
 // the middle; the share's hook and the drop zones at the edges stay in the
 // shell (components/split-edge.tsx).
 import dynamic from "next/dynamic";
-import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
+import { ViewBoundary } from "@/components/view-fallback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
 import { api, ApiError, reportError } from "./ui";
@@ -54,8 +55,8 @@ const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), 
 const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
 const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageBodyLoading variant="whiteboard" /> });
-const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
-const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
+const ProtectedLockScreen = dynamic(() => loadView(() => import("./protected-lock")), { ssr: false });
+const JournalLockScreen = dynamic(() => loadView(() => import("./journal-parts").then((m) => m.JournalLockScreen)), { ssr: false });
 
 type PaneData = DatabaseData & {
   page: Page;
