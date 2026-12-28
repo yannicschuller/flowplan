@@ -10,7 +10,7 @@ Plan meetings with an invitation, an agenda and a minutes page, find a time that
 
 **Scheduled meetings** and **Guest links** are two building blocks of their own and start switched off in every workspace. The owners switch them on under **Settings → Workspace → Features** ([Workspace features](/workspace-appearance#workspace-features)). Guest links also need [Calls](/calls); without calls a meeting is an invitation with a minutes page and no join link. Admins can switch both off for the whole instance ([Features of this instance](/instance-features)).
 
-Meetings are for members of the workspace; workspace guests cannot be invited. People without an account are invited by e-mail.
+Meetings are for members of the workspace; workspace guests cannot be invited. Viewers of the workspace answer invitations and join, but plan no meetings of their own. {since=0.17.1} People without an account are invited by e-mail.
 
 ## Planning a meeting {since=0.14.0}
 

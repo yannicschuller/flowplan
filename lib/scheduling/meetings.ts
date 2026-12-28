@@ -94,6 +94,7 @@ export const TEXTS = {
   space: "Wähle einen Bereich, in dem du Seiten erstellen darfst.",
   allDayCall: "Ganztägige Meetings haben keinen Anruf.",
   allDayBooking: "Ein gebuchter Termin braucht eine Uhrzeit.",
+  readers: "Wer im Arbeitsbereich nur liest, kann keine Meetings planen.",
   past: "Der Beginn liegt zu weit in der Vergangenheit.",
 };
 
@@ -494,8 +495,12 @@ const startsAndEnds = (t: MeetingTime) => ({ starts_at: localToMs(t.start_local,
 export async function createMeeting(user: Identity, input: unknown, now = Date.now(), booking?: BookingMeeting) {
   const b = createInput.parse(input);
   if (user.apiScope === "read") fail(403, "Dieses API-Token darf nur lesen.");
-  if (!(await fullMember(user, b.workspaceId))) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
+  const role = await fullMember(user, b.workspaceId);
+  if (!role) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
   await requireModuleIn("scheduling", b.workspaceId);
+  // Viewers answer and join, but plan nothing; what a visitor books with
+  // them (lib/appointments/book.ts) is not their planning.
+  if (role === "viewer" && !booking) fail(403, TEXTS.readers);
   const rule = b.poll ? null : (b.rule ?? null);
   const time = wholeDay({ start_local: b.poll ? [...b.poll].sort()[0] : b.start, time_zone: b.timeZone, duration_min: b.duration, all_day: !b.poll && !!b.allDay, rrule: rule });
   const start = time.start_local;

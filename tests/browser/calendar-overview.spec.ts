@@ -65,7 +65,7 @@ test("the week overview: whole days first, then by time, and a new record on a d
   await expect.poll(async () => (await read()).database.views[0].calendar).toMatchObject({ mode: "week", overview: true });
   // "+" makes a record on its day.
   await page.locator('.calendar-overview-day[data-day="2031-03-13"]').getByRole("button", { name: "Neuer Eintrag am Donnerstag, 13. März" }).click();
-  await expect.poll(async () => (await read()).database.rows.filter((r: { cells: { date?: string } }) => r.cells.date === "2031-03-13").length).toBe(1);
+  await expect.poll(async () => (await read()).rows.filter((r: { cells: { date?: string } }) => r.cells.date === "2031-03-13").length).toBe(1);
   expect(errors).toEqual([]);
   await done();
 });

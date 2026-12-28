@@ -473,3 +473,16 @@ test("schema 173 and the PostgreSQL schema know the tables", async () => {
   for (const name of ["sched_meetings", "sched_attendees", "sched_occurrences", "sched_poll_slots", "sched_poll_votes", "sched_guests", "sched_actions", "sched_sent"])
     assert.ok(schema.tables.some((t) => t.name === name), name);
 });
+
+test("viewers of the workspace plan no meetings, but keep and answer theirs", async () => {
+  const input = { action: "scheduling.create", workspaceId: wid, title: "By a viewer", start: "2031-05-06T10:00", timeZone: zone, duration: 30 };
+  await fails(() => act(cleo, input), 403);
+  await fails(() => act(cleo, { ...input, poll: ["2031-05-06T10:00", "2031-05-07T10:00"] }), 403);
+  // Planned while an editor: still theirs to change once they only read.
+  await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, cleo.id);
+  const { id: meetingId } = await act(cleo, input);
+  await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, cleo.id);
+  await act(cleo, { action: "scheduling.update", meetingId, title: "Still mine" });
+  assert.equal((await meetings.requireMeeting(cleo, meetingId)).m.title, "Still mine");
+  await act(cleo, { action: "scheduling.cancel", meetingId });
+});

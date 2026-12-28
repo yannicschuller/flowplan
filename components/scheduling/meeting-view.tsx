@@ -6,7 +6,7 @@
 // minutes page (a series' occurrence gets its own when opened); action
 // items into a database; the poll; and for moderators the guest link
 // (switch "guestlinks") with the waiting room, editing and cancelling.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
@@ -30,6 +30,7 @@ import { CalendarChanged } from "../appointments/calendar-question";
 import { HostChange } from "../appointments/host-change";
 import { placeLabel } from "../appointments/labels";
 import type { MeetingDialogContext } from "./meeting-dialog";
+import { MayPlanMeetings } from "./schedule-button";
 import { useRooms } from "../rooms/room-data";
 import { RoomState } from "../rooms/room-state";
 import "@/app/scheduling.css";
@@ -70,6 +71,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   const hidden = useHiddenModules();
   const [items, setItems] = useState<MeetingListItem[] | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
+  const mayPlan = useContext(MayPlanMeetings);
   const [creating, setCreating] = useState<"time" | "poll" | null>(null);
   const rooms = useRooms(ctx.workspaceId);
   const [roomsOpen, setRoomsOpen] = useState(false);
@@ -170,7 +172,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
               <MapPin size={16} aria-hidden /> {t("Räume", "Rooms")}
             </button>
           )}
-          {(any || selected) && (
+          {mayPlan && (any || selected) && (
             <button type="button" className="button primary" onClick={() => setCreating("time")}>
               <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
             </button>
@@ -192,17 +194,21 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
               "A meeting brings invitation, agenda and minutes page together – with a call to join, as a series if you like. When the time is not settled yet, everyone votes.",
             )}
           </p>
-          <div className="meetings-empty-actions">
-            <button type="button" className="button primary" onClick={() => setCreating("time")}>
-              <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
-            </button>
-            <button type="button" className="button" onClick={() => setCreating("poll")}>
-              <Hourglass size={16} aria-hidden /> {t("Zeit abstimmen lassen", "Let everyone vote on a time")}
-            </button>
-          </div>
-          <p className="meetings-empty-hint">
-            {t("Auch aus dem Kalender: In der Kalenderansicht einer Datenbank erstellt „Meeting planen“ den Termin zugleich als Eintrag.", "From a calendar too: in a database's calendar view, “Plan a meeting” also adds the meeting as a record.")}
-          </p>
+          {mayPlan && (
+            <>
+              <div className="meetings-empty-actions">
+                <button type="button" className="button primary" onClick={() => setCreating("time")}>
+                  <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
+                </button>
+                <button type="button" className="button" onClick={() => setCreating("poll")}>
+                  <Hourglass size={16} aria-hidden /> {t("Zeit abstimmen lassen", "Let everyone vote on a time")}
+                </button>
+              </div>
+              <p className="meetings-empty-hint">
+                {t("Auch aus dem Kalender: In der Kalenderansicht einer Datenbank erstellt „Meeting planen“ den Termin zugleich als Eintrag.", "From a calendar too: in a database's calendar view, “Plan a meeting” also adds the meeting as a record.")}
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="meetings-body" data-split={selected && any ? "true" : "false"}>

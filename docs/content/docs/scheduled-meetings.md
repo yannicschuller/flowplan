@@ -10,7 +10,7 @@ Plane Termine mit Einladung, Agenda und Protokollseite, finde eine Zeit, die all
 
 **Meetings planen** und **Gastlinks** sind zwei eigene Bausteine und in jedem Arbeitsbereich zunächst aus. Die Eigentümer schalten sie unter **Einstellungen → Arbeitsbereich → Funktionen** ein ([Funktionen des Arbeitsbereichs](/workspace-appearance#funktionen-des-arbeitsbereichs)). Gastlinks brauchen außerdem [Anrufe](/calls); ohne Anrufe ist ein Meeting eine Einladung mit Protokollseite, ohne Beitrittslink. Admins können beide für die ganze Instanz abschalten ([Funktionen dieser Instanz](/instance-features)).
 
-Meetings sind für Mitglieder des Arbeitsbereichs; Gäste des Arbeitsbereichs können nicht eingeladen werden. Personen ohne Konto lädst du per E-Mail ein.
+Meetings sind für Mitglieder des Arbeitsbereichs; Gäste des Arbeitsbereichs können nicht eingeladen werden. Wer im Arbeitsbereich nur liest, beantwortet Einladungen und tritt bei, plant aber keine eigenen Meetings. {since=0.17.1} Personen ohne Konto lädst du per E-Mail ein.
 
 ## Ein Meeting planen {since=0.14.0}
 
