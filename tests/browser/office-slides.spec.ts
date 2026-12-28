@@ -170,6 +170,42 @@ test("the toolbar shows the look at the caret after undo and after typing in ano
   await tidy();
 });
 
+test("keys and a narrower window leave alone what an open menu of the toolbar works on", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a keyboard and a window that changes its width");
+  const { tidy } = await made(page, "Menü");
+  await write(page, title(page), "Erste Folie");
+  // Escape left the text and its frame is chosen.
+  const entry = await officeTool(page, "Duplizieren");
+  await entry.focus();
+  await page.keyboard.press("Delete");
+  await expect(room(page)).toContainText("Erste Folie");
+  await page.keyboard.press("Escape");
+
+  await title(page).click({ force: true });
+  if (!(await editor(page).isVisible())) await title(page).click({ force: true });
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.setViewportSize({ width: 1700, height: 900 });
+  const bar = page.locator(".office-tools");
+  await bar.locator(".fp-select", { has: page.getByRole("combobox", { name: "Schriftgröße" }) }).click();
+  await page.locator(".fp-select-option", { hasText: /^32$/ }).click();
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(" weiter");
+  await expect(editor(page)).toHaveText("Erste Folie weiter");
+
+  const colour = bar.getByRole("button", { name: "Füllung", exact: true });
+  await colour.click();
+  const own = page.getByRole("menuitem", { name: /^Eigene Farbe/ });
+  await expect(own).toBeVisible();
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(own).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(colour).toHaveCount(0);
+  await expect.poll(() => bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await tidy();
+});
+
 test("presenting with the notes: a second window on a computer, below the slide on a phone", async ({ page, isMobile }) => {
   const { tidy } = await made(page, "Referentenansicht");
   await twoSlides(page);

@@ -223,6 +223,7 @@ export function ToolSelect({
   width: string;
   onChange: (value: string) => void;
 }) {
+  const way = useContext(WayContext);
   if (useContext(Place) === "more")
     return (
       <ToolMenu label={label} icon={icon} disabled={disabled}>
@@ -240,7 +241,10 @@ export function ToolSelect({
       title={label}
       disabled={disabled}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => {
+        onChange(event.target.value);
+        way.back?.();
+      }}
     >
       {!value && <option value="">{unset}</option>}
       {choices.map((choice) => (
@@ -269,6 +273,8 @@ export function ToolBar({ label, groups, way }: { label: string; groups: ToolGro
     if (!bar) return;
     const own = () => [...bar.children].filter((child): child is HTMLElement => child instanceof HTMLElement && !!child.dataset.group);
     const fit = () => {
+      // An open menu goes with its group: what is being chosen in it stays.
+      if (bar.querySelector("[aria-expanded=true]")) return;
       const all = live.current ?? [];
       for (const el of own()) widths.current.set(el.dataset.group ?? "", Math.ceil(el.getBoundingClientRect().width));
       const pads = getComputedStyle(bar);
@@ -289,10 +295,13 @@ export function ToolBar({ label, groups, way }: { label: string; groups: ToolGro
     };
     const content = new MutationObserver(watch);
     content.observe(bar, { childList: true });
+    const closed = new MutationObserver(fit);
+    closed.observe(bar, { attributeFilter: ["aria-expanded"], subtree: true });
     watch();
     return () => {
       sizes.disconnect();
       content.disconnect();
+      closed.disconnect();
     };
   }, [live]);
   const away = useMemo(() => new Set(hidden.split(" ")), [hidden]);

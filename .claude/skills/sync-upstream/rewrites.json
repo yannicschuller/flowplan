@@ -109304,7 +109304,7 @@
       "to": [
         "tests/browser/office-slides.spec.ts"
       ],
-      "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests. The longer timeouts of single tests are one for the file. Added: the toolbar shows the look at the caret after undo and after typing in another place. Notion style: tools are found with officeTool (tests/browser/office-tools.ts), in the bar or in \"More tools\"; same assertions."
+      "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests. The longer timeouts of single tests are one for the file. Added: the toolbar shows the look at the caret after undo and after typing in another place. Notion style: tools are found with officeTool (tests/browser/office-tools.ts), in the bar or in \"More tools\"; same assertions. Added: keys and a narrower window leave alone what an open menu of the toolbar works on."
     },
     {
       "from": "app/vocabulary.css",
@@ -111727,7 +111727,7 @@
     },
     {
       "from": "modules/office/ui/office.css",
-      "names": [
+      "selectors": [
         ".main-scroll:has(> .office-screen)",
         ".office-screen"
       ],
@@ -111869,7 +111869,7 @@
     },
     {
       "from": "modules/office/ui/office-document.css",
-      "names": [
+      "selectors": [
         ".office-doc-host",
         ".office-doc-view:not([data-shown])",
         ".office-doc-print"
@@ -112211,7 +112211,7 @@
     },
     {
       "from": "modules/office/ui/office-slides.css",
-      "names": [
+      "selectors": [
         ".os-slide",
         ".os-native",
         ".os-screen[data-way=\"l\"]"
@@ -112223,7 +112223,7 @@
     },
     {
       "from": "app/new-page-dialog.css",
-      "names": [
+      "selectors": [
         ".modal.np-dialog"
       ],
       "to": [

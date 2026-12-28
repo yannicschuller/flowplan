@@ -615,6 +615,8 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
   const onKeyDown = (event: React.KeyboardEvent) => {
     const { target } = event;
     if (!(target instanceof Element) || event.defaultPrevented || target.closest("input, textarea, select, .os-writing, .os-rail") || target.closest(".office-tools") || presenting) return;
+    // A menu or dialog sends its keys here from the end of the page.
+    if (!event.currentTarget.contains(target)) return;
     const mod = event.metaKey || event.ctrlKey,
       key = event.key.toLowerCase();
     const nudge = NUDGE.get(key);
