@@ -223,15 +223,16 @@ test("long page titles wrap on phones instead of being cut off", async ({ page }
   if (info.project.name === "mobile") expect(box.ch).toBeGreaterThan(box.line * 1.5);
   else expect(box.ch).toBeLessThan(box.line * 1.5);
 
-  // Enter adds no line break; the new title is saved as one line.
+  // Enter adds no line break: it goes on to the text, and the title is saved
+  // as one line.
   await title.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Notizen");
   await page.keyboard.press("Enter");
-  await page.keyboard.type(" mehr");
-  await expect(title).toHaveValue(`${name} Notizen mehr`);
-  await title.blur();
-  await expect.poll(async () => (await read(pageId)).page.title).toBe(`${name} Notizen mehr`);
+  await page.keyboard.type("mehr");
+  await expect(page.locator(".tiptap").first()).toContainText("mehr");
+  await expect(title).toHaveValue(`${name} Notizen`);
+  await expect.poll(async () => (await read(pageId)).page.title).toBe(`${name} Notizen`);
 });
 
 // The day bar (trackers, place, the day's appointments) stays inside its box

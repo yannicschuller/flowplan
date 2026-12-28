@@ -312,7 +312,7 @@ test("the record's ⋯ holds the rarer actions as one sheet", async ({ page }, i
   await expect(dialog.locator(".record-property-handle")).toHaveCount(0);
   await expect(dialog.locator(".row-title-tools")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Weitere Aktionen" }).tap();
-  const menu = page.getByRole("dialog", { name: "Rechnung prüfen" });
+  const menu = page.getByRole("dialog", { name: "Rechnung prüfen", exact: true });
   await expect(menu).toBeVisible();
   for (const name of ["Zu Favoriten", "Link kopieren", "Teilen", "Symbol hinzufügen", "Cover hinzufügen", "Eigenschaften anordnen", "Als Markdown exportieren (.md)", "In den Papierkorb"])
     await expect(menu.getByRole("button", { name })).toBeVisible();

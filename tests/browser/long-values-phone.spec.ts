@@ -10,6 +10,14 @@ const width = (page: Page) => page.evaluate(() => document.documentElement.scrol
 
 test("long choices and titles fit a phone, in the app and shared", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The phone's own layout.");
+  // The specs start with tables shown as tables (playwright.config.ts); here the cards.
+  await page.addInitScript(() => {
+    try {
+      localStorage.removeItem("flowplan-phone-table");
+    } catch {
+      // No storage on the empty first page.
+    }
+  });
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
