@@ -58,6 +58,8 @@ async function pair(html: string, withPlugin: boolean) {
     });
   return { a: a.editor, b: b.editor };
 }
+// The person's pointer goes down in the text.
+const press = (editor: TiptapEditor) => editor.view.dom.dispatchEvent(new win.Event("pointerdown", { bubbles: true }) as unknown as Event);
 const selectedText = (editor: TiptapEditor) => {
   const { from, to } = editor.state.selection;
   return editor.state.doc.textBetween(from, to);
@@ -126,6 +128,7 @@ test("a click ProseMirror has not heard of yet counts when somebody else writes"
   const real = doc.getSelection;
   doc.getSelection = (() => at) as never;
   try {
+    press(b);
     a.commands.insertContentAt(a.state.doc.content.size - 1, "Mara");
   } finally {
     doc.getSelection = real;
@@ -148,6 +151,10 @@ test("a click ProseMirror has not heard of yet counts when a caret is only drawn
   const real = doc.getSelection;
   doc.getSelection = (() => at) as never;
   try {
+    // The focus given by the app: the browser's caret is no click.
+    b.view.dispatch(b.state.tr.setMeta("drawn", true));
+    assert.equal(b.state.selection.from, 1);
+    press(b);
     // What ProseMirror has read itself is no click.
     observer.currentSelection.set(at);
     b.view.dispatch(b.state.tr.setMeta("drawn", true));
