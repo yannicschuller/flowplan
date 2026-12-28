@@ -87,6 +87,25 @@ test("a property goes into the sentence, follows its record and opens it", async
   await expect.poll(stored, { timeout: 15_000 }).toContain(`data-record-field=\\"status\\"`);
   expect(await stored()).not.toContain("Offen");
 
+  // Taken out, the value goes along, formatted too; pasted back it is the
+  // element again.
+  if (!phone) {
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.evaluate(() => document.addEventListener("copy", (e) => Object.assign(window, { copied: [e.clipboardData!.getData("text/html"), e.clipboardData!.getData("text/plain")] }), { once: true }));
+    await page.keyboard.press("ControlOrMeta+c");
+    const [html, text] = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+    expect(text).toContain("Der Stand ist Offen heute");
+    expect(html).toContain(">Offen</span>");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(value).toHaveText(["Offen", "Offen"]);
+    await expect.poll(async () => (await stored()).split("data-record-field").length, { timeout: 15_000 }).toBe(3);
+    expect(await stored()).not.toContain("Offen");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(value).toHaveCount(1);
+  }
+
   // The record changes elsewhere: the text follows, no reload.
   await command({ action: "row.update", pageId: db, rowId: row, cells: { status: "Fertig" }, base: { status: "Offen" } });
   await expect(value).toHaveText("Fertig", { timeout: 30_000 });

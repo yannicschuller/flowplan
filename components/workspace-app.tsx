@@ -10256,7 +10256,8 @@ export default function WorkspaceApp({
         busy={creatingPage.busy}
         open={create}
         onClose={() => setCreate(false)}
-        boot={{ workspace: boot.workspace, spaces: boot.spaces, ai: uiAi }}
+        // Only spaces the person may write in; the one the dialog opened with stays.
+        boot={{ workspace: boot.workspace, spaces: boot.spaces.filter((s) => s.id === spaceId || (!s.deleted_at && writesIn(s.id))), ai: uiAi }}
         title={newTitle}
         onTitle={setNewTitle}
         kind={newKind}
@@ -11454,8 +11455,8 @@ export default function WorkspaceApp({
           onClose={() => setPageExport(false)}
           legacy={async () => {
             if (data.page.kind === "document") {
-              const { exportDocumentHtml } = await import("@/lib/document-html");
-              const body = exportDocumentHtml(html.current, { captionNumbers: !!data.page.caption_numbers });
+              const [{ exportDocumentHtml }, { withShownRecordValues }] = await Promise.all([import("@/lib/document-html"), import("@/lib/record-value-node")]);
+              const body = exportDocumentHtml(withShownRecordValues(html.current), { captionNumbers: !!data.page.caption_numbers });
               return {
                 name: `${data.page.title}.html`,
                 text: `<!doctype html><html lang="de"><meta charset="utf-8"><title>${data.page.title.replace(/[<>&]/g, "")}</title><body>${body}</body></html>`,
