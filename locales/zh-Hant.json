@@ -22828,6 +22828,7 @@
   "What does your instance need?": "你的實例需要什麼？",
   "What events show besides the title – in the subscription, over CalDAV and in the calendar sync. Everyone only sees properties they may read.": "日程在標題之外顯示的內容——用於訂閱、CalDAV 和行事曆同步。每個人只能看到自己有權讀取的屬性。",
   "What Flowplan creates a new office file in a folder as.": "Flowplan 在資料夾中新增 Office 檔案時使用的格式。",
+  "What Flowplan has already read from Notion stays on the server for 24 hours. Click “Import” again and it continues from there.": "Flowplan 已從 Notion 讀取的內容會在伺服器上保留 24 小時。再次點按「匯入」，即可從該處繼續。",
   "What Flowplan is and does.": "Flowplan 是什麼、能做什麼。",
   "What Flowplan uses of its CPU limit.": "Flowplan 佔用其 CPU 限制的比例。",
   "What gave you energy today?": "今天什麼給了你能量？",

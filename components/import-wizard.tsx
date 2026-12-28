@@ -27,7 +27,7 @@
 // The imports are the existing endpoints and limits (lib/import-wizard.ts
 // lists them); Anki packages and Slack exports keep their own dialogs (note
 // type mapping, people and channels) and are handed over. Tokens stay in
-// this component's state until the import has started and are never shown
+// this component's state until the import is done and are never shown
 // again or logged. A failure says what was done and what not. No inline
 // styles (strict CSP): app/import-wizard.css.
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
@@ -234,7 +234,7 @@ export function ImportWizard({
   const [checking, setChecking] = useState<Progress | null>(null);
   const [csv, setCsv] = useState<CsvLook | null>(null);
   const [tracker, setTracker] = useState<TrackerSummary>(null);
-  // Notion and BookStack: the token stays here until the import started.
+  // Notion and BookStack: the token stays here until the import is done.
   const [token, setToken] = useState("");
   const [items, setItems] = useState<NotionItem[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -577,15 +577,18 @@ export function ImportWizard({
         setProgress({ phase: "work", share: null });
         const picked = (items || []).filter((i) => chosen.has(i.id)).map(({ id: itemId, kind }) => ({ id: itemId, kind }));
         const { job } = await post("notion", { action: "import", items: picked });
-        // The server has the token for the job; the assistant forgets it.
+        // Forgotten once it is done; until then "Importieren" can go on
+        // after an interruption (#1819).
+        const result = (await waitForJob(job!, jobProgress)) as JobResult;
         setToken("");
-        return finishJob((await waitForJob(job!, jobProgress)) as JobResult, "notion");
+        return finishJob(result, "notion");
       }
       case "bookstack": {
         setProgress({ phase: "work", share: null });
         const { job } = await post("bookstack", { action: "import", shelves: [...shelves], books: [...books] });
+        const result = (await waitForJob(job!, jobProgress)) as JobResult;
         setBookstack((b) => ({ ...b, tokenId: "", tokenSecret: "" }));
-        return finishJob((await waitForJob(job!, jobProgress)) as JobResult, "bookstack");
+        return finishJob(result, "bookstack");
       }
     }
     return null;
@@ -610,7 +613,12 @@ export function ImportWizard({
         text: importErrorText(t, error, importLimit),
         partial:
           partial ??
-          (route === "source" || route === "zip" || route === "notion" || route === "bookstack"
+          (route === "notion"
+            ? t(
+                "Was Flowplan aus Notion schon gelesen hat, bleibt 24 Stunden auf dem Server. Klicke noch einmal auf „Importieren“, dann geht es dort weiter.",
+                "What Flowplan has already read from Notion stays on the server for 24 hours. Click “Import” again and it continues from there.",
+              )
+            : route === "source" || route === "zip" || route === "bookstack"
             ? t(
                 `Was bis zum Fehler erstellt wurde, bleibt im Bereich „${spaceName}“; der Rest wurde nicht importiert. Schau dort nach, bevor du es noch einmal versuchst.`,
                 `What was created before the error stays in the space “${spaceName}”; the rest was not imported. Have a look there before you try again.`,
@@ -813,7 +821,7 @@ export function ImportWizard({
       submitDisabled={!ready}
       busy={!!progress}
       busyLabel={t("Import läuft …", "Importing …")}
-      dirty={filesDirty && !outcome}
+      dirty={filesDirty && !outcome && !(isApi && progress)}
       discardText={t("Den Import abbrechen? Die gewählte Datei und die Verbindung werden vergessen.", "Cancel the import? The chosen file and the connection are forgotten.")}
       discardLabel={t("Import abbrechen", "Cancel import")}
       keepLabel={t("Weiter importieren", "Keep importing")}

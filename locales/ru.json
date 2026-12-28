@@ -22828,6 +22828,7 @@
   "What does your instance need?": "Что нужно вашему экземпляру?",
   "What events show besides the title – in the subscription, over CalDAV and in the calendar sync. Everyone only sees properties they may read.": "Что события показывают помимо названия – в подписке, через CalDAV и при синхронизации календаря. Каждый видит только свойства, которые может читать.",
   "What Flowplan creates a new office file in a folder as.": "В каком формате Flowplan создаёт новый файл Office в папке.",
+  "What Flowplan has already read from Notion stays on the server for 24 hours. Click “Import” again and it continues from there.": "То, что Flowplan уже прочитал из Notion, хранится на сервере 24 часа. Нажмите «Импорт» ещё раз, и он продолжится с этого места.",
   "What Flowplan is and does.": "Что такое Flowplan и что он делает.",
   "What Flowplan uses of its CPU limit.": "Сколько Flowplan использует от своего лимита CPU.",
   "What gave you energy today?": "Что сегодня дало тебе энергию?",
