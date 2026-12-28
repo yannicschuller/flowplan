@@ -10997,6 +10997,7 @@ time.date-chip::before {
   display: flex;
   width: 100%;
   justify-content: flex-start;
+  text-align: start;
   padding: 10px;
   font-size: var(--text-base);
 }
