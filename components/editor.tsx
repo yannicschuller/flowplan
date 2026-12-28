@@ -4883,7 +4883,7 @@ function DocumentEditor({
           placeholder={t("Whiteboard suchen …", "Search whiteboards …")}
         />
         <div className="linked-source-list">
-          <button
+          {canCreatePages && <button
             className="button primary"
             onClick={async () => {
               const host = homeRef.current;
@@ -4903,7 +4903,7 @@ function DocumentEditor({
             }}
           >
             {t("Neues Whiteboard erstellen", "Create new whiteboard")}
-          </button>
+          </button>}
           {pages
             .filter(
               (p) =>
