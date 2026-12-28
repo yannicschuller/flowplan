@@ -28,6 +28,7 @@ import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/lib/chat-client";
 import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
+import { dropUnsent, inOrder, keepUnsent, onUnsentChange, unsentOf } from "@/lib/chat-outbox";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { NotifyLevel } from "@/lib/chat";
 import type { PersonPresence } from "@/lib/chat-presence";
@@ -42,7 +43,6 @@ const MessageToDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ de
 const RemindDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.RemindDialog })), { ssr: false });
 const E2eeUnlockDialog = dynamic(() => import("../e2ee").then((m) => ({ default: m.E2eeUnlockDialog })), { ssr: false });
 
-let pendingCounter = 0;
 
 export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null }) {
   const t = useT();
@@ -236,7 +236,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       : {
           id,
           channelId,
-          seq: PENDING_SEQ + ++pendingCounter,
+          seq: Math.max(PENDING_SEQ, ...unsentOf(me, channelId, keepsDrafts).map((m) => m.seq)) + 1,
           author: { id: me, name: ctx.me.name },
           text,
           cipher: null,
@@ -254,26 +254,28 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           mayDelete: false,
           pending: true,
         };
-    const place = threadId ? threadState.put : conv.put;
-    if (!threadId || alsoChannel) conv.put([pending]);
-    if (threadId) threadState.put([pending]);
+    // Shown from there, also after leaving the conversation (lib/chat-outbox.ts).
+    keepUnsent(me, pending, keepsDrafts);
     atEnd.current = true;
     setNewSince(null);
     try {
       const body = await contentOf(id, existing ? (existing.text ?? "") : text);
-      const { message } = await api<{ message: ChatMessage }>("/api/command", {
-        action: "chat.send",
-        channelId,
-        messageId: id,
-        ...body,
-        ...(threadId ? { threadId, alsoChannel } : {}),
-        ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
-      });
+      const { message } = await inOrder(channelId, () =>
+        api<{ message: ChatMessage }>("/api/command", {
+          action: "chat.send",
+          channelId,
+          messageId: id,
+          ...body,
+          ...(threadId ? { threadId, alsoChannel } : {}),
+          ...(pending.attachments.length ? { attachments: pending.attachments.map((f) => f.id) } : {}),
+        }),
+      );
+      dropUnsent(me, channelId, [id]);
       if (!threadId || alsoChannel) conv.put([message]);
       if (threadId) threadState.put([message]);
       return true;
     } catch (e) {
-      place([{ ...pending, pending: false, failed: true }]);
+      keepUnsent(me, { ...pending, pending: false, failed: true }, keepsDrafts);
       reportError(e);
       return true;
     }
@@ -337,9 +339,39 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       void copyOrShow(link).then((copied) => copied && showNotice(t("Link kopiert.", "Link copied.")));
     },
     retry: (m) => void send(m.text ?? "", [], m.threadId, m.alsoChannel, m),
+    discard: (m) => {
+      dropUnsent(me, channelId, [m.id]);
+      conv.drop(m.id);
+      threadState.drop(m.id);
+    },
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
   };
   const threadState = useThread(channelId, thread);
+  // One's own messages not confirmed yet: shown here again after leaving the
+  // conversation or reloading, until they went out or were discarded.
+  const { put: putMessages, messages: shownMessages, loaded } = conv;
+  const { put: putReplies, replies: shownReplies, parent: threadParent } = threadState;
+  useEffect(() => {
+    if (!loaded || !conv.channel) return;
+    const show = () => {
+      const waiting = unsentOf(me, channelId, keepsDrafts);
+      if (!waiting.length) return;
+      const arrived = new Set([...shownMessages, ...shownReplies].filter((m) => m.seq < PENDING_SEQ).map((m) => m.id));
+      const done = waiting.filter((m) => arrived.has(m.id));
+      if (done.length) dropUnsent(me, channelId, done.map((m) => m.id));
+      const differs = (list: readonly ChatMessage[], m: ChatMessage) => {
+        const now = list.find((x) => x.id === m.id);
+        return !now || !!now.failed !== !!m.failed || !!now.pending !== !!m.pending;
+      };
+      const open = waiting.filter((m) => !arrived.has(m.id));
+      const main = open.filter((m) => (!m.threadId || m.alsoChannel) && differs(shownMessages, m));
+      if (main.length) putMessages(main);
+      const replies = threadParent ? open.filter((m) => m.threadId === thread && differs(shownReplies, m)) : [];
+      if (replies.length) putReplies(replies);
+    };
+    show();
+    return onUnsentChange(show);
+  }, [me, channelId, keepsDrafts, loaded, conv.channel, shownMessages, shownReplies, thread, threadParent, putMessages, putReplies]);
   // One's own messages waiting to be sent later.
   const [scheduled, setScheduled] = useState<{ id: string; text: string | null; sendAt: number }[]>([]);
   const loadScheduled = useCallback(() => {
@@ -632,6 +664,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             clips={!encrypted}
             presence={presence}
             disabled={!channel || (encrypted && !keyOpen)}
+            instant
             onSend={(text, files) => send(text, files)}
             schedule={(text, files, at) => send(text, files, null, false, undefined, at)}
             onTyping={sayTyping}
@@ -745,10 +778,10 @@ function ThreadComposer({
       disabled={disabled}
       autoFocus
       onTyping={onTyping}
+      instant
       onSend={async (text, files) => {
-        const ok = await onSend(text, files, also && alsoChannel);
-        if (ok) setAlso(false);
-        return ok;
+        setAlso(false);
+        return onSend(text, files, also && alsoChannel);
       }}
       extra={
         alsoChannel && <label className="chat-also">

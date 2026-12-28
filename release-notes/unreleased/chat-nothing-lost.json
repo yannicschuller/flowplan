@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Im Chat geht nichts mehr verloren: Was du direkt nach dem Senden weiterschreibst, bleibt im Feld, auch bei langsamer Verbindung. Eine nicht gesendete Nachricht ist nach einem Wechsel oder Neuladen noch da, mit ihren Dateien und zum erneuten Senden oder Verwerfen.",
+  "en": "Nothing gets lost in the chat any more: what you type right after sending stays in the field, also on a slow connection. A message that was not sent is still there after you leave or reload, with its files, to send again or discard.",
+  "fr": "Plus rien ne se perd dans la discussion : ce que vous écrivez juste après l’envoi reste dans le champ, même avec une connexion lente. Un message non envoyé est toujours là après un changement de page ou un rechargement, avec ses fichiers, à renvoyer ou à abandonner.",
+  "zh": "聊天内容不再丢失：发送后立即输入的文字会留在输入框中，网络较慢时也是如此。未发送的消息在离开或刷新后仍会保留（包括附件），可重新发送或放弃。"
+}

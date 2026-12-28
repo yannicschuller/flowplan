@@ -43,6 +43,7 @@ export function ChatComposer({
   upload,
   disabled,
   onSend,
+  instant,
   onCancel,
   extra,
   submitLabel,
@@ -69,6 +70,10 @@ export function ChatComposer({
   upload?: (file: File) => Promise<MediaPick>;
   disabled?: boolean;
   onSend: (text: string, files: MediaPick[]) => Promise<boolean>;
+  // The message stands in the conversation at once and is looked after there,
+  // also when it does not go out: the field is free for the next one right
+  // away. Waiting for the answer swallowed what was typed meanwhile.
+  instant?: boolean;
   onCancel?: () => void;
   extra?: React.ReactNode;
   submitLabel?: string;
@@ -223,8 +228,17 @@ export function ChatComposer({
     if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
     const at = later ? new Date(later).getTime() : NaN;
     if (later !== null && schedule && !(at > Date.now())) return field.current?.focus();
-    setSending(true);
     onTyping?.(false);
+    if (instant && later === null) {
+      setText("");
+      setRefs([]);
+      setTrigger(null);
+      setFiles([]);
+      field.current?.focus();
+      await onSend(body, files);
+      return;
+    }
+    setSending(true);
     leaving.current = true;
     if (draftKey) {
       drafts.delete(draftKey);
@@ -236,9 +250,9 @@ export function ChatComposer({
       if (await (later !== null && schedule ? schedule(body, files, at) : onSend(body, files))) {
         gone = true;
         setLater(null);
-        setText("");
+        // Only what went out: text and files added meanwhile stay for the next one.
+        setText((now) => (now.startsWith(text) ? now.slice(text.length) : now));
         setRefs([]);
-        // Only what went out: a file pasted meanwhile stays for the next one.
         setFiles((all) => all.filter((f) => !files.includes(f)));
       }
     } finally {
