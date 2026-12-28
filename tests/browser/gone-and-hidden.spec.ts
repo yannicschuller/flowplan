@@ -20,7 +20,7 @@ test("nothing goes away without a word", async ({ page }, info) => {
   const read = async () => (await page.request.get(`/api/pages/${id}`)).json();
   let d = (await read()).database;
   const title = d.fields[0];
-  const table = { id: d.views[0].id, name: "Tabelle", type: "table", filters: [{ field: title.id, op: "contains", value: "sichtbar" }] };
+  const table = { id: d.views[0].id, name: "Tabelle", type: "table", filters: [{ field: title.id, op: "contains", value: "sichtbar" }], sorts: [] };
   await command({ action: "database.update", pageId: id, version: d.version, fields: [title, { id: "note", name: "Notiz", type: "text" }], views: [table] });
   const first = await command({ action: "row.create", pageId: id, cells: { [title.id]: "sichtbar eins", note: "ca. 5" } });
   d = (await read()).database;

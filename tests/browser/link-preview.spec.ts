@@ -71,6 +71,6 @@ test("the open page's own name in the path shows no preview", async ({ page }, i
   await page.waitForTimeout(1200);
   await expect(page.locator(".link-preview")).toHaveCount(0);
   // The page above it still shows its card.
-  await path.locator('a:not([aria-current="page"])').last().hover();
+  await path.locator(`a[href*="${above.id}"]`).hover();
   await expect(page.locator(".link-preview")).toBeVisible();
 });
