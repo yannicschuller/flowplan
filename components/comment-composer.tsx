@@ -14,6 +14,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
+import { useSendAsTyped } from "./use-send-as-typed";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Node, Extension, isAndroid, isiOS } from "@tiptap/core";
@@ -195,7 +196,20 @@ export function CommentComposer({
   const dismissed = useRef(new Set<string>());
   const fileInput = useRef<HTMLInputElement>(null);
   const live = useRef({ onChange, onEscape, mention, choices, choice, files, previews, content });
-  live.current = { onChange, onEscape, mention, choices, choice, files, previews, content };
+  // The value drawn can be older than what the editor holds: the text it
+  // handed over itself comes back a moment later. Only a value that is not one
+  // of these counts – the field emptied after sending, another draft.
+  const drawn = useRef({ body, content });
+  const handed = useRef(new WeakSet<CommentNode>());
+  const fromOutside = (drawn.current.body !== body || drawn.current.content !== content) && !(content && handed.current.has(content));
+  live.current = {
+    onChange,
+    onEscape,
+    mention,
+    choices,
+    choice,
+    ...(fromOutside ? { files, previews, content } : { files: live.current.files, previews: live.current.previews, content: live.current.content }),
+  };
   // The editor's text with the current attachments and previews.
   const emit = (doc: CommentNode, next: { files?: CommentAttachment[]; previews?: CommentLinkPreview[] } = {}) => {
     const attachments = next.files ?? live.current.files,
@@ -209,8 +223,10 @@ export function CommentComposer({
     live.current.content = value;
     live.current.files = attachments;
     live.current.previews = shown;
+    handed.current.add(value);
     live.current.onChange(commentText(value), value);
   };
+  const typed = useSendAsTyped(() => editor && !editor.isDestroyed && emit(normalizeCommentContent(editor.getJSON())));
   const selectMention = useRef<(person: MentionChoice) => void>(() => {});
   // Emoji suggestions after ":" (#388), as in the document.
   const emojiSuggest = useEmojiSuggest();
@@ -347,6 +363,7 @@ export function CommentComposer({
       });
     },
     onUpdate: ({ editor }) => {
+      typed.current = true;
       emit(normalizeCommentContent(editor.getJSON()));
       setError("");
     },
@@ -401,14 +418,18 @@ export function CommentComposer({
     setChoices([]);
   };
   useEffect(() => {
-    if (!editor) return;
+    const outside = (drawn.current.body !== body || drawn.current.content !== content) && !(content && handed.current.has(content));
+    drawn.current = { body, content };
+    if (!editor || !outside) return;
+    handed.current = new WeakSet();
+    typed.current = false;
     const next = withoutAttrs(content || plainCommentContent(body));
     if (
       JSON.stringify(withoutAttrs(normalizeCommentContent(editor.getJSON()))) !==
       JSON.stringify(next)
     )
       editor.commands.setContent(next, { emitUpdate: false });
-  }, [editor, body, content]);
+  }, [editor, body, content, typed]);
   // Uploads go one after the other to the comment's page (POST /api/upload,
   // purpose=comment): the same checks and limits as every upload.
   const upload = useRef<(picked: File[]) => Promise<void>>(async () => {});
