@@ -33,7 +33,7 @@ const FIELD = /^[\w-]{1,64}$/;
 const HIDDEN = /^\/share\/[\w-]+\/hidden\/[0-9a-f]{24}$/;
 
 export const isRecordValueField = (value: unknown): value is string => typeof value === "string" && FIELD.test(value);
-export const recordValueHref = (ref: Pick<RecordValueRef, "pageId" | "rowId">) => `/#page=${ref.pageId}&row=${ref.rowId}`;
+export const recordValueHref = (ref: Pick<RecordValueRef, "pageId" | "rowId">) => `/#page=${encodeURIComponent(ref.pageId)}&row=${encodeURIComponent(ref.rowId)}`;
 export const recordValueKey = (ref: RecordValueRef) => `${ref.pageId}:${ref.rowId}:${ref.fieldId}`;
 
 // The two attributes as they are stored, or null for anything else.
@@ -77,7 +77,7 @@ export function mapRecordValues(html: string, replace: (ref: RecordValueRef | nu
 }
 // The element as it is stored; null for one that names no record.
 export const recordValueHtml = (ref: RecordValueRef | null) =>
-  `<span class="live-value" data-record-value="${ref ? recordValueHref(ref).replace("&", "&amp;") : ""}"${ref ? ` data-record-field="${ref.fieldId}"` : ""}>${RECORD_VALUE_TEXT}</span>`;
+  `<span class="live-value" data-record-value="${ref ? recordValueHref(ref).replaceAll("&", "&amp;") : ""}"${ref ? ` data-record-field="${ref.fieldId}"` : ""}>${RECORD_VALUE_TEXT}</span>`;
 // For readers who are told nothing of a record: no reference at all.
 export const withoutRecordValueRefs = (html: string) => mapRecordValues(html, () => recordValueHtml(null));
 // The properties an HTML text shows, each once.
