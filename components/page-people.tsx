@@ -205,7 +205,6 @@ export function PagePeople({
                 aria-label={t(`Einladungslink für ${p.email} kopieren`, `Copy the invitation link for ${p.email}`)}
                 icon={<LinkSimple size={14} aria-hidden />}
                 value={() => `${location.origin}/?invite=${p.inviteToken}`}
-                onRefused={() => onError(`${location.origin}/?invite=${p.inviteToken}`)}
               >
                 {t("Einladungslink kopieren", "Copy invitation link")}
               </CopyButton>

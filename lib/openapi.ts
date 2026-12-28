@@ -2206,7 +2206,7 @@ export const commandActions: ActionDoc[] = [
     action: "tasks.assignable",
     summary: "Whom tasks can be given to",
     description:
-      "My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see.",
+      "My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `unseeing`: the other members, who may not read every item and cannot be given it. `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see.",
     input: z.object({
       action: z.literal("tasks.assignable"),
       items: z
@@ -2222,6 +2222,7 @@ export const commandActions: ActionDoc[] = [
     result: z.object({
       self: uuid,
       people: z.array(z.object({ id: uuid, name: z.string(), email: z.string() })),
+      unseeing: z.array(z.object({ id: uuid, name: z.string(), email: z.string() })),
       current: z.array(uuid),
       multiple: z.boolean(),
       max: z.number().int(),

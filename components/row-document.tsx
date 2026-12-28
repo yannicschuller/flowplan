@@ -6,9 +6,10 @@ import { confirmDanger } from "./confirm-dialog";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
-import { Clock, CloudSlash, Plus, SquaresFour, Trash } from "@phosphor-icons/react";
+import { Clock, Plus, SquaresFour, Trash } from "@phosphor-icons/react";
 import { api, ApiError, Modal } from "./ui";
 import { VersionChanges } from "./version-changes";
+import { LoadState } from "./load-state";
 import { RecordSkeleton } from "./skeleton";
 import { appCache, recordCachePolicy, rowKey } from "@/lib/swr-cache";
 import type { Field, Page, User } from "@/lib/types";
@@ -103,10 +104,17 @@ export default function RowDocument({
     [name, setName] = useState(""),
     // "" saves a new template; an id replaces that template.
     [replaceId, setReplaceId] = useState(""),
-    // Offline and not in the device's copy (#47).
-    [unavailable, setUnavailable] = useState(false),
+    // Why it did not come (offline and not in the device's copy, #47).
+    [failed, setFailed] = useState<unknown>(null),
+    [attempt, setAttempt] = useState(0),
     // Deleted meanwhile, or no longer shared with this person (404/403).
     [gone, setGone] = useState(false);
+  const shown = useRef(data);
+  shown.current = data;
+  const retry = () => {
+    setFailed(null);
+    setAttempt((n) => n + 1);
+  };
   // `visit`: the record was just opened – it counts for the person's own
   // quick search (#243); the reloads every few seconds do not.
   const refresh = useCallback(async (visit = false) => {
@@ -127,7 +135,7 @@ export default function RowDocument({
     if (creating) return;
     if (pending) {
       setData((previous) => previous ?? offlineDocument(rowId));
-      setUnavailable(false);
+      setFailed(null);
       return;
     }
     let first = true;
@@ -145,27 +153,29 @@ export default function RowDocument({
       refresh(first).then(
         () => {
           first = false;
-          setUnavailable(false);
+          setFailed(null);
         },
         (e) => {
-          // No connection (fetch fails) and no stored copy of the record.
-          if (!navigator.onLine || e instanceof TypeError) setUnavailable(true);
-          else if (!lost(e)) onError(e.message);
+          // With a stored copy of the record that one stays; without one
+          // the reason stands in its place (LoadFailed).
+          if (lost(e)) return;
+          setFailed(e);
+          if (shown.current && navigator.onLine && !(e instanceof TypeError)) onError(e.message);
         },
       );
     // A hidden tab does not ask (#383).
     const timer = setInterval(() => {
-      if (navigator.onLine && document.visibilityState !== "hidden") void refresh().catch(lost);
+      if (navigator.onLine && document.visibilityState !== "hidden") void refresh().then(() => setFailed(null), lost);
     }, 8000);
     void load();
     // Back online: the record loads by itself.
-    const back = () => void load();
+    const back = () => shown.current && void load();
     window.addEventListener("online", back);
     return () => {
       clearInterval(timer);
       window.removeEventListener("online", back);
     };
-  }, [refresh, onError, pending, rowId, creating]);
+  }, [refresh, onError, pending, rowId, creating, attempt]);
   // The editor of a record made offline: it saves once the record exists.
   const draft = useMemo(
     () =>
@@ -210,7 +220,7 @@ export default function RowDocument({
     <section className="row-document" ref={section}>
       <div className="row-document-heading">
         <h3>{t("Inhalt", "Content")}</h3>
-        <span className="muted" role="status">
+        <span className={status === "failed" ? "save-status-alert" : "muted"} role="status">
           {statusLabel(status)}
         </span>
         <button
@@ -258,7 +268,7 @@ export default function RowDocument({
         </p>
       )}
       {gone ? (
-        <div className="empty-state small row-document-offline" role="status">
+        <div className="empty-state small" role="status">
           <Trash size={28} aria-hidden />
           <p>{t("Diesen Eintrag gibt es nicht mehr – er wurde gelöscht, oder du hast keinen Zugriff mehr.", "This record no longer exists – it was deleted, or you no longer have access.")}</p>
         </div>
@@ -285,14 +295,10 @@ export default function RowDocument({
           toolbarInPlace={inline}
         />
         </ViewBoundary>
-      ) : unavailable ? (
-        <div className="empty-state small row-document-offline" role="status">
-          <CloudSlash size={28} aria-hidden />
-          <p>{t("Dieser Eintrag ist offline nicht verfügbar.", "This record is not available offline.")}</p>
-          <p>{t("Er wird geladen, sobald du wieder online bist.", "It loads as soon as you are back online.")}</p>
-        </div>
       ) : (
-        <RecordSkeleton properties={false} />
+        <LoadState size="sm" error={failed} onRetry={retry}>
+          <RecordSkeleton properties={false} />
+        </LoadState>
       )}
       <Modal sheet
         open={history}

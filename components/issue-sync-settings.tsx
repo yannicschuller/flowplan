@@ -132,7 +132,7 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
     <SettingRow wide id={id} label={label}>
       <div className="copy-field">
         <input id={id} readOnly value={value} onFocus={(e) => e.target.select()} />
-        <CopyButton className="button" value={value} onRefused={onError} />
+        <CopyButton className="button" value={value} />
       </div>
     </SettingRow>
   );

@@ -9,7 +9,7 @@
 // a word reached the second window up to 1 s late). Now the state lives in
 // a store of its own and only this badge follows it.
 import { useState, useSyncExternalStore } from "react";
-import { CloudArrowUp, CloudCheck } from "@phosphor-icons/react";
+import { CloudArrowUp, CloudCheck, CloudWarning } from "@phosphor-icons/react";
 import { saveStatusOf } from "@/lib/save-status";
 import { useStatusLabel } from "./i18n";
 import { CrossFade } from "./motion";
@@ -68,12 +68,15 @@ export function SaveStatusBadge({ store, online }: { store: SaveStatusStore; onl
         {busy ? <CloudArrowUp size={15} aria-hidden /> : <CloudCheck size={15} aria-hidden />}
       </CrossFade>
     );
+  // Not on the server and not kept either: in the warning colour, and with
+  // its words on phones too.
+  const alert = online && (key === "failed" || key === "not-kept");
   return (
-    <CrossFade className={`save-status${quiet ? " save-status-quiet" : ""}`} value={`${online}:${label}`}>
+    <CrossFade className={`save-status${quiet ? " save-status-quiet" : ""}${alert ? " save-status-alert" : ""}`} value={`${online}:${label}`}>
       {/* The icon after the text, so it stays put while the text
           changes its width. */}
       <span>{label}</span>
-      {online && <CloudCheck size={15} />}
+      {online && (alert || key === "retrying" ? <CloudWarning size={15} weight="bold" aria-hidden /> : <CloudCheck size={15} aria-hidden />)}
     </CrossFade>
   );
 }

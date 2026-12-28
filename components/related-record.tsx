@@ -10,9 +10,10 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
-import { api, Modal, reportError } from "./ui";
+import { api, Modal } from "./ui";
 import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
 import { loadView } from "./view-fallback";
 import type { DatabaseData } from "./database-view";
@@ -114,23 +115,25 @@ export function RelatedRecord({
   const t = useT();
   const phone = useMedia(PHONE_MEDIA);
   const [data, setData] = useState<RecordData | null>(null),
-    [failed, setFailed] = useState(false);
+    [failed, setFailed] = useState<unknown>(null);
   const pageId = target.pageId;
   const reload = useCallback(async () => {
     try {
       const next = await api<RecordData>(`/api/pages/${pageId}`);
       setData(next);
-      setFailed(false);
+      setFailed(null);
     } catch (error) {
-      setFailed(true);
+      setFailed(error);
       throw error;
     }
   }, [pageId]);
-  useEffect(() => {
+  const load = useCallback(() => {
     setData(null);
-    setFailed(false);
-    reload().catch((error) => reportError(error));
+    setFailed(null);
+    // The dialog says it (LoadFailed).
+    reload().catch(() => {});
   }, [reload]);
+  useEffect(load, [load]);
   // Changes made elsewhere meanwhile, as in the split view.
   useEffect(() => {
     if (!data?.database) return;
@@ -174,8 +177,10 @@ export function RelatedRecord({
   const href = pageLocationHash(target);
   return (
     <Modal open onClose={onClose} title={t("Eintrag", "Record")} wide sheet={!phone} className={`record-dialog related-record-pending${phone ? " modal-full record-dialog-phone" : ""}`}>
-      {!data && !failed ? (
-        <ViewSkeleton />
+      {!data ? (
+        <LoadState error={failed} onRetry={load}>
+          <ViewSkeleton />
+        </LoadState>
       ) : data?.locked?.protected ? (
         // A database behind its space's protection (#950).
         <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />
@@ -183,12 +188,12 @@ export function RelatedRecord({
         <JournalLockScreen journalId={data.locked.journalId} title={data.locked.title} icon={data.locked.icon} digits={data.locked.digits} canReset={!!data.locked.canReset} passkey={!!data.locked.passkey} appUnlock={data.locked.appUnlock} onUnlocked={reload} />
       ) : (
         <p className="muted">
-          {data?.database || failed
+          {data.database
             ? t("Dieser Eintrag ist nicht verfügbar.", "This record is not available.")
             : t("Dieser Eintrag lässt sich nur in seiner Datenbank öffnen.", "This record can only be opened in its database.")}
         </p>
       )}
-      {(failed || (data && !data.locked)) && (
+      {(failed !== null || (data && !data.locked)) && (
         <p>
           <a
             className="button"

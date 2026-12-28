@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Lädt eine Seite, eine Ansicht, der Chat oder „Meine Aufgaben“ nicht, steht dort jetzt, was fehlt und warum, mit „Erneut versuchen“; dauert es länger als acht Sekunden, sagt Flowplan auch das.",
+  "en": "When a page, a view, the chat or “My tasks” does not load, it now says what is missing and why, with “Try again”; when it takes longer than eight seconds, Flowplan says that too.",
+  "fr": "Si une page, une vue, la discussion ou « Mes tâches » ne se charge pas, Flowplan indique désormais ce qui manque et pourquoi, avec « Réessayer » ; au-delà de huit secondes, il le signale aussi.",
+  "zh": "如果页面、视图、聊天或“我的任务”无法加载，现在会说明缺少什么以及原因，并提供“重试”；加载超过八秒时也会提示。"
+}

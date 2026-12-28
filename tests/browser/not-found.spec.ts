@@ -59,7 +59,7 @@ test("an unknown page link shows an empty state without a retry", async ({ page 
   const missing = page.locator(".page-missing");
   await expect(missing.getByRole("heading", { name: "Diese Seite gibt es nicht (mehr) – oder du hast keinen Zugriff" })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".breadcrumb")).toContainText("Seite nicht gefunden");
-  await expect(page.getByText("Seite nicht verfügbar.")).toHaveCount(0);
+  await expect(page.locator(".load-failed")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Erneut versuchen" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // The trash, then back to the empty state, then "Zurück" ends on the start page.

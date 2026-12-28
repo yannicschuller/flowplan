@@ -1,4 +1,5 @@
 "use client";
+import { copyOrShow } from "./copy-refused";
 import { mailCardNode } from "./mail-card-view";
 import { announcePageSaved } from "@/lib/page-saved";
 import { flushSync } from "react-dom";
@@ -280,6 +281,7 @@ import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { fitsSurface, PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
 import { WorkflowButtonView } from "./workflow-button";
+import { useNotSaved } from "./not-saved";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
@@ -1748,6 +1750,8 @@ function DocumentEditor({
     },
     [doc, editor],
   );
+  const notSaved = useNotSaved();
+  const saveAgain = useRef(() => {});
   const sync = useCallback(async () => {
     // Signed out: the changes wait on this device until the next sign-in.
     if (!editor || !ready.current || inflight.current || outdated.current || !navigator.onLine || sessionEnded())
@@ -1760,6 +1764,8 @@ function DocumentEditor({
     inflight.current = true;
     // A cursor waiting to go out rides along with this save (#418).
     let ride: Ride | null = null;
+    // Something is waiting to be saved; otherwise this only checks.
+    const unsaved = editable && dirty.current;
     try {
       if (!created.current) {
         if (!(await ensureCreated())) return;
@@ -1808,6 +1814,7 @@ function DocumentEditor({
           if (!rowId) announcePageSaved(pageId);
         }
         checkPending.current = false;
+        notSaved.clear();
         onStatus(dirty.current ? "unsaved" : "saved");
       } else {
         // A hidden tab does not check (#383): the check follows once it is
@@ -1841,8 +1848,14 @@ function DocumentEditor({
         }
       }
     } catch (e) {
-      dirty.current = true;
-      sendAll.current = true;
+      if (unsaved) {
+        dirty.current = true;
+        sendAll.current = true;
+      } else {
+        // Only the check failed: asked again with the next tick.
+        checkPending.current = true;
+        lastPoll.current = 0;
+      }
       // A new generation of the document (a version restored meanwhile,
       // #943): the changes stay in this device's store (marked unsent) and
       // go to the server once the editor of the new generation opens
@@ -1865,8 +1878,9 @@ function DocumentEditor({
       // and goes out after the next unlock.
       if (sessionEnded() || (e instanceof ApiError && e.status === 423)) onStatus("unsaved");
       else {
-        onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away ? "retrying" : "failed");
-        if (!away) onError((e as Error).message);
+        onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away || !unsaved ? "retrying" : "failed");
+        if (!away && unsaved) notSaved.show("text", (e as Error).message, () => saveAgain.current());
+        else if (!away) onError((e as Error).message);
       }
     } finally {
       ride?.done(null);
@@ -1875,7 +1889,8 @@ function DocumentEditor({
       if (dirty.current && editable && navigator.onLine && !sendAll.current)
         saveSoon.current();
     }
-  }, [doc, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, onError, ensureCreated]);
+  }, [doc, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, onError, ensureCreated, notSaved]);
+  saveAgain.current = () => void sync();
   // Changes go out shortly after typing instead of on the next interval.
   const saveSoon = useRef(() => {});
   // The last answer of the full check (apiIfChanged).
@@ -3635,11 +3650,11 @@ function DocumentEditor({
           }),
         ]);
       } catch {
-        await navigator.clipboard.writeText(url);
+        if (!(await copyOrShow(url))) return;
       }
       showToast({ text: t("Link zum Block kopiert", "Link to block copied") });
     } catch (e) {
-      onError(serverMessage((e as Error).message) || t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
+      onError(serverMessage((e as Error).message));
     }
   };
   // The mention dialog's hits in the order they are shown; mouse and

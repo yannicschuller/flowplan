@@ -187,7 +187,7 @@ function GroupPicker({ id, value, onChange, disabled, note }: { id: string; valu
 function InviteItem({ invite: i }: { invite: Invite }) {
   const t = useT();
   const roleName = useRoleName();
-  const { boot, act, onError } = useUserSettings();
+  const { boot, act } = useUserSettings();
   return (
     <li className="ws-item ws-invite">
       <span className="ws-item-icon" aria-hidden>
@@ -221,7 +221,6 @@ function InviteItem({ invite: i }: { invite: Invite }) {
             className="button"
             title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
             value={() => `${location.origin}/?invite=${i.token}`}
-            onRefused={() => onError(`${location.origin}/?invite=${i.token}`)}
           >
             {t("Link kopieren", "Copy link")}
           </CopyButton>

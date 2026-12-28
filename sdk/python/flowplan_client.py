@@ -3044,7 +3044,7 @@ CommandTasksBatchUndoResult = TypedDict("CommandTasksBatchUndoResult", {
     "reason": str,
 }, total=False)
 
-# Whom tasks can be given to. My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see.
+# Whom tasks can be given to. My tasks' “Assign …” (#1089): for up to 200 `items` (as `tasks.batch` takes them) the members who may read every one of them – the page and, for a record or a task in a record's document, the record – you first (`self` is your id), then by name (a guest sees only themselves). `unseeing`: the other members, who may not read every item and cannot be given it. `current`: who has the task now when there is one item; `multiple`: whether several people can be chosen (a record's assignment property may take one person only); `max`: how many at most. Refused (400) for a record whose database has no person property you see.
 CommandTasksAssignable = TypedDict("CommandTasksAssignable", {
     "action": Required[Literal["tasks.assignable"]],
     "items": Required[list[dict[str, Any]]],
@@ -3053,6 +3053,7 @@ CommandTasksAssignable = TypedDict("CommandTasksAssignable", {
 CommandTasksAssignableResult = TypedDict("CommandTasksAssignableResult", {
     "self": Required[str],
     "people": Required[list[dict[str, Any]]],
+    "unseeing": Required[list[dict[str, Any]]],
     "current": Required[list[str]],
     "multiple": Required[bool],
     "max": Required[int],

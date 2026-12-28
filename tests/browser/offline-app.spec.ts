@@ -99,7 +99,7 @@ test("the offline copy holds every part of the app (#47)", async ({ page, contex
   // A record: its cells and – not stored, never opened – a clear message
   // instead of "Loading document …".
   await open(`page=${db.id}&row=${row.id}`);
-  await expect(page.getByText("Dieser Eintrag ist offline nicht verfügbar.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Offline, auf diesem Gerät nicht gespeichert.")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Dokument wird geladen …")).toHaveCount(0);
   // A dashboard with a chart.
   await open(`page=${dashboard.id}`);

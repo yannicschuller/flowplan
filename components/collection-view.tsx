@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CaretDown, CaretUp, Copy, FunnelSimple, ListBullets, PencilSimple, Rows, ShareNetwork, Table, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { LoadState } from "./load-state";
+import { ListSkeleton } from "./skeleton";
 import { api, PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
 import { TagChip } from "./page-properties";
@@ -87,7 +89,8 @@ export function CollectionView({
   const t = useT();
   const collection = boot.collections?.find((c) => c.id === collectionId);
   const [results, setResults] = useState<Results | null>(null),
-    [failed, setFailed] = useState(false),
+    [failed, setFailed] = useState<unknown>(null),
+    [attempt, setAttempt] = useState(0),
     [view, setView] = useState<"list" | "table">("list"),
     [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "updated", desc: true }),
     [loadingMore, setLoadingMore] = useState(false),
@@ -116,18 +119,18 @@ export function CollectionView({
       .then((r) => {
         if (!live || run !== generation.current) return;
         setResults(r);
-        setFailed(false);
+        setFailed(null);
         setLoadingMore(false);
       })
-      .catch(() => {
+      .catch((error) => {
         if (!live) return;
-        setFailed(true);
+        setFailed(error);
         setLoadingMore(false);
       });
     return () => {
       live = false;
     };
-  }, [collectionId, boot, collection?.query]);
+  }, [collectionId, boot, collection?.query, attempt]);
   const loadMore = () => {
     if (!results?.nextOffset || loadingMore) return;
     const run = generation.current;
@@ -211,9 +214,7 @@ export function CollectionView({
         <h1>{collection.name}</h1>
         <p>
           {!results
-            ? failed
-              ? t("Die Ergebnisse konnten nicht geladen werden. Lade die Seite neu.", "The results could not be loaded. Reload the page.")
-              : t("Wird geladen …", "Loading …")
+            ? failed === null && t("Wird geladen …", "Loading …")
             : total === 1
               ? t("1 Treffer", "1 match")
               : t(`${total} Treffer`, `${total} matches`)}
@@ -260,6 +261,17 @@ export function CollectionView({
             "End-to-end encrypted spaces are not searched – the server cannot read their content.",
           )}
         </p>
+      )}
+      {!results && (
+        <LoadState
+          error={failed}
+          onRetry={() => {
+            setFailed(null);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          <ListSkeleton rows={6} />
+        </LoadState>
       )}
       {results && !items.length && (
         <EmptyState

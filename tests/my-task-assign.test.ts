@@ -156,6 +156,8 @@ test("rights: only who may edit the task; only to someone who may read it", asyn
   assert.equal(offer.self, anna.id);
   assert.equal(offer.people[0].id, anna.id);
   assert.deepEqual(new Set(offer.people.map((p) => p.id)), new Set([anna.id, ben.id, carla.id, viewer.id]));
+  // Who may not read it is named apart, and is no choice.
+  assert.deepEqual((offer as unknown as { unseeing: { id: string }[] }).unseeing.map((p) => p.id), [dora.id]);
   assert.deepEqual(offer.current, [ben.id]);
   assert.equal(offer.multiple, true);
   // A guest sees only themselves.

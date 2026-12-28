@@ -53,6 +53,8 @@ export function ShareLinks({
     [busy, setBusy] = useState(false),
     [adding, setAdding] = useState(false),
     [editing, setEditing] = useState<string | null>(null),
+    // The link just made here.
+    [fresh, setFresh] = useState<string | null>(null),
     [message, setMessage] = useState("");
   // Comments hidden (#794): no new "Lesen und kommentieren"; switched off
   // for the instance, such links only read (lib/shared-content.ts).
@@ -86,6 +88,8 @@ export function ShareLinks({
         ...(expiry ? { expiresAt: fromLocalInput(expiry) } : {}),
       });
       if (result) {
+        // What comes next: its row offers to copy it, in words.
+        setFresh((result as { token?: string }).token ?? null);
         setMessage(t(`Link „${name}“ erstellt.`, `Link “${name}” created.`));
         reset();
         setAdding(false);
@@ -93,11 +97,6 @@ export function ShareLinks({
     } finally {
       setBusy(false);
     }
-  }
-  // Refused: the address to copy by hand is in the unfolded row.
-  function copyRefused(link: LinkItem) {
-    setEditing(link.token);
-    setMessage(t("Bitte den Link im Textfeld kopieren.", "Please copy the link in the text field."));
   }
   async function revoke(link: LinkItem) {
     setBusy(true);
@@ -154,13 +153,18 @@ export function ShareLinks({
                       <ProtectionChips password={link.password} expiresAt={link.expires_at} />
                     </span>
                   </span>
-                  <CopyButton
-                    className="icon-button"
-                    label={t(`Link ${link.name} kopieren`, `Copy link ${link.name}`)}
-                    title={t("Link kopieren", "Copy link")}
-                    value={() => linkUrl(link.token)}
-                    onRefused={() => copyRefused(link)}
-                  />
+                  {fresh === link.token ? (
+                    <CopyButton key="fresh" autoFocus className="button compact primary" value={() => linkUrl(link.token)}>
+                      {t("Link kopieren", "Copy link")}
+                    </CopyButton>
+                  ) : (
+                    <CopyButton
+                      className="icon-button"
+                      label={t(`Link ${link.name} kopieren`, `Copy link ${link.name}`)}
+                      title={t("Link kopieren", "Copy link")}
+                      value={() => linkUrl(link.token)}
+                    />
+                  )}
                   <Dropdown.Root>
                     <Dropdown.Trigger className="icon-button" aria-label={t(`Mehr zu ${link.name}`, `More for ${link.name}`)} disabled={busy}>
                       <DotsThree weight="bold" />

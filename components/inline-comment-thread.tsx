@@ -109,7 +109,6 @@ export default function InlineCommentThread({
           icon={<Link />}
           value={() => `${location.origin}/${pageLocationHash({ pageId, rowId, threadId: thread.id })}`}
           done={t("Link kopiert", "Link copied")}
-          onRefused={onError}
         >
           {t("Kommentarlink kopieren", "Copy comment link")}
         </CopyButton>

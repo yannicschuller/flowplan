@@ -111,6 +111,7 @@ export default function Login({
   signupOpen = false,
   firstAccount = false,
   invitedEmail = "",
+  invitation = null,
   joinWorkspace = "",
   joinError = "",
   mail = false,
@@ -132,7 +133,7 @@ export default function Login({
   const brandName = useBrand().name;
   // The password form: accounts with e-mail and password, or the LDAP directory.
   const passwordForm = localLogin || ldap;
-  const [mode, setMode] = useState<Mode>(initialMode || (firstAccount ? "register" : "signin"));
+  const [mode, setMode] = useState<Mode>(initialMode || (firstAccount || (invitation && signupOpen) ? "register" : "signin"));
   // The first start: restore an existing instance from a backup instead (#128).
   const [restoring, setRestoring] = useState(false);
   const [busy, setBusy] = useState(""),
@@ -223,7 +224,7 @@ export default function Login({
       const join = new URLSearchParams(location.search).get("join");
       // A form that asked for a sign-in comes back to it (#416).
       const form = formReturnPath(new URLSearchParams(location.search).get("form"));
-      const back = encodeURIComponent(desktopReturn || form || loginReturnPath(join ? `/?join=${join}` : `/${location.hash}`));
+      const back = encodeURIComponent(desktopReturn || form || loginReturnPath(join ? `/?join=${join}` : !location.hash && invitation?.page ? `/#page=${invitation.page.id}` : `/${location.hash}`));
       setLoginUrl(`/api/auth/login?returnTo=${back}`);
       setProxyUrl(`/api/auth/proxy-login?returnTo=${back}`);
     };
@@ -264,7 +265,7 @@ export default function Login({
     if (form) return void location.assign(form);
     const path = loginReturnPath(`/${location.hash}`);
     const query = new URLSearchParams(location.search);
-    const invite = registered && query.get("invite");
+    const invite = (registered || invitation) && query.get("invite");
     // An invitation link for several people (#320): signed in, the page
     // joins the workspace (app/page.tsx) – after signing in as after signing up.
     const join = joinWorkspace ? query.get("join") : null;
@@ -427,6 +428,10 @@ export default function Login({
   };
   const title = restoring
     ? [t("Aus einer Sicherung", "Restore from"), t("wiederherstellen.", "a backup.")]
+    : invitation && (mode === "register" || mode === "signin")
+      ? invitation.inviter
+        ? [invitation.inviter, t("hat dich eingeladen.", "invited you.")]
+        : [t("Du bist eingeladen.", "You are invited.")]
     : mode === "register"
       ? firstAccount
         ? [t("Willkommen bei", "Welcome to"), t("deinem Flowplan.", "your Flowplan.")]
@@ -436,6 +441,17 @@ export default function Login({
         : mode === "forgot"
           ? [t("Passwort", "Forgot your"), t("vergessen?", "password?")]
           : [t("Willkommen zurück.", "Welcome back.")];
+  // An invitation: what it opens, by its name.
+  const invitedName = invitation && (invitation.page ? invitation.page.title || t("eine Seite", "a page") : invitation.workspace);
+  const invitedTo =
+    invitation &&
+    (mode === "register"
+      ? invitation.page
+        ? t(`Erstelle ein Konto, dann öffnet sich „${invitedName}“.`, `Create an account and “${invitedName}” opens.`)
+        : t(`Erstelle ein Konto, um „${invitedName}“ beizutreten.`, `Create an account to join “${invitedName}”.`)
+      : invitation.page
+        ? t(`Melde dich an, dann öffnet sich „${invitedName}“.`, `Sign in and “${invitedName}” opens.`)
+        : t(`Melde dich an, um „${invitedName}“ beizutreten.`, `Sign in to join “${invitedName}”.`));
   // "Zuletzt verwendet": under the large button, read with it.
   const lastUsed = (way: SignInWay) => choice.lastUsed && choice.main === way;
   const describedBy = (way: SignInWay) => (lastUsed(way) ? lastHint : undefined);
@@ -651,6 +667,8 @@ export default function Login({
                 "Create the first account. It administers the instance and can invite others.",
               )}
             </p>
+          ) : invitation && (mode === "register" || mode === "signin") ? (
+            <p data-invitation>{invitedTo}</p>
           ) : mode === "forgot" ? (
             <p>{t("Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.", "We send you a link to set a new password.")}</p>
           ) : mode === "totp" ? (

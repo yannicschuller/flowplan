@@ -10,8 +10,9 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
-import { ArrowClockwise, ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { SearchFailed } from "./load-state";
 import { PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
 import { CoverFrame } from "./cover-frame";
@@ -612,26 +613,6 @@ function LibrarySearch({
         }}
       />
     </label>
-  );
-}
-
-// A search that failed (#735): a server error, an expired session or no
-// connection – not the same as "nothing found", and it can be tried again.
-export function SearchFailed({ onRetry }: { onRetry: () => void }) {
-  const t = useT();
-  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  return (
-    <div className="library-search-failed" role="alert">
-      <WarningCircle size={18} aria-hidden="true" />
-      <p>
-        {offline
-          ? t("Die Suche hat nicht geklappt – du bist offline.", "Search failed – you're offline.")
-          : t("Die Suche hat nicht geklappt.", "Search failed.")}
-      </p>
-      <button type="button" className="button" onClick={onRetry}>
-        <ArrowClockwise size={14} aria-hidden="true" /> {t("Erneut versuchen", "Try again")}
-      </button>
-    </div>
   );
 }
 

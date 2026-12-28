@@ -423,6 +423,8 @@ import { RelationDefaultFilter } from "./relation-default-filter";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
+import { copyOrShow, showCopyRefused } from "./copy-refused";
+import { LoadState } from "./load-state";
 import { useRowWindow, type RowsUpdate } from "./row-window";
 import { windowSpec, type RowWindowInfo } from "./page-rows";
 import { downloadExport, downloadPdf } from "./export-download";
@@ -1890,7 +1892,6 @@ function DatabaseViewBody({
           label={t("Link kopieren", "Copy link")}
           icon={<LinkIcon size={17} />}
           value={() => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`}
-          onRefused={onError}
         />
         {editable && row.role !== "viewer" && (
           // Share this record alone (#231); the database's Share stays with the database.
@@ -1991,12 +1992,7 @@ function DatabaseViewBody({
         icon: <LinkIcon size={22} />,
         label: t("Link kopieren", "Copy link"),
         run: async () => {
-          try {
-            await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id })}`);
-            showToast({ text: t("Link kopiert", "Link copied") });
-          } catch {
-            onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-          }
+          if (await copyOrShow(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id })}`)) showToast({ text: t("Link kopiert", "Link copied") });
         },
       },
       ...(changes
@@ -2546,7 +2542,7 @@ function DatabaseViewBody({
       else await navigator.clipboard.writeText(copy.text);
       showToast({ text: copiedMessage(copy.count) });
     } catch {
-      onError(t("Die Zwischenablage ist nicht verfügbar.", "The clipboard is not available."));
+      showCopyRefused(copy.text);
     }
   }
   // ⌘C / Ctrl+C (and Edit › Copy) with selected records and nothing else to
@@ -7280,9 +7276,11 @@ function DatabaseViewBody({
       )}
       {!paging.ready && (
         // A large database: the view's records are on their way.
-        <p className="database-loading muted" role="status" aria-busy="true">
-          {paging.failed ? t("Die Einträge konnten nicht geladen werden. Lade die Seite neu.", "The records could not be loaded. Reload the page.") : t("Einträge werden geladen …", "Loading records …")}
-        </p>
+        <LoadState error={paging.failed} onRetry={paging.retry}>
+          <p className="database-loading muted" role="status" aria-busy="true">
+            {t("Einträge werden geladen …", "Loading records …")}
+          </p>
+        </LoadState>
       )}
       {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && view.type !== "flowlet" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
         // The view's one empty state (#717, #1601): the timeline, the feed

@@ -117,7 +117,8 @@ export function useRowWindow({
   // Up to date: loaded for this view (and page) since the page's records
   // last changed; another page of the same view stays until it arrives.
   const { sameView, current, usable, fresh } = windowState(info, want, cursor);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   // What was asked for last: never twice for the same state (the window's
@@ -187,19 +188,19 @@ export function useRowWindow({
       .then((update) => {
         if (run !== generation.current) return;
         onRowsRef.current?.(update);
-        setFailed(false);
+        setFailed(null);
       })
-      .catch(() => {
+      .catch((error) => {
         if (run !== generation.current) return;
         asked.current = "";
-        setFailed(true);
+        setFailed(error);
       })
       .finally(() => {
         if (run === generation.current) setBusy(false);
       });
     // `want` is spelled out in the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.searchIn, want.all, want.spec, want.version, want.offset, want.size, current, sameView, settling, role]);
+  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.searchIn, want.all, want.spec, want.version, want.offset, want.size, current, sameView, settling, role, attempt]);
   // The footer's calculations: after the window, again when the records
   // change (the last ones stay until the new ones are there); never those
   // of other filters, sorts or another search.
@@ -255,8 +256,8 @@ export function useRowWindow({
         // The records drawn (and counted) before the next window.
         await new Promise((done) => setTimeout(done));
       }
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(error);
     } finally {
       more.current = false;
     }
@@ -289,7 +290,13 @@ export function useRowWindow({
     window: active && !all,
     ready: !active || usable,
     busy,
+    // Why the view's records did not come (components/load-state.tsx).
     failed,
+    retry: () => {
+      asked.current = "";
+      setFailed(null);
+      setAttempt((n) => n + 1);
+    },
     total: active && usable ? info!.total : null,
     summaries: active && usable && !all && footerState?.key === footerKey ? footerState.summaries : undefined,
     loadMore,

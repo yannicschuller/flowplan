@@ -106,6 +106,16 @@ The page uses the app's own colours and type (the tokens of `app/globals.css`, l
 
 **Changed since the night before.** Every screenshot gets a hash of its pixels in `manifest.json`. At the start the run fetches the published `manifest.json`; a screenshot with the same hash is unchanged. For the others it compares the thumbnails pixel by pixel (YIQ colour distance as in pixelmatch, threshold 0.1, so WebP noise and anti-aliasing do not count) and calls a screenshot changed when at least 12 pixels and more than 0.05 % of the thumbnail differ (`scripts/gallery/compare.ts`, tested in `tests/gallery-compare.test.ts`). The previous images of changed and removed screenshots are copied into the new site (`before/`), so the **Changed** tab still shows before and after – side by side, and in the viewer as a slider, before or after (B toggles) – once last night's site is replaced. New and removed scenes are listed there too. The first run, or one whose previous manifest cannot be read, says so and lists nothing. Locally: `npm run gallery -- --only settings --out /tmp/g1`, change something, then `npm run gallery -- --only settings --compare /tmp/g1 --out /tmp/g2`.
 
+### States, ways and axe-core (on request)
+
+What the nightly site does not show runs only on request: Actions → **Interface check** → Run workflow (`.github/workflows/interface-check.yml`), never on a pull request, not a required check. The pictures come as artifacts (open `site/index.html`); nothing of it is published or compared.
+
+- **states** (`npm run gallery -- --set states`): 22 main views with an untidy workspace of its own (`scripts/gallery/states/seed.ts`: names without a space to break, empty fields, 2,000 records in one database, pages nine levels deep, German and Russian words) – full, empty, eleven seconds without an answer, with error 500, when saving fails, for someone who may only read, locked, and in German, Russian and Polish (`scripts/gallery/states/scenes.ts`).
+- **ways** (`npm run gallery -- --set ways`): five complete ways with a picture per step (`ctx.shot`): first shared page, import, task with a reminder, guest, offline (`scripts/gallery/states/ways.ts`).
+- **axe** (`npm run gallery -- --axe axe.json --no-shots`): axe-core over every scene of the ordinary gallery. `node --import tsx scripts/gallery/axe-check.ts axe.json` sums it up by cause – rule and place in the interface, not per scene – and fails for one that is not in `scripts/gallery/axe-known.json`, and for a listed one that is gone: take it out with `--shrink`. The list may only shrink.
+
+`--shard 2/8` takes every eighth scene, for several machines.
+
 ## UI building blocks
 
 The same element should look the same everywhere (#1354). New UI uses the shared blocks of `components/ui-kit` (styles in `app/ui-kit.css`, on the scale of corners `--radius-*`, control heights `--control-*`, spacing `--space-*` and the `--text-*` sizes; colours only through the tokens of `app/globals.css`, so light and dark follow) instead of a class of its own; existing screens move over one area per pull request. All blocks, in every variant and state, are on the page `/ui-kit` (signed in, not linked from the app), which the gallery scene `ui-kit` (group "Design system") records.

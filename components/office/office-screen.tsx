@@ -12,6 +12,7 @@ import { ArrowClockwise, ArrowSquareOut, CheckCircle, CloudArrowUp, CloudSlash, 
 import { useT } from "../i18n";
 import { Avatar, downloadBlob } from "../ui";
 import { showToast } from "../toast";
+import { SlowLoad } from "../load-state";
 import { Button } from "../ui-kit";
 import { askToStay, isOffline, OfficeChannel, OfficeError, officeContent, openOffice, type ChannelStatus, type OfficePeer } from "@/lib/office-channel";
 import { cursorColor } from "@/lib/cursor-protocol";
@@ -407,7 +408,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
         <span className="office-beta" title={t("Dieser Editor ist neu. Die Fassung von vorher bleibt in den Versionen der Datei.", "This editor is new. The version from before stays among the file's versions.")}>
           {t("Beta", "Beta")}
         </span>
-        {opened && !editing && <span className="office-mode">{t("Nur ansehen", "View only")}</span>}
+        {opened && !editing && <span className="office-mode">{t("Nur lesen", "Read only")}</span>}
         {state && (
           <span className="office-state" role="status" data-state={status.offline ? "offline" : saving} title={state[0]}>
             {state[1]}
@@ -502,6 +503,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
             </Suspense>
           </Crashed>
         )}
+        {!shown && !crashed && <SlowLoad onRetry={() => reopen(fresh)} />}
         {!shown && !crashed && (
           <div className="office-loading" role="status">
             <span className="office-loading-bar" aria-hidden />

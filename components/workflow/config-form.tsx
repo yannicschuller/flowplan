@@ -8,8 +8,9 @@
 import { useKept } from "./use-kept";
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Plus, Trash, Copy, ArrowsClockwise, Warning } from "@phosphor-icons/react";
+import { Plus, Trash, ArrowsClockwise, Warning } from "@phosphor-icons/react";
 import { z } from "zod";
+import { CopyButton } from "../confirm-button";
 import { Select } from "../select";
 import { nodeSpec } from "@/lib/workflows/catalog";
 import { multiValueOperators, operatorNames, operatorsFor, valuelessOperators } from "@/lib/database-filters";
@@ -1418,7 +1419,6 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
     if (!ctx.disabled) void call(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.node.id, ctx.pageId]);
-  const copy = (v: string) => void navigator.clipboard?.writeText(v).catch(() => {});
   if (ctx.disabled) return null;
   return (
     <div className="wf-hookbox">
@@ -1429,9 +1429,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
             <span className="wf-field-label">{t("Adresse (POST)", "Address (POST)")}</span>
             <div className="wf-copy">
               <code>{hook.url}</code>
-              <button type="button" className="icon-button" aria-label={t("Adresse kopieren", "Copy the address")} onClick={() => copy(hook.url!)}>
-                <Copy />
-              </button>
+              <CopyButton className="icon-button" label={t("Adresse kopieren", "Copy the address")} value={hook.url} />
             </div>
           </div>
           {mode === "signed" && hook.secret && (
@@ -1439,9 +1437,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
               <span className="wf-field-label">{t("Signiergeheimnis", "Signing secret")}</span>
               <div className="wf-copy">
                 <code className="wf-secret">{hook.secret}</code>
-                <button type="button" className="icon-button" aria-label={t("Geheimnis kopieren", "Copy the secret")} onClick={() => copy(hook.secret!)}>
-                  <Copy />
-                </button>
+                <CopyButton className="icon-button" label={t("Geheimnis kopieren", "Copy the secret")} value={hook.secret} />
               </div>
               <small className="muted">
                 {t(

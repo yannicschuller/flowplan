@@ -343,7 +343,7 @@ export function ShareDialog({
               <>
                 <div className="sh-url">
                   <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                  <CopyButton className="button compact" value={publicUrl} onRefused={onError} />
+                  <CopyButton className="button compact" value={publicUrl} />
                   <a className="icon-button" href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Veröffentlichte Seite öffnen", "Open the published page")}>
                     <ArrowSquareOut aria-hidden />
                   </a>
@@ -509,11 +509,11 @@ export function ShareDialog({
           <div className="sh-footer">
             <CopyButton
               className="button compact"
+              title={t("Link zu dieser Seite für alle, die sie schon öffnen dürfen", "Link to this page for everyone who may already open it")}
               icon={<LinkIcon aria-hidden />}
               value={() => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`}
-              onRefused={onError}
             >
-              {t("Link zur Seite kopieren", "Copy link to page")}
+              {t("Interner Link (nur Mitglieder)", "Internal link (members only)")}
             </CopyButton>
             <button type="button" className="button compact primary" onClick={onClose}>
               {t("Fertig", "Done")}

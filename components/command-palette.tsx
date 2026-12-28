@@ -40,9 +40,10 @@ import { openModeOf, type OpenMode } from "@/lib/open-place";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "./i18n";
-import { Modal, PageIcon, api, connectionMessage, deviceOffline } from "./ui";
+import { Modal, PageIcon, api, deviceOffline } from "./ui";
 import { ago } from "./page-activity";
 import { hiddenFeatureCommands } from "./palette-features";
+import { LoadState, SearchFailed } from "./load-state";
 import { Select } from "./select";
 import { SearchTagFilter, useTagSuggest } from "./tag-suggestions";
 import { isPdfName, openPdfPanel } from "./pdf-viewer";
@@ -353,6 +354,8 @@ function PaletteBody({
   // are none, and whether the search failed (then nothing is said to be
   // missing, and no page is offered).
   const [answered, setAnswered] = useState<{ query: string; hidden: number; failed: boolean } | null>(null);
+  // Raised to search again after a failure.
+  const [attempt, setAttempt] = useState(0);
   const [options, setOptions] = useState(false);
   const [chatHits, setChatHits] = useState<ChatHit[]>([]);
   useEffect(() => {
@@ -436,7 +439,7 @@ function PaletteBody({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, workspaceId, kind, space, noDays, sort, commentsHidden]);
+  }, [query, workspaceId, kind, space, noDays, sort, commentsHidden, attempt]);
   // Commands ("> …" or matching words).
   const commandQuery = normalizeCommand(query.replace(/^>\s*/, ""));
   const commandsOnly = query.startsWith(">");
@@ -918,10 +921,15 @@ function PaletteBody({
             )}
           </div>
         )}
-        {none && !shownActions.length && (
-          <div className="empty-state small" role="status">
-            {none.failed ? connectionMessage() : t("Nichts gefunden.", "Nothing found.")}
-          </div>
+        {none?.failed ? (
+          <SearchFailed onRetry={() => setAttempt((n) => n + 1)} />
+        ) : (
+          none &&
+          !shownActions.length && (
+            <div className="empty-state small" role="status">
+              {t("Nichts gefunden.", "Nothing found.")}
+            </div>
+          )
         )}
         {none && none.hidden > 0 && (
           <div className="command-actions palette-group">
@@ -974,7 +982,11 @@ function PaletteBody({
             )}
           </div>
         )}
-        {searching && !paletteResults.length && !commandsOnly && <ListSkeleton rows={4} label={t("Suche läuft …", "Searching …")} />}
+        {searching && !paletteResults.length && !commandsOnly && (
+          <LoadState key={query} error={null} onRetry={() => setAttempt((n) => n + 1)}>
+            <ListSkeleton rows={4} label={t("Suche läuft …", "Searching …")} />
+          </LoadState>
+        )}
         {!items.length && !searching && !none && (
           <div className="empty-state small">
             {commandsOnly

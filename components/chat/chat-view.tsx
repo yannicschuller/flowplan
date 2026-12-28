@@ -9,8 +9,10 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { At, ChatsCircle, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { LoadState } from "../load-state";
+import { ListSkeleton } from "../skeleton";
 import { Avatar } from "../ui";
-import { useChatList } from "./chat-store";
+import { loadChatList, useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
 import { PresenceDot, usePresence } from "./presence";
 const NO_CHANNELS: ChannelSummary[] = [];
@@ -115,7 +117,11 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
           </button>
         </div>
       </header>
-      {error && <p className="muted">{error}</p>}
+      {!list && (
+        <LoadState error={error} onRetry={() => void loadChatList(ctx.workspaceId, true)}>
+          <ListSkeleton rows={4} avatar />
+        </LoadState>
+      )}
       {list && !list.enabled && <p className="muted">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</p>}
       {bySpace.map((g) => (
         <section key={g.space.id} className="chat-overview-group">
@@ -123,10 +129,12 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
           <ul>{g.channels.map(row)}</ul>
         </section>
       ))}
-      <section className="chat-overview-group">
-        <h2>{t("Direktnachrichten", "Direct messages")}</h2>
-        {list && !list.direct.length ? <p className="muted">{t("Noch keine Direktnachrichten.", "No direct messages yet.")}</p> : <ul>{(list?.direct ?? []).map(row)}</ul>}
-      </section>
+      {list && (
+        <section className="chat-overview-group">
+          <h2>{t("Direktnachrichten", "Direct messages")}</h2>
+          {!list.direct.length ? <p className="muted">{t("Noch keine Direktnachrichten.", "No direct messages yet.")}</p> : <ul>{list.direct.map(row)}</ul>}
+        </section>
+      )}
       {dialog === "channel" && <NewChannelDialog ctx={ctx} onClose={() => setDialog(null)} />}
       {dialog === "direct" && <NewDirectDialog ctx={ctx} onClose={() => setDialog(null)} />}
       {dialog === "status" && <StatusDialog workspaceId={ctx.workspaceId} onClose={() => setDialog(null)} />}

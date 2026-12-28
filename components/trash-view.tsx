@@ -8,6 +8,7 @@ import type { Bootstrap, Page, Space } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
 import { useE2ee } from "./e2ee-store";
 import { useT } from "./i18n";
+import { LoadFailed } from "./load-state";
 import { api, Modal, PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
 import { SpaceIcon } from "./space-appearance";
@@ -315,16 +316,21 @@ function RowTrash({
   onOpen: (pageId: string, rowId: string) => void;
 }) {
   const t = useT();
-  const [entries, setEntries] = useState<RowEntry[] | null>(null);
+  const [entries, setEntries] = useState<RowEntry[] | null>(null),
+    [failed, setFailed] = useState<unknown>(null);
   const load = useCallback(() => {
     api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`)
-      .then(setEntries)
-      .catch(() => setEntries((before) => before ?? []));
+      .then((found) => {
+        setEntries(found);
+        setFailed(null);
+      })
+      .catch(setFailed);
   }, [workspaceId]);
   useEffect(load, [load, live]);
   useEffect(() => {
     if (entries) onCount(entries.length);
   }, [entries, onCount]);
+  if (!entries && failed !== null) return <LoadFailed size="sm" name={t("Gelöschte Einträge", "Deleted records")} error={failed} onRetry={load} />;
   if (!entries?.length) return null;
   return (
     <section className="row-trash" aria-label={t("Gelöschte Einträge", "Deleted records")}>
@@ -402,6 +408,7 @@ function FileTrash({
   const t = useT();
   const { unlocked } = useE2ee();
   const [entries, setEntries] = useState<FileEntry[] | null>(null),
+    [failed, setFailed] = useState<unknown>(null),
     [purging, setPurging] = useState<FileEntry | null>(null),
     [busy, setBusy] = useState(false);
   const load = useCallback(() => {
@@ -409,9 +416,10 @@ function FileTrash({
       .then(async (found) => {
         // Of encrypted folders (#1662): named once this tab is unlocked.
         const secret = found.some((e) => e.cipher) ? await import("./encrypted-files") : null;
+        setFailed(null);
         setEntries(await Promise.all(found.map(async (e) => ({ ...e, ...(secret && e.cipher && e.spaceId ? await secret.trashedName(e.spaceId, e.id, e.cipher).catch(() => null) ?? { name: t("Verschlüsselte Datei", "Encrypted file") } : {}) }))));
       })
-      .catch(() => setEntries((before) => before ?? []));
+      .catch(setFailed);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- t only for the name
   }, [workspaceId, unlocked]);
   useEffect(load, [load, live]);
@@ -430,6 +438,7 @@ function FileTrash({
       setBusy(false);
     }
   }
+  if (!entries && failed !== null) return <LoadFailed size="sm" name={t("Gelöschte Dateien", "Deleted files")} error={failed} onRetry={load} />;
   if (!entries?.length) return null;
   return (
     <section className="row-trash file-trash" aria-label={t("Gelöschte Dateien", "Deleted files")}>

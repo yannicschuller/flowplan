@@ -28,6 +28,7 @@ import { instanceSettings } from "./instance-settings";
 import { loopbackHost, plainHttpInstance } from "./instance-https";
 import { dispatchMail, mailConfig, queueLinkMail } from "./mail";
 import type { User } from "./types";
+import { ENCRYPTED_TITLE } from "./e2ee";
 import { allow } from "./action-limits";
 import { lockedOut } from "./dormant-accounts";
 import { addressKey } from "./client-address";
@@ -179,6 +180,40 @@ export function setupAllowed(given: unknown) {
 export async function invitedEmail(token?: string) {
   if (!token || !inviteTokenShape.test(token) || !localLoginEnabled() || await firstAccount()) return null;
   return (await db.one<{ email: string }>("SELECT email FROM invites WHERE token=?", token))?.email ?? null;
+}
+// What the sign-in page says to whoever opens an invitation link: who
+// invites, and the shared page (a guest) or the workspace. The same as the
+// invitation's e-mail and what the link opens anyway – nothing about whether
+// the address has an account. Null for an unknown or used link.
+export async function invitationPreview(token?: string) {
+  if (!token || !inviteTokenShape.test(token) || await firstAccount()) return null;
+  const inv = await db.one<{ email: string; workspace_id: string; guest: number; workspace: string; inviter: string | null }>(
+    "SELECT i.email,i.workspace_id,i.guest,w.name workspace,u.name inviter FROM invites i JOIN workspaces w ON w.id=i.workspace_id LEFT JOIN users u ON u.id=i.created_by WHERE i.token=?",
+    token,
+  );
+  if (!inv) return null;
+  const page = inv.guest
+    ? await db.one<{ id: string; title: string }>(
+        "SELECT p.id,p.title FROM invite_grants g JOIN pages p ON p.id=g.resource_id WHERE lower(g.email)=lower(?) AND g.workspace_id=? AND p.deleted_at IS NULL ORDER BY p.title,p.id LIMIT 1",
+        inv.email,
+        inv.workspace_id,
+      )
+    : undefined;
+  return {
+    inviter: inv.inviter || "",
+    workspace: inv.workspace,
+    page: page ? { id: page.id, title: page.title === ENCRYPTED_TITLE ? "" : page.title } : null,
+  };
+}
+// The page shared with a new account that just confirmed its address
+// (acceptPendingInvites): where the confirmation link leads.
+export async function sharedPageOf(userId: string) {
+  return (
+    await db.one<{ id: string }>(
+      "SELECT p.id FROM workspace_guests wg JOIN users u ON u.id=wg.user_id AND u.onboarded_at IS NULL JOIN grants g ON g.user_id=wg.user_id AND g.workspace_id=wg.workspace_id AND g.resource_kind='page' JOIN pages p ON p.id=g.resource_id WHERE wg.user_id=? AND p.deleted_at IS NULL ORDER BY p.title,p.id LIMIT 1",
+      userId,
+    )
+  )?.id;
 }
 // An invitation link for several people (?join=…, lib/invite-links.ts)
 // opens sign-up for any address while it is valid – not before the
@@ -1056,6 +1091,7 @@ export async function loginOptions(setup?: string, invite?: string, join?: strin
     joinError: joinLink && !joinLink.ok ? joinLink.reason : "",
     // Opened through an invitation link: the account is created for its address.
     invitedEmail: await invitedEmail(invite) || "",
+    invitation: await invitationPreview(invite),
     firstAccount: local && first && setupAllowed(setup),
     // The first account can be created without a setup link although the
     // address is not this machine: a note recommends FLOWPLAN_SETUP_TOKEN.
