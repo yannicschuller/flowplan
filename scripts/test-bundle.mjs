@@ -7,8 +7,9 @@
 //   node scripts/test-bundle.mjs tests/a.test.ts    these files
 //
 // Left unbundled, and run through tsx by scripts/test.mjs: a test that uses
-// node's mock.module or imports by a computed path (both need the real module
-// files), and the ones in OWN_PATH.
+// node's mock.module, imports by a computed path or draws views with
+// tests/helpers/render-database.ts, which puts a module of its own in the place
+// of lazy-view (all three need the real module files), and the ones in OWN_PATH.
 import { build } from "esbuild";
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -21,7 +22,7 @@ export const BUNDLE_DIR = ".test-bundle";
 const outdir = join(root, BUNDLE_DIR);
 const requireFromRoot = createRequire(join(root, "package.json"));
 
-const UNBUNDLED = /\bmock\.module\(|\bimport\(\s*[^"'\s)]/;
+const UNBUNDLED = /\bmock\.module\(|\bimport\(\s*[^"'\s)]|\/helpers\/render-database"/;
 // Tests that check their own file name in a stack trace.
 const OWN_PATH = ["tests/error-details.test.ts"];
 
