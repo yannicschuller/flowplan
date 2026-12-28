@@ -6,7 +6,8 @@
 // takes them from there instead of asking again: it goes on where the last
 // one stopped, also with another choice of pages.
 //
-// The folder's name is a digest; the token itself is never written. The
+// The folder is named by the person's id and a digest of the token, which
+// itself is random and never written. The
 // folder goes when an import completes or is cancelled, and a day after the
 // last thing was added to it (sweepNotionKept). In cluster mode it is on the
 // instance that ran the import: on another one everything is read again.
@@ -37,7 +38,7 @@ export function sweepNotionKept(now = Date.now()) {
 }
 
 export function notionKept(userId: string, token: string) {
-  const dir = resolve(root(), digest(userId, token));
+  const dir = resolve(root(), `${userId.replace(/[^\w-]/g, "")}-${digest(token)}`);
   const fresh = (path: string) => {
     try {
       return Date.now() - statSync(path).mtimeMs < NOTION_KEPT_MS;
