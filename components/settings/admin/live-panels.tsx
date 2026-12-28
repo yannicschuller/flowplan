@@ -301,7 +301,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
           />
           {d.slowRoutes.length > 0 && (
             <>
-              <h4 className="sv-glance-sub">{t("Langsamste Endpunkte (p95, 24 Std.)", "Slowest endpoints (p95, 24 h)")}</h4>
+              <h3 className="sv-glance-sub">{t("Langsamste Endpunkte (p95, 24 Std.)", "Slowest endpoints (p95, 24 h)")}</h3>
               <ol className="sv-glance-routes">
                 {d.slowRoutes.slice(0, 3).map((r) => (
                   <li key={r.route}>

@@ -124,9 +124,9 @@ function FeedEntry({
           <div className="feed-edit-document">{editor.document}</div>
         </div>
       ) : (
-        <h3 className="feed-entry-title">
+        <h2 className="feed-entry-title">
           <button onClick={open}>{title}</button>
-        </h3>
+        </h2>
       )}
       {!editing && properties.length > 0 && (
         <dl className="feed-properties">

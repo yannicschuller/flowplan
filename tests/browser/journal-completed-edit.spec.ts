@@ -57,7 +57,7 @@ test("a done task reworded in the editor stays under â€œAn diesem Tag erledigtâ€
   // The filter sits beside the heading, not in it (#743): the heading's
   // name is the title and the count, the radiogroup has its own label.
   const section = page.getByRole("region", { name: "An diesem Tag erledigt" });
-  const heading = section.getByRole("heading", { level: 3 });
+  const heading = section.getByRole("heading", { level: 2 });
   await expect(heading).toHaveAccessibleName(/^An diesem Tag erledigt \d+$/);
   await expect(heading.getByRole("radiogroup")).toHaveCount(0);
   const filter = section.getByRole("radiogroup", { name: "Erledigtes" });

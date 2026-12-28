@@ -91,7 +91,7 @@ test("presentations and text documents dropped into a document: cards, the slide
   await expect(docCard).toContainText("Textdokument · Vorschau öffnen");
   await drop(page, [{ name: "alt.ppt", type: "application/vnd.ms-powerpoint", data: Buffer.from("d0cf11e0a1b11ae1", "hex") }]);
   // The old format: only the download, which the card says.
-  const old = editor.getByRole("link", { name: "„alt.ppt“ herunterladen" });
+  const old = editor.getByRole("link", { name: /^alt\.ppt .*nur Download/ });
   await expect(old).toBeVisible({ timeout: 20_000 });
   await expect(old).toContainText("PowerPoint 97–2003 · nur Download");
   await expect(old).toHaveAttribute("download", "alt.ppt");

@@ -198,7 +198,7 @@ export default function DatabaseChecklist({
         return (
           <div key={section.key} className={`checklist-group${grouped ? "" : " checklist-ungrouped"}`}>
             {grouped && (
-              <h3 className="checklist-group-header">
+              <h2 className="checklist-group-header">
                 <button
                   type="button"
                   aria-expanded={!folded}
@@ -209,7 +209,7 @@ export default function DatabaseChecklist({
                   <span className={section.value === null ? "muted" : undefined}>{section.label}</span>
                   <span className="checklist-group-count muted">{section.open.length}</span>
                 </button>
-              </h3>
+              </h2>
             )}
             {!folded && (
               <div id={bodyId}>

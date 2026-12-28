@@ -171,7 +171,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
       {due && !decks.length && (
         <div className="study-empty">
           <Cards size={32} aria-hidden />
-          <h3>{t("Noch keine Lernkarten", "No flashcards yet")}</h3>
+          <h2>{t("Noch keine Lernkarten", "No flashcards yet")}</h2>
           <p className="muted">
             {t(
               "Erstelle eine neue Datenbank der Art „Lernkarten“ oder füge einer Datenbank die Ansicht „Lernen“ hinzu – jeder Eintrag wird zur Karte.",

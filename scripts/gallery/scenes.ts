@@ -4487,9 +4487,12 @@ const editorScenes: Scene[] = [
       // cover, marked "Not used" with "Remove" (#396).
       const id = await ctx.fixture({ html: RICH_HTML, title: "Draft" });
       const { diagramPng } = await import("../../tests/helpers/png");
+      // A picture of its own per variant: a file the workspace has already is
+      // used again (lib/file-hashes.ts), and then it is another page's cover.
+      const width = 600 + (ctx.phone ? 8 : 0) + (ctx.variant.id.endsWith("dark") ? 4 : 0);
       let url = "";
-      for (const name of ["Old cover.png", "New cover.png"]) {
-        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: id, purpose: "cover", file: { name, mimeType: "image/png", buffer: diagramPng() } } });
+      for (const [i, name] of ["Old cover.png", "New cover.png"].entries()) {
+        const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: id, purpose: "cover", file: { name, mimeType: "image/png", buffer: diagramPng(width + i) } } });
         url = (await upload.json()).url;
       }
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: url } });
@@ -5666,8 +5669,8 @@ const databaseScenes: Scene[] = [
         const db = await ctx.fixture({ kind: "database", title: "Release plan" });
         const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
         const condition = (value: string) => ({ kind: "condition", field: "title", op: "contains", value });
-        const filters = { kind: "group", join: "and", rules: [condition("release"), { kind: "group", join: "or", rules: [condition("notes"), condition("plan")] }] };
-        await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: database.fields, views: database.views.map((v: object) => ({ ...v, filters })) });
+        const filterGroup = { kind: "group", join: "and", rules: [condition("release"), { kind: "group", join: "or", rules: [condition("notes"), condition("plan")] }] };
+        await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: database.fields, views: database.views.map((v: object) => ({ ...v, filters: [], filterGroup })) });
         await ctx.open(`#page=${db}`);
       } else await ctx.open(dbPath(ctx));
       await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
@@ -8199,7 +8202,7 @@ const dialogScenes: Scene[] = [
       const wizard = page.getByRole("dialog").last();
       await wizard.getByRole("textbox", { name: "Name" }).fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
-      await wizard.getByRole("radio", { name: /^Team/ }).check();
+      await wizard.locator('label[data-purpose="team"]').click();
     },
   },
   {
@@ -8214,7 +8217,7 @@ const dialogScenes: Scene[] = [
       const wizard = page.getByRole("dialog").last();
       await wizard.getByRole("textbox", { name: "Name" }).fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
-      await wizard.getByRole("radio", { name: /^Team/ }).check();
+      await wizard.locator('label[data-purpose="team"]').click();
       await wizard.getByRole("button", { name: "Next" }).click();
       await wizard.getByRole("button", { name: "Next" }).click();
       await wizard.getByRole("heading", { name: /Spaces & members/ }).waitFor();
@@ -8309,7 +8312,7 @@ const dialogScenes: Scene[] = [
       const share = dialog(page, "Share page");
       await share.getByLabel("The person's e-mail address").fill("lena@example.com");
       await button(share, "Add").click();
-      await share.getByRole("button", { name: "Copy the invitation link for lena@example.com" }).waitFor();
+      await share.getByRole("button", { name: "Copy invitation link for lena@example.com" }).waitFor();
     },
   },
   // The Web tab of a page published with its sub-pages: the side bar

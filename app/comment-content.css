@@ -460,7 +460,7 @@
 .page-comments-inline.collapsed {
   padding-bottom: 6px;
 }
-.page-comments-inline > h3 {
+.page-comments-inline > h2 {
   margin: 0;
   font-size: inherit;
   font-weight: inherit;
@@ -495,12 +495,12 @@
 /* Only the page's own comments above the text (#1332): the toggle for all
    threads, filters and resolved ones at the end of the head; avatar, name
    and time on one line, the message below. */
-.page-comments-inline > h3 {
+.page-comments-inline > h2 {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.page-comments-inline > h3 > .related-pages-toggle {
+.page-comments-inline > h2 > .related-pages-toggle {
   flex: 0 1 auto;
   min-width: 0;
 }

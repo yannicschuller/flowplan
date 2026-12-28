@@ -63,7 +63,7 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     const menu = page.locator(".text-menu.selection");
     await expect(menu).toBeVisible();
     const format = menu.getByRole("group", { name: "Formatieren" });
-    await expect(format.getByRole("button", { name: "Umwandeln in: Text" })).toBeVisible();
+    await expect(format.getByRole("menuitem", { name: "Umwandeln in: Text" })).toBeVisible();
     for (const name of ["Fett", "Kursiv", "Unterstrichen", "Durchgestrichen", "Code", "Markieren", "Text- und Hintergrundfarbe", "Link", "Inline-Formel", "Formatierung entfernen", "Weitere Formatierungen"])
       await expect(format.getByLabel(name, { exact: true }), name).toHaveCount(1);
     for (const name of ["Kommentieren", "Fußnote", "Kopieren"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();

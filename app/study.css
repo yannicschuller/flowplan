@@ -36,11 +36,12 @@
   max-width: 520px;
   color: var(--muted);
 }
-.study-empty h3 {
+.study-empty h2 {
   color: var(--text);
   margin: 0;
+  font-size: var(--text-base);
 }
-.study-today h3 {
+.study-today h2 {
   margin: 0 0 10px;
   font-size: var(--text-lg);
 }

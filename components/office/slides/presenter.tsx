@@ -123,6 +123,7 @@ export default function SlidesPresenter({ id }: { id: string }) {
   return (
     <Pictures.Provider value={picture}>
       <main className="osp" aria-label={t("Referentenansicht", "Presenter view")}>
+        <h1 className="sr-only">{t("Referentenansicht", "Presenter view")}</h1>
         <header className="osp-head">
           <span className="osp-time" role="timer" aria-label={t("Verstrichene Zeit", "Elapsed time")}>
             {elapsed(now - shown.startedAt)}

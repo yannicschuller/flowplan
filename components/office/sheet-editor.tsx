@@ -207,14 +207,26 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
 
   useEffect(() => (host && !readOnly ? catchTyping(host) : undefined), [host, readOnly]);
 
+  // The library's own field has no name, and comes anew with the sheet.
+  useEffect(() => {
+    if (!host) return;
+    const name = t("Inhalt der Zelle", "Cell content");
+    const label = () => {
+      const field = host.querySelector(".ic-worksheet-editor-wrapper textarea");
+      if (field && field.getAttribute("aria-label") !== name) field.setAttribute("aria-label", name);
+    };
+    const watch = new MutationObserver(label);
+    watch.observe(host, { childList: true, subtree: true });
+    label();
+    return () => watch.disconnect();
+  }, [host, t]);
+
   // The grid draws itself again after a key it knows, and this one does
   // nothing else (view.ts). Rendering it anew would throw away what is being
   // written in a cell.
   useEffect(() => {
     if (!host) return;
     library.current?.setLanguage(LIBRARY[view.language] ?? "en-US");
-    // The library's own field has no name.
-    host.querySelector(".ic-worksheet-editor-wrapper textarea")?.setAttribute("aria-label", t("Inhalt der Zelle", "Cell content"));
     view.redraw = () => {
       const root = host.querySelector(".ic-workbook-container");
       if (!root || view.still) return;

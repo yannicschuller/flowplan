@@ -1242,7 +1242,7 @@ export default function DatabaseChart({
       <div className="chart-heading">
         <div>
           {/* In a tile with several values the legend names them. */}
-          {!(valuesFolded && measured) && <h3>{title}</h3>}
+          {!(valuesFolded && measured) && (valuesFolded ? <h3>{title}</h3> : <h2>{title}</h2>)}
           <p className="muted">
             {rows.length} {t("Einträge ·", "records ·")}{" "}{points.length} {flow ? t("Flüsse", "Flows") : t("Gruppen", "Groups")}
           </p>

@@ -115,7 +115,7 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
       await message.getByRole("button", { name: "Im Thread antworten" }).click();
       const thread = b.page.getByRole("complementary", { name: "Thread" });
       await expect(thread.getByText("Auch in den Kanal senden")).toHaveCount(0);
-      await thread.getByRole("combobox", { name: "Antworten" }).pressSequentially("Bin dabei");
+      await thread.getByRole("textbox", { name: "Antworten" }).pressSequentially("Bin dabei");
       await b.page.keyboard.press("Enter");
       await expect(thread.locator("[data-chat-message]").filter({ hasText: "Bin dabei" })).toBeVisible({ timeout: 30_000 });
       await thread.getByRole("button", { name: "Thread schließen" }).click();

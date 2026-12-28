@@ -95,7 +95,7 @@
   overscroll-behavior: contain;
   padding-right: 2px;
 }
-.wb-lib-results h3 {
+.wb-lib-results h2 {
   margin: 10px 0 6px;
   font-size: var(--text-xs);
   font-weight: 600;

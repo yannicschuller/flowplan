@@ -19,7 +19,8 @@ test("Tab does not leave an open menu, and Escape leads back to its button", asy
   const button = page.locator(".topbar").getByRole("button", { name: "Seitenaktionen" });
   await button.focus();
   await page.keyboard.press("Enter");
-  const menu = page.locator("[data-radix-menu-content]").first();
+  // On phones the page's actions are a sheet of their own.
+  const menu = page.locator(info.project.name === "mobile" ? '[role="dialog"]' : "[data-radix-menu-content]").first();
   await expect(menu).toBeVisible();
   for (const key of ["Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
     await page.keyboard.press(key);

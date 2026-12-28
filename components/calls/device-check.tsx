@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { Microphone, MicrophoneSlash, SpeakerHigh, VideoCamera, VideoCameraSlash } from "@phosphor-icons/react";
 import { JOIN_DEFAULT, JOIN_KEY, audioLevel, litBars, parseJoinMedia } from "@/lib/calls/prejoin";
 import { useT } from "../i18n";
-import { SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
+import { GroupHeading, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
 import type { JoinStart } from "./call-session";
 import { listDevices, outputSelectable, readDeviceChoice, writeDeviceChoice, type Device, type DeviceChoice } from "./media";
 import "@/app/device-check.css";
@@ -203,69 +203,71 @@ export function DeviceCheck({
     .join("")
     .toUpperCase();
   return (
-    <div className="dc">
-      <div className="dc-stage" data-video={preview ? "true" : "false"}>
-        {preview ? (
-          <video ref={video} className="dc-video" autoPlay playsInline muted aria-label={t("Vorschau deiner Kamera", "Preview of your camera")} />
-        ) : (
-          <div className="dc-placeholder">
-            {picture && brokenPicture !== picture ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="dc-initials dc-picture" src={picture} alt="" onError={() => setBrokenPicture(picture)} />
-            ) : (
-              <span className="dc-initials" aria-hidden>
-                {initials || "?"}
-              </span>
-            )}
-            <span>{camError && value.cam ? t("Kein Zugriff auf die Kamera", "No access to the camera") : t("Kamera aus", "Camera off")}</span>
+    <GroupHeading.Provider value="h2">
+      <div className="dc">
+        <div className="dc-stage" data-video={preview ? "true" : "false"}>
+          {preview ? (
+            <video ref={video} className="dc-video" autoPlay playsInline muted aria-label={t("Vorschau deiner Kamera", "Preview of your camera")} />
+          ) : (
+            <div className="dc-placeholder">
+              {picture && brokenPicture !== picture ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="dc-initials dc-picture" src={picture} alt="" onError={() => setBrokenPicture(picture)} />
+              ) : (
+                <span className="dc-initials" aria-hidden>
+                  {initials || "?"}
+                </span>
+              )}
+              <span>{camError && value.cam ? t("Kein Zugriff auf die Kamera", "No access to the camera") : t("Kamera aus", "Camera off")}</span>
+            </div>
+          )}
+          <div className="dc-toggles" role="group" aria-label={t("So trittst du bei", "How you join")}>
+            <button type="button" className="dc-toggle" aria-pressed={value.mic} data-on={value.mic} onClick={() => update({ ...value, mic: !value.mic })}>
+              {value.mic ? <Microphone size={18} aria-hidden /> : <MicrophoneSlash size={18} aria-hidden />}
+              <span>{value.mic ? t("Mit Mikrofon", "With microphone") : t("Stumm", "Muted||microphone")}</span>
+            </button>
+            <button type="button" className="dc-toggle" aria-pressed={value.cam} data-on={value.cam} onClick={() => update({ ...value, cam: !value.cam })}>
+              {value.cam ? <VideoCamera size={18} aria-hidden /> : <VideoCameraSlash size={18} aria-hidden />}
+              <span>{value.cam ? t("Mit Kamera", "With camera") : t("Ohne Kamera", "Without camera")}</span>
+            </button>
           </div>
-        )}
-        <div className="dc-toggles" role="group" aria-label={t("So trittst du bei", "How you join")}>
-          <button type="button" className="dc-toggle" aria-pressed={value.mic} data-on={value.mic} onClick={() => update({ ...value, mic: !value.mic })}>
-            {value.mic ? <Microphone size={18} aria-hidden /> : <MicrophoneSlash size={18} aria-hidden />}
-            <span>{value.mic ? t("Mit Mikrofon", "With microphone") : t("Stumm", "Muted||microphone")}</span>
-          </button>
-          <button type="button" className="dc-toggle" aria-pressed={value.cam} data-on={value.cam} onClick={() => update({ ...value, cam: !value.cam })}>
-            {value.cam ? <VideoCamera size={18} aria-hidden /> : <VideoCameraSlash size={18} aria-hidden />}
-            <span>{value.cam ? t("Mit Kamera", "With camera") : t("Ohne Kamera", "Without camera")}</span>
+        </div>
+        <div className="dc-level">
+          <Microphone size={16} aria-hidden />
+          <span className="dc-meter" role="meter" aria-label={t("Pegel des Mikrofons", "Microphone level")} aria-valuemin={0} aria-valuemax={BARS} aria-valuenow={lit} data-active={lit > 0}>
+            {Array.from({ length: BARS }, (_, i) => (
+              <span key={i} className="dc-bar" data-lit={i < lit} />
+            ))}
+          </span>
+          <button
+            type="button"
+            className="button compact"
+            disabled={testing}
+            onClick={() => {
+              setTesting(true);
+              void testSound(choice.audiooutput).finally(() => window.setTimeout(() => setTesting(false), 900));
+            }}
+          >
+            <SpeakerHigh size={14} aria-hidden /> {t("Testton", "Test sound")}
           </button>
         </div>
-      </div>
-      <div className="dc-level">
-        <Microphone size={16} aria-hidden />
-        <span className="dc-meter" role="meter" aria-label={t("Pegel des Mikrofons", "Microphone level")} aria-valuemin={0} aria-valuemax={BARS} aria-valuenow={lit} data-active={lit > 0}>
-          {Array.from({ length: BARS }, (_, i) => (
-            <span key={i} className="dc-bar" data-lit={i < lit} />
-          ))}
-        </span>
-        <button
-          type="button"
-          className="button compact"
-          disabled={testing}
-          onClick={() => {
-            setTesting(true);
-            void testSound(choice.audiooutput).finally(() => window.setTimeout(() => setTesting(false), 900));
-          }}
-        >
-          <SpeakerHigh size={14} aria-hidden /> {t("Testton", "Test sound")}
-        </button>
-      </div>
-      {micError && <p className="dc-note">{t("Kein Zugriff aufs Mikrofon – erlaube es im Browser.", "No access to the microphone – allow it in the browser.")}</p>}
-      <SettingsDisclosure label={t("Kamera, Mikrofon und Lautsprecher wählen", "Choose camera, microphone and speaker")}>
-        <SettingsGroup className="dc-devices">
-          <SettingsRow label={t("Mikrofon", "Microphone")} className="dc-row" wide>
-            {select("audioinput", t("Mikrofon", "Microphone"))}
-          </SettingsRow>
-          <SettingsRow label={t("Kamera", "Camera")} className="dc-row" wide>
-            {select("videoinput", t("Kamera", "Camera"))}
-          </SettingsRow>
-          {outputSelectable() && of("audiooutput").length > 0 && (
-            <SettingsRow label={t("Lautsprecher", "Speaker")} className="dc-row" wide>
-              {select("audiooutput", t("Lautsprecher", "Speaker"))}
+        {micError && <p className="dc-note">{t("Kein Zugriff aufs Mikrofon – erlaube es im Browser.", "No access to the microphone – allow it in the browser.")}</p>}
+        <SettingsDisclosure label={t("Kamera, Mikrofon und Lautsprecher wählen", "Choose camera, microphone and speaker")}>
+          <SettingsGroup className="dc-devices">
+            <SettingsRow label={t("Mikrofon", "Microphone")} className="dc-row" wide>
+              {select("audioinput", t("Mikrofon", "Microphone"))}
             </SettingsRow>
-          )}
-        </SettingsGroup>
-      </SettingsDisclosure>
-    </div>
+            <SettingsRow label={t("Kamera", "Camera")} className="dc-row" wide>
+              {select("videoinput", t("Kamera", "Camera"))}
+            </SettingsRow>
+            {outputSelectable() && of("audiooutput").length > 0 && (
+              <SettingsRow label={t("Lautsprecher", "Speaker")} className="dc-row" wide>
+                {select("audiooutput", t("Lautsprecher", "Speaker"))}
+              </SettingsRow>
+            )}
+          </SettingsGroup>
+        </SettingsDisclosure>
+      </div>
+    </GroupHeading.Provider>
   );
 }

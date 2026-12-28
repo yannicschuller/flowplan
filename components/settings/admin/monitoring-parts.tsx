@@ -186,7 +186,7 @@ export const eventTone = (e: MonitoringEvent): Tone => (e.level === "error" ? "e
 export function EventList({ events }: { events: MonitoringEvent[] }) {
   const t = useT();
   return (
-    <ul className="mon-events">
+    <ul className="mon-events" tabIndex={0} aria-label={t("Ereignisse", "Events")}>
       {events.map((e, i) => {
         const text = eventText(e, t);
         const tone = eventTone(e);

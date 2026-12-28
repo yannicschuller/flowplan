@@ -950,7 +950,7 @@ export default function DatabaseCalendar({
                   )}
                 >
                   <div className="calendar-agenda-heading">
-                    <h4>{dayLabel(shownDay.date)}</h4>
+                    <h3>{dayLabel(shownDay.date)}</h3>
                     {canEdit && (
                       <button
                         className="button compact"

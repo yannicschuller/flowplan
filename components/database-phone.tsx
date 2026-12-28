@@ -546,7 +546,7 @@ export function PhoneGroupHeader({
 }) {
   const t = useT();
   return (
-    <h3 className="phone-group-head">
+    <h2 className="phone-group-head">
       <button type="button" aria-expanded={!folded} onClick={() => onFold(!folded)}>
         <CaretDown size={14} className="phone-group-caret" aria-hidden />
         <span className="phone-group-label">{chip ?? label}</span>
@@ -555,7 +555,7 @@ export function PhoneGroupHeader({
         </span>
         <span className="sr-only">{count === 1 ? t("1 Eintrag", "1 record") : t(`${count} Einträge`, `${count} records`)}</span>
       </button>
-    </h3>
+    </h2>
   );
 }
 

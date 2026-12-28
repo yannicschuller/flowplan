@@ -97,9 +97,9 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await bMessage.hover();
     await bMessage.getByRole("button", { name: "Im Thread antworten" }).click();
     const thread = b.page.getByRole("complementary", { name: "Thread" });
-    await thread.getByRole("combobox", { name: "Antworten" }).fill("Mach ich!");
+    await thread.getByRole("textbox", { name: "Antworten" }).fill("Mach ich!");
     await thread.getByLabel("Auch in den Kanal senden").check();
-    await thread.getByRole("combobox", { name: "Antworten" }).press("Enter");
+    await thread.getByRole("textbox", { name: "Antworten" }).press("Enter");
     await expect(thread.locator("[data-chat-message]").filter({ hasText: "Mach ich!" })).toBeVisible();
     await expect(oMessage.getByRole("button", { name: "1 Antwort" })).toBeVisible({ timeout: 30_000 });
     await expect(o.page.locator("[data-chat-message]").filter({ hasText: "Mach ich!" })).toBeVisible({ timeout: 30_000 });

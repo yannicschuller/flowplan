@@ -84,7 +84,7 @@ test("spreadsheets dropped into a document: cards, the viewer with sheets, filte
   await expect(list).toBeVisible({ timeout: 20_000 });
   await drop(page, [{ name: "alt.xls", type: "application/vnd.ms-excel", data: Buffer.from("d0cf11e0a1b11ae1", "hex") }]);
   // The old format: only the download, which the card says.
-  const old = editor.getByRole("link", { name: "„alt.xls“ herunterladen" });
+  const old = editor.getByRole("link", { name: /^alt\.xls .*nur Download/ });
   await expect(old).toBeVisible({ timeout: 20_000 });
   await expect(old).toContainText("Excel 97–2003 · nur Download");
   await expect(old).toHaveAttribute("download", "alt.xls");

@@ -56,20 +56,18 @@ const COLLECT = `async (tags) => {
     while (at.parentElement && at.parentElement !== document.body) at = at.parentElement;
     return "body > " + tag(at) + (at.id && !/\\d|:|radix/.test(at.id) ? "#" + at.id : "") + classes(at).map((c) => "." + c).join("");
   };
+  const result = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"], iframes: false });
   // While a menu is open its library hides everything else from screen
   // readers and keeps the focus in the menu: Tab never gets to what axe then
-  // calls hidden but focusable (tests/browser/menu-focus.spec.ts), and the
-  // page's own landmarks are gone for as long. Looked at as it is without
-  // the menu's marks, so what the page itself hides still counts.
-  const hidden = [...document.querySelectorAll('[data-aria-hidden="true"][aria-hidden="true"]')];
-  for (const el of hidden) el.removeAttribute("aria-hidden");
-  const result = await window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"], iframes: false });
-  for (const el of hidden) el.setAttribute("aria-hidden", "true");
+  // calls hidden but focusable (tests/browser/menu-focus.spec.ts). What the
+  // page itself hides still counts.
+  const covered = (el) => !!el && !!el.closest('[data-aria-hidden="true"]') && ![...document.querySelectorAll('[aria-hidden="true"]:not([data-aria-hidden])')].some((own) => own.contains(el));
   return result.violations.flatMap((v) =>
-    v.nodes.map((n) => {
+    v.nodes.flatMap((n) => {
       const target = n.target[n.target.length - 1];
       let el = null;
       try { el = document.querySelector(Array.isArray(target) ? target[target.length - 1] : target); } catch {}
+      if (v.id === "aria-hidden-focus" && covered(el)) return [];
       const data = [...n.any, ...n.all, ...n.none].map((c) => c.data).find((d) => d && d.contrastRatio);
       return {
         rule: v.id,

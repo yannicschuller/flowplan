@@ -4696,7 +4696,7 @@ export default function Whiteboard({
       </div>
       {panelShown.map((s) => (
         <section key={s.key} aria-label={s.title}>
-          <h3>{s.title}</h3>
+          <h2>{s.title}</h2>
           <div className={tiles ? "wb-sheet-grid" : "wb-plus-grid"}>
             {s.items.map((a) => (
               <button

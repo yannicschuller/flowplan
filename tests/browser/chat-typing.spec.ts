@@ -72,11 +72,11 @@ test("typing indicator: shown while one writes, gone after sending", async ({ br
     await oMessage.hover();
     await oMessage.getByRole("button", { name: "Im Thread antworten" }).click();
     const bThread = b.page.getByRole("complementary", { name: "Thread" });
-    await bThread.getByRole("combobox", { name: "Antworten" }).pressSequentially("Moment");
+    await bThread.getByRole("textbox", { name: "Antworten" }).pressSequentially("Moment");
     const oThread = o.page.getByRole("complementary", { name: "Thread" });
     await expect(oThread.locator("[data-chat-typing]")).toHaveText("Ben Bauer schreibt …", { timeout: 30_000 });
     // Leaving the field ends it.
-    await bThread.getByRole("combobox", { name: "Antworten" }).blur();
+    await bThread.getByRole("textbox", { name: "Antworten" }).blur();
     await expect(oThread.locator("[data-chat-typing]")).toHaveText("", { timeout: 15_000 });
 
     // "Anzeigen, wenn ich schreibe" off: Ben sees nothing of Olga's typing.

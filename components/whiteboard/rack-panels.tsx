@@ -470,7 +470,7 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
       <div className="wb-lib-results">
         {!query.trim() && (
           <section aria-label="Racks">
-            <h3>Racks</h3>
+            <h2>Racks</h2>
             <div className="wb-rack-presets">
               {rackPresets.map((u) => (
                 <button
@@ -496,13 +496,13 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
         )}
         {groups.map((g) => (
           <section key={g.id} aria-label={t(...g.name)}>
-            <h3>{t(...g.name)}</h3>
+            <h2>{t(...g.name)}</h2>
             <div className="wb-rack-lib-list">{g.list.map((d) => deviceButton(d.key, t(...d.name), templateDevice(d), undefined))}</div>
           </section>
         ))}
         {!!ownFound.length && (
           <section aria-label={t("Eigene Geräte", "Own devices")}>
-            <h3>{t("Eigene Geräte", "Own devices")}</h3>
+            <h2>{t("Eigene Geräte", "Own devices")}</h2>
             <div className="wb-rack-lib-list">
               {ownFound.map((o) =>
                 deviceButton(

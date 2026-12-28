@@ -360,6 +360,8 @@ button.ui-chip[aria-expanded="true"] {
   height: auto;
   width: var(--space-6);
   margin-inline: calc((var(--space-4) - var(--space-6)) / 2);
+  position: relative;
+  z-index: 1;
   padding: 0;
   border-radius: var(--radius-xs);
   color: var(--muted);
