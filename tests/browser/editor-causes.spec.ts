@@ -14,6 +14,8 @@ async function open(page: Page, title: string, html: string) {
     return response.json();
   };
   await command({ action: "profile.onboarded" });
+  // The text menu shows itself on a selection (other specs switch it off).
+  await command({ action: "profile.textMenu", textMenu: "computer" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const host = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title });
   const { htmlState } = await import("../../lib/document-server");
