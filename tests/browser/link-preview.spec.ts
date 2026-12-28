@@ -71,6 +71,11 @@ test("the open page's own name in the path shows no preview", async ({ page }, i
   await page.waitForTimeout(1200);
   await expect(page.locator(".link-preview")).toHaveCount(0);
   // The page above it still shows its card.
+  // Playwright scrolls the path to the name first, and scrolling closes a
+  // card: pointed at once more it stands still.
+  await path.locator(`a[href*="${above.id}"]`).hover();
+  await page.waitForTimeout(300);
+  await page.locator(".page-content, main").first().hover({ position: { x: 5, y: 300 } });
   await path.locator(`a[href*="${above.id}"]`).hover();
   await expect(page.locator(".link-preview")).toBeVisible();
 });
