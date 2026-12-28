@@ -19826,7 +19826,8 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-size: var(--text-sm);
   font-weight: 550;
   white-space: nowrap;
-  background: var(--paint-grey-95);
+  /* Mixed, so it stands out on a grey card as well as on the page. */
+  background: color-mix(in srgb, var(--paint-blue-50) 10%, transparent);
   color: var(--paint-blue-50);
 }
 .status-badge.ok {
@@ -38963,6 +38964,11 @@ td.ai-filled {
   .configurable-table th.sticky-col-lead {
     min-width: 0;
     max-width: var(--pinned-column-max);
+  }
+  /* The collapsed border left of it scrolls away with the column before: a
+     pixel of what scrolls under showed there. */
+  .configurable-table tbody td.sticky-col-lead {
+    left: -1px;
   }
   /* Further frozen columns (#1172) scroll: two or more pinned columns left
      no room for the rest; the first one keeps the edge's shadow. */

@@ -388,7 +388,7 @@
     margin-top: 4px;
   }
   /* By touch the first line has the whole width: the time stands at the end
-     of the second one, and no arrow – a tap on the row opens it, the ⋯ menu
+     of the second one, and no caret – a tap on the row opens it, the ⋯ menu
      says so too. */
   @media (hover: none), (any-pointer: coarse) {
     .inbox .notification-row {
@@ -422,8 +422,16 @@
         grid-area: 1 / 4;
       }
     }
-    .inbox .notification-row > :is(.inbox-caret, .notification-open) {
+    .inbox .notification-row > .inbox-caret {
       display: none;
+    }
+    /* A formatted message has links of its own: its arrow is the row's only
+       button and stays. */
+    .inbox .notification-row.formatted {
+      grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+      > .notification-open {
+        grid-area: 1 / 5;
+      }
     }
   }
   /* Beside the first line, not beside the button below it. */

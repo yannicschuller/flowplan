@@ -38,11 +38,16 @@ const { default: RichTextEditor } = await import("../components/rich-text-editor
 
 // Without act(): React draws when it finds time, as in the browser.
 const drawn = () => new Promise((done) => setTimeout(done, 60));
+// On a loaded machine that takes longer: until it is there.
+async function until(done: () => boolean) {
+  for (const end = Date.now() + 20_000; !done() && Date.now() < end; ) await drawn();
+}
 async function mount(element: React.ReactElement) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   root.render(element);
+  await until(() => !!(host.querySelector(".ProseMirror") as unknown as { editor?: Editor } | null)?.editor);
   await drawn();
   const editor = (host.querySelector(".ProseMirror") as unknown as { editor: Editor }).editor;
   return { host, editor, root, press: () => host.querySelector<HTMLButtonElement>("button.send")!.click() };
@@ -68,6 +73,7 @@ test("a comment is sent as typed, also before its last letters are drawn", async
   assert.deepEqual(sent, ["Follow-up task"]);
   // Emptied after sending; the next one by the form alone (⌘ Enter).
   await drawn();
+  await until(() => view.editor.getText() === "");
   assert.equal(view.editor.getText(), "");
   type(view.editor, "Second");
   view.host.querySelector("form")!.requestSubmit();
@@ -91,16 +97,20 @@ test("a comment drawn late does not take back what was typed since; one from out
   // The first letters are drawn only now.
   set(first);
   await drawn();
+  await until(() => view.editor.getText() === "Follow-up task");
   assert.equal(view.editor.getText(), "Follow-up task");
   set(whole);
   await drawn();
+  await until(() => view.editor.getText() === "Follow-up task");
   assert.equal(view.editor.getText(), "Follow-up task");
   // Emptied by the form, then put back after sending failed.
   set({ body: "", content: null });
   await drawn();
+  await until(() => view.editor.getText() === "");
   assert.equal(view.editor.getText(), "");
   set(whole);
   await drawn();
+  await until(() => view.editor.getText() === "Follow-up task");
   assert.equal(view.editor.getText(), "Follow-up task");
   view.root.unmount();
 });
@@ -133,5 +143,29 @@ test("a formatted text with a save button beside it is saved as typed", async ()
   type(view.editor, "The whole text");
   view.press();
   assert.deepEqual(saved, ["The whole text"]);
+  view.root.unmount();
+});
+
+test("a tick box right after typing is ticked, and the text is still sent whole", async () => {
+  const saved: string[] = [];
+  function Settings() {
+    const [value, setValue] = useState("");
+    const [on, setOn] = useState(false);
+    return h(
+      "div",
+      null,
+      h(RichTextEditor, { value, onChange: setValue, commit: "change", label: "Beschreibung", formats: "form" }),
+      h("input", { type: "checkbox", checked: on, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setOn(event.target.checked) }),
+      h("button", { type: "button", className: "send", onClick: () => void saved.push(`${value} ${on}`) }),
+    );
+  }
+  const view = await mount(h(Settings));
+  const box = view.host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  type(view.editor, "The whole text");
+  box.click();
+  await drawn();
+  assert.equal(box.checked, true);
+  view.press();
+  assert.deepEqual(saved, ["The whole text true"]);
   view.root.unmount();
 });
