@@ -132,15 +132,15 @@ test("copying a code block and text shows that it worked or failed (#707)", asyn
   await expect(copy).toHaveText("Kopiert");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("const a = 1;");
   await expect(copy).toHaveText("Kopieren", { timeout: 5000 });
-  // A denied clipboard: the code stands on the page already, so it is selected
-  // there to copy by hand (components/confirm-button.tsx), with a message.
+  // A denied clipboard: the editor would undo a selection of the code, so the
+  // text stands in a field to copy by hand (components/confirm-button.tsx).
   await page.evaluate(() => {
     navigator.clipboard.writeText = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
   });
   await editor.locator("pre").first().hover();
   await copy.click();
-  await expect(page.locator(".toast")).toContainText("Kopieren ging nicht");
-  await expect.poll(() => page.evaluate(() => getSelection()?.toString().trim())).toBe("const a = 1;");
+  await expect(page.locator(".copy-by-hand")).toHaveValue("const a = 1;");
+  await expect(page.locator(".copy-by-hand")).toBeFocused();
   await expect(copy).toHaveText("Kopieren");
 
   // The text menu's "Kopieren": a toast for success and failure.
