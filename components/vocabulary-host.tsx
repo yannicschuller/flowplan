@@ -11,11 +11,11 @@
 // and drawn by the app's read-only document.
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { ArrowSquareOut, BookOpenText } from "@phosphor-icons/react";
-import { openModeOf, requestOpen } from "@/lib/open-place";
-import { pageLocationHash } from "@/lib/page-location";
+import { openFromCard } from "@/lib/open-place";
+import { inAppPageHash, pageLocationHash } from "@/lib/page-location";
 import { VOCABULARY_ATTRIBUTE, type VocabularyExplanation } from "@/lib/vocabulary-mark";
 import { useT } from "./i18n";
 import { InlineText } from "./inline-text";
@@ -223,8 +223,21 @@ function VocabularyCard() {
   const [pageId, rowId] = key.split(":");
   const href = `/${pageLocationHash({ pageId, rowId })}`;
   const title = data?.title || target.textContent || "";
+  // "Open record" and the explanation's links to pages and records open here,
+  // in the frame the term stands in: their stored target="_blank" would open
+  // a new tab, in the desktop app a new window (#1876). The page-wide handler
+  // (components/link-preview.tsx) leaves the cards alone. Other links keep
+  // their new tab.
+  const follow = (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button > 1) return;
+    const link = (event.target as Element).closest?.("a[href]");
+    const hash = link && inAppPageHash(link.getAttribute("href") || "", location.href);
+    if (!hash || !openFromCard(event, hash, target)) return;
+    event.preventDefault();
+    close.current();
+  };
   return createPortal(
-    <div ref={card} className="link-preview vocabulary-preview" role="dialog" aria-label={title} tabIndex={-1} data-layer="" data-term={rowId}>
+    <div ref={card} className="link-preview vocabulary-preview" role="dialog" aria-label={title} tabIndex={-1} data-layer="" data-term={rowId} onClick={follow} onAuxClick={follow}>
       <div className="vocabulary-preview-body">
         <div className="vocabulary-preview-head">
           <strong>{title}</strong>
@@ -242,19 +255,7 @@ function VocabularyCard() {
           <p className="muted">{t("Noch keine Erklärung.", "No explanation yet.")}</p>
         )}
         <div className="vocabulary-preview-foot">
-          <a
-            href={href}
-            onClick={(event) => {
-              event.preventDefault();
-              close.current();
-              // In the frame the term stands in; ⌘/Ctrl opens a tab.
-              const hash = href.slice(1);
-              const mode = openModeOf(event);
-              if (mode !== "here") {
-                if (!requestOpen(hash, mode, target)) window.open(href, "_blank", "noopener,noreferrer");
-              } else if (!(target.closest(".split-pane") && requestOpen(hash, "here", target))) location.hash = hash;
-            }}
-          >
+          <a href={href}>
             <ArrowSquareOut size={14} aria-hidden /> {data?.truncated ? t("Weiterlesen im Eintrag", "Read on in the record") : t("Eintrag öffnen", "Open record")}
           </a>
           {data?.vocabulary && (
