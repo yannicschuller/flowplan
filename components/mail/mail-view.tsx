@@ -171,6 +171,7 @@ function MessageRow({
         href={href}
         aria-current={selected ? "true" : undefined}
         aria-haspopup="menu"
+        data-click-chooses=""
         onClick={(event) => {
           if (press.current?.opened) {
             event.preventDefault();

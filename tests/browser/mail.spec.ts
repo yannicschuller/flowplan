@@ -774,11 +774,13 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await expect(bar).toHaveCount(0);
 
     // Ctrl/Cmd+click: chosen, not opened, and no new tab.
+    const tabs = await page.locator(".frame-tab").count();
     await links.nth(0).click({ modifiers: ["ControlOrMeta"] });
     await expect(bar).toContainText("1 ausgewählt");
     await expect(rows.nth(0)).toHaveAttribute("data-chosen", "");
     await expect(links.nth(0)).toContainText(", ausgewählt");
     await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+    await expect(page.locator(".frame-tab")).toHaveCount(tabs);
     // Shift+click: the range; Ctrl+click takes one out again.
     await links.nth(2).click({ modifiers: ["Shift"] });
     await expect(bar).toContainText("3 ausgewählt");
@@ -813,7 +815,8 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await expect.poll(() => count("Trash")).toBe(4);
 
     // In the trash for good, and only after the question.
-    await page.locator(".mail-sidebar").getByRole("button", { name: "Papierkorb", exact: true }).click();
+    await page.getByRole("tab", { name: "Mail" }).click();
+    await page.locator(".mail-sidebar .ui-list-row").filter({ hasText: "Papierkorb" }).getByRole("button").click();
     await expect(rows).toHaveCount(3, { timeout: 30_000 });
     await links.nth(0).click({ modifiers: ["ControlOrMeta"] });
     await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
@@ -888,7 +891,8 @@ test("mail: website icons – off by default, the initials at once, the icon fro
     await expect(rows.filter({ hasText: "Retro am Donnerstag" }).locator(".mail-row-avatar")).toHaveText("JW");
     expect([...asked].sort()).toEqual(["newsletter.test", "partner.test", "team.test"]);
 
-    await page.locator(".mail-sidebar").getByRole("button", { name: "Spam", exact: true }).click();
+    await page.getByRole("tab", { name: "Mail" }).click();
+    await page.locator(".mail-sidebar .ui-list-row").filter({ hasText: "Spam" }).getByRole("button").click();
     await expect(rows.filter({ hasText: "Gewonnen" }).locator(".mail-row-avatar")).toHaveText("W");
     expect(asked).not.toContain("spam-domain.test");
   } finally {
@@ -966,7 +970,7 @@ test("mail: an account collapsed to its chosen folders, the open one always ther
     await page.reload();
     await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible({ timeout: 20_000 });
     await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
-    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await page.locator("form").getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(rows).toHaveCount(3, { timeout: 60_000 });
     await page.getByRole("tab", { name: "Mail" }).click();
     await expect(folder("Posteingang")).toBeVisible({ timeout: 30_000 });
