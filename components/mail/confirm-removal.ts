@@ -1,6 +1,6 @@
 // The question before mails are deleted for good (docs/specs/mail.md
 // "Choosing several rows"): from the trash, or in a mailbox without one. The
-// same for the Delete key, the selection's bar and a row's menu. True: go on
+// same for the Delete key, the open mail, the selection's bar and a row's menu. True: go on
 // (also when the mails only move to the trash, which asks nothing).
 import { confirmDanger } from "../confirm-dialog";
 import type { MailRuntime } from "./runtime";
