@@ -20,6 +20,8 @@ Du wählst die Kalender in den App-Einstellungen unter **Kalender** (bis App 1.6
 
 Bei der ersten Übernahme legt Flowplan die Datenbank **„Kalender (Gerät)“** an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.
 
+Flowplan kann die Datenbank auch in einem anderen Bereich anlegen {since=0.17.1}. In den Apps nach Version 1.6.2 wählst du den Bereich vor der ersten Übernahme aus, aus allen Bereichen, in denen du schreiben darfst, außer verschlüsselten. In einem geteilten Bereich sehen alle mit Zugriff die Termine. Ein Kalender, den du schon übernimmst, behält seine Datenbank; soll sie woanders liegen, verschieb sie wie jede andere Seite. Auch bei Kalendern, die du über einen Link oder CalDAV unter **Einstellungen → Kalender & Issues → Kalender verbinden** verbindest, wählst du für eine neue Datenbank den Bereich.
+
 Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, geänderte werden aktualisiert, und Termine, die es auf dem Gerät nicht mehr gibt, wandern in den Papierkorb.
 
 ## Nur lesend {since=0.16.0}

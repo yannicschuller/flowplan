@@ -43,8 +43,8 @@ import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { all, id, lockFor, nowText, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
-import { pageRole, requireMember } from "./permissions";
-import { isEncryptedPage } from "./e2ee-server";
+import { pageRole, requireMember, writableSpaceIds } from "./permissions";
+import { isEncryptedPage, requirePlaintextSpace } from "./e2ee-server";
 import { ct } from "./content-locale";
 import { allow } from "./action-limits";
 import { requireModule } from "./instance-modules";
@@ -56,7 +56,8 @@ import { hasOffset, validZone } from "./date-values";
 import { privateSpace } from "./personal-tasks";
 import { CALENDAR_COLOR } from "./calendar-color";
 import { DEVICE_FIELDS, DEVICE_FIELD_IDS } from "./device-calendar-records";
-import type { Field, Identity, Page, View } from "./types";
+import { SPACE_ORDER } from "./space-order";
+import type { Field, Identity, Page, Space, View } from "./types";
 
 const api = import("./api");
 
@@ -126,6 +127,9 @@ export const syncInput = z.object({
   // Connect again a calendar that was disconnected in Flowplan or whose
   // database was deleted (the sync is refused with 410 until then).
   restart: z.boolean().optional(),
+  // Where the first sync makes the database (#1887); without one, in the
+  // person's first private space. Later syncs leave it alone.
+  spaceId: z.uuid().nullish(),
 });
 export const unlinkInput = z.object({ deviceId: deviceIdSchema, calendarId: calendarIdSchema });
 // The calendar and the one whose database stays.
@@ -275,10 +279,37 @@ async function waits(link: LinkRow, now: number) {
   return !!lead && lead.page_id === link.page_id && (lead.last_sync_at ?? 0) > now - STANDBY_AFTER_MS;
 }
 
-async function createDatabase(user: Identity, workspaceId: string, source: z.infer<typeof syncInput>["source"]) {
-  const space = await privateSpace(user, workspaceId);
+// The spaces a new calendar database can go into (#1887): those the person
+// may write in, never an encrypted one. A sub-space with the names above it.
+export type DeviceCalendarSpace = { id: string; name: string; private: boolean };
+export async function deviceCalendarSpaces(user: Identity, workspaceId: string): Promise<DeviceCalendarSpace[]> {
+  await requireMember(user, workspaceId);
+  const spaces = await all<Space & { encrypted?: number }>(`SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY ${SPACE_ORDER}`, workspaceId);
+  const writable = new Set(await writableSpaceIds(user, workspaceId, spaces));
+  const byId = new Map(spaces.map((s) => [s.id, s]));
+  return spaces
+    .filter((s) => writable.has(s.id) && !s.encrypted)
+    .map((s) => {
+      const names = [s.name];
+      // Only names the person may read; at most as deep as sub-spaces go.
+      for (let up = s.parent_id ? byId.get(s.parent_id) : undefined; up && writable.has(up.id) && names.length < 8; up = up.parent_id ? byId.get(up.parent_id) : undefined) names.unshift(up.name);
+      return { id: s.id, name: names.join(" / "), private: s.visibility === "private" };
+    });
+}
+
+// The space asked for, else the person's first private one.
+async function spaceFor(user: Identity, workspaceId: string, spaceId: string | null | undefined) {
+  if (!spaceId) return (await privateSpace(user, workspaceId)).id;
+  const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=? AND deleted_at IS NULL", spaceId, workspaceId);
+  if (!space || !(await writableSpaceIds(user, workspaceId, [space])).length) throw new HttpError(404, "Bereich nicht gefunden.");
+  await requirePlaintextSpace(space);
+  return space.id;
+}
+
+async function createDatabase(user: Identity, workspaceId: string, source: z.infer<typeof syncInput>["source"], wanted: string | null | undefined) {
+  const spaceId = await spaceFor(user, workspaceId, wanted);
   const title = `${source.title.trim() || ct("Kalender", "Calendar")}${source.deviceName.trim() ? ` (${source.deviceName.trim()})` : ""}`.slice(0, 300);
-  const made = (await (await api).command(user, { action: "page.create", workspaceId, spaceId: space.id, title, kind: "database", databaseKind: "empty" }, true)) as { id: string };
+  const made = (await (await api).command(user, { action: "page.create", workspaceId, spaceId, title, kind: "database", databaseKind: "empty" }, true)) as { id: string };
   const setup = deviceCalendarSetup();
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(setup.fields), JSON.stringify(setup.views), made.id);
   await run("UPDATE pages SET icon=? WHERE id=?", "📅", made.id);
@@ -333,7 +364,7 @@ export async function syncDeviceCalendar(user: Identity, raw: unknown): Promise<
       throw new HttpError(409, "Dieser Kalender wird schon in einen anderen Arbeitsbereich übernommen.");
     let databaseCreated = false;
     if (!link || link.unlinked_at) {
-      const pageId = await createDatabase(writer, input.workspaceId, source);
+      const pageId = await createDatabase(writer, input.workspaceId, source, input.spaceId);
       databaseCreated = true;
       if (link)
         await run(

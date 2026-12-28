@@ -11177,7 +11177,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/display/notes`, {}, options);
   }
 
-  /** Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
+  /** Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in `spaceId`, or else in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync) */
   async deviceCalendarSync(body: {
     workspaceId: string;
     source: {
@@ -11214,6 +11214,8 @@ export class FlowplanClient {
       timeZone?: string | null;
     })[];
     restart?: boolean;
+    /** Since 0.17.1. The space the first sync (or one with `restart`) makes the database in; without one, the first private space. Later syncs ignore it */
+    spaceId?: string | null;
   }, options?: RequestOptions): Promise<{
     databaseId: string;
     created: number;
@@ -11289,6 +11291,25 @@ export class FlowplanClient {
     databaseId: string | null;
     databaseKept: boolean;
   }>("DELETE", `/api/device-calendars`, { json: body }, options);
+  }
+
+  /** Spaces a device calendar can go into — Since 0.17.1. The spaces of the workspace the caller may write in, without encrypted ones, for `spaceId` of the sync. Answered with `Cache-Control: no-store`. (GET /api/device-calendars/spaces) */
+  async deviceCalendarSpaces(query?: { workspaceId?: string }, options?: RequestOptions): Promise<{
+    spaces: {
+      id: string;
+      /** With the names of the spaces above it */
+      name: string;
+      private: boolean;
+    }[];
+  }> {
+    return this.json<{
+    spaces: {
+      id: string;
+      /** With the names of the spaces above it */
+      name: string;
+      private: boolean;
+    }[];
+  }>("GET", `/api/device-calendars/spaces`, { query }, options);
   }
 
   /** Choose a device calendar's colour — Since 0.17.0. The colour the calendar's events have in Flowplan, for the caller's own calendars only. `color: null` goes back to the device's colour (`source.color` of the sync). Later syncs never change a chosen colour. (POST /api/device-calendars/color) */

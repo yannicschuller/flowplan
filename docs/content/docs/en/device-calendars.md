@@ -20,6 +20,8 @@ You pick the calendars in the app settings under **Calendars** (up to app 1.6.1:
 
 On the first sync Flowplan makes the database **“Calendar (device)”**, for example “Private (Anna's iPhone)” – in your first private space of the workspace, never an encrypted one; without a private space it makes one called “Private”. The database opens in its calendar view.
 
+Flowplan can also make the database in another space {since=0.17.1}. The apps after version 1.6.2 let you choose the space before the first sync, from all spaces you may write in except encrypted ones. In a shared space everyone with access sees the events. A calendar you already sync keeps its database; to have it elsewhere, move the database like any other page. Calendars you connect through a link or CalDAV under **Settings → Calendars & issues → Connect a calendar** let you choose the space for a new database, too.
+
 After that the app syncs the calendar regularly: new events are added, changed ones are updated, and events that are no longer on the device go to the trash.
 
 ## Read-only {since=0.16.0}
