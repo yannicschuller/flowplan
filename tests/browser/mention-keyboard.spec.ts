@@ -101,6 +101,22 @@ test("the mention dialog is used with the arrow keys, Enter and Escape", async (
   await expect(editor).toBeFocused();
   await page.keyboard.type(" Ende");
   await expect(editor).toContainText(`@nichts ${tag} @x Ende`);
+  // "@" again right after: the closed dialog, slow on a busy page, does not
+  // take the focus from the new one ("x@").
+  await page.keyboard.type(" ");
+  await page.keyboard.press("@");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("@");
+  await expect(search).toBeFocused();
+  await page.waitForTimeout(200);
+  await expect(search).toBeFocused();
+  await page.keyboard.type("zwei");
+  await page.keyboard.press("Escape");
+  await expect(editor).toContainText("@zwei");
+  await expect(editor).toBeFocused();
   // After a letter or digit – an e-mail address – "@" is typed at once.
   await page.keyboard.type(" ada");
   await page.keyboard.press("@");
@@ -119,6 +135,38 @@ test("the mention dialog is used with the arrow keys, Enter and Escape", async (
   await expect(list.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
+});
+
+// Somebody's name picks the person, also where pages and passages say it.
+test("a person's name offers the person first", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const name = boot.user.name as string;
+  const create = async (title: string) => {
+    const response = await page.request.post("/api/command", {
+      headers: { origin },
+      data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()).id as string;
+  };
+  await create(`${name}: Notizen`);
+  const doc = await create("Text");
+  await page.goto(`/#page=${doc}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const skip = page.getByRole("button", { name: "Überspringen" });
+  if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
+  await editor.click();
+  const dialog = page.getByRole("dialog", { name: "Seite, Eintrag oder Person erwähnen" });
+  await page.keyboard.press("@");
+  await expect(dialog.getByRole("combobox")).toBeFocused();
+  await page.keyboard.type(name);
+  await expect(dialog.getByRole("option", { name: `${name}: Notizen` }).first()).toBeVisible();
+  await expect(dialog.getByRole("option").first()).toHaveText(`@${name}`);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.locator("[data-mention]").first()).toContainText(name);
 });
 
 // Records and blocks arrive from the server after the pages. A hit the user

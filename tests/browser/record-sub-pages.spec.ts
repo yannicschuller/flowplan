@@ -51,7 +51,7 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   await expect.poll(() => new URL(page.url()).hash, { timeout: 30_000 }).not.toContain("row=");
   const created = new URL(page.url()).hash.match(/page=([0-9a-f-]{36})/)![1];
   const title = page.locator(".page-title");
-  await expect(title).toHaveValue("Ohne Titel", { timeout: 30_000 });
+  await expect(title).toHaveValue("", { timeout: 30_000 });
   await title.fill(`Gesprächsnotizen ${tag}`);
   await title.press("Tab");
   await expect

@@ -4874,7 +4874,7 @@ export default function WorkspaceApp({
       // In another frame than the main one it stays there.
       const from = frameOfElement(origin);
       if (tabs.on && from && tabs.openPlace(`page=${id}`, "here", from)) return;
-      // "Ohne Titel" (#444) is selected: typing replaces it.
+      // The caret stands in its empty title (#444).
       const typing = typeAhead();
       location.hash = pageLocationHash({ pageId: id });
       typing.into("title", newPageShown(id));

@@ -276,7 +276,14 @@ export function Modal({
           aria-labelledby={undefined}
           aria-label={title}
           aria-modal="true"
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={(event) => {
+            // On a busy page this comes late (React runs the clean-up of the
+            // closed dialog before its next render at the latest). Opened
+            // again by then ("@", Escape, "@"), the focus belongs to the new
+            // one: taken from it, what is typed went into the page.
+            if (content.current && content.current !== event.target) return event.preventDefault();
+            onCloseAutoFocus?.(event);
+          }}
           onOpenAutoFocus={(event) => {
             onOpenAutoFocus?.(event);
             if (event.defaultPrevented || usingKeyboard()) return;

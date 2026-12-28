@@ -18,6 +18,11 @@
 // block replaced or moved) is a guess needed. This plugin puts endpoints of
 // the first kind back where they resolve and leaves the second kind to
 // y-tiptap.
+//
+// A caret in an empty block points to the block itself, whose end is behind
+// what someone else writes there. One keystroke later it would stand between
+// their letters ("M|ara"). It stays at the start instead, as a caret at the
+// end of a line stays in front of what others add there.
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import {
@@ -26,8 +31,9 @@ import {
   ySyncPluginKey,
 } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
+import { NewBlockText, SharedText } from "./shared-text";
 
-type Relative = { anchor: Y.RelativePosition; head: Y.RelativePosition };
+type Relative = { anchor: Y.RelativePosition; head: Y.RelativePosition; emptyBlock: boolean };
 
 // Whether the type a relative position points into still exists.
 export function positionAlive(doc: Y.Doc, position: Y.RelativePosition) {
@@ -50,6 +56,8 @@ const key = new PluginKey("remoteSelection");
 
 export const RemoteSelection = Extension.create({
   name: "remoteSelection",
+  // Whoever writes with others also needs this one.
+  addExtensions: () => [SharedText, NewBlockText],
   addProseMirrorPlugins() {
     // The selection as relative positions, taken before each Yjs
     // transaction (as y-tiptap does) and dropped after it.
@@ -70,6 +78,7 @@ export const RemoteSelection = Extension.create({
               before = {
                 anchor: absolutePositionToRelativePosition(selection.anchor, sync.type, sync.binding.mapping),
                 head: absolutePositionToRelativePosition(selection.head, sync.type, sync.binding.mapping),
+                emptyBlock: selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size,
               };
             } catch {
               before = null;
@@ -99,9 +108,13 @@ export const RemoteSelection = Extension.create({
           if (!remote || !sync?.binding || !(state.selection instanceof TextSelection)) return null;
           if (!positionAlive(sync.doc, before.anchor) || !positionAlive(sync.doc, before.head)) return null;
           try {
-            const anchor = relativePositionToAbsolutePosition(sync.doc, sync.type, before.anchor, sync.binding.mapping),
+            let anchor = relativePositionToAbsolutePosition(sync.doc, sync.type, before.anchor, sync.binding.mapping),
               head = relativePositionToAbsolutePosition(sync.doc, sync.type, before.head, sync.binding.mapping);
             if (anchor === null || head === null) return null;
+            if (before.emptyBlock) {
+              const $caret = state.doc.resolve(anchor);
+              if ($caret.parent.isTextblock) anchor = head = $caret.start();
+            }
             if (anchor === state.selection.anchor && head === state.selection.head) return null;
             return state.tr.setSelection(TextSelection.between(state.doc.resolve(anchor), state.doc.resolve(head)));
           } catch {

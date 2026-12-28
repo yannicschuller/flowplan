@@ -6,21 +6,24 @@
 // persistOnLeave). Before, only the blur saved it, and a reload after
 // typing lost the new title while the top bar said "Gespeichert".
 import { useCallback, useEffect, useRef } from "react";
+import { titleInField } from "@/lib/untitled";
 
 export const TITLE_SAVE_DELAY = 600;
 
 export type TitleSaveState = "saving" | "saved" | "failed";
 
 // What is sent next, given what the field holds and what was saved last:
-// an empty title or the saved one sends nothing.
-export function titleToSend(value: string, saved: string): string | null {
-  if (!value.trim() || value === saved) return null;
-  return value;
+// an empty field stands for a page without a name (lib/untitled.ts), the
+// saved title sends nothing.
+export function titleToSend(value: string, saved: string, untitled: string): string | null {
+  if (!value.trim()) return titleInField(saved) ? untitled : null;
+  return value === saved ? null : value;
 }
 
 export function useTitleSave({
   pageId,
   title,
+  untitled,
   onTitle,
   onState,
   delay = TITLE_SAVE_DELAY,
@@ -28,6 +31,8 @@ export function useTitleSave({
   pageId: string;
   // The title as the page has it now.
   title: string;
+  // "Ohne Titel" in the reader's language, for an emptied field.
+  untitled: string;
   // Saves the title of that page; null (or a rejection) means it failed.
   onTitle: (title: string, pageId: string) => unknown;
   // "Speichern …" while a change waits or travels, then saved or failed.
@@ -43,8 +48,8 @@ export function useTitleSave({
   // The title on its way, until it is answered.
   const travelling = useRef<{ pageId: string; title: string } | null>(null);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
-  const latest = useRef({ pageId, onTitle, onState, delay });
-  latest.current = { pageId, onTitle, onState, delay };
+  const latest = useRef({ pageId, untitled, onTitle, onState, delay });
+  latest.current = { pageId, untitled, onTitle, onState, delay };
   // Another page: its own title is the saved one.
   const shownPage = useRef(pageId);
   if (shownPage.current !== pageId) {
@@ -86,9 +91,9 @@ export function useTitleSave({
   const change = useCallback(
     (value: string) => {
       clearTimer();
-      const next = titleToSend(value, sent.current);
+      const next = titleToSend(value, sent.current, latest.current.untitled);
       if (next === null) {
-        // Back to what is saved (or empty): nothing waits any more.
+        // Back to what is saved: nothing waits any more.
         if (pending.current !== null) {
           pending.current = null;
           if (!inflight.current) latest.current.onState?.("saved");

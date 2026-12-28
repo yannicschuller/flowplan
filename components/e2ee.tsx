@@ -14,6 +14,7 @@ import type { EncryptedFolderProps } from "./encrypted-folder";
 import type { SaveStatus } from "@/lib/save-status";
 import type { Page, Space } from "@/lib/types";
 import { PageTitleField } from "./page-title-field";
+import { titleInField } from "@/lib/untitled";
 import {
   AUTOLOCK_CHOICES,
   addMember,
@@ -450,11 +451,12 @@ export function EncryptedTitleInput({
       key={`${page.id}-title-${known}-${state.unlocked}`}
       className="page-title"
       aria-label={t("Seitentitel", "Page title")}
-      defaultValue={known && state.unlocked ? (page.title_cipher ? title : "") : ""}
+      defaultValue={known && state.unlocked ? (page.title_cipher ? titleInField(title) : "") : ""}
       placeholder={state.unlocked ? t("Ohne Titel", "Untitled") : t("Verschlüsselter Titel", "Encrypted title")}
       readOnly={!editable || !state.unlocked}
       onBlur={async (e) => {
-        const value = e.target.value.trim();
+        // Emptied: a page without a name (lib/untitled.ts).
+        const value = e.target.value.trim() || (page.title_cipher && titleInField(title) ? t("Ohne Titel", "Untitled") : "");
         if (!value || value === title) return;
         try {
           await onSave(await encryptTitle(page.space_id, page.id, value));
