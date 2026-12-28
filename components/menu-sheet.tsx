@@ -9,7 +9,7 @@
 // and the keyboard (app/mobile-ux.css, .menu-sheet). Its items, roles and
 // arrow keys stay Radix's.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type PointerEvent } from "react";
+import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";
@@ -24,7 +24,8 @@ const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSh
 // entry as choosing it (press, drag, release). When what the button sits in
 // moves in that moment – a dialog that grows while its content loads – the
 // menu comes to lie under the resting pointer, and the release of a plain
-// click ran whatever entry was there ("Drucken / PDF" in a record's "⋯").
+// click ran whatever entry was there ("Drucken / PDF" in a record's "⋯"). The
+// same with a phone's sheet, which rises under the mouse of a right click.
 // Such a release counts only after the pointer was moved to the entry.
 let press: { x: number; y: number; inMenu: boolean } | null = null;
 if (typeof window !== "undefined")
@@ -46,14 +47,9 @@ type ContentProps = ComponentPropsWithoutRef<typeof Dropdown.Content> & Extra;
 export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function MenuContent({ sheetTitle, className, children, ...props }, ref) {
   const phone = useMedia(SHEET_MEDIA);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
-  // The sheet rises under the mouse that opened it, still pressed (a right
-  // click in a narrow window). Radix takes the button let go over an entry
-  // for its choice: here only after a press inside or a move to the entry.
-  const chosen = useRef<{ x: number; y: number } | boolean>(false);
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
       setElement(node);
-      chosen.current = false;
       if (typeof ref === "function") ref(node);
       else if (ref) ref.current = node;
     },
@@ -63,22 +59,10 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
   useEffect(() => {
     if (phone) void loadChrome();
   }, [phone]);
-  const release = {
-    onPointerDownCapture: () => (chosen.current = true),
-    onPointerMoveCapture: (e: PointerEvent) => {
-      const from = chosen.current;
-      if (!from) chosen.current = { x: e.clientX, y: e.clientY };
-      else if (from !== true && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) chosen.current = true;
-    },
-    onPointerUpCapture: (e: PointerEvent) => {
-      if (chosen.current !== true) e.stopPropagation();
-      chosen.current = true;
-    },
-  };
   return (
     <Dropdown.Content
       {...props}
-      {...(phone ? { side: "bottom" as const, align: "center" as const, avoidCollisions: false, sideOffset: 0, ...release } : {})}
+      {...(phone ? { side: "bottom" as const, align: "center" as const, avoidCollisions: false, sideOffset: 0 } : {})}
       ref={setRef}
       onPointerUpCapture={(e) => {
         props.onPointerUpCapture?.(e);
