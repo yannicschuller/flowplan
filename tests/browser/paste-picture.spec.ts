@@ -6,7 +6,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // A copied picture gets into a document with the keys and with "Einfügen" of
 // the right-click menu, which makes the paste event itself (pasteEvent,
 // lib/text-menu-clipboard.ts). Both from the browser's real clipboard.
-test("a picture and a text from the clipboard: pasted with the keys and from the right-click menu", async ({ page }, info) => {
+test("a picture and a text from the clipboard: pasted with the keys and from the right-click menu", async ({ page, browserName }, info) => {
   test.skip(info.project.name !== "desktop", "A right click with the mouse.");
   await allowClipboard(page, origin);
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -30,6 +30,13 @@ test("a picture and a text from the clipboard: pasted with the keys and from the
   const pictures = editor.locator('img[src*="/api/files/"]');
   await page.keyboard.press("ControlOrMeta+v");
   await expect(pictures).toHaveCount(1);
+  // Safari asks the person before a page may read the clipboard, as the menu
+  // does; Playwright's WebKit has nobody to ask and refuses.
+  if (browserName === "webkit") {
+    const read = () => navigator.clipboard.read().then(() => "read", (e: Error) => e.name);
+    expect(await page.evaluate(read)).toBe("NotAllowedError");
+    return;
+  }
   await paste();
   await expect(pictures).toHaveCount(2);
   await editor.locator("p").last().click();

@@ -95,9 +95,11 @@ export async function touchDrag(page: Page, from: Point, to: Point, beforeLift?:
 // them one per request that a reload or a move to another address cut off
 // ("Fetch API cannot load … due to access control checks."): no script sees
 // it, the page is gone. Requests to our own origin have no access control.
+// "Context is stopped" is the same for what a page left behind still asked for.
 export function pageErrors(page: Page, errors: string[] = []) {
   const own = new URL(process.env.TEST_BASE_URL || "http://127.0.0.1:3000").host;
   page.on("pageerror", (e) => {
+    if (engine(page) === "webkit" && e.message === "Context is stopped") return;
     if (engine(page) === "webkit" && e.message.startsWith(`/${own}/`) && e.message.endsWith(" due to access control checks.")) return;
     errors.push(e.message);
   });
