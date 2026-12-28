@@ -1490,7 +1490,7 @@ function PageTemplateSelect({ id, label, value, ctx, onChange, t }: { id: string
 // Tags by name (stored by id).
 function TagPicker({ label, value, ctx, onChange, t }: { label: string; value: string[]; ctx: FormContext; onChange: (v: string[]) => void; t: T }) {
   const workspaceId = ctx.ws.workspaceId;
-  const kept = useKept(workspaceId && `tags:${workspaceId}`, () => api<{ tags: { id: string; name: string }[] }>(`/api/tags?workspaceId=${workspaceId}`).then((r) => r.tags || []), NO_ITEMS);
+  const kept = useKept(workspaceId && `tags:${workspaceId}`, () => api<{ tags: { id: string; name: string }[] }>(`/api/tags?workspace=${workspaceId}`).then((r) => r.tags || []), NO_ITEMS);
   const tags = kept.value ?? NO_ITEMS;
   const name = (id: string) => tags.find((x) => x.id === id)?.name || t("Tag ohne Zugriff", "Tag without access");
   return (
