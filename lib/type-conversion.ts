@@ -8,10 +8,9 @@
 // records of a database: lib/type-conversion-server.ts.
 import { aliasList } from "./aliases";
 import { cellText } from "./cell-text";
-import { validDateValue } from "./date-values";
+import { dateFrom, validDateValue } from "./date-values";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { numberDraft, parseNumberInput, type DecimalSeparator } from "./number-input";
-import { dateFrom } from "./page-record-values";
 import { isTagField } from "./page-properties";
 import { parseCheckbox, readNumber } from "./table-database";
 import type { Field, FieldType } from "./types";

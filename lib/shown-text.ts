@@ -7,7 +7,7 @@
 // The page knows who may see what (components/page-link-icons-store.tsx) and
 // says so with showLinksAs(); without it the stored text counts.
 import type { Node } from "@tiptap/pm/model";
-import { PAGE_CHIP } from "./page-chip";
+import { PAGE_CHIP } from "./page-chip-name";
 
 let linkText = (_href: string, title: string) => title;
 let version = () => 0;
