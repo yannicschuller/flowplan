@@ -19,6 +19,7 @@
 // deletion, new ones as insertion – one suggestion per edit, so each can be
 // accepted or rejected on its own. Pure functions on ProseMirror nodes;
 // lib/ai/page-edit.ts runs them on the stored document.
+import { RECORD_VALUE } from "../record-value-node";
 import { Fragment, type Mark, type Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { validBlockId } from "../block-ids";
@@ -64,6 +65,8 @@ export const snapshotOf = (block: PageBlock): BlockSnapshot => ({ handle: block.
 
 // Inline objects as the model sees them: ⟨@Ada⟩, ⟨formula⟩ …
 function objectLabel(node: PMNode) {
+  // A record's property (#1885): that it is one, not whose.
+  if (node.type.name === RECORD_VALUE) return "⟨record property⟩";
   const label = String(node.attrs.label || node.attrs.title || node.attrs.name || node.attrs.latex || node.type.name).replace(/[⟨⟩\n]/g, " ").slice(0, 40);
   return `⟨${label}⟩`;
 }

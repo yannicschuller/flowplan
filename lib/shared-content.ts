@@ -505,6 +505,19 @@ async function writableHtml(
     // Guests keep existing mentions but cannot mention anyone new.
     if (attrs["data-mention"] && !mentions.has(attrs["data-mention"]))
       delete attrs["data-mention"];
+    // A record's property (#1885) keeps its reference behind the placeholder;
+    // a guest cannot name a record or property of their own.
+    if (attrs["data-record-value"]) {
+      const value = hidden.get(attrs["data-record-value"]),
+        field = hidden.get(attrs["data-record-field"]);
+      if (value && field) {
+        attrs["data-record-value"] = value;
+        attrs["data-record-field"] = field;
+      } else {
+        delete attrs["data-record-value"];
+        delete attrs["data-record-field"];
+      }
+    }
     // The same attributes publishedHtml rewrites: a PDF block (data-pdf)
     // keeps its file, also one the guest cannot see.
     for (const attr of ["href", "src", "data-pdf", "data-model"]) {

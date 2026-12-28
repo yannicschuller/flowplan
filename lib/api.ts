@@ -281,6 +281,7 @@ import {
 } from "./row-order-server";
 import { remapViewReferences } from "./view-references";
 import { remapLinkedAttributes } from "./linked-view-references";
+import { remapRecordValue } from "./record-value-node";
 import { remapFlowletBindings, templateFlowlets } from "./flowlet-copy";
 import { transformFilterGroup } from "./database-filters";
 import type { Filter } from "./types";
@@ -2139,6 +2140,7 @@ async function runCommand(
               },
             );
             remapFlowletBindings(attrs, mapped);
+            remapRecordValue(attrs, mapped, rowIds);
             if (attrs.href) {
               // Page links and block links (#88) to copied pages.
               const match = /^\/?#page=([^&]+)((?:&block=[\w-]{1,64})?)$/.exec(attrs.href);

@@ -348,7 +348,7 @@ async function exportSpace(row: Row, now: number): Promise<SpaceGitRun | null> {
     const target: GitTarget = { dir: copyDir(row.space_id), url, branch: row.branch, username: row.username, token, http: safeGitHttp(url) };
     if (await staleCopy(target.dir, url, row.branch)) rmSync(target.dir, { recursive: true, force: true });
     const { bytes } = await withContentLocale(await userLocale(found.owner.id), () =>
-      exportMarkdown(found.owner, { spaceId: row.space_id, format: "zip", includeSubpages: true, history: !!row.history, subspaces: !!row.subspaces }),
+      exportMarkdown(found.owner, { spaceId: row.space_id, format: "zip", includeSubpages: true, history: !!row.history, subspaces: !!row.subspaces, recordRefs: true }),
     );
     const entries = await readMarkdownExport(bytes as Buffer);
     const { options, remote } = await prepareRepo(target);

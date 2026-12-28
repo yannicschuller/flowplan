@@ -23,6 +23,7 @@ import { occlusionAttribute } from "./study-occlusion";
 import { MEETING_LANGUAGES } from "./meeting-core";
 import { COLUMN_WIDTH_VALUES } from "./columns-block";
 import { cropAttribute, parseCrop } from "./image-view";
+import { cleanRecordValue, neutralRecordValues } from "./record-value-node";
 import { recentAttribute, statusColor, subPagesAttribute, tocLevel } from "./page-blocks";
 const dir = { name: "dir", multiple: false, values: ["ltr", "rtl", "auto"] };
 // Block and cell colours (#238, #240, lib/block-colors.ts) and toggle headings: only their names.
@@ -78,6 +79,15 @@ function pageBlockAttributes(tagName: string, attribs: sanitize.Attributes) {
   }
   return next;
 }
+// A property of a record (#1885) only on a span and only as a reference
+// (lib/record-value-node.ts); anything else keeps neither attribute.
+function recordValueAttributes(result: { tagName: string; attribs: sanitize.Attributes }) {
+  const { "data-record-value": href, "data-record-field": field, class: own, ...others } = result.attribs;
+  const rest: Record<string, string> = own === undefined ? others : { class: own, ...others };
+  const value = result.tagName === "span" ? cleanRecordValue(href, field) : null;
+  if (!value) return rest;
+  return { class: "record-value", ...others, "data-record-value": value.href, ...(value.field ? { "data-record-field": value.field } : {}) };
+}
 // A live embed (#809) only on a div, with its source as Flowplan writes it
 // (lib/page-embed.ts); a share link's stable placeholder for an embed the
 // guest cannot see (lib/publication.ts hiddenPlaceholder) stays as it is.
@@ -130,6 +140,10 @@ function consentEmbedCards(html: string) {
   return out + html.slice(last);
 }
 export function cleanHtml(html: string, transform?: sanitize.Transformer) {
+  // No value ever stands in a record property's element (#1885).
+  return neutralRecordValues(sanitizedHtml(html, transform));
+}
+function sanitizedHtml(html: string, transform?: sanitize.Transformer) {
   return sanitize(consentEmbedCards(shallowHtml(html)), {
     allowedTags: [
       ...sanitize.defaults.allowedTags,
@@ -243,6 +257,9 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-mention",
         // A tag in the text (#984, lib/tag-mention.ts).
         "data-tag",
+        // A record's property in the text (#1885), cleaned below.
+        "data-record-value",
+        "data-record-field",
         "data-columns",
         "data-column",
         // The tabs block (#272, lib/tabs-block.ts).
@@ -385,6 +402,7 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           result.attribs = result.tagName === "div" ? { ...rest, "data-query-block": cleanQueryAttribute(config) } : rest;
         }
         result.attribs = pageBlockAttributes(result.tagName, result.attribs);
+        if ("data-record-value" in result.attribs || "data-record-field" in result.attribs) result.attribs = recordValueAttributes(result);
         if ("data-page-embed" in result.attribs || "data-embed-block" in result.attribs || "data-embed-heading" in result.attribs || "data-embed-v" in result.attribs)
           result.attribs = embedAttributesOf(result);
         return "data-drawio" in result.attribs || "data-drawio-svg" in result.attribs ? drawioAttributes(result) : result;

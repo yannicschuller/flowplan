@@ -149,7 +149,7 @@ export async function runMarkdownExports(now = Date.now(), busy: { attempts?: nu
       if (encrypted) name += ".enc";
       // Work of the instance: no owner in the worker queue (lib/worker-pool.ts,
       // #504), and tried again when the queue is full.
-      const { bytes } = await retryWhenBusy(() => withContentLocale(locale, () => exportMarkdown(user, { pageId, format: "zip", includeSubpages: true, history: true })), busy);
+      const { bytes } = await retryWhenBusy(() => withContentLocale(locale, () => exportMarkdown(user, { pageId, format: "zip", includeSubpages: true, history: true, recordRefs: true })), busy);
       const stored = seal(bytes as Buffer);
       if (storage) {
         const response = await bucketFetch(`exports/${name}`, {

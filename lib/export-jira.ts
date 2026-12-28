@@ -31,6 +31,7 @@ import { exportUrl } from "./export-docx";
 import type { Identity } from "./types";
 import { exportImageSource } from "./image-view";
 import { TAG_MENTION, tagMentionText } from "./tag-mention";
+import { RECORD_VALUE } from "./record-value-node";
 import { taskAssigneesText } from "./task-assignee";
 
 export type TextExportContext = {
@@ -200,6 +201,8 @@ export function documentJira(html: string, context: TextExportContext): string {
         return jiraText(cites.label(node.attrs));
       // A date chip (#983): its ISO text.
       case "dateChip":
+      // A record's property (#1885) is its value already (lib/export-content.ts).
+      case RECORD_VALUE:
         return jiraText(node.textContent);
       case "mathInline":
         return `{{${jiraText(String(node.attrs.expression || ""))}}}`;

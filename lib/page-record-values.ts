@@ -16,6 +16,7 @@
 // computed properties and the others keep their template or default
 // values. What does not fit is "unmatched": lib/page-to-record-values.ts
 // keeps it as a short list at the top of the record's text.
+import { RECORD_VALUE } from "./record-value-node";
 import type { Field } from "./types";
 import { foldName } from "./page-properties";
 import { escapeInline, isFormattedText } from "./inline-markdown";
@@ -298,6 +299,8 @@ export function carriedList(doc: Json): ListItem[] | null {
     const name = (label.text || "").replace(/:\s*$/, "").trim();
     if (!name) return null;
     const rest = parts.slice(1);
+    // Another record's property (#1885) is no text to take over: the list stays.
+    if (rest.some((p) => p.type === RECORD_VALUE)) return null;
     items.push({
       name,
       // Links to records are chips (pageLink, #466) with their title.

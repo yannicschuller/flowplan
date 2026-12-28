@@ -47,6 +47,7 @@ import { remapViewReferences } from "./view-references";
 import { copiedPickerFilter } from "./relation-default-filter";
 import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
+import { remapRecordValue } from "./record-value-node";
 import {
   savedRowTemplateSchema,
   savedDatabaseTemplateSchema,
@@ -1546,6 +1547,7 @@ async function importEntries(
           for (const key of ["href", "src", "data-pdf", "data-model"])
             if (attrs[key]) attrs[key] = rewriteUrl(attrs[key]);
           remapBlockAttributes(attrs, pageMap);
+          remapRecordValue(attrs, pageMap, rowMap);
           if (attrs["data-mention"] && !members.has(attrs["data-mention"]))
             delete attrs["data-mention"];
           else if (attrs["data-mention"]) attrs["data-mention"] = person(attrs["data-mention"]);
