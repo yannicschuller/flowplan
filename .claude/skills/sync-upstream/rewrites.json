@@ -523,7 +523,7 @@
       "to": [
         "tests/instance-settings.test.ts"
       ],
-      "note": "The exact UI settings include displayTimeZone set to null when no instance time zone is configured. Use createdResult to verify a string id on workspace.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "The exact UI settings include displayTimeZone set to null when no instance time zone is configured. Use createdResult to verify a string id on workspace.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/media-reuse.test.ts",
@@ -862,7 +862,7 @@
       "to": [
         "tests/account-create.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork layout (modules.json): the import follows a file that moved to another module: modules/auth/account-create → modules/admin/account-create. Use contextual typing to check Identity values without casts. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type creation inputs and check original account and link replies without changing invalid-role requests, refusal statuses or audit assertions."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork layout (modules.json): the import follows a file that moved to another module: modules/auth/account-create → modules/admin/account-create. Use contextual typing to check Identity values without casts. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type creation inputs and check original account and link replies without changing invalid-role requests, refusal statuses or audit assertions. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/account-deletion.test.ts",
@@ -1403,7 +1403,7 @@
       "to": [
         "tests/feature-assistant.test.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Expect the K-Note display name or fork link in the user interface. Check proposed and fixed module membership directly on the typed catalog."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Expect the K-Note display name or fork link in the user interface. Check proposed and fixed module membership directly on the typed catalog. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/feature-media.test.ts",
@@ -1635,7 +1635,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. The golden holds the two settings of file versions. Sync f8bbb720: the golden holds the settings officeServerUrl, officeNewFormat and webdav, and the calm start's modulesDefault that the data step writes on a new database."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. The golden holds the two settings of file versions. Sync f8bbb720: the golden holds the settings officeServerUrl, officeNewFormat and webdav, and the calm start's modulesDefault that the data step writes on a new database. Sync fd6f308e: The stored settings hold officeEditors."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -2091,7 +2091,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. Sync cd3c8e4b: the golden lists the AI feature images. The golden holds the two limits of file versions. Sync f8bbb720: the golden export lists officeServerUrl, officeNewFormat and webdav, and the calm start's modulesDefault that the data step writes on a new database."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. Sync cd3c8e4b: the golden lists the AI feature images. The golden holds the two limits of file versions. Sync f8bbb720: the golden export lists officeServerUrl, officeNewFormat and webdav, and the calm start's modulesDefault that the data step writes on a new database. Sync fd6f308e: The stored settings hold officeEditors."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -2219,7 +2219,7 @@
       "to": [
         "tests/table-database.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Remove the redundant cast through unknown for database fields and views while retaining the target type. Use a guarded spread to include text marks only when the list is nonempty. Validate the string id returned by successful table.toDatabase commands with createdResult before reading it. Validate the raw conversion result and use inferred database data and explicit cell span attributes."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Remove the redundant cast through unknown for database fields and views while retaining the target type. Use a guarded spread to include text marks only when the list is nonempty. Validate the string id returned by successful table.toDatabase commands with createdResult before reading it. Validate the raw conversion result and use inferred database data and explicit cell span attributes. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/task-done-sound.test.ts",
@@ -2235,7 +2235,7 @@
       "to": [
         "tests/tasks-to-database.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop redundant casts because TypeScript already infers Field[]. Validate the string id returned by successful page.create commands with createdResult before reading it. Validate raw transfer results and stored cells, type the default field fixture and supply bootstrap state with an empty page list to undo."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop redundant casts because TypeScript already infers Field[]. Validate the string id returned by successful page.create commands with createdResult before reading it. Validate raw transfer results and stored cells, type the default field fixture and supply bootstrap state with an empty page list to undo. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/template-catalog.test.ts",
@@ -2275,7 +2275,7 @@
       "to": [
         "tests/two-way-relations.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): b94e9bfa1 fix(relations): the relation sync locks a record before it reads it. Require a string action in two-way-relations action input while preserving fields for row.update, space.create, page.update and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create commands with createdResult before reading it. Row cells are typed Row[\"cells\"], the relation setting is typed, pageData is narrowed with an `in` check, and related ids are parsed with zod instead of string[] casts."
+      "note": "Fork-added tests or assertions (upstream's stay): b94e9bfa1 fix(relations): the relation sync locks a record before it reads it. Require a string action in two-way-relations action input while preserving fields for row.update, space.create, page.update and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create commands with createdResult before reading it. Row cells are typed Row[\"cells\"], the relation setting is typed, pageData is narrowed with an `in` check, and related ids are parsed with zod instead of string[] casts. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/unconfirmed-deletion.test.ts",
@@ -2347,7 +2347,7 @@
       "to": [
         "tests/workspace-groups.test.ts"
       ],
-      "note": "Drizzle (72d1098f6): fork-added assertions extend upstream's: group usage also lists an SSO mapping without SCIM, and space access reports each group's member count. Fork-added tests or assertions (upstream's stay): 72d1098f6 refactor(workspaces): groups, invitation groups and invite links use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Remove the redundant cast through unknown for group usage and space access results while retaining the target type. Require a string action in workspace-groups act input while preserving fields for sso.mapping.add, group.usage, space.create and other commands. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Validate creation, group usage, deletion and access replies while retaining raw permission and reference checks."
+      "note": "Drizzle (72d1098f6): fork-added assertions extend upstream's: group usage also lists an SSO mapping without SCIM, and space access reports each group's member count. Fork-added tests or assertions (upstream's stay): 72d1098f6 refactor(workspaces): groups, invitation groups and invite links use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Remove the redundant cast through unknown for group usage and space access results while retaining the target type. Require a string action in workspace-groups act input while preserving fields for sso.mapping.add, group.usage, space.create and other commands. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Validate creation, group usage, deletion and access replies while retaining raw permission and reference checks. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/workspace-live-client.test.ts",
@@ -5044,7 +5044,7 @@
       "to": [
         "tests/css-tokens.test.ts"
       ],
-      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty. The calendar grid sets --calendar-span at runtime for multi-day entries. Keep the K-Note toolbar and upstream scale token coverage together. Sync ee1381b1: Exempts modules/displays/web/client/display.css, a bundle of its own with its own tokens; upstream's file lies outside the folders the test reads."
+      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty. The calendar grid sets --calendar-span at runtime for multi-day entries. Keep the K-Note toolbar and upstream scale token coverage together. Sync ee1381b1: Exempts modules/displays/web/client/display.css, a bundle of its own with its own tokens; upstream's file lies outside the folders the test reads. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "modules/workflows/engine.ts",
@@ -15915,7 +15915,7 @@
       "to": [
         "tests/my-tasks-fold-edit.test.ts"
       ],
-      "note": "Tailwind (U4+ tasks): the group's toggle and list carry utilities after their hook class (my-tasks.tsx), so the source checks accept further classes: className=\"my-tasks-group-toggle[^\"]*\" and anything after hidden={isFolded || undefined} up to >. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Read only the validated message for RegExp checks. Otherwise match the numeric status or a ZodError for 400. Infer inline task fixtures, type rejection callbacks and read the rollback error message at the callback boundary. The search state is the fork's search object (search.searching), and the stored fold's promise ends in .catch(reportError) instead of void (#1115 checks)."
+      "note": "Tailwind (U4+ tasks): the group's toggle and list carry utilities after their hook class (my-tasks.tsx), so the source checks accept further classes: className=\"my-tasks-group-toggle[^\"]*\" and anything after hidden={isFolded || undefined} up to >. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Read only the validated message for RegExp checks. Otherwise match the numeric status or a ZodError for 400. Infer inline task fixtures, type rejection callbacks and read the rollback error message at the callback boundary. The search state is the fork's search object (search.searching), and the stored fold's promise ends in .catch(reportError) instead of void (#1115 checks). Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "app/settings-screen.css",
@@ -20897,7 +20897,7 @@
       "to": [
         "tests/covers.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/database-gallery, modules/database-model/database-gallery, modules/shared/file-cells, modules/database-model/file-cells). Only import paths and grouping differ. Require a string action in covers act input while preserving fields for page.update, share.create, share.revoke and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Casts of the row, icon and files cell values became type annotations, and the look patch and media value take their real types instead of Record<string, unknown> and unknown."
+      "note": "Local main keeps its test imports after module splits (modules/shared/database-gallery, modules/database-model/database-gallery, modules/shared/file-cells, modules/database-model/file-cells). Only import paths and grouping differ. Require a string action in covers act input while preserving fields for page.update, share.create, share.revoke and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Casts of the row, icon and files cell values became type annotations, and the look patch and media value take their real types instead of Record<string, unknown> and unknown. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/date-chip.test.ts",
@@ -20913,7 +20913,7 @@
       "to": [
         "tests/document-blocks.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Validate raw ProseMirror selection positions before checking the moved blocks and table."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Validate raw ProseMirror selection positions before checking the moved blocks and table. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/document-columns.test.ts",
@@ -21873,7 +21873,7 @@
       "to": [
         "tests/browser/instance-settings.spec.ts"
       ],
-      "note": "The instance name is shown in the workspace menu."
+      "note": "The instance name is shown in the workspace menu. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/workspace-menu.spec.ts",
@@ -22100,7 +22100,7 @@
       "to": [
         "tests/browser/diagnostics-copy.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/sidebar-phone.spec.ts",
@@ -22230,7 +22230,7 @@
       "to": [
         "tests/browser/protected-pages.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/tab-title-1083.test.ts",
@@ -22409,7 +22409,7 @@
       "to": [
         "tests/browser/code-blocks.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked). Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/public-embeds.spec.ts",
@@ -35433,7 +35433,7 @@
       "to": [
         "tests/calculations.test.ts"
       ],
-      "note": "Assert the exact UTC summary in ISO date and 24-hour format without a visible offset, retaining instant and range checks. Require a string action in calculations act input while preserving fields for page.create, database.update, row.create and other commands. Keep the exact calculation operations and expected values as typed tuples and validate the created database ID."
+      "note": "Assert the exact UTC summary in ISO date and 24-hour format without a visible offset, retaining instant and range checks. Require a string action in calculations act input while preserving fields for page.create, database.update, row.create and other commands. Keep the exact calculation operations and expected values as typed tuples and validate the created database ID. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/cell-label.test.ts",
@@ -35441,7 +35441,7 @@
       "to": [
         "tests/cell-label.test.ts"
       ],
-      "note": "Check ISO day labels and the local date and time after a Tokyo midnight rollover without an offset. Use contextual typing to check Field values without casts."
+      "note": "Check ISO day labels and the local date and time after a Tokyo midnight rollover without an offset. Use contextual typing to check Field values without casts. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "app/login/page.tsx",
@@ -36234,7 +36234,7 @@
       "to": [
         "tests/app-safe-areas.test.ts"
       ],
-      "note": "Check the corresponding Start document and its client assets."
+      "note": "Check the corresponding Start document and its client assets. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/brand-mark.test.ts",
@@ -40366,7 +40366,7 @@
       "to": [
         "tests/field-access.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful share.create and token.create results and keep the original object. Validate the string id returned by successful publication.copy commands with createdResult before reading it. Narrow database pages, validate capture IDs and use the MCP client contract. Type asynchronous field-access checks by their promise results while preserving status and message assertions for denied writes. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts)."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful share.create and token.create results and keep the original object. Validate the string id returned by successful publication.copy commands with createdResult before reading it. Narrow database pages, validate capture IDs and use the MCP client contract. Type asynchronous field-access checks by their promise results while preserving status and message assertions for denied writes. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts). Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/field-defaults.test.ts",
@@ -40864,7 +40864,7 @@
       "to": [
         "tests/notion-html-import.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Infer the fixture path and buffer tuples from flatMap while preserving all HTML fixture bytes."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Infer the fixture path and buffer tuples from flatMap while preserving all HTML fixture bytes. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/offline-changes.test.ts",
@@ -40888,7 +40888,7 @@
       "to": [
         "tests/offline-queue.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use the row cell type for queued edits and base values in merge and conflict fixtures. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/onboarding.test.ts",
@@ -41034,7 +41034,7 @@
       "to": [
         "tests/protected-pages-integrations.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and return types to check Identity values without casts. Require a string action in protected-pages-integrations act input while preserving fields for protection.lock, page.create, git.setup and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Check actual Git setup fields, issue sync errors and journal and space unlock times while retaining all lock denials."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and return types to check Identity values without casts. Require a string action in protected-pages-integrations act input while preserving fields for protection.lock, page.create, git.setup and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Check actual Git setup fields, issue sync errors and journal and space unlock times while retaining all lock denials. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/protected-pages-review.test.ts",
@@ -41522,7 +41522,7 @@
       "to": [
         "tests/timeline-unschedule.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use complete undo fixtures and narrow live database responses."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use complete undo fixtures and narrow live database responses. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/title-input-capture.test.ts",
@@ -41652,7 +41652,7 @@
       "to": [
         "tests/whiteboard-link-pictures.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional demo flag. Require a string action in whiteboard-link-pictures create input while preserving fields for page.create. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful share.create results and keep the original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Check the player variant and raw copied image, read typed page rows and type the stored link and table properties. Sync 2778fd2c: Strict lint: board elements, page and token are typed or parsed instead of asserted; same assertions."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional demo flag. Require a string action in whiteboard-link-pictures create input while preserving fields for page.create. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful share.create results and keep the original object. Validate the string id returned by successful page.create commands with createdResult before reading it. Check the player variant and raw copied image, read typed page rows and type the stored link and table properties. Sync 2778fd2c: Strict lint: board elements, page and token are typed or parsed instead of asserted; same assertions. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/whiteboard-mentions.test.ts",
@@ -42343,7 +42343,7 @@
       "to": [
         "tests/chart-measures.test.ts"
       ],
-      "note": "Use return types to check View values without casts. Remove the redundant cast through unknown for Row while retaining the target type. row() takes Row[\"cells\"] and fills the created and updated fields, so the fixture is a complete Row."
+      "note": "Use return types to check View values without casts. Remove the redundant cast through unknown for Row while retaining the target type. row() takes Row[\"cells\"] and fills the created and updated fields, so the fixture is a complete Row. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/cluster-shared-state.test.ts",
@@ -43057,7 +43057,7 @@
       "to": [
         "tests/browser/page-tree-bulk-lock.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. \"Seiten auswählen\" is an entry of the space's … menu, not a header button."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. \"Seiten auswählen\" is an entry of the space's … menu, not a header button. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/page-tree-bulk.spec.ts",
@@ -43355,7 +43355,7 @@
       "to": [
         "tests/row-order.test.ts"
       ],
-      "note": "Use a guarded spread to include status grouping in board views only. Require a string action in row-order act input while preserving fields for row.create, row.update, page.update and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it. Type view and group moves, check inverse relation arrays and validate the saved snapshot ID."
+      "note": "Use a guarded spread to include status grouping in board views only. Require a string action in row-order act input while preserving fields for row.create, row.update, page.update and other commands. Validate the string ID with createdResult before reading .id from successful row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it. Type view and group moves, check inverse relation arrays and validate the saved snapshot ID. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/subtasks.test.ts",
@@ -43539,7 +43539,7 @@
       "to": [
         "tests/browser/chart-series.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/command-palette.spec.ts",
@@ -43555,7 +43555,7 @@
       "to": [
         "tests/browser/comment-attachments.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The comments panel's field says \"Kommentar hinzufügen …\"."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The comments panel's field says \"Kommentar hinzufügen …\". Sync fd6f308e: The late editor code arrives on an event in the middle of the sentence instead of after a fixed sleep."
     },
     {
       "from": "tests/browser/comment-hub.spec.ts",
@@ -43781,7 +43781,7 @@
       "to": [
         "tests/browser/locked-page-links.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/markdown-export.spec.ts",
@@ -44013,7 +44013,7 @@
       "to": [
         "tests/browser/share-publish-reason.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The share panel's tab Web is now Veröffentlichen. Reading mode is a switch in the page menu: toggleReadingMode."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The share panel's tab Web is now Veröffentlichen. Reading mode is a switch in the page menu: toggleReadingMode. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/sidebar-tap-steady.spec.ts",
@@ -44303,7 +44303,7 @@
       "to": [
         "tests/dashboard-metric.test.ts"
       ],
-      "note": "Require a string action in dashboard-metric act input while preserving fields for page.create, database.update, row.create. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Require a string action in dashboard-metric act input while preserving fields for page.create, database.update, row.create. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/database-feed.test.ts",
@@ -44311,7 +44311,7 @@
       "to": [
         "tests/database-feed.test.ts"
       ],
-      "note": "Require a string action in database-feed act input while preserving fields for page.create, database.update, row.create and other commands. Narrow database responses and check both previews before testing sanitized HTML and cache-copy isolation."
+      "note": "Require a string action in database-feed act input while preserving fields for page.create, database.update, row.create and other commands. Narrow database responses and check both previews before testing sanitized HTML and cache-copy isolation. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/database-groups.test.ts",
@@ -44319,7 +44319,7 @@
       "to": [
         "tests/database-groups.test.ts"
       ],
-      "note": "Require a string action in database-groups act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type grouped sample cells with the Row contract. Sync ee1381b1: JsonMembers for the extra move values."
+      "note": "Require a string action in database-groups act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type grouped sample cells with the Row contract. Sync ee1381b1: JsonMembers for the extra move values. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/form-suggestion-lists.test.ts",
@@ -44455,7 +44455,7 @@
       "to": [
         "tests/row-transfer.test.ts"
       ],
-      "note": "Require a string action in row-transfer act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the copied attachment URL list before checking file ownership and disk contents."
+      "note": "Require a string action in row-transfer act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the copied attachment URL list before checking file ownership and disk contents. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/space-icon-image.test.ts",
@@ -44527,7 +44527,7 @@
       "to": [
         "tests/timeline.test.ts"
       ],
-      "note": "Require a string action in timeline act inputs while preserving fields for page.create, row.create, page.duplicate and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create, page.duplicate commands with createdResult before reading it. The schedule change, dependency and timeline helpers take the shapes they send instead of unknown and Record<string, unknown>, the link, unlink and move answers are parsed with zod, and cell values are converted with String() in the template."
+      "note": "Require a string action in timeline act inputs while preserving fields for page.create, row.create, page.duplicate and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create, row.create, page.duplicate commands with createdResult before reading it. The schedule change, dependency and timeline helpers take the shapes they send instead of unknown and Record<string, unknown>, the link, unlink and move answers are parsed with zod, and cell values are converted with String() in the template. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/version-compression.test.ts",
@@ -44567,7 +44567,7 @@
       "to": [
         "tests/workflows-engine.test.ts"
       ],
-      "note": "Require a string action in workflows-engine act input while preserving fields for page.create, workflow.test, workflow.pause and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Validate raw workflow reads and step outputs, type JSON inputs and require the guest grant setup to succeed before testing denial."
+      "note": "Require a string action in workflows-engine act input while preserving fields for page.create, workflow.test, workflow.pause and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Validate raw workflow reads and step outputs, type JSON inputs and require the guest grant setup to succeed before testing denial. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/workflows-queue.test.ts",
@@ -47048,7 +47048,7 @@
       "to": [
         "tests/record-pages.test.ts"
       ],
-      "note": "Use tokenResult to check for a string token in successful record.share.create and share.create results and keep the original object. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Validate page and share results, distinguish trash timestamps with the test clock and check disabled workflow rejection explicitly."
+      "note": "Use tokenResult to check for a string token in successful record.share.create and share.create results and keep the original object. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Validate page and share results, distinguish trash timestamps with the test clock and check disabled workflow rejection explicitly. Sync fd6f308e: The heading of the sub-pages may be Japanese, the fork's default language."
     },
     {
       "from": "tests/share-protection.test.ts",
@@ -51520,7 +51520,7 @@
       "to": [
         "tests/number-unit.test.ts"
       ],
-      "note": "Complete numeric row fixtures and type-check clipboard and CSV inputs."
+      "note": "Complete numeric row fixtures and type-check clipboard and CSV inputs. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/split-tree.test.ts",
@@ -54460,7 +54460,7 @@
       "to": [
         "tests/workflows-find-hidden.test.ts"
       ],
-      "note": "Contextually type the owner-only field while keeping the editor as runner for filter and sort probes."
+      "note": "Contextually type the owner-only field while keeping the editor as runner for filter and sort probes. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/workflows-injection.test.ts",
@@ -54532,7 +54532,7 @@
       "to": [
         "tests/workflows-task-node.test.ts"
       ],
-      "note": "Validate raw draft, timeline and task preview results and type graph and node inputs without changing who runs the task."
+      "note": "Validate raw draft, timeline and task preview results and type graph and node inputs without changing who runs the task. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "modules/calendar/caldav.ts",
@@ -55450,7 +55450,7 @@
       "to": [
         "tests/calendar.test.ts"
       ],
-      "note": "Discriminate move-time and set-range test inputs with an optional zone override, retaining invalid times, zones and permission cases."
+      "note": "Discriminate move-time and set-range test inputs with an optional zone override, retaining invalid times, zones and permission cases. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/date-filter-zones.test.ts",
@@ -55940,7 +55940,7 @@
       "to": [
         "tests/markdown-source.test.ts"
       ],
-      "note": "Check raw read and apply replies and collect all code marks without changing missing-marker, version, lock or reader checks."
+      "note": "Check raw read and apply replies and collect all code marks without changing missing-marker, version, lock or reader checks. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/properties-markdown.test.ts",
@@ -60230,7 +60230,7 @@
       "to": [
         "tests/row-queue.test.ts"
       ],
-      "note": "Gate pending edits on explicit completion, check intermediate ordering and validate versions and failure reasons."
+      "note": "Gate pending edits on explicit completion, check intermediate ordering and validate versions and failure reasons. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/related-record.test.ts",
@@ -75505,7 +75505,7 @@
       "to": [
         "tests/ai-page-context.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/ai-plan.test.ts",
@@ -75513,7 +75513,7 @@
       "to": [
         "tests/ai-plan.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop redundant casts because TypeScript already infers typeof planned. Require a plan outcome before checking continued reads, stop state and the low quota warning."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop redundant casts because TypeScript already infers typeof planned. Require a plan outcome before checking continued reads, stop state and the low quota warning. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/ai-quota.test.ts",
@@ -75617,7 +75617,7 @@
       "to": [
         "tests/workflows-ai-title.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use contextual typing to check (typeof fields)[number] values without casts. Use a guarded spread to include the record title when defined, keeping empty titles. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, space.create commands with createdResult before reading it."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use contextual typing to check (typeof fields)[number] values without casts. Use a guarded spread to include the record title when defined, keeping empty titles. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, space.create commands with createdResult before reading it. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/workflows-ai.test.ts",
@@ -77096,7 +77096,7 @@
       "to": [
         "tests/browser/offline-app.spec.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/offline.spec.ts",
@@ -77873,7 +77873,7 @@
       "to": [
         "tests/browser/database-table-polish.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/domain-wizard.spec.ts",
@@ -77913,7 +77913,7 @@
       "to": [
         "tests/browser/feature-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button. Sync f8bbb720: all of upstream's new lines are in. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/frame-tabs.spec.ts",
@@ -77947,7 +77947,7 @@
       "to": [
         "tests/browser/instance-modules.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/invite-link-groups.spec.ts",
@@ -78151,7 +78151,7 @@
       "to": [
         "tests/browser/sticky-table-header.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Wait for all phone toolbar animations to finish or cancel before measuring the table. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Wait for the primary document before opening the split pane."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Wait for all phone toolbar animations to finish or cancel before measuring the table. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Wait for the primary document before opening the split pane. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/study-ai.spec.ts",
@@ -78305,7 +78305,7 @@
       "to": [
         "tests/browser/survey.spec.ts"
       ],
-      "note": "Use guarded object spreads for the mobile visitor viewport and touch settings in Playwright setup. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use guarded object spreads for the mobile visitor viewport and touch settings in Playwright setup. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/whiteboard-ai.spec.ts",
@@ -78389,7 +78389,7 @@
       "to": [
         "tests/browser/board-calm-cards.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: cards show a hover action group (pencil, menu) instead of the open arrow. Check the active group colour in the desktop settings panel or the phone toolbar."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Notion parity: cards show a hover action group (pencil, menu) instead of the open arrow. Check the active group colour in the desktop settings panel or the phone toolbar. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/board-card-properties.spec.ts",
@@ -78503,7 +78503,7 @@
       "to": [
         "tests/browser/dashboard-metric.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/database-confirmations.spec.ts",
@@ -78853,7 +78853,7 @@
       "to": [
         "tests/browser/sprints.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/strip-scroll.spec.ts",
@@ -78933,7 +78933,7 @@
       "to": [
         "tests/browser/view-settings-save.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/view-timer-button.spec.ts",
@@ -79568,7 +79568,7 @@
       "to": [
         "tests/browser/tracker-import.spec.ts"
       ],
-      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/users-live-1056.spec.ts",
@@ -79624,7 +79624,7 @@
       "to": [
         "tests/browser/onboarding-migration.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: the four-step introduction is in; only the product name differs. (See missing: the click on the search entry.)"
+      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: the four-step introduction is in; only the product name differs. (See missing: the click on the search entry.) Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/comms-stats.test.ts",
@@ -85313,7 +85313,7 @@
       "to": [
         "tests/helpers/office.fixture.ts"
       ],
-      "note": "The fork updates office.fixture to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates office.fixture to validate values before consuming them and check declared types at their source. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/helpers/pages.fixture.ts",
@@ -86353,7 +86353,7 @@
       "to": [
         "tests/browser/chunked-upload.spec.ts"
       ],
-      "note": "The fork updates chunked-upload.spec to validate values before consuming them."
+      "note": "The fork updates chunked-upload.spec to validate values before consuming them. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/clock.spec.ts",
@@ -86441,7 +86441,7 @@
       "to": [
         "tests/browser/database-confirmations.spec.ts"
       ],
-      "note": "The fork updates database-confirmations.spec to validate values before consuming them."
+      "note": "The fork updates database-confirmations.spec to validate values before consuming them. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/database-drop.spec.ts",
@@ -86617,7 +86617,7 @@
       "to": [
         "tests/browser/feature-modules.spec.ts"
       ],
-      "note": "The fork updates feature-modules.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
+      "note": "The fork updates feature-modules.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/feedback.spec.ts",
@@ -86801,7 +86801,7 @@
       "to": [
         "tests/browser/import-wizard.spec.ts"
       ],
-      "note": "The fork updates import-wizard.spec to validate values before consuming them."
+      "note": "The fork updates import-wizard.spec to validate values before consuming them. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/inbox-sort.spec.ts",
@@ -86929,7 +86929,7 @@
       "to": [
         "tests/browser/list-title-width.spec.ts"
       ],
-      "note": "The fork updates list-title-width.spec to validate values before consuming them."
+      "note": "The fork updates list-title-width.spec to validate values before consuming them. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/litestream-replica.spec.ts",
@@ -87225,7 +87225,7 @@
       "to": [
         "tests/browser/offline-create.spec.ts"
       ],
-      "note": "The fork updates offline-create.spec to validate values before consuming them. Online, the space's \"+\" makes an untitled page at once, so the template gallery step Alt-clicks it to get the \"Neue Seite\" dialog. A new table row's title is typed in place: Escape ends that edit before the next row (endInlineTitle)."
+      "note": "The fork updates offline-create.spec to validate values before consuming them. Online, the space's \"+\" makes an untitled page at once, so the template gallery step Alt-clicks it to get the \"Neue Seite\" dialog. A new table row's title is typed in place: Escape ends that edit before the next row (endInlineTitle). Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/offline-journal.spec.ts",
@@ -87361,7 +87361,7 @@
       "to": [
         "tests/browser/pdf-annotate.spec.ts"
       ],
-      "note": "The fork updates pdf-annotate.spec to validate values before consuming them."
+      "note": "The fork updates pdf-annotate.spec to validate values before consuming them. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/person-multi.spec.ts",
@@ -87473,7 +87473,7 @@
       "to": [
         "tests/browser/record-links.spec.ts"
       ],
-      "note": "The fork updates record-links.spec to validate values before consuming them."
+      "note": "The fork updates record-links.spec to validate values before consuming them. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/record-quick-edits.spec.ts",
@@ -87609,7 +87609,7 @@
       "to": [
         "tests/browser/setup-link.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: all of upstream's new lines are in. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -91542,7 +91542,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "The fork updates workspace.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "The fork updates workspace.spec to validate values before consuming them. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/offline-create-record.spec.ts",
@@ -93176,7 +93176,7 @@
       "to": [
         "tests/publication-site.test.ts"
       ],
-      "note": "The copy command runs inside withContentLocale(\"de\"): the fork's default content language is Japanese. Strict lint: created ids and tokens come through createdResult and tokenResult, the space publication and the search answers are parsed with zod, and the extras are typed."
+      "note": "The copy command runs inside withContentLocale(\"de\"): the fork's default content language is Japanese. Strict lint: created ids and tokens come through createdResult and tokenResult, the space publication and the search answers are parsed with zod, and the extras are typed. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/scheduling-grid-ui.test.ts",
@@ -95427,7 +95427,7 @@
       "to": [
         "tests/home-flowlet-widget.test.ts"
       ],
-      "note": "Strict lint: answers and saved settings are read with zod, ids through createdResult; no type assertions."
+      "note": "Strict lint: answers and saved settings are read with zod, ids through createdResult; no type assertions. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/admin-views.test.ts",
@@ -96971,7 +96971,7 @@
       "to": [
         "tests/flowlet-surfaces.test.ts"
       ],
-      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. The clock moves with t.mock.timers instead of replacing Date.now."
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. The clock moves with t.mock.timers instead of replacing Date.now. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/flowlet-actions.spec.ts",
@@ -97430,7 +97430,7 @@
       "to": [
         "tests/relation-create.test.ts"
       ],
-      "note": "Lint rules of the fork: fixtures typed without casts, answers read with zod, JsonMembers for bodies."
+      "note": "Lint rules of the fork: fixtures typed without casts, answers read with zod, JsonMembers for bodies. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/room-calendars.test.ts",
@@ -97859,7 +97859,7 @@
       "to": [
         "tests/issue-sync.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1b80a76fa test: the issue mapping re-save test makes its own connection; 8965b5184 test: issue sync mapping saved again keeps its state, start and links. Untangle: imports from issue-sync.ts, issue-connections.ts and provider-api.ts (the file is three); new test: a record document without a Markdown form is skipped, not pushed as an empty body. The push test no longer reads issue_sync_queue (pushed and the issue's state show the queue worked). Use guarded spreads to include optional X-Total-Count and Link headers. Require a string action in issue-sync act input while preserving fields for issueSync.map, issueSync.unmap, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful issueSync.connect commands with createdResult before reading it. Type provider responses and update cells and narrow available webhook connections while retaining both overview reads. Texts say K-Note instead of Flowplan."
+      "note": "Fork-added tests or assertions (upstream's stay): 1b80a76fa test: the issue mapping re-save test makes its own connection; 8965b5184 test: issue sync mapping saved again keeps its state, start and links. Untangle: imports from issue-sync.ts, issue-connections.ts and provider-api.ts (the file is three); new test: a record document without a Markdown form is skipped, not pushed as an empty body. The push test no longer reads issue_sync_queue (pushed and the issue's state show the queue worked). Use guarded spreads to include optional X-Total-Count and Link headers. Require a string action in issue-sync act input while preserving fields for issueSync.map, issueSync.unmap, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful issueSync.connect commands with createdResult before reading it. Type provider responses and update cells and narrow available webhook connections while retaining both overview reads. Texts say K-Note instead of Flowplan. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/mcp-structure.test.ts",
@@ -97867,7 +97867,7 @@
       "to": [
         "tests/mcp-structure.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks. ok returns the tool's JSON without any; the answers are read with zod (id, view, query, space and record answers). Parse the duplicate_space fixtures and results with the same space and id schemas. Texts say K-Note instead of Flowplan."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks. ok returns the tool's JSON without any; the answers are read with zod (id, view, query, space and record answers). Parse the duplicate_space fixtures and results with the same space and id schemas. Texts say K-Note instead of Flowplan. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/mcp.test.ts",
@@ -98287,7 +98287,7 @@
       "to": [
         "tests/accent-literals.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn. The display's own page (display.css) may define K-Note's accent as its default palette (PAGE_TOKENS). The default accent for widgets and displays is modules/shared/default-accent.ts."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn. The display's own page (display.css) may define K-Note's accent as its default palette (PAGE_TOKENS). The default accent for widgets and displays is modules/shared/default-accent.ts. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "app/globals.css",
@@ -98369,7 +98369,7 @@
       "to": [
         "tests/browser/display-web.spec.ts"
       ],
-      "note": "Typed for the fork's strict lint. The policy allows the fork's own fonts (font-src 'self')."
+      "note": "Typed for the fork's strict lint. The policy allows the fork's own fonts (font-src 'self'). Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "modules/displays/ui/present-dialog.tsx",
@@ -100367,7 +100367,7 @@
       "to": [
         "tests/appointments-extras.test.ts"
       ],
-      "note": "Lint: typed answers, no casts."
+      "note": "Lint: typed answers, no casts. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/appointments-teams.test.ts",
@@ -100375,7 +100375,7 @@
       "to": [
         "tests/appointments-teams.test.ts"
       ],
-      "note": "Lint: typed answers, no casts."
+      "note": "Lint: typed answers, no casts. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/calendar-sync-route.test.ts",
@@ -100479,7 +100479,7 @@
       "to": [
         "tests/file-versions.test.ts"
       ],
-      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only."
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/folder-trees.test.ts",
@@ -100487,7 +100487,7 @@
       "to": [
         "tests/folder-trees.test.ts"
       ],
-      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only. Sync f8bbb720: all of upstream's new lines are in. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/folder-zip.test.ts",
@@ -100503,7 +100503,7 @@
       "to": [
         "tests/folders.test.ts"
       ],
-      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only. Sync f8bbb720: all of upstream's new lines are in. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/html-attributes.test.ts",
@@ -100599,7 +100599,7 @@
       "to": [
         "tests/tree-upload.test.ts"
       ],
-      "note": "A folder entry fails with a DOMException, as in the browser."
+      "note": "A folder entry fails with a DOMException, as in the browser. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/offline-unsent.spec.ts",
@@ -104046,7 +104046,7 @@
       "to": [
         "tests/american-english.test.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/calm-search.spec.ts",
@@ -104062,7 +104062,7 @@
       "to": [
         "tests/browser/calm-start.spec.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts. The introduction names K-Note; the raised timeouts are gone. In the sidebar \"Neue Seite\" makes a page at once; with Shift it asks for the kind. Sync cbe065cc: the page's render count is read through the typed window member."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts. The introduction names K-Note; the raised timeouts are gone. In the sidebar \"Neue Seite\" makes a page at once; with Shift it asks for the kind. Sync cbe065cc: the page's render count is read through the typed window member. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/collect-links.spec.ts",
@@ -104078,7 +104078,7 @@
       "to": [
         "tests/browser/office-editing.spec.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/webdav.spec.ts",
@@ -104134,7 +104134,7 @@
       "to": [
         "tests/e2ee-folders.test.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Paths of modules/encrypted-folders."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Paths of modules/encrypted-folders. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/floating-menu.test.ts",
@@ -104182,7 +104182,7 @@
       "to": [
         "tests/notion-export-folders.test.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/office-editing.test.ts",
@@ -104190,7 +104190,7 @@
       "to": [
         "tests/office-editing.test.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/relation-default-filter.test.ts",
@@ -104630,7 +104630,7 @@
       "to": [
         "tests/browser/toolbar-touch-menus.spec.ts"
       ],
-      "note": "Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
+      "note": "Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked). Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/phone-back.test.ts",
@@ -105560,7 +105560,7 @@
       "to": [
         "tests/all-calendars.test.ts"
       ],
-      "note": "Sync cbe065cc: typed rows, views and answers (zod, satisfies) instead of as T; inputs parsed by the module's schemas."
+      "note": "Sync cbe065cc: typed rows, views and answers (zod, satisfies) instead of as T; inputs parsed by the module's schemas. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/all-calendars.spec.ts",
@@ -105576,7 +105576,7 @@
       "to": [
         "tests/browser/offline-missed.spec.ts"
       ],
-      "note": "Sync cbe065cc: no test.setTimeout; the copy of the demo workspace is waited for at most 30 s. The last refresh is parsed with zod."
+      "note": "Sync cbe065cc: no test.setTimeout; the copy of the demo workspace is waited for at most 30 s. The last refresh is parsed with zod. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/calendar-new-database.test.ts",
@@ -108188,7 +108188,7 @@
       "to": [
         "tests/chunked-upload.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the global chunked upload hook while retaining the target type. Use a guarded spread to include the room callback only for the upload purpose. Run set, delete and push in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise the invalid upload purpose as a raw request, validate Blob parts and response sizes and observe cancellation at the original 50 ms cutoff. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. The kept completions are z.JSONType (null when none)."
+      "note": "Remove the redundant cast through unknown for the global chunked upload hook while retaining the target type. Use a guarded spread to include the room callback only for the upload purpose. Run set, delete and push in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise the invalid upload purpose as a raw request, validate Blob parts and response sizes and observe cancellation at the original 50 ms cutoff. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. The kept completions are z.JSONType (null when none). Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/clock-everywhere-1276.test.ts",
@@ -108204,7 +108204,7 @@
       "to": [
         "tests/dashboard.test.ts"
       ],
-      "note": "Require a string action in dashboard act input while preserving fields for dashboard.save, page.update, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Check dashboard tile payloads and use the existing Markdown request schema for export. Verify the unread count is finite after the existing numeric schema check. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions."
+      "note": "Require a string action in dashboard act input while preserving fields for dashboard.save, page.update, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Check dashboard tile payloads and use the existing Markdown request schema for export. Verify the unread count is finite after the existing numeric schema check. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/database-relations.test.ts",
@@ -108236,7 +108236,7 @@
       "to": [
         "tests/meeting-call-running.test.ts"
       ],
-      "note": "The fork updates meeting-call-running.test to check declared types at their source. Sync fd6f308e: upstream's check of guestsShown in meeting-view.tsx is taken."
+      "note": "The fork updates meeting-call-running.test to check declared types at their source. Sync fd6f308e: upstream's check of guestsShown in meeting-view.tsx is taken. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/notion-api-import.test.ts",
@@ -108244,7 +108244,7 @@
       "to": [
         "tests/notion-api-import.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the page size only when it is numeric. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Register planned responses with an explicit undefined return and exit after optional socket destruction. Use startsWith for literal string checks in place of anchored regular expressions. Type the paginated Notion fixtures, preserve raw page sizes and relation checks, and poll jobs after each running response. Fork tests added at the end for the Notion import below a page (parentId, parent checks, report page placement, a parent trashed during the crawl, database mode refused) and for a repeated or empty pagination cursor (cursor_loop); the Fault data type widened to JSON for the cursor fixtures; a beforeAnswer hook runs a change while Notion is read. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. The fork's tests for the import below a page and the pagination cursor stay."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the page size only when it is numeric. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Register planned responses with an explicit undefined return and exit after optional socket destruction. Use startsWith for literal string checks in place of anchored regular expressions. Type the paginated Notion fixtures, preserve raw page sizes and relation checks, and poll jobs after each running response. Fork tests added at the end for the Notion import below a page (parentId, parent checks, report page placement, a parent trashed during the crawl, database mode refused) and for a repeated or empty pagination cursor (cursor_loop); the Fault data type widened to JSON for the cursor fixtures; a beforeAnswer hook runs a change while Notion is read. Sync fd6f308e: upstream's new cases are taken; typed inputs and answers read with zod in place of assertions. The fork's tests for the import below a page and the pagination cursor stay. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/office-server.test.ts",
@@ -108284,7 +108284,7 @@
       "to": [
         "tests/ai-dashboards.test.ts"
       ],
-      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. sanitizeDashboardProposal cases pass their input through dashboardAnswerSchema; the status helper uses instanceof HttpError. Sync fd6f308e: upstream's new proposal cases pass through dashboardAnswerSchema.parse."
+      "note": "Lint (sync 80bc1288): typed command inputs, zod for answers, Row cell types, instanceof checks, no casts, any or unknown parameters. sanitizeDashboardProposal cases pass their input through dashboardAnswerSchema; the status helper uses instanceof HttpError. Sync fd6f308e: upstream's new proposal cases pass through dashboardAnswerSchema.parse. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/chat-settings.test.ts",
@@ -108300,7 +108300,7 @@
       "to": [
         "tests/database-chart.test.ts"
       ],
-      "note": "Require a string action in database-chart act input while preserving fields for page.create, database.update, row.create and other commands. Use typed aggregate cases and verify the created chart source ID. Sync fd6f308e: a week in a chart label reads 2024-01-08 whatever the property's date format (K-Note's one date format)."
+      "note": "Require a string action in database-chart act input while preserving fields for page.create, database.update, row.create and other commands. Use typed aggregate cases and verify the created chart source ID. Sync fd6f308e: a week in a chart label reads 2024-01-08 whatever the property's date format (K-Note's one date format). Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/linked-databases.test.ts",
@@ -108324,7 +108324,7 @@
       "to": [
         "tests/upload-progress.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the mocked upload progress, response, error and abort handlers while retaining the target type. Implement the XMLHttpRequest event and upload contracts to check actual progress callbacks, failures and cancellation. The fork updates upload-progress.test to use inferred types and checked values at the assertion sites. Sync fd6f308e: upstream's test of an upload sent again under its Idempotency-Key is taken with the fork's typed XMLHttpRequest."
+      "note": "Remove the redundant cast through unknown for the mocked upload progress, response, error and abort handlers while retaining the target type. Implement the XMLHttpRequest event and upload contracts to check actual progress callbacks, failures and cancellation. The fork updates upload-progress.test to use inferred types and checked values at the assertion sites. Sync fd6f308e: upstream's test of an upload sent again under its Idempotency-Key is taken with the fork's typed XMLHttpRequest. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/admin-push.spec.ts",
@@ -108340,7 +108340,7 @@
       "to": [
         "tests/browser/appointments.spec.ts"
       ],
-      "note": "No own time limits; the second server is awaited with expect.poll. The dialogs are found beside the settings dialog, and the bookings are read after a reload. Sync fd6f308e: upstream's steps for a new type closed without saving are taken; not run."
+      "note": "No own time limits; the second server is awaited with expect.poll. The dialogs are found beside the settings dialog, and the bookings are read after a reload. Sync fd6f308e: upstream's steps for a new type closed without saving are taken; not run. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/column-header-menu.spec.ts",
@@ -108348,7 +108348,7 @@
       "to": [
         "tests/browser/column-header-menu.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. The fork updates column-header-menu.spec to validate values before consuming them. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. Sync fd6f308e: \"Filter\" in K-Note's header menu stands for upstream's \"Add filter\": it opens the filter row with the panel of that condition, a column that has a condition opens it again instead of getting a second one, and on phones it is the sheet \"Filter\"; not run."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. The fork updates column-header-menu.spec to validate values before consuming them. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. Sync fd6f308e: \"Filter\" in K-Note's header menu stands for upstream's \"Add filter\": it opens the filter row with the panel of that condition, a column that has a condition opens it again instead of getting a second one, and on phones it is the sheet \"Filter\"; not run. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
     },
     {
       "from": "tests/browser/compact-header.spec.ts",
@@ -109322,6 +109322,2122 @@
         "modules/vocabulary/ui/vocabulary-marks.css"
       ],
       "note": "Tailwind: a term's card, adding a term and the database's settings are utilities in the components; .option-swatch.vocabulary-color is the component ColorSwatch, also for a tile's look (modules/home/ui/tile-look-fields.tsx). The marks and the rules on the explanation's own HTML stay CSS, in modules/vocabulary/ui/vocabulary-marks.css. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-blank.ts",
+      "names": [
+        "BlankExtension",
+        "blankOfficeFile",
+        "packed"
+      ],
+      "to": [
+        "modules/office/office-blank.ts",
+        "modules/files/office-edit.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. BlankExtension is NewOfficeExtension in modules/files/office-edit.ts. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-channel.ts",
+      "names": [
+        "OfficePeer",
+        "Listeners",
+        "isOffline",
+        "ask",
+        "answered",
+        "bytes",
+        "openOffice",
+        "OfficeChannel"
+      ],
+      "to": [
+        "modules/office/office-channel.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-doc-page.ts",
+      "names": [
+        "Setup",
+        "inOrder"
+      ],
+      "to": [
+        "modules/office/office-doc-page.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-doc-repair.ts",
+      "names": [
+        "DocJson",
+        "keepEndnotes"
+      ],
+      "to": [
+        "modules/office/office-doc-repair.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-doc-sync.ts",
+      "names": [
+        "through",
+        "Options",
+        "DocSync"
+      ],
+      "to": [
+        "modules/office/office-doc-sync.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-doc-text.ts",
+      "names": [
+        "Fields",
+        "fields",
+        "text",
+        "hex",
+        "read"
+      ],
+      "to": [
+        "modules/office/office-doc-text.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Fields and fields are Field, isWords, isNumber and text. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-live.ts",
+      "names": [
+        "OpenedOffice",
+        "openOfficeLive",
+        "pushOfficeUpdate",
+        "storeOfficeState",
+        "saveOfficeFile",
+        "Signal",
+        "hub",
+        "watchOffice",
+        "tellOfficePresence",
+        "OfficeNow",
+        "officeStillOpen",
+        "officeLiveRound"
+      ],
+      "to": [
+        "modules/office/office-live.ts",
+        "modules/files/file-locks.ts",
+        "modules/office/office-sessions.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. The turn of a file is fileLockTurn (modules/files/file-locks.ts), the limit on opening limitOpening (office-sessions.ts). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-sessions.ts",
+      "names": [
+        "openOfficeFile"
+      ],
+      "to": [
+        "modules/office/office-sessions.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. The limit on opening is limitOpening, also for K-Note's own editors. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-start/sheet.ts",
+      "names": [
+        "Sheet",
+        "budget",
+        "invoice"
+      ],
+      "to": [
+        "modules/office/office-start/sheet.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-start/slides.ts",
+      "names": [
+        "cards",
+        "pitch",
+        "status"
+      ],
+      "to": [
+        "modules/office/office-start/slides.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/office-start/words.ts",
+      "names": [
+        "AMERICAN"
+      ],
+      "to": [
+        "modules/office/office-start/words.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document-editor.tsx",
+      "names": [
+        "DocumentEditor"
+      ],
+      "to": [
+        "modules/office/ui/document-editor.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/awareness.ts",
+      "names": [
+        "State",
+        "Listener",
+        "OfficeAwareness"
+      ],
+      "to": [
+        "modules/office/ui/document/awareness.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. State is what zod parses. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/commands.ts",
+      "names": [
+        "Commands",
+        "lazyCommands"
+      ],
+      "to": [
+        "modules/office/ui/document/commands.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/contents.ts",
+      "names": [
+        "Paragraph",
+        "Tree",
+        "Editable",
+        "tables",
+        "neaten",
+        "withHeadings",
+        "insertContents"
+      ],
+      "to": [
+        "modules/office/ui/document/contents.ts",
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Paragraph, Tree and Editable are the types of core.ts. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/find-bar.tsx",
+      "names": [
+        "FindBar"
+      ],
+      "to": [
+        "modules/office/ui/document/find-bar.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/formats.ts",
+      "names": [
+        "Notes",
+        "Held",
+        "documentFormats"
+      ],
+      "to": [
+        "modules/office/ui/document/formats.ts",
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Notes and Held are the types of core.ts. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/headings.ts",
+      "names": [
+        "Properties",
+        "Node",
+        "Tree",
+        "levels",
+        "headings"
+      ],
+      "to": [
+        "modules/office/ui/document/headings.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Node and Tree are Attributes, Piece and Read. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/link.ts",
+      "names": [
+        "Node",
+        "Place",
+        "linkAround"
+      ],
+      "to": [
+        "modules/office/ui/document/link.ts",
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Node and Place are the types of core.ts and Piece. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/menu.tsx",
+      "names": [
+        "Run"
+      ],
+      "to": [
+        "modules/office/ui/document/menu.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/notes.ts",
+      "names": [
+        "Tree",
+        "noteAt"
+      ],
+      "to": [
+        "modules/office/ui/document/notes.ts",
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Tree is the type of core.ts. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/outline.tsx",
+      "names": [
+        "Outline"
+      ],
+      "to": [
+        "modules/office/ui/document/outline.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/page-dialog.tsx",
+      "names": [
+        "same",
+        "PageForm"
+      ],
+      "to": [
+        "modules/office/ui/document/page-dialog.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/page.ts",
+      "names": [
+        "Walk",
+        "sectionAt",
+        "footers",
+        "readSetup",
+        "changeSetup"
+      ],
+      "to": [
+        "modules/office/ui/document/page.ts",
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Walk is the type of core.ts. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/pointer-menu.tsx",
+      "names": [
+        "PointerMenu"
+      ],
+      "to": [
+        "modules/office/ui/document/pointer-menu.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/print.ts",
+      "names": [
+        "bare"
+      ],
+      "to": [
+        "modules/office/ui/document/print.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/replaced.ts",
+      "names": [
+        "Node"
+      ],
+      "to": [
+        "modules/office/ui/document/replaced.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/review.tsx",
+      "names": [
+        "Review",
+        "Compose"
+      ],
+      "to": [
+        "modules/office/ui/document/review.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/shared.ts",
+      "names": [
+        "textFirst",
+        "undoOf",
+        "followUndo",
+        "oneStep",
+        "originOf",
+        "undoable",
+        "writePart"
+      ],
+      "to": [
+        "modules/office/ui/document/shared.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/shell.tsx",
+      "names": [
+        "DocumentShell"
+      ],
+      "to": [
+        "modules/office/ui/document/shell.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/toolbar.tsx",
+      "names": [
+        "execute",
+        "Toolbar",
+        "StyleSelect",
+        "FontSelects",
+        "Colors",
+        "Align",
+        "Spacing",
+        "Link",
+        "Tables"
+      ],
+      "to": [
+        "modules/office/ui/document/toolbar.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. execute is the typed call of the library (Id, Plain). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/document/view.ts",
+      "names": [
+        "DOCX",
+        "openView",
+        "provider",
+        "careful",
+        "sectionsInOrder",
+        "paperAsShown",
+        "followComments",
+        "exportDocx",
+        "Recorded",
+        "record",
+        "replay",
+        "sameSelection"
+      ],
+      "to": [
+        "modules/office/ui/document/view.ts",
+        "modules/shared/office-formats.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. DOCX is OFFICE_MIMES.docx. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/download.tsx",
+      "names": [
+        "DownloadMenu"
+      ],
+      "to": [
+        "modules/office/ui/download.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/office-screen.tsx",
+      "names": [
+        "Place",
+        "OfficeFile",
+        "Crashed"
+      ],
+      "to": [
+        "modules/office/ui/office-screen.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/print-view.ts",
+      "names": [
+        "usedStyles"
+      ],
+      "to": [
+        "modules/office/ui/print-view.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet-editor.tsx",
+      "names": [
+        "LIBRARY",
+        "loading",
+        "loadEngine",
+        "SheetEditor",
+        "Editor",
+        "CellMenu"
+      ],
+      "to": [
+        "modules/office/ui/sheet-editor.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Opening is openSession, the grid for the tools gridOf; the class sheet-grid is office-sheet-grid. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/book.ts",
+      "names": [
+        "crashed",
+        "Book",
+        "Undo",
+        "movable",
+        "styleValue"
+      ],
+      "to": [
+        "modules/office/ui/sheet/book.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-data.ts",
+      "names": [
+        "Cells"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-data.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-draw.ts",
+      "names": [
+        "node",
+        "slotsOf",
+        "stacked",
+        "plot",
+        "written"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-draw.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-file.ts",
+      "names": [
+        "readCharts",
+        "writeCharts"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-file.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-form.ts",
+      "names": [
+        "seriesOf",
+        "guess",
+        "asKind",
+        "newChart"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-form.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-layer.tsx",
+      "names": [
+        "useCharts",
+        "useData",
+        "elements",
+        "Charts"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-layer.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-names.ts",
+      "names": [
+        "describe"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-names.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. describe is chartName. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-numbers.ts",
+      "names": [
+        "LOCALE",
+        "writeNumber",
+        "number"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-numbers.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-panel.tsx",
+      "names": [
+        "ChartPanel",
+        "Form"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-panel.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/chart-xml.ts",
+      "names": [
+        "Theme",
+        "themeColors",
+        "NAMED",
+        "colorIn",
+        "KINDS",
+        "OTHERS",
+        "sourceOf",
+        "labelsOf",
+        "clean",
+        "axisOf",
+        "readChart",
+        "axesOf",
+        "pointsXml",
+        "TAGS",
+        "groupXml",
+        "ORDER",
+        "differs",
+        "patchChart"
+      ],
+      "to": [
+        "modules/office/ui/sheet/chart-xml.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/charts.ts",
+      "names": [
+        "withFormulas",
+        "shiftedPlace",
+        "shiftedChart",
+        "chartsAfter",
+        "same",
+        "restoredCharts",
+        "placeAt"
+      ],
+      "to": [
+        "modules/office/ui/sheet/charts.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/clipboard.ts",
+      "names": [
+        "copyCells",
+        "pasteCells",
+        "ownCells",
+        "tableOf",
+        "sheetsNumber",
+        "wordsOf",
+        "lookOf",
+        "NAMED",
+        "formatOf",
+        "cssOf"
+      ],
+      "to": [
+        "modules/office/ui/sheet/clipboard.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/database.ts",
+      "names": [
+        "columnFrom",
+        "table"
+      ],
+      "to": [
+        "modules/office/ui/sheet/database.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/file.ts",
+      "names": [
+        "through",
+        "unpackState",
+        "XLSX",
+        "writeFile"
+      ],
+      "to": [
+        "modules/office/ui/sheet/file.ts",
+        "modules/shared/office-formats.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. XLSX is OFFICE_MIMES.xlsx. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/find-bar.tsx",
+      "names": [
+        "FindBar"
+      ],
+      "to": [
+        "modules/office/ui/sheet/find-bar.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/find.ts",
+      "names": [
+        "replaced",
+        "replaceAll"
+      ],
+      "to": [
+        "modules/office/ui/sheet/find.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/handles.ts",
+      "names": [
+        "gatherHandles"
+      ],
+      "to": [
+        "modules/office/ui/sheet/handles.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/list-arrow.tsx",
+      "names": [
+        "Arrow"
+      ],
+      "to": [
+        "modules/office/ui/sheet/list-arrow.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/list-panel.tsx",
+      "names": [
+        "ListPanel"
+      ],
+      "to": [
+        "modules/office/ui/sheet/list-panel.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/lists.ts",
+      "names": [
+        "listOf",
+        "listXml"
+      ],
+      "to": [
+        "modules/office/ui/sheet/lists.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/ods.ts",
+      "names": [
+        "packed",
+        "cellStyle",
+        "COLORS",
+        "one"
+      ],
+      "to": [
+        "modules/office/ui/sheet/ods.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/ops.ts",
+      "names": [
+        "fitCells",
+        "refit",
+        "cross"
+      ],
+      "to": [
+        "modules/office/ui/sheet/ops.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/overlay.tsx",
+      "names": [
+        "Presence",
+        "presenceOf",
+        "Overlay"
+      ],
+      "to": [
+        "modules/office/ui/sheet/overlay.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Presence is what presenceOf parses. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/own.ts",
+      "names": [
+        "ruleFormulas",
+        "fitList",
+        "spareList",
+        "same",
+        "rulesAfter",
+        "pasteRules",
+        "restoredLists"
+      ],
+      "to": [
+        "modules/office/ui/sheet/own.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/package.ts",
+      "names": [
+        "through",
+        "Tag",
+        "ENTITIES",
+        "unescape",
+        "escape",
+        "attributes",
+        "pieces"
+      ],
+      "to": [
+        "modules/office/ui/sheet/package.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/panel.tsx",
+      "names": [
+        "Panel"
+      ],
+      "to": [
+        "modules/office/ui/sheet/panel.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/pen.ts",
+      "names": [
+        "State",
+        "notePen"
+      ],
+      "to": [
+        "modules/office/ui/sheet/pen.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/print.ts",
+      "names": [
+        "sheetHtml",
+        "SIGNS",
+        "sign"
+      ],
+      "to": [
+        "modules/office/ui/sheet/print.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/read.ts",
+      "names": [
+        "Extra",
+        "FORMATS",
+        "BUILT_IN",
+        "BORDERS",
+        "borderName",
+        "styleName",
+        "border",
+        "looks",
+        "readXlsx"
+      ],
+      "to": [
+        "modules/office/ui/sheet/read.ts",
+        "modules/office/ui/sheet/xml-values.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. FORMATS is the map BUILT_IN, styleName the map BORDERS. Fork fix: text centred across cells opens (alignName in xml-values.ts, tests/office-tables.test.ts). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/rule-form.ts",
+      "names": [
+        "VALUES",
+        "TEXTS",
+        "PLAIN",
+        "Kind",
+        "points",
+        "key",
+        "draftOf",
+        "ruleOfDraft"
+      ],
+      "to": [
+        "modules/office/ui/sheet/rule-form.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. key is a look into the maps. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/rules-panel.tsx",
+      "names": [
+        "dates",
+        "describe",
+        "graded",
+        "barred",
+        "Signs",
+        "RulesPanel",
+        "bodyOf",
+        "Form"
+      ],
+      "to": [
+        "modules/office/ui/sheet/rules-panel.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/rules.ts",
+      "names": [
+        "ICONS",
+        "iconSetName",
+        "OPERATORS",
+        "PERIODS",
+        "ruleOf",
+        "swapped",
+        "ruleXml"
+      ],
+      "to": [
+        "modules/office/ui/sheet/rules.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. swapped is a look into the maps. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/session.ts",
+      "names": [
+        "Step",
+        "encode",
+        "decodeMessage",
+        "Session",
+        "spareChart",
+        "follow"
+      ],
+      "to": [
+        "modules/office/ui/sheet/session.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/tabs.tsx",
+      "names": [
+        "Tabs",
+        "Naming"
+      ],
+      "to": [
+        "modules/office/ui/sheet/tabs.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/terms.ts",
+      "names": [
+        "Terms"
+      ],
+      "to": [
+        "modules/office/ui/sheet/terms.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/toolbar.tsx",
+      "names": [
+        "LINES",
+        "Lines"
+      ],
+      "to": [
+        "modules/office/ui/sheet/toolbar.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/typing.ts",
+      "names": [
+        "catchTyping"
+      ],
+      "to": [
+        "modules/office/ui/sheet/typing.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/view.ts",
+      "names": [
+        "KEPT",
+        "SheetView",
+        "readable",
+        "dimmed"
+      ],
+      "to": [
+        "modules/office/ui/sheet/view.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. KEPT is READERS; what the component sets goes through methods (adopt, writes, draws, opensList). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/sheet/write.ts",
+      "names": [
+        "Looks",
+        "boxes",
+        "writeXlsx"
+      ],
+      "to": [
+        "modules/office/ui/sheet/write.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides-editor.tsx",
+      "names": [
+        "SlidesEditor",
+        "usePictures",
+        "without",
+        "Editor",
+        "foreign",
+        "fitting"
+      ],
+      "to": [
+        "modules/office/ui/slides-editor.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/canvas.tsx",
+      "names": [
+        "Drafts",
+        "Props",
+        "Gesture",
+        "writable",
+        "sized",
+        "Canvas"
+      ],
+      "to": [
+        "modules/office/ui/slides/canvas.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/codec.ts",
+      "names": [
+        "unpack",
+        "unpackState"
+      ],
+      "to": [
+        "modules/office/ui/slides/codec.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/export.ts",
+      "names": [
+        "textProps",
+        "change",
+        "create",
+        "MIME",
+        "writePptx"
+      ],
+      "to": [
+        "modules/office/ui/slides/export.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/import.ts",
+      "names": [
+        "PRESET",
+        "colourIn",
+        "setOnly",
+        "paraStyle",
+        "SYMBOLS",
+        "bulletGlyph",
+        "placeOf",
+        "hiddenNode",
+        "shown",
+        "MEDIUM",
+        "PLAIN",
+        "lookOf",
+        "openPptx"
+      ],
+      "to": [
+        "modules/office/ui/slides/import.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/model.ts",
+      "names": [
+        "Align",
+        "ShapeEl",
+        "NativeEl",
+        "El",
+        "Layout",
+        "Fields",
+        "Op",
+        "same",
+        "patched",
+        "Step",
+        "step",
+        "stillMine",
+        "DeckStore",
+        "copyEl"
+      ],
+      "to": [
+        "modules/office/ui/slides/model.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. ShapeEl is FigureEl, Fields is SlideFields and ElFields. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/native.tsx",
+      "names": [
+        "default"
+      ],
+      "to": [
+        "modules/office/ui/slides/native.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/pictures.tsx",
+      "names": [
+        "drawn",
+        "still",
+        "inside",
+        "dataUrl"
+      ],
+      "to": [
+        "modules/office/ui/slides/pictures.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/presenter-link.ts",
+      "names": [
+        "picturesOf",
+        "usePresenterLink"
+      ],
+      "to": [
+        "modules/office/ui/slides/presenter-link.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/presenter.tsx",
+      "names": [
+        "KEYS",
+        "Fit",
+        "SlidesPresenter"
+      ],
+      "to": [
+        "modules/office/ui/slides/presenter.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/rail.tsx",
+      "names": [
+        "Rail",
+        "Near"
+      ],
+      "to": [
+        "modules/office/ui/slides/rail.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/shapes.ts",
+      "names": [
+        "OUTLINES",
+        "SAME",
+        "SHAPES",
+        "outline",
+        "DASHES",
+        "dashes",
+        "linePath",
+        "endPath"
+      ],
+      "to": [
+        "modules/office/ui/slides/shapes.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. SHAPES is FIGURES. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/slidewise.d.ts",
+      "names": [
+        "@textcortex/slidewise"
+      ],
+      "to": [
+        "modules/office/ui/slides/slidewise.d.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/text-editor.tsx",
+      "names": [
+        "blocks",
+        "read",
+        "place",
+        "STYLES",
+        "TextEditor",
+        "caretAt"
+      ],
+      "to": [
+        "modules/office/ui/slides/text-editor.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/text.ts",
+      "names": [
+        "remove",
+        "insert",
+        "split",
+        "styled",
+        "setParas",
+        "toggleList",
+        "indent",
+        "roman",
+        "numbering"
+      ],
+      "to": [
+        "modules/office/ui/slides/text.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/tools.tsx",
+      "names": [
+        "Insert",
+        "InsertBar",
+        "FormatBar"
+      ],
+      "to": [
+        "modules/office/ui/slides/tools.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/transition.ts",
+      "names": [
+        "Way",
+        "TIMES",
+        "readTransition"
+      ],
+      "to": [
+        "modules/office/ui/slides/transition.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/view.tsx",
+      "names": [
+        "setStyles",
+        "LIKE",
+        "fontStack",
+        "lookStyles",
+        "Text",
+        "VERTICAL",
+        "Outline",
+        "usePlaceText",
+        "Shape",
+        "Drawn",
+        "Element"
+      ],
+      "to": [
+        "modules/office/ui/slides/view.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Shape is the figure of FigureEl. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/xml.ts",
+      "names": [
+        "ENTITIES",
+        "unescapeXml",
+        "parseXml",
+        "writeXml",
+        "textOf"
+      ],
+      "to": [
+        "modules/office/ui/slides/xml.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/slides/zip.ts",
+      "names": [
+        "through",
+        "Zip"
+      ],
+      "to": [
+        "modules/office/ui/slides/zip.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/starts.ts",
+      "names": [
+        "useOfficeStarts"
+      ],
+      "to": [
+        "modules/office/ui/starts.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/vocabulary/ui/database-vocabulary.tsx",
+      "names": [
+        "DatabaseVocabulary"
+      ],
+      "to": [
+        "modules/vocabulary/ui/database-vocabulary.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/vocabulary/ui/vocabulary-add.tsx",
+      "names": [
+        "VocabularyAdd"
+      ],
+      "to": [
+        "modules/vocabulary/ui/vocabulary-add.tsx"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/vocabulary/ui/vocabulary-dom.ts",
+      "names": [
+        "runs"
+      ],
+      "to": [
+        "modules/vocabulary/ui/vocabulary-dom.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/vocabulary/ui/vocabulary-plugin.ts",
+      "names": [
+        "vocabularyPlugin"
+      ],
+      "to": [
+        "modules/vocabulary/ui/vocabulary-plugin.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/vocabulary/ui/vocabulary-store.ts",
+      "names": [
+        "configureVocabulary",
+        "refreshIn",
+        "subscribeVocabulary",
+        "markVocabulary"
+      ],
+      "to": [
+        "modules/vocabulary/ui/vocabulary-store.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/vocabulary/user-vocabulary-marks.ts",
+      "names": [
+        "setUserVocabularyMarks"
+      ],
+      "to": [
+        "modules/vocabulary/user-vocabulary-marks.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/vocabulary/vocabulary-server.ts",
+      "names": [
+        "readableVocabulary",
+        "vocabularies",
+        "cellsOf",
+        "titleOf",
+        "workspaceVocabulary",
+        "vocabularyExplanation"
+      ],
+      "to": [
+        "modules/vocabulary/vocabulary-server.ts"
+      ],
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "app/api/office/files/[id]/[action]/handler.ts",
+      "names": [
+        "live"
+      ],
+      "to": [
+        "app/api/office/files/[id]/[action]/handler.ts"
+      ],
+      "note": "Strict lint: Response instead of NextResponse, no floating promises. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/appearance/ui/theme-swatch.tsx",
+      "names": [
+        "ThemeSwatch"
+      ],
+      "to": [
+        "modules/appearance/ui/theme-swatch.tsx"
+      ],
+      "note": "Tailwind: the picture of a theme is utilities (theme-swatch.css is gone). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/database-model/completion-undo.ts",
+      "names": [
+        "Cells",
+        "readNote",
+        "recordMark"
+      ],
+      "to": [
+        "modules/database-model/completion-undo.ts"
+      ],
+      "note": "Strict lint: typed declarations and zod for stored data instead of casts. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/home/ui/dashboard-links.tsx",
+      "names": [
+        "LinksTile",
+        "LinksFields"
+      ],
+      "to": [
+        "modules/home/ui/dashboard-links.tsx"
+      ],
+      "note": "Tailwind: the page links of a tile are utilities. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/home/ui/tile-look-fields.tsx",
+      "names": [
+        "TileLookFields"
+      ],
+      "to": [
+        "modules/home/ui/tile-look-fields.tsx",
+        "modules/ui/ui/color-swatch.tsx"
+      ],
+      "note": "Tailwind: a tile's look is utilities; the colours are ColorSwatch (modules/ui/ui/color-swatch.tsx). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/issues/issue-sync-repos.ts",
+      "names": [
+        "parseMapState"
+      ],
+      "to": [
+        "modules/issues/issue-sync-repos.ts"
+      ],
+      "note": "Strict lint: typed declarations and zod for stored data instead of casts. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/offline/offline-lists.ts",
+      "names": [
+        "parse",
+        "tabLocks"
+      ],
+      "to": [
+        "modules/offline/offline-lists.ts"
+      ],
+      "note": "Strict lint: typed declarations and zod for stored data instead of casts. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/tasks/doc-tasks.ts",
+      "names": [
+        "StateAttrs"
+      ],
+      "to": [
+        "modules/tasks/doc-tasks.ts"
+      ],
+      "note": "Strict lint: typed declarations and zod for stored data instead of casts. Same behaviour. (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/office-document.css",
+      "selectors": [
+        ".office-doc-badge"
+      ],
+      "to": [
+        "modules/office/ui/office-document.css"
+      ],
+      "note": "The fork's colour and size tokens instead of upstream's (--badge-text, --shade-14, --warn-text, --warn-soft, --white are not in the fork). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/office-slides.css",
+      "selectors": [
+        ".os-here > span"
+      ],
+      "to": [
+        "modules/office/ui/office-slides.css"
+      ],
+      "note": "The fork's colour and size tokens instead of upstream's (--badge-text, --shade-14, --warn-text, --warn-soft, --white are not in the fork). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/office.css",
+      "selectors": [
+        ".office-state:is([data-state=\"offline\"], [data-state=\"failed\"])",
+        ".office-note[data-tone=\"warn\"]"
+      ],
+      "to": [
+        "modules/office/ui/office.css"
+      ],
+      "note": "The fork's colour and size tokens instead of upstream's (--badge-text, --shade-14, --warn-text, --warn-soft, --white are not in the fork). (Sync fd6f308e)"
+    },
+    {
+      "from": "modules/office/ui/office-sheet.css",
+      "selectors": [
+        ".sheet-digits",
+        ".sheet-swatch",
+        ".sheet-swatch[data-highlighted]",
+        ".sheet-swatch[data-active]",
+        ".sheet-sample",
+        ".sheet-choice",
+        ".sheet-color > span",
+        ".sheet-peer > span"
+      ],
+      "to": [
+        "modules/office/ui/office-sheet.css"
+      ],
+      "note": "The fork's colour and size tokens instead of upstream's (--badge-text, --shade-14, --warn-text, --warn-soft, --white are not in the fork). The classes sheet-grid, sheet-tabs and sheet-letters are office-sheet-…: the fork's table and sheet dialogs use the short names. (Sync fd6f308e)"
+    },
+    {
+      "from": "app/onboarding-migrate.css",
+      "selectors": [
+        ".onboarding-sources"
+      ],
+      "to": [
+        "app/onboarding-migrate.css"
+      ],
+      "note": "The theme list shared this rule upstream; its tiles are utilities here. (Sync fd6f308e)"
+    },
+    {
+      "from": "tests/browser/confirm-button.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/confirm-button.spec.ts"
+      ],
+      "note": "Copied texts are kept in sessionStorage instead of a window property. Same checks."
+    },
+    {
+      "from": "tests/browser/dashboard-view-follows.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/dashboard-view-follows.spec.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/browser/data-loss-database.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-database.spec.ts"
+      ],
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+    },
+    {
+      "from": "tests/browser/data-loss-document.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-document.spec.ts"
+      ],
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+    },
+    {
+      "from": "tests/browser/data-loss-office.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-office.ts"
+      ],
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+    },
+    {
+      "from": "tests/browser/data-loss-sheet.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-sheet.spec.ts"
+      ],
+      "note": "The fork's class is .office-sheet-grid."
+    },
+    {
+      "from": "tests/browser/data-loss-whiteboard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-whiteboard.spec.ts"
+      ],
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+    },
+    {
+      "from": "tests/browser/data-loss-workflow.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-workflow.spec.ts"
+      ],
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+    },
+    {
+      "from": "tests/browser/data-loss.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss.ts"
+      ],
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+    },
+    {
+      "from": "tests/browser/office-document.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/office-document.spec.ts"
+      ],
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/browser/office-sheet.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/office-sheet.spec.ts"
+      ],
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/browser/record-icon-gallery.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-icon-gallery.spec.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/browser/vocabulary.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/vocabulary.spec.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/browser/workflow-fresh-properties.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workflow-fresh-properties.spec.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/chart-text.test.ts",
+      "names": [],
+      "to": [
+        "tests/chart-text.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/chunked-upload-route.test.ts",
+      "names": [],
+      "to": [
+        "tests/chunked-upload-route.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/confirmation.test.ts",
+      "names": [],
+      "to": [
+        "tests/confirmation.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/database-rights.test.ts",
+      "names": [],
+      "to": [
+        "tests/database-rights.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/file-transfer.test.ts",
+      "names": [],
+      "to": [
+        "tests/file-transfer.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/helpers/located-photos.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/located-photos.ts"
+      ],
+      "note": "Strict lint: declared parameter types instead of casts. Same behaviour."
+    },
+    {
+      "from": "tests/helpers/next-dynamic.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/next-dynamic.ts"
+      ],
+      "note": "Strict lint: declared parameter types instead of casts. Same behaviour."
+    },
+    {
+      "from": "tests/i18n-synonyms.test.ts",
+      "names": [],
+      "to": [
+        "tests/i18n-synonyms.test.ts"
+      ],
+      "note": "Strict lint: the catalogue is read into a declared type. Same tests."
+    },
+    {
+      "from": "tests/office-channel.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-channel.test.ts"
+      ],
+      "note": "The goodbye is told from what the window sends when it is asked before it closes, so the test does not depend on timing. Strict lint: typed answers instead of casts."
+    },
+    {
+      "from": "tests/office-charts.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-charts.test.ts"
+      ],
+      "note": "Imports from the fork's cut sheet files. Strict lint: typed charts and parsed values instead of casts. Same tests."
+    },
+    {
+      "from": "tests/office-commands.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-commands.test.ts"
+      ],
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/office-document.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-document.test.ts"
+      ],
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/office-download.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-download.test.ts"
+      ],
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/office-live.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-live.test.ts"
+      ],
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/office-sheet.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-sheet.test.ts"
+      ],
+      "note": "Imports from the fork's cut sheet files. Strict lint: typed operations and parsed values instead of casts. Same tests."
+    },
+    {
+      "from": "tests/office-tables.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-tables.test.ts"
+      ],
+      "note": "Imports from the fork's cut sheet files (op, refs, clipboard, ods); new tests: text centred across cells in xlsx, ODS, print and the clipboard. Strict lint: typed rules and parsed values instead of casts. Upstream's tests stay."
+    },
+    {
+      "from": "tests/office-text.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-text.test.ts"
+      ],
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/offline-lists.test.ts",
+      "names": [],
+      "to": [
+        "tests/offline-lists.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/protected-pages-actions.test.ts",
+      "names": [],
+      "to": [
+        "tests/protected-pages-actions.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/record-rights-views.test.ts",
+      "names": [],
+      "to": [
+        "tests/record-rights-views.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/record-times.test.ts",
+      "names": [],
+      "to": [
+        "tests/record-times.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/rights-access.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-access.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-coverage.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-coverage.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/rights-data.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-data.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-pages.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-pages.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/rights-personal.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-personal.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-apps.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-apps.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-devices.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-devices.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-links.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-links.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-lists.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-lists.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-owners.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-owners.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-pages.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-pages.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-posts.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-posts.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-single.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-single.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes-writes.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes-writes.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-routes.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-routes.test.ts"
+      ],
+      "note": "Strict lint: runArea is awaited. Same tests."
+    },
+    {
+      "from": "tests/rights-values.test.ts",
+      "names": [],
+      "to": [
+        "tests/rights-values.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/rights/access-admin.ts",
+      "names": [],
+      "to": [
+        "tests/rights/access-admin.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/access-common.ts",
+      "names": [],
+      "to": [
+        "tests/rights/access-common.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/access-personal.ts",
+      "names": [],
+      "to": [
+        "tests/rights/access-personal.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/access-space.ts",
+      "names": [],
+      "to": [
+        "tests/rights/access-space.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/access-workspace.ts",
+      "names": [],
+      "to": [
+        "tests/rights/access-workspace.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/data-people.ts",
+      "names": [],
+      "to": [
+        "tests/rights/data-people.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/data-rows.ts",
+      "names": [],
+      "to": [
+        "tests/rights/data-rows.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/data-workflows.ts",
+      "names": [],
+      "to": [
+        "tests/rights/data-workflows.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/data-world.ts",
+      "names": [],
+      "to": [
+        "tests/rights/data-world.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/matrix.ts",
+      "names": [],
+      "to": [
+        "tests/rights/matrix.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/pages-content.ts",
+      "names": [],
+      "to": [
+        "tests/rights/pages-content.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/pages-notebooks.ts",
+      "names": [],
+      "to": [
+        "tests/rights/pages-notebooks.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/pages-pages.ts",
+      "names": [],
+      "to": [
+        "tests/rights/pages-pages.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/pages-sharing.ts",
+      "names": [],
+      "to": [
+        "tests/rights/pages-sharing.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/personal-appointments.ts",
+      "names": [],
+      "to": [
+        "tests/rights/personal-appointments.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/personal-chat.ts",
+      "names": [],
+      "to": [
+        "tests/rights/personal-chat.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/personal-pages.ts",
+      "names": [],
+      "to": [
+        "tests/rights/personal-pages.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/personal-scheduling.ts",
+      "names": [],
+      "to": [
+        "tests/rights/personal-scheduling.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/routes-common.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-common.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/routes-content.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-content.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/routes-devices.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-devices.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/routes-posts.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-posts.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/routes-source.ts",
+      "names": [],
+      "to": [
+        "tests/rights/routes-source.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/rights/world.ts",
+      "names": [],
+      "to": [
+        "tests/rights/world.ts"
+      ],
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+    },
+    {
+      "from": "tests/view-type.test.ts",
+      "names": [],
+      "to": [
+        "tests/view-type.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/vocabulary-match.test.ts",
+      "names": [],
+      "to": [
+        "tests/vocabulary-match.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/vocabulary.test.ts",
+      "names": [],
+      "to": [
+        "tests/vocabulary.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/workflow-conditions.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflow-conditions.test.ts"
+      ],
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
     }
   ]
 }
