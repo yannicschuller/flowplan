@@ -168,9 +168,10 @@ test("a date shows in a list after a long text", async ({ page }, info) => {
   await page.goto(`/#page=${db.id}`);
   const row = page.locator(".record-list-item", { hasText: "Bericht" });
   await expect(row).toBeVisible({ timeout: 30_000 });
+  // By its middle: a value's box may be a little higher than the line.
   const inside = await row.locator(".record-list-properties").evaluate((line) => {
     const box = line.getBoundingClientRect();
-    return [...line.children].map((el) => el.getBoundingClientRect()).map((p) => p.width > 0 && p.bottom <= box.bottom + 1 && p.right <= box.right + 1);
+    return [...line.children].map((el) => el.getBoundingClientRect()).map((p) => p.width > 0 && (p.top + p.bottom) / 2 < box.bottom && p.left >= box.left - 1 && p.right <= box.right + 1);
   });
   expect(inside).toEqual([true, true]);
 });
