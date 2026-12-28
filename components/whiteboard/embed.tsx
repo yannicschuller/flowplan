@@ -8,6 +8,7 @@ import { useEditorEditable } from "../editor-editable";
 import type { NodeViewProps } from "@tiptap/react";
 import { ArrowSquareOut, PresentationChart } from "@phosphor-icons/react";
 import { WhiteboardEmbed } from "@/lib/document-schema";
+import { VocabularyPage } from "../vocabulary-store";
 import type { PageRef } from "./render";
 import { loadView } from "../load-view";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
@@ -112,9 +113,11 @@ export function WhiteboardEmbedView({
         <p className="muted whiteboard-embed-error">{error}</p>
       ) : board ? (
         board.items.length ? (
-          <Suspense fallback={loading}>
-            <WhiteboardStatic items={board.items} pages={pages} height={height} />
-          </Suspense>
+          <VocabularyPage.Provider value={pageId}>
+            <Suspense fallback={loading}>
+              <WhiteboardStatic items={board.items} pages={pages} height={height} />
+            </Suspense>
+          </VocabularyPage.Provider>
         ) : (
           <p className="muted whiteboard-embed-error">
             {t("Dieses Whiteboard ist noch leer.", "This whiteboard is still empty.")}

@@ -11,14 +11,15 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { showToast } from "./toast";
 import { api, Modal } from "./ui";
-import { addableVocabularies, knownTerm, openTerm, refreshVocabulary } from "./vocabulary-store";
+import { addableVocabularies, knownTerm, marksIn, openTerm, refreshVocabulary, type AddTerm } from "./vocabulary-store";
 
 const LAST = "flowplan:vocabulary-last";
 
-export function VocabularyAdd({ term, onClose }: { term: string | null; onClose: () => void }) {
+export function VocabularyAdd({ term, onClose }: { term: AddTerm | null; onClose: () => void }) {
   const t = useT();
-  const lists = addableVocabularies();
-  const [opened, setOpened] = useState<string | null>(null);
+  const space = term?.space;
+  const lists = addableVocabularies(space);
+  const [opened, setOpened] = useState<AddTerm | null>(null);
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState("");
   const [text, setText] = useState("");
@@ -29,7 +30,7 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
   if (opened !== term) {
     setOpened(term);
     if (term) {
-      setName(term);
+      setName(term.text);
       setText("");
       setError("");
       setBusy(false);
@@ -37,11 +38,13 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
       try {
         last = localStorage.getItem(LAST) || "";
       } catch {}
-      setChosen(lists.some((v) => v.id === last) ? last : (lists[0]?.id ?? ""));
+      // The one used last, unless it is not marked here and another one is.
+      const before = lists.find((v) => v.id === last);
+      setChosen((before && (marksIn(before, space) || !lists.some((v) => marksIn(v, space))) ? before : lists[0])?.id ?? "");
     }
   }
   const list = lists.find((v) => v.id === chosen) ?? lists[0];
-  const known = term ? knownTerm(name) : null;
+  const known = term ? knownTerm(name, space, list?.id) : null;
   const add = async (open: boolean) => {
     if (busy || !list || name.trim().length < VOCABULARY_LIMITS.min) return;
     setBusy(true);
@@ -49,7 +52,7 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
     try {
       // Someone may have added it in the meantime.
       await refreshVocabulary();
-      const there = knownTerm(name);
+      const there = knownTerm(name, space, list.id);
       if (there) {
         onClose();
         openTerm(there.list.id, there.term.id);
@@ -117,6 +120,9 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
                   ))}
                 </Select>
               </label>
+            )}
+            {space && list && !marksIn(list, space) && (
+              <p className="muted">{t("Die Begriffe dieses Vokabulars werden in diesem Bereich nicht markiert.", "The terms of this vocabulary are not marked in this space.")}</p>
             )}
             {list?.text ? (
               <label className="vocabulary-field">

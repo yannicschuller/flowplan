@@ -26,15 +26,27 @@ Im selben Dialog wählst du für jedes Vokabular:
 - **Farbe:** eine der Optionsfarben oder keine.
 - **Farbe je Begriff nach:** eine Auswahl-Eigenschaft, etwa **Bereich**. Jeder Begriff nimmt dann die Farbe seiner Option; Begriffe ohne Wert behalten die Farbe des Vokabulars.
 
+## Nur in bestimmten Bereichen markieren {since=0.17.1}
+
+Ein Vokabular gilt im ganzen Arbeitsbereich. Soll es nur für ein Team gelten, wählst du im selben Dialog unter **Gilt** die Option **Nur in ausgewählten Bereichen** und hakst die Bereiche an. Unterbereiche gehören dazu.
+
+- **Es zählt der Bereich der Seite, zu der der Text gehört.** Bei einem Eintrag ist das der Bereich seiner Datenbank. Stehen zwei Seiten nebeneinander oder ist eine in die andere eingebettet, gilt für jede ihr eigener. Ein synchronisierter Block richtet sich nach der Seite, die ihn zeigt.
+- **Verschiebst du eine Seite** in einen anderen Bereich, wechseln die Markierungen mit.
+- **Gelöschte Bereiche:** Liegt ein gewählter Bereich im Papierkorb, wird dort nichts markiert; nach dem Wiederherstellen gilt er wieder. Sind alle gewählten Bereiche endgültig gelöscht, markiert das Vokabular nichts, bis du neu wählst.
+- **Bereiche, die du nicht siehst,** nennt der Dialog nicht beim Namen. Er sagt nur, dass es weitere gibt, und lässt sie beim Speichern stehen.
+- **Verschlüsselte Bereiche** stehen nicht zur Wahl.
+
+Die Wahl ändert nur, wo markiert wird. Wer die Begriffe lesen darf, regeln weiterhin die Rechte der Datenbank. Beim Verschieben der Datenbank in einen anderen Arbeitsbereich, in Vorlagen und beim Import ohne die gewählten Bereiche gilt das Vokabular wieder im ganzen Arbeitsbereich.
+
 ## Erklärung ansehen {since=0.17.0}
 
-Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken. **Eintrag öffnen** führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit <kbd>Tab</kbd>: <kbd>Enter</kbd> springt in die Karte, <kbd>Esc</kbd> schließt sie.
+Fahr mit der Maus über einen markierten Begriff oder tippe ihn auf dem Handy oder Tablet an. Die Karte zeigt den Begriff, seine Aliasse und die Erklärung; Links darin kannst du anklicken, Seitenlinks öffnen im selben Fenster. **Eintrag öffnen** führt zum Begriff. In schreibgeschützten Seiten erreichst du die erste Stelle jedes Begriffs auch mit <kbd>Tab</kbd>: <kbd>Enter</kbd> springt in die Karte, <kbd>Esc</kbd> schließt sie.
 
 ## Begriff aus einem Text aufnehmen {since=0.17.0}
 
 Dafür braucht der Arbeitsbereich schon [ein Vokabular](#vokabular-anlegen), also eine Datenbank, in der **Diese Datenbank ist ein Vokabular** eingeschaltet ist. Ohne eines fehlt der Eintrag im Textmenü.
 
-Markiere dann im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü **Zum Vokabular hinzufügen**. Du kannst die Erklärung gleich dazuschreiben oder mit **Hinzufügen und öffnen** im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus. Gibt es den Begriff schon, heißt der Eintrag **Im Vokabular öffnen**. Fehlt der Eintrag trotz Vokabular, darfst du in keinem davon Einträge anlegen.
+Markiere dann im Dokument ein Wort oder eine kurze Wortgruppe und wähl im Textmenü **Zum Vokabular hinzufügen**. Du kannst die Erklärung gleich dazuschreiben oder mit **Hinzufügen und öffnen** im Eintrag weiterarbeiten. Bei mehreren Vokabularen wählst du eines aus; die, die im Bereich des Textes gelten, stehen oben. Gibt es den Begriff schon, heißt der Eintrag **Im Vokabular öffnen**. Fehlt der Eintrag trotz Vokabular, darfst du in keinem davon Einträge anlegen.
 
 Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Hat das Vokabular keine, schreibst du sie im Eintrag.
 
@@ -42,6 +54,7 @@ Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Ha
 
 - **Ganze Wörter, überall:** jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.
 - **Der längste Begriff gewinnt:** „Definition of Done“ geht vor „Definition“.
+- **Titel vor Alias** {since=0.17.1}: Ist ein Name bei einem Eintrag der Titel und bei einem anderen ein Alias, erscheint der Eintrag mit dem Titel. So können zwei Einträge einander als Alias nennen.
 - **Nicht markiert** wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.
 - **Whiteboards:** Haftnotizen, Textfelder und der Text von Formen.
 

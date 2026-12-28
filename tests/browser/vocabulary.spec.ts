@@ -152,3 +152,92 @@ test("terms are marked, explained, added from a selection and hidden again", asy
   await command({ action: "database.settings", pageId: db, settings: { vocabulary: null } });
   expect(errors).toEqual([]);
 });
+
+// #1876: a page link in the card opened a new window: its stored
+// target="_blank" took effect.
+test("a page link in the explanation opens here, an external one in a new tab", async ({ page }, info) => {
+  const phone = info.project.name === "mobile";
+  const { db, doc, row, term, command, create } = await setup(page, `Link ${info.project.name} ${Date.now()}`);
+  const goal = await create(`Vokabular Ziel ${info.project.name}`, "document");
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await page.request.get(`/api/pages/${db}/rows/${row}`)).json();
+  await command({
+    action: "row.document.sync",
+    pageId: db,
+    rowId: row,
+    generation,
+    update: Buffer.from(htmlState(`<p>Mehr auf <a href="/#page=${goal}">Zielseite</a> und <a href="https://example.com/">Extern</a></p>`)).toString("base64"),
+  });
+  await command({ action: "database.settings", pageId: db, settings: { vocabulary: { style: "dotted" } } });
+  let popups = 0;
+  page.context().on("page", () => popups++);
+  await page.goto(`/#page=${doc}`);
+  await page.reload();
+  const mark = page.locator(`.split-primary .ProseMirror [data-vocabulary="${db}:${row}"]`).first();
+  const card = page.locator(".vocabulary-preview");
+  const show = async () => {
+    await expect(mark).toBeVisible({ timeout: 30_000 });
+    if (phone) await mark.tap();
+    else await mark.hover();
+    await expect(card.getByRole("link", { name: "Extern" })).toBeVisible();
+  };
+  await show();
+  const link = card.locator(`a[href="/#page=${goal}"]`);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`#page=${goal}$`));
+  await expect(card).toHaveCount(0);
+  expect(popups).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#page=${doc}$`));
+  await show();
+  const external = page.waitForEvent("popup");
+  await card.getByRole("link", { name: "Extern" }).click();
+  expect(await external).toBeTruthy();
+  await command({ action: "database.settings", pageId: db, settings: { vocabulary: null } });
+});
+
+// #1879: chosen in the same dialog; each page follows its own space.
+test("only in chosen spaces: marked there, not elsewhere", async ({ page }, info) => {
+  const { db, doc, row, term, command } = await setup(page, `Bereich ${info.project.name} ${Date.now()}`);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const name = `Vertrieb ${info.project.name} ${Date.now()}`;
+  const space = (await command({ action: "space.create", workspaceId: boot.workspace.id, name })).id as string;
+  const other = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title: "Vertriebstext", kind: "document" })).id as string;
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await page.request.get(`/api/pages/${other}`)).json();
+  await command({ action: "document.sync", pageId: other, generation, update: Buffer.from(htmlState(`<p>Auch hier ${term}.</p>`)).toString("base64") });
+  await command({ action: "database.settings", pageId: db, settings: { vocabulary: { style: "dotted" } } });
+  const stored = async () => (await (await page.request.get(`/api/pages/${db}`)).json()).database.settings?.vocabulary?.spaces;
+
+  await page.goto(`/#page=${db}`);
+  await page.reload();
+  await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await page.getByRole("menuitem", { name: /^Vokabular/ }).click();
+  const settings = page.getByRole("dialog", { name: /^Vokabular ·/ });
+  await expect(settings.getByRole("radio", { name: "Im ganzen Arbeitsbereich" })).toBeChecked();
+  await settings.getByRole("radio", { name: "Nur in ausgewählten Bereichen" }).check();
+  // The database's own space first.
+  await expect.poll(stored).toEqual([boot.spaces[0].id]);
+  await settings.getByRole("checkbox", { name, exact: true }).check();
+  await expect.poll(stored).toEqual([boot.spaces[0].id, space]);
+  await settings.getByRole("checkbox", { name: boot.spaces[0].name, exact: true }).uncheck();
+  await expect.poll(stored).toEqual([space]);
+  // The last one cannot go: asked for another, nothing saved.
+  await settings.getByRole("checkbox", { name, exact: true }).click();
+  await expect(settings.getByText("Wähle mindestens einen Bereich.")).toBeVisible();
+  expect(await stored()).toEqual([space]);
+
+  const mark = page.locator(`.split-primary .ProseMirror [data-vocabulary="${db}:${row}"]`);
+  await page.goto(`/#page=${other}`);
+  await page.reload();
+  await expect(mark).toHaveText(term, { timeout: 30_000 });
+  // The terms are loaded: the other space's page shows none.
+  await page.goto(`/#page=${doc}`);
+  await expect(page.locator(".split-primary .ProseMirror").first()).toContainText(term);
+  await expect(mark).toHaveCount(0);
+  // Moved there, it does.
+  await command({ action: "page.move", pageId: doc, spaceId: space, parentId: null });
+  await expect(mark).toHaveText(term, { timeout: 30_000 });
+  await command({ action: "database.settings", pageId: db, settings: { vocabulary: null } });
+});

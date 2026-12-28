@@ -33,7 +33,7 @@ export function blockText(block: PMNode): string {
   return text;
 }
 
-export function vocabularyPlugin(skip?: string, source: () => VocabularyMatcher | null = vocabularyMatcher) {
+export function vocabularyPlugin(skip: string | undefined, source: () => VocabularyMatcher | null) {
   let matcher: VocabularyMatcher | null = null;
   let known = new WeakMap<PMNode, VocabularyMatch[]>();
   const decorate = (pos: number, found: VocabularyMatch[]) =>
@@ -119,7 +119,8 @@ export function vocabularyPlugin(skip?: string, source: () => VocabularyMatcher 
         }, delay);
       };
       const reset = () => {
-        if (view.isDestroyed || (!matcher && !source())) return;
+        // The same terms as before (another page moved): nothing to do.
+        if (view.isDestroyed || matcher === source()) return;
         send("reset");
         if (matcher) plan(0);
       };
@@ -141,10 +142,12 @@ export function vocabularyPlugin(skip?: string, source: () => VocabularyMatcher 
   });
 }
 
-export const VocabularyMarks = Extension.create<{ skip?: string }>({
+// `space`: the space of the page the text stands on, asked for each time
+// (the page may move). A synced block takes that of the page showing it.
+export const VocabularyMarks = Extension.create<{ skip?: string; space: () => string | undefined }>({
   name: "vocabularyMarks",
-  addOptions: () => ({ skip: undefined }),
+  addOptions: () => ({ skip: undefined, space: () => undefined }),
   addProseMirrorPlugins() {
-    return [vocabularyPlugin(this.options.skip)];
+    return [vocabularyPlugin(this.options.skip, () => vocabularyMatcher(this.options.space()))];
   },
 });

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../lib/types";
+import type { Field, Identity, Page } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-vocabulary-"));
 const { run, id, one } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
@@ -16,6 +16,7 @@ const { importDatabaseSettings } = await import("../lib/archive-extras");
 const { fittingVocabulary, vocabularyMarksOf } = await import("../lib/vocabulary");
 const { htmlState } = await import("../lib/document-server");
 const { rowDocumentData } = await import("../lib/row-documents");
+const { readableDatabase } = await import("../lib/field-access");
 const { databaseSettings } = await import("../lib/database-settings");
 
 async function account(name: string) {
@@ -82,6 +83,10 @@ test("switched on: titles and aliases with look, no contents", async () => {
       ],
     },
   ]);
+  // A title of one letter is left out: said so, its names are all aliases (#1877).
+  const short = await row({ title: "K", aliases: ["Kelvin"] });
+  assert.deepEqual((await workspaceVocabulary(owner, wid)).vocabularies[0].terms[2], { id: short, names: ["Kelvin"], untitled: true });
+  await act({ action: "row.delete", pageId: db, rowId: short });
   // A reader adds nothing.
   const seen = (await workspaceVocabulary(viewer, wid)).vocabularies[0];
   assert.equal(seen.add, undefined);
@@ -152,6 +157,90 @@ test("imports and templates keep it, without a property that is gone", async () 
   const ctx = { user: owner.id, fields: fields.slice(0, 1), members: new Set([owner.id]), templates: new Map<string, string>(), person: (v: string) => v };
   await importDatabaseSettings(target, { vocabulary: { style: "dashed", colorField: "area" } }, ctx);
   assert.deepEqual((await databaseSettings(target)).vocabulary, { style: "dashed" });
+});
+
+test("only in chosen spaces (#1879): checked, sub-spaces included, nobody learns of a space they cannot see", async () => {
+  const newSpace = async (name: string, extra: Record<string, unknown> = {}) => (await act({ action: "space.create", workspaceId: wid, name, ...extra })).id as string;
+  const sales = await newSpace("Vertrieb"),
+    below = await newSpace("Vertrieb Nord", { parentId: sales }),
+    hidden = await newSpace("Vorstand", { private: true }),
+    sealed = await newSpace("Tresor");
+  await run("UPDATE spaces SET encrypted=1 WHERE id=?", sealed);
+  const editor = await account("Edda");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
+  const foreignWid = await createWorkspace(owner.id, "Anderswo");
+  const foreign = (await bootstrap(owner, foreignWid)).spaces[0].id;
+  const spacesFor = async (as: Identity) => (await workspaceVocabulary(as, wid)).vocabularies.find((v) => v.id === db)?.spaces;
+  const stored = async () => (await databaseSettings(db)).vocabulary?.spaces;
+  const seen = async (as: Identity) => (await readableDatabase(as, (await one<Page>("SELECT * FROM pages WHERE id=?", db))!, await database(db))).settings?.vocabulary as Record<string, unknown> | undefined;
+
+  for (const spaces of [[], [foreign], [sealed], [id()], [team, foreign]]) await assert.rejects(settings({ style: "dotted", spaces }), /Bereich/, JSON.stringify(spaces));
+  // A space the editor cannot see reads like one that does not exist.
+  await assert.rejects(settings({ style: "dotted", spaces: [hidden] }, editor), /nicht gefunden/);
+
+  const saved = (await settings({ style: "dotted", spaces: [sales, hidden] })) as { vocabulary?: { spaces?: string[] } };
+  assert.deepEqual(saved.vocabulary?.spaces, [sales, hidden]);
+  assert.deepEqual((await spacesFor(owner))!.sort(), [sales, below, hidden].sort());
+  assert.deepEqual((await spacesFor(editor))!.sort(), [sales, below].sort());
+  assert.deepEqual(await seen(owner), { style: "dotted", spaces: [sales, hidden] });
+  assert.deepEqual(await seen(editor), { style: "dotted", spaces: [sales], otherSpaces: true });
+
+  // The editor saves what they see: the other one stays, and is not in the answer.
+  const answer = (await settings({ style: "solid", spaces: [team], otherSpaces: true }, editor)) as { vocabulary?: Record<string, unknown> };
+  assert.deepEqual(answer.vocabulary, { style: "solid", spaces: [team], otherSpaces: true });
+  assert.deepEqual(await stored(), [team, hidden]);
+  await settings({ style: "solid", spaces: [] }, editor);
+  assert.deepEqual(await stored(), [hidden]);
+  // Only in spaces they do not see: a reader gets nothing of it.
+  assert.equal(await spacesFor(viewer), undefined);
+  assert.deepEqual(await spacesFor(editor), []);
+
+  // In the trash: nothing marked there, still chosen; back again: as before.
+  await settings({ style: "dotted", spaces: [sales] });
+  await run("UPDATE spaces SET deleted_at=? WHERE id=?", new Date().toISOString(), sales);
+  assert.deepEqual(await spacesFor(owner), []);
+  assert.deepEqual(await seen(owner), { style: "dotted", spaces: [], otherSpaces: true });
+  await settings({ style: "wavy", spaces: [] });
+  assert.deepEqual(await stored(), [sales]);
+  await run("UPDATE spaces SET deleted_at=NULL WHERE id=?", sales);
+  assert.deepEqual((await spacesFor(owner))!.sort(), [sales, below].sort());
+  // Gone for good: nowhere, not suddenly everywhere; the look can still change.
+  await run("DELETE FROM spaces WHERE id=?", below);
+  await run("DELETE FROM spaces WHERE id=?", sales);
+  assert.deepEqual(await spacesFor(owner), []);
+  assert.deepEqual(await seen(owner), { style: "wavy", spaces: [] });
+  await settings({ style: "dotted", spaces: [] });
+  assert.deepEqual(await stored(), []);
+  // Back to the whole workspace.
+  await settings({ style: "dotted" });
+  assert.equal(await spacesFor(owner), undefined);
+  assert.equal((await names(viewer)).includes("SLA"), true);
+});
+
+test("spaces of another workspace never stay behind as a silent nowhere (#1879)", async () => {
+  assert.deepEqual(fittingVocabulary({ style: "dashed", spaces: [team] }, fields), { style: "dashed" });
+  const target = await newDatabase("Import mit Bereichen", fields.slice(0, 1));
+  const ctx = { user: owner.id, fields: fields.slice(0, 1), members: new Set([owner.id]), templates: new Map<string, string>(), person: (v: string) => v };
+  const imported = async (spaces: string[], map?: Map<string, string>) => {
+    await run("UPDATE databases SET settings='{}' WHERE page_id=?", target);
+    await importDatabaseSettings(target, { vocabulary: { style: "dashed", spaces } }, { ...ctx, ...(map ? { spaces: map } : {}) });
+    return (await databaseSettings(target)).vocabulary;
+  };
+  assert.deepEqual(await imported(["old", "gone"], new Map([["old", team]])), { style: "dashed", spaces: [team] });
+  assert.deepEqual(await imported(["gone"], new Map([["old", team]])), { style: "dashed" });
+  assert.deepEqual(await imported(["old"]), { style: "dashed" });
+  // A whole archive: the new spaces take the old ones' place.
+  await settings({ style: "dotted", spaces: [team] });
+  const { exportArchive, importArchive } = await import("../lib/archive");
+  const copy = await createWorkspace(owner.id, "Kopie");
+  await importArchive(owner, copy, await exportArchive(owner, wid));
+  const there = (await one<{ id: string; space_id: string }>("SELECT id,space_id FROM pages WHERE workspace_id=? AND title='Glossar'", copy))!;
+  assert.deepEqual((await databaseSettings(there.id)).vocabulary, { style: "dotted", spaces: [there.space_id] });
+  // Moved into another workspace: applies in all of it.
+  const away = await createWorkspace(owner.id, "Neu");
+  await act({ action: "page.move", workspaceId: copy, pageId: there.id, spaceId: (await bootstrap(owner, away)).spaces[0].id, parentId: null });
+  assert.deepEqual((await databaseSettings(there.id)).vocabulary, { style: "dotted" });
+  await settings({ style: "dotted" });
 });
 
 test("the personal switch: on until switched off, for this person only", async () => {

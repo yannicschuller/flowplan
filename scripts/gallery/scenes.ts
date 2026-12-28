@@ -6062,6 +6062,24 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // #1879: marked in chosen spaces only. A glossary of its own: the other
+    // scenes show marks everywhere.
+    id: "database-vocabulary-spaces",
+    group: "Databases",
+    title: "Vocabulary settings: only in chosen spaces",
+    covers: ["components/database-vocabulary.tsx", "app/vocabulary.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "database", title: "Team terms" });
+      await ctx.command({ action: "database.settings", pageId: id, settings: { vocabulary: { style: "dotted" } } });
+      await ctx.open(`#page=${id}`);
+      await button(page, "More tools").first().click();
+      await menu(page).getByRole("menuitem", { name: /^Vocabulary/ }).click();
+      await waitDialog(page, /^Vocabulary ·/);
+      await page.getByRole("radio", { name: "Only in chosen spaces" }).check();
+      await page.locator(".vocabulary-spaces").scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: "database-automations",
     group: "Databases",
     title: "Automations dialog",

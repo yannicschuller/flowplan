@@ -81,6 +81,8 @@ const exact: Record<string, string> = {
   "Flowlets brauchen ein Manifest mit „manifestVersion“: 2.": "Flowlets need a manifest with “manifestVersion”: 2.",
   "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“.": "Owners and groups with the permission “Create Flowlets” may create Flowlets.",
   "Begriff nicht gefunden.": "Term not found.",
+  "Ein gewählter Bereich wurde nicht gefunden oder ist verschlüsselt.": "A chosen space was not found or is encrypted.",
+  "Wähle mindestens einen Bereich.": "Choose at least one space.",
   "Begriffe lassen sich nur nach einer Auswahl-Eigenschaft färben.": "Terms can only be coloured by a select property.",
   "Flowlet nicht gefunden.": "Flowlet not found.",
   "Kachel nicht gefunden.": "Tile not found.",

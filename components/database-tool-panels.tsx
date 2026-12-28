@@ -78,7 +78,7 @@ export default function DatabaseToolPanels({
         )}
       </Modal>
       <Modal open={panel === "vocabulary"} onClose={() => setPanel(null)} title={t(`Vokabular · ${page.title}`, `Vocabulary · ${page.title}`)} sheet>
-        {panel === "vocabulary" && <DatabaseVocabulary fields={database.fields} vocabulary={settings.vocabulary} editable={editable} save={save} />}
+        {panel === "vocabulary" && <DatabaseVocabulary spaceId={page.space_id} fields={database.fields} vocabulary={settings.vocabulary} editable={editable} save={save} />}
       </Modal>
     </>
   );

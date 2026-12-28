@@ -2,6 +2,7 @@ import { all, one } from "./db";
 import { HttpError } from "./auth";
 import { pageRole } from "./permissions";
 import { withoutHiddenPoints, type DatabaseSettings } from "./database-settings-schema";
+import { shownVocabularySpaces } from "./vocabulary-spaces";
 import { formulaReferences } from "./formula";
 import type { Field, Identity, Page, Role } from "./types";
 import { guestTagOptions } from "./tag-fields";
@@ -217,7 +218,7 @@ export async function restrictedFieldIds(user: Identity, fields: Field[]): Promi
   return needsCheck(fields) ? hiddenFieldIds(publicViewer, fields, await remoteResolver(user, fields, 0, publicViewer)) : new Set();
 }
 export async function readableDatabase<D extends { fields: Field[]; settings?: DatabaseSettings }>(user: Identity, page: Page, d: D): Promise<D> {
-  const settings = d.settings && withoutHiddenPoints(d.settings, await hiddenFieldsFor(user, page, d.fields));
+  const settings = d.settings && (await shownVocabularySpaces(user, page, withoutHiddenPoints(d.settings, await hiddenFieldsFor(user, page, d.fields))));
   return { ...d, ...(settings ? { settings } : {}), fields: await visibleFields(user, page, d.fields) };
 }
 // The cells without the hidden ones. With `fields` (the database's current

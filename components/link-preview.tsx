@@ -7,7 +7,7 @@ import { api, PageIcon } from "./ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { linkTargetInfo } from "./page-link-icons-store";
 import { parsePageLocation, pageLocationHash, inAppPageHash } from "@/lib/page-location";
-import { openModeOf, requestOpen, type OpenMode } from "@/lib/open-place";
+import { openFromCard, openModeOf, requestOpen, type OpenMode } from "@/lib/open-place";
 import type { ContactCardData } from "@/lib/contacts-io";
 import { ContactAvatar } from "./contacts";
 import type { IssuePreviewResult } from "@/lib/issue-preview";
@@ -299,6 +299,12 @@ export function LinkPreview({
       current.current = null;
       setCard(null);
     };
+    // In the frame its link stands in, like the link itself.
+    const open = (event: React.MouseEvent) => {
+      if (event.button > 1 || !openFromCard(event, pageLocationHash({ pageId: c.pageId, rowId: c.rowId }), current.current)) return;
+      event.preventDefault();
+      close();
+    };
     return (
       <div className="link-preview contact-preview" role="dialog" aria-label={c.name} style={{ top, left }} onMouseLeave={close}>
         <div className="contact-preview-head">
@@ -314,11 +320,8 @@ export function LinkPreview({
         <a
           className="contact-preview-open"
           href={`/${pageLocationHash({ pageId: c.pageId, rowId: c.rowId })}`}
-          onClick={(event) => {
-            event.preventDefault();
-            close();
-            location.hash = pageLocationHash({ pageId: c.pageId, rowId: c.rowId });
-          }}
+          onClick={open}
+          onAuxClick={open}
         >
           {t("Profil öffnen", "Open profile")} →
         </a>
