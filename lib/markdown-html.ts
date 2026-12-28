@@ -359,9 +359,9 @@ export function markdownToRawHtml(
   const recordValue: TokenizerAndRendererExtension = {
     name: "recordValue",
     level: "inline",
-    start: (src: string) => inlineStart(src, '<span class="record-value"', 26),
+    start: (src: string) => inlineStart(src, '<span class="live-value"', 26),
     tokenizer(src: string) {
-      const found = /^<span class="record-value" data-record-value="[^"<>]{0,200}"(?: data-record-field="[\w-]{1,64}")?>[^<>\n]{0,400}<\/span>/.exec(src);
+      const found = /^<span class="live-value" data-record-value="[^"<>]{0,200}"(?: data-record-field="[\w-]{1,64}")?>[^<>\n]{0,400}<\/span>/.exec(src);
       return found ? { type: "recordValue", raw: found[0] } : undefined;
     },
     renderer: (token) => token.raw,

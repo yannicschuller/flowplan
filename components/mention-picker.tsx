@@ -31,7 +31,7 @@
 // shown live in the text. Escape and the arrow to the left go back. With
 // `properties="only"` ("/Eigenschaft eines Eintrags") the dialog finds
 // records only, and one picked goes straight on to its properties.
-import { Fragment, useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowLeft, CalendarBlank, CalendarDots, CaretRight } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { api, Modal, PageIcon } from "./ui";
@@ -148,8 +148,9 @@ export function MentionPicker({
   // Back to the records: the search is still there.
   const back = () => setChosen(null);
   useBackLayer(open && !!chosen, back);
-  useEffect(() => {
-    if (!open) setChosen(null);
+  // On opening, not on closing: the closing dialog keeps what it shows.
+  useLayoutEffect(() => {
+    if (open) setChosen(null);
   }, [open]);
   const term = query.trim().toLowerCase();
   // Pages match by title or by an alias ("Chauffage · PAC"). Only while the

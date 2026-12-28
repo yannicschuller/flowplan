@@ -77,7 +77,7 @@ test("a property goes into the sentence, follows its record and opens it", async
     await page.keyboard.press("Enter");
   }
   await expect(properties).toHaveCount(0);
-  const value = editor.locator("span.record-value");
+  const value = editor.locator("span.live-value");
   await expect(value).toHaveText("Offen");
   await expect(value.locator(".tag")).toHaveClass(/opt-blue/);
   await expect(value).toHaveAttribute("title", `Status von ${name}: Offen`);
@@ -115,5 +115,5 @@ test("/Eigenschaft eines Eintrags finds records only and goes straight to the pr
   await page.keyboard.type("Ort");
   await expect(properties.getByRole("option")).toHaveText(["OrtHamburg"]);
   await page.keyboard.press("Enter");
-  await expect(editor.locator("span.record-value")).toHaveText("Hamburg");
+  await expect(editor.locator("span.live-value")).toHaveText("Hamburg");
 });

@@ -77,7 +77,7 @@ export function mapRecordValues(html: string, replace: (ref: RecordValueRef | nu
 }
 // The element as it is stored; null for one that names no record.
 export const recordValueHtml = (ref: RecordValueRef | null) =>
-  `<span class="record-value" data-record-value="${ref ? recordValueHref(ref).replace("&", "&amp;") : ""}"${ref ? ` data-record-field="${ref.fieldId}"` : ""}>${RECORD_VALUE_TEXT}</span>`;
+  `<span class="live-value" data-record-value="${ref ? recordValueHref(ref).replace("&", "&amp;") : ""}"${ref ? ` data-record-field="${ref.fieldId}"` : ""}>${RECORD_VALUE_TEXT}</span>`;
 // For readers who are told nothing of a record: no reference at all.
 export const withoutRecordValueRefs = (html: string) => mapRecordValues(html, () => recordValueHtml(null));
 // The properties an HTML text shows, each once.
@@ -116,13 +116,12 @@ export function neutralRecordValues(html: string): string {
 // The value as this tab shows it (components/record-value-store.ts), for
 // text a person takes out of the document on their own: copied as plain
 // text, a table turned into a database. On the server there is none.
-let shown: (ref: RecordValueRef) => string | null = () => null;
+let shown: (ref: RecordValueRef | null) => string | null = () => null;
 export function setShownRecordValue(read: typeof shown) {
   shown = read;
 }
 export function shownRecordValue(node: PMNode): string {
-  const ref = recordValueOfNode(node);
-  return (ref && shown(ref)) ?? RECORD_VALUE_TEXT;
+  return shown(recordValueOfNode(node)) ?? RECORD_VALUE_TEXT;
 }
 
 export const RecordValue = Node.create({
@@ -146,7 +145,7 @@ export const RecordValue = Node.create({
   ],
   renderHTML: ({ node }) => {
     const value = cleanRecordValue(String(node.attrs.href ?? ""), String(node.attrs.field ?? "")) ?? { href: "", field: "" };
-    return ["span", { class: "record-value", "data-record-value": value.href, ...(value.field ? { "data-record-field": value.field } : {}) }, RECORD_VALUE_TEXT];
+    return ["span", { class: "live-value", "data-record-value": value.href, ...(value.field ? { "data-record-field": value.field } : {}) }, RECORD_VALUE_TEXT];
   },
   renderText: ({ node }) => shownRecordValue(node),
   extendNodeSchema: (extension) => (extension.name === RECORD_VALUE ? { leafText: () => RECORD_VALUE_TEXT } : {}),

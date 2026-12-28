@@ -49,10 +49,10 @@ const opens = (event: MouseEvent) => event.button === 0 && !event.shiftKey && !e
 export function recordValueView(initial: PMNode): NodeView {
   let node = initial;
   const dom = document.createElement("span");
-  dom.className = "record-value";
+  dom.className = "live-value";
   dom.contentEditable = "false";
   const content = document.createElement("span");
-  content.className = "record-value-content";
+  content.className = "live-value-content";
   dom.append(content);
   const redraw = () => draw(content, dom, recordValueOfNode(node));
   redraw();
@@ -93,7 +93,7 @@ export function mountRecordValues(root: HTMLElement): () => void {
   const mounted = [...root.querySelectorAll<HTMLElement>("span[data-record-value]")].map((element) => {
     const ref = recordValueRef(element.getAttribute("data-record-value"), element.getAttribute("data-record-field"));
     const content = document.createElement("span");
-    content.className = "record-value-content";
+    content.className = "live-value-content";
     element.replaceChildren(content);
     delete element.dataset.drawn;
     const redraw = () => {

@@ -2007,7 +2007,7 @@ async function recordValueFixture(ctx: SceneContext) {
     ],
   });
   const { id: row } = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Harbour bridge", status: "In progress", due: "2026-12-08", cost: 125000 } })) as { id: string };
-  const value = (field: string) => `<span class="record-value" data-record-value="/#page=${db}&amp;row=${row}" data-record-field="${field}">…</span>`;
+  const value = (field: string) => `<span class="live-value" data-record-value="/#page=${db}&amp;row=${row}" data-record-field="${field}">…</span>`;
   return {
     html: `<p>The bridge is ${value("status")} and opens on ${value("due")}. It costs ${value("cost")}, built by ${value("lead")}, checked by ${value("gone")}.</p>`,
   };
@@ -4437,7 +4437,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { html } = await recordValueFixture(ctx);
       await editorWith(page, ctx, html);
-      await editor(page).locator('.record-value[data-state="value"] .tag').first().waitFor();
+      await editor(page).locator('.live-value[data-state="value"] .tag').first().waitFor();
     },
   },
   {

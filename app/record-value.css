@@ -1,32 +1,29 @@
 /* ---- A record's property in the text (#1885) ----
    components/record-value-view.ts: select options as their chips, other
    values as words of the sentence with a dotted line under them. */
-.record-value {
+.live-value {
   overflow-wrap: anywhere;
 }
-.record-value-content > .tag + .tag {
+.live-value-content > .tag + .tag {
   margin-inline-start: var(--space-1);
 }
-.record-value-content > .tag {
-  vertical-align: baseline;
-}
-.record-value[data-state="value"] .record-value-content:not(:has(> .tag)) {
+.live-value[data-state="value"] .live-value-content:not(:has(> .tag)) {
   border-bottom: 1px dotted var(--muted);
 }
-:is(.record-value[data-state="empty"], .record-value[data-state="unavailable"], .record-value[data-state="loading"]) {
+:is(.live-value[data-state="empty"], .live-value[data-state="unavailable"], .live-value[data-state="loading"]) {
   color: var(--muted);
 }
-.record-value.linked {
+.live-value.linked {
   cursor: pointer;
   border-radius: var(--radius-xs);
 }
 @media (hover: hover) {
-  .record-value.linked:hover {
+  .live-value.linked:hover {
     background: var(--hover);
   }
 }
-.record-value:focus-visible,
-.record-value.ProseMirror-selectednode {
+.live-value:focus-visible,
+.live-value.ProseMirror-selectednode {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
   border-radius: var(--radius-xs);

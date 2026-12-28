@@ -86,7 +86,7 @@ function recordValueAttributes(result: { tagName: string; attribs: sanitize.Attr
   const rest: Record<string, string> = own === undefined ? others : { class: own, ...others };
   const value = result.tagName === "span" ? cleanRecordValue(href, field) : null;
   if (!value) return rest;
-  return { class: "record-value", ...others, "data-record-value": value.href, ...(value.field ? { "data-record-field": value.field } : {}) };
+  return { class: "live-value", ...others, "data-record-value": value.href, ...(value.field ? { "data-record-field": value.field } : {}) };
 }
 // A live embed (#809) only on a div, with its source as Flowplan writes it
 // (lib/page-embed.ts); a share link's stable placeholder for an embed the

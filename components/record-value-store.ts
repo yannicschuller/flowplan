@@ -81,7 +81,7 @@ export function subscribeRecordValues(listener: () => void) {
 // Text a person takes out of the document (copied as plain text, a table
 // that becomes a database) says what they see.
 setShownRecordValue((ref) => {
-  const value = known.get(recordValueKey(ref))?.value;
+  const value = ref ? known.get(recordValueKey(ref))?.value : null;
   return value === undefined ? null : value === null ? tr("Nicht verfügbar", "Not available") : recordValueText(value) || tr("Leer", "Empty");
 });
 

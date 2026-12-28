@@ -91,8 +91,8 @@ test("the element: only valid references, never a value in the stored text", () 
     assert.equal(cleanRecordValue(href, field), null, `${href} ${field}`);
   assert.doesNotMatch(cleanHtml(`<p><span data-record-value="javascript:alert(1)" data-record-field="status">x</span></p>`), /data-record-value|javascript/);
   // Also in the form that names no record, and around nested elements.
-  assert.equal(cleanHtml('<p>a <span data-record-value="">Offen</span> b</p>'), '<p>a <span class="record-value" data-record-value>…</span> b</p>');
-  assert.equal(cleanHtml(`<p><span data-record-value=""><span>x</span>y</span> <span>z</span></p>`), '<p><span class="record-value" data-record-value>…</span> <span>z</span></p>');
+  assert.equal(cleanHtml('<p>a <span data-record-value="">Offen</span> b</p>'), '<p>a <span class="live-value" data-record-value>…</span> b</p>');
+  assert.equal(cleanHtml(`<p><span data-record-value=""><span>x</span>y</span> <span>z</span></p>`), '<p><span class="live-value" data-record-value>…</span> <span>z</span></p>');
   // Through the Yjs state and back.
   const doc = new Y.Doc();
   Y.applyUpdate(doc, htmlState(`<p>Der Status ist ${el("status")}.</p>`));
@@ -183,6 +183,22 @@ test("exports for a person carry what that person sees", async () => {
   assert.equal(await withRecordValues(owner, `<p>${el("title", odd)}</p>`), "<p>&lt;b&gt;&amp;x&lt;/b&gt;</p>");
 });
 
+test("Word and the pages for PDF and EPUB carry the reader's values; a screen on the wall none", async () => {
+  const { collectExportContent } = await import("../lib/export-content");
+  const doc = await page("Ausgabe");
+  await save(doc, `<p>S ${el("status")}, G ${el("salary")}</p>`);
+  const text = async (user: Identity) => JSON.stringify(await collectExportContent(user, { pageId: doc, children: false, maxPages: 5, format: "PDF" }));
+  const mine = await text(owner),
+    hers = await text(viewer);
+  assert.match(mine, /S Fertig, G Streng geheim/);
+  assert.match(hers, /S Fertig, G Nicht verfügbar/);
+  assert.doesNotMatch(mine + hers, /data-record-value/);
+  const { documentBlocks } = await import("../lib/displays/render/documents");
+  const shown = JSON.stringify(await documentBlocks(await stored(doc), { user: owner, ctx: { lang: "de" } } as never));
+  assert.match(shown, /Nicht verfügbar/);
+  assert.doesNotMatch(shown, /Fertig|geheim/);
+});
+
 test("the Markdown source view keeps the element, also next to other text", () => {
   const html = `<p>Vor ${el("status")} und <strong>fett ${el("price")}</strong>.</p><table><tbody><tr><td><p>${el("due")}</p></td></tr></tbody></table>`;
   const { markdown } = markdownSource(html);
@@ -233,7 +249,7 @@ test("public pages and share links name no record; a guest's save keeps the elem
   await save(doc, `<p>S ${el("status")} Ende</p>`);
   const out = await publishedHtml(await stored(doc), "tok", [{ id: doc }]);
   assert.ok(!out.includes(db) && !out.includes(acme) && !out.includes("status"), out);
-  assert.match(out, /<span class="record-value" data-record-value(="")?>…<\/span>/);
+  assert.match(out, /<span class="live-value" data-record-value(="")?>…<\/span>/);
   const edit = (await act({ action: "share.create", pageId: doc, role: "editor", name: "Gast" })).token;
   const data = await sharedContent(edit);
   assert.ok(!data.html.includes(db) && !data.html.includes(acme));
@@ -255,6 +271,10 @@ test("copies follow a copied database and keep the reference otherwise", async (
   const doc = await page("Vorlage");
   await save(doc, `<p>${el("status")}</p>`);
   assert.equal(await stored((await act({ action: "page.duplicate", pageId: doc })).id), `<p>${el("status")}</p>`);
+  // A template and the page made from it.
+  const templateId = (await act({ action: "template.save", workspaceId: wid, pageId: doc, name: "Mit Wert" })).id;
+  const made = (await act({ action: "page.create", workspaceId: wid, spaceId: team, title: "Aus Vorlage", kind: "document", templateId })).id;
+  assert.equal(await stored(made), `<p>${el("status")}</p>`);
   // The whole workspace: the copy's own record, never the original.
   const target = await createWorkspace(owner.id, "Kopie");
   const { pageIds } = (await importArchive(owner, target, await exportArchive(owner, wid))) as { pageIds: Record<string, string> };
