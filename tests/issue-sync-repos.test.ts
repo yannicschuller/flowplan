@@ -2,13 +2,16 @@
 // the "Repository" property, per-repository cursors and errors, and that a
 // database with a single one (also an older stored state and an API client
 // that knows only `repo`) keeps working.
+import { setInterval } from "node:timers/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import type { Identity, Row } from "../modules/shared/types";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { IssueHttpRequest, IssueHttpResponse } from "../modules/issues/provider-api";
 import { repositoryOption, reposOf, withRepositoryOptions } from "../modules/issues/issue-sync-repos";
 
@@ -48,9 +51,9 @@ const repo = (name: string) => {
 };
 let requests: IssueHttpRequest[] = [];
 // Runs once, while the next answer of this kind is on its way.
-let meanwhile: (() => Promise<unknown>) | null = null,
+let meanwhile: (() => Promise<void>) | null = null,
   during = "GET /issues";
-const answer = (data: unknown, status = 200, headers = {}): IssueHttpResponse => ({ status, headers, body: JSON.stringify(data) });
+const answer = <T>(data: T, status = 200, headers = {}): IssueHttpResponse => ({ status, headers, body: JSON.stringify(data) });
 setIssueSyncTransport(async (request) => {
   requests.push(request);
   const url = new URL(request.url);
@@ -104,9 +107,9 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "ada", email: "ada@test.invalid", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(owner.id, "Dev"),
   boot = await bootstrap(owner, wid);
-const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input) => await command(owner, body);
 async function makeDatabase(title: string) {
-  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
   await act({
     action: "database.update",
@@ -122,14 +125,15 @@ async function makeDatabase(title: string) {
   });
   return pageId;
 }
-const connectionId = (await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", token: "ghp_test" })).id as string;
-const config = (extra: Record<string, unknown> = {}) => ({ title: "title", status: { field: "status", map: [] }, milestone: "due", repository: "repo", importExisting: true, ...extra });
-const map = async (pageId: string, list: string[], extra: Record<string, unknown> = {}) => await act({ action: "issueSync.map", pageId, connectionId, repos: list, config: config(extra) });
+const connectionId = createdResult(await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", token: "ghp_test" })).id;
+const config = (extra: JsonMembers = {}) => ({ title: "title", status: { field: "status", map: [] }, milestone: "due", repository: "repo", importExisting: true, ...extra });
+const map = async (pageId: string, list: string[], extra: JsonMembers = {}) => await act({ action: "issueSync.map", pageId, connectionId, repos: list, config: config(extra) });
+const cellsOf = (cells: string): Row["cells"] => JSON.parse(cells);
 const rowsOf = async (pageId: string) =>
-  (await all<{ id: string; cells: string; version: number }>("SELECT id,cells,version FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => ({ id: r.id, version: r.version, ...(JSON.parse(r.cells) as Record<string, any>) }));
+  (await all<{ id: string; cells: string; version: number }>("SELECT id,cells,version FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => ({ id: r.id, version: r.version, ...cellsOf(r.cells) }));
 const row = async (pageId: string, title: string): Promise<any> => (await rowsOf(pageId)).find((r: any) => r.title === title)!;
-const create = async (pageId: string, cells: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells })).id as string;
-const update = async (pageId: string, title: string, cells: Record<string, unknown>) => {
+const create = async (pageId: string, cells: JsonMembers) => createdResult(await act({ action: "row.create", pageId, cells })).id;
+const update = async (pageId: string, title: string, cells: JsonMembers) => {
   const r = await row(pageId, title);
   await act({ action: "row.update", pageId, rowId: r.id, version: r.version, cells });
 };
@@ -276,7 +280,9 @@ test("adding a repository later fetches only its issues; removing one leaves the
   assert.deepEqual(web.issues.map((i) => i.title), ["One", "Two"]);
   // A new record does become an issue, as with one repository before.
   // (Record times are whole seconds.)
-  await new Promise((done) => setTimeout(done, 1100));
+  const second = () => Math.floor(Date.now() / 1000);
+  const edited = second();
+  for await (const _ of setInterval(20)) if (second() > edited) break;
   await create(pageId, { title: "Brand new" });
   await syncIssues(pageId, { pushOnly: true });
   assert.equal(web.issues.at(-1)!.title, "Brand new");
@@ -475,7 +481,7 @@ test("a repository removed while the others are read gets no issue any more", as
   await map(pageId, ["late/a", "late/b"]);
   await syncIssues(pageId);
   const rowId = await create(pageId, { title: "Private plan", repo: "late/b" });
-  meanwhile = async () => await map(pageId, ["late/a"]);
+  meanwhile = async () => { await map(pageId, ["late/a"]); };
   await syncIssues(pageId, { scan: true });
   assert.equal(meanwhile, null);
   assert.deepEqual(removed.issues, []);
@@ -492,7 +498,7 @@ test("a repository removed while its milestones are read gets no issue", async (
   await syncIssues(pageId);
   const rowId = await create(pageId, { title: "Private plan", repo: "mile/b" });
   during = "GET /milestones";
-  meanwhile = async () => await map(pageId, ["mile/a"]);
+  meanwhile = async () => { await map(pageId, ["mile/a"]); };
   await syncIssues(pageId, { scan: true });
   during = "GET /issues";
   assert.equal(meanwhile, null);
@@ -510,12 +516,32 @@ test("a repository removed between two comments does not get the second", async 
   const { id: rowId } = await row(pageId, "B");
   for (const body of ["first", "second"]) await act({ action: "comment.create", pageId, rowId, body });
   during = "POST /comments";
-  meanwhile = async () => await map(pageId, ["note/a"], { comments });
+  meanwhile = async () => { await map(pageId, ["note/a"], { comments }); };
   await syncIssues(pageId, { scan: true });
   during = "GET /issues";
   assert.equal(meanwhile, null);
   assert.equal(removed.comments.length, 1);
   assert.match(removed.comments[0], /first/);
+});
+
+test("a repository removed after a record was updated keeps the record waiting for its comments", async () => {
+  repo("held/a").add("A");
+  const removed = repo("held/b");
+  removed.add("B");
+  const pageId = await makeDatabase("Waiting"),
+    comments = { pull: false, push: true };
+  await map(pageId, ["held/a", "held/b"], { comments });
+  await syncIssues(pageId);
+  const { id: rowId } = await row(pageId, "B");
+  for (const body of ["first", "second"]) await act({ action: "comment.create", pageId, rowId, body });
+  await update(pageId, "B", { title: "B2" });
+  assert.equal(await queued(rowId), true);
+  during = "POST /comments";
+  meanwhile = async () => { await map(pageId, ["held/a"], { comments }); };
+  await syncIssues(pageId);
+  during = "GET /issues";
+  assert.equal(meanwhile, null);
+  assert.deepEqual([removed.issues[0].title, removed.comments.length, await queued(rowId)], ["B2", 1, true]);
 });
 
 test("two long names with the same end are not one database's", async () => {

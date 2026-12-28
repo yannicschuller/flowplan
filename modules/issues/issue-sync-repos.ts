@@ -41,7 +41,8 @@ export const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerC
 
 export function parseMapState(raw: string | null | undefined): MapState {
   try {
-    return raw ? (JSON.parse(raw) as MapState) : {};
+    const state: MapState = raw ? JSON.parse(raw) : {};
+    return state;
   } catch {
     return {};
   }

@@ -569,8 +569,8 @@ async function push(contexts: Context[], scan: boolean, failed: Set<Context>, at
   let handled = 0,
     pushed = 0;
   for (const { id: rowId, repo, scanned } of await pushCandidates(contexts[0], scan)) {
-    const later = async () => {
-      if (scanned) await transaction(async () => await orm.insert(Q).values({ row_id: rowId, page_id: page.id, at: Date.now() }).onConflictDoNothing());
+    const later = async (sent = false) => {
+      if (scanned || sent) await transaction(async () => await orm.insert(Q).values({ row_id: rowId, page_id: page.id, at: Date.now() }).onConflictDoNothing());
     };
     let ctx = repo ? contexts.find((c) => sameRepo(c.repo.repo, repo)) : undefined;
     if (ctx && failed.has(ctx)) {
@@ -599,7 +599,6 @@ async function push(contexts: Context[], scan: boolean, failed: Set<Context>, at
       await later();
       continue;
     }
-    // Removed on the way: it stays queued.
     let removed = false;
     const reached = await attempt(target, async () => {
       try {
@@ -609,7 +608,8 @@ async function push(contexts: Context[], scan: boolean, failed: Set<Context>, at
         removed = true;
       }
     });
-    if (!reached || removed) await later();
+    // An issue already sent took the record out of the queue; its comments wait.
+    if (!reached || removed) await later(removed);
   }
   state.lastPush = Date.now();
   state.pushed = pushed;
