@@ -7,6 +7,8 @@ import { z } from "zod";
 // reload, somebody else sees and changes it at the same time, and presenting
 // shows the slides without the notes.
 
+// Opening the editor, two people and making the downloads take their time.
+test.describe.configure({ timeout: 120_000 });
 const withId = z.object({ id: z.string() });
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const room = (tab: Page) => tab.locator(".os-room");
@@ -129,6 +131,43 @@ async function twoSlides(tab: Page) {
   await tab.locator(".os-slide-button").first().click();
   await expect(room(tab)).toContainText("Erste Folie");
 }
+
+test("the toolbar shows the look at the caret after undo and after typing in another place", async ({ page }) => {
+  const { tidy } = await made(page, "Aussehen");
+  // Undo takes back what was written into one text in a row at once: here
+  // something else came in between.
+  await twoSlides(page);
+  await title(page).click({ force: true });
+  if (!(await editor(page).isVisible())) await title(page).click({ force: true });
+  await expect(editor(page)).toBeFocused();
+  const bold = page.getByRole("button", { name: "Fett", exact: true });
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("ControlOrMeta+a");
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  // The text changes under a caret that stays where it is.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type("Fett");
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ArrowLeft");
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+  // Typed before the browser has told that the caret moved.
+  await editor(page).evaluate((root) => {
+    const runs = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let last = runs.nextNode();
+    for (let next = last; next; next = runs.nextNode()) last = next;
+    document.getSelection()!.collapse(last, 2);
+    document.execCommand("insertText", false, "x");
+  });
+  await expect(editor(page)).toHaveText("Erste FolieFextt");
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await tidy();
+});
 
 test("presenting with the notes: a second window on a computer, below the slide on a phone", async ({ page, isMobile }) => {
   const { tidy } = await made(page, "Referentenansicht");

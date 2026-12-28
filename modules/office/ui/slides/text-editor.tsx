@@ -211,6 +211,7 @@ export default function TextEditor({ paras, levels, scale, tighter, label, start
       const blocksNow = blocks(root);
       if (!composing && now.current.some((p, i) => paraText(p) && (p.bu ?? levelOf(levelsNow(), p).bu ?? "none") !== "none" && blocksNow[i]?.dataset.sign === undefined)) show(now.current, span.current);
       wrote(now.current);
+      selected();
     };
     let composing = false;
     const compositionStart = () => {
@@ -223,6 +224,7 @@ export default function TextEditor({ paras, levels, scale, tighter, label, start
       now.current = read(root, now.current);
       show(now.current, at);
       wrote(now.current);
+      selected();
     };
     const paste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData("text/plain");

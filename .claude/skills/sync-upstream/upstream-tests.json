@@ -4583,7 +4583,7 @@
     },
     "tests/browser/office-slides.spec.ts": {
       "upstream": "c27547bf1fe187d9d2c62216f0cfada352bc8826",
-      "fork": "d5b7dd52c3fe6ce4d31ecd402ed9f6b55ea715c3"
+      "fork": "0387c65fd542f61ea71d1f806980764328ee9d71"
     },
     "tests/browser/office-viewer.spec.ts": {
       "upstream": "4ea9b06d7630e2835e20daa61baf135a7b88244c",

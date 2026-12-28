@@ -109304,7 +109304,7 @@
       "to": [
         "tests/browser/office-slides.spec.ts"
       ],
-      "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests. The longer timeouts of single tests are gone."
+      "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests. The longer timeouts of single tests are one for the file. Added: the toolbar shows the look at the caret after undo and after typing in another place."
     },
     {
       "from": "app/vocabulary.css",
@@ -110487,7 +110487,7 @@
       "to": [
         "modules/office/ui/slides/text-editor.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) A text from outside (undo, somebody else) tells the toolbar its look, too."
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) A text from outside (undo, somebody else) and typing tell the toolbar the look."
     },
     {
       "from": "modules/office/ui/slides/text.ts",
