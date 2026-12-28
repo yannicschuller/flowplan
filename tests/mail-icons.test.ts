@@ -104,7 +104,7 @@ test("without one, /favicon.ico; an icon elsewhere is not asked for", async () =
   const site = await website({ "/": html('<link rel="icon" href="http://icons.example.org/i.png">'), "/favicon.ico": { type: "image/x-icon", body: ico } });
   assert.equal((await site.find()).kind, "icon");
   assert.deepEqual(site.requests.map((r) => r.url), ["/", "/favicon.ico"]);
-  assert.ok(!asked.includes("icons.example.org"));
+  assert.ok(!asked.some((host) => host === "icons.example.org"));
 });
 
 test("no private address: written out, by name, behind a redirect, as an icon", async () => {
