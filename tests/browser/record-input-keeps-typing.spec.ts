@@ -83,6 +83,46 @@ test("Escape on a record's title keeps what was typed", async ({ page }, info) =
   await expect(page.getByRole("button", { name: "Eintrag öffnen: Einkauf morgen" }).first()).toBeVisible();
 });
 
+// The own change reloads the page and so does the news of it: when the second
+// reload overtook the first, the new record was gone until its answer came,
+// and its dialog closed under the hands.
+test("a new record stays open while two reloads overtake each other", async ({ page }, info) => {
+  const { db, rows } = await setup(page, `Überholt ${info.project.name}`);
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".database")).toBeVisible();
+  let boots = 0;
+  let pages = 0;
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  await page.route("**/api/bootstrap*", async (route) => {
+    const first = ++boots === 1;
+    const response = await route.fetch();
+    if (first) await wait(900);
+    await route.fulfill({ response }).catch(() => {});
+  });
+  await page.route((url) => url.pathname === `/api/pages/${db.id}`, async (route) => {
+    const response = await route.fetch();
+    pages++;
+    await wait(1500);
+    await route.fulfill({ response }).catch(() => {});
+  });
+  await (await newRecordButton(page)).click();
+  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
+  await expect(title).toBeFocused({ timeout: 15000 });
+  await title.evaluate((el) => el.setAttribute("data-same", ""));
+  // Both reloads have come and gone: still the same field, with the focus.
+  await expect.poll(() => boots, { timeout: 15000 }).toBeGreaterThan(1);
+  await expect.poll(() => pages, { timeout: 15000 }).toBeGreaterThan(0);
+  await wait(2500);
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute("data-same", "");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.keyboard.type("Einkauf");
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeHidden();
+  await expect.poll(async () => (await rows()).map((r) => r.cells.title), { timeout: 10000 }).toEqual(["Einkauf"]);
+});
+
 test("Enter saves a number cell of the table", async ({ page }, info) => {
   const { db, command, rows } = await setup(page, `Zahl ${info.project.name}`);
   await command({ action: "row.create", pageId: db.id, cells: { title: "Äpfel" } });

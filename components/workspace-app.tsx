@@ -1888,24 +1888,31 @@ export default function WorkspaceApp({
     }
     if (navigationPending.current || version !== navigationVersion.current)
       return;
-    if (count < bootShown.current) return;
-    bootShown.current = count;
-    setBoot(result);
+    // Overtaken by a newer refresh, whose page may still be on its way: the
+    // page is loaded here all the same. Who waits for this refresh drops what
+    // it showed in advance (`mutate`) – a record just created vanished until
+    // then, and its dialog with what was being typed.
+    const overtaken = count < bootShown.current;
+    if (!overtaken) {
+      bootShown.current = count;
+      setBoot(result);
+    }
     // A page link that led nowhere (404/403) keeps its empty state
     // (PageMissing): the refresh does not trade it for the start page – also
     // when the workspace it pointed into is no longer this person's and the
     // bootstrap answered with another one.
     if (screenRef.current === "page" && currentId.current && missingRef.current?.id === currentId.current) {
-      currentWorkspace.current = result.workspace.id;
+      if (!overtaken) currentWorkspace.current = result.workspace.id;
       return;
     }
     if (
-      result.workspace.id !== currentWorkspace.current ||
+      !overtaken &&
+      (result.workspace.id !== currentWorkspace.current ||
       (screenRef.current === "page" &&
         !((dataRef.current?.draft || dataRef.current?.offlineNew) && dataRef.current.page.id === currentId.current) &&
         !result.pages.some(
           (page) => page.id === currentId.current && !page.deleted_at,
-        ))
+        )))
     ) {
       setPageId(null);
       currentId.current = null;
