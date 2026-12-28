@@ -32,6 +32,10 @@
 //   with added_by. The client sees those that are SCIM users; replacing the
 //   members never removes those it cannot see (no SCIM user), and DELETE
 //   /Users keeps the hand-made ones. Responses keep the standard shape.
+// - Merged accounts (lib/account-merge.ts): when both had a SCIM id, GET
+//   /Users/{id} with the source's id answers the merged account under its
+//   current id. Everywhere else (list, PUT, PATCH, DELETE, group members)
+//   the old id is unknown.
 // - Only linking: a POST /Users with the Flowplan extension
 //   {"urn:ietf:params:scim:schemas:extension:flowplan:2.0:User":
 //   {"linkExisting": true}} never creates an account – without an existing
@@ -246,6 +250,11 @@ async function renderGroup(row: GroupRow, withMembers = true): Promise<Json> {
   };
 }
 const userRow = async (scimId: string) => await one<UserRow>(`${USER_SELECT} WHERE s.id=?`, scimId);
+// The account an earlier SCIM id leads to after a merge
+// (lib/account-merge.ts). Reading only: a directory must not change,
+// deactivate or delete the merged account through the id of the old one.
+const aliasRow = async (scimId: string) =>
+  await one<UserRow>(`${USER_SELECT} JOIN scim_user_aliases a ON a.user_id=s.user_id WHERE a.scim_id=?`, scimId);
 const groupRow = async (scimId: string) => await one<GroupRow>("SELECT * FROM scim_groups WHERE id=?", scimId);
 
 // ---- Input ----
@@ -821,7 +830,8 @@ async function route(req: ScimRequest): Promise<ScimResult> {
         return { status: 200, body: list(users, req.query) };
       }
       only("GET", "PUT", "PATCH", "DELETE");
-      const row = await userRow(resourceId);
+      // The answer to an alias carries the account's current id.
+      const row = (await userRow(resourceId)) ?? (method === "GET" ? await aliasRow(resourceId) : undefined);
       if (!row) throw new ScimError(404, "User not found.");
       if (method === "GET") return { status: 200, body: project(await renderUser(row), req.query) };
       if (method === "DELETE") {
