@@ -56,6 +56,7 @@ import { ownColorProps, type OwnColorProp } from "./whiteboard-own-colors";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "./whiteboard-text-fit";
 import type { MediaFile } from "./displays/render/access";
 import type { Identity, Page } from "./types";
+import { labelledItems, memberLabels } from "./link-labels-server";
 
 export type WhiteboardTool = {
   name: string;
@@ -393,7 +394,7 @@ export async function fillBoard(user: Identity, pageId: string, drafts: BoardDra
 
 async function readWhiteboard(user: Identity, args: { pageId: string }) {
   const page = await board(user, args.pageId, false);
-  const stored = await whiteboardSnapshotItems(page);
+  const stored = await labelledItems(await whiteboardSnapshotItems(page), memberLabels(user));
   // Topics of mind maps where the board shows them; folded ones keep their
   // stored place and say so.
   const shownAt = new Map((stored.some(isMindTopic) ? applyMindLayout(stored) : []).filter((i) => !isMindLine(i)).map((i) => [i.id, i]));

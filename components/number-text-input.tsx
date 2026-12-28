@@ -32,11 +32,14 @@ const asNumber = (value: unknown): number | null => {
 export function NumberTextInput({
   value,
   onValue,
+  onUnreadable,
   ...props
 }: Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "defaultValue"> & {
   value: unknown;
   // A number, or null for an empty input; never called for unreadable text.
   onValue: (value: number | null) => void;
+  // That text, where the form itself refuses it (surveys).
+  onUnreadable?: (text: string) => void;
 }) {
   const decimal = useDecimalSeparator();
   const message = useNotANumber();
@@ -68,6 +71,7 @@ export function NumberTextInput({
         if (!text.trim()) return onValue(null);
         const n = parseNumberInput(text, decimal);
         if (n !== null) onValue(n);
+        else onUnreadable?.(text);
       }}
     />
   );

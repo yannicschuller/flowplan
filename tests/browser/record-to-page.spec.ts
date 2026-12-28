@@ -17,7 +17,7 @@ test("a record turns into a page from its menu", async ({ page }, testInfo) => {
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notizen ${tag}`, kind: "database" });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: `Idee ${tag}` } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible({ timeout: 30_000 });
   await recordMenuItem(page, entry, "In Seite umwandeln …");
   const dialog = page.getByRole("dialog", { name: "In Seite umwandeln" });

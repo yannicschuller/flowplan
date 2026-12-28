@@ -1,0 +1,7 @@
+{
+  "section": "security",
+  "de": "Ein Seitenlink im Text verrät den Titel einer Seite nicht mehr an Personen, die sie nicht öffnen dürfen. Mitglieder, Gäste und Besucher eines öffentlichen Links lesen dort „Seite ohne Zugriff“, auch nachdem die Seite umbenannt wurde. Wer die Seite öffnen darf, sieht weiter ihren aktuellen Titel.",
+  "en": "A page link in a text no longer reveals the page's title to people who may not open the page. Members, guests and visitors of a public link read “Page without access” there, also after the page was renamed. Whoever may open the page still sees its current title.",
+  "fr": "Un lien vers une page dans un texte ne révèle plus le titre de la page aux personnes qui ne peuvent pas l’ouvrir. Les membres, les invités et les visiteurs d’un lien public y lisent « Page sans accès », même après un renommage de la page. Qui peut ouvrir la page voit toujours son titre actuel.",
+  "zh": "文本中的页面链接不再向无权打开该页面的人透露页面标题。成员、访客以及公开链接的浏览者会看到“无权访问的页面”，页面重命名后也是如此。有权打开该页面的人仍会看到当前标题。"
+}

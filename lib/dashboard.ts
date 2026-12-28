@@ -233,7 +233,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       if (!page) return unavailable;
       // Days that count for the streak: something written or tracked, as
       // the journal page counts them (components/journal-view.tsx).
-      const days = (await journalDayDetails(page.id))
+      const days = (await journalDayDetails(user, page.id))
         .slice(0, 400)
         .map((d) => ({
           id: d.id,

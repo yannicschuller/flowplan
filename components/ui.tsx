@@ -65,6 +65,7 @@ import {
   useState,
   type ReactNode,
   type Ref,
+  type SyntheticEvent,
 } from "react";
 const icons = {
   file: FileText,
@@ -154,10 +155,16 @@ export const viewIcons = {
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 export { SHEET_MEDIA };
+const swallow = (event: SyntheticEvent) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
 export function Modal({
   open,
   onClose,
   title,
+  name = title,
   children,
   wide = false,
   onCloseAutoFocus,
@@ -180,6 +187,9 @@ export function Modal({
   open: boolean;
   onClose: () => void;
   title: string;
+  // The dialog's name for screen readers, where the heading says only what
+  // it is ("Eintrag") and not which one.
+  name?: string;
   children: ReactNode;
   wide?: boolean;
   onCloseAutoFocus?: (event: Event) => void;
@@ -274,9 +284,16 @@ export function Modal({
           className={`modal ${wide ? "modal-wide" : ""}${sheet ? " modal-sheet" : ""} ${className}`}
           aria-describedby={undefined}
           aria-labelledby={undefined}
-          aria-label={title}
+          aria-label={name}
           aria-modal="true"
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={(event) => {
+            // On a busy page this comes late (React runs the clean-up of the
+            // closed dialog before its next render at the latest). Opened
+            // again by then ("@", Escape, "@"), the focus belongs to the new
+            // one: taken from it, what is typed went into the page.
+            if (content.current && content.current !== event.target) return event.preventDefault();
+            onCloseAutoFocus?.(event);
+          }}
           onOpenAutoFocus={(event) => {
             onOpenAutoFocus?.(event);
             if (event.defaultPrevented || usingKeyboard()) return;
@@ -298,6 +315,9 @@ export function Modal({
             if (!event.defaultPrevented) keepDialogForLayer(content.current, event);
           }}
           ref={contentRef}
+          // The second of two quick clicks on “Create” still hits the form
+          // while the closed dialog moves out: it does nothing any more.
+          onSubmitCapture={open ? undefined : swallow}
         >
           <div className="modal-scroll-sentinel" aria-hidden />
           {/* The shared heading of the building blocks (components/ui-kit):

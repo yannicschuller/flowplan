@@ -121,7 +121,7 @@ test("#904: Jetzt in the record's date property", async ({ page }, info) => {
   page.on("pageerror", (e) => errors.push(e.message));
   const { cells, db, row } = await setup(page);
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record).toBeVisible({ timeout: 30_000 });
   await record.getByRole("button", { name: "Beginn: leer, ändern", exact: true }).click();
   await page.getByRole("button", { name: "Jetzt: Beginn", exact: true }).click();

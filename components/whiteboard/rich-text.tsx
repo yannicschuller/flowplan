@@ -15,7 +15,7 @@
 import { useMemo, type ReactNode } from "react";
 import { LinkSimple } from "@phosphor-icons/react";
 import { LibraryIcon } from "../library-icons";
-import { linkIconFor, useLinkTargetsVersion } from "../page-link-icons-store";
+import { linkIconFor, shownLinkText, useLinkTargetsVersion } from "../page-link-icons-store";
 import { PageIcon } from "../ui";
 import { iconType } from "@/lib/page-link-icons";
 import { parseRichText, type Span } from "@/lib/whiteboard-richtext";
@@ -51,12 +51,21 @@ export function MentionIcon({ href }: { href: string }) {
   );
 }
 
+// A mention's text as this reader may see it (lib/link-labels.ts).
+function MentionText({ href, text }: { href: string; text: string }) {
+  useLinkTargetsVersion();
+  return <>{shownLinkText(href, text)}</>;
+}
+
 function SpanView({ span }: { span: Span }) {
+  const mentioned = span.href ? parseMention(span.href) : null;
   // A library symbol (#1084): drawn at the size of the text around it.
   let node: ReactNode = span.icon ? (
     <span className="wb-inline-icon" role="img" aria-label={span.text}>
       <LibraryIcon value={span.icon} size="1em" />
     </span>
+  ) : mentioned?.kind === "page" ? (
+    <MentionText href={mentionHref(mentioned)} text={span.text} />
   ) : (
     span.text
   );
@@ -68,7 +77,7 @@ function SpanView({ span }: { span: Span }) {
   // Mentions (#567): a page, whiteboard, journal day or record opens in
   // Flowplan (the same address as a page link in a document); a person is
   // a name.
-  const mention = parseMention(span.href);
+  const mention = mentioned;
   if (mention?.kind === "person") return <span className="wb-mention wb-mention-person">{node}</span>;
   if (mention) {
     const href = mentionHref(mention);

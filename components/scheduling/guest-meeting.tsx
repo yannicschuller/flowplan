@@ -18,6 +18,7 @@
 // in memory only) and one button; then a calm waiting state with the
 // place in the line; a clear message when refused or over.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -30,9 +31,9 @@ import { SIDE_DOCK_ROOT } from "../side-panel";
 import { formatWhen } from "./meeting-format";
 import "@/app/scheduling.css";
 
-const CallScreen = dynamic(() => import("../calls/call-panel").then((m) => ({ default: m.CallScreen })), { ssr: false });
+const CallScreen = dynamic(() => loadView(() => import("../calls/call-panel").then((m) => ({ default: m.CallScreen }))), { ssr: false });
 // The device check opens camera and microphone: only in the browser.
-const DeviceCheck = dynamic(() => import("../calls/device-check").then((m) => ({ default: m.DeviceCheck })), { ssr: false });
+const DeviceCheck = dynamic(() => loadView(() => import("../calls/device-check").then((m) => ({ default: m.DeviceCheck }))), { ssr: false });
 
 type Landing = { kind?: "meeting" | "call"; title: string; start: number | null; duration: number; timeZone: string; running: boolean; call: boolean; share: string | null; organizer?: string | null };
 type Me = { guest: string; key: string; name: string };

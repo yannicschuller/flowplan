@@ -53,7 +53,7 @@ test("dialogs stay clear of the status bar and home indicator; related pages fit
     await route.fulfill({ response, json: { ...context, related, failed: (context.failed || []).filter((part: string) => part !== "related") } });
   });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   // Folded by default, with the count.
   const relatedToggle = entry.getByRole("button", { name: "Verwandte Seiten · 1" });
   await expect(relatedToggle).toHaveAttribute("aria-expanded", "false");
@@ -98,7 +98,7 @@ test("in landscape nothing sits under the notch, also without the sidebar", asyn
   expect((await box(page, ".topbar")).left).toBeGreaterThanOrEqual(47);
   expect((await box(page, ".main-scroll")).left).toBeGreaterThanOrEqual(47);
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toBeVisible();
   await page.waitForTimeout(400);
   const dialog = await box(page, ".modal");
   expect(dialog.left).toBeGreaterThanOrEqual(47);

@@ -6,7 +6,7 @@
 // without one do not carry it in their bundle (scripts/quality-check.mjs).
 import { Suspense, lazy } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import type { Locale } from "@/lib/i18n";
 
 // Where a card is: the page (and record) in the app, or the link on a

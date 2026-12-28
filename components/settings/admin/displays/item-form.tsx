@@ -3,7 +3,7 @@
 // (found by name on the server, only what this person may read), the
 // rooms, or the texts of a welcome screen and QR codes.
 import dynamic from "next/dynamic";
-import { loadView } from "../../../view-fallback";
+import { loadView } from "../../../load-view";
 import { useEffect, useId, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import type { AdminDisplayItem, DisplayTarget } from "@/lib/displays/admin";

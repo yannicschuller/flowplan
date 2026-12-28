@@ -12,6 +12,7 @@
 // administrators allow it. Sending waits the undo time (lib/mail-app/send-queue.ts).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { loadView } from "../load-view";
 import { Paperclip, PaperPlaneTilt, Sparkle, Trash, X, CaretDown, Notepad, ClockCountdown, BellSimpleZ } from "@phosphor-icons/react";
 import { REMIND_CHOICES } from "@/lib/mail-app/organise";
 import { MenuContent } from "../menu-sheet";
@@ -37,8 +38,8 @@ import type { ReplyKind } from "./mail-reader";
 import type { ContactValues } from "./compose-helpers";
 import { useBackLayer } from "../use-back-layer";
 
-const SnippetSuggestions = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetSuggestions })));
-const SnippetPicker = lazy(() => import("./compose-helpers").then((m) => ({ default: m.SnippetPicker })));
+const SnippetSuggestions = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.SnippetSuggestions })), { quiet: true }));
+const SnippetPicker = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.SnippetPicker }))));
 
 // What the providers usually take; the server's own limit (SIZE) still applies.
 export const ATTACHMENTS_MAX_BYTES = 20 * 1024 * 1024;

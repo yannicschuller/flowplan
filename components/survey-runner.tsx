@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "./i18n";
 import { FormFiles } from "./form-questions";
+import { NumberTextInput } from "./number-text-input";
 import { FormText } from "./inline-text";
 import { DraftControls, FormThanks, useFocusFirstError, type Draft } from "./form-flow";
 import { logicPages } from "@/lib/form-logic";
@@ -286,23 +287,22 @@ function Answer({
     case "email":
     case "phone":
     case "url":
-    case "number":
     case "date":
     case "time":
       return (
         <input
           aria-label={label}
-          type={{ short: "text", email: "email", phone: "tel", url: "url", number: "number", date: "date", time: "time" }[q.type]}
-          inputMode={q.type === "number" ? "decimal" : undefined}
-          min={q.type === "number" ? q.min : undefined}
-          max={q.type === "number" ? q.max : undefined}
-          step={q.type === "number" ? (q.step ?? "any") : undefined}
+          type={{ short: "text", email: "email", phone: "tel", url: "url", date: "date", time: "time" }[q.type]}
           placeholder={q.placeholder || (q.type === "url" ? "https://" : "")}
           disabled={disabled}
           value={value === undefined || value === null ? "" : String(value)}
-          onChange={(e) => set(q.type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value)}
+          onChange={(e) => set(e.target.value)}
         />
       );
+    // Typed as text, as in the app: a number field dropped or misread
+    // "1.234,56" without a word (lib/number-input.ts).
+    case "number":
+      return <NumberTextInput aria-label={label} placeholder={q.placeholder || undefined} disabled={disabled} value={value} onValue={set} onUnreadable={set} />;
     case "single":
     case "yesno":
       return (

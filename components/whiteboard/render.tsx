@@ -25,7 +25,7 @@ import { cellFill, isHeadCell, tableShape } from "@/lib/whiteboard-tables";
 import { CardExcerpt } from "./card-preview";
 import { fullPageCard, type CardView } from "@/lib/whiteboard-page-cards";
 import { cardStyleOf, pinColor, pinGlyph, pinLayout, PIN_IMAGE } from "@/lib/whiteboard-pins";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 // The whole document on large page cards (#549): the read-only renderer
 // loads with the first such card.
 const PageCardDocument = lazy(() => loadView(() => import("./page-card-doc")));

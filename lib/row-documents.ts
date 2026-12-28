@@ -17,6 +17,7 @@ import { mapHtmlPlaceholders, mapPlaceholders, mapTextCells, storeKey } from "./
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { documentRevision } from "./document-revision";
 import { replacedState } from "./document-lineage";
+import { labelsFor } from "./link-labels-server";
 type StoredDocument = { state: Uint8Array; html: string; generation: string };
 export type RowTemplate = {
   id: string;
@@ -89,7 +90,7 @@ export async function rowDocumentData(user: Identity, pageId: string, rowId: str
   if (await upgradePageChips(pageId, rowId, d.html)) d = await ensureRowDocument(row);
   return {
     state: Buffer.from(d.state).toString("base64"),
-    html: d.html,
+    html: await labelsFor(user, d.html),
     generation: d.generation,
     snapshots: await all<{ id: string; created_at: string; kind: string }>(
       "SELECT id,created_at,kind FROM row_snapshots WHERE row_id=? ORDER BY created_at DESC,seq DESC LIMIT 50",

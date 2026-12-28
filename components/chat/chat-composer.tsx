@@ -7,6 +7,7 @@
 // them, from the device: chosen, pasted or dropped, #1670), and video clips recorded right here (lib/clips.ts,
 // components/clip-recorder.tsx). Used for new messages, replies and edits.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { At, CircleNotch, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -23,8 +24,8 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 // Files of one message, as the server takes them (lib/chat.ts).
 const MAX_FILES = 10;
 
-const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false });
-const ClipRecorder = dynamic(() => import("../clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
+const MediaPickerDialog = dynamic(() => loadView(() => import("../media-picker")), { ssr: false });
+const ClipRecorder = dynamic(() => loadView(() => import("../clip-recorder").then((m) => ({ default: m.ClipRecorder }))), { ssr: false });
 
 export type ComposerPage = { id: string; title: string; icon: string; kind: string };
 // Made from the id: always an address of this instance, whatever a pick says.
@@ -43,6 +44,7 @@ export function ChatComposer({
   upload,
   disabled,
   onSend,
+  instant,
   onCancel,
   extra,
   submitLabel,
@@ -69,6 +71,10 @@ export function ChatComposer({
   upload?: (file: File) => Promise<MediaPick>;
   disabled?: boolean;
   onSend: (text: string, files: MediaPick[]) => Promise<boolean>;
+  // The message stands in the conversation at once and is looked after there,
+  // also when it does not go out: the field is free for the next one right
+  // away. Waiting for the answer swallowed what was typed meanwhile.
+  instant?: boolean;
   onCancel?: () => void;
   extra?: React.ReactNode;
   submitLabel?: string;
@@ -223,8 +229,17 @@ export function ChatComposer({
     if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
     const at = later ? new Date(later).getTime() : NaN;
     if (later !== null && schedule && !(at > Date.now())) return field.current?.focus();
-    setSending(true);
     onTyping?.(false);
+    if (instant && later === null) {
+      setText("");
+      setRefs([]);
+      setTrigger(null);
+      setFiles([]);
+      field.current?.focus();
+      await onSend(body, files);
+      return;
+    }
+    setSending(true);
     leaving.current = true;
     if (draftKey) {
       drafts.delete(draftKey);
@@ -236,9 +251,9 @@ export function ChatComposer({
       if (await (later !== null && schedule ? schedule(body, files, at) : onSend(body, files))) {
         gone = true;
         setLater(null);
-        setText("");
+        // Only what went out: text and files added meanwhile stay for the next one.
+        setText((now) => (now.startsWith(text) ? now.slice(text.length) : now));
         setRefs([]);
-        // Only what went out: a file pasted meanwhile stays for the next one.
         setFiles((all) => all.filter((f) => !files.includes(f)));
       }
     } finally {

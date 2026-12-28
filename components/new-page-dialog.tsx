@@ -95,6 +95,7 @@ export function NewPageDialog({
   onOpenDuplicate,
   onError,
   onSubmit,
+  busy = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -142,6 +143,8 @@ export function NewPageDialog({
   onOpenDuplicate: (pageId: string, rowId?: string) => void;
   onError: (message: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  // The page is being created.
+  busy?: boolean;
 }) {
   const t = useT();
   const name = useRef<HTMLInputElement>(null);
@@ -420,7 +423,7 @@ export function NewPageDialog({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim()))}>
+          <button className="button primary" disabled={busy || (database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim())))}>
             {office ? t("Datei erstellen", "Create file") : t("Seite erstellen", "Create page")}
           </button>
         </div>

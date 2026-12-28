@@ -1,7 +1,7 @@
 /* ---------- A file viewer before its code is there (#725, components/viewer-state.tsx) ----------
    In the shell (the hosts in the root layout mount it): the viewer's frame
    with the file's name and a close button, a spinner while the viewer's
-   chunk loads, the "Try again" card (view-fallback.tsx) when it could not
+   chunk loads, the "Try again" card (load-view.tsx) when it could not
    load. Over the page like the viewers themselves, clear of the safe areas
    (the app's tokens, zero in the Android app). */
 .viewer-state {
@@ -69,7 +69,7 @@
     animation-duration: 2.4s;
   }
 }
-/* The "could not load" card (view-fallback.tsx ViewUnavailable), wherever
+/* The "could not load" card (load-view.tsx ViewUnavailable), wherever
    it stands: a card of its own, its text no wider than it reads well. */
 .view-unavailable {
   max-width: 420px;

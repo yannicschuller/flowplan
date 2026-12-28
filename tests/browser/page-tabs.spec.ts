@@ -48,11 +48,11 @@ test("/page makes a linked sub-page of the page and of a record and opens it", a
   await expect(menu.getByRole("option", { selected: true })).toContainText("Neue Unterseite erstellen");
   await page.keyboard.press("Enter");
 
-  // The new page opens, its title "Ohne Titel" selected: typing replaces it.
+  // The new page opens, the caret in its empty title.
   await expect.poll(() => hashPage(page), { timeout: 30_000 }).not.toBe(host.id);
   const created = hashPage(page)!;
   const title = page.locator("textarea.page-title").first();
-  await expect(title).toHaveValue("Ohne Titel", { timeout: 30_000 });
+  await expect(title).toHaveValue("", { timeout: 30_000 });
   await expect(title).toBeFocused();
   await page.keyboard.type(`Notizen ${tag}`);
   await expect(title).toHaveValue(`Notizen ${tag}`);
@@ -79,7 +79,7 @@ test("/page makes a linked sub-page of the page and of a record and opens it", a
   await page.keyboard.press("Enter");
   await expect.poll(() => new URL(page.url()).hash, { timeout: 30_000 }).not.toContain("row=");
   const sub = hashPage(page)!;
-  await expect(page.locator("textarea.page-title").first()).toHaveValue("Ohne Titel", { timeout: 30_000 });
+  await expect(page.locator("textarea.page-title").first()).toHaveValue("", { timeout: 30_000 });
   const stored = await pageOf(page, sub);
   expect([stored.parent_id, stored.parent_row_id]).toEqual([db.id, record.id]);
   await page.goBack();

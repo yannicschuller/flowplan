@@ -19,7 +19,7 @@ import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { requestOpen } from "@/lib/open-place";
 import { subPageCreator } from "../sub-page-create";
 import { newPageCard, wheelScrollsCard, type CardView } from "@/lib/whiteboard-page-cards";
@@ -259,6 +259,7 @@ import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
+import { keepLinkTexts } from "../page-link-icons-store";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -412,6 +413,7 @@ const NO_MEMBERS: { id: string; name: string }[] = [];
 export default function Whiteboard({
   pageId,
   state,
+  html,
   generation,
   editable,
   pages,
@@ -426,6 +428,9 @@ export default function Whiteboard({
   members = NO_MEMBERS,
   workspaceId,
 }: {
+  // The board's texts as the server lets this person read them: which
+  // mentions keep their wording (lib/link-labels.ts).
+  html?: string;
   // For "@" in texts (#567, board-mention.tsx): the workspace's people and
   // the workspace (records, journal days).
   members?: { id: string; name: string }[];
@@ -459,6 +464,7 @@ export default function Whiteboard({
     // The initial state only matters for this generation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, generation]);
+  useMemo(() => keepLinkTexts(html || ""), [html]);
   const itemsMap = useMemo(() => doc.getMap<Y.Map<unknown>>("items"), [doc]);
   // A board made offline (#370): kept on this device (IndexedDB) until the
   // offline queue created it and sent its content; the board then reloads
@@ -1478,6 +1484,9 @@ export default function Whiteboard({
   });
   // (Private mode and estimating too, components/whiteboard/facilitation.tsx.)
   useBackLayer(!!toolPanel, () => setToolPanel(null));
+  // The options of the chosen tool (a sticky note's colours, the pens, the
+  // stamps); the shapes' menu registers itself (useMenuKeys above).
+  useBackLayer(menuFor === tool && TOOL_MENUS.has(tool) && !shapeMenuOpen, () => setMenuFor(null));
   // A tool's setup panel stays open while people work on the board (votes
   // are cast with it open); Escape in it closes it, back to "Moderation".
   useEffect(() => {

@@ -245,7 +245,7 @@ test("a tap opens the record full screen; a swipe and the arrows go to the next 
   const db = await database();
   await page.goto(`/#page=${db.id}`);
   await card(page, "Angebot schreiben").locator(".phone-card-main").tap();
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".phone-record-position")).toHaveText("1 von 3");
   // Full screen, not a sheet.
@@ -270,7 +270,7 @@ test("the date sheet: quick choices as chips, the time and the reminder in one s
   const db = await database();
   await page.goto(`/#page=${db.id}`);
   await card(page, "Angebot schreiben").locator(".phone-card-main").tap();
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   // No separate reminder row any more: it lives in the date's sheet.
   await expect(dialog.locator(".reminder-property")).toHaveCount(0);
   await dialog.getByRole("button", { name: /^Fällig: .*, ändern$/ }).tap();
@@ -305,14 +305,14 @@ test("the record's ⋯ holds the rarer actions as one sheet", async ({ page }, i
   const db = await database();
   await page.goto(`/#page=${db.id}`);
   await card(page, "Rechnung prüfen").locator(".phone-card-main").tap();
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(dialog.locator(".phone-record-position")).toHaveText("2 von 3");
   // A compact bar: close, the pager and ⋯ – no row of icon buttons, no handles.
   await expect(dialog.locator(".modal-heading .icon-button:visible")).toHaveCount(4);
   await expect(dialog.locator(".record-property-handle")).toHaveCount(0);
   await expect(dialog.locator(".row-title-tools")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Weitere Aktionen" }).tap();
-  const menu = page.getByRole("dialog", { name: "Rechnung prüfen" });
+  const menu = page.getByRole("dialog", { name: "Rechnung prüfen", exact: true });
   await expect(menu).toBeVisible();
   for (const name of ["Zu Favoriten", "Link kopieren", "Teilen", "Symbol hinzufügen", "Cover hinzufügen", "Eigenschaften anordnen", "Als Markdown exportieren (.md)", "In den Papierkorb"])
     await expect(menu.getByRole("button", { name })).toBeVisible();
@@ -389,7 +389,7 @@ test("a long press selects; the bar sets the status of all", async ({ page }, in
   // While selecting, a tap selects instead of opening.
   await card(page, "Team einladen").locator(".phone-card-main").tap();
   await expect(bar).toContainText("2 ausgewählt");
-  await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toHaveCount(0);
   await bar.getByRole("button", { name: "Status" }).tap();
   const sheet = page.getByRole("dialog", { name: /^Status für 2 Einträge/ });
   await expect(sheet).toBeVisible();

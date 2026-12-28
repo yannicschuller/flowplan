@@ -20,7 +20,7 @@ import { AppUnlocksRow } from "../../app-unlocks";
 import { WatchDevicesRow } from "../../watch-devices";
 import { signOutHere } from "../../sign-out";
 import dynamic from "next/dynamic";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { SignInMethods } from "../../sign-in-methods";
 import { useUserSettings } from "../user-context";
 import { UsageMovedNote } from "./usage";

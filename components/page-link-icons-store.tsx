@@ -25,16 +25,19 @@ import { hasOwnIcon, iconType, linkLocation, shownPageIcon, targetKey } from "@/
 import { applyMentionColor, mentionColorClass } from "@/lib/mention-colors";
 import type { OptionColor } from "@/lib/option-colors";
 import type { PageLocation } from "@/lib/page-location";
+import { HIDDEN_LINK_LABELS, TITLE_PLACEHOLDER, isLabelPlaceholder, labelWithTitle, pageLinksIn } from "@/lib/link-labels";
+import { PAGE_LOCALE } from "@/lib/locale-tag";
 import { PageIcon } from "./ui";
 
-type Info = { icon: string; kind: string; color?: OptionColor };
-type TargetPage = { id: string; icon: string; kind: string; deleted_at?: string | null };
+type Info = { icon: string; kind: string; title?: string; color?: OptionColor };
+type TargetPage = { id: string; title?: string; icon: string; kind: string; deleted_at?: string | null };
 const REFETCH_AFTER = 60_000;
 
 const tree = new Map<string, Info>();
 const fetched = new Map<string, { info: Info | null; at: number }>();
 const queued = new Set<string>();
 let mode: "app" | "share" = "app";
+let inApp = false;
 let treeSignature = "";
 let timer: ReturnType<typeof setTimeout> | null = null;
 let version = 0;
@@ -48,13 +51,14 @@ const notify = () => {
 // ("app": others are asked for), the published pages ("share": nothing else).
 export function setLinkTargetPages(pages: readonly TargetPage[], source: "app" | "share" = "app") {
   const live = pages.filter((p) => !p.deleted_at);
-  const signature = source + live.map((p) => `${p.id}${p.kind}${p.icon}`).join("|");
+  const signature = source + live.map((p) => `${p.id}${p.kind}${p.icon}${p.title || ""}`).join("|");
   if (signature === treeSignature) return;
   treeSignature = signature;
   if (source !== mode) fetched.clear();
   mode = source;
+  inApp = source === "app";
   tree.clear();
-  for (const p of live) tree.set(p.id, { icon: p.icon || "", kind: p.kind });
+  for (const p of live) tree.set(p.id, { icon: p.icon || "", kind: p.kind, title: p.title });
   notify();
 }
 
@@ -65,7 +69,7 @@ async function load() {
   if (!keys.length) return;
   let targets: Record<string, Info> = {};
   try {
-    const response = await fetch(`/api/link-targets?ids=${encodeURIComponent(keys.join(","))}`, { cache: "no-store" });
+    const response = await fetch(`/api/link-targets?titles=1&ids=${encodeURIComponent(keys.join(","))}`, { cache: "no-store" });
     if (response.ok) targets = ((await response.json()) as { targets?: Record<string, Info> }).targets || {};
   } catch {
     // Offline: unknown for now, asked again later.
@@ -133,6 +137,35 @@ export function useLinkTargetsVersion() {
     () => version,
     () => 0,
   );
+}
+
+// The text a page link shows this reader (lib/link-labels.ts). A shared
+// document stores one text for everybody: whoever may open the target sees
+// it – the current title where a placeholder stands – and everybody else
+// only what the server left in the text it sent (the author's own wording,
+// registered with keepLinkTexts()), never a title a link was stored with.
+const kept = new Set<string>();
+const keptKey = (target: Pick<PageLocation, "pageId" | "rowId">, text: string) => `${targetKey(target)}\n${text.trim()}`;
+const ownOrigin = () => (typeof window === "undefined" ? undefined : window.location.origin);
+export function keepLinkTexts(html: string) {
+  for (const link of pageLinksIn(html, ownOrigin())) kept.add(keptKey(link, link.text));
+}
+// A link this person just made: its text is known to them.
+export function keepLinkText(href: string, text: string) {
+  const target = linkLocation(href, ownOrigin());
+  if (target) kept.add(keptKey(target, text));
+}
+export function shownLinkText(href: string | null | undefined, text: string): string {
+  // Published and shared pages (nobody hands over a sidebar tree there) come
+  // with the texts their visitors may read.
+  if (!inApp) return text;
+  const target = linkLocation(href, ownOrigin());
+  if (!target) return text;
+  const placeholder = isLabelPlaceholder(text);
+  if (!placeholder && kept.has(keptKey(target, text))) return text;
+  const info = linkTargetInfo(target);
+  if (info) return placeholder && info.title ? labelWithTitle(text, info.title) : text;
+  return info === undefined ? TITLE_PLACEHOLDER : HIDDEN_LINK_LABELS[PAGE_LOCALE];
 }
 
 // The icon a link shows, or null for the plain link symbol.

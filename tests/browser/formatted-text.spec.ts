@@ -124,7 +124,7 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
 
   // The record: line breaks shown, Enter makes another one.
   await row("Alpha").getByText("Alpha", { exact: true }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   // The value shows formatted (its link as text inside the button) and
   // opens the editor on click (#519).
   const value = entry.getByRole("button", { name: /^Notiz: / });

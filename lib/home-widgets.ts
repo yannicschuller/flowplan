@@ -59,6 +59,7 @@ import { MAX_HOME_WIDGETS, serverWidgetKinds, widgetConfigs, type ServerWidgetKi
 import type { Field, Identity, Page } from "./types";
 import { filterAsync, findAsync, flatMapAsync, mapAsync } from "./each-async";
 import { fitMonth, monthDays, monthOfDay } from "./home-month";
+import { labelsFor } from "./link-labels-server";
 
 // Bytes per widget answer (the phone's widgets get 2 KB).
 export const HOME_WIDGET_BYTES = 12_000;
@@ -288,7 +289,7 @@ const journal: Builder<"journal"> = async (ctx, scope, config) => {
   let excerpt = "";
   if (entry && !entry.locked && !entry.encrypted) {
     const today = await one<Page>("SELECT * FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journalId, ctx.today);
-    if (today && await pageRole(ctx.user, today)) excerpt = clip(htmlText((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", today.id))?.html || ""), 280);
+    if (today && await pageRole(ctx.user, today)) excerpt = clip(htmlText(await labelsFor(ctx.user, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", today.id))?.html || "")), 280);
   }
   return { journal: entry ? { ...entry, excerpt } : null };
 };

@@ -16,10 +16,14 @@
 // being typed ("übermo") offers its date after the pages
 // (dateChipPlace()).
 //
+// People the search names come before the pages ("@Ben" is Ben, not a
+// passage that says "Ben"), passages of pages after everything else
+// (lib/mention-people.ts).
+//
 // In a task's line (#997, peopleFirst): the people come first, the person
 // writing first among them – picking one gives the task to them (#998,
 // components/editor.tsx).
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { api, Modal, PageIcon } from "./ui";
@@ -30,7 +34,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { chipIso, type DateChipValue } from "@/lib/date-chip";
 import { dateChipPlace, dateChipSuggestions } from "@/lib/date-chip-parse";
 import { readerZone, shownDateChip } from "@/lib/date-chip-show";
-import { mentionPeople } from "@/lib/mention-people";
+import { mentionOrder, mentionPeople, namedBy, type MentionPart } from "@/lib/mention-people";
 
 // A page as the dialog needs it (the person's page list: only what they may read).
 export type MentionPage = {
@@ -107,7 +111,7 @@ export function MentionPicker({
   // The page (and record) the text belongs to: not offered.
   excludePageId?: string;
   excludeRowId?: string;
-  // More hits after the pages (the document's headings and blocks).
+  // More hits after pages and records (the document's headings and blocks).
   extra?: { items: Item[]; render: (option: (key: string) => ReferenceOptionProps) => ReactNode };
   // Files of the media library too (the caller links them, #947).
   files?: boolean;
@@ -151,25 +155,24 @@ export function MentionPicker({
   const dateHits = dates && open ? dateChipSuggestions(query, { today: todayLocal(), locale, zone: readerZone() }) : { exact: false, dates: [] };
   const dateItems = dateHits.dates.map((value) => ({ key: `date:${chipIso(value)}`, pick: () => onPick({ kind: "date", value }) }));
   const place = dateChipPlace({ exact: dateHits.exact, journalToday: !!day && dayOpen && day.label === "today" });
-  const items: Item[] = [
-    ...(peopleFirst ? peopleItems : []),
-    ...(place === "first" ? dateItems : []),
-    ...(day && dayOpen ? [{ key: "day", pick: () => onPick({ kind: "day", date: day.date }) }] : []),
-    ...(place === "after-journal" ? dateItems : []),
-    ...found.map(({ page, alias }) => ({
+  const order = mentionOrder({ peopleFirst, named: !!term && people.some((u) => namedBy(u.name, term)), dates: place });
+  const itemsOf: Record<MentionPart, Item[]> = {
+    people: peopleItems,
+    dates: dateItems,
+    day: day && dayOpen ? [{ key: "day", pick: () => onPick({ kind: "day", date: day.date }) }] : [],
+    pages: found.map(({ page, alias }) => ({
       key: `page:${page.id}`,
       // Found by an alias: the alias is the link text.
       pick: () => onPick({ kind: "page", page, title: alias || page.title || untitled }),
     })),
-    ...(place === "after-pages" ? dateItems : []),
-    ...(extra?.items || []),
-    ...records.map((record) => ({
+    records: records.map((record) => ({
       key: `record:${record.rowId}`,
       pick: () => onPick({ kind: "record", record, title: record.alias || record.title || untitled }),
     })),
-    ...(peopleFirst ? [] : peopleItems),
-    ...fileHits.map((file) => ({ key: `file:${file.id}`, pick: () => onPick({ kind: "file", file }) })),
-  ];
+    passages: extra?.items || [],
+    files: fileHits.map((file) => ({ key: `file:${file.id}`, pick: () => onPick({ kind: "file", file }) })),
+  };
+  const items = order.flatMap((part) => itemsOf[part]);
   // The highlight follows its hit, not its place: records and blocks that
   // arrive later from the server do not move it. It starts at the first hit
   // when the dialog opens or the search changes, and goes back there when
@@ -230,6 +233,55 @@ export function MentionPicker({
       ))}
     </div>
   );
+  const groups: Record<MentionPart, ReactNode> = {
+    people: peopleGroup,
+    dates: dateGroup,
+    day: day && (
+      <div role="group" aria-labelledby={`${listId}-day`}>
+        <h3 id={`${listId}-day`} role="presentation">{dates ? t("Link zum Journal-Tag", "Link to journal day") : t("Journal", "Journal")}</h3>
+        <button
+          className="reference-day"
+          disabled={!dayOpen}
+          {...(dayOpen ? option("day") : { role: "option", "aria-selected": false, "aria-disabled": true })}
+        >
+          <CalendarBlank />
+          <span>
+            {day.label === "today" ? t("Heute", "Today") : day.label === "yesterday" ? t("Gestern", "Yesterday") : day.date}
+            <small className="muted"> · {dayLabel(day.date)}</small>
+            {!dayOpen && <small className="muted"> · {t("kein Eintrag", "no entry")}</small>}
+          </span>
+        </button>
+      </div>
+    ),
+    pages: found.length > 0 && (
+      <div role="group" aria-labelledby={`${listId}-pages`}>
+        <h3 id={`${listId}-pages`} role="presentation">{t("Seiten", "Pages")}</h3>
+        {found.map(({ page: p, alias }) => (
+          <button key={p.id} {...option(`page:${p.id}`)}>
+            <PageIcon name={shownPageIcon(p.icon || "", p.kind || "document")} />
+            {p.title}
+            {alias && <span className="alias-hit"> · {alias}</span>}
+          </button>
+        ))}
+      </div>
+    ),
+    records: <RecordReferences hits={records} query={query} labelId={`${listId}-records`} option={option} />,
+    passages: extra?.render(option),
+    files: fileHits.length > 0 && (
+      <div role="group" aria-labelledby={`${listId}-files`}>
+        <h3 id={`${listId}-files`} role="presentation">{t("Dateien", "Files")}</h3>
+        {fileHits.map((file) => (
+          <button key={file.id} {...option(`file:${file.id}`)}>
+            <PageIcon name={file.kind === "image" ? file.url : "document"} />
+            <span>
+              {file.name}
+              {file.pageTitle && <small className="muted"> · {file.pageTitle}</small>}
+            </span>
+          </button>
+        ))}
+      </div>
+    ),
+  };
   return (
     <Modal sheet
       onCloseAutoFocus={onCloseAutoFocus}
@@ -267,56 +319,9 @@ export function MentionPicker({
           aria-label={t("Seiten, Einträge und Personen suchen", "Search pages, records and people")}
         />
         <div id={`${listId}-list`} role="listbox" aria-label={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}>
-          {peopleFirst && peopleGroup}
-          {place === "first" && dateGroup}
-          {day && (
-            <div role="group" aria-labelledby={`${listId}-day`}>
-              <h3 id={`${listId}-day`} role="presentation">{dates ? t("Link zum Journal-Tag", "Link to journal day") : t("Journal", "Journal")}</h3>
-              <button
-                className="reference-day"
-                disabled={!dayOpen}
-                {...(dayOpen ? option("day") : { role: "option", "aria-selected": false, "aria-disabled": true })}
-              >
-                <CalendarBlank />
-                <span>
-                  {day.label === "today" ? t("Heute", "Today") : day.label === "yesterday" ? t("Gestern", "Yesterday") : day.date}
-                  <small className="muted"> · {dayLabel(day.date)}</small>
-                  {!dayOpen && <small className="muted"> · {t("kein Eintrag", "no entry")}</small>}
-                </span>
-              </button>
-            </div>
-          )}
-          {place === "after-journal" && dateGroup}
-          {found.length > 0 && (
-            <div role="group" aria-labelledby={`${listId}-pages`}>
-              <h3 id={`${listId}-pages`} role="presentation">{t("Seiten", "Pages")}</h3>
-              {found.map(({ page: p, alias }) => (
-                <button key={p.id} {...option(`page:${p.id}`)}>
-                  <PageIcon name={shownPageIcon(p.icon || "", p.kind || "document")} />
-                  {p.title}
-                  {alias && <span className="alias-hit"> · {alias}</span>}
-                </button>
-              ))}
-            </div>
-          )}
-          {place === "after-pages" && dateGroup}
-          {extra?.render(option)}
-          <RecordReferences hits={records} query={query} labelId={`${listId}-records`} option={option} />
-          {!peopleFirst && peopleGroup}
-          {fileHits.length > 0 && (
-            <div role="group" aria-labelledby={`${listId}-files`}>
-              <h3 id={`${listId}-files`} role="presentation">{t("Dateien", "Files")}</h3>
-              {fileHits.map((file) => (
-                <button key={file.id} {...option(`file:${file.id}`)}>
-                  <PageIcon name={file.kind === "image" ? file.url : "document"} />
-                  <span>
-                    {file.name}
-                    {file.pageTitle && <small className="muted"> · {file.pageTitle}</small>}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+          {order.map((part) => (
+            <Fragment key={part}>{groups[part]}</Fragment>
+          ))}
         </div>
       </div>
     </Modal>

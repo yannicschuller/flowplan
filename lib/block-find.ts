@@ -3,6 +3,11 @@
 // Shared by server and browser.
 import type { Node } from "@tiptap/pm/model";
 
+// Between page and block in a block link's text ("Page › start of the
+// block"). Here, not in lib/block-ids.ts: that one brings the editor along,
+// and the app's shell reads link texts too (lib/link-labels.ts).
+export const BLOCK_LINK_SEPARATOR = " › ";
+
 // Generated ids are 8 lowercase letters and digits; imported ones (Obsidian
 // "^id", AFFiNE block ids …) keep this simple alphabet too.
 export const BLOCK_ID = /^[A-Za-z0-9_-]{1,64}$/;

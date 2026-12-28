@@ -23,7 +23,7 @@ import { pageLocationHash } from "@/lib/page-location";
 import { TagChip } from "./page-properties";
 import { ScopeBadge } from "./meta-scope";
 import { TagSymbol } from "./tag-symbol";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { foldName, type PageTag } from "@/lib/page-properties";
 import { tagCredits, tagIdsWithin, tagTree, type TagTreeNode } from "@/lib/tag-paths";
 import type { Bootstrap, Page } from "@/lib/types";

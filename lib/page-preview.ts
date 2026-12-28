@@ -5,6 +5,7 @@ import { hiddenRowIds } from "./row-access";
 import { htmlText } from "./search-index";
 import { documentPreview } from "./document-preview";
 import { isEncryptedPage } from "./e2ee-server";
+import { labelsFor } from "./link-labels-server";
 
 // Small summary for hover cards; the full page is loaded only on click.
 // With `full` (#549, large page cards on whiteboards): a document's whole
@@ -23,13 +24,14 @@ export async function pagePreview(
     "SELECT name FROM spaces WHERE id=?",
     page.space_id,
   );
-  const html =
+  const stored =
     page.kind === "document" && !locked && !encrypted
       ? (await one<{ html: string }>(
           "SELECT html FROM documents WHERE page_id=?",
           page.id,
         ))?.html || ""
       : "";
+  const html = await labelsFor(user, stored);
   // Only the records this person sees count (none behind a journal PIN).
   const rows =
     page.kind === "database" && !locked

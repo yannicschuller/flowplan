@@ -4,13 +4,12 @@
 // until their chunk has arrived – or when it cannot (offline, an older
 // build) – the screen shows a frame of the viewer's shape with the file's
 // name and a close button: a spinner while it loads, the "Try again" card
-// (view-fallback.tsx) when it failed. Mounted by the hosts in the root
+// (load-view.tsx) when it failed. Mounted by the hosts in the root
 // layout, so this and its styles are in the shell, not in the viewers.
 import type { ReactNode } from "react";
 import { X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useViewerDialog } from "./use-viewer-dialog";
-import "@/app/viewer-state.css";
 
 export function ViewerFrame({ title, onClose, children }: { title?: string; onClose?: () => void; children: ReactNode }) {
   const t = useT();

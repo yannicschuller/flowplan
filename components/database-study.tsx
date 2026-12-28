@@ -17,6 +17,7 @@
 // (components/study/custom-study.tsx).
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -43,13 +44,13 @@ import { counted } from "@/lib/counted";
 
 // "Parameter optimieren" with its Web Worker (components/study/optimize.tsx):
 // loaded when opened.
-const StudyOptimize = dynamic(() => import("./study/optimize"), { ssr: false });
+const StudyOptimize = dynamic(() => loadView(() => import("./study/optimize")), { ssr: false });
 // The card list (#811) and the deck options: loaded when opened.
-const StudyCardList = dynamic(() => import("./study/card-list"), { ssr: false });
-const DeckOptionsFields = dynamic(() => import("./study/deck-options"), { ssr: false });
+const StudyCardList = dynamic(() => loadView(() => import("./study/card-list")), { ssr: false });
+const DeckOptionsFields = dynamic(() => loadView(() => import("./study/deck-options")), { ssr: false });
 // Custom study (#814): loaded when chosen.
-const CustomStudyDialog = dynamic(() => import("./study/custom-study").then((m) => m.CustomStudyDialog), { ssr: false });
-const CustomStudyFocus = dynamic(() => import("./study/custom-study").then((m) => m.CustomStudyFocus), { ssr: false });
+const CustomStudyDialog = dynamic(() => loadView(() => import("./study/custom-study").then((m) => m.CustomStudyDialog)), { ssr: false });
+const CustomStudyFocus = dynamic(() => loadView(() => import("./study/custom-study").then((m) => m.CustomStudyFocus)), { ssr: false });
 
 // From the server, or offline from the device's copy of the deck
 // (components/study/offline.ts).

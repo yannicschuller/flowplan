@@ -6,7 +6,8 @@
 // widgets next to a tall one leave no gap (#218, components/use-masonry.ts). Editing loads on demand
 // (components/home/home-editor.tsx).
 import dynamic from "next/dynamic";
-import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
+import { ViewBoundary } from "@/components/view-fallback";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";

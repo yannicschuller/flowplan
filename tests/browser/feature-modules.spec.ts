@@ -143,7 +143,7 @@ test("switched-off flashcards and whiteboards leave new page, slash menu and sid
     // Olga's whiteboard: in the tree and it opens as always.
     await page.goto(`/#page=${board.id}`);
     await expect(page.getByLabel("Whiteboard", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("heading", { name: `Brett von Olga ${tag}` }).or(page.getByText(`Brett von Olga ${tag}`).first())).toBeVisible();
+    await expect(page.getByRole("heading", { name: `Brett von Olga ${tag}` }).or(page.getByText(`Brett von Olga ${tag}`)).first()).toBeVisible();
   } finally {
     // The demo account is shared by the specs: back to the default.
     await command(page, { action: "profile.modules", hidden: null });

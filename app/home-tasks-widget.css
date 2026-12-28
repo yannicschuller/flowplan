@@ -147,3 +147,9 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* A phone: the database keeps its room, as in My tasks (app/globals.css). */
+@container main (max-width: 480px) {
+  .my-tasks-compact .my-tasks-group li.my-record:has(.my-record-status) {
+    grid-template-columns: auto minmax(72px, 1fr) auto auto var(--my-task-move);
+  }
+}

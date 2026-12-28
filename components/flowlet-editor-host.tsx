@@ -3,7 +3,7 @@
 // loads the dialog (flowlet-editor.tsx) only when it is asked for
 // (openFlowletEditor).
 import { Suspense, lazy, useEffect, useState } from "react";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
 import { FLOWLET_EDITOR, type FlowletEditorTarget } from "./flowlet-editor-open";
 

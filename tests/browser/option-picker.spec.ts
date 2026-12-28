@@ -163,7 +163,7 @@ test("multi-select cells stay open: two options, one of them new", async ({ page
   // In the record: the values as chips on a button that opens the same
   // search (#519); a chip goes with its ✕ there.
   await row.getByRole("button", { name: /^Eintrag öffnen/ }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await entry.getByRole("button", { name: "Labels: grün, Blau, ändern" }).click();
   await toSearch(search, mobile);
   await page.getByRole("group", { name: "Gewählt: Labels" }).getByRole("button", { name: "„grün“ entfernen" }).click();
@@ -256,7 +256,7 @@ test("chosen values above the search: Backspace, Delete and the chips' ✕", asy
 
   // In the record: pick, then the chip's ✕ in the open search.
   await row.getByRole("button", { name: /^Eintrag öffnen/ }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await entry.getByRole("button", { name: "Status: leer" }).click();
   await toSearch(statusSearch, mobile);
   await page.keyboard.type("Erl");
@@ -278,7 +278,7 @@ test("a phone: the record's select opens without the keyboard and stays open whe
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, row, cells } = await setup(page, `Telefon ${info.project.name} ${Date.now()}`, { status: "Offen" });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const value = entry.getByRole("button", { name: "Status: Offen, ändern" });
   await expect(value).toBeVisible({ timeout: 30_000 });
   await value.tap();
@@ -366,7 +366,7 @@ for (const mode of ["ios", "resize"] as const)
       });
     const { db, row, cells } = await setup(page, `Tastatur ${mode} ${Date.now()}`, { status: "In Arbeit" });
     await page.goto(`/#page=${db.id}&row=${row.id}`);
-    const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
     await entry.getByRole("button", { name: "Status: In Arbeit, ändern" }).tap({ timeout: 30_000 });
     const sheet = page.getByRole("dialog", { name: "Status ändern" });
     const search = page.getByRole("combobox", { name: "Status: Option suchen oder erstellen" });
@@ -444,7 +444,7 @@ test("a phone: tapping ✕ with the record's select list open only closes the sh
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const value = entry.getByRole("button", { name: "Status: Offen, ändern" });
   // A phone's record starts with its properties open.
   await expect(value).toBeVisible({ timeout: 30_000 });
@@ -503,7 +503,7 @@ test("readers see the values but cannot change them or create options", async ({
   const reader = await context.newPage();
   reader.on("pageerror", (e) => errors.push(e.message));
   await reader.goto(`${origin}/#page=${db.id}&row=${row.id}`);
-  const entry = reader.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = reader.getByRole("dialog", { name: /^Eintrag „/ });
   // Readers see the values as chips, without a button to change them (#519).
   const properties = entry.locator(".row-properties");
   await expect(properties).toContainText("Offen", { timeout: 30_000 });

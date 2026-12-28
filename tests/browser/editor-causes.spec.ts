@@ -105,3 +105,28 @@ test("a footnote goes where it was asked for while someone writes above", async 
   await expect(editor.locator("p", { hasText: "Hier" }).locator("sup.footnote-ref")).toHaveCount(1);
   await expect(editor.locator("sup.footnote-ref")).toHaveCount(1);
 });
+
+test("a picture is replaced while someone writes above it with the file window open", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "desktop", "Two windows next to each other: desktop.");
+  const { editor, address } = await open(page, `Ersetzen ${Date.now()}`, "<p>Oben</p><p>Unten</p>");
+  await editor.getByText("Unten", { exact: true }).click();
+  const buffer = readFileSync(join(process.cwd(), "tests/fixtures/images/landscape.jpg"));
+  await page.locator(".editor-wrapper input[type=file]").first().setInputFiles({ name: "Alt", mimeType: "image/jpeg", buffer });
+  const image = editor.locator('img[alt="Alt"]');
+  await expect(image).toBeVisible();
+  const second = await context.newPage();
+  await second.goto(address);
+  const theirs = second.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(theirs.locator('img[alt="Alt"]')).toBeVisible({ timeout: 20_000 });
+  await image.hover();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("toolbar", { name: "Bild", exact: true }).getByRole("button", { name: "Bild ersetzen", exact: true }).click();
+  const window = await chooser;
+  await theirs.getByText("Oben", { exact: true }).click();
+  await second.keyboard.press("End");
+  await second.keyboard.type(" steht jetzt viel mehr Text");
+  await expect(editor.getByText("Oben steht jetzt viel mehr Text")).toBeVisible({ timeout: 20_000 });
+  await window.setFiles({ name: "Neu", mimeType: "image/jpeg", buffer });
+  await expect(editor.locator('img[alt="Neu"]')).toBeVisible();
+  await expect(image).toHaveCount(0);
+});

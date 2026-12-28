@@ -27,7 +27,7 @@ test("changed cells show immediately on a slow connection", async ({ page }, inf
   await command({ action: "row.create", pageId: p.id, cells: { title: "Angebot schreiben", status: "Nicht begonnen" } });
   await page.goto(`/#page=${p.id}`);
   await page.getByText("Angebot schreiben").click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   // The value's button (the option search, #423).
   const status = entry.getByRole("button", { name: /^Status: / });
   const choose = async (option: string) => {

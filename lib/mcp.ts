@@ -89,6 +89,7 @@ import {
   statelessVersion,
   unsupportedHeader,
 } from "./mcp-protocol";
+import { labelsFor } from "./link-labels-server";
 
 // Protocol revisions (#1230): lib/mcp-protocol.ts.
 export const MCP_PROTOCOL_VERSIONS = MCP_INITIALIZE_VERSIONS;
@@ -339,8 +340,11 @@ async function readPage(user: Identity, args: { pageId: string; offset?: number;
   if (page.kind === "folder") notes.push("This is a folder: list_folder returns its files with IDs, sizes and dates.");
   if (notes.length) markdown += `\n\n[${notes.join(" ")}]`;
   if (page.kind === "document") {
-    const stored = await storedDocument(page.id);
-    facts.revision = revisionOf(page, stored);
+    const found = await storedDocument(page.id);
+    facts.revision = revisionOf(page, found);
+    // From the HTML where links name pages this person may not open.
+    const html = await labelsFor(user, found.html);
+    const stored = html === found.html ? found : { state: null, html };
     facts.headings = sectionHeadings(documentNode(stored)).map((h) => ({ level: h.level, text: h.text }));
     facts.tasks = await documentTasks(stored, page.workspace_id);
   }
@@ -475,7 +479,7 @@ async function getRecord(user: Identity, args: { databaseId: string; recordId: s
   ]);
   const cells = computedCells(parsed, schema.fields, related, relatedSchemas);
   const stored = await one<{ html: string; state: Uint8Array | null }>("SELECT html,state FROM row_documents WHERE row_id=?", row.id);
-  const html = stored?.html || row.content || "";
+  const html = await labelsFor(user, stored?.html || row.content || "");
   const people = new Map((await members(page.workspace_id)).map((m) => [m.id, m.name]));
   const source = { state: stored?.html ? stored.state : null, html };
   return {

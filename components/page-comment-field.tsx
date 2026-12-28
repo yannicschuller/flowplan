@@ -16,7 +16,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import type { Editor } from "@tiptap/react";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { useT } from "./i18n";
 import { commentKeySends } from "@/lib/comment-keys";
 import { plainCommentContent } from "@/lib/comment-content";

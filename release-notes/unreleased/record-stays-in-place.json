@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Datenbankeinträge: Ein gerade angelegter Eintrag bleibt offen, während du schon seinen Titel tippst, und nichts Getipptes geht verloren. Ein geöffneter Eintrag springt beim Laden nicht mehr, ein früher Klick trifft, worauf du zeigst.",
+  "en": "Database records: A record you just created stays open while you already type its title, and nothing you typed is lost. An opened record no longer jumps while it loads, so an early click hits what you point at.",
+  "fr": "Entrées de base de données : une entrée que vous venez de créer reste ouverte pendant que vous saisissez son titre, et rien n’est perdu. Une entrée ouverte ne saute plus pendant le chargement, un clic rapide atteint ce que vous visez.",
+  "zh": "打开的数据库记录在加载内容时不再向上跳动，提前点击也能准确点中目标。刚创建的记录在您输入标题时会保持打开。以前在网络较慢时，窗口可能会短暂关闭，已输入的内容会丢失。"
+}

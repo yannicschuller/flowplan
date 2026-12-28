@@ -44,6 +44,7 @@ import { exportName } from "./export-name";
 import type { Field, Identity, Page, View } from "./types";
 import { withInkPictures } from "./ink-export";
 import { mapAsync } from "./each-async";
+import { labelsFor } from "./link-labels-server";
 
 const uuid = z.string().uuid();
 const zoneInput = z.string().max(100).optional();
@@ -51,14 +52,15 @@ const MAX_BATCH = 50;
 // Undo reaches back this far (§6.4).
 export const UNDO_WINDOW = 24 * 3_600_000;
 
-export type Deck = { page: Page; fields: Field[]; views: View[]; settings: StudySettings | undefined };
+// `reader`: whoever the deck is shown to (cardsOfRows).
+export type Deck = { page: Page; fields: Field[]; views: View[]; settings: StudySettings | undefined; reader?: Identity };
 export async function deckOf(user: Identity, pageId: string): Promise<Deck> {
   const page = await requirePage(user, pageId);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   await requireUnlocked(user, page);
   const raw = await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", pageId);
   if (!raw) throw new HttpError(404, "Datenbank nicht gefunden.");
-  return { page, fields: JSON.parse(raw.fields), views: JSON.parse(raw.views), settings: (await databaseSettings(pageId)).study };
+  return { page, fields: JSON.parse(raw.fields), views: JSON.parse(raw.views), settings: (await databaseSettings(pageId)).study, reader: user };
 }
 export const requireDeck = (deck: Deck) => {
   if (!deck.settings) throw new HttpError(409, "Für diese Datenbank sind noch keine Lernkarten eingerichtet.");
@@ -109,10 +111,12 @@ export async function rowsOf(pageId: string, ids?: string[]) {
 }
 // Documents are read only for the records whose cards need them (document
 // sides, image occlusion records).
-export async function cardsOfRows(settings: StudySettings, fields: Field[], rows: StoredRow[]) {
+// `user`: whoever is shown the cards; links name only pages they may open.
+export async function cardsOfRows(settings: StudySettings, fields: Field[], rows: StoredRow[], user?: Identity) {
   const parsed = rows.map((r) => ({ row: r, cells: JSON.parse(r.cells || "{}") as Record<string, unknown> }));
   const needing = parsed.filter((p) => needsDocument(settings, p.cells));
   const docs = needing.length ? await documentsOf(needing.map((p) => p.row)) : new Map<string, string>();
+  if (user) for (const [rowId, html] of docs) docs.set(rowId, await labelsFor(user, html));
   return new Map(parsed.map(({ row, cells }) => [row.id, deriveCards(settings, fields, cells, needsDocument(settings, cells) ? documentHtml(row, docs.get(row.id)) : null)]));
 }
 // Brings the card index of a deck up to date with the records changed since
@@ -430,7 +434,7 @@ export const poolRows = (rowIds: Iterable<string>, day: string) =>
 async function distractorPool(deck: Deck, settings: StudySettings, pool: QueueCard[], day: string): Promise<Candidate[]> {
   const ids = poolRows(pool.map((c) => c.rowId), day);
   if (!ids.length) return [];
-  return choiceCandidates(await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, ids)));
+  return choiceCandidates(await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, ids), deck.reader));
 }
 // The backs of the records' first cards as options (pure).
 export function choiceCandidates(derived: Map<string, DerivedCard[]>): Candidate[] {
@@ -502,7 +506,7 @@ export function present(card: DerivedCard, c: Pick<QueueCard, "rowId" | "sub" | 
 export async function contentOf(deck: Deck, settings: StudySettings, cards: QueueCard[], pool: QueueCard[], day: string, groups?: ReadonlyMap<string, number[]>): Promise<ShownCard[]> {
   const rows = await rowsOf(deck.page.id, [...new Set(cards.map((c) => c.rowId))]);
   const cellsOf = new Map(rows.map((r) => [r.id, r.cells]));
-  const derived = await cardsOfRows(settings, deck.fields, rows);
+  const derived = await cardsOfRows(settings, deck.fields, rows, deck.reader);
   const needsPool = cards.some((c) => {
     const card = derived.get(c.rowId)?.find((d) => d.sub === c.sub);
     return card?.kind === "choice" && (card.choices?.length || 0) < WRONG_OPTIONS;
@@ -1681,7 +1685,7 @@ export async function studyExport(user: Identity, raw: unknown) {
   const sorted = [...cards].sort((a, b) => a.position - b.position || (a.rowId < b.rowId ? -1 : a.rowId > b.rowId ? 1 : 0) || (a.sub < b.sub ? -1 : 1));
   for (let i = 0; i < sorted.length; i += 500) {
     const part = sorted.slice(i, i + 500);
-    const derived = await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [...new Set(part.map((c) => c.rowId))]));
+    const derived = await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [...new Set(part.map((c) => c.rowId))]), user);
     for (const c of part) {
       const card = derived.get(c.rowId)?.find((d) => d.sub === c.sub);
       if (!card) continue;
@@ -1753,7 +1757,7 @@ export async function studyAnkiExport(user: Identity, raw: unknown) {
   for (let i = 0; i < rowIds.length; i += 500) {
     const part = rowIds.slice(i, i + 500);
     const stored = await rowsOf(deck.page.id, part);
-    const derived = await cardsOfRows(settings, deck.fields, stored);
+    const derived = await cardsOfRows(settings, deck.fields, stored, user);
     const cellsOf = new Map(stored.map((r) => [r.id, JSON.parse(r.cells || "{}") as Record<string, unknown>]));
     for (const rowId of part) {
       const list = (derived.get(rowId) || []).filter((c) => allowed.has(`${rowId}\u0000${c.sub}`));

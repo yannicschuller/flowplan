@@ -8603,10 +8603,11 @@ export class FlowplanClient {
   }
 
   /** Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. A record of a database whose mentions are coloured by a select property also has `color`, its option's colour, when the caller may read that property. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets) */
-  async linkTargets(query: { ids: string }, options?: RequestOptions): Promise<{
+  async linkTargets(query: { ids: string; titles?: "1" }, options?: RequestOptions): Promise<{
     targets?: Record<string, {
       icon?: string;
       kind?: string;
+      title?: string;
       color?: string;
     }>;
   }> {
@@ -8614,6 +8615,7 @@ export class FlowplanClient {
     targets?: Record<string, {
       icon?: string;
       kind?: string;
+      title?: string;
       color?: string;
     }>;
   }>("GET", `/api/link-targets`, { query }, options);

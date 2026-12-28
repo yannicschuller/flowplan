@@ -8,6 +8,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CopyButton } from "./confirm-button";
 import { MenuContent } from "./menu-sheet";
 import dynamic from "next/dynamic";
+import { loadView } from "./load-view";
 import {
   AddressBook,
   ArrowsClockwise,
@@ -39,7 +40,7 @@ import { showToast } from "./toast";
 import { canInstallProfile } from "./caldav-profile-install";
 
 // Only loaded when opened (#1444).
-const ContactDuplicatesDialog = dynamic(() => import("./contact-duplicates"), { ssr: false });
+const ContactDuplicatesDialog = dynamic(() => loadView(() => import("./contact-duplicates")), { ssr: false });
 
 export type ContactsData = { ldapFields: string[]; synced: Record<string, { missing: boolean }>; lastSync: number | null };
 type Status = {

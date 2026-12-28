@@ -49,7 +49,7 @@ test("Escape on a record's title keeps what was typed", async ({ page }, info) =
 
   // A new record: the title is focused, typed, and Escape closes.
   await (await newRecordButton(page)).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });
   await page.keyboard.type("Einkauf");
@@ -106,7 +106,7 @@ test("a new record stays open while two reloads overtake each other", async ({ p
     await route.fulfill({ response }).catch(() => {});
   });
   await (await newRecordButton(page)).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });
   await title.evaluate((el) => el.setAttribute("data-same", ""));

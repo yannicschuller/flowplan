@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Vorschauen mit eigenem Bildlauf, etwa bei PDF-Vorlagen, Webhooks und Serienbriefen, lassen sich jetzt auch mit der Tastatur scrollen.",
-  "en": "Previews that scroll on their own, such as PDF templates, webhooks and serial mails, can now be scrolled with the keyboard too.",
-  "fr": "Les aperçus à défilement propre, par exemple les modèles PDF, les webhooks et les mails groupés, défilent maintenant aussi au clavier.",
-  "zh": "带有独立滚动区域的预览（例如 PDF 模板、Webhook 和群发邮件）现在也可以用键盘滚动。"
-}

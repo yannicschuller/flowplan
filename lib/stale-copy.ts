@@ -25,10 +25,10 @@ export const FRESH_PARAM = "flowplan-fresh";
 // HEAL_WINDOW, so a page that cannot work never reloads in a loop.
 export const HEAL_KEY = "flowplan-heal";
 export const HEAL_WINDOW = 2 * 60_000;
-// Parts of the app that failed to load on demand (components/view-fallback.tsx).
+// Parts of the app that failed to load on demand (components/load-view.tsx).
 export const STALE_CHUNK_EVENT = "flowplan:stale-chunk";
 // An error the app caught (app/error.tsx, app/global-error.tsx,
-// components/view-fallback.tsx): perhaps the page is of an older build
+// components/load-view.tsx): perhaps the page is of an older build
 // than the server's (#182) – asked at most every CHECK_GAP.
 export const CHECK_EVENT = "flowplan:check-build";
 // An answer of the server named another build than the page's (api() in
@@ -66,7 +66,7 @@ export type HealStep = "reload" | "message" | "none";
 export function healStep(kind: HealKind, page: string, server: { build: string | null } | null, recent: boolean): HealStep {
   if (kind === "later") {
     // Only a newer build is a reason to load the page again; otherwise the
-    // part shows its own message (view-fallback.tsx).
+    // part shows its own message (load-view.tsx).
     const newer = !!server?.build && !!page && server.build !== page;
     return newer && !recent ? "reload" : "none";
   }

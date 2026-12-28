@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Der Titel einer Seite ohne Namen ist jetzt wirklich leer, statt „Ohne Titel“ als Text zu enthalten. Ein geleerter Titel kommt nach dem Neuladen nicht mehr zurück, und Enter im Titel setzt den Cursor an den Anfang des Textes.",
+  "en": "The title of a page without a name is now really empty instead of holding “Untitled” as text. A title you clear no longer comes back after a reload, and Enter in the title moves the cursor to the start of the text.",
+  "fr": "Le titre d’une page sans nom est désormais vraiment vide au lieu de contenir « Sans titre » comme texte. Un titre effacé ne revient plus après un rechargement, et Entrée dans le titre place le curseur au début du texte.",
+  "zh": "没有名称的页面，其标题栏现在是真正的空白，不再以“未命名”作为文字。清空的标题在重新加载后不会再出现，在标题中按 Enter 会将光标移到正文开头。"
+}

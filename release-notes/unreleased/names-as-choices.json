@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Werden Personen oder Relationen zu einer Auswahl, werden ihre Namen zu Optionen, nicht ihre internen Kennungen, und Flowplan fragt vorher. Text in einer Zahl-Eigenschaft bleibt lesbar, statt als „NaN“ zu erscheinen.",
+  "en": "Databases: when people or relations become a choice, their names become the options, not their internal ids, and Flowplan asks first. Text in a number property stays readable instead of showing as “NaN”.",
+  "fr": "Bases de données : lorsque des personnes ou des relations deviennent un choix, leurs noms deviennent les options, et non leurs identifiants internes, et Flowplan demande d’abord. Le texte dans une propriété numérique reste lisible au lieu d’afficher « NaN ».",
+  "zh": "数据库：人员或关联改为选项时，选项使用其名称而非内部标识，并会事先询问。数字属性中的文字保持可读，不再显示为“NaN”。"
+}

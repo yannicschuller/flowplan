@@ -252,7 +252,7 @@ test("iOS: a record's content docks its toolbar with the hide button above the k
   await fakeVisualViewport(page);
   const { db, row } = await openDatabase(page);
   await page.evaluate(([p, r]) => (location.hash = `page=${p}&row=${r}`), [db.id, row.id]);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   const editor = dialog.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toBeVisible();
   const toolbar = dialog.getByRole("toolbar", { name: "Textformatierung" });
@@ -328,7 +328,7 @@ test("iOS: titles and other fields get a floating hide button above the keyboard
   // A record's title and a property, in the record dialog: the button sits
   // above the dialog, and tapping it does not close the dialog.
   await page.evaluate(([p, r]) => (location.hash = `page=${p}&row=${r}`), [db.id, row.id]);
-  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
   const recordTitle = dialog.getByLabel("Titel des Eintrags", { exact: true });
   await expect(recordTitle).toBeVisible();
   await recordTitle.tap();

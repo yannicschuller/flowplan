@@ -34,6 +34,8 @@ export type MessageActions = {
   pin?: (m: ChatMessage, on: boolean) => void;
   copyLink: (m: ChatMessage) => void;
   retry: (m: ChatMessage) => void;
+  // A message that was not sent, given up.
+  discard: (m: ChatMessage) => void;
   openPage: (pageId: string, rowId: string | null) => void;
 };
 
@@ -212,6 +214,9 @@ export function ChatMessageItem({
             {t("Nicht gesendet.", "Not sent.")}{" "}
             <button type="button" className="link-button" onClick={() => actions.retry(m)}>
               {t("Erneut senden", "Send again")}
+            </button>{" "}
+            <button type="button" className="link-button" onClick={() => actions.discard(m)}>
+              {t("Verwerfen", "Discard")}
             </button>
           </p>
         )}

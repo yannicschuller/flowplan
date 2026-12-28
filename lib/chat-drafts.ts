@@ -6,6 +6,7 @@
 // attachments are not kept. Removed when sent or emptied, on signing out and
 // with the offline copy (components/sign-out.ts, components/offline.ts).
 import type { ComposerRef } from "./chat-client";
+import { forgetUnsentInTab, UNSENT_PREFIX, unsentKey } from "./chat-outbox";
 
 const PREFIX = "flowplan-chat-draft:";
 export const DRAFT_DAYS = 30;
@@ -96,6 +97,13 @@ const drop = (store: Store | null, prefix: string, only?: (key: string) => boole
 export const forgetConversationDrafts = (userId: string, channelId: string, store = here()) => {
   const own = conversation(userId, channelId);
   drop(store, own, (key) => key === own || key.startsWith(`${own}:`));
+  const unsent = unsentKey(userId, channelId);
+  drop(store, unsent, (key) => key === unsent);
 };
 // Of one account, or of everyone on this device (signing out).
-export const forgetChatDrafts = (userId?: string, store = here()) => drop(store, userId ? `${PREFIX}${userId}:` : PREFIX);
+// What was not sent goes with them (lib/chat-outbox.ts).
+export const forgetChatDrafts = (userId?: string, store = here()) => {
+  drop(store, userId ? `${PREFIX}${userId}:` : PREFIX);
+  drop(store, userId ? `${UNSENT_PREFIX}${userId}:` : UNSENT_PREFIX);
+  forgetUnsentInTab(userId ? `${UNSENT_PREFIX}${userId}:` : UNSENT_PREFIX);
+};

@@ -6,6 +6,7 @@
 // and only inside the iPhone, iPad and Android app, so a browser's document
 // page carries none of it.
 import { useEffect, useRef, useState } from "react";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { useT } from "./i18n";
 import type { AppUnlockInfo, AppUnlockTarget } from "./app-unlock";
@@ -57,5 +58,5 @@ export async function acceptAppUnlockOffer(...args: Parameters<typeof import("./
 }
 
 // Rendered only where useAppUnlock found the app's biometrics.
-export const AppUnlockButton = dynamic(() => load().then((m) => m.AppUnlockButton), { ssr: false });
-export const AppUnlockOffer = dynamic(() => load().then((m) => m.AppUnlockOffer), { ssr: false });
+export const AppUnlockButton = dynamic(() => loadView(() => load().then((m) => m.AppUnlockButton), { quiet: true }), { ssr: false });
+export const AppUnlockOffer = dynamic(() => loadView(() => load().then((m) => m.AppUnlockOffer), { quiet: true }), { ssr: false });

@@ -44,7 +44,7 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   });
 
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
   await recordAction(page, entry, "Symbol hinzufügen");
   const iconDialog = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });

@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Graue Statusangaben in den Einstellungen heben sich im hellen Design wieder vom Hintergrund ab, und am Handy blitzt links neben der festen Tabellenspalte nichts mehr durch.",
-  "en": "Grey status labels in the settings stand out from their background again in the light theme, and on phones nothing shines through to the left of a table's pinned column any more.",
-  "fr": "Les étiquettes d’état grises des réglages se détachent à nouveau du fond dans le thème clair, et sur téléphone plus rien ne transparaît à gauche de la colonne figée d’un tableau.",
-  "zh": "浅色主题下，设置中的灰色状态标签重新与背景区分开来；在手机上，表格固定列的左侧也不再透出后面的内容。"
-}

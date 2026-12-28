@@ -181,6 +181,8 @@ export function LinkPreview({
     // Page links, mentions, links to issues (#654) and pins on whiteboards (#1071).
     const previewTarget = (element: Element | null) => {
       const target = element?.closest?.('a[href*="#page="], span[data-mention], a[href^="https://"], [data-page-preview^="#page="]') ?? null;
+      // The open page's own name in the path: its card would only cover the page.
+      if (target?.matches('a[aria-current="page"]')) return null;
       if (target?.matches('a[href^="https://"]') && !target.matches('a[href*="#page="]') && !isIssueLink(target)) return null;
       return target;
     };

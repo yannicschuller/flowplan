@@ -197,7 +197,7 @@ test("rich record documents and reusable templates persist", async ({
   await expect(editor).toBeVisible();
   await editor.fill("Projektbriefing mit gemeinsamem Dokument.");
   await page
-    .getByRole("dialog", { name: "Eintrag", exact: true })
+    .getByRole("dialog", { name: /^Eintrag „/ })
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
   await expect
@@ -224,7 +224,7 @@ test("rich record documents and reusable templates persist", async ({
     .click();
   await expect(template).not.toBeVisible();
   await page
-    .getByRole("dialog", { name: "Eintrag", exact: true })
+    .getByRole("dialog", { name: /^Eintrag „/ })
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
   // Record templates sit in the database's "…" menu.
@@ -242,7 +242,7 @@ test("rich record documents and reusable templates persist", async ({
     fullPage: true,
   });
   await page
-    .getByRole("dialog", { name: "Eintrag", exact: true })
+    .getByRole("dialog", { name: /^Eintrag „/ })
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
   await command({ action: "page.delete", pageId: database.id });
@@ -629,10 +629,10 @@ test("bulk editing and per-view columns work on desktop and mobile", async ({
   // The row's title (pages with a similar title are suggested elsewhere).
   await page.locator(".row-title-text", { hasText: /^Bulk first$/ }).click();
   await expect(
-    page.getByRole("dialog", { name: "Eintrag", exact: true }),
+    page.getByRole("dialog", { name: /^Eintrag „/ }),
   ).toBeVisible();
   await page
-    .getByRole("dialog", { name: "Eintrag", exact: true })
+    .getByRole("dialog", { name: /^Eintrag „/ })
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
   await page
@@ -854,7 +854,7 @@ test("saved page templates create complete independent databases from the galler
     .locator(".row-document .tiptap")
     .fill("Reusable project instructions.");
   await page
-    .getByRole("dialog", { name: "Eintrag", exact: true })
+    .getByRole("dialog", { name: /^Eintrag „/ })
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
   await expect
@@ -920,7 +920,7 @@ test("saved page templates create complete independent databases from the galler
     .locator(".row-document .tiptap")
     .fill("Edited only in the copied project.");
   await page
-    .getByRole("dialog", { name: "Eintrag", exact: true })
+    .getByRole("dialog", { name: /^Eintrag „/ })
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
   await expect
@@ -1431,7 +1431,7 @@ test("rollup property picker, progress display and relation board groups work on
     page.getByRole("progressbar", { name: "Gesamtstunden", exact: true }),
   ).toHaveAttribute("aria-valuemax", "20");
   await page.getByRole("button", { name: "Eintrag öffnen: Website", exact: true }).click();
-  const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   // The relation's search and list are in its editor (#519).
   await record.getByRole("button", { name: /^Aufgaben: .*, ändern$/ }).click();
   await page
@@ -1567,7 +1567,7 @@ test("bidirectional relations create an inverse property and synchronize both ed
     .click();
   await expect(property).not.toBeVisible();
   await page.getByRole("button", { name: "Eintrag öffnen: Website", exact: true }).click();
-  const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   // The relation's list is in its editor (#519).
   await record.getByRole("button", { name: /^Aufgaben: .*, ändern$/ }).click();
   await page.getByRole("checkbox", { name: "Analyse", exact: true }).check();
@@ -1758,7 +1758,7 @@ test("manual row order supports desktop drag, mobile actions, independent views 
     });
   } else {
     await page.locator(`[data-row-id="${ids[3]}"] .record-card`).click();
-    const record = page.getByRole("dialog", { name: "Eintrag", exact: true });
+    const record = page.getByRole("dialog", { name: /^Eintrag „/ });
     // The option search (#423).
     await record.getByRole("button", { name: /^Status: / }).click();
     await page.getByRole("listbox", { name: "Optionen von Status" }).getByRole("option", { name: "Todo", exact: true }).click();
@@ -2198,7 +2198,7 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
   ).toBeVisible();
   await details.getByRole("button", { name: "Alpha 3", exact: true }).click();
   await expect(
-    page.getByRole("dialog", { name: "Eintrag", exact: true }),
+    page.getByRole("dialog", { name: /^Eintrag „/ }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await searchView(page, "Alpha");
@@ -2448,7 +2448,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
   await alpha
     .getByRole("button", { name: "1 Kommentar zu Feed Alpha", exact: true })
     .click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(
     entry.getByText("Ein Kommentar im Feed", { exact: true }),
   ).toBeVisible();
@@ -2840,7 +2840,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
       "Gruppe Open",
     ]);
   await page.getByTitle("Eintrag in Empty hinzufügen", { exact: true }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(
@@ -3611,10 +3611,10 @@ test("gallery covers use document or file properties with independent size and f
   await expect(card.locator(".gallery-cover img")).toHaveAttribute("src", b);
   await card.getByRole("button").first().click();
   await expect(
-    page.getByRole("dialog", { name: "Eintrag", exact: true }),
+    page.getByRole("dialog", { name: /^Eintrag „/ }),
   ).toBeVisible();
   await page
-    .getByRole("dialog", { name: "Eintrag", exact: true })
+    .getByRole("dialog", { name: /^Eintrag „/ })
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
   expect(

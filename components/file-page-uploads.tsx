@@ -6,6 +6,7 @@
 // cancel button, and once its page exists a button that opens it. A
 // refused file keeps its line with the reason until the panel is closed.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { loadView } from "./load-view";
 import { ArrowSquareOut, UploadSimple, X } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useT } from "./i18n";
@@ -30,7 +31,7 @@ import {
   type FilePageUploader,
 } from "@/lib/file-page-uploads";
 
-const SameNamesDialog = dynamic(() => import("./file-versions-dialog").then((m) => ({ default: m.SameNamesDialog })), { ssr: false });
+const SameNamesDialog = dynamic(() => loadView(() => import("./file-versions-dialog").then((m) => ({ default: m.SameNamesDialog }))), { ssr: false });
 type SameNamesAnswer = { files: Parameters<typeof filesToAsk>[1]; limits: { max: number; days: number } };
 // Names asked about in one request (lib/file-versions.ts sameNames).
 const NAMES_MAX = 500;

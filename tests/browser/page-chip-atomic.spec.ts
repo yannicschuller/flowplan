@@ -45,7 +45,7 @@ async function subPage(page: Page, title: string) {
   await expect.poll(() => hashPage(page), { timeout: 30_000 }).not.toBe(before);
   const id = hashPage(page)!;
   const field = page.locator("textarea.page-title").first();
-  await expect(field).toHaveValue("Ohne Titel", { timeout: 30_000 });
+  await expect(field).toHaveValue("", { timeout: 30_000 });
   await expect(field).toBeFocused();
   if (title) {
     await page.keyboard.type(title);

@@ -37,6 +37,7 @@ import type { Field, Identity, Page, Role, Row } from "./types";
 import { databaseSettings } from "./database-settings";
 import { slaInfo } from "./sla-server";
 import { slaField, type SlaStatus } from "./sla";
+import { previewFor } from "./link-labels-server";
 
 // More changes than this since the cursor: all records again (as cheap
 // then, and one answer instead of a long list).
@@ -89,7 +90,7 @@ export async function presentRows<R extends Row>(user: Identity, page: Page, rec
   return await mapAsync(visible, async (r) =>
     // (`r` is a copy of its own already.)
     Object.assign(r, {
-      preview: previews.get(r.id) ?? documentPreview(""),
+      preview: await previewFor(user, previews.get(r.id) ?? documentPreview("")),
       ...(sla.has(r.id) ? { sla: sla.get(r.id) } : {}),
       ...(r.access !== "inherit" && (await canManageRow(user, page, r)) ? { grants: await rowGrants(r.id) } : {}),
     }),

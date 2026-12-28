@@ -3,17 +3,18 @@ import { postUpload } from "@/lib/upload-progress";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useEffect, useId, useRef, useState } from "react";
+import { loadView } from "./load-view";
 import { ArrowClockwise, ArrowCounterClockwise, Crop, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CoverView } from "./cover-frame";
 import { isPlainView, PLAIN_VIEW, rotateView, splitViewSource, viewSource, type ImageView } from "@/lib/image-view";
 
 // Cropping (#804), loaded when opened.
-const ImageCropDialog = dynamic(() => import("./image-crop").then((m) => m.ImageCropDialog), { ssr: false });
+const ImageCropDialog = dynamic(() => loadView(() => import("./image-crop").then((m) => m.ImageCropDialog)), { ssr: false });
 // "Bildbibliothek" (#831), loaded when its tab opens.
-const CoverLibrary = dynamic(() => import("./cover-library").then((m) => m.CoverLibrary), { ssr: false });
+const CoverLibrary = dynamic(() => loadView(() => import("./cover-library").then((m) => m.CoverLibrary)), { ssr: false });
 // "Mediathek" (#947): images of other pages, loaded when its tab opens.
-const MediaPickerList = dynamic(() => import("./media-picker").then((m) => m.MediaPickerList), { ssr: false });
+const MediaPickerList = dynamic(() => loadView(() => import("./media-picker").then((m) => m.MediaPickerList)), { ssr: false });
 import { Modal, needsConnection } from "./ui";
 import {
   imageAccept,
@@ -33,7 +34,7 @@ import { CoverCreditLine } from "./cover-credit";
 import type { InkDoc } from "@/lib/ink/model";
 
 // The drawing canvas, loaded only when "Zeichnen" is chosen.
-const CoverDraw = dynamic(() => import("./cover-draw"), { ssr: false });
+const CoverDraw = dynamic(() => loadView(() => import("./cover-draw")), { ssr: false });
 
 // Whether each of the page's images is used, from the media library
 // (GET /api/media?page=…, lib/file-usage.ts): at most this many calls of 60.

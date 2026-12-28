@@ -572,7 +572,7 @@ test("comment notification links open exact row threads, survive reload and supp
     const target = `#page=${f.database.id}&row=${f.row.id}&thread=${thread.id}`;
     await expect(f.other).toHaveURL(`${origin}/${target}`);
     await expect(
-      f.other.getByRole("dialog", { name: "Eintrag", exact: true }),
+      f.other.getByRole("dialog", { name: /^Eintrag „/ }),
     ).toBeVisible();
     await expect(f.other.locator(".inline-comment-message")).toContainText(
       "Linked row discussion",
@@ -610,7 +610,7 @@ test("comment notification links open exact row threads, survive reload and supp
       "Linked row discussion",
     );
     await f.other
-      .getByRole("dialog", { name: "Eintrag", exact: true })
+      .getByRole("dialog", { name: /^Eintrag „/ })
       .getByRole("button", { name: "Schließen", exact: true })
       .click();
     // On a phone the record goes back to where it was opened from.
@@ -709,7 +709,7 @@ test("document thread links switch workspaces and enforce current permissions wi
     release();
     await expect(f.other).toHaveURL(`${origin}/#home`);
     await expect(
-      f.other.getByRole("dialog", { name: "Eintrag", exact: true }),
+      f.other.getByRole("dialog", { name: /^Eintrag „/ }),
     ).toHaveCount(0);
     f.db
       .prepare("DELETE FROM members WHERE user_id=? AND workspace_id=?")
@@ -772,7 +772,7 @@ test("unauthenticated comment links retain their destination after signing in", 
       "Return after sign-in", { timeout: LOAD },
     );
     await expect(
-      visitor.getByRole("dialog", { name: "Eintrag", exact: true }),
+      visitor.getByRole("dialog", { name: /^Eintrag „/ }),
     ).toBeVisible();
   } finally {
     await context.close();

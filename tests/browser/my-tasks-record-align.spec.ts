@@ -117,6 +117,9 @@ test("#1110: a record's row lines up with a task's in the widget and in My tasks
   expect(Math.abs(middle(g.record.people) - middle(g.record.due))).toBeLessThanOrEqual(2);
   expect(right(g.record.people)).toBeLessThanOrEqual(g.record.due.x);
   expect(g.record.due.x).toBeGreaterThan(right(g.record.source));
+  // The status never covers the database's icon and name.
+  const status = await box(record.locator(".my-record-status"));
+  expect(right(g.record.source)).toBeLessThanOrEqual(status.x);
   // The record's title on the first line, above its database.
   expect(g.record.source.y).toBeGreaterThanOrEqual(g.record.title.y + g.record.title.height - 1);
   // The row's menu "⋯" keeps its 44 px to hit on phones.

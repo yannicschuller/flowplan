@@ -3,9 +3,19 @@
 // are. Block links (#88, "Page › start of the block") keep their block
 // part and get the new title in front. Only documents the person may edit
 // are changed.
+//
+// A document has one text per link for all its readers. Where some of them
+// may not open the target (lib/link-labels-server.ts everyReaderMayOpen),
+// the new title is not written into it: the link gets "…" instead, and
+// whoever may open the target sees its current title there
+// (lib/link-labels.ts). That holds in every such document, also one the
+// person who renames may not edit – its old title there would outlive the
+// rename for the people it is kept from.
 import { Transform } from "@tiptap/pm/transform";
 import type { Mark, Node as PMNode } from "@tiptap/pm/model";
-import { all, sql } from "./db";
+import { all, one, sql } from "./db";
+import { everyReaderMayOpen } from "./link-labels-server";
+import { TITLE_PLACEHOLDER } from "./link-labels";
 import { requirePage } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { rewriteDocument } from "./document-rewrite";
@@ -120,8 +130,30 @@ export async function followRename(user: Identity, workspaceId: string, target: 
   if (!before.trim() || !after.trim() || before === after) return publish;
   const sources = await linkSources(workspaceId, target.rowId || target.pageId, target.rowId ? "r" : "p");
   const pages = new Map<string, Page | null>();
+  // The new title – or, since the last rename there, back from "…".
+  const retitle = (doc: PMNode) => {
+    const once = retitleLinks(doc, target, before, after);
+    return retitleLinks(once ?? doc, target, TITLE_PLACEHOLDER, after) ?? once;
+  };
+  const cover = (doc: PMNode) => retitleLinks(doc, target, before, TITLE_PLACEHOLDER);
+  // Asking for each person takes long: only for the first documents where
+  // the places alone do not say it, the others get "…".
+  let asked = 0;
+  const openTo = async (source: Target) => (await everyReaderMayOpen(source, target, { quick: true })) || (asked++ < 10 && (await everyReaderMayOpen(source, target)));
   for (const source of sources) {
     try {
+      const open = await openTo({ pageId: source.page_id, ...(source.row_id ? { rowId: source.row_id } : {}) });
+      if (!open) {
+        const page = (await one<Page>("SELECT * FROM pages WHERE id=?", source.page_id))!;
+        if (page.kind === "whiteboard" && !source.row_id) {
+          const { retitleBoardMentions } = await import("./whiteboard");
+          await retitleBoardMentions(page, target, before, TITLE_PLACEHOLDER);
+        } else if (source.row_id || page.kind === "document") {
+          const result = await rewriteDocument(page.id, source.row_id, user.id, cover, { touch: false });
+          if (result) publish.push(result.publish);
+        }
+        continue;
+      }
       if (!pages.has(source.page_id)) {
         const page = await requirePage(user, source.page_id, true);
         pages.set(source.page_id, page.locked || await journalLocked(user, page) ? null : page);
@@ -138,9 +170,10 @@ export async function followRename(user: Identity, workspaceId: string, target: 
         // Mentions in a board's texts (#567, lib/whiteboard.ts).
         const { retitleBoardMentions } = await import("./whiteboard");
         await retitleBoardMentions(page, target, before, after);
+        await retitleBoardMentions(page, target, TITLE_PLACEHOLDER, after);
         continue;
       } else if (page.kind !== "document") continue;
-      const result = await rewriteDocument(page.id, source.row_id, user.id, (doc) => retitleLinks(doc, target, before, after));
+      const result = await rewriteDocument(page.id, source.row_id, user.id, retitle);
       if (result) publish.push(result.publish);
     } catch {
       // No permission or no document: that text keeps its wording.

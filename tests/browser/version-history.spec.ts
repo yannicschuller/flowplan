@@ -109,7 +109,7 @@ test("record versions show changes and compare two saved versions", async ({
     (await (await page.request.get(`/api/pages/${p.id}/rows/${row.id}`)).json())
       .html;
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const doc = entry.locator(".tiptap");
   await doc.click();
   await page.keyboard.type("erste Fassung");

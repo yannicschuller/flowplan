@@ -8,6 +8,7 @@
 // The editor and its live preview load only when opened (./theme-editor.tsx).
 import "@/app/themes.css";
 import dynamic from "next/dynamic";
+import { loadView } from "../../load-view";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CopySimple, DownloadSimple, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
@@ -23,7 +24,7 @@ import { DEFAULT_THEME_ID, FLOWPLAN_THEME, ThemeError, editableCopy, portableThe
 import type { ThemeFont } from "@/lib/workspace-theme";
 import type { EditorScope } from "./theme-editor";
 
-const ThemeEditor = dynamic(() => import("./theme-editor"), { ssr: false, loading: () => <p className="muted">…</p> });
+const ThemeEditor = dynamic(() => loadView(() => import("./theme-editor")), { ssr: false, loading: () => <p className="muted">…</p> });
 
 type ListEntry = ThemeEntry & { editable: boolean };
 type View = { themes: ListEntry[]; choice: string | null; workspaceDefault: string | null; active: string; source: string; canSetDefault: boolean; canInstall: boolean; fonts: ThemeFont[] };

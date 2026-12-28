@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Ein gerade angelegter Eintrag bleibt offen, während du schon seinen Titel tippst. Bei langsamer Verbindung konnte sich sein Fenster kurz schließen, und das Getippte ging verloren.",
-  "en": "A record you just created stays open while you already type its title. On a slow connection its window could close for a moment, and what you typed was lost.",
-  "fr": "Un enregistrement que vous venez de créer reste ouvert pendant que vous saisissez déjà son titre. Avec une connexion lente, sa fenêtre pouvait se fermer un instant et le texte saisi était perdu.",
-  "zh": "刚创建的记录在您输入标题时会保持打开。以前在网络较慢时，窗口可能会短暂关闭，已输入的内容会丢失。",
-  "issues": []
-}

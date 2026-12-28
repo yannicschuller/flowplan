@@ -335,6 +335,11 @@ export function trackerSummary(fileName: string, text: string, parseCsv: (text: 
 // page.import takes at most 2 MB of text per file.
 export const PAGE_FILE_LIMIT = 2_000_000;
 export const pageFormat = (name: string) => (/\.html?$/i.test(name) ? "html" : /\.(md|markdown)$/i.test(name) ? "markdown" : "text");
+// The pages a new database from a sheet may go below: of the chosen space,
+// not in the trash, no database and no template being written.
+export type ParentPage = { space_id: string; kind?: string; deleted_at?: string | null; template_draft?: unknown };
+export const parentPages = <T extends ParentPage>(pages: readonly T[], spaceId: string) =>
+  pages.filter((p) => p.space_id === spaceId && p.kind !== "database" && !p.deleted_at && !p.template_draft);
 export const pageTitle = (name: string) => name.replace(/\.[^.]+$/, "") || name;
 
 // A CSV larger than one answer of POST /api/import/sheet-database (its

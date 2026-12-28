@@ -10,6 +10,7 @@
 // explanation is asked for then (GET /api/vocabulary/{database}/{record})
 // and drawn by the app's read-only document.
 import dynamic from "next/dynamic";
+import { loadView } from "./load-view";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowSquareOut, BookOpenText } from "@phosphor-icons/react";
@@ -24,8 +25,8 @@ import { api } from "./ui";
 import { ADD_TERM_EVENT, knownTerm, openTerm, subscribeVocabulary } from "./vocabulary-store";
 import { useBackLayer } from "./use-back-layer";
 
-const ReadOnlyDocument = dynamic(() => import("./read-only-document").then((m) => m.ReadOnlyDocument), { ssr: false });
-const VocabularyAdd = dynamic(() => import("./vocabulary-add").then((m) => m.VocabularyAdd), { ssr: false });
+const ReadOnlyDocument = dynamic(() => loadView(() => import("./read-only-document").then((m) => m.ReadOnlyDocument)), { ssr: false });
+const VocabularyAdd = dynamic(() => loadView(() => import("./vocabulary-add").then((m) => m.VocabularyAdd)), { ssr: false });
 
 type Shown = { target: HTMLElement; key: string; data: VocabularyExplanation | null; error?: string };
 const MARK = `[${VOCABULARY_ATTRIBUTE}]`;

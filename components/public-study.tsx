@@ -7,6 +7,7 @@
 // A signed-in member of the workspace gets "In Flowplan lernen" instead of
 // a state in the browser: the session of this view in the app (#340).
 import dynamic from "next/dynamic";
+import { loadView } from "./load-view";
 import { useEffect, useState } from "react";
 import { ArrowsClockwise, Cards, GraduationCap } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -15,7 +16,7 @@ import { OcclusionImage } from "./study/occlusion-image";
 import { hasProgress, progressKey } from "@/lib/public-study-key";
 import type { PublicStudyCard } from "@/lib/shared-study";
 
-const PublicPractice = dynamic(() => import("./study/public-practice"), { ssr: false });
+const PublicPractice = dynamic(() => loadView(() => import("./study/public-practice")), { ssr: false });
 
 // Until the script runs (or without JavaScript), a card turns with
 // <details>: the back opens below the front, in the server's HTML (#340).

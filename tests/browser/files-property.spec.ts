@@ -52,7 +52,7 @@ test("files & media cells upload several files, add links, remove entries and sh
     (await read()).rows.find((r: { id: string }) => r.id === row.id).cells
       .media;
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await entry.waitFor();
   // The record's top edge does not depend on how much of it has loaded: a
   // record that grows never moves a value away from under the click.

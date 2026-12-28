@@ -44,7 +44,7 @@ test("linked views filtered by this record, + New and record templates", async (
   await row(tasks.id, { title: "Beta launch", project: [beta] });
   await row(tasks.id, { title: "Loose task" });
 
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true }).first();
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ }).first();
   const insertTasks = async (related: boolean) => {
     const content = entry.getByLabel("Dokumentinhalt", { exact: true });
     await content.click();

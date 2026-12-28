@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Beginnen zwei Personen gleichzeitig in derselben leeren Zeile zu schreiben, bleibt der Text beider zusammen. Buchstaben werden nicht mehr vermischt oder verdoppelt.",
+  "en": "When two people start typing in the same empty line at the same time, each person’s text stays in one piece. Letters are no longer mixed up or doubled.",
+  "fr": "Lorsque deux personnes commencent à écrire en même temps dans la même ligne vide, le texte de chacune reste entier. Les lettres ne sont plus mélangées ni doublées.",
+  "zh": "两个人同时在同一空行开始输入时，各自的文字会保持完整，字母不再混杂或重复。"
+}

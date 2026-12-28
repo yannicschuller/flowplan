@@ -69,6 +69,7 @@ import { offThread, type PoolJobOptions } from "./worker-pool";
 import { splitViewSource, viewFromParams, viewQuery, viewSource } from "./image-view";
 import { drawImageView, viewableMime } from "./image-view-render";
 import { withLiveFileNames } from "./file-live-names-server";
+import { labelledItems, labelsFor, memberLabels } from "./link-labels-server";
 export type MarkdownExportOptions = {
   // One page (with its sub-pages) or a whole space: every top-level page
   // in a folder of its own, named like the scheduled export
@@ -569,7 +570,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const path = `${folder}assets/${exportName(page.title)}-${page.id}.svg`;
     if (boards.has(path)) return boards.get(path)!;
     const images = context(path);
-    const items = await whiteboardSnapshotItems(page);
+    const items = await labelledItems(await whiteboardSnapshotItems(page), memberLabels(user));
     const svg = await withLookups<WhiteboardSvgContext, ReturnType<typeof whiteboardSvg>>(
       {
         image: (src) => images.url(src),
@@ -605,7 +606,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
     // Blocks that name a renamed file show its current name (#1143), for
     // the files this person may take along.
-    html = await withLiveFileNames(html, { workspaceId, readable: async (id) => !!(await fileInfo(id)) });
+    // Titles of linked pages only as far as this person may open them.
+    html = await withLiveFileNames(await labelsFor(user, html), { workspaceId, readable: async (id) => !!(await fileInfo(id)) });
     try {
       return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives }));
     } catch (error) {

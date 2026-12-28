@@ -6,7 +6,7 @@
 // default for all of them. Owners can make the layout the workspace's
 // default for members who have not set up their own.
 import dynamic from "next/dynamic";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";

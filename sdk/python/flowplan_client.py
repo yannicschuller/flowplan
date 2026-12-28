@@ -4929,6 +4929,7 @@ PageExcerptsQuery = TypedDict("PageExcerptsQuery", {
 
 LinkTargetsQuery = TypedDict("LinkTargetsQuery", {
     "ids": Required[str],  # Comma-separated `<pageId>` or `<pageId>:<rowId>`
+    "titles": Literal["1"],  # `1`: with the current title of each
 }, total=False)
 
 VocabularyQuery = TypedDict("VocabularyQuery", {

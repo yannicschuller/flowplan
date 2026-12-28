@@ -227,7 +227,7 @@ test("record diagrams render in feeds and public pages and can be edited by auth
   await feed
     .getByRole("button", { name: "Diagram example", exact: true })
     .click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await entry
     .getByRole("button", { name: "Diagramm bearbeiten", exact: true })
     .click();

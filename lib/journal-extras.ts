@@ -35,6 +35,7 @@ import { keepUntil } from "./read-memo";
 import { dropLiveProjections } from "./shared-live";
 import { anyProtected, lockedProtectedRoots, PROTECTED_LOCKED, PROTECTED_TOKEN, protectedRoots, spaceUnlocked, withDescendants } from "./protected-pages";
 import { excerpt } from "./excerpt";
+import { mapAsync } from "./each-async";
 
 let cachedSchema: Awaited<ReturnType<typeof documentSchema>> | undefined;
 const schema = () => (cachedSchema ??= documentSchema());
@@ -458,8 +459,8 @@ export function words(html: string) {
 }
 // The days with what the journal page shows about them: trackers, place,
 // first photo, number of words.
-export async function journalDayDetails(journalId: string) {
-  return (await all<{
+export async function journalDayDetails(user: Identity, journalId: string) {
+  return await mapAsync(await all<{
     id: string;
     title: string;
     icon: string;
@@ -473,7 +474,7 @@ export async function journalDayDetails(journalId: string) {
      FROM pages p LEFT JOIN documents d ON d.page_id=p.id LEFT JOIN journal_entries e ON e.page_id=p.id
      WHERE p.parent_id=? AND p.journal_date IS NOT NULL AND p.deleted_at IS NULL ORDER BY p.journal_date DESC`,
     journalId,
-  )).map(({ html, data, place, ...day }) => {
+  ), async ({ html, data, place, ...day }) => {
     let values: Record<string, number | boolean> = {};
     try {
       values = data ? JSON.parse(data) : {};
@@ -484,7 +485,7 @@ export async function journalDayDetails(journalId: string) {
       place: place || "",
       image: html?.match(imagePattern)?.[1] || null,
       words: words(html || ""),
-      excerpt: excerpt(plainText(html || ""), 160),
+      excerpt: excerpt(plainText(await (await import("./link-labels-server")).labelsFor(user, html || "")), 160),
     };
   });
 }
@@ -894,7 +895,7 @@ export async function requireUnlocked(user: Identity, page: Page) {
 // The locks a page lies behind, whoever asks: journals with a PIN
 // ("journal:<id>") and protected pages (#950) by their space
 // ("protected:<space>" – one unlock opens all of a space's).
-async function pageShields(pageId: string) {
+export async function pageShields(pageId: string) {
   const out = new Set<string>();
   for (const lock of await enclosingLocks({ id: pageId })) {
     if (lock.protected_at) out.add(`protected:${lock.space_id}`);

@@ -3,8 +3,9 @@
 // that wraps onto further lines where the column is too narrow for it
 // instead of being cut off – a journal day's "Dienstag, 10. November 2026"
 // is wider than a phone, a long title wider than a tablet's column (#643;
-// app/globals.css, `.page-title`). Enter adds no line break and a pasted
-// one becomes a space.
+// app/globals.css, `.page-title`). Enter goes on to the text below, and a
+// pasted line break becomes a space.
+import { toStartOfText } from "@/lib/typed-ahead";
 import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
 
 export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "rows" | "value">) {
@@ -42,7 +43,10 @@ export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaEl
       rows={1}
       {...rest}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) e.preventDefault();
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          toStartOfText(e.currentTarget);
+        }
         onKeyDown?.(e);
       }}
       onInput={(e) => {

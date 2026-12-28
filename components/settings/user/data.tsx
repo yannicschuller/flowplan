@@ -6,6 +6,7 @@
 // Sicherungen (restoring a Flowplan archive; the instance's backups live in
 // the administration) and Papierkorb & Aufbewahrung.
 import { useState, type ReactNode } from "react";
+import { loadView } from "../../load-view";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "../../i18n";
@@ -20,9 +21,9 @@ import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { MarketplaceLink, TemplateFileButton } from "../../marketplace";
 import { SlackImportRow } from "./slack-import";
-const ImportWizard = dynamic(() => import("../../import-wizard").then((m) => ({ default: m.ImportWizard })), { ssr: false });
+const ImportWizard = dynamic(() => loadView(() => import("../../import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
 
-const StudyAnkiImport = dynamic(() => import("../../study/anki-import").then((m) => ({ default: m.StudyAnkiImport })), { ssr: false });
+const StudyAnkiImport = dynamic(() => loadView(() => import("../../study/anki-import").then((m) => ({ default: m.StudyAnkiImport }))), { ssr: false });
 
 // `link`: a page to open next to the text (the import report).
 type Result = { tone: "ok" | "error"; text: string; link?: { href: string; label: string } } | null;
@@ -70,7 +71,7 @@ function Stack({ children }: { children: ReactNode }) {
 export default function DataSection() {
   const t = useT();
   const { boot, mutate, onRefresh, owner } = useUserSettings();
-  const canWrite = boot.workspace.role !== "viewer";
+  const canWrite = boot.workspace.role !== "viewer" && !boot.workspace.guest;
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [spaceExport, setSpaceExport] = useState(false);
@@ -80,7 +81,8 @@ export default function DataSection() {
   const [wizard, setWizard] = useState(false);
   const [anki, setAnki] = useState<{ file: File | null; spaceId: string } | null>(null);
   // Imports go to plain spaces (not end-to-end encrypted).
-  const importSpaces = boot.spaces.filter((s) => !(s as { encrypted?: number }).encrypted && !(s as { encrypt_titles?: number }).encrypt_titles);
+  // Only spaces the person writes in.
+  const importSpaces = boot.spaces.filter((s) => !s.deleted_at && (!boot.writableSpaces || boot.writableSpaces.includes(s.id)) && !(s as { encrypted?: number }).encrypted && !(s as { encrypt_titles?: number }).encrypt_titles);
   const [results, setResults] = useState<Record<string, Result>>({});
   // Link rules, faces or a theme of a restored archive that did not pass
   // the settings' checks (lib/archive.ts omittedSettings).

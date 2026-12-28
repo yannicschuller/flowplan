@@ -156,6 +156,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-26: push status at 1040.0 KB, a few bytes over its budget; main was at 1039.3. Its value was still that of 2026-12-23, from before the calmer start and search, "All calendars" and the phone app's settings, which the other settings pages were measured again with (above); the charts' formats and folding value table (#1813, #1814) add 0.7 KB: measured push status 1040.0 KB.
 // 2026-12-27: home at 994.1 KB, 0.1 KB over its budget; main was at 990.9. Its value was still that of an earlier state. New in the shell: buttons that confirm their click (components/confirm-button.tsx, #1844) and the small changes of the same batch (reading mode, toggle headings, column layouts, list properties); every signed-in page grew by 2 to 4 KB, no library slipped in. The sign-in page loads the button on demand and stays at 266.5 KB.
 // 2026-12-27: a document at 1579.8 KB, 0.8 KB over its budget; main was at 1574.0. Its value was still that of 2026-12-24. The phone fixes add 5 to 8 KB to the signed-in pages, spread over some 70 components: one place for closing layers with Back, the room of popovers, long press, resizing windows, and chat drafts on the device - no library slipped in: measured document 1579.8, database 1237.3, workflow 1288.1, settings 1047.6, instance 1047.0 KB.
+// 2026-12-28: monitoring at 1071.4 KB, 0.4 KB over its budget; main was at 1068.6. The fixes of the last check before 0.17.1 add 2.8 KB to every signed-in page: one loader for the parts that come on demand (components/load-view.tsx), the chat's unsent messages, creating once, link texts without access and the empty title - no library slipped in, compared module by module with main. Home and push status still had values from before the phone fixes: measured home 1010.2, monitoring 1071.4, push status 1059.5 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -222,16 +223,16 @@ const PAGES = [
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 994.1, ready: ".home-grid" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 1010.2, ready: ".home-grid" },
   { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1047.6, ready: ".sv-side-home a:visible" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1072.2, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
   { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1047.0, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1049.5, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1071.4, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1040.0, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1059.5, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.

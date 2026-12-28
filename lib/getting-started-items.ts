@@ -47,12 +47,14 @@ export type ChecklistView = {
 };
 
 export function checklistView(state: ChecklistState, who: { owner: boolean; guest: boolean; canWrite: boolean }): ChecklistView {
+  // Guests write in what is shared with them, but make nothing of their own.
+  const writes = who.canWrite && !who.guest;
   const items = CHECKLIST_ITEMS.filter((item) => {
     if (item === "invite") return who.owner && !who.guest;
-    if (item === "page" || item === "task") return who.canWrite;
+    if (item === "page" || item === "task") return writes;
     // Imported in the introduction already: nothing left to do here.
-    if (item === "import") return who.canWrite && !(state.done.import !== undefined && state.done.import <= state.startedAt);
-    if (item === "shortcuts") return who.canWrite && state.goal === "study";
+    if (item === "import") return writes && !(state.done.import !== undefined && state.done.import <= state.startedAt);
+    if (item === "shortcuts") return writes && state.goal === "study";
     return true;
   }).map((id) => ({ id, done: state.done[id] !== undefined }));
   return {

@@ -66,7 +66,7 @@ test("database records are edited offline and conflicts are resolved on reconnec
   await input.press("Tab");
   await expect(alphaRow).toContainText("Offline-Notiz");
   await page.getByRole("button", { name: "Neue Zeile" }).click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   if (await entry.isVisible())
     await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(page.locator(".title-cell")).toHaveText([

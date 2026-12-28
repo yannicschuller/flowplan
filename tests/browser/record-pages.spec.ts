@@ -32,7 +32,7 @@ test("records open as full pages, can be favourited and restored from the trash"
   });
   const mobile = testInfo.project.name === "mobile";
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   if (mobile) {
     // One way of showing a record; favourite from its sheet.
     await recordAction(page, entry, "Zu Favoriten");

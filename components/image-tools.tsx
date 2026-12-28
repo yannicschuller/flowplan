@@ -11,6 +11,7 @@
 // reachable with the toolbar hidden (#235). The resize handles stay.
 import { heldNode, holdNode, type HeldNode } from "@/lib/held-position";
 import { useEffect, useReducer, useRef, useState } from "react";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import type { Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -44,7 +45,7 @@ import { expandableImage, requestExpand } from "@/lib/expand-items";
 import { flipView, isPlainView, orientedSize, PLAIN_VIEW, rotateView, viewAspect, viewAttrs, viewOf, type ImageView } from "@/lib/image-view";
 
 // Cropping (#804): loaded when opened.
-const ImageCropDialog = dynamic(() => import("./image-crop").then((m) => m.ImageCropDialog), { ssr: false });
+const ImageCropDialog = dynamic(() => loadView(() => import("./image-crop").then((m) => m.ImageCropDialog)), { ssr: false });
 
 type Shown = { pos: number; src: string; alt: string };
 // From this width of the image on, "Markieren" is spelled out in its bar.
@@ -331,13 +332,16 @@ export function ImageTools({
             button(t("Bild ersetzen", "Replace image"), <ImageSquare size={16} />, () => {
               // A file picker of its own, outside the editor (its own
               // upload field stays the only one there).
-              const pos = shown.pos;
+              // The picture, not its place: others may write above it while the
+              // picker is open.
+              const image = holdNode(editor.state, shown.pos);
               const input = document.createElement("input");
               input.type = "file";
               input.accept = "image/*";
               input.addEventListener("change", () => {
                 const chosen = input.files?.[0];
-                if (chosen) onReplace(pos, chosen);
+                const pos = editor.isDestroyed ? undefined : heldNode(editor.state, image);
+                if (chosen && pos !== undefined) onReplace(pos, chosen);
               });
               input.click();
             })}

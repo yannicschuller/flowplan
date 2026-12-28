@@ -195,7 +195,7 @@ test("board cards move between columns, gallery cards reorder, the calendar move
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // A click on a card still opens it.
   await page.locator(card(db.rows[1])).click();
-  await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Eintrag „/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 

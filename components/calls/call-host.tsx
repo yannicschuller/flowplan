@@ -17,7 +17,7 @@ import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import type { CallContextKind } from "@/lib/calls/rights";
 import { useT } from "../i18n";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
 import { desktopApp } from "@/lib/native-app";
 import { notificationSound, playNotificationSound } from "@/lib/notification-sound-client";

@@ -271,15 +271,21 @@ export function retitleMentions(raw: string, target: { pageId: string; rowId?: s
   const old = mentionLabel(before),
     next = mentionLabel(after);
   if (!old || !next || old === next || !raw.includes(target.rowId || target.pageId)) return null;
-  let changed = false;
-  const text = raw.replace(/\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)/g, (all, label: string, href: string) => {
+  const text = relabelMentions(raw, (mention, label) =>
+    mention.pageId === target.pageId && mention.rowId === target.rowId && label.trim() === old ? next : null,
+  );
+  return text === raw ? null : text;
+}
+type PageMention = Extract<Mention, { kind: "page" }>;
+// The text with other labels on its mentions of pages and records; null
+// keeps a label (also lib/link-labels-server.ts boardLabels()).
+export function relabelMentions(raw: string, label: (mention: PageMention, text: string) => string | null) {
+  if (!raw.includes("#page=")) return raw;
+  return raw.replace(/\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)/g, (all, text: string, href: string) => {
     const mention = parseMention(href);
-    if (mention?.kind !== "page" || mention.pageId !== target.pageId || mention.rowId !== target.rowId) return all;
-    if (label.trim() !== old) return all;
-    changed = true;
-    return `[${next}](${href})`;
+    const next = mention?.kind === "page" ? label(mention, text) : null;
+    return next == null || next === text ? all : `[${mentionLabel(next) || "…"}](${href})`;
   });
-  return changed ? text : null;
 }
 
 // ---- editing helpers (the text field of the board) ----

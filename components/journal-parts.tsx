@@ -13,6 +13,7 @@ import { Select } from "./select";
 import { formatTimeOfDay } from "@/lib/clock";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/lib/locale-tag";
 import { useCallback, useEffect, useState } from "react";
+import { loadView } from "./load-view";
 import {
   CalendarBlank,
   CaretLeft,
@@ -41,7 +42,7 @@ import { DAY_TITLE_FORMATS, MAX_DAY_TITLE_PATTERN, dayTitle, validDayTitlePatter
 import dynamic from "next/dynamic";
 
 // The AI summary of a review (Markdown rendering): loaded when asked for.
-const JournalAiSummary = dynamic(() => import("./journal-ai-summary").then((m) => m.JournalAiSummary), { ssr: false });
+const JournalAiSummary = dynamic(() => loadView(() => import("./journal-ai-summary").then((m) => m.JournalAiSummary), { quiet: true }), { ssr: false });
 
 export const moodFaces = ["😞", "🙁", "😐", "🙂", "😄"];
 const moodNames = [tr("Schlecht", "Bad"), tr("Mäßig", "Poor"), "Okay", tr("Gut", "Good"), tr("Großartig", "Great")];

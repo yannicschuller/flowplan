@@ -8,12 +8,13 @@
 // windows and with ⌘/Ctrl/Shift the link opens as before (the page, with
 // its back link, #393). Nothing is saved; no cookies.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { loadView } from "./load-view";
 import { ArrowsOut } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { RECORD_DOCK_MEDIA } from "@/lib/side-panel";
 import { recordLinkOf } from "@/lib/public-nav";
 
-const SidePanel = lazy(() => import("./side-panel"));
+const SidePanel = lazy(() => loadView(() => import("./side-panel")));
 
 // What of the record's page the panel shows: not the page's frame (header,
 // publication line, back link, path, footer) nor anything that runs.

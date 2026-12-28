@@ -73,7 +73,7 @@ test("a drawing in a record's document is the card's answer in the focus mode", 
   // The whole document is the answer (no rule in it).
   const { pageId, ids } = await deck(page, `Kanji ${info.project.name} ${Date.now()}`, { document: "below" }, [{ title: "水" }]);
   await page.goto(`/#page=${pageId}&row=${ids[0]}`);
-  const record = page.getByRole("dialog", { name: "Eintrag" });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   const editor = record.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toBeVisible({ timeout: 30_000 });
   if (mobile) await editor.tap();

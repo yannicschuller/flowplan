@@ -10,7 +10,7 @@ import { IssueSyncDialog, IssueSyncMenuItem } from "./issue-sync-database";
 import { useT } from "./i18n";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { mentionColorCandidates, mentionColorField } from "@/lib/mention-colors";
 import { commentsLockedBy } from "@/lib/comment-lock";
 import type { Database, Page, User } from "@/lib/types";

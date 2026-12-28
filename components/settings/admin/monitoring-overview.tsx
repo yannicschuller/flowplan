@@ -5,6 +5,7 @@
 // leads to its tab), the recommendations, the latest events and the quick
 // actions. Loaded only while this tab is open (monitoring.tsx).
 import { useState, type ReactNode } from "react";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import {
   ArrowClockwise,
@@ -453,7 +454,7 @@ function Actions({ d, ops, reload }: { d: MonitoringOverviewTab; ops: Ops; reloa
 
 // The stuck Litestream replica's warning (monitoring-litestream.tsx): its
 // code loads only while there is something to show – rarely.
-const LitestreamWarning = dynamic(() => import("./monitoring-litestream").then((m) => m.LitestreamWarning), { ssr: false });
+const LitestreamWarning = dynamic(() => loadView(() => import("./monitoring-litestream").then((m) => m.LitestreamWarning), { quiet: true }), { ssr: false });
 const litestreamNeedsWarning = (s: SystemOverview) =>
   !!s.litestream?.active && (!!s.litestream.incident || s.litestream.marker === "remote" || (!!s.litestream.memory && s.litestream.memory.verdict !== "normal"));
 

@@ -1,11 +1,13 @@
 "use client";
+import { useOnce } from "./use-once";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
 import { useStatusLabel, useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
-import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
+import { ViewBoundary } from "@/components/view-fallback";
 import { Clock, Plus, SquaresFour, Trash } from "@phosphor-icons/react";
 import { api, ApiError, Modal } from "./ui";
 import { VersionChanges } from "./version-changes";
@@ -84,6 +86,7 @@ export default function RowDocument({
   // Opened while it was only on this device: the editor waits like for a
   // page made offline, also once the record is on the server.
   const [madeOffline] = useState(pending);
+  const savingTemplate = useOnce();
   useEffect(() => {
     const check = () => setPending(isPendingRow(pageId, rowId));
     check();
@@ -372,12 +375,14 @@ export default function RowDocument({
         title={t("Datensatzvorlage speichern", "Save record template")}
       >
         <form
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (await act("row.template.save", { name, ...(replaceId ? { replaceId } : {}) })) {
-              setSaveTemplate(false);
-              setName("");
-            }
+            void savingTemplate.run(async () => {
+              if (await act("row.template.save", { name, ...(replaceId ? { replaceId } : {}) })) {
+                setSaveTemplate(false);
+                setName("");
+              }
+            });
           }}
         >
           {!!templates?.length && (
@@ -415,7 +420,7 @@ export default function RowDocument({
           </p>
           <button
             className="button primary"
-            disabled={status !== "saved"}
+            disabled={savingTemplate.busy || status !== "saved"}
           >
             {t("Vorlage speichern", "Save template")}
           </button>

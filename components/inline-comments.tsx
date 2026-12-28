@@ -29,7 +29,7 @@ import { textCommentsButtonShown } from "@/lib/text-comments-button";
 import { liveOpenFor, THREADS_EVENT, threadsKey } from "@/lib/live-state";
 import { useCommentMargin } from "@/lib/comment-margin-pref-client";
 import { COMMENT_MARGIN_MIN_ROOM } from "@/lib/comment-margin-pref";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import type { ThreadEditing, ThreadReply } from "./inline-comment-thread";
 import { commentColorOf, DEFAULT_COMMENT_COLOR, type CommentColor } from "@/lib/comment-colors";
 import type { Box } from "@/lib/comment-popover-layout";

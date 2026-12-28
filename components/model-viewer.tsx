@@ -9,7 +9,7 @@
 // drawings open the drawing viewer (components/viewer2d/dialog.tsx) the
 // same way – a chunk of its own, with nothing of three.js.
 import { Suspense, lazy, useEffect } from "react";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
 import { isDrawingFormat, modelFormatOf, type ModelFormat } from "@/lib/model-formats";
 import { fileLink } from "./pdf-viewer";

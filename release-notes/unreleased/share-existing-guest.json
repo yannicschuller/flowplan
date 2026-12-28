@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Nimmt jemand, der schon im Arbeitsbereich ist, die Einladung zu einer Seite an, bekommt er jetzt für jede Seite eine Mitteilung und die gewählte Rolle. In der Liste steht „Eingeladen, noch nicht angenommen“ statt „noch kein Konto“.",
+  "en": "When somebody who is already in the workspace accepts the invitation to a page, they now get a notification for every page and the role chosen there. The list says “Invited, not accepted yet” instead of “no account yet”.",
+  "fr": "Quand une personne déjà présente dans l’espace accepte l’invitation à une page, elle reçoit désormais une notification pour chaque page et le rôle choisi. La liste indique « Invitation pas encore acceptée » au lieu de « pas encore de compte ».",
+  "zh": "与已在工作区中但邀请仍待接受的人共享页面时，对方接受邀请后现在会收到每个页面的通知，并获得所选的角色。列表会显示“已邀请，尚未接受”，而不再错误地显示对方没有账户。"
+}

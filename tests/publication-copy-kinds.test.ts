@@ -90,7 +90,7 @@ test("a whiteboard, a notebook and a dashboard below a published page copy witho
   const items = await boardItems(byTitle.get("Tafel")!.id);
   assert.deepEqual(Object.keys(items).sort(), ["a", "b", "e"], "no comment, no card of a page outside");
   assert.equal(items.b.pageId, copiedRoot.id);
-  assert.equal(items.a.text, `Siehe [Workshop](#page=${copiedRoot.id}) und Privat von Ann`);
+  assert.equal(items.a.text, `Siehe [Workshop](#page=${copiedRoot.id}) und Seite ohne Zugriff von Ann`);
   for (const key of ["author", "votes", "stamps"]) assert.equal(items.a[key], undefined, key);
   assert.equal(items.e.text, undefined, "a covered note as visitors see it");
   // The notebook came with its sheet.

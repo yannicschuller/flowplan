@@ -140,7 +140,7 @@ test("tables and boards nest a third group level and filters match several value
       ),
     )
     .toBe(true);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(entry).toHaveCount(0);
 

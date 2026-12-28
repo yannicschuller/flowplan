@@ -87,6 +87,8 @@ async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { 
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
 const waitDialog = (page: Page, name: string | RegExp) => dialog(page, name).first().waitFor();
+// An open record; the dialog carries the record's title.
+const RECORD = /^Record “/;
 const menu = (page: Page) => page.getByRole("menu").last();
 const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
 const editor = (page: Page) => page.getByLabel("Document content", { exact: true });
@@ -3157,7 +3159,7 @@ const pages: Scene[] = [
       });
       const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" } });
       await ctx.open(`#page=${db}&row=${row.id}`);
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
       // On a phone a record's properties may start folded.
       const room = page.locator(".record-room").getByRole("button").first();
       const folded = button(page, /^Expand properties/).first();
@@ -4859,7 +4861,7 @@ const editorScenes: Scene[] = [
     id: "page-comments-add",
     group: "Documents & editor",
     title: "Page comments above the text: “Add a comment” in the header",
-    covers: ["components/page-chrome.tsx", "components/title-save.ts", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
+    covers: ["components/page-chrome.tsx", "components/title-save.ts", "components/page-title-field.tsx", "app/page-icon-inline.css", "components/page-comments-inline.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Delivery", html: "<p>The delivery arrives on Tuesday.</p>" });
       await commentsAbove(page, ctx, id);
@@ -6402,7 +6404,7 @@ const databaseScenes: Scene[] = [
     title: "Record dialog",
     path: recordPath,
     steps: async (page) => {
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
     },
   },
   // Previous / next record at the top of an open record (#1200), opened
@@ -6421,7 +6423,7 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${notes}`);
       await editor(page).waitFor();
       await page.evaluate((hash) => (location.hash = hash), `#page=${db}&row=${rows[1].id}`);
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       await record.waitFor();
       await record.locator(".record-came-from").waitFor();
       await record.getByRole("button", { name: "Next record", exact: true }).waitFor();
@@ -6458,7 +6460,7 @@ const databaseScenes: Scene[] = [
       await ctx.command({ action: "comment.create", pageId: db, rowId: row.id, body: "Draft is in the shared folder." });
       await update({ notes: "Quotes from the beta testers still missing; ask the support team for two short statements before Friday." });
       await ctx.open(`#page=${db}&row=${row.id}`);
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       await record.waitFor();
       await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
@@ -6521,7 +6523,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { db, rows } = await slaExample(ctx);
       await ctx.open(`#page=${db}&row=${rows["Checkout page down"]}`);
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       await record.waitFor();
       await record.locator(".sla-chip").waitFor();
     },
@@ -7009,7 +7011,7 @@ const databaseScenes: Scene[] = [
       const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
       await ctx.command({ action: "comment.create", pageId: db, rowId: rows[0].id, body: "Checked: the network cable was unplugged. Will reply to Kim." });
       await ctx.open(`#page=${db}&row=${rows[0].id}`);
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       await record.waitFor();
       await record.locator(".record-comment-kind").waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
@@ -7048,7 +7050,7 @@ const databaseScenes: Scene[] = [
       } finally {
         await ctx.command({ action: "token.revoke", id: made.id });
       }
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       await record.waitFor();
       await record.locator(".comment-system").waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
@@ -7107,7 +7109,7 @@ const databaseScenes: Scene[] = [
     path: recordPath,
     covers: ["components/record-property-value.tsx"],
     steps: async (page) => {
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
       await page.locator("button.record-value").first().click();
       await page.locator(".record-value-popover").first().waitFor();
     },
@@ -7256,7 +7258,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { db, rowId } = await occlusionDeck(ctx, "Map regions");
       await ctx.open(`#page=${db}&row=${rowId}`);
-      const image = dialog(page, "Record").locator(".ProseMirror img").first();
+      const image = dialog(page, RECORD).locator(".ProseMirror img").first();
       await image.waitFor();
       await image.click();
       await button(page, "More image actions").first().click();
@@ -7399,7 +7401,7 @@ const databaseScenes: Scene[] = [
         repeat: { freq: "weekly", interval: 1, weekdays: [1], field: "date", timeZone: "UTC" },
       });
       await ctx.open(`#page=${db}&row=${row.id}`);
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
     },
   },
   {
@@ -7409,7 +7411,7 @@ const databaseScenes: Scene[] = [
     path: recordPath,
     covers: ["components/record-share-dialog.tsx", "components/share-links.tsx"],
     steps: async (page, ctx) => {
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       if (ctx.phone) {
         await button(record, "More actions").click();
         await button(page.locator(".phone-action-sheet"), "Share").click();
@@ -10698,7 +10700,7 @@ const mobileScenes: Scene[] = [
     path: recordPath,
     devices: ["phone"],
     steps: async (page) => {
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
     },
   },
   // Databases on phones (#992): a table view as cards and what goes with it.
@@ -10730,7 +10732,7 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       await page.locator(".phone-card-main").nth(1).click();
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
       await page.locator(".phone-record-position").waitFor();
     },
   },
@@ -10742,7 +10744,7 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       await page.locator(".phone-card-main").first().click();
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
       await button(page, /^Due: .*, change$/).click();
       await waitDialog(page, /Due/);
       await page.locator(".phone-date .dp-day.selected").waitFor();
@@ -10756,7 +10758,7 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
       await page.locator(".phone-card-main").nth(1).click();
-      await waitDialog(page, "Record");
+      await waitDialog(page, RECORD);
       await button(page, "More actions").click();
       await waitDialog(page, "Final check of the landing page");
     },
@@ -11143,7 +11145,7 @@ const mailScenes: Scene[] = [
       });
       await ctx.command({ action: "row.create", pageId: meetings, cells: { title: "Kick-off workshop", when: "2026-11-12T10:00", contact: [row] } });
       await ctx.open(`#page=${db}&row=${row}`);
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       await record.waitFor();
       await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-history .history-entry").first().waitFor();
@@ -11161,7 +11163,7 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { db, row } = await crmContact(ctx);
       await ctx.open(`#page=${db}&row=${row}`);
-      const record = dialog(page, "Record");
+      const record = dialog(page, RECORD);
       await record.waitFor();
       await record.locator(".record-mail .record-mail-locked").waitFor();
       await record.locator(".record-mail .record-mail-row").first().waitFor();

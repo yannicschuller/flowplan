@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Einfügen aus dem Rechtsklick-Menü in Firefox: Kopierte Bilder und Texte kommen jetzt auch im Dokument an, nicht nur mit der Tastenkombination.",
-  "en": "Paste from the right-click menu in Firefox: Copied pictures and text now arrive in the document too, not only with the keyboard shortcut.",
-  "fr": "Coller depuis le menu du clic droit dans Firefox : les images et textes copiés arrivent désormais aussi dans le document, et plus seulement avec le raccourci clavier.",
-  "zh": "在 Firefox 中通过右键菜单粘贴：复制的图片和文字现在也能进入文档，而不再只能使用键盘快捷键。",
-  "issues": []
-}

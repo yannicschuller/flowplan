@@ -67,6 +67,7 @@ import {
   type RepoState,
 } from "./issue-sync-repos";
 import { completeStatusMap, CREATE_TYPE, ISSUE_FIELD_TYPES, ISSUE_FIELDS, newStatusOptions, type IssueField } from "./issue-sync-mapping";
+import { commonLabels, withLinkLabels } from "./link-labels-server";
 
 export type IssueProvider = "github" | "gitlab" | "forgejo";
 export const ISSUE_PROVIDERS = ["github", "gitlab", "forgejo"] as const;
@@ -1220,7 +1221,9 @@ const sorted = (list: string[]) => [...new Set(list)].sort();
 const statusLabels = (config: IssueSyncConfig) => new Set((config.status?.map || []).map((m) => m.label).filter(Boolean));
 
 async function documentMarkdown(rowId: string) {
-  const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowId))?.html || "";
+  const stored = await one<{ html: string; page_id: string }>("SELECT d.html,r.page_id FROM row_documents d JOIN rows r ON r.id=d.row_id WHERE d.row_id=?", rowId);
+  // Links name only pages every reader of the record may open.
+  const html = stored ? await withLinkLabels(stored.html, commonLabels({ pageId: stored.page_id, rowId }, { quick: true })) : "";
   if (!html.trim()) return "";
   try {
     return markdownSource(html).markdown.trim();

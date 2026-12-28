@@ -27,7 +27,7 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
   await page.goto(`/#page=${p.id}`);
   const card = page.locator(".record-card", { hasText: "Messestand" });
   await card.click();
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
   const picker = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });
   await recordAction(page, entry, "Symbol hinzufügen");
@@ -90,7 +90,7 @@ for (const open of ["center", "side"] as const)
 
     const pick = async (id: string, symbol: string) => {
       await page.locator(".record-card", { hasText: "Messestand" }).first().click();
-      const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+      const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
       await entry.getByRole("button", { name: /^Symbol (hinzufügen|ändern)$/ }).click();
       const picker = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });
       await picker.getByRole("tab", { name: "Symbole", exact: true }).click();

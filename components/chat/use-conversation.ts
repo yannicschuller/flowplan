@@ -69,7 +69,7 @@ export function useConversation(channelId: string, around: number | null) {
       return {
         ...s,
         channel: page.channel,
-        messages: gap ? [...page.messages, ...s.messages.filter((m) => m.pending)] : mergeMessages(s.messages, page.messages),
+        messages: gap ? mergeMessages(s.messages.filter((m) => m.pending || m.failed), page.messages) : mergeMessages(s.messages, page.messages),
         refs: mergeRefs(s.refs, page.refs),
         hasOlder: gap ? true : s.hasOlder,
         pinned: page.pinned ?? s.pinned,
@@ -115,7 +115,7 @@ export function useThread(channelId: string | null, messageId: string | null) {
     if (!messageId) return;
     try {
       const data = await api<{ parent: ChatMessage; replies: ChatMessage[]; refs: ChatRefs }>(`/api/chat/thread?message=${messageId}`);
-      setState((s) => ({ parent: data.parent, replies: mergeMessages(s.replies.filter((r) => r.pending), data.replies), refs: data.refs, error: null }));
+      setState((s) => ({ parent: data.parent, replies: mergeMessages(s.replies.filter((r) => r.pending || r.failed), data.replies), refs: data.refs, error: null }));
     } catch (e) {
       setState((s) => ({ ...s, error: e }));
     }
@@ -133,5 +133,6 @@ export function useThread(channelId: string | null, messageId: string | null) {
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);
   }, [channelId, load]);
   const put = useCallback((replies: ChatMessage[]) => setState((s) => ({ ...s, replies: mergeMessages(s.replies, replies) })), []);
-  return { ...state, reload: load, put };
+  const drop = useCallback((id: string) => setState((s) => ({ ...s, replies: s.replies.filter((r) => r.id !== id) })), []);
+  return { ...state, reload: load, put, drop };
 }

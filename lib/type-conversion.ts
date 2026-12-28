@@ -2,7 +2,7 @@
 // written its way: "12,5" becomes the number 12.5, a choice a list with one
 // choice, a list the text "A, B". What does not fit stays in the record as
 // it was – nothing is dropped, and changing the type back shows it again.
-// People and linked records become their names in a text property;
+// People and linked records become their names in a text property or a choice;
 // for every other type, and for files and sprints, the ids stay.
 // Text that becomes options: lib/select-conversion.ts (#1410). Pure; the
 // records of a database: lib/type-conversion-server.ts.
@@ -31,8 +31,8 @@ export function typeChanges(before: Field[], after: Field[]): TypeChange[] {
   });
 }
 
-// People and links that become text: their ids are given as names.
-export const becomesNames = (change: TypeChange) => change.after.type === "text" && (change.before.type === "person" || change.before.type === "relation");
+// People and links that become text or a choice: their ids are given as names.
+export const becomesNames = (change: TypeChange) => ["text", "select", "multiselect"].includes(change.after.type) && (change.before.type === "person" || change.before.type === "relation");
 const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // The ids in such a value (anything else is text already).
 export const namedIds = (value: unknown) => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && ID.test(v));

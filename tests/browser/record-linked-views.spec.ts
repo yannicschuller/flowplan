@@ -36,7 +36,7 @@ test("record documents embed linked database views", async ({
     cells: { title: "Relaunch" },
   });
   await page.goto(`/#page=${projects.id}&row=${record.id}`);
-  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   const content = entry.getByLabel("Dokumentinhalt", { exact: true });
   await content.click();
   await startWriting(page, entry);

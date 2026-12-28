@@ -4,6 +4,7 @@
 // workspace in the administration. Renders rows of the surrounding
 // SettingGroup: the add form (fields in a grid, the button below them on
 // the left), then the mappings as a ResponsiveTable with an empty state.
+import { useOnce } from "./use-once";
 import { useState } from "react";
 import { IdentificationCard, Plus, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -42,6 +43,7 @@ export function SsoMappings({
   readOnly?: boolean;
 }) {
   const t = useT();
+  const adding = useOnce();
   const [ssoGroup, setSsoGroup] = useState(""),
     [role, setRole] = useState("editor"),
     [groupId, setGroupId] = useState(""),
@@ -119,18 +121,20 @@ export function SsoMappings({
         <form
           className="setting-row wide sso-mapping-form"
           aria-label={t("Neue Zuordnung", "New mapping")}
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (!target || (!role && !groupId)) return;
-            const ok = await onAdd(target, {
-              ssoGroup: ssoGroup.trim(),
-              role: role || null,
-              groupId: groupId || null,
+            void adding.run(async () => {
+              if (!target || (!role && !groupId)) return;
+              const ok = await onAdd(target, {
+                ssoGroup: ssoGroup.trim(),
+                role: role || null,
+                groupId: groupId || null,
             });
             if (ok !== false) {
               setSsoGroup("");
               setGroupId("");
             }
+            });
           }}
         >
           <div className={`ws-form ws-form-inline${workspaces ? "" : " three"}`}>
@@ -179,7 +183,7 @@ export function SsoMappings({
               </Select>
             </div>
             <div className="ws-form-actions">
-              <button className="button primary" disabled={!ssoGroup.trim() || (!role && !groupId)}>
+              <button className="button primary" disabled={adding.busy || !ssoGroup.trim() || (!role && !groupId)}>
                 <Plus aria-hidden />
                 {t("Zuordnen", "Map||action")}
               </button>
