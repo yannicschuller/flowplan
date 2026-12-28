@@ -12569,11 +12569,15 @@ tr.order-drop-after > td {
 /* Several choices, people, files or links stay on one line, each ends in
    "…" and the rest is counted ("+2"): wrapped, the last ones were missing
    without a sign. */
+/* They count as 220px when the line is filled and grow into what is left, so
+   the value after them, a date for example, keeps its place. */
 .record-list-properties > span:has(> .tags, > .person-cells, > .file-cell, > .relation-links) {
-  max-width: 100%;
+  flex: 1 1 220px;
+  max-width: max-content;
 }
 .record-list-properties > span > :is(.tags, .person-cells, .file-cell, .relation-links) {
   flex-wrap: nowrap;
+  align-items: center;
   vertical-align: middle;
 }
 .record-list-properties :is(.tags, .person-cells, .file-cell, .relation-links) > :not(.muted) {
@@ -33760,7 +33764,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   gap: 8px 16px;
 }
 .my-sessions-head .setting-text {
-  flex: 1 1 260px;
+  flex: 1 1 220px;
 }
 .my-sessions {
   margin: 4px 0 0;
@@ -49713,7 +49717,7 @@ html.native-app body {
   gap: 6px 10px;
 }
 .meeting-assignees > span:first-child {
-  flex: 1 1 260px;
+  flex: 1 1 220px;
   min-width: 0;
 }
 .meeting-assignees-actions {
