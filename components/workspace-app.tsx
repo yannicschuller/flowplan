@@ -9770,6 +9770,7 @@ export default function WorkspaceApp({
                 workspaceId={boot.workspace.id}
                 userId={boot.user.id}
                 meetings={meetingsShown}
+                canPlan={meetingsShown && boot.workspace.role !== "viewer"}
                 navigate={(hash) => {
                   location.hash = hash;
                 }}
@@ -9942,9 +9943,12 @@ export default function WorkspaceApp({
           ctx={meetingCtx}
           calendar={planning.calendar ?? null}
           initialStart={planning.start}
+          initialAllDay={planning.allDay}
           onClose={() => setPlanning(null)}
-          onSaved={(id) => {
+          onSaved={(id, kind) => {
             setPlanning(null);
+            // A poll has no time to show there yet.
+            if (planning.onPlanned && kind === "time") return planning.onPlanned();
             location.hash = `meeting/${id}`;
           }}
         />

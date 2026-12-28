@@ -56,7 +56,7 @@ export function notificationLine(
   // A meeting's time (#1276, params start, minutes, zone) in the reader's
   // clock (components: lib/scheduling/when-text.ts meetingWhen with the
   // page's language and clock); without it, the text stored for them.
-  when?: (at: number, minutes: number, zone: string) => string,
+  when?: (at: number, minutes: number, zone: string, allDay?: boolean) => string,
 ): NotificationLine {
   const subtype = isNotificationSubtype(n.subtype) ? n.subtype : null;
   const category = notificationCategory(n.kind, subtype);
@@ -67,7 +67,7 @@ export function notificationLine(
   const untitled = t("Ohne Titel", "Untitled");
   const page = p.page || untitled;
   const meetingTime = when ? meetingWhenOf(p) : null;
-  const whenDetail = (meetingTime && when ? when(meetingTime.at, meetingTime.minutes, meetingTime.zone) : p.when) || undefined;
+  const whenDetail = (meetingTime && when ? when(meetingTime.at, meetingTime.minutes, meetingTime.zone, meetingTime.allDay) : p.when) || undefined;
   const excerpt = n.excerpt || undefined;
   const plain = (): NotificationLine => ({ category, subtype: null, title: body(n.body || ""), severity, plain: true });
   if (!subtype) return plain();

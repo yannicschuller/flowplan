@@ -17,7 +17,7 @@ import { scheduleFields } from "../database-timeline";
 import { Temporal, validZone } from "../date-values";
 import { workersPaused } from "../instance-read-only";
 import { localDay, occurrenceDates, occurrenceValue, parseRecurrence } from "../recurrence";
-import { occurrenceStarts, parseRule } from "../scheduling/time";
+import { occurrenceEnd, occurrenceStarts, parseRule } from "../scheduling/time";
 import type { Field, View } from "../types";
 import { tellOrganizer } from "./notify";
 import { DAY, MINUTE, ROOM_TEXTS, RoomError, checkinBy, heldSlots, lockRoom, overlapping, roomChanged, roomRow, type BookingRow, type SlotRow } from "./store";
@@ -64,13 +64,13 @@ export function calendarView(views: View[], viewId: string | null | undefined) {
 }
 export async function eventTimes(event: Follows, from: number, to: number): Promise<EventTimes> {
   if (event.meeting_id) {
-    const m = await one<{ start_local: string; time_zone: string; duration_min: number; rrule: string | null; status: string }>(
-      "SELECT start_local,time_zone,duration_min,rrule,status FROM sched_meetings WHERE id=?",
+    const m = await one<{ start_local: string; time_zone: string; duration_min: number; all_day: number; rrule: string | null; status: string }>(
+      "SELECT start_local,time_zone,duration_min,all_day,rrule,status FROM sched_meetings WHERE id=?",
       event.meeting_id,
     );
     if (!m || m.status !== "scheduled") return NONE;
     const rrule = parseRule(m.rrule);
-    const times = occurrenceStarts({ ...m, rrule }, from, to, MAX_SLOTS).map((start) => ({ start, end: start + m.duration_min * MINUTE }));
+    const times = occurrenceStarts({ ...m, rrule }, from, to, MAX_SLOTS).map((start) => ({ start, end: occurrenceEnd(m, start) }));
     return { times, series: !!rrule };
   }
   if (!event.row_id) return NONE;

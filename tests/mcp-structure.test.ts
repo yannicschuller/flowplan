@@ -135,6 +135,13 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   const storedCal = (await views(db)).find((v) => v.id === cal.view.id)!;
   assert.equal(storedCal.dateField, date.id);
   assert.equal(storedCal.calendar?.mode, "week");
+  // The week overview and week numbers (#1900, #1904); another mode ends the overview.
+  const layout = async (calendar: Record<string, unknown>) => {
+    await ok(benWrite, "set_view", { databaseId: db, view: storedCal.id, settings: { calendar } });
+    return (await views(db)).find((v) => v.id === storedCal.id)!.calendar;
+  };
+  assert.deepEqual(await layout({ mode: "week", overview: true, weekNumbers: true }), { ...storedCal.calendar, overview: true, weekNumbers: true });
+  assert.deepEqual(await layout({ mode: "week" }), { ...storedCal.calendar, weekNumbers: true });
   assert.equal(storedCal.default, true);
   // Filters, a filter group, sorts and the visible properties.
   const changed = await ok(benWrite, "set_view", {

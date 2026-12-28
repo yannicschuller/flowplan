@@ -31,6 +31,12 @@ Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung),
 
 **Planen** schickt allen Eingeladenen eine Benachrichtigung und eine E-Mail mit einer Kalenderdatei (`.ics`), die Kalender-Apps als Einladung erkennen. Als Absender steht die Adresse der Instanz mit deinem Namen – deine eigene Adresse geht an niemanden, und jede Person sieht in ihrer Datei nur sich selbst.
 
+### Ganztägige Meetings {since=0.17.1}
+
+Mit **Ganztägig** im Schritt **Wann** (oder beim Bearbeiten) belegt ein Meeting einen Tag ohne Uhrzeit, etwa einen Teamtag. Es steht für alle an diesem Tag, gleich in welcher Zeitzone, und die Kalenderdatei der Einladung enthält nur das Datum. Einen Anruf, einen Gastlink und eine Erinnerung hat es nicht, und es belegt niemandes Zeit: **Zeit finden** und dein Status übergehen es. Ein Raum ist dagegen den ganzen Tag gebucht. Wiederholen lässt es sich; Terminabstimmungen und gebuchte Termine haben immer eine Uhrzeit.
+
+Am schnellsten planst du es [aus „Alle Kalender“](/device-calendars#ein-meeting-vom-kalender-aus-planen). Machst du aus einem Meeting mit Uhrzeit ein ganztägiges, gilt sein Gastlink nicht mehr.
+
 ### Ändern und absagen
 
 Organisatorin oder Organisator und alle, die den Bereich des Meetings bearbeiten dürfen, ändern und sagen ab (ohne Bereich: Eigentümer und Bearbeiter des Arbeitsbereichs). Eine neue Zeit, ein neuer Titel oder eine neue Agenda gehen als Änderung derselben Einladung hinaus – Kalender-Apps ersetzen den Termin, statt einen zweiten anzulegen; bei einer neuen Zeit fragt Flowplan alle noch einmal nach ihrer Antwort. Wer von der Liste genommen wird, bekommt eine Absage.

@@ -87,6 +87,40 @@
   grid-template-columns: repeat(var(--calendar-columns), minmax(108px, 1fr));
   min-width: calc(var(--calendar-columns) * 108px);
 }
+/* Planning a meeting on a day (#1901): the month's "+" shows with the mouse
+   over the day or the keyboard on it, and always where there is no mouse. */
+.all-calendars .calendar-day.can-plan {
+  position: relative;
+}
+.all-calendars .calendar-day > .calendar-add {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .all-calendars .calendar-day:not(:hover, :focus-within) > .calendar-add {
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) {
+  .all-calendars .calendar-day.can-plan > button:first-child {
+    margin-bottom: 18px;
+  }
+  .all-calendars .plannable .calendar-hours-heading {
+    height: 170px;
+  }
+  .all-calendars .plannable .calendar-all-day {
+    max-height: 118px;
+  }
+  .all-calendars .plannable .calendar-all-day-label,
+  .all-calendars .calendar-agenda-heading .button {
+    min-height: 44px;
+  }
+  .all-calendars .plannable .calendar-all-day-label {
+    width: 100%;
+    text-align: left;
+  }
+}
 @container main (min-width: 1000px) {
   .all-calendars-body {
     grid-template-columns: minmax(0, 1fr) 210px;

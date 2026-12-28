@@ -461,6 +461,8 @@ const exact: Record<string, string> = {
   "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.": "Only the event's organiser can show title and name in the room.",
   "Nur wer den Termin organisiert, kann die Notizen im Raum zeigen.": "Only the event's organiser can show the notes in the room.",
   "Höchstens 500 Räume.": "At most 500 rooms.",
+  "Ganztägige Meetings haben keinen Anruf.": "All-day meetings have no call.",
+  "Ein gebuchter Termin braucht eine Uhrzeit.": "A booked appointment needs a time.",
   "Für dieses Meeting läuft keine Terminabstimmung.": "There is no poll running for this meeting.",
   "Diese Zeit steht nicht zur Wahl.": "This time is not one of the choices.",
   "Wähle einen Bereich, in dem du Seiten erstellen darfst.": "Choose a space where you may create pages.",

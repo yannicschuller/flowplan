@@ -57,16 +57,18 @@ The kanban view groups cards into columns, for example by status, select, person
 
 ## Calendar
 
-Month, week and day view by a date field.
+Month, week and day by a date field.
 
-- Week and day show an hourly grid with an all-day row and overlaps placed side by side.
+- Week and day show an hourly grid with an all-day row and overlaps side by side.
+- The **Week overview** shows the days as large cells without an hour grid: all-day records first, then those with a time. On phones in two columns, the eighth cell being the next week's first day. {since=0.17.1}
+- **Week numbers** shows the calendar weeks: from Monday by ISO 8601, from Sunday week 1 is the one with 1 January. {since=0.17.1}
 - Move appointments in 15-minute steps, extend or shorten them at their edges.
-- Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; the target day gets a dashed outline, <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
+- Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
 - A click on an hour creates an appointment, **All day +** an all-day record.
-- Every view has its own time zone; without a setting the browser's applies. When it differs from your device's, it shows below the header; otherwise **Time zone** in the options opens the field. {since=0.11.0}
-- The **week start** (Monday or Sunday) can be set per view; without a setting it follows the reader's language – Sunday in [English (US)](/languages), Monday otherwise.
+- Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}
+- The **week start** (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in [English (US)](/languages), Monday otherwise.
 - Keyboard: ++Alt ↑/↓++ moves by 15 minutes, ++Alt ←/→++ by one day.
-- **On a phone** {since=0.11.0}: the top shows just **‹ Today ›** and the month; the icon beside it (**Calendar options**) opens view, week start, weekends, date, time zone and **Subscribe**. The month shows all seven days with the titles as short bars. Tap a day to see its records below – with the ⋮⋮ handle to move one to another day, the calendar icon for its date and **+ New** for a record on that day. The week shows three days at a time and swipes sideways.
+- **On a phone** {since=0.11.0}: the icon beside the month (**Calendar options**) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and **+ New**. The week shows three days at a time and swipes sideways.
 
 ### Subscribe to a calendar
 

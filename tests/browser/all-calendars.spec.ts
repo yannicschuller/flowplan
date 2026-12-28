@@ -86,7 +86,7 @@ test("all calendars: month and week, one hidden and remembered, a click opens th
   expect(asked[0]).toMatchObject({ from: "2031-02-24", to: "2031-04-06", hidden: [], zone: "Europe/Berlin" });
   // In its calendar's colour.
   await expect(day("2031-03-12").locator(".calendar-chip").filter({ hasText: "Zahnarzt" })).toHaveAttribute("style", /#ff9500/);
-  // Nothing to create or change here.
+  // No entry changes here.
   await expect(screen.locator(".calendar-edit")).toHaveCount(0);
   await expect(screen.getByRole("button", { name: "Abonnieren" })).toHaveCount(0);
 
@@ -134,4 +134,107 @@ test("all calendars on a phone: the month with the chosen day's events, more tha
   await screen.locator('.calendar-day[data-day="2031-03-13"] > button').first().click();
   await expect(screen.getByRole("region", { name: /Donnerstag, 13\. März/ })).toContainText("Keine Einträge an diesem Tag.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+// Planning from the calendar (#1901): the dialog's request is answered here,
+// so nothing is made and the fixed clock does not reach the server.
+async function planned(page: Page) {
+  const bodies: Record<string, unknown>[] = [];
+  await page.route("**/api/command", (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    if (body.action !== "scheduling.create") return route.continue();
+    bodies.push(body);
+    return route.fulfill({ json: { id: "00000000-0000-4000-8000-00000000aa09" } });
+  });
+  return bodies;
+}
+
+test("planning from all calendars: a double-click on a time, the + of a day", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The phone has its own test below.");
+  test.setTimeout(90_000);
+  const asked = await start(page);
+  const bodies = await planned(page);
+  await page.goto("/#calendars");
+  const screen = page.locator(".all-calendars");
+  await screen.getByLabel("Kalender: Ansicht", { exact: true }).selectOption("week");
+  const hour = screen.getByRole("button", { name: "Meeting am 2031-03-13 um 09:00 planen" });
+  await hour.scrollIntoViewIfNeeded();
+  // A single click does nothing; a double-click takes the half hour it is on.
+  await hour.click({ position: { x: 60, y: 45 } });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await hour.dblclick({ position: { x: 60, y: 45 } });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("09:30");
+  await dialog.getByLabel("Titel", { exact: true }).fill("Rückblick");
+  const before = asked.length;
+  await dialog.getByRole("button", { name: "Planen", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(bodies[0]).toMatchObject({ title: "Rückblick", start: "2031-03-13T09:30", duration: 30, timeZone: "Europe/Berlin" });
+  expect(bodies[0].allDay).toBeUndefined();
+  // Still in the calendar, which loads again.
+  expect(new URL(page.url()).hash).toBe("#calendars");
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+
+  // The all-day row, the month and the overview: that day, all day.
+  const plus = { name: "Meeting am Freitag, 14. März planen" };
+  await screen.locator(".calendar-all-day-label").and(screen.getByRole("button", plus)).click();
+  await dialog.getByLabel("Titel", { exact: true }).fill("Teamtag");
+  await dialog.getByRole("button", { name: "Weiter einrichten" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Ganztägig" })).toBeChecked();
+  await expect(dialog.getByLabel("Datum", { exact: true })).toHaveValue("2031-03-14");
+  await expect(dialog.getByLabel("Beginn", { exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Jetzt planen" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(bodies[1]).toMatchObject({ title: "Teamtag", start: "2031-03-14T00:00", allDay: true, remindMin: 0 });
+  for (const layout of ["month", "overview"]) {
+    await screen.getByLabel("Kalender: Ansicht", { exact: true }).selectOption(layout);
+    await screen.locator('[data-day="2031-03-14"]').hover();
+    await screen.getByRole("button", plus).click();
+    await expect(dialog.getByLabel("Titel", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+  // Not on days long gone: the server would refuse them.
+  await expect(screen.getByRole("button", { name: "Meeting am Montag, 10. März planen" })).toHaveCount(0);
+});
+
+test("planning from all calendars on a phone: the + is there to tap", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The phone's way.");
+  test.setTimeout(90_000);
+  await start(page);
+  const bodies = await planned(page);
+  await page.goto("/#calendars");
+  const screen = page.locator(".all-calendars");
+  await expect(screen.getByRole("button", { name: "Meeting am Mittwoch, 12. März planen" })).toBeVisible();
+  await screen.getByRole("button", { name: "Kalenderoptionen", exact: true }).click();
+  await screen.getByLabel("Kalender: Ansicht", { exact: true }).selectOption("overview");
+  const plus = screen.getByRole("button", { name: "Meeting am Freitag, 14. März planen" });
+  const box = (await plus.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await plus.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Titel", { exact: true }).fill("Teamtag");
+  await dialog.getByRole("button", { name: "Planen", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(bodies[0]).toMatchObject({ start: "2031-03-14T00:00", allDay: true });
+});
+
+test("without scheduled meetings there is nothing to plan with", async ({ page }) => {
+  await start(page);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const modules = async (change: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.modules", workspaceId: boot.workspace.id, ...change } });
+    expect(r.ok(), await r.text()).toBe(true);
+  };
+  await modules({ turnOff: ["scheduling"] });
+  try {
+    await page.goto("/#calendars");
+    const screen = page.locator(".all-calendars");
+    await expect(screen.locator(".calendar-day").first()).toBeVisible();
+    await expect(screen.getByRole("button", { name: /Kick-off/ }).first()).toBeVisible();
+    await expect(screen.getByRole("button", { name: /^Meeting am .* planen$/ })).toHaveCount(0);
+  } finally {
+    // The state `start` left; afterEach restores the workspace's own.
+    await modules({ turnOn: ["scheduling"] });
+  }
 });

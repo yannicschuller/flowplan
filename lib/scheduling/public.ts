@@ -45,6 +45,7 @@ export async function publicInvitation(token: unknown, address = "") {
     startsAt: Number(m.starts_at),
     timeZone: m.time_zone,
     duration: m.duration_min,
+    ...(m.all_day ? { allDay: true } : {}),
     rule: ruleOf(m),
     status: m.status,
     name: a.name,

@@ -5718,8 +5718,32 @@
    "heading": "Alle Kalender in einer Ansicht",
    "anchor": "alle-kalender-in-einer-ansicht",
    "paragraphs": [
-    "Alle Kalender unten im Tab Kalender der Seitenleiste zeigt die Termine aller Kalender des Arbeitsbereichs zusammen, als Monat oder Woche: die Kalender- und Timeline-Ansichten der Datenbanken, die du öffnen darfst, abgeglichene Kalender, Gerätekalender und geplante Meetings. Jeder Eintrag hat die Farbe seines Kalenders; Kalender ohne eigene Farbe bekommen eine feste.",
-    "In der Liste daneben (auf dem Handy darüber, unter Kalender) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die Wahl zwischen Monat und Woche auf diesem Gerät. Ein Klick öffnet den Termin; anlegen und verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin."
+    "Alle Kalender unten im Tab Kalender der Seitenleiste zeigt die Termine aller Kalender des Arbeitsbereichs zusammen, als Monat, Woche oder Wochenübersicht: die Kalender- und Timeline-Ansichten der Datenbanken, die du öffnen darfst, abgeglichene Kalender, Gerätekalender und geplante Meetings. Jeder Eintrag hat die Farbe seines Kalenders; Kalender ohne eigene Farbe bekommen eine feste.",
+    "In der Liste daneben (auf dem Handy darüber, unter Kalender) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die gewählte Ansicht auf diesem Gerät. Ein Klick öffnet den Termin; verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Ein Meeting vom Kalender aus planen",
+   "anchor": "ein-meeting-vom-kalender-aus-planen",
+   "paragraphs": [
+    "Sind geplante Meetings eingeschaltet und darfst du im Arbeitsbereich bearbeiten, planst du sie hier direkt:",
+    "– Doppelklick auf eine freie Uhrzeit in der Woche öffnet Meeting planen mit Tag und Beginn, auf die halbe Stunde genau. Mit der Tastatur wählst du die Stunde und drückst Enter.",
+    "– + an einem Tag (Monat, Wochenübersicht) und Ganztägig + (Woche) öffnen den Dialog für ein ganztägiges Meeting an diesem Tag. Auf dem Handy steht + Meeting im Monat über der Tagesliste.",
+    "Danach bleibst du im Kalender, und das Meeting steht am gewählten Tag. Eine Terminabstimmung öffnet sich stattdessen, denn sie hat noch keine Zeit."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Kalenderwochen",
+   "anchor": "kalenderwochen",
+   "paragraphs": [
+    "Kalenderwochen neben der Wahl der Ansicht zeigt die Wochennummern, im Monat vor jeder Zeile, in Woche und Wochenübersicht neben dem Monatsnamen. In der Kalenderansicht einer Datenbank gibt es denselben Schalter; er gilt dort für die Ansicht. Welche Woche die erste ist, folgt dem Wochenbeginn:",
+    "Woche beginnt am Woche 1",
+    "Montag nach ISO 8601: die Woche mit dem ersten Donnerstag des Jahres",
+    "Sonntag wie in den USA: die Woche mit dem 1. Januar"
    ]
   },
   {
@@ -17970,6 +17994,16 @@
   {
    "slug": "scheduled-meetings",
    "page": "Meetings planen",
+   "heading": "Ganztägige Meetings",
+   "anchor": "ganztaegige-meetings",
+   "paragraphs": [
+    "Mit Ganztägig im Schritt Wann (oder beim Bearbeiten) belegt ein Meeting einen Tag ohne Uhrzeit, etwa einen Teamtag. Es steht für alle an diesem Tag, gleich in welcher Zeitzone, und die Kalenderdatei der Einladung enthält nur das Datum. Einen Anruf, einen Gastlink und eine Erinnerung hat es nicht, und es belegt niemandes Zeit: Zeit finden und dein Status übergehen es. Ein Raum ist dagegen den ganzen Tag gebucht. Wiederholen lässt es sich; Terminabstimmungen und gebuchte Termine haben immer eine Uhrzeit.",
+    "Am schnellsten planst du es aus „Alle Kalender“. Machst du aus einem Meeting mit Uhrzeit ein ganztägiges, gilt sein Gastlink nicht mehr."
+   ]
+  },
+  {
+   "slug": "scheduled-meetings",
+   "page": "Meetings planen",
    "heading": "Ändern und absagen",
    "anchor": "aendern-und-absagen",
    "paragraphs": [
@@ -20860,15 +20894,17 @@
    "heading": "Kalender",
    "anchor": "kalender",
    "paragraphs": [
-    "Monats-, Wochen- und Tagesansicht nach einem Datumsfeld.",
+    "Monat, Woche und Tag nach einem Datumsfeld.",
     "– Woche und Tag zeigen ein Stundenraster mit Ganztagszeile und nebeneinander angeordneten Überschneidungen.",
+    "– Die Wochenübersicht zeigt die Tage als große Felder ohne Stundenraster: erst ganztägige Einträge, dann nach Uhrzeit. Auf dem Handy in zwei Spalten, das achte Feld ist der erste Tag der Folgewoche. {since=0.17.1}",
+    "– Kalenderwochen zeigt die Wochennummern: ab Montag nach ISO 8601, ab Sonntag ist die Woche mit dem 1. Januar die erste. {since=0.17.1}",
     "– Termine in 15-Minuten-Schritten verschieben, an den Rändern verlängern oder verkürzen.",
-    "– Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten nach kurzem Halten {since=0.16.1}; der Zieltag ist gestrichelt umrandet, Esc bricht ab. Mit der Tastatur verschiebt Alt ←/→ einen fokussierten Eintrag um einen Tag, Alt ↑/↓ in der Monatsansicht um eine Woche.",
-    "– Klick auf eine Stunde legt einen Termin an, Ganztägig + einen Ganztagseintrag.",
+    "– Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten nach kurzem Halten {since=0.16.1}; Esc bricht ab. Mit der Tastatur verschiebt Alt ←/→ einen fokussierten Eintrag um einen Tag, Alt ↑/↓ in der Monatsansicht um eine Woche.",
+    "– Klick auf eine Stunde legt einen Termin an, Ganztägig + einen ganztägigen.",
     "– Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
-    "– Wochenbeginn (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der Person, die den Kalender ansieht – Sonntag in English (US), sonst Montag.",
+    "– Wochenbeginn (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in English (US), sonst Montag.",
     "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag.",
-    "– Auf dem Smartphone {since=0.11.0}: Oben stehen nur ‹ Heute › und der Monat; das Symbol rechts daneben (Kalenderoptionen) öffnet Ansicht, Wochenbeginn, Wochenenden, Datum, Zeitzone und Abonnieren. Der Monat zeigt alle sieben Tage mit den Titeln als kurze Balken. Tippe auf einen Tag, um seine Einträge darunter zu sehen – mit Griff ⋮⋮ zum Verschieben auf einen anderen Tag, dem Kalendersymbol für den Termin und + Neu für einen Eintrag an diesem Tag. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen."
+    "– Auf dem Smartphone {since=0.11.0}: Das Symbol neben dem Monat (Kalenderoptionen) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und + Neu. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen."
    ]
   },
   {
@@ -28316,8 +28352,32 @@
    "heading": "All calendars in one view",
    "anchor": "all-calendars-in-one-view",
    "paragraphs": [
-    "All calendars at the bottom of the sidebar's Calendar tab shows the events of every calendar in the workspace together, as a month or a week: the calendar and timeline views of the databases you may open, synced calendars, device calendars and scheduled meetings. Every entry has its calendar's colour; calendars without one of their own get a fixed one.",
-    "In the list beside it (above it on phones, under Calendars) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so."
+    "All calendars at the bottom of the sidebar's Calendar tab shows the events of every calendar in the workspace together, as a month, a week or a week overview: the calendar and timeline views of the databases you may open, synced calendars, device calendars and scheduled meetings. Every entry has its calendar's colour; calendars without one of their own get a fixed one.",
+    "In the list beside it (above it on phones, under Calendars) you hide single calendars and show them again. Flowplan remembers that, and the view you chose, on this device. A click opens the event; move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "Planning a meeting from the calendar",
+   "anchor": "planning-a-meeting-from-the-calendar",
+   "paragraphs": [
+    "With scheduled meetings switched on, and if you may edit in the workspace, you plan them right here:",
+    "– Double-click a free time in the week to open Plan a meeting with the day and the start, to the half hour. With the keyboard, choose the hour and press Enter.",
+    "– + on a day (month, week overview) and All day + (week) open the dialog for an all-day meeting on that day. On phones, + Meeting is above the day's list in the month.",
+    "You stay in the calendar afterwards, and the meeting shows on its day. A poll opens instead, as it has no time yet."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "Week numbers",
+   "anchor": "week-numbers",
+   "paragraphs": [
+    "Week numbers beside the choice of view shows the calendar weeks: before every row in the month, beside the month's name in the week and the week overview. A database's calendar view has the same switch; there it applies to the view. Which week is the first follows the week start:",
+    "Weeks start on Week 1",
+    "Monday by ISO 8601: the week with the year's first Thursday",
+    "Sunday as in the US: the week with 1 January"
    ]
   },
   {
@@ -40565,6 +40625,16 @@
   {
    "slug": "scheduled-meetings",
    "page": "Scheduled meetings",
+   "heading": "All-day meetings",
+   "anchor": "all-day-meetings",
+   "paragraphs": [
+    "With All day in the When step (or when editing), a meeting takes a day without a time, such as a team day. It is on that day for everyone, whatever their time zone, and the invitation's calendar file carries only the date. It has no call, no guest link and no reminder, and it takes up nobody's time: Find a time and your status pass over it. A room, however, is booked for the whole day. It can repeat; polls and booked appointments always have a time.",
+    "The quickest way to plan one is from “All calendars”. When you turn a meeting with a time into an all-day one, its guest link stops working."
+   ]
+  },
+  {
+   "slug": "scheduled-meetings",
+   "page": "Scheduled meetings",
    "heading": "Changing and cancelling",
    "anchor": "changing-and-cancelling",
    "paragraphs": [
@@ -43455,15 +43525,17 @@
    "heading": "Calendar",
    "anchor": "calendar",
    "paragraphs": [
-    "Month, week and day view by a date field.",
-    "– Week and day show an hourly grid with an all-day row and overlaps placed side by side.",
+    "Month, week and day by a date field.",
+    "– Week and day show an hourly grid with an all-day row and overlaps side by side.",
+    "– The Week overview shows the days as large cells without an hour grid: all-day records first, then those with a time. On phones in two columns, the eighth cell being the next week's first day. {since=0.17.1}",
+    "– Week numbers shows the calendar weeks: from Monday by ISO 8601, from Sunday week 1 is the one with 1 January. {since=0.17.1}",
     "– Move appointments in 15-minute steps, extend or shorten them at their edges.",
-    "– Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; the target day gets a dashed outline, Esc cancels. With the keyboard, Alt ←/→ moves a focused entry by one day, Alt ↑/↓ in the month view by one week.",
+    "– Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; Esc cancels. With the keyboard, Alt ←/→ moves a focused entry by one day, Alt ↑/↓ in the month view by one week.",
     "– A click on an hour creates an appointment, All day + an all-day record.",
-    "– Every view has its own time zone; without a setting the browser's applies. When it differs from your device's, it shows below the header; otherwise Time zone in the options opens the field. {since=0.11.0}",
-    "– The week start (Monday or Sunday) can be set per view; without a setting it follows the reader's language – Sunday in English (US), Monday otherwise.",
+    "– Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}",
+    "– The week start (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in English (US), Monday otherwise.",
     "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day.",
-    "– On a phone {since=0.11.0}: the top shows just ‹ Today › and the month; the icon beside it (Calendar options) opens view, week start, weekends, date, time zone and Subscribe. The month shows all seven days with the titles as short bars. Tap a day to see its records below – with the ⋮⋮ handle to move one to another day, the calendar icon for its date and + New for a record on that day. The week shows three days at a time and swipes sideways."
+    "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
    ]
   },
   {

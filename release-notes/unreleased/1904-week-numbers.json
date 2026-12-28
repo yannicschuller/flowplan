@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Kalender zeigen auf Wunsch die Kalenderwochen, einzuschalten in den Optionen der Kalenderansicht.",
+  "en": "Calendars can show week numbers, switched on in the calendar view's options.",
+  "fr": "Les calendriers peuvent afficher les numéros de semaine, à activer dans les options de la vue calendrier.",
+  "zh": "日历可以显示周数，在日历视图的选项中开启。",
+  "issues": [
+    1904
+  ]
+}

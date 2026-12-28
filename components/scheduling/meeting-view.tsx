@@ -25,7 +25,7 @@ import { joinCall } from "../calls/call-store";
 import { WaitingBanner } from "../calls/waiting-room";
 import { ContextMenu } from "../context-menu";
 import { GroupHeading, Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
-import { browserZone, formatDay, formatTime, formatWhen, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
+import { browserZone, formatDay, formatTime, formatWhen, formatWholeDay, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
 import { CalendarChanged } from "../appointments/calendar-question";
 import { HostChange } from "../appointments/host-change";
 import { placeLabel } from "../appointments/labels";
@@ -110,7 +110,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   const callsShown = moduleShownIn(hidden, "calls");
   const days: { label: string; items: MeetingListItem[] }[] = [];
   for (const i of upcoming) {
-    const label = dayLabel(t, i.start, now);
+    const label = dayLabel(t, i.day ? new Date(`${i.day}T12:00:00`).getTime() : i.start, now);
     if (days[days.length - 1]?.label === label) days[days.length - 1].items.push(i);
     else days.push({ label, items: [i] });
   }
@@ -129,8 +129,8 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
               <Hourglass size={16} aria-label={t("Abstimmung läuft", "Poll running")} />
             ) : (
               <>
-                <span>{formatTime(i.start, LOCALE_TAG)}</span>
-                <small>{formatTime(i.end, LOCALE_TAG)}</small>
+                <span>{i.allDay ? t("Ganztägig", "All day") : formatTime(i.start, LOCALE_TAG)}</span>
+                {!i.allDay && <small>{formatTime(i.end, LOCALE_TAG)}</small>}
               </>
             )}
           </span>
@@ -383,8 +383,8 @@ function MeetingDetailView({
             {m.status !== "poll" && (
               <p className="mv-when">
                 <CalendarBlank size={16} aria-hidden />
-                <span>{formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
-                <small>{zone}</small>
+                <span>{m.allDay ? formatWholeDay(when, m.timeZone, LOCALE_TAG) : formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
+                <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
               </p>
             )}
             {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={() => void load()} />}

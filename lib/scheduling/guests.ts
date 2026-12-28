@@ -29,7 +29,7 @@ import { moduleOffIn } from "../workspace-modules";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "../notification-fields";
 import type { Identity } from "../types";
 import { guestKey, readToken, signToken, validGuestKey } from "./tokens";
-import { meetingHash, meetingRow, requireMeeting, type MeetingRow } from "./meetings";
+import { meetingHash, meetingRow, requireMeeting, TEXTS, type MeetingRow } from "./meetings";
 
 // Where a guest came in: a meeting's guest link, or the link of a running
 // call (#974) – sched_guests.meeting_id or .link_id.
@@ -92,6 +92,7 @@ export async function setGuestLink(user: Identity, input: unknown) {
   const b = guestLinkInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   if (b.mode !== "off" && !(await guestsOn(m))) fail(403, GUEST_TEXTS.off);
+  if (b.mode !== "off" && m.all_day) fail(400, TEXTS.allDayCall);
   if (b.share) {
     const link = await one<{ workspace_id: string }>("SELECT p.workspace_id FROM share_links l JOIN pages p ON p.id=l.root_id WHERE l.token=? AND p.deleted_at IS NULL", b.share);
     if (!link || link.workspace_id !== m.workspace_id) fail(400, GUEST_TEXTS.share);

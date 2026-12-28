@@ -91,11 +91,12 @@ const slot = (map: Collected, userId: string) => {
   return entry;
 };
 
+// Whole-day meetings (#1901) are dates, not busy hours, like all-day records.
 async function meetingBlocks(map: Collected, userIds: string[], from: number, to: number, rule: MeetingRule, except?: string) {
   const answers = rule === "invited" ? "a.response<>'declined'" : "a.response IN ('accepted','tentative')";
   const people = JSON.stringify(userIds);
   const rows = await all<MeetingRow>(
-    `SELECT m.* FROM sched_meetings m WHERE m.status='scheduled' AND m.starts_at<? AND (m.ends_at IS NULL OR m.ends_at>?)
+    `SELECT m.* FROM sched_meetings m WHERE m.status='scheduled' AND m.all_day=0 AND m.starts_at<? AND (m.ends_at IS NULL OR m.ends_at>?)
        AND (m.organizer_id IN ${sql.jsonValues()} OR EXISTS(SELECT 1 FROM sched_attendees a WHERE a.meeting_id=m.id AND a.user_id IN ${sql.jsonValues()} AND ${answers}))
      LIMIT 2000`,
     to,

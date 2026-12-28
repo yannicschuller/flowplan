@@ -3312,6 +3312,10 @@ export function migrateScheduling(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS sched_actions(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,task_key TEXT NOT NULL,record_page TEXT,row_id TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,PRIMARY KEY(page_id,task_key));
     CREATE INDEX IF NOT EXISTS sched_actions_meeting ON sched_actions(meeting_id);
     CREATE TABLE IF NOT EXISTS sched_sent(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,start_ms INTEGER NOT NULL,PRIMARY KEY(meeting_id,start_ms));`);
+  // Whole-day meetings (#1901): start_local at 00:00, a day long; an older
+  // version ignores the column and shows midnight to midnight.
+  if (!(d.prepare("PRAGMA table_info(sched_meetings)").all() as { name: string }[]).some((c) => c.name === "all_day"))
+    d.exec("ALTER TABLE sched_meetings ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0");
   // Invitations carry an iCalendar part (METHOD:REQUEST/CANCEL) – mail_queue.ics.
   if (!(d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).some((c) => c.name === "ics"))
     d.exec("ALTER TABLE mail_queue ADD COLUMN ics TEXT");

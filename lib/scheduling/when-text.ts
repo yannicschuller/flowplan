@@ -13,12 +13,15 @@ export function meetingWhen(at: number, minutes: number, zone: string, tag: stri
   const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, withClock({ ...o, hour: "2-digit", minute: "2-digit", timeZone: zone }, clock)).format(ms);
   return `${fmt(at, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} – ${fmt(at + minutes * 60_000, {})} (${zone})`;
 }
+// The day of a whole-day meeting (#1901), always read in the meeting's zone:
+// it is that day for everyone.
+export const meetingDay = (at: number, zone: string, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: zone }).format(at);
 // The params a meeting notification keeps for that (strings, like all params).
-export function meetingWhenParams(at: number, minutes: number, zone: string) {
-  return { start: String(at), minutes: String(minutes), zone };
+export function meetingWhenParams(at: number, minutes: number, zone: string, allDay = false) {
+  return { start: String(at), minutes: String(minutes), zone, ...(allDay ? { allDay: "1" } : {}) };
 }
 // The same back from the params; null for notifications from before.
-export function meetingWhenOf(p: Record<string, string>): { at: number; minutes: number; zone: string } | null {
+export function meetingWhenOf(p: Record<string, string>): { at: number; minutes: number; zone: string; allDay?: true } | null {
   const at = Number(p.start), minutes = Number(p.minutes);
   if (!p.start || !p.zone || !Number.isFinite(at) || !Number.isFinite(minutes)) return null;
   try {
@@ -26,5 +29,5 @@ export function meetingWhenOf(p: Record<string, string>): { at: number; minutes:
   } catch {
     return null;
   }
-  return { at, minutes, zone: p.zone };
+  return { at, minutes, zone: p.zone, ...(p.allDay === "1" ? { allDay: true as const } : {}) };
 }

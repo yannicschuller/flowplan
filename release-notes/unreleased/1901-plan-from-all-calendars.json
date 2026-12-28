@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "In „Alle Kalender“ planst du ein Meeting direkt am Tag: mit einem Doppelklick auf eine freie Uhrzeit oder dem „+“ eines Tages. Meetings können jetzt auch ganztägig sein.",
+  "en": "In “All calendars” you plan a meeting right on the day: double-click a free time or use a day's “+”. Meetings can now last all day, too.",
+  "fr": "Dans « Tous les calendriers », planifiez une réunion directement sur le jour : double-cliquez sur une heure libre ou utilisez le « + » d’un jour. Une réunion peut aussi durer toute la journée.",
+  "zh": "在“所有日历”中可直接在某一天安排会议：双击空闲时间，或点按当天的“+”。会议现在也可以是全天的。",
+  "issues": [
+    1901
+  ]
+}

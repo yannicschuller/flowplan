@@ -7,7 +7,7 @@ import { clockOptions } from "@/lib/clock";
 import type { EventRoom } from "@/lib/rooms/types";
 
 export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
-export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean; callRunning: boolean };
+export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean; callRunning: boolean; allDay?: true; day?: string };
 export type MeetingDetail = {
   id: string;
   workspaceId: string;
@@ -17,6 +17,8 @@ export type MeetingDetail = {
   start: string;
   timeZone: string;
   duration: number;
+  // A whole day (#1901): no call, no reminder.
+  allDay?: boolean;
   rule: Recurrence | null;
   startsAt: number;
   endsAt: number | null;
@@ -106,6 +108,8 @@ export function formatWhen(ms: number, minutes: number, zone: string, tag: strin
   const end = new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short", timeZone: zone })).format(ms + minutes * 60_000);
   return `${day} – ${end}`;
 }
+// A whole-day meeting: its day in its own zone, the same for everyone.
+export const formatWholeDay = (ms: number, zone: string, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: zone }).format(ms);
 // One moment: "22. Dez. 2026, 14:05".
 export const formatMoment = (ms: number, tag: string, zone?: string) => new Intl.DateTimeFormat(tag, clockOptions({ dateStyle: "medium", timeStyle: "short", ...(zone ? { timeZone: zone } : {}) })).format(ms);
 export const formatDay = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }).format(ms);

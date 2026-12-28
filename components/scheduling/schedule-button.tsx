@@ -9,7 +9,9 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 import { useT } from "../i18n";
 
 export const PLAN_MEETING_EVENT = "flowplan:plan-meeting";
-export type PlanMeeting = { calendar?: { pageId: string; viewId: string }; start?: number };
+// `allDay`: opens as a whole-day meeting. `onPlanned`: stays where it was
+// opened ("Alle Kalender", #1901) instead of going to the meeting.
+export type PlanMeeting = { calendar?: { pageId: string; viewId: string }; start?: number; allDay?: boolean; onPlanned?: () => void };
 export const planMeeting = (detail: PlanMeeting = {}) => window.dispatchEvent(new CustomEvent<PlanMeeting>(PLAN_MEETING_EVENT, { detail }));
 
 export function ScheduleButton({ pageId, viewId, editable }: { pageId: string; viewId: string; editable: boolean }) {

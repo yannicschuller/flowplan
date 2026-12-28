@@ -781,6 +781,8 @@ export type View = {
     timeZone: string;
     weekStart?: "monday" | "sunday";
     showWeekends?: boolean;
+    overview?: boolean;
+    weekNumbers?: boolean;
   };
   filters: ({
     field: string;
@@ -5343,6 +5345,8 @@ export type CommandDatabaseUpdate = {
       timeZone: string;
       weekStart?: "monday" | "sunday";
       showWeekends?: boolean;
+      overview?: boolean;
+      weekNumbers?: boolean;
     };
     filters: ({
       field: string;
@@ -6852,7 +6856,7 @@ export type CommandChatReceiptsResult = {
   receipts: boolean;
 };
 
-/** Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). `room`: a meeting room for its times (since 0.16.0, `GET /api/rooms`; 409 when it is taken, as `POST /api/rooms/booking`). Returns the meeting as `GET /api/scheduling/meeting` shows it. */
+/** Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). `allDay` (since 0.17.1): the whole day of `start` in `timeZone` – `duration` is ignored, there is no call, guest link or reminder, it blocks nobody's time, and the calendar file carries dates only; not for a poll. `room`: a meeting room for its times (since 0.16.0, `GET /api/rooms`; 409 when it is taken, as `POST /api/rooms/booking`). Returns the meeting as `GET /api/scheduling/meeting` shows it. */
 export type CommandSchedulingCreate = {
   action: "scheduling.create";
   workspaceId: string;
@@ -6862,6 +6866,7 @@ export type CommandSchedulingCreate = {
   start: string;
   timeZone: string;
   duration: number;
+  allDay?: boolean;
   rule?: {
     freq: "daily" | "weekly" | "monthly" | "yearly";
     interval: number;
@@ -6893,7 +6898,7 @@ export type CommandSchedulingCreateResult = {
   [key: string]: unknown;
 };
 
-/** Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. `room` (since 0.16.0): another meeting room, null gives it back; left out, the booking follows a new time – 409 when the room is taken then. */
+/** Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. `room` (since 0.16.0): another meeting room, null gives it back; left out, the booking follows a new time – 409 when the room is taken then. `allDay` (since 0.17.1): a whole day, or a time again; a guest link goes with it. */
 export type CommandSchedulingUpdate = {
   action: "scheduling.update";
   meetingId: string;
@@ -6907,6 +6912,7 @@ export type CommandSchedulingUpdate = {
   start?: string;
   timeZone?: string;
   duration?: number;
+  allDay?: boolean;
   rule?: unknown;
   members?: string[];
   emails?: {
@@ -7769,7 +7775,7 @@ export class FlowplanClient {
   }>("POST", `/api/rooms/checkin`, { json: body }, options);
   }
 
-  /** Scheduled meetings of a workspace — The meetings you organise, are invited to or moderate, one item per occurrence in [`from`, `to`) (epoch ms, at most 400 days), and polls still running. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meetings) */
+  /** Scheduled meetings of a workspace — The meetings you organise, are invited to or moderate, one item per occurrence in [`from`, `to`) (epoch ms, at most 400 days), and polls still running. Whole-day meetings carry `allDay` and `day` (YYYY-MM-DD, since 0.17.1). Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meetings) */
   async schedulingMeetings(query: { workspace: string; from: number; to: number }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/scheduling/meetings`, { query }, options);
   }

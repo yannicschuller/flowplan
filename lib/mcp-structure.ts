@@ -121,7 +121,7 @@ const settings = z.object({
   sidePanel: z.enum(["beside", "over"]).optional().describe("Side panel beside the view or over it"),
   hideEmptyGroups: z.boolean().optional(),
   groupSort: z.enum(["manual", "asc", "desc"]).optional().describe("Order of the groups"),
-  calendar: calendarSchema.partial().optional().describe("calendar: mode (month, week, day), timeZone, weekStart, showWeekends"),
+  calendar: calendarSchema.partial().optional().describe("calendar: mode (month, week, day), overview (true with mode week: the week overview without an hour grid), timeZone, weekStart, showWeekends, weekNumbers"),
   timeline: timelineSchema.partial().optional().describe("timeline: scale, showWeekends, dependencyField, milestoneField, labelFields … (properties by name or ID)"),
   gallery: z
     .object({
@@ -488,7 +488,11 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       const base = next.groupSettings ?? { hideEmpty: next.type !== "board", sort: "manual" as const, collapsed: [] };
       next.groupSettings = { ...base, ...(s.hideEmptyGroups !== undefined ? { hideEmpty: s.hideEmptyGroups } : {}), ...(s.groupSort ? { sort: s.groupSort } : {}) };
     }
-    if (s.calendar) next.calendar = { mode: "month", timeZone: "UTC", ...next.calendar, ...s.calendar };
+    if (s.calendar) {
+      next.calendar = { mode: "month", timeZone: "UTC", ...next.calendar, ...s.calendar };
+      // The overview belongs to the mode it was set with.
+      if (s.calendar.mode && s.calendar.overview === undefined) delete next.calendar.overview;
+    }
     if (s.timeline) next.timeline = { ...NEW_TIMELINE, ...next.timeline, ...resolveReferences({ ...s.timeline }, "timeline", fields) };
     if (s.gallery) {
       const given = resolveReferences({ ...s.gallery }, "gallery", fields) as Partial<NonNullable<View["gallery"]>>;
