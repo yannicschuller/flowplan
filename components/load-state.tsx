@@ -23,6 +23,12 @@ type FailedProps = {
   children?: ReactNode;
 };
 
+// When the connection came back. A request that failed without a network can
+// show here only after that moment – the event itself is then missed.
+let backAt = 0;
+const JUST_BACK_MS = 3000;
+if (typeof window !== "undefined") window.addEventListener("online", () => (backAt = Date.now()));
+
 export function LoadFailed({ error, name, onRetry, size, children }: FailedProps) {
   const t = useT();
   const { offline, headline, advice, again } = loadFailure(error, deviceOffline(), t);
@@ -31,7 +37,12 @@ export function LoadFailed({ error, name, onRetry, size, children }: FailedProps
   useEffect(() => {
     const back = () => retry.current();
     window.addEventListener("online", back);
-    return () => window.removeEventListener("online", back);
+    // After a moment, so a server that still refuses is not asked in a loop.
+    const late = Date.now() - backAt < JUST_BACK_MS ? setTimeout(back, 500) : undefined;
+    return () => {
+      window.removeEventListener("online", back);
+      clearTimeout(late);
+    };
   }, []);
   return (
     <EmptyState
