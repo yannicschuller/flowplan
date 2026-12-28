@@ -85,6 +85,7 @@ const CODE_ALLOWED = {
   "modules/notifications/mail.ts": "e-mails: no workspace look",
   "modules/notifications/weekly-digest.ts": "e-mails: no workspace look",
   "modules/publishing/share-image.tsx": "the brand's share image, the same on every Flowplan site (#1547)",
+  "modules/shared/default-accent.ts": "the default accent for the app widgets and the displays",
   "modules/mobile/mobile-widget-theme.ts": "the app widgets' colours without a workspace look (sent to the app)",
   "app/manifest.ts": "installed app: Flowplan's colours",
   "modules/publishing/web-manifest.ts": "installed app: Flowplan's colours without a branding accent (#1127)",
