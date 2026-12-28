@@ -76,6 +76,8 @@ export function ChartPanel({ view, close }: { view: SheetView; close: () => void
 }
 
 function Form({ view, version, spec, kind, set }: { view: SheetView; version: string; spec: Spec; kind: Kind; set: (spec: Spec) => void }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT(),
     round = isRound(kind),
     group: Grouping = spec.group ?? "";

@@ -92,6 +92,8 @@ export function useTerms(view: SheetView): Terms {
 }
 // The cells something is for: those selected, until somebody types others.
 export function useAreas(view: SheetView, fixed?: Area[]) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const [text, setText] = useState(fixed ? shortNames(fixed) : null);
   const shown = text ?? shortName(view.selection().a);

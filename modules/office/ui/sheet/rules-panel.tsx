@@ -170,6 +170,8 @@ function Sample({ draft, hex, children }: { draft: Draft; hex: (color: Color) =>
 // ---- The panel ----
 
 export function RulesPanel({ view, close }: { view: SheetView; close: () => void }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const terms = useTerms(view);

@@ -208,6 +208,30 @@ test("sorting keeps the heading and moves whole rows, search finds and replaces"
   await end();
 });
 
+// The compiled editor kept what it had read first: the field said "A1" and the
+// buttons stayed as they were, whatever cell was chosen.
+test("the cell field and the toolbar follow the chosen cell", async ({ page }, info) => {
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  const name = page.getByRole("textbox", { name: "Zelle, zu der es geht" }),
+    bold = tools(page).getByRole("button", { name: /^Fett/ });
+  await goTo(page, "B2");
+  await expect(name).toHaveValue("B2");
+  await page.keyboard.press("ArrowDown");
+  await expect(name).toHaveValue("B3");
+  await expect(bold).not.toHaveAttribute("aria-pressed", "true");
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await goTo(page, "C5:D6");
+  await expect(name).toHaveValue("C5:D6");
+  await expect(bold).not.toHaveAttribute("aria-pressed", "true");
+  await goTo(page, "B3");
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await saved(page);
+  await end();
+});
+
 test("a dropdown list is made, chosen from with the keyboard and refuses other values", async ({ page }, info) => {
   const { file, end } = await workbook(page, info.project.name);
   await page.goto(`/#office/${file.id}`);
@@ -267,8 +291,8 @@ test("a Flowplan database is written into the sheet from the chosen cell on", as
   await page.goto(`/#office/${file.id}`);
   await ready(page);
   await goTo(page, "B2");
-  await data(page, /^Flowplan-Datenbank einfügen/);
-  const panel = page.getByRole("complementary", { name: "Flowplan-Datenbank einfügen" });
+  await data(page, /^K-Note-Datenbank einfügen/);
+  const panel = page.getByRole("complementary", { name: "K-Note-Datenbank einfügen" });
   await panel.getByRole("combobox", { name: "Datenbank" }).selectOption(db.id);
   await expect(panel.getByRole("combobox", { name: "Ansicht" })).toHaveValue("table");
   await panel.getByRole("button", { name: "Einfügen", exact: true }).click();

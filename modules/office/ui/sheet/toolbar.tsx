@@ -194,6 +194,8 @@ export function ColourButton({ label, value, empty, pick }: { label: string; val
 }
 
 export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Grid; show: (what: Shown) => void; find: () => void }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const { r, c } = view.selection(),

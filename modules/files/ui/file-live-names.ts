@@ -144,6 +144,8 @@ function subscribe(listener: () => void) {
 
 // The name a file card labelled `label` for the file at `src` shows.
 export function useLiveFileName(src: JsonValue | undefined, label: string): string {
+  // The compiler would keep the first name: only the version says it is another one.
+  "use no memo";
   useSyncExternalStore(subscribe, () => version, () => 0);
   const id = liveFileId(src);
   return id ? shownFileName(label, liveFileNames(id)) : label;

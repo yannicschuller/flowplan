@@ -14,6 +14,8 @@ import type { SheetView } from "./view";
 const SHOWN = 500;
 
 export function ListArrow({ view, grid }: { view: SheetView; grid: Grid }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const list = listHere(view),

@@ -124,6 +124,8 @@ function pulled(from: Rect, how: string, dx: number, dy: number): Rect {
 }
 
 export function Charts({ view, readOnly, editing, edit, leave }: { view: SheetView; readOnly: boolean; editing: boolean; edit: () => void; leave: () => void }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT(),
     now = useCharts(view),
     { charts, version } = now,

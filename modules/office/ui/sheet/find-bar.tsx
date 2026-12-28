@@ -10,6 +10,8 @@ import { nextHit, replaceAll, replaced, search, type Hit, type Search } from "./
 import type { SheetView } from "./view";
 
 export function FindBar({ view, replace, readOnly, close }: { view: SheetView; replace: boolean; readOnly: boolean; close: () => void }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const [query, setQuery] = useState(""),

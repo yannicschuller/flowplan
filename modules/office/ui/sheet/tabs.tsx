@@ -14,6 +14,8 @@ import { Colours, Item, Line, Menu, menuHost, placeAt, type Grid } from "./toolb
 import type { SheetView } from "./view";
 
 export function Tabs({ view, grid, readOnly }: { view: SheetView; grid: Grid; readOnly: boolean }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const sheets = view.book.sheets(),

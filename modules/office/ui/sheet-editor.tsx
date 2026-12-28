@@ -617,6 +617,8 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
 }
 
 function CellMenu({ view, readOnly, command, paste }: { view: SheetView; readOnly: boolean; command: (what: "copy" | "cut") => void; paste: (values?: boolean) => Promise<void> }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT();
   const { a, r, c } = view.selection(),
     [columns, rows] = [columnsOnly(a), rowsOnly(a)],
@@ -707,6 +709,8 @@ function CellMenu({ view, readOnly, command, paste }: { view: SheetView; readOnl
 
 // Which cell it is; typing another one goes there.
 function NameBox({ view, grid }: { view: SheetView; grid: Grid }) {
+  // The compiler would keep what is read from the workbook: it is always the same object.
+  "use no memo";
   const t = useT();
   useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot);
   const { a, r, c } = view.selection(),
