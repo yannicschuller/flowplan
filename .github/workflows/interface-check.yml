@@ -1,6 +1,7 @@
 # The interface in states the nightly gallery does not show, and axe-core
 # over every scene of it – by hand (Actions → Interface check → Run
-# workflow), never on a pull request and not a required check:
+# workflow), axe also once a week; never on a pull request and not a
+# required check:
 #
 #   states  the main views empty, full of untidy content, loading, failing,
 #           read-only, locked, and with German, Russian and Polish texts
@@ -14,6 +15,10 @@
 name: Interface check
 
 on:
+  # axe only, once a week on main: what a change broke for screen readers
+  # and keyboards shows without anyone starting it.
+  schedule:
+    - cron: "23 1 * * 1"
   workflow_dispatch:
     inputs:
       what:
@@ -47,7 +52,7 @@ jobs:
     steps:
       - id: plan
         env:
-          WHAT: ${{ inputs.what }}
+          WHAT: ${{ inputs.what || 'axe' }}
           ONLY: ${{ inputs.only }}
         run: |
           if ! [[ "$ONLY" =~ ^[A-Za-z0-9,\ -]*$ ]]; then echo "::error::only: words, commas and dashes"; exit 1; fi

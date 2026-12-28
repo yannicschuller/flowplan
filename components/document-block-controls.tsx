@@ -130,6 +130,7 @@ import { PAGE_CHIP, chipDisplay, chipsIn, setChipDisplay, type ChipDisplay } fro
 import EmojiPicker from "./emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/lib/text-direction";
 import { BlockMenu, usePhone, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
+import { showCopyRefused } from "./copy-refused";
 import { showToast } from "./toast";
 import { layerHost } from "./layer-host";
 import { CAPTION_KINDS, captionText } from "@/lib/block-captions";
@@ -1549,7 +1550,7 @@ export function DocumentBlockControls({
     }
     if (written) return done();
     // … else the asynchronous clipboard.
-    const failed = () => setError(t("Die Zwischenablage ist nicht verfügbar.", "The clipboard is not available."));
+    const failed = () => showCopyRefused(data.text);
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) return failed();
     navigator.clipboard
       .write([

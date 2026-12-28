@@ -55,6 +55,29 @@ test("Jira CSV: properties, subtasks, comments, attachments", async () => {
   assert.ok(db.views.some((v) => v.type === "board"));
 });
 
+test("Jira CSV: what is no clear date and no number stays as text, wherever the server stands", () => {
+  const read = (dates: string[], points: string[]) => {
+    const draft = parseJira(Papa.unparse([["Summary", "Issue key", "Created", "Custom field (Story Points)"], ...dates.map((d, i) => [`T${i}`, `W-${i}`, d, points[i]])]), "Web");
+    return ["Erstellt", "Story Points"].map((name) => {
+      const field = draft.fields.find((f) => f.name === name)!;
+      return [field.type, ...draft.records.map((r) => r.cells[field.id])];
+    });
+  };
+  assert.deepEqual(read(["03/04/2026", "05/04/2026"], ["3", "viele"]), [["text", "03/04/2026", "05/04/2026"], ["text", "3", "viele"]]);
+  // One value past the twelfth tells the whole column; empty cells do not count.
+  assert.deepEqual(read(["03/04/2026", "25/04/2026", ""], ["3", "", "1"]), [["date", "2026-04-03", "2026-04-25", ""], ["number", 3, null, 1]]);
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ["Europe/Berlin", "America/Los_Angeles"]) {
+      process.env.TZ = tz;
+      assert.deepEqual(read(["Oct 6, 2026 00:30", "Oct 7, 2026 23:30"], ["1", "2"])[0], ["date", "2026-10-06", "2026-10-07"]);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
 test("Trello JSON: lists, labels, checklists, comments", async () => {
   const board = {
     name: "Marketing",

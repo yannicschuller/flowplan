@@ -26,24 +26,32 @@ type FailedProps = {
 // When the connection came back. A request that failed without a network can
 // show here only after that moment – the event itself is then missed.
 let backAt = 0;
-const JUST_BACK_MS = 3000;
+// Requests that hung while the connection was gone fail only later still.
+const JUST_BACK_MS = 20_000;
 if (typeof window !== "undefined") window.addEventListener("online", () => (backAt = Date.now()));
 
-export function LoadFailed({ error, name, onRetry, size, children }: FailedProps) {
-  const t = useT();
-  const { offline, headline, advice, again } = loadFailure(error, deviceOffline(), t);
+// Tries again once the connection is back. `error`: what the last try said,
+// so a view that keeps this message mounted is asked again as well.
+function useRetryBackOnline(onRetry: () => void, error?: unknown) {
   const retry = useRef(onRetry);
   retry.current = onRetry;
   useEffect(() => {
     const back = () => retry.current();
     window.addEventListener("online", back);
     // After a moment, so a server that still refuses is not asked in a loop.
-    const late = Date.now() - backAt < JUST_BACK_MS ? setTimeout(back, 500) : undefined;
+    const since = Date.now() - backAt;
+    const late = since < JUST_BACK_MS ? setTimeout(back, since < 3000 ? 500 : 4000) : undefined;
     return () => {
       window.removeEventListener("online", back);
       clearTimeout(late);
     };
-  }, []);
+  }, [error]);
+}
+
+export function LoadFailed({ error, name, onRetry, size, children }: FailedProps) {
+  const t = useT();
+  const { offline, headline, advice, again } = loadFailure(error, deviceOffline(), t);
+  useRetryBackOnline(onRetry, error);
   return (
     <EmptyState
       className="load-failed"
@@ -118,6 +126,7 @@ export function LoadState({ children, ...failed }: FailedProps & { children: Rea
 export function SearchFailed({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   const offline = deviceOffline();
+  useRetryBackOnline(onRetry);
   return (
     <div className="search-failed" role="alert">
       <WarningCircle size={18} aria-hidden="true" />

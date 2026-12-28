@@ -11,7 +11,8 @@
 // (lib/data-steps.ts) drops what earlier versions left behind.
 import { all, run, sql } from "./db";
 import { versionHtml } from "./version-payload";
-import type { Field } from "./types";
+import { reconnectPairs } from "./relation-sync";
+import type { Field, Identity } from "./types";
 
 type Cells = Record<string, unknown>;
 const BATCH = 1000;
@@ -102,17 +103,18 @@ const shape = (f: Partial<Field>) => JSON.stringify([f.type ?? null, f.access ??
 // latest versions of the database that hold them – only where a property
 // comes back as it was (type, read and write rules, related database) and
 // only in records that have no value for it now.
-export async function restoreRemovedValues(pageId: string, before: Field[], after: Field[]) {
+export async function restoreRemovedValues(pageId: string, before: Field[], after: Field[], user: Identity) {
   const had = new Set(before.map((f) => f.id));
   const pending = new Map(after.filter((f) => !had.has(f.id)).map((f) => [f.id, f]));
   if (!pending.size) return 0;
   let restored = 0;
+  const pairs: { saved: unknown; fields: Set<string> }[] = [];
   for (const version of await all<{ html: string | null; html_gzip: Uint8Array | null }>(
     "SELECT html,html_gzip FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT 5",
     pageId,
   )) {
     if (!pending.size) break;
-    let data: { database?: { fields?: Partial<Field>[] }; rows?: { id?: unknown; cells?: unknown }[] };
+    let data: { database?: { fields?: Partial<Field>[] }; rows?: { id?: unknown; cells?: unknown }[]; relationPairs?: unknown };
     try {
       data = JSON.parse(versionHtml(version));
     } catch {
@@ -125,6 +127,7 @@ export async function restoreRemovedValues(pageId: string, before: Field[], afte
     });
     if (!found.length) continue;
     for (const f of found) pending.delete(f.id);
+    pairs.push({ saved: data.relationPairs, fields: new Set(found.map((f) => f.id)) });
     const values = new Map<string, Cells>();
     for (const r of Array.isArray(data.rows) ? data.rows : []) {
       const cells = cellsOf(r?.cells);
@@ -152,5 +155,7 @@ export async function restoreRemovedValues(pageId: string, before: Field[], afte
         restored++;
       }
   }
+  // Two-way relations follow each other again.
+  for (const { saved, fields } of pairs) await reconnectPairs(user, pageId, saved, fields);
   return restored;
 }

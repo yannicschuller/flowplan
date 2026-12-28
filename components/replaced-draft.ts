@@ -1,6 +1,6 @@
 "use client";
 import { tr } from "@/lib/locale-tag";
-import { copyToClipboard } from "./clipboard-fallback";
+import { copyOrShow } from "./copy-refused";
 import { showToast } from "./toast";
 
 // Two people wrote the same text at once (a sticky note, a cell of a
@@ -12,7 +12,7 @@ export function tellOverwritten(typed: string) {
     tone: "error",
     text: tr("Jemand hat gleichzeitig denselben Text geändert. Deiner wurde ersetzt:", "Someone changed the same text at the same time. Yours was replaced:"),
     detail: typed.length > 120 ? `${typed.slice(0, 120)}…` : typed,
-    action: { label: tr("Kopieren", "Copy"), run: () => void copyToClipboard(typed) },
+    action: { label: tr("Kopieren", "Copy"), run: () => void copyOrShow(typed) },
     duration: 30_000,
   });
 }

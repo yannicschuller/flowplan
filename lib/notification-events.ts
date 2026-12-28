@@ -2,6 +2,7 @@
 // for a webhook event from the database: record and page titles, property
 // names and readable values of what changed, the address in Flowplan, and
 // the due records of a workspace for the daily digest.
+import { recordTitle } from "./record-title";
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
 import { cellLabel } from "./cell-label";
@@ -34,13 +35,12 @@ const viewsOf = async (pageId: string) => {
     return [];
   }
 };
-export const titleOf = (fields: Field[], cells: Cells) => cellText(cells[fields[0]?.id || "title"]).trim();
 
 // Titles of related records as `reader` (the person a webhook speaks for)
 // may read them: records of the relation's database only, a database they
 // may open (not behind a PIN they have not entered), never private records
 // (the channel is not a person) nor records hidden from them.
-async function relatedTitles(field: Field, ids: string[], reader: Identity | null | undefined) {
+async function relatedTitles(field: Field, ids: string[], reader: Identity | null | undefined, lang: Locale) {
   if (!reader || !field.relationPage || !ids.length) return [];
   const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", field.relationPage);
   if (!page || !(await pageRole(reader, page)) || (await journalLocked(reader, page))) return [];
@@ -51,7 +51,7 @@ async function relatedTitles(field: Field, ids: string[], reader: Identity | nul
       page.id,
     ))).filter((r): r is NonNullable<typeof r> => !!r);
   const target = await fieldsOf(page.id);
-  return (await visibleRows(reader, page, stored)).map((r) => titleOf(target, JSON.parse(r.cells)));
+  return await mapAsync(await visibleRows(reader, page, stored), async (r) => await recordTitle(target, JSON.parse(r.cells), lang));
 }
 
 // A cell as people read it: names instead of user IDs, ✓ for checkboxes.
@@ -66,7 +66,7 @@ async function display(field: Field, value: unknown, reader: Identity | null | u
   }
   if (field.type === "relation") {
     const ids = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string").slice(0, 10);
-    return (await relatedTitles(field, ids, reader)).filter(Boolean).join(", ");
+    return (await relatedTitles(field, ids, reader, lang)).filter(Boolean).join(", ");
   }
   if (field.type === "number") return cellLabel(field, value, { tag: localeTag(lang) });
   if (field.type === "checklist") return cellLabel(field, value);
@@ -107,7 +107,7 @@ export async function buildNotice(event: NoticeEvent, data: Record<string, unkno
   const fields = await fieldsOf(pageId);
   const stored = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId);
   const cells = (data.cells && typeof data.cells === "object" ? data.cells : stored ? JSON.parse(stored.cells) : {}) as Cells;
-  notice.title = fields[0]?.type === "number" ? cellLabel(fields[0], cells[fields[0].id], { tag: localeTag(lang) }) : titleOf(fields, cells);
+  notice.title = await recordTitle(fields, cells, lang);
   const shown =
     event === "row.updated"
       ? fields.filter((f) => Array.isArray(data.changed) && data.changed.includes(f.id))
@@ -149,7 +149,7 @@ export async function dueItems(workspaceId: string, pageId: string | null, day: 
       if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
       const date = value.slice(0, 10);
       if (date > day || isDone(rule, cells)) continue;
-      items.push({ pageId: page.id, rowId: row.id, title: titleOf(fields, cells), page: page.title, due: date, url: recordUrl(page.id, row.id), overdue: date < day });
+      items.push({ pageId: page.id, rowId: row.id, title: await recordTitle(fields, cells), page: page.title, due: date, url: recordUrl(page.id, row.id), overdue: date < day });
     }
   }
   return items.sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title)).slice(0, limit);

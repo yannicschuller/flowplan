@@ -160,3 +160,44 @@ test("presentation: the title that went is told to its author", () => {
   assert.deepEqual(mine.receive([table("A", "B", 8, "0,1")], false, 10), []);
   assert.deepEqual(mine.receive([table("", "BB", 8, "0,1")], false, 11), ["A"]);
 });
+
+test("whiteboard: a text written offline, the window opened again, is told as lost too", () => {
+  const start = new Y.Doc();
+  (start.getMap("items") as Items).set("n", new Y.Map<unknown>(Object.entries({ type: "sticky", x: 0, text: "Eins" })));
+  const base = Y.encodeStateAsUpdate(start);
+  const write = (client: number, ...texts: string[]) => {
+    const doc = new Y.Doc();
+    doc.clientID = client;
+    Y.applyUpdate(doc, base);
+    const before = Y.encodeStateVector(doc);
+    for (const text of texts) (doc.getMap("items") as Items).get("n")!.set("text", text);
+    return Y.encodeStateAsUpdate(doc, before);
+  };
+  const open = () => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, base, "remote");
+    const lost: string[] = [];
+    const { kept } = watchTexts(doc.getMap("items") as Items, { lost: (text) => lost.push(text) });
+    return { doc, lost, text: () => (doc.getMap("items") as Items).get("n")!.get("text"), keep: (update: Uint8Array) => (Y.applyUpdate(doc, update, "remote"), kept(update)) };
+  };
+  for (const [mine, theirs] of [[1, 2], [2, 1]])
+    for (const keptFirst of [true, false]) {
+      const own = write(mine, "Mei", "Meins"),
+        other = write(theirs, "Ihres"),
+        window = open();
+      if (keptFirst) window.keep(own);
+      Y.applyUpdate(window.doc, other, "remote");
+      if (!keptFirst) window.keep(own);
+      assert.deepEqual(window.lost, window.text() === "Meins" ? [] : ["Meins"], `${mine}/${theirs}, ${keptFirst}`);
+    }
+  // Somebody who had read it changed it: nothing went unseen.
+  const own = write(1, "Meins"),
+    reader = new Y.Doc();
+  Y.applyUpdate(reader, base);
+  Y.applyUpdate(reader, own);
+  (reader.getMap("items") as Items).get("n")!.set("text", "Meins, ergänzt");
+  const window = open();
+  Y.applyUpdate(window.doc, Y.encodeStateAsUpdate(reader), "remote");
+  window.keep(own);
+  assert.deepEqual(window.lost, []);
+});

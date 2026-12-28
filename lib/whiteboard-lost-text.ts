@@ -43,5 +43,29 @@ export function watchTexts(items: Y.Map<Y.Map<unknown>>, on: { lost: (text: stri
     }
   };
   items.observeDeep(observe);
-  return () => items.unobserveDeep(observe);
+  // Texts of this person kept on the device by an earlier window (`update`,
+  // just applied to the document): theirs as if written here, so what went
+  // in between or goes later is told as well.
+  const kept = (update: Uint8Array) => {
+    const doc = items.doc!,
+      written = new Map<string, { id: Y.ID; text: string }>();
+    for (const struct of Y.decodeUpdate(update).structs) {
+      if (!(struct instanceof Y.Item) || !(struct.content instanceof Y.ContentAny)) continue;
+      const text = struct.content.arr.at(-1);
+      // The struct in the document knows its element, also once replaced.
+      const item = typeof text === "string" && struct.id.clock < Y.getState(doc.store, struct.id.client) ? Y.getItem(doc.store, struct.id) : null;
+      if (!(item instanceof Y.Item) || item.parentSub !== "text" || !(item.parent instanceof Y.Map) || item.parent.parent !== items) continue;
+      const element = item.parent._item?.parentSub,
+        before = element && written.get(element);
+      if (element && (!before || before.id.client !== struct.id.client || before.id.clock < struct.id.clock)) written.set(element, { id: struct.id, text: text as string });
+    }
+    for (const [element, own] of written) {
+      const item = items.get(element),
+        entry = item && entryOf(item, "text");
+      if (!item || !entry || mine.has(element)) continue;
+      if (Y.compareIDs(entry.id, own.id)) mine.set(element, own);
+      else if (item.get("text") !== own.text && !builtOn(doc, entry, own.id)) on.lost(own.text, element);
+    }
+  };
+  return { stop: () => items.unobserveDeep(observe), kept };
 }

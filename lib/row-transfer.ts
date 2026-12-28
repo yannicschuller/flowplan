@@ -6,6 +6,7 @@
 // records with their content and files; a move keeps the record itself –
 // content, comments, versions, time and Git links travel with it – and
 // gives it a number in the new database. Its sub-pages go along (#231).
+import { requireTakeOut } from "./private-spaces";
 import { revokeRecordSharesOfRow } from "./record-share";
 import { moveRecordSubPages } from "./record-pages";
 import { escapeInline, isFormattedText, toPlain } from "./inline-markdown";
@@ -151,6 +152,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
   await requireUnlocked(user, source);
   await requireUnlocked(user, target);
   if (target.locked || (b.mode === "move" && source.locked)) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
+  if (b.mode === "move") await requireTakeOut(user, source.space_id as string, target.space_id as string);
   const sourceFields = await fieldsOf(source.id);
   const targetFields = await fieldsOf(target.id);
   const targetBefore = structuredClone(targetFields);

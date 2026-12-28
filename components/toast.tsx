@@ -36,6 +36,9 @@ export type ToastInput = {
   duration?: number;
   // A text to select and copy by hand (components/copy-refused.tsx).
   copy?: string;
+  // Stands until it is dealt with ("Not saved"): another message covers it
+  // only for as long as that one shows.
+  stays?: boolean;
   // About the missing connection: goes once it is back.
   offline?: boolean;
 };
@@ -44,18 +47,23 @@ type Shown = ToastInput & { id: number; tone: ToastTone };
 export const UNDO_MS = 6000;
 export const UNDO_COMBO = "Mod+Z";
 let current: Shown | null = null;
+// The message that stays, while another one covers it.
+let covered: Shown | null = null;
 let serial = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export function showToast(input: ToastInput) {
+  covered = input.stays ? null : current?.stays ? current : covered;
   current = { ...input, tone: input.tone || "info", id: ++serial };
   emit();
   return current.id;
 }
 export function dismissToast(id?: number) {
+  if (id !== undefined && covered?.id === id) covered = null;
   if (id !== undefined && current?.id !== id) return;
-  current = null;
+  current = covered;
+  covered = null;
   emit();
 }
 // "… gelöscht · Rückgängig": undo() takes the change back.

@@ -28,6 +28,7 @@ export function createNotSaved() {
         detail,
         tone: "error",
         duration: STAYS_MS,
+        stays: true,
         action: {
           label: tr("Erneut speichern", "Save again"),
           run: () => {

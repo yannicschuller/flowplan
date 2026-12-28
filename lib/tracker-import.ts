@@ -54,8 +54,11 @@ function day(value: string, reading?: ColumnReading) {
   }
   const slashed = readColumnDate(v, reading);
   if (slashed) return slashed.slice(0, 10);
-  const parsed = Date.parse(v);
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
+  // "03/04/2026" with nothing to tell the day from the month is no clear date.
+  if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d/.test(v)) return "";
+  const parsed = new Date(v);
+  // The day as written, wherever the server stands.
+  return Number.isFinite(parsed.getTime()) ? [parsed.getFullYear(), parsed.getMonth() + 1, parsed.getDate()].map((n) => String(n).padStart(2, "0")).join("-") : "";
 }
 
 /* ---------- Jira ---------- */
@@ -106,11 +109,17 @@ export function parseJira(csv: string, title = "Jira"): Draft {
   // Every date of an export has the same format, so all of them tell it.
   const days = columnReading(lines.flatMap((l) => ["Created", "Due date", "Resolved"].map((name) => first(l, name))));
   const numbers = columnReading(lines.map((l) => first(l, pointsColumn)));
+  // A column with values that are no number or no clear date stays text, as
+  // in every other import.
+  for (const [field, name] of [[f.created, "Created"], [f.due, "Due date"], [f.resolved, "Resolved"]] as const)
+    if (lines.some((l) => first(l, name) && !day(first(l, name), days))) field.type = "text";
+  if (lines.some((l) => first(l, pointsColumn) && readColumnNumber(first(l, pointsColumn), numbers) === null)) f.points.type = "text";
+  const dated = (l: string[], field: Field, name: string) => (field.type === "text" ? first(l, name).trim() : day(first(l, name), days));
   const records = lines.map((l): Record_ => {
     const comments = many(l, "Comment").map((c) => {
       // "06/Oct/26 10:15 AM;557058:abc;Text"
       const [at, author, ...text] = c.split(";");
-      return text.length ? { at: day(at, days), author: author || "", text: text.join(";") } : { at: "", author: "", text: c };
+      return text.length ? { at: day(at, days) || at.trim(), author: author || "", text: text.join(";") } : { at: "", author: "", text: c };
     });
     const attachments = many(l, "Attachment").map((a) => {
       const parts = a.split(";");
@@ -123,7 +132,7 @@ export function parseJira(csv: string, title = "Jira"): Draft {
       (links.length
         ? `<h3>${escaped(ct("Anhänge", "Attachments"))}</h3><ul>${links.map((a) => `<li><a href="${escaped(a.url)}">${escaped(a.name)}</a></li>`).join("")}</ul>`
         : "");
-    const points = readColumnNumber(first(l, pointsColumn), numbers);
+    const points = f.points.type === "text" ? first(l, pointsColumn).trim() : readColumnNumber(first(l, pointsColumn), numbers);
     return {
       key: first(l, "Issue key"),
       ref: first(l, "Issue id"),
@@ -139,9 +148,9 @@ export function parseJira(csv: string, title = "Jira"): Draft {
         [f.labels.id]: unique(many(l, "Labels")),
         [f.sprint.id]: many(l, "Sprint").at(-1) || "",
         [f.points.id]: points,
-        [f.created.id]: day(first(l, "Created"), days),
-        [f.due.id]: day(first(l, "Due date"), days),
-        [f.resolved.id]: day(first(l, "Resolved"), days),
+        [f.created.id]: dated(l, f.created, "Created"),
+        [f.due.id]: dated(l, f.due, "Due date"),
+        [f.resolved.id]: dated(l, f.resolved, "Resolved"),
       },
       html,
       comments,

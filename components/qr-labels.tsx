@@ -220,8 +220,8 @@ export default function QrLabelsDialog({
     <Modal open onClose={onClose} wide sheet title={t("QR-Etiketten drucken", "Print QR labels")} className="qr-labels-dialog">
       <p className="print-note muted">
         {selection
-          ? t(`Für die ${rows.length} ausgewählten Einträge.`, `For the ${rows.length} selected records.`)
-          : t(`Für die ${rows.length} Einträge der Ansicht „${viewName}“ – mit ihren Filtern, in ihrer Reihenfolge.`, `For the ${rows.length} records of the view “${viewName}” – with its filters, in its order.`)}{" "}
+          ? rows.length === 1 ? t("Für den ausgewählten Eintrag.", "For the selected record.") : t(`Für die ${rows.length} ausgewählten Einträge.`, `For the ${rows.length} selected records.`)
+          : rows.length === 1 ? t(`Für den einen Eintrag der Ansicht „${viewName}“ – mit ihren Filtern.`, `For the one record of the view “${viewName}” – with its filters.`) : t(`Für die ${rows.length} Einträge der Ansicht „${viewName}“ – mit ihren Filtern, in ihrer Reihenfolge.`, `For the ${rows.length} records of the view “${viewName}” – with its filters, in its order.`)}{" "}
         {t(
           "Gescannt öffnet ein Code seinen Eintrag für alle, die angemeldet sind und ihn sehen dürfen.",
           "Scanned, a code opens its record for everyone who is signed in and may see it.",

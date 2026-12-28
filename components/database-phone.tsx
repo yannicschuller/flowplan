@@ -1048,7 +1048,7 @@ export function PhoneSelectBar({
         </div>
       </div>
       {open && (
-        <Modal sheet open title={t(`${open.name} für ${count} Einträge`, `${open.name} for ${count} records`)} onClose={() => setOpen(null)} className="phone-bulk-sheet">
+        <Modal sheet open title={count === 1 ? t(`${open.name} für 1 Eintrag`, `${open.name} for 1 record`) : t(`${open.name} für ${count} Einträge`, `${open.name} for ${count} records`)} onClose={() => setOpen(null)} className="phone-bulk-sheet">
           <div className="phone-sheet-body">
             {editor(open.fieldId, value, setValue)}
             <div className="phone-sheet-actions">

@@ -106,7 +106,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
         setMessage(
           result.skipped
             ? t(`${result.changed} Einträge geändert, ${result.skipped} ohne Bearbeitungsrechte übersprungen.`, `${result.changed} entries changed, ${result.skipped} skipped without edit rights.`)
-            : t(`${result.changed} Einträge geändert.`, `${result.changed} entries changed.`),
+            : result.changed === 1 ? t("1 Eintrag geändert.", "1 entry changed.") : t(`${result.changed} Einträge geändert.`, `${result.changed} entries changed.`),
         );
       await load();
     } catch (e) {

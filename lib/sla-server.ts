@@ -12,6 +12,7 @@
 // notification ("sla") to the record's people (its person properties) and
 // the database's owners, the rules with the trigger "SLA at risk/missed"
 // and the event "record.sla" for workflows.
+import { recordTitle } from "./record-title";
 import { batchFact } from "./batch-facts";
 import { all, id, one, run, transaction } from "./db";
 import { cellText } from "./cell-text";
@@ -274,7 +275,7 @@ async function notifyPeople(ctx: Ctx, rowId: string, cells: Cells, target: SlaTa
     ctx.page.workspace_id,
   );
   for (const m of members) if ((await pageRole({ id: m.user_id } as Identity, ctx.page)) === "owner") people.add(m.user_id);
-  const title = cellText(cells[ctx.fields[0]?.id || "title"]).trim().slice(0, 200) || "Ohne Titel";
+  const title = (await recordTitle(ctx.fields, cells)).slice(0, 200) || "Ohne Titel";
   const field = slaField(ctx.fields);
   let sent = 0;
   for (const uid of people) {

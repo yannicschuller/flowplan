@@ -283,7 +283,8 @@ export async function copyPublication(user: Identity, input: unknown) {
     if (p.kind === "notebook") {
       // Its sheets, paper and handwriting, as visitors see them; pictures and
       // PDF backgrounds only those the publication serves.
-      for (const file of await all<{ id: string }>("SELECT id FROM files WHERE page_id=? AND deleted_at IS NULL", p.id)) await copyFile(`/api/files/${file.id}`);
+      // Files of other pages the sheets show (#947) come along the same way.
+      for (const file of await all<{ id: string }>("SELECT id FROM files WHERE (page_id=? OR id IN (SELECT file_id FROM file_links WHERE page_id=?)) AND deleted_at IS NULL", p.id, p.id)) await copyFile(`/api/files/${file.id}`);
       await copyNotebook(p.id, copy, fileIds, user.id);
       // Links on sheets to pages: to the copies, or gone.
       for (const sheet of await notebookSheets(copy))

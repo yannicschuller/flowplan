@@ -26,6 +26,7 @@
 // Everything goes through /api/admin/sftp-backup and the admin command
 // admin.settings, as the settings form does: same checks, same activity
 // log (never with a secret). A failure says what is saved and what not.
+import { counted } from "@/lib/counted";
 import { useEffect, useRef, useState } from "react";
 import { Cloud, HardDrives, Key, Password, ShieldCheck } from "@phosphor-icons/react";
 import {
@@ -810,7 +811,7 @@ function RunningView({ initial, onDone }: { initial: SftpState; onDone: () => vo
       ) : last ? (
         <SetupNote tone="ok" title={t("Die erste Sicherung ist fertig", "The first backup is done")}>
           <p>
-            {last.name} · {t(`${last.files} Dateien`, `${last.files} files`)}
+            {last.name} · {counted(t, "files", last.files)}
           </p>
           <p>
             <SpaceText space={state.status.space} />

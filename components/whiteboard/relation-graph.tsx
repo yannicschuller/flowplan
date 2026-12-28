@@ -5,6 +5,7 @@
 // connectors in a frame named after the start record. The frame remembers
 // the choice: "Aktualisieren" adds what is new, "Neu anordnen" lays the
 // whole graph out again. The walk and layout are lib/whiteboard-relation-graph.ts.
+import { counted } from "@/lib/counted";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowsClockwise, PencilSimple, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -48,8 +49,9 @@ async function insertGraph(board: BoardApi, spec: RelationGraphSpec, t: T) {
   const placed = board.insertDrafts(relationGraphDrafts(graph, spec, title));
   board.stopCapturing();
   board.fit(placed);
+  const lines = graph.edges.length;
   showToast({
-    text: t(`Diagramm eingefügt: ${graph.nodes.length} Einträge, ${graph.edges.length} Verbindungen`, `Diagram inserted: ${graph.nodes.length} records, ${graph.edges.length} links`),
+    text: `${t("Diagramm eingefügt:", "Diagram inserted:")} ${counted(t, "records", graph.nodes.length)}, ${lines === 1 ? t("1 Verbindung", "1 link||diagram") : t(`${lines} Verbindungen`, `${lines} links||diagram`)}`,
     ...(graph.truncated ? { detail: tooMany(t, graph.limit), duration: 9000 } : {}),
   });
 }

@@ -154,7 +154,9 @@ export default function GettingStarted({
                     const result = (await mutate({ action: "sample.remove" })) as { keptPages?: number } | undefined;
                     setNote(
                       result?.keptPages
-                        ? t(`Beispielseiten entfernt; ${result.keptPages} eigene Seiten bleiben im Bereich.`, `Sample pages removed; ${result.keptPages} pages of your own stay in the space.`)
+                        ? result.keptPages === 1
+                          ? t("Beispielseiten entfernt; 1 eigene Seite bleibt im Bereich.", "Sample pages removed; 1 page of your own stays in the space.")
+                          : t(`Beispielseiten entfernt; ${result.keptPages} eigene Seiten bleiben im Bereich.`, `Sample pages removed; ${result.keptPages} pages of your own stay in the space.`)
                         : t("Beispielbereich entfernt.", "Sample space removed."),
                     );
                   } catch (e) {

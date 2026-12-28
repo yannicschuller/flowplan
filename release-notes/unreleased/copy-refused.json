@@ -1,7 +1,7 @@
 {
   "section": "fixes",
-  "de": "Verweigert der Browser das Kopieren, steht der Link oder Text jetzt überall in einem ruhigen Hinweis zum Markieren, statt in einer roten Fehlermeldung oder gar nicht.",
-  "en": "When the browser refuses to copy, the link or text now stands in a calm note to select, everywhere, instead of in a red error or nowhere.",
-  "fr": "Si le navigateur refuse la copie, le lien ou le texte s’affiche désormais partout dans une note discrète à sélectionner, au lieu d’une erreur rouge ou de rien.",
-  "zh": "如果浏览器拒绝复制，链接或文本现在会统一显示在可选中的提示中，而不是红色错误或毫无提示。"
+  "de": "Verweigert der Browser das Kopieren, steht der Link oder Text jetzt in einem ruhigen Hinweis zum Markieren, statt in einer roten Fehlermeldung oder gar nicht.",
+  "en": "When the browser refuses to copy, the link or text now stands in a calm note to select, instead of in a red error or nowhere.",
+  "fr": "Si le navigateur refuse la copie, le lien ou le texte s’affiche désormais dans une note discrète à sélectionner, au lieu d’une erreur rouge ou de rien.",
+  "zh": "如果浏览器拒绝复制，链接或文本现在会显示在可选中的提示中，而不是红色错误或毫无提示。"
 }
