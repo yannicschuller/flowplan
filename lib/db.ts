@@ -1,4 +1,4 @@
-import { setupStorage, stopStorage } from "./storage";
+import { registerStorageKick, setupStorage, stopStorage } from "./storage";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync, statSync, unlinkSync } from "node:fs";
@@ -5130,6 +5130,7 @@ export function db() {
   if (restored)
     console.log(`Instanz wiederhergestellt; vorheriger Stand in ${restored}`);
   const d = new DatabaseSync(resolve(dir, "flowplan.sqlite"));
+  registerStorageKick(d);
   d.exec(
     "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;",
   );
@@ -5174,11 +5175,24 @@ export function db() {
   // After the open, through the asynchronous helpers (also on PostgreSQL,
   // dbContext.hooks.openPostgres below): uploads whose deletion was queued,
   // the object storage queue.
-  void (async () => {
-    await cleanDeletedFiles();
-    await setupStorage(d);
-  })().catch((error) => console.error("Dateispeicher: Einrichtung fehlgeschlagen", error));
+  void startStorage(d);
   return d;
+}
+// Another process may hold the write lock for longer than the busy timeout
+// (Litestream, a second server process): each step on its own, and the setup
+// again until it worked, or nothing would reach the bucket until a restart.
+const STORAGE_RETRY = 5_000;
+async function startStorage(d: DatabaseSync, clean = true) {
+  if (clean) await cleanDeletedFiles().catch((error) => console.error("Upload cleanup failed", error));
+  if (globalDb.flowplanDb !== d) return;
+  try {
+    await setupStorage(d);
+  } catch (error) {
+    console.error("Dateispeicher: Einrichtung fehlgeschlagen, neuer Versuch folgt", error);
+    setTimeout(() => {
+      if (globalDb.flowplanDb === d) void startStorage(d, false);
+    }, STORAGE_RETRY).unref();
+  }
 }
 // A worker thread's connection (lib/worker-pool.ts, #383): the file the
 // main thread opened and migrated, read-only – a WAL reader with snapshots
