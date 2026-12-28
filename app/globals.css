@@ -28612,6 +28612,28 @@ tr:hover .row-open-mark,
 .dashboard-value svg {
   color: var(--signal);
 }
+/* The look of a metric tile (#1809, modules/document-model/tile-look.ts): a
+   light tint and the number in one of the option colours
+   (modules/ui/ui/option-colors.css). */
+.dashboard-tile.colored {
+  background: color-mix(in srgb, var(--opt-bg) 45%, var(--bg));
+  border-color: color-mix(in srgb, var(--opt-line, var(--opt-fg)) 28%, var(--border));
+}
+[data-theme="dark"] .dashboard-tile.colored {
+  background: color-mix(in srgb, var(--opt-bg) 40%, var(--bg));
+}
+.dashboard-tile.colored :is(.dashboard-value, .dashboard-tile-header .page-tag-icon) {
+  color: var(--opt-line, var(--opt-fg));
+}
+.dashboard-tile.colored .dashboard-muted {
+  color: var(--secondary);
+}
+.dashboard-tile-header .page-tag-icon {
+  flex: none;
+}
+.dashboard-tile-header .page-tag-emoji {
+  font-size: var(--text-lg);
+}
 .dashboard-progress > span {
   display: block;
   height: 100%;

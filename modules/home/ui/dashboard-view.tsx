@@ -940,7 +940,7 @@ function TileEditor({
               </label>
             )}
             {type === "chart" && draft.kind !== "donut" && !seriesField && numberFields.length > 0 && (
-              <div className="tile-look-field" role="group" aria-label={t("Weitere Werte", "More values")}>
+              <div className="tile-look-field display-grid gap-2" role="group" aria-label={t("Weitere Werte", "More values")}>
                 <span>{t("Weitere Werte", "More values")}</span>
                 <ChartMeasures measures={measures} fields={numberFields} onChange={(next) => set({ measures: next.length ? next : undefined })} />
               </div>

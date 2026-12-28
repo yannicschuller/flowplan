@@ -245,9 +245,10 @@ export function ConfirmHost() {
                   {question?.suffix && <span className="confirm-prompt-suffix">{question.suffix}</span>}
                 </div>
                 {question?.choices && (
-                  <fieldset className="confirm-prompt-choices">
-                    <legend>{question.choices.label}</legend>
-                    <div className="segmented np-segmented">
+                  <fieldset className="confirm-prompt-choices m-0 mt-3.5 min-w-0 border-0 p-0">
+                    <legend className="mb-1.5 p-0 text-sm text-secondary-text">{question.choices.label}</legend>
+                    {/* Four do not fit in a row on a phone: two and two. */}
+                    <div className={`segmented np-segmented${question.choices.list.length === 4 ? " max-phone:*:basis-2/5" : ""}`}>
                       {question.choices.list.map(({ name, value: suggested }, i) => (
                         <label key={name} data-active={i === choice}>
                           <input

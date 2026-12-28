@@ -1285,6 +1285,27 @@
         "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
       }
     },
+    // A theme's colours in small, a dashboard tile's look and its page links. Allowed names: the shared
+    // classes of buttons and dashboard tiles, the option colours (option-swatch, vocabulary-color, opt-*)
+    // and the hooks of the gallery (tile-look-rule, tile-look-add, dashboard-link-row).
+    {
+      "files": ["modules/appearance/ui/theme-swatch.tsx", "modules/home/ui/dashboard-links.tsx", "modules/home/ui/tile-look-fields.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "button", "text-button", "icon-button", "dashboard-check", "dashboard-muted", "option-swatch", "vocabulary-color", "opt-*",
+              "tile-look-rule", "tile-look-add", "dashboard-link-row"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["grid-cols-[*"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
+      }
+    },
     {
       "files": ["modules/folders/ui/**", "modules/encrypted-folders/ui/**", "modules/file-versions/ui/**", "modules/unsent/ui/**", "modules/ui/ui/menu-switch.tsx"],
       "rules": {

@@ -1933,6 +1933,12 @@
 @source "../../databases/ui/relation-default-filter.tsx";
 @source "../../databases/ui/new-database-block.tsx";
 @source "../../onboarding/ui/onboarding-purpose.tsx";
+/* A theme's colours in small; a dashboard tile's look and its page links. A
+ * colour rule leaves out the colour's sample at 480px and below (inclusive). */
+@custom-variant tile-narrow (@media (width <= 30rem));
+@source "../../appearance/ui/theme-swatch.tsx";
+@source "../../home/ui/dashboard-links.tsx";
+@source "../../home/ui/tile-look-fields.tsx";
 @source "../../file-versions/ui";
 /* The file list follows its own width, also beside a panel. */
 @custom-variant folder-narrow (@container folder (width <= 38.75rem));
@@ -2153,6 +2159,15 @@
 @source inline("[@container_record-time_(width<=600px)]:[grid-area:2/2/auto/-1]");
 @source inline("[@container_record-time_(width<=600px)]:whitespace-normal [@container_record-time_(width<=600px)]:empty:hidden");
 @source inline("[background:color-mix(in_srgb,var(--swatch)_18%,var(--bg))]");
+/* The theme tiles of the introduction (modules/onboarding/ui/onboarding.tsx)
+   and a prompt's choices (modules/ui/ui/confirm-dialog.tsx), which no @source
+   scans: the parts inside .onboarding-theme-list and .confirm-prompt-choices. */
+@source inline("relative m-0 flex cursor-pointer flex-col items-center gap-2 rounded-(--radius-md) border border-border");
+@source inline("bg-background p-3 text-center text-md text-foreground wrap-anywhere hover:bg-hover");
+@source inline("data-active:border-primary data-active:bg-blue-light has-[input:focus-visible]:outline-2");
+@source inline("has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary");
+@source inline("absolute inset-0 h-full w-full opacity-0 mt-1.5 leading-body");
+@source inline("mb-1.5 p-0 text-sm text-secondary-text max-phone:*:basis-2/5");
 
 /* Partial JSX migrations outside the scanned files. */
 @source inline("-bottom-fixed-7 -left-fixed-10 -left-fixed-10000 -ml-fixed-7 -ml-fixed-8 -mt-fixed-12 -mt-fixed-2");
@@ -2306,7 +2321,7 @@
 @source inline("grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-42),_1fr))]");
 @source inline("grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-64),_1fr))]");
 @source inline("grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-84),_1fr))]");
-@source inline("grid-cols-[repeat(auto-fit,_minmax(0,_1fr))]");
+@source inline("grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] grid-cols-[repeat(auto-fit,_minmax(0,_1fr))]");
 @source inline("grid-cols-[repeat(auto-fit,_minmax(theme(--spacing-fixed-240),_1fr))]");
 @source inline("grid-cols-[theme(--spacing-fixed-14)_theme(--spacing-fixed-34)_theme(--spacing-fixed-14)_theme(--spacing-fixed-34)]");
 @source inline("grid-cols-[theme(--spacing-fixed-96)_minmax(0,_1fr)] grid-rows-[repeat(7,_auto)] h-(--mark)");

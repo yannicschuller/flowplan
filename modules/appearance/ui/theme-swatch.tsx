@@ -1,18 +1,17 @@
 "use client";
 // A theme as a small picture (its colours in light and dark) and its name as
 // shown to people: Settings → Themes and the introduction's first screen.
-import "@/modules/appearance/ui/theme-swatch.css";
 import { useCallback } from "react";
 import { FLOWPLAN_THEME, themeName, type ThemeEntry, type ThemeFile } from "@/modules/appearance/ui-theme";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 
 export function ThemeSwatch({ theme }: { theme: ThemeFile }) {
   return (
-    <span className="theme-swatch" aria-hidden>
+    <span className="inline-flex flex-none gap-0.5 overflow-hidden rounded-(--radius-sm) border border-border" aria-hidden>
       {(["light", "dark"] as const).map((mode) => {
         const c = theme.tokens.colors[mode];
         return (
-          <svg key={mode} viewBox="0 0 48 32" width="48" height="32" className="theme-swatch-mode">
+          <svg key={mode} viewBox="0 0 48 32" width="48" height="32" className="block">
             <rect width="48" height="32" fill={c.bg} />
             <rect width="14" height="32" fill={c.sidebar} />
             <rect x="19" y="7" width="22" height="3" rx="1.5" fill={c.text} />

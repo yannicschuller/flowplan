@@ -25,12 +25,16 @@ export function LinksTile({ links, shown, hidden = 0, pages, editing }: { links:
   return (
     <>
       {items.length > 0 ? (
-        <ul className="dashboard-links">
+        <ul className="m-0 display-grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,10.625rem),1fr))] gap-2 p-0">
           {items.map(({ link, page, title }, at) => (
             <li key={`${link.page}-${at}`}>
-              <a href={`/#page=${page.id}`} title={title || undefined}>
-                <PageIcon name={shownPageIcon(page.icon, page.kind)} size={18} />
-                <span>{title || t("Ohne Titel", "Untitled")}</span>
+              <a
+                href={`/#page=${page.id}`}
+                title={title || undefined}
+                className="flex min-h-10 min-w-0 items-center gap-2 rounded-(--radius-sm) border border-border px-3 py-1 font-medium text-foreground no-underline hover-hover:hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <PageIcon name={shownPageIcon(page.icon, page.kind)} size={18} className="flex-none" />
+                <span className="truncate">{title || t("Ohne Titel", "Untitled")}</span>
               </a>
             </li>
           ))}
@@ -50,12 +54,12 @@ export function LinksFields({ links, hidden = 0, pages, onChange }: { links: Til
   const choices = pages.filter((p) => !p.journal_date);
   const change = (at: number, patch: Partial<TileLink>) => onChange(links.map((link, i) => (i === at ? { ...link, ...patch } : link)));
   return (
-    <div className="dashboard-link-fields" role="group" aria-label={t("Seiten", "Pages")}>
+    <div className="display-grid gap-2" role="group" aria-label={t("Seiten", "Pages")}>
       <span>{t("Seiten", "Pages")}</span>
       {links.map((link, at) => {
         const page = choices.find((p) => p.id === link.page);
         return (
-          <div className="dashboard-link-row" key={at}>
+          <div className="dashboard-link-row display-grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-center gap-2" key={at}>
             <Select aria-label={t("Seite", "Page")} value={link.page} onChange={(e) => change(at, { page: e.target.value })}>
               <option value="">{t("Auswählen …", "Choose …")}</option>
               {link.page && !page && <option value={link.page}>{t("Nicht verfügbar", "Not available")}</option>}
@@ -66,6 +70,7 @@ export function LinksFields({ links, hidden = 0, pages, onChange }: { links: Til
               ))}
             </Select>
             <input
+              className="w-full min-w-0"
               aria-label={t("Eigener Name (optional)", "Own name (optional)")}
               placeholder={t("Eigener Name (optional)", "Own name (optional)")}
               maxLength={80}
@@ -82,7 +87,7 @@ export function LinksFields({ links, hidden = 0, pages, onChange }: { links: Til
         );
       })}
       {links.length + hidden < MAX_TILE_LINKS && (
-        <button type="button" className="text-button" onClick={() => onChange([...links, { page: "", label: "" }])}>
+        <button type="button" className="text-button justify-self-start" onClick={() => onChange([...links, { page: "", label: "" }])}>
           <Plus size={14} aria-hidden="true" /> {t("Seite hinzufügen", "Add page")}
         </button>
       )}

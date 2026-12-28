@@ -406,18 +406,29 @@ export function Onboarding<RefreshResult>({
                   ))}
                 </div>
               </div>
-              <div className="onboarding-themes">
+              <div>
                 <span className="onboarding-label block mb-fixed-6 [font-size:var(--text-md)] text-secondary-text" id="onboarding-themes-label">{t("Theme", "Theme")}</span>
-                <div className="onboarding-theme-list" role="radiogroup" aria-labelledby="onboarding-themes-label" aria-describedby="onboarding-themes-hint">
+                <div className="onboarding-theme-list display-grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-2" role="radiogroup" aria-labelledby="onboarding-themes-label" aria-describedby="onboarding-themes-hint">
                   {[...BUILTIN_THEMES, ...(ownTheme ? [ownTheme] : [])].map((entry) => (
-                    <label key={entry.id} data-active={activeTheme === entry.id || undefined}>
-                      <input type="radio" name="onboarding-ui-theme" checked={activeTheme === entry.id} onChange={() => pickTheme(entry.id)} />
+                    <label
+                      key={entry.id}
+                      data-active={activeTheme === entry.id || undefined}
+                      className="relative m-0 flex cursor-pointer flex-col items-center gap-2 rounded-(--radius-md) border border-border bg-background p-3 text-center text-md text-foreground wrap-anywhere hover:bg-hover data-active:border-primary data-active:bg-blue-light has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary"
+                    >
+                      {/* The radio covers its tile: a click anywhere chooses it. */}
+                      <input
+                        type="radio"
+                        name="onboarding-ui-theme"
+                        className="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0"
+                        checked={activeTheme === entry.id}
+                        onChange={() => pickTheme(entry.id)}
+                      />
                       <ThemeSwatch theme={entry.theme ?? FLOWPLAN_THEME} />
                       <span>{themeNameOf(entry)}</span>
                     </label>
                   ))}
                 </div>
-                <p id="onboarding-themes-hint" className="muted small">
+                <p id="onboarding-themes-hint" className="muted small m-0 mt-1.5 leading-body">
                   {t(
                     "Du kannst auch dein eigenes Theme zusammenstellen, mit eigenen Farben, Schriften und Größen: später unter Einstellungen → Darstellung & Sprache → Themes.",
                     "You can also put together your own theme, with your own colours, typefaces and sizes: later under Settings → Appearance & language → Themes.",

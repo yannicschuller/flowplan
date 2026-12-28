@@ -109165,6 +109165,94 @@
         "modules/publishing/public-value.ts"
       ],
       "note": "The translator is called as t(…): the extraction reads calls by name (tests/i18n-parts.test.ts)."
+    },
+    {
+      "from": "app/tile-look.css",
+      "names": [
+        "*"
+      ],
+      "prefixes": [
+        "tile-look",
+        "dashboard-link"
+      ],
+      "to": [
+        "modules/home/ui/tile-look-fields.tsx",
+        "modules/home/ui/dashboard-links.tsx",
+        "app/globals.css"
+      ],
+      "note": "Tailwind: the settings of a tile's look and the page links are utilities in the components; the rules of .dashboard-tile.colored and .dashboard-tile-header stay CSS, in app/globals.css next to .dashboard-tile. The sheet is deleted. (Sync fd6f308e)"
+    },
+    {
+      "from": "app/tile-look.css",
+      "names": [
+        ".tile-look-field"
+      ],
+      "to": [
+        "modules/home/ui/dashboard-view.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "modules/appearance/ui/theme-swatch.css",
+      "names": [
+        "*"
+      ],
+      "prefixes": [
+        "theme-swatch"
+      ],
+      "to": [
+        "modules/appearance/ui/theme-swatch.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the component. (Sync fd6f308e)"
+    },
+    {
+      "from": "app/onboarding-migrate.css",
+      "names": [
+        ".onboarding-theme-list"
+      ],
+      "to": [
+        "modules/onboarding/ui/onboarding.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/onboarding-migrate.css",
+      "names": [
+        ".onboarding-theme-list label",
+        ".onboarding-theme-list label:hover",
+        ".onboarding-theme-list label[data-active]",
+        ".onboarding-theme-list label:focus-within:has(:focus-visible)",
+        ".onboarding-theme-list input",
+        ".onboarding-themes .muted"
+      ],
+      "to": [
+        "app/onboarding-migrate.css"
+      ],
+      "note": "Tailwind: a theme's tile, its radio and the hint below are utilities in modules/onboarding/ui/onboarding.tsx (listed as @source inline in modules/ui/ui/tailwind.css). (Sync fd6f308e)"
+    },
+    {
+      "from": "app/confirm-dialog.css",
+      "names": [
+        ".confirm-prompt-choices"
+      ],
+      "to": [
+        "modules/ui/ui/confirm-dialog.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/confirm-dialog.css",
+      "names": [
+        ".confirm-prompt-choices legend",
+        "@media (max-width: 767.98px) › .confirm-prompt-choices label:first-child:nth-last-child(4), .confirm-prompt-choices label:first-child:nth-last-child(4) ~ label"
+      ],
+      "to": [
+        "app/confirm-dialog.css"
+      ],
+      "note": "Tailwind: the legend and the two rows of four choices on a phone (max-phone:*:basis-2/5) are utilities in modules/ui/ui/confirm-dialog.tsx (listed as @source inline in modules/ui/ui/tailwind.css). (Sync fd6f308e)"
     }
   ]
 }
