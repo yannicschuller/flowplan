@@ -28,6 +28,7 @@ import { columnsDepth, formatAttributes } from "./markdown-directives";
 import { HEX_COLOR, highlightColorByHex, textColorByHex } from "./text-colors";
 import { queryDirectiveAttributes } from "./query-block-directive";
 import { TAG_MENTION, isTagId, tagMentionText } from "./tag-mention";
+import { RECORD_VALUE, RECORD_VALUE_TEXT, recordValueOfNode, type RecordValueRef } from "./record-value-node";
 import { recentConfig, subPagesConfig, tocLevel } from "./page-blocks";
 import { chipIso, cleanDateChip, type DateChipValue } from "./date-chip";
 // Captions (lib/block-captions.ts) in Markdown: an image's as its title,
@@ -347,7 +348,10 @@ export function htmlToMarkdown(
   // `directives`: Flowplan's own blocks in the directive syntax of
   // lib/markdown-directives.ts (#920), lossless for a read → edit → write
   // round trip (MCP); without it the human-friendly forms below.
-  options: { source?: MarkdownSource; directives?: boolean } = {},
+  // `recordValue`: what a record's property in the text (#1885) says to
+  // whoever gets the Markdown. `recordRefs`: such an element stays its HTML
+  // instead, which every import reads back (backups, Git).
+  options: { source?: MarkdownSource; directives?: boolean; recordValue?: (ref: RecordValueRef | null) => string; recordRefs?: boolean } = {},
 ): string {
   const doc = documentSchema().nodeFromJSON(
     htmlJson(cleanHtml(html)),
@@ -442,6 +446,18 @@ export function htmlToMarkdown(
       if (html) return html;
       if (directives && isTagId(node.attrs.id)) return `:mention${label(name)}${formatAttributes({ tag: String(node.attrs.id) })}`;
       return markdownText(tagMentionText(name));
+    }
+    // A record's property (#1885): its reference as HTML in the source view
+    // and backups, as a directive for MCP clients (its value as the label,
+    // which writing ignores), else the value for this reader.
+    if (node.type.name === RECORD_VALUE) {
+      const spec = (source || options.recordRefs) && node.type.spec.toDOM?.(node);
+      const html = spec && specHtml(spec);
+      if (html) return html;
+      const ref = recordValueOfNode(node);
+      const text = options.recordValue?.(ref) ?? RECORD_VALUE_TEXT;
+      if (directives) return `:value${label(text)}${ref ? formatAttributes({ database: ref.pageId, record: ref.rowId, property: ref.fieldId }) : ""}`;
+      return markdownText(text);
     }
     // A date chip (#983): as HTML in the source view (applying keeps it),
     // a directive for MCP clients, else its ISO text.

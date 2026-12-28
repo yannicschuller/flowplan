@@ -28,6 +28,12 @@ Ein Seitenlink kann statt als Baustein im Text auch als **Karte** über die ganz
 
 Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü **⋯**, wähl **Erwähnungen färben nach …** und dort eine Auswahl-Eigenschaft; **Ohne Farbe** schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den [Eigenschaften](/database-properties) fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht.
 
+### Eigenschaft eines Eintrags im Text {since=0.17.1}
+
+Ein Satz kann den aktuellen Wert einer Eigenschaft zeigen, etwa den Status eines Projekts. Such den Eintrag mit `@` und drück <kbd>→</kbd> auf dem Treffer (oder tipp auf den Pfeil am Zeilenende), dann wähl die Eigenschaft; <kbd>Esc</kbd> führt zurück. `/Eigenschaft eines Eintrags` öffnet dieselbe Auswahl.
+
+Ändert sich der Eintrag, ändert sich der Text nach einem Moment mit. Ein Klick öffnet den Eintrag. Gespeichert wird nur der Verweis, nie der Wert: Jede Person sieht ihn mit ihren Rechten. Wer Eintrag oder Eigenschaft nicht lesen darf, sieht **Nicht verfügbar**, ebenso alle auf veröffentlichten Seiten und über Freigabelinks. Exporte enthalten den Wert, den du gerade siehst; Sicherungen und Git behalten den Verweis. Dateien lassen sich nicht zeigen. In verschlüsselten Bereichen, Kommentaren, Chat und Whiteboards gibt es die Auswahl nicht.
+
 Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: [Vokabular](/vocabulary). {since=0.17.0}
 
 ### Datum und Uhrzeit {since=0.14.0}

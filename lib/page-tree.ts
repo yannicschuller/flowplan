@@ -9,6 +9,7 @@ import { remapViewReferences } from "./view-references";
 import { copiedPickerFilter } from "./relation-default-filter";
 import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
+import { remapRecordValue } from "./record-value-node";
 import { remapFlowletBindings } from "./flowlet-copy";
 import { movedViews } from "./flowlet-surfaces";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
@@ -222,6 +223,7 @@ export async function duplicatePages(
         },
       );
       remapFlowletBindings(attribs, pageIds);
+      remapRecordValue(attribs, pageIds, rowIds);
       for (const key of ["href", "src"])
         if (attribs[key]) attribs[key] = rewrite(attribs[key]);
       return { tagName, attribs };

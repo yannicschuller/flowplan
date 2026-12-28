@@ -1859,8 +1859,10 @@ export default function WorkspaceApp({
     dataShown = useRef(0);
   // `only`: what the workspace's live signal says changed (lib/workspace-live.ts)
   // – the bootstrap (tree, notifications) or the open page; by default both.
+  // `false`: the bootstrap was left out or dropped because another page is
+  // being opened – who has to have it asks again (use-workspace-signals.ts).
   const refresh = useCallback(async (only: { boot?: boolean; page?: boolean } = {}) => {
-    if (navigationPending.current) return;
+    if (navigationPending.current) return false;
     const version = navigationVersion.current;
     const count = ++refreshCount.current;
     if (only.boot === false) {
@@ -1883,7 +1885,7 @@ export default function WorkspaceApp({
       result = await afterOwnSaves(() => apiIfChanged<Bootstrap>(`/api/bootstrap?workspace=${currentWorkspace.current}`));
     } catch (error) {
       if (version !== navigationVersion.current || navigationPending.current)
-        return;
+        return false;
       // The workspace is gone – Flowplan said so. A 404 from a proxy while
       // the server restarts ("404 page not found", #284) is no reason to
       // leave the page: the editor keeps the text and sends it later.
@@ -1895,7 +1897,7 @@ export default function WorkspaceApp({
       throw error;
     }
     if (navigationPending.current || version !== navigationVersion.current)
-      return;
+      return false;
     // Overtaken by a newer refresh, whose page may still be on its way: the
     // page is loaded here all the same. Who waits for this refresh drops what
     // it showed in advance (`mutate`) – a record just created vanished until

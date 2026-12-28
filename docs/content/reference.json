@@ -916,6 +916,31 @@
         ]
       },
       {
+        "id": "record-property",
+        "group": "database",
+        "name": [
+          "Eigenschaft eines Eintrags",
+          "Property of a record"
+        ],
+        "keywords": [
+          "eigenschaft",
+          "property",
+          "propriété",
+          "wert",
+          "value",
+          "eintrag",
+          "record",
+          "live",
+          "feld",
+          "field",
+          "status"
+        ],
+        "description": [
+          "Den aktuellen Wert einer Eigenschaft im Text zeigen",
+          "Show a property's current value in the text"
+        ]
+      },
+      {
         "id": "page-link-card",
         "group": "database",
         "name": [

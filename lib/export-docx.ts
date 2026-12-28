@@ -29,6 +29,7 @@ import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
 import { exportImageSource } from "./image-view";
 import { TAG_MENTION, tagMentionText } from "./tag-mention";
+import { RECORD_VALUE } from "./record-value-node";
 import { taskAssigneesText } from "./task-assignee";
 
 export type DocxSection = {
@@ -269,8 +270,9 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
     if (node.type.name === "statusBadge") return run({ text: statusText(node.attrs.text), props: { ...base, b: true, color: STATUS_HEX[statusColor(node.attrs.color)] } });
     // A meeting summary's citation chip (#199): its segment's time.
     if (node.type.name === "meetingCite") return run({ text: cites.label(node.attrs), props: base });
-    // A date chip (#983): its ISO text.
-    if (node.type.name === "dateChip") return run({ text: node.textContent, props: base });
+    // A date chip (#983): its ISO text; a record's property (#1885) is its
+    // value already (lib/export-content.ts), else "…".
+    if (node.type.name === "dateChip" || node.type.name === RECORD_VALUE) return run({ text: node.textContent, props: base });
     if (node.type.name === "mathInline") return run({ text: String(node.attrs.expression || ""), props: { ...base, rStyle: "CodeChar" } });
     if (!node.isText) {
       let result = "";

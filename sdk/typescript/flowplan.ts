@@ -8726,6 +8726,81 @@ export class FlowplanClient {
   }>("GET", `/api/link-targets`, { query }, options);
   }
 
+  /** The properties of a record with their current values — Since 0.17.1. What the text of a document can show of a record: every property the caller may read, except files, with its current value as one line (`text`, empty for none), `chips` for select options and `raw` with `format` for dates, times and numbers. 404 for a record the caller may not read. Answered with `Cache-Control: no-store`. (GET /api/record-values) */
+  async recordProperties(query: { page: string; row: string; zone?: string; hours?: "12" | "24" }, options?: RequestOptions): Promise<{
+    record: string;
+    properties: ({
+      id?: string;
+      property?: string;
+      type?: string;
+      record?: string;
+      text?: string;
+      chips?: {
+        text?: string;
+        color?: string;
+      }[];
+      raw?: string | number;
+      format?: Record<string, unknown>;
+    })[];
+  }> {
+    return this.json<{
+    record: string;
+    properties: ({
+      id?: string;
+      property?: string;
+      type?: string;
+      record?: string;
+      text?: string;
+      chips?: {
+        text?: string;
+        color?: string;
+      }[];
+      raw?: string | number;
+      format?: Record<string, unknown>;
+    })[];
+  }>("GET", `/api/record-values`, { query }, options);
+  }
+
+  /** Current values of properties shown in a text — Since 0.17.1. Changes nothing (read tokens too). For the properties of records a document shows (`<span data-record-value="/#page=<database>&row=<record>" data-record-field="<property>">`): one answer per entry, in order. `null` for whatever the caller is not shown – no access, deleted, hidden or unknown are not told apart. At most 100. Answered with `Cache-Control: no-store`. (POST /api/record-values) */
+  async recordValues(body: {
+    values: {
+      page: string;
+      row: string;
+      field: string;
+    }[];
+    /** IANA time zone for dates in text values */
+    zone?: string;
+    hours?: 12 | 24;
+  }, options?: RequestOptions): Promise<{
+    values: ({
+      property?: string;
+      type?: string;
+      record?: string;
+      text?: string;
+      chips?: {
+        text?: string;
+        color?: string;
+      }[];
+      raw?: string | number;
+      format?: Record<string, unknown>;
+    } | null)[];
+  }> {
+    return this.json<{
+    values: ({
+      property?: string;
+      type?: string;
+      record?: string;
+      text?: string;
+      chips?: {
+        text?: string;
+        color?: string;
+      }[];
+      raw?: string | number;
+      format?: Record<string, unknown>;
+    } | null)[];
+  }>("POST", `/api/record-values`, { json: body }, options);
+  }
+
   /** The terms of the workspace's vocabularies — The databases that are a vocabulary (`database.settings` `vocabulary`) and that the caller may read, each with its look, the title property (`field`), whether the caller may add terms (`add`) and its terms: record id and names (title and aliases of 2 to 100 characters), with `color` when a select property gives the term one. Records and properties the caller may not read are left out. At most 5000 terms per workspace (`truncated` when there are more). With an ETag: 304 while unchanged. Answered with `Cache-Control: no-store`. (GET /api/vocabulary) */
   async vocabulary(query: { workspace: string }, options?: RequestOptions): Promise<{
     vocabularies: ({

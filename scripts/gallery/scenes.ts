@@ -1989,6 +1989,29 @@ async function accountMenu(page: Page, ctx: SceneContext) {
 }
 
 // A page of its own with the given HTML, opened, the editor ready.
+// #1885: a project whose properties a text shows.
+async function recordValueFixture(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Building projects" });
+  const { database } = (await (await ctx.api.get(`/api/pages/${db}`)).json()) as { database: { version: number; views: unknown } };
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    views: database.views,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["In progress", "Done"], optionColors: { "In progress": "blue", Done: "green" } },
+      { id: "due", name: "Opening", type: "date" },
+      { id: "cost", name: "Cost", type: "number", format: "currency", unit: "EUR" },
+      { id: "lead", name: "Contractor", type: "text" },
+    ],
+  });
+  const { id: row } = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Harbour bridge", status: "In progress", due: "2026-12-08", cost: 125000 } })) as { id: string };
+  const value = (field: string) => `<span class="live-value" data-record-value="/#page=${db}&amp;row=${row}" data-record-field="${field}">…</span>`;
+  return {
+    html: `<p>The bridge is ${value("status")} and opens on ${value("due")}. It costs ${value("cost")}, built by ${value("lead")}, checked by ${value("gone")}.</p>`,
+  };
+}
 async function editorWith(page: Page, ctx: SceneContext, html: string, title = "Draft") {
   const id = await ctx.fixture({ html, title });
   await ctx.open(`#page=${id}`);
@@ -4402,6 +4425,37 @@ const editorScenes: Scene[] = [
       await caretAfter(page, "Bravo");
       await page.keyboard.type(" @Pro");
       await waitDialog(page, "Mention a page, record or person");
+    },
+  },
+  {
+    // #1885: properties of a record in the text: a chip, a date, a number,
+    // an empty one and one that is gone.
+    id: "record-value-text",
+    group: "Documents & editor",
+    title: "A record's properties in the text",
+    covers: ["components/record-value-view.ts", "app/record-value.css"],
+    steps: async (page, ctx) => {
+      const { html } = await recordValueFixture(ctx);
+      await editorWith(page, ctx, html);
+      await editor(page).locator('.live-value[data-state="value"] .tag').first().waitFor();
+    },
+  },
+  {
+    // #1885: the mention dialog's second step.
+    id: "mention-picker-properties",
+    group: "Documents & editor",
+    title: "Mention picker: a record's properties",
+    covers: ["components/mention-picker.tsx", "components/record-value-text.ts"],
+    steps: async (page, ctx) => {
+      await recordValueFixture(ctx);
+      await editorWith(page, ctx, "<p>Bravo</p>");
+      await caretAfter(page, "Bravo");
+      await page.keyboard.type(" @");
+      await waitDialog(page, "Mention a page, record or person");
+      await page.keyboard.type("Harbour bridge");
+      await page.getByRole("option", { name: /^Harbour bridge/ }).first().waitFor();
+      await page.locator(".reference-record .reference-more").first().click();
+      await page.locator(".reference-property").first().waitFor();
     },
   },
   {

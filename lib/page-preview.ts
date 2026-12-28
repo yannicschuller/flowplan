@@ -6,6 +6,7 @@ import { htmlText } from "./search-index";
 import { documentPreview } from "./document-preview";
 import { isEncryptedPage } from "./e2ee-server";
 import { labelsFor } from "./link-labels-server";
+import { withRecordValues } from "./record-values-server";
 
 // Small summary for hover cards; the full page is loaded only on click.
 // With `full` (#549, large page cards on whiteboards): a document's whole
@@ -45,7 +46,7 @@ export async function pagePreview(
           ) - (await hiddenRowIds(user, page)).size,
         )
       : 0;
-  const text = htmlText(html);
+  const text = htmlText(await withRecordValues(user, html));
   return {
     id: page.id,
     title: page.title,

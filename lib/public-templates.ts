@@ -1,3 +1,4 @@
+import { withoutRecordValueRefs } from "./record-value-node";
 import { withoutFlowletData } from "./flowlet-copy";
 import { all, one } from "./db";
 import { HttpError } from "./auth";
@@ -45,7 +46,7 @@ export async function publicTemplate(id: string) {
       templateCategories[
         template.category as keyof typeof templateCategories
       ] || "",
-    html: typeof payload.html === "string" ? await withoutFlowletData(cleanHtml(payload.html)) : "",
+    html: typeof payload.html === "string" ? withoutRecordValueRefs(await withoutFlowletData(cleanHtml(payload.html))) : "",
     fields: payload.database?.fields || [],
     rows: (payload.rows || []).slice(0, 100),
   };

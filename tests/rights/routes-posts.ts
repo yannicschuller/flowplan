@@ -53,6 +53,8 @@ export const postRoutes: Routes = {
     read({ filter: { kind: "group", join: "and", rules: [] }, relation: "after" }, { shows: "Shown first" }),
     { name: "by a property of the owner's", as: OWNER, body: { filter: { kind: "group", join: "and", rules: [{ kind: "condition", field: "amount", op: "gt", value: "1" }] } }, refusal: { status: 400, why: "the property is not there for the others" } },
   ],
+  // The values themselves, each reason for none: tests/record-value.test.ts.
+  "POST record-values": gate(EVERYONE, 200, "null for every value the person may not read", { body: { values: [{ page: "[plan]", row: "[first]", field: "title" }] } }),
   "POST activity": mine({ body: { idle: 0 } }),
   "POST presence": read(async (c) => ({ clientId: "3f2b1c9e-5d47-4a7e-9c11-2f6a8b0d4e21", pageId: c.text, generation: await generation(c.text), sequence: 1, cursor: null })),
   "POST notifications/action": gate(EVERYONE, 404, "a notification of nobody", { body: { action: "read", notificationId: "[doc]" } }),

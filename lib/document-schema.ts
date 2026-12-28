@@ -12,6 +12,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } fro
 import { PAGE_CHIP, chipDisplay, chipFromElement, chipTitle, isPageChipHref } from "./page-chip";
 import { fileBlockDisplay } from "./file-blocks";
 import { TagMention } from "./tag-mention";
+import { RecordValue } from "./record-value-node";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
@@ -1615,3 +1616,5 @@ export const MailCard = Node.create({
 documentExtensions.push(Mention, PageLink, TagMention, Columns, Column, Tabs, Tab, Media, LinkCard, MailCard, Citation, Bibliography, ...meetingExtensions);
 // A date in the text (#983, lib/date-chip-node.ts).
 documentExtensions.push(DateChip);
+// A record's property in the text (#1885, lib/record-value-node.ts).
+documentExtensions.push(RecordValue);

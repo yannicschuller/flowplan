@@ -12,6 +12,7 @@ import { matchingRecords } from "@/lib/relation-matching";
 import { bootstrapResponse } from "@/lib/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/lib/kept-answers";
 import { linkTargets } from "@/lib/link-targets";
+import { answerRecordProperties, answerRecordValues } from "@/lib/record-values-server";
 import { vocabularyExplanation, workspaceVocabulary } from "@/lib/vocabulary-server";
 import { pageExcerpts } from "@/lib/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
@@ -1102,6 +1103,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { targets: await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean), { titles: url.searchParams.get("titles") === "1" }) },
         { headers: { "Cache-Control": "no-store" } },
       );
+    // The properties of a record that can stand in a text, with their
+    // values (#1885, lib/record-values-server.ts).
+    if (path[0] === "record-values" && !path[1])
+      return NextResponse.json(await answerRecordProperties(user, url.searchParams), { headers: { "Cache-Control": "no-store" } });
     // The terms marked in the workspace's texts (#1799, lib/vocabulary.ts),
     // with an ETag: 304 right away while nothing they were read from
     // changed; and what one term means.
@@ -2060,6 +2065,10 @@ async function handlePOST(
     // reads, with the conditions in the body.
     if (path.length === 3 && path[0] === "pages" && path[2] === "matching")
       return NextResponse.json(await matchingRecords(user, z.uuid().parse(path[1]), await readJsonLimited(req, 1_000_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
+    // The values of record properties shown in a text (#1885): reads, with
+    // the references in the body.
+    if (path.length === 1 && path[0] === "record-values")
+      return NextResponse.json(await answerRecordValues(user, await readJsonLimited(req, 100_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
     // The open app reports that it is open and how long it has been idle.
     if (path.length === 1 && path[0] === "activity")
       return NextResponse.json(await recordActivity(user, await req.json().catch(() => null)), { headers: { "Cache-Control": "no-store" } });

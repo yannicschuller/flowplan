@@ -186,6 +186,11 @@ class Converter {
           if (value) add(formatDateChip(value, { tag: localeTag(lang), zone, hours: hour12 ? 12 : 24, today: new Date(now).toISOString().slice(0, 10) }).label, style);
           break;
         }
+        // A record's property (#1885): a screen on the wall is read by
+        // anyone, so it says neither the value nor whose it is.
+        case "recordValue":
+          add(this.t("Nicht verfügbar", "Not available"), { ...style, color: "gray" });
+          break;
         case "mathInline":
           add(String(a.expression || ""), { ...style, code: true });
           break;
