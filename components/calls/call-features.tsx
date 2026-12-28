@@ -21,6 +21,7 @@
 // otherwise the browser sends short chunks of it (only when something was
 // said) to the own server – never in an encrypted space. Nothing is kept
 // here either. No inline styles (app/call-features.css).
+import { useOnce } from "../use-once";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ClosedCaptioning, Microphone, ShareFat, Stop, VideoCamera, X } from "@phosphor-icons/react";
 import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX, type PageShareRole } from "@/lib/calls/feature-rules";
@@ -459,6 +460,7 @@ export function CallFeatureTools({ view, session }: { view: SessionView; session
 function PollForm({ run }: { run: (path: string, body: Record<string, unknown>) => Promise<void> }) {
   const t = useT();
   const [question, setQuestion] = useState("");
+  const starting = useOnce();
   const [options, setOptions] = useState(["", ""]);
   const [multiple, setMultiple] = useState(false);
   const [anonymous, setAnonymous] = useState(false);
@@ -471,10 +473,12 @@ function PollForm({ run }: { run: (path: string, body: Record<string, unknown>) 
         onSubmit={(e) => {
           e.preventDefault();
           if (!question.trim() || filled.length < 2) return;
-          void run("poll", { question: question.trim(), options: filled, multiple, anonymous }).then(() => {
-            setQuestion("");
-            setOptions(["", ""]);
-          });
+          void starting.run(() =>
+            run("poll", { question: question.trim(), options: filled, multiple, anonymous }).then(() => {
+              setQuestion("");
+              setOptions(["", ""]);
+            }),
+          );
         }}
       >
         <input type="text" value={question} maxLength={POLL_QUESTION_MAX} placeholder={t("Frage", "Question")} aria-label={t("Frage", "Question")} onChange={(e) => setQuestion(e.target.value)} />
@@ -500,7 +504,7 @@ function PollForm({ run }: { run: (path: string, body: Record<string, unknown>) 
         <label className="call-check">
           <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> {t("Anonym (keine Namen gespeichert)", "Anonymous (no names stored)")}
         </label>
-        <button type="submit" className="button compact" disabled={!question.trim() || filled.length < 2}>
+        <button type="submit" className="button compact" disabled={starting.busy || !question.trim() || filled.length < 2}>
           {t("Umfrage starten", "Start poll")}
         </button>
         <p className="call-hint subtle">{t("Alle im Anruf stimmen ab, auch Gäste. Das Ergebnis kommt am Ende ins Protokoll des Meetings oder als Nachricht in die Unterhaltung.", "Everyone in the call votes, guests too. At the end the result goes into the meeting's minutes or as a message into the conversation.")}</p>

@@ -1,4 +1,5 @@
 "use client";
+import { useOnce } from "./use-once";
 import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
 import { setCanCreatePages } from "./create-rights";
@@ -938,6 +939,10 @@ export default function WorkspaceApp({
     // question).
     [ask, setAsk] = useState<AskRequest | null>(null),
     [create, setCreate] = useState(false),
+    // A second click while the first is on its way makes no second one.
+    creatingPage = useOnce(),
+    creatingSpace = useOnce(),
+    savingTemplate = useOnce(),
     [newTitle, setNewTitle] = useState(""),
     [newKind, setNewKind] = useState<PageKind>("document"),
     // "Office" in "Neue Seite": a file instead of a page.
@@ -10230,6 +10235,7 @@ export default function WorkspaceApp({
         />
       )}
       <NewPageDialog
+        busy={creatingPage.busy}
         open={create}
         onClose={() => setCreate(false)}
         boot={{ workspace: boot.workspace, spaces: boot.spaces, ai: uiAi }}
@@ -10317,22 +10323,25 @@ export default function WorkspaceApp({
         onError={notifyError}
         onSubmit={(e) => {
           e.preventDefault();
-          if (newOffice) {
-            if (deviceOffline()) return showNotice(offlineNoteText());
-            const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[newOffice];
-            try {
-              // Into the folder the dialog was opened for, else the space's "Office".
-              const under = parent && boot.pages.find((p) => p.id === parent && p.kind === "folder");
-              const made = await newOfficeFile(under ? { pageId: under.id } : { spaceId }, newOffice, newTitle.trim() || (newOfficeStart && officeStartsOf(newOffice).find((s) => s.id === newOfficeStart)?.name) || first, newOfficeStart);
-              setCreate(false);
-              setNewTitle("");
-              setNewOffice(null);
-              setNewOfficeStart(null);
-              void refresh().catch(() => {});
-              if (boot.instance?.office?.own) location.hash = officeHash(made.id);
-              else location.hash = pageLocationHash({ pageId: made.pageId });
-            } catch (error) {
-              notifyError(error);
+          void creatingPage.run(async () => {
+            if (newOffice) {
+              if (deviceOffline()) return showNotice(offlineNoteText());
+              const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[newOffice];
+              try {
+                // Into the folder the dialog was opened for, else the space's "Office".
+                const under = parent && boot.pages.find((p) => p.id === parent && p.kind === "folder");
+                const made = await newOfficeFile(under ? { pageId: under.id } : { spaceId }, newOffice, newTitle.trim() || (newOfficeStart && officeStartsOf(newOffice).find((s) => s.id === newOfficeStart)?.name) || first, newOfficeStart);
+                setCreate(false);
+                setNewTitle("");
+                setNewOffice(null);
+                setNewOfficeStart(null);
+                void refresh().catch(() => {});
+                if (boot.instance?.office?.own) location.hash = officeHash(made.id);
+                else location.hash = pageLocationHash({ pageId: made.pageId });
+              } catch (error) {
+                notifyError(error);
+              }
+              return;
             }
             // Where the caret goes once the page is open: with a name into the
             // first line of the text – of a page without one (a database, a
@@ -10745,26 +10754,29 @@ export default function WorkspaceApp({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (encryptedSpace) {
-              // Keys first: set up or unlock, then the space key is made here.
-              const identity = await loadIdentity(boot.user.id).catch(() => undefined);
-              if (identity === undefined) return;
-              if (!identity) return setE2eeDialog("setup");
-              if (!e2eeState.unlocked) return setE2eeDialog("unlock");
-              try {
-                const id = await createEncryptedSpace({
-                  workspaceId: boot.workspace.id,
-                  name: spaceName,
-                  icon: spaceIcon,
-                  iconColor: spaceColor,
-                  encryptTitles,
-                });
-                setNewSpace(false);
-                setEncryptedSpace(false);
-                await refresh();
-                void openSpace(id).catch(() => null);
-              } catch (error) {
-                notifyError(error);
+            void creatingSpace.run(async () => {
+              if (encryptedSpace) {
+                // Keys first: set up or unlock, then the space key is made here.
+                const identity = await loadIdentity(boot.user.id).catch(() => undefined);
+                if (identity === undefined) return;
+                if (!identity) return setE2eeDialog("setup");
+                if (!e2eeState.unlocked) return setE2eeDialog("unlock");
+                try {
+                  const id = await createEncryptedSpace({
+                    workspaceId: boot.workspace.id,
+                    name: spaceName,
+                    icon: spaceIcon,
+                    iconColor: spaceColor,
+                    encryptTitles,
+                  });
+                  setNewSpace(false);
+                  setEncryptedSpace(false);
+                  await refresh();
+                  void openSpace(id).catch(() => null);
+                } catch (error) {
+                  notifyError(error);
+                }
+                return;
               }
               const r = await act({
                 action: "space.create",
@@ -10839,7 +10851,7 @@ export default function WorkspaceApp({
             <button type="button" className="button" onClick={() => setNewSpace(false)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button className="button primary">{t("Bereich erstellen", "Create space")}</button>
+            <button className="button primary" disabled={creatingSpace.busy}>{t("Bereich erstellen", "Create space")}</button>
           </div>
         </form>
       </Modal>
@@ -10956,23 +10968,26 @@ export default function WorkspaceApp({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const body = {
-              action: "template.save",
-              pageId,
-              name: templateTitle || data?.page.title,
-              private: privateTemplate,
-              ...(templateScope === "workspace" ? { spaceId: null, ...(templateSpaceRefs ? { spaceMeta: "remove" } : {}) } : {}),
-            };
-            let r: unknown = null;
-            try {
-              r = await mutate(body);
-            } catch (error) {
-              // A workspace template with tags of this space: say which, and
-              // offer to save it without them.
-              const message = (error as Error).message;
-              if (templateScope === "workspace" && !templateSpaceRefs && (error as { status?: number }).status === 409 && /spaceMeta/.test(message)) {
-                setTemplateSpaceRefs(message);
-                return;
+            void savingTemplate.run(async () => {
+              const body = {
+                action: "template.save",
+                pageId,
+                name: templateTitle || data?.page.title,
+                private: privateTemplate,
+                ...(templateScope === "workspace" ? { spaceId: null, ...(templateSpaceRefs ? { spaceMeta: "remove" } : {}) } : {}),
+              };
+              let r: unknown = null;
+              try {
+                r = await mutate(body);
+              } catch (error) {
+                // A workspace template with tags of this space: say which, and
+                // offer to save it without them.
+                const message = (error as Error).message;
+                if (templateScope === "workspace" && !templateSpaceRefs && (error as { status?: number }).status === 409 && /spaceMeta/.test(message)) {
+                  setTemplateSpaceRefs(message);
+                  return;
+                }
+                notifyError(error);
               }
               if (r) {
                 setTemplateName(false);
@@ -11021,7 +11036,7 @@ export default function WorkspaceApp({
             <button type="button" className="button" onClick={() => setTemplateName(false)}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button className="button primary">{t("Speichern", "Save")}</button>
+            <button className="button primary" disabled={savingTemplate.busy}>{t("Speichern", "Save")}</button>
           </div>
         </form>
       </Modal>

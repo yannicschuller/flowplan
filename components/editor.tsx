@@ -1,4 +1,5 @@
 "use client";
+import { useOnce } from "./use-once";
 import { copyOrShow } from "./copy-refused";
 import { mailCardNode } from "./mail-card-view";
 import { announcePageSaved } from "@/lib/page-saved";
@@ -690,6 +691,7 @@ function DocumentEditor({
   const lastKey = useRef("");
   const [boardPicker, setBoardPicker] = useState(false),
     [boardSearch, setBoardSearch] = useState("");
+  const creatingBoard = useOnce();
   const [voice, setVoice] = useState(false);
   const [clipping, setClipping] = useState(false);
   const [citeOpen, setCiteOpen] = useState(false);
@@ -4885,21 +4887,24 @@ function DocumentEditor({
         <div className="linked-source-list">
           {canCreatePages && <button
             className="button primary"
-            onClick={async () => {
-              const host = homeRef.current;
-              try {
-                const created = await api<{ id: string }>("/api/command", {
-                  action: "page.create",
-                  workspaceId: host.workspace_id,
-                  spaceId: host.space_id,
-                  ...(rowId ? {} : { parentId: host.id }),
-                  title: boardSearch.trim() || t("Whiteboard", "Whiteboard"),
-                  kind: "whiteboard",
-                });
-                insertBoard(created.id);
-              } catch (error) {
-                onError((error as Error).message);
-              }
+            disabled={creatingBoard.busy}
+            onClick={() => {
+              void creatingBoard.run(async () => {
+                const host = homeRef.current;
+                try {
+                  const created = await api<{ id: string }>("/api/command", {
+                    action: "page.create",
+                    workspaceId: host.workspace_id,
+                    spaceId: host.space_id,
+                    ...(rowId ? {} : { parentId: host.id }),
+                    title: boardSearch.trim() || t("Whiteboard", "Whiteboard"),
+                    kind: "whiteboard",
+                  });
+                  insertBoard(created.id);
+                } catch (error) {
+                  onError((error as Error).message);
+                }
+              });
             }}
           >
             {t("Neues Whiteboard erstellen", "Create new whiteboard")}

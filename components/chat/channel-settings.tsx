@@ -11,6 +11,7 @@
 // is shown, not offered (the server decides the same, lib/chat-rules.ts).
 // Single choices save at once with a "Gespeichert" next to the section's
 // heading; the name, topic and description save together.
+import { useOnce } from "../use-once";
 import { clockOptions, formatClockTime, formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -874,6 +875,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
   const t = useT();
   const id = useId();
   const [status, run] = useSaveState();
+  const creating = useOnce();
   const [webhooks, setWebhooks] = useState<ChatWebhookView[] | null>(null);
   const [name, setName] = useState("");
   // The address just made: shown once, for this webhook.
@@ -935,13 +937,13 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
         title={t("Neuer Webhook", "New webhook")}
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) void create();
+          if (name.trim()) void creating.run(create);
         }}
       >
         <Row label={t("Name", "Name")} htmlFor={`${id}-name`} hint={t("So heißen seine Nachrichten im Kanal, solange das Programm keinen eigenen Namen schickt.", "The name its messages show in the channel, unless the program sends one of its own.")}>
           <span className="cs-buttons">
             <input id={`${id}-name`} className="input control-md" value={name} maxLength={80} placeholder={t("z. B. Alertmanager", "e.g. Alertmanager")} onChange={(e) => setName(e.target.value)} disabled={channel.archived} />
-            <button type="submit" className="button primary" disabled={!name.trim() || channel.archived}>
+            <button type="submit" className="button primary" disabled={creating.busy || !name.trim() || channel.archived}>
               {t("Erstellen", "Create")}
             </button>
           </span>

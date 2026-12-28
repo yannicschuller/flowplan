@@ -9,6 +9,7 @@
 //                 texts, and the workspace the app opens in on that host
 // Branding never changes permissions or sign-in; "Mit Flowplan" stays on
 // shared pages. Every change is in the audit log.
+import { useOnce } from "@/components/use-once";
 import { useEffect, useId, useRef, useState } from "react";
 import { Globe, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
@@ -105,6 +106,7 @@ function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: 
   const free = hosts.filter((h) => !h.profile);
   const [host, setHost] = useState(free[0]?.host ?? "");
   const [name, setName] = useState("");
+  const creating = useOnce();
   useEffect(() => {
     if (!free.some((h) => h.host === host)) setHost(free[0]?.host ?? "");
   }, [free, host]);
@@ -121,7 +123,7 @@ function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: 
         onSubmit={(e) => {
           e.preventDefault();
           if (!host || !name.trim()) return;
-          void onCall({ action: "admin.branding.profile.create", host, name: name.trim() }).then((ok) => ok && setName(""));
+          void creating.run(() => onCall({ action: "admin.branding.profile.create", host, name: name.trim() }).then((ok) => ok && setName("")));
         }}
       >
         <Select value={host} onChange={(e) => setHost(e.target.value)} aria-label={t("Adresse", "Address")}>
@@ -132,7 +134,7 @@ function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: 
           ))}
         </Select>
         <input className="control-md" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name", "Name")} aria-label={t("Name des Profils", "Profile name")} />
-        <button className="button compact" disabled={!host || !name.trim()}>
+        <button className="button compact" disabled={creating.busy || !host || !name.trim()}>
           <Plus aria-hidden /> {t("Erstellen", "Add")}
         </button>
       </form>

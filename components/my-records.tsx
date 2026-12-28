@@ -4,6 +4,7 @@
 // tasks from documents. Here are a record's row and the controls that only
 // apply to records – the database, a search and the saved views
 // (lib/cross-records.ts).
+import { useOnce } from "./use-once";
 import { useEffect, useRef, useState, type LiHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { BookmarkSimple, CalendarBlank, Database, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { choiceChipClass, type OptionColor } from "@/lib/option-colors";
@@ -370,6 +371,7 @@ export function RecordTools({
 }) {
   const t = useT();
   const [naming, setNaming] = useState<string | null>(null);
+  const saving = useOnce();
   return (
     <div className="record-filters" role="group" aria-label={t("Nur für Einträge aus Datenbanken", "Only for records from databases")}>
       <span className="record-filters-label" aria-hidden="true">
@@ -401,10 +403,12 @@ export function RecordTools({
       ) : (
         <form
           className="record-view-name"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (!naming.trim()) return;
-            if (await onSave(naming)) setNaming(null);
+            void saving.run(async () => {
+              if (!naming.trim()) return;
+              if (await onSave(naming)) setNaming(null);
+            });
           }}
         >
           <input
@@ -415,7 +419,7 @@ export function RecordTools({
             value={naming}
             onChange={(e) => setNaming(e.target.value)}
           />
-          <button className="button compact primary">{t("Speichern", "Save")}</button>
+          <button className="button compact primary" disabled={saving.busy}>{t("Speichern", "Save")}</button>
           <button type="button" className="icon-button" aria-label={t("Abbrechen", "Cancel")} onClick={() => setNaming(null)}>
             <X />
           </button>

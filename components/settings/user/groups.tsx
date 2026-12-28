@@ -1,6 +1,7 @@
 "use client";
 // Settings → Arbeitsbereich → Gruppen & Rechte: groups and their members,
 // SSO group mappings, and the access of groups to spaces. Owners only.
+import { useOnce } from "@/components/use-once";
 import { useState } from "react";
 import { MagnifyingGlass, Plus, ShieldCheck, Users } from "@phosphor-icons/react";
 import type { Space } from "@/lib/types";
@@ -94,6 +95,7 @@ export default function GroupsSection() {
   const t = useT();
   const { boot, owner, workspace: settings, act, onError } = useUserSettings();
   const { ssoVia, ssoNotice } = useSsoVia();
+  const creating = useOnce();
   const [groupName, setGroupName] = useState(""),
     [groupId, setGroupId] = useState<string | null>(null),
     [filter, setFilter] = useState("");
@@ -111,14 +113,16 @@ export default function GroupsSection() {
     <>
       <SettingGroup id="groups" title={t("Gruppen", "Groups")} description={t("Fasse Mitglieder zusammen und vergebe gemeinsame Rechte für Bereiche.", "Bring members together and give them shared permissions for spaces.")}>
         <form
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (await act({ action: "group.create", name: groupName })) setGroupName("");
+            void creating.run(async () => {
+              if (await act({ action: "group.create", name: groupName })) setGroupName("");
+            });
           }}
         >
           <SettingRow label={t("Neue Gruppe", "New group")} id="new-group">
             <input id="new-group" required className={CONTROL.md} value={groupName} maxLength={200} aria-label={t("Gruppenname", "Group name")} onChange={(e) => setGroupName(e.target.value)} />
-            <button className="button primary" disabled={!groupName.trim()}>
+            <button className="button primary" disabled={creating.busy || !groupName.trim()}>
               <Plus aria-hidden />
               {t("Erstellen", "Create")}
             </button>
