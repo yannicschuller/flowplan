@@ -451,6 +451,7 @@ export function SplitPane({
         key={`${data.page.id}-${data.whiteboard.generation}`}
         pageId={data.page.id}
         state={data.whiteboard.state}
+        html={data.html}
         generation={data.whiteboard.generation}
         editable={editable}
         pages={pages.map((p) => ({ id: p.id, title: p.title, icon: p.icon, kind: p.kind, journal_date: p.journal_date, aliases: p.aliases }))}

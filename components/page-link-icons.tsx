@@ -10,7 +10,7 @@ import type { NodeView } from "@tiptap/pm/view";
 import { PAGE_CHIP, chipDisplay } from "@/lib/page-chip";
 import { addImeGuards, androidKeyboard } from "@/lib/ime-guard";
 import { applyMentionColor } from "@/lib/mention-colors";
-import { destroyLinkIcon, linkColorFor, linkIconElement, linkIconFor, subscribeLinkTargets } from "./page-link-icons-store";
+import { destroyLinkIcon, linkColorFor, linkIconElement, linkIconFor, shownLinkText, subscribeLinkTargets } from "./page-link-icons-store";
 
 export * from "./page-link-icons-store";
 
@@ -32,7 +32,7 @@ export function pageChipView(initial: PMNode): NodeView {
     // As a card over the full width (#1000).
     if (chipDisplay(node.attrs.display) === "card") dom.dataset.display = "card";
     else delete dom.dataset.display;
-    const title = String(node.attrs.title || "");
+    const title = shownLinkText(href, String(node.attrs.title || ""));
     if (text.data !== title) text.data = title;
     // A record's chip: its option's colour (#1066, lib/mention-colors.ts).
     applyMentionColor(dom, linkColorFor(href));

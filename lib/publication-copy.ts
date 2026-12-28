@@ -27,6 +27,7 @@ import { writeWhiteboard } from "./whiteboard";
 import { copyNotebook, notebookSheets, writeSheetMeta } from "./notebook";
 import { exportedFiles } from "./folder-export";
 import * as Y from "yjs";
+import { publicLabels, withLinkLabels } from "./link-labels-server";
 
 // What a copy of a publication can hold (#1414): documents and databases,
 // whiteboards as their visitors see them, notebooks with their sheets, paper
@@ -156,6 +157,9 @@ export async function copyPublication(user: Identity, input: unknown) {
     const copied = await copyFile(url);
     return copied ? viewSource(copied, splitViewSource(url).view, "#") : copied;
   };
+  // Links name only pages the publication shows (lib/link-labels-server.ts).
+  const labels = publicLabels(new Set(pages.map((p) => p.id)));
+  const shownHtml = async (html: string) => await withLinkLabels(html, labels);
   const rewriteHtml = async (html: string) =>
     await cleanHtmlAsync(await withoutFlowletData(cleanHtml(html)), async (tagName, attribs) => {
       const attrs = { ...attribs };
@@ -296,12 +300,12 @@ export async function copyPublication(user: Identity, input: unknown) {
       continue;
     }
     if (p.kind === "document") {
-      const stored = storedDocument(await rewriteHtml(
+      const stored = storedDocument(await rewriteHtml(await shownHtml(
         (await one<{ html: string }>(
           "SELECT html FROM documents WHERE page_id=?",
           p.id,
         ))?.html || "",
-      ));
+      )));
       await run(
         "UPDATE documents SET html=?,state=?,generation=? WHERE page_id=?",
         stored.html,
@@ -354,9 +358,9 @@ export async function copyPublication(user: Identity, input: unknown) {
           ([key]) => kept.has(key),
         ),
       );
-      const document = storedDocument(await rewriteHtml(
+      const document = storedDocument(await rewriteHtml(await shownHtml(
         (await ensureRowDocument({ ...row, cells: JSON.parse(row.cells) })).html,
-      ));
+      )));
       const rid = id();
       await run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover) VALUES(?,?,?,?,?,?,?,?,?)",

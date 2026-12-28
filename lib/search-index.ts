@@ -30,6 +30,10 @@ import { leaderDuty } from "./cluster/leader";
 import { moduleOff } from "./instance-modules";
 import { searchReadable, withLiveFileNames } from "./file-live-names-server";
 import { keepCellSearch } from "./cell-search";
+import { commonLabels, labelsFor, withLinkLabels } from "./link-labels-server";
+import { pageLinksIn } from "./link-labels";
+import { commentIndexText } from "./comment-extras";
+import type { CommentNode } from "./comment-content";
 
 // Full-text index over page titles, document text, record cells and record
 // documents. Triggers (see db.ts) only mark changed pages/rows as dirty; the
@@ -104,6 +108,9 @@ function cellWords(value: unknown): string {
   return value === true ? "" : clozeFilled(String(value));
 }
 
+// One index serves everyone: titles of linked pages stay out where not every
+// reader of the text may open them.
+const indexedHtml = (source: { pageId: string; rowId?: string }, html: string) => withLinkLabels(html, commonLabels(source, { quick: true }), "");
 async function indexPage(pageId: string) {
   await removeEntry(pageId, "");
   const page = await one<{ title: string; aliases: string | null; html: string | null; deleted_at: string; kind: string; workspace_id: string }>(
@@ -124,7 +131,7 @@ async function indexPage(pageId: string) {
     // Tags and property values (#70) as words of the page.
     // Blocks that name a renamed file: its current name where nobody could
     // be kept from it (#1143, searchReadable).
-    [documentText(await withLiveFileNames(page.html || "", { workspaceId: page.workspace_id, readable: searchReadable(pageId) })), await pageInkSearchText(pageId, page.kind, page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
+    [documentText(await withLiveFileNames(await indexedHtml({ pageId }, page.html || ""), { workspaceId: page.workspace_id, readable: searchReadable(pageId) })), await pageInkSearchText(pageId, page.kind, page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
   );
 }
 async function indexRow(pageId: string, rowId: string, fields: Field[]) {
@@ -152,7 +159,7 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
     .filter(Boolean);
   const stored = row.html ?? row.content ?? "";
   // Blocks that name a renamed file: its current name (#1143).
-  const content = stored.startsWith("<") ? await withLiveFileNames(stored, { workspaceId: row.workspace_id, readable: searchReadable(pageId) }) : stored;
+  const content = stored.startsWith("<") ? await withLiveFileNames(await indexedHtml({ pageId, rowId }, stored), { workspaceId: row.workspace_id, readable: searchReadable(pageId) }) : stored;
   // The record's handwriting (#812): typed and recognised text.
   const ink = content.includes("data-ink-block") ? await pageInkSearchText(pageId, "database", content, rowId) : "";
   await addEntry(
@@ -165,15 +172,19 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
   );
 }
 
-// A comment's text (page mentions as the titles when written) and the
+// A comment's text (without the titles of pages it mentions: not every
+// reader of the comment may open them) and the
 // names of its attachments (#450).
 function withAttachmentNames(entry: { title: string; body: string; rich_body: string | null } | undefined | null) {
   if (!entry) return entry;
-  let names: string[] = [];
+  let names: string[] = [],
+    text = entry.body;
   try {
+    const content = entry.rich_body?.includes('"pageMention"') ? (JSON.parse(entry.rich_body) as CommentNode) : null;
+    if (content) text = commentIndexText(content);
     names = entry.rich_body ? ((JSON.parse(entry.rich_body) as { attrs?: { attachments?: { name?: string }[] } }).attrs?.attachments || []).map((a) => String(a.name || "")) : [];
   } catch {}
-  return { title: entry.title, body: [entry.body, ...names].filter(Boolean).join(" · ") };
+  return { title: entry.title, body: [text, ...names].filter(Boolean).join(" · ") };
 }
 // Comments, text comment messages and attachments are indexed under
 // prefixed keys (c:, m:, f:) next to pages and records.
@@ -683,10 +694,23 @@ export async function searchWorkspace(
     );
     for (const r of wanted) {
       const value = text.get(String(snippets.get(r))) ?? "";
-      r.snippet = value.includes(MARK_START) ? value : "";
+      r.snippet = value.includes(MARK_START) && !(await quotesHiddenTitle(user, r, value)) ? value : "";
     }
   }
   return await withIcons(out);
+}
+
+// Whether a snippet repeats a word of a linked page's title this person may
+// not read: the text was indexed before the link's target was kept from
+// some of its readers.
+async function quotesHiddenTitle(user: Identity, hit: SearchResult, snippet: string) {
+  const html = hit.rowId
+    ? (await one<{ html: string | null }>("SELECT html FROM row_documents WHERE row_id=?", hit.rowId))?.html
+    : (await one<{ html: string | null }>("SELECT html FROM documents WHERE page_id=?", hit.id))?.html;
+  if (!html?.includes("#page=")) return false;
+  const shown = new Set(pageLinksIn(await labelsFor(user, html)).map((link) => link.text));
+  const text = foldText(snippet.replaceAll(MARK_START, "").replaceAll(MARK_END, ""));
+  return pageLinksIn(html).some((link) => !shown.has(link.text) && foldText(link.text).split(/\s+/).some((word) => word.length > 2 && text.includes(word)));
 }
 
 // A candidate of the text search: its index entry, page id (`id`) and times.

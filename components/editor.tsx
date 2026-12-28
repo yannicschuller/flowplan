@@ -26,6 +26,11 @@ import type { AnnotationResult } from "./image-annotator";
 import dynamic from "next/dynamic";
 // The mask editor of flashcards (image occlusion) loads when it opens.
 // Only after "Annotate image": its own chunk, out of the document page's first load.
+// A page link this person puts in: they know its text.
+function ownLink(...[href, title, display]: Parameters<typeof pageChipContent>) {
+  keepLinkText(href, title);
+  return pageChipContent(href, title, display);
+}
 const ImageAnnotator = dynamic(() => import("./image-annotator").then((m) => m.ImageAnnotator), { ssr: false });
 const DocumentPictureDialog = dynamic(() => import("./ai-picture-document"), { ssr: false });
 const OcclusionEditor = dynamic(() => import("./study/occlusion-editor").then((m) => m.OcclusionEditor), { ssr: false });
@@ -335,7 +340,7 @@ import { blockForInsert, blockRange, emptyBlockNear } from "@/lib/document-block
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/lib/list-tidy";
 import { MarkdownSourceView } from "./markdown-source";
-import { PageLinkIcons } from "./page-link-icons";
+import { PageLinkIcons, keepLinkText, keepLinkTexts } from "./page-link-icons";
 import { VocabularyMarks } from "./vocabulary-plugin";
 import { withoutVocabularyMarks } from "@/lib/vocabulary-mark";
 import { ImeGuards } from "@/lib/ime-guard";
@@ -457,6 +462,8 @@ function DocumentEditor({
   onHtml: (v: string) => void;
 }) {
   const t = useT();
+  // The link texts this person may read, as the server sent them (lib/link-labels.ts).
+  useMemo(() => keepLinkTexts(html), [html]);
   const home: PagePlace = pages.find((p) => p.id === pageId) ?? place;
   const homeRef = useRef(home);
   homeRef.current = home;
@@ -853,7 +860,7 @@ function DocumentEditor({
       return;
     }
     if (!created || editor.isDestroyed) return;
-    const link = pageChipContent(`/#page=${created.id}`, created.title);
+    const link = ownLink(`/#page=${created.id}`, created.title);
     // Typed on meanwhile: where the cursor is now.
     const chain = editor.chain().focus();
     (editor.state.doc === before ? chain.insertContentAt(at, link) : chain.insertContent(link)).run();
@@ -3603,7 +3610,7 @@ function DocumentEditor({
       editor
         ?.chain()
         .focus()
-        .insertContent(pageChipContent(`/#page=${link.dayId}`, link.title))
+        .insertContent(ownLink(`/#page=${link.dayId}`, link.title))
         .run();
       setReferences(false);
       setReferenceQuery("");
@@ -3704,7 +3711,7 @@ function DocumentEditor({
       editor
         ?.chain()
         .focus()
-        .insertContent(pageChipContent(blockLinkHref({ pageId: hit.pageId, blockId }), blockLinkLabel(hit.pageTitle || t("Ohne Titel", "Untitled"), hit.text)))
+        .insertContent(ownLink(blockLinkHref({ pageId: hit.pageId, blockId }), blockLinkLabel(hit.pageTitle || t("Ohne Titel", "Untitled"), hit.text)))
         .run();
       setReferences(false);
       setReferenceQuery("");
@@ -3757,9 +3764,9 @@ function DocumentEditor({
     }
     const chain = editor?.chain().focus();
     const display = referenceAsCard.current ? "card" : "chip";
-    if (choice.kind === "page") chain?.insertContent(pageChipContent(`/#page=${choice.page.id}`, choice.title, display));
+    if (choice.kind === "page") chain?.insertContent(ownLink(`/#page=${choice.page.id}`, choice.title, display));
     else if (choice.kind === "record")
-      chain?.insertContent(pageChipContent(`/${pageLocationHash({ pageId: choice.record.id, rowId: choice.record.rowId })}`, choice.title, display));
+      chain?.insertContent(ownLink(`/${pageLocationHash({ pageId: choice.record.id, rowId: choice.record.rowId })}`, choice.title, display));
     else chain?.insertContent({ type: "mention", attrs: { userId: choice.member.id, label: choice.member.name } });
     chain?.run();
     setReferences(false);
@@ -3862,7 +3869,7 @@ function DocumentEditor({
       editor.chain().focus().insertContentAt(at, { type: "text", text: url, marks: [{ type: "link", attrs: { href: url } }] }).run();
       return;
     }
-    editor.chain().focus().insertContentAt(at, pageChipContent(href, label)).run();
+    editor.chain().focus().insertContentAt(at, ownLink(href, label)).run();
   };
   return (
     <div

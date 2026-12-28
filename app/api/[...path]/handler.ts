@@ -238,6 +238,7 @@ import { ssoGroupReports } from "@/lib/sso-group-report";
 import { studyAnkiExport, studyExport, studyOffline, studyQueue } from "@/lib/study";
 import { studyDue, studyStats } from "@/lib/study-stats";
 import { zoneFromCookies } from "@/lib/person-day";
+import { labelsFor } from "@/lib/link-labels-server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function error(e: unknown) {
@@ -1098,7 +1099,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // The icons of link targets (#96): pages and records one may read.
     if (path[0] === "link-targets" && !path[1])
       return NextResponse.json(
-        { targets: await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean)) },
+        { targets: await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean), { titles: url.searchParams.get("titles") === "1" }) },
         { headers: { "Cache-Control": "no-store" } },
       );
     // The terms marked in the workspace's texts (#1799, lib/vocabulary.ts),
@@ -1963,7 +1964,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
             data:
               p.kind === "database"
                 ? { database: await readableDatabase(user, p, await database(p.id)), rows: await visibleRows(user, p, await rows(p.id)) }
-                : (await one("SELECT html FROM documents WHERE page_id=?", p.id)),
+                : { html: await labelsFor(user, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", p.id))?.html || "") },
           })),
         },
         {

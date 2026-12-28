@@ -49,6 +49,8 @@ import { redactSecrets } from "./redact";
 import { isLocalProvider } from "./resolve";
 import { requireAi, type AiRunOptions } from "./run";
 import { AI_CARDS_MAX, AI_CARD_TYPES, type AiCardType, type CardSuggestion, type ProposeCardsResult } from "./flashcards-shared";
+import { labelsFor } from "../link-labels-server";
+import { mapAsync } from "../each-async";
 
 export const FLASHCARD_LIMITS = {
   // Cards of one run.
@@ -187,7 +189,7 @@ async function existingFronts(user: Identity, deck: Deck) {
     for (const d of await all<{ row_id: string; html: string }>(`SELECT row_id,html FROM row_documents WHERE row_id IN (${ids.map(() => "?").join(",")})`, ...ids))
       documents.set(d.row_id, d.html);
   }
-  return rows.map((r) => plain(htmlPlain(splitCardHtml(documentHtml(r, documents.get(r.id)), front.document)))).filter(Boolean);
+  return (await mapAsync(rows, async (r) => plain(htmlPlain(splitCardHtml(await labelsFor(user, documentHtml(r, documents.get(r.id))), front.document))))).filter(Boolean);
 }
 
 // ---- the prompt ----

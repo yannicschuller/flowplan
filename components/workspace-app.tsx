@@ -9403,6 +9403,7 @@ export default function WorkspaceApp({
                       key={`${data.page.id}-${data.whiteboard.generation}`}
                       pageId={data.page.id}
                       state={data.whiteboard.state}
+                      html={data.html}
                       generation={data.whiteboard.generation}
                       editable={editable}
                       pages={activePages.map((p) => ({

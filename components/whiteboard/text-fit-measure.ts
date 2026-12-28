@@ -9,10 +9,11 @@ import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import type { TextMeasure } from "@/lib/whiteboard-text-fit";
 import { boardFontClass } from "@/lib/whiteboard-text-style";
 import { mentionHref, parseMention } from "@/lib/whiteboard-links";
-import { linkIconFor } from "../page-link-icons-store";
+import { linkIconFor, shownLinkText } from "../page-link-icons-store";
 
 function spanNode(span: Span): Node {
-  let node: Node = document.createTextNode(span.text);
+  const mention = span.href ? parseMention(span.href) : null;
+  let node: Node = document.createTextNode(mention?.kind === "page" ? shownLinkText(mentionHref(mention), span.text) : span.text);
   // A library symbol takes 1em, as the board draws it (rich-text.tsx).
   if (span.icon) {
     const icon = document.createElement("span");
@@ -43,7 +44,6 @@ function spanNode(span: Span): Node {
   link.className = "wb-link";
   // A mention of a page or record with its icon (#1086, rich-text.tsx):
   // the icon's room, as the board draws it.
-  const mention = parseMention(span.href);
   if (mention?.kind === "page" && linkIconFor(mentionHref(mention))) {
     link.classList.add("wb-mention");
     const icon = document.createElement("span");

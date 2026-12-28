@@ -159,7 +159,7 @@ export async function listedCards(
   const out: ListedCard[] = [];
   for (let i = 0; i < kept.length; i += 500) {
     const part = kept.slice(i, i + 500);
-    const derived = options.text === false ? null : await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [...new Set(part.map((c) => c.rowId))]));
+    const derived = options.text === false ? null : await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [...new Set(part.map((c) => c.rowId))]), deck.reader);
     for (const c of part) {
       const card = derived?.get(c.rowId)?.find((d) => d.sub === c.sub);
       if (derived && !card) continue;
@@ -455,7 +455,7 @@ export async function studyCardInfo(user: Identity, raw: unknown) {
   const clock = await zoneFor(user, input.zone);
   const now = Date.now();
   const today = studyClock(now, clock.zone, clock.dayStart);
-  const [card] = (await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [input.rowId]))).get(input.rowId)?.filter((d) => d.sub === input.sub) ?? [];
+  const [card] = (await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [input.rowId]), deck.reader)).get(input.rowId)?.filter((d) => d.sub === input.sub) ?? [];
   const state = await one<StateRow>(`SELECT ${COLUMNS} FROM card_states WHERE user_id=? AND row_id=? AND sub=?`, user.id, input.rowId, input.sub);
   const memory = state ? memoryOf(state) : null;
   const added = await one<{ created_at: number }>("SELECT created_at FROM study_cards WHERE page_id=? AND row_id=? AND sub=?", deck.page.id, input.rowId, input.sub);

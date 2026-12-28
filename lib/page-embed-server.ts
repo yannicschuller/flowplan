@@ -26,6 +26,7 @@ import {
 import type { Identity, Page } from "./types";
 import { withLiveFileNames } from "./file-live-names-server";
 import { readableFile } from "./file-access";
+import { labelsFor } from "./link-labels-server";
 
 export const pageEmbedParams = z.object({
   source: z.uuid(),
@@ -114,7 +115,7 @@ async function readEmbed(user: Identity, sourceId: string, options: { block?: st
   if (!part) return { state: "section-missing", page: head, section: { id: cleanEmbedBlock(options.block), text: cleanEmbedHeading(options.heading), level: 0 }, ...outline, updatedAt: page.updated_at };
   // Blocks that name a renamed file show its current name (#1143), for
   // the files this person may read.
-  const live = await withLiveFileNames(part.html, {
+  const live = await withLiveFileNames(await labelsFor(user, part.html), {
     workspaceId: page.workspace_id,
     readable: async (fileId) => !!(await readableFile(user, fileId).catch(() => null)),
   });

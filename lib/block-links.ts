@@ -21,6 +21,7 @@ import { documentKey, documentChanged, publishDocumentUpdate } from "./document-
 import { searchWorkspace } from "./search-index";
 import { blockText, findBlock, linkableBlocks, newBlockId, validBlockId } from "./block-ids";
 import type { Field, Identity, Page } from "./types";
+import { labelsFor } from "./link-labels-server";
 
 const htmlDoc = (html: string) => PMNode.fromJSON(rewriteSchema(), htmlJson(cleanHtml(html || "<p></p>")));
 
@@ -31,11 +32,11 @@ async function readableDocument(user: Identity, pageId: string, rowId?: string |
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
     const cells = typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells;
     const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? (String(row.content || "").startsWith("<") ? String(row.content) : "");
-    return { page, title: cellText(cells?.[fields[0]?.id || "title"]) || "", html };
+    return { page, title: cellText(cells?.[fields[0]?.id || "title"]) || "", html: await labelsFor(user, html) };
   }
   const page = await requirePage(user, pageId);
   const html = page.kind === "document" && !(await journalLocked(user, page)) ? (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "" : "";
-  return { page, title: page.title, html };
+  return { page, title: page.title, html: await labelsFor(user, html) };
 }
 
 // For a pasted block link: the page's (record's) title and the start of the
@@ -76,7 +77,13 @@ export async function ensureBlockIds(user: Identity, pageId: string, rowId: stri
     const doc = PMNode.fromJSON(rewriteSchema(), yDocToProsemirrorJSON(ydoc, "default"));
     const blocks = linkableBlocks(doc);
     const wanted = text.replace(/\s+/g, " ").trim();
-    const matches = (b: (typeof blocks)[number]) => !wanted || blockText(b.node, 200) === wanted;
+    // Also as this person read it (lib/link-labels-server.ts).
+    const shown = await labelsFor(user, stored.html);
+    const read = shown === stored.html ? [] : linkableBlocks(htmlDoc(shown));
+    const matches = (b: (typeof blocks)[number]) => {
+      const seen = read[blocks.indexOf(b)];
+      return !wanted || blockText(b.node, 200) === wanted || (!!seen && blockText(seen.node, 200) === wanted);
+    };
     const target = blocks[index] && matches(blocks[index]) ? blocks[index] : blocks.find(matches);
     if (!target) throw new HttpError(404, "Block nicht gefunden.");
     const existing = validBlockId(target.node.attrs.blockId);
@@ -146,7 +153,7 @@ export async function searchBlocks(user: Identity, workspaceId: string, raw: str
       continue;
     }
     if (page.kind !== "document" || await journalLocked(user, page) || await isEncryptedPage(page)) continue;
-    const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "";
+    const html = await labelsFor(user, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "");
     if (!html) continue;
     const titleHit = page.title.toLowerCase().includes((pagePart || query).toLowerCase());
     linkableBlocks(htmlDoc(html)).forEach((block, index) => {

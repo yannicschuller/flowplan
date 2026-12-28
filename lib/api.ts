@@ -1115,9 +1115,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       backlinks,
       whiteboard: await whiteboardData(p),
       // Texts on the board, for search and previews.
-      html: String(
-        (await one("SELECT html FROM documents WHERE page_id=?", pid))?.html || "",
-      ),
+      html: await labelsFor(user, String((await one("SELECT html FROM documents WHERE page_id=?", pid))?.html || "")),
     };
   let doc = await one<{ state: Uint8Array | null; html: string; generation: string }>(
     "SELECT * FROM documents WHERE page_id=?",
@@ -1151,7 +1149,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     ...(p.kind === "journal"
       ? {
           journal: {
-            days: await journalDayDetails(p.id),
+            days: await journalDayDetails(user, p.id),
             settings: (({ icsUrl, ...rest }) =>
               role === "viewer" ? rest : { ...rest, icsUrl })(
               await journalSettings(p.id),
@@ -1172,7 +1170,9 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
         }
       : {}),
     state: doc?.state ? Buffer.from(doc.state).toString("base64") : null,
-    html: doc?.html || "",
+    // With the link titles this person may read; the editor takes from here
+    // which ones it may show (components/page-link-icons-store.tsx).
+    html: await labelsFor(user, doc?.html || ""),
     generation: doc?.generation || "1",
   };
 }
@@ -4855,7 +4855,7 @@ async function runCommand(
             p.id,
             commentRow,
             mention ? "mention" : "comment",
-            ...notificationFields({ actorId: user.id, subtype: mention ? "comment_mention" : "comment", params: { actor: user.name, page: p.title }, excerpt }),
+            ...notificationFields({ actorId: user.id, subtype: mention ? "comment_mention" : "comment", params: { actor: user.name, page: p.title }, excerpt: excerpt && (await commentBodyFor(recipient, p.workspace_id, formatted?.content, excerpt)) }),
           );
           if (mention) await mentionWebhook(p.workspace_id, p.id, commentRow, recipient, user.name, user.id);
         }
@@ -4943,7 +4943,7 @@ async function runCommand(
                 p.id,
                 comment.row_id,
                 "mention",
-                ...notificationFields({ actorId: user.id, subtype: "comment_mention", params: { actor: user.name, page: p.title }, excerpt: (await isEncryptedPage(p)) ? null : body }),
+                ...notificationFields({ actorId: user.id, subtype: "comment_mention", params: { actor: user.name, page: p.title }, excerpt: (await isEncryptedPage(p)) ? null : await commentBodyFor(recipient, p.workspace_id, formatted?.content, body) }),
               );
               await mentionWebhook(p.workspace_id, p.id, comment.row_id, recipient, user.name, user.id);
             }
@@ -6508,7 +6508,7 @@ async function createWorkspaceInner(user: string, name: string) {
 }
 import { inlineCommentCommand, messageInput } from "./inline-comments";
 import { commentAttachments, commentMentions, richCommentSchema } from "./comment-content";
-import { attachmentNote, commentPresenter, trashDroppedAttachments } from "./comment-extras";
+import { attachmentNote, commentBodyFor, commentPresenter, trashDroppedAttachments } from "./comment-extras";
 import { gettingStarted, gettingStartedAfterCommand, gettingStartedCommand } from "./getting-started";
 import { sampleSpaceCommand, sampleSpaceOf } from "./sample-space";
 import {
@@ -6576,3 +6576,4 @@ import { filterAsync, forEachAsync, mapAsync } from "./each-async";
 import { trashPageTree } from "./page-trash";
 import { archivePageTree, restoreArchivedPage } from "./page-archive";
 import { recordParents, requireRecordParent } from "./record-pages";
+import { labelsFor } from "./link-labels-server";

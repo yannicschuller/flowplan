@@ -15,6 +15,7 @@ import { whiteboardSnapshotItems } from "../whiteboard";
 import { racksText } from "../whiteboard-rack";
 import { chunkHtml, chunkPlain, chunkParagraphs } from "./chunks";
 import { htmlText } from "./content";
+import { commonLabels, withLinkLabels } from "../link-labels-server";
 
 export type SourceText = {
   pageId: string;
@@ -166,7 +167,9 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
     }
     if (page.kind === "notebook")
       return { pageId, rowId: null, title: page.title, kind: "document", chunks: [...(await notebookText(page.id)).map((text) => text.slice(0, 4000)), ...fileChunks] };
-    const html = (await one<{ html: string | null }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "";
+    // One text for everybody who may read the page (the semantic index too):
+    // no title some of them may not know.
+    const html = await withLinkLabels((await one<{ html: string | null }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "", commonLabels({ pageId }, { quick: true }));
     // Tags and property values (#70) as one short chunk before the text.
     const meta = (await pageMetaSearchText(pageId)).slice(0, 1000);
     // Drawing blocks still in the document: typed and recognised handwriting.
@@ -191,7 +194,7 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
     cells = JSON.parse(row.cells);
   } catch {}
   const lines = await recordLines(fields, cells, row, names);
-  const content = row.html ?? row.content ?? "";
+  const content = await withLinkLabels(row.html ?? row.content ?? "", commonLabels({ pageId, rowId }, { quick: true }));
   const body = content.startsWith("<") ? chunkHtml(content) : chunkPlain(content);
   return {
     pageId,
