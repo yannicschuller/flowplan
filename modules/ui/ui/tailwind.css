@@ -1939,6 +1939,9 @@
 @source "../../appearance/ui/theme-swatch.tsx";
 @source "../../home/ui/dashboard-links.tsx";
 @source "../../home/ui/tile-look-fields.tsx";
+/* Vocabularies: a term's card, adding one, the database's settings; one option colour to choose. */
+@source "../../vocabulary/ui";
+@source "color-swatch.tsx";
 @source "../../file-versions/ui";
 /* The file list follows its own width, also beside a panel. */
 @custom-variant folder-narrow (@container folder (width <= 38.75rem));

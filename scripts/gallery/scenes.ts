@@ -203,7 +203,7 @@ async function metricLooks(ctx: SceneContext) {
   for (const [month, income, expenses] of [["1 January", 2400, 1900], ["2 February", 2400, 2150], ["3 March", 2650, 1800], ["4 April", 2500, 2700]] as const)
     await ctx.command({ action: "row.create", pageId: budget, cells: { title: month.slice(2), month, income, expenses } });
   const id = await ctx.fixture({ kind: "dashboard", title: "Household budget" });
-  const tile = (tileId: string, title: string, look?: JsonMembers) => ({ id: tileId, type: "number", size: "small", title, source, view: "", aggregate: "count", field: "", target: null, ...(look ? { look } : {}) });
+  const tile = (tileId: string, title: string, look?: JsonMembers) => ({ id: tileId, type: "number", size: "small", title, source, view: "", aggregate: "count", field: "", target: null, ...(look && { look }) });
   await ctx.command({
     action: "dashboard.save",
     pageId: id,
@@ -1352,7 +1352,7 @@ async function ownSheetScene(page: Page, ctx: SceneContext, title: string) {
   if (!response.ok()) throw new Error(`office/new: ${response.status()}`);
   await ctx.open(`#office/${uploadedFile.parse(await response.json()).id}`);
   await page
-    .locator(".office-screen[data-shown] .sheet-grid canvas")
+    .locator(".office-screen[data-shown] .office-sheet-grid canvas")
     .first()
     .waitFor();
   const cell = page.getByRole("textbox", { name: "Cell to go to" });
@@ -4466,7 +4466,7 @@ const editorScenes: Scene[] = [
     id: "vocabulary-marks",
     group: "Documents & editor",
     title: "Vocabulary terms in a document, with the explanation",
-    covers: ["modules/vocabulary/ui/vocabulary-host.tsx", "modules/vocabulary/ui/vocabulary-plugin.ts", "modules/vocabulary/ui/vocabulary-store.ts", "app/vocabulary.css"],
+    covers: ["modules/vocabulary/ui/vocabulary-host.tsx", "modules/vocabulary/ui/vocabulary-plugin.ts", "modules/vocabulary/ui/vocabulary-store.ts", "modules/vocabulary/ui/vocabulary-marks.css"],
     steps: async (page, ctx) => {
       await glossary(ctx);
       await editorWith(
@@ -5498,7 +5498,7 @@ const databaseScenes: Scene[] = [
       group: "Databases",
       title: `View: ${name}`,
       // What cards and list lines show (#1823, #1825).
-      ...(id === "list" || id === "gallery" ? { covers: ["modules/database-model/card-fields.ts"] } : {}),
+      ...((id === "list" || id === "gallery") && { covers: ["modules/database-model/card-fields.ts"] }),
       path: dbPath,
       steps: async (page) => {
         await openView(page, name);
@@ -9171,7 +9171,7 @@ const dialogScenes: Scene[] = [
         views: database.views,
       });
       const id = await ctx.fixture({ kind: "workflow", title: "Remind about open requests" });
-      const rule = (left: string, op: string, more: Record<string, unknown>) => ({ kind: "condition", left, op, value: "", ...more });
+      const rule = (left: string, op: string, more: JsonMembers) => ({ kind: "condition", left, op, value: "", ...more });
       const rules = [rule("status", "none_of", { values: ["Closed"] }), rule("hours", "between", { value: "2", to: "8" }), rule("due", "in_relative", { value: "next_days", days: 14 })];
       await ctx.command({
         action: "workflow.draft",
@@ -9276,7 +9276,7 @@ const dialogScenes: Scene[] = [
     id: "dashboard-metric-looks",
     group: "Pages",
     title: "Dashboard: metric tiles with colours, page links and a chart with two lines",
-    covers: ["modules/home/ui/dashboard-view.tsx", "modules/home/ui/dashboard-links.tsx", "modules/document-model/tile-look.ts", "app/tile-look.css"],
+    covers: ["modules/home/ui/dashboard-view.tsx", "modules/home/ui/dashboard-links.tsx", "modules/document-model/tile-look.ts"],
     steps: async (page, ctx) => {
       const id = await metricLooks(ctx);
       await ctx.open(`#page=${id}`);
@@ -9346,7 +9346,7 @@ const dialogScenes: Scene[] = [
     id: "dashboard-metric-settings",
     group: "Dialogs",
     title: "Dashboard: the appearance of a metric tile",
-    covers: ["modules/home/ui/tile-look-fields.tsx", "app/tile-look.css"],
+    covers: ["modules/home/ui/tile-look-fields.tsx", "modules/ui/ui/color-swatch.tsx"],
     steps: async (page, ctx) => {
       const id = await metricLooks(ctx);
       await ctx.open(`#page=${id}`);
@@ -9447,7 +9447,7 @@ const dialogScenes: Scene[] = [
       await page.evaluate(() => {
         Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } });
         const later = window.setTimeout.bind(window);
-        window.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => (ms === 2000 ? 0 : later(run, ms, ...rest))) as typeof window.setTimeout;
+        Object.assign(window, { setTimeout: (run: () => void, ms?: number, ...rest: unknown[]) => (ms === 2000 ? 0 : later(run, ms, ...rest)) });
       });
       await copy.click();
       await page.locator('.confirm-button[data-confirm="done"]').waitFor();
@@ -12084,7 +12084,7 @@ const themeScenes: Scene[] = [
     group: "Settings",
     title: "Appearance: themes",
     path: "#settings/appearance/themes",
-    covers: ["modules/settings/ui/user/themes.tsx", "modules/appearance/ui/theme-swatch.tsx", "modules/appearance/ui/theme-swatch.css", "modules/settings/ui/themes.css"],
+    covers: ["modules/settings/ui/user/themes.tsx", "modules/appearance/ui/theme-swatch.tsx", "modules/settings/ui/themes.css"],
     steps: async (page) => {
       await page.locator(".theme-list .theme-card").first().waitFor();
     },

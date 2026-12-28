@@ -109305,6 +109305,23 @@
         "tests/browser/office-slides.spec.ts"
       ],
       "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests."
+    },
+    {
+      "from": "app/vocabulary.css",
+      "names": [
+        "*"
+      ],
+      "prefixes": [
+        "vocabulary-"
+      ],
+      "to": [
+        "modules/vocabulary/ui/vocabulary-host.tsx",
+        "modules/vocabulary/ui/vocabulary-add.tsx",
+        "modules/vocabulary/ui/database-vocabulary.tsx",
+        "modules/ui/ui/color-swatch.tsx",
+        "modules/vocabulary/ui/vocabulary-marks.css"
+      ],
+      "note": "Tailwind: a term's card, adding a term and the database's settings are utilities in the components; .option-swatch.vocabulary-color is the component ColorSwatch, also for a tile's look (modules/home/ui/tile-look-fields.tsx). The marks and the rules on the explanation's own HTML stay CSS, in modules/vocabulary/ui/vocabulary-marks.css. (Sync fd6f308e)"
     }
   ]
 }

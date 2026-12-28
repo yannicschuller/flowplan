@@ -6,6 +6,7 @@ import { useState } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { Plus, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { ColorSwatch } from "@/modules/ui/ui/color-swatch";
 import { Select } from "@/modules/ui/ui/select";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { TagSymbol } from "@/modules/document-model/ui/tag-symbol";
@@ -63,18 +64,7 @@ export function TileLookFields({ look, onChange }: { look: LookDraft; onChange: 
           <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label={t("Farbe", "Colour")}>
             {COLOR_CHOICES.map((color) => {
               const name = color ? colorLabel(color, t) : t("Ohne Farbe", "No colour");
-              return (
-                <button
-                  key={color ?? "none"}
-                  type="button"
-                  role="radio"
-                  aria-checked={look.color === color}
-                  aria-label={name}
-                  title={name}
-                  className={`option-swatch vocabulary-color${color ? ` opt-${color}` : ""}`}
-                  onClick={() => onChange({ ...look, color })}
-                />
-              );
+              return <ColorSwatch key={color ?? "none"} color={color} name={name} checked={look.color === color} onChoose={() => onChange({ ...look, color })} />;
             })}
           </div>
         </div>

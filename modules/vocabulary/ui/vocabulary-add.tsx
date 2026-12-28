@@ -81,14 +81,14 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
       sheet
       onClose={onClose}
       title={t("Zum Vokabular hinzufügen", "Add to vocabulary")}
-      className="vocabulary-add"
+      className="above-sheet:w-[min(28.75rem,calc(100%-2rem))]"
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         (explanation.current ?? title.current)?.focus();
       }}
     >
       <form
-        className="vocabulary-add-form"
+        className="display-grid gap-3.5"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           if (known) {
@@ -97,18 +97,18 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
           } else add(false).catch(reportError);
         }}
       >
-        <label className="vocabulary-field">
+        <label className="m-0 display-grid gap-1.5">
           {t("Begriff", "Term")}
           <input ref={title} value={name} maxLength={VOCABULARY_LIMITS.max} onChange={(e) => setName(e.target.value)} required />
         </label>
         {known ? (
-          <p className="muted" role="status">
+          <p className="muted m-0" role="status">
             {t(`Diesen Begriff gibt es schon in „${known.list.title}“.`, `This term is already in “${known.list.title}”.`)}
           </p>
         ) : (
           <>
             {lists.length > 1 && (
-              <label className="vocabulary-field">
+              <label className="m-0 display-grid gap-1.5">
                 {t("Vokabular", "Vocabulary")}
                 <Select value={list?.id} onChange={(e) => setChosen(e.target.value)}>
                   {lists.map((v) => (
@@ -120,17 +120,17 @@ export function VocabularyAdd({ term, onClose }: { term: string | null; onClose:
               </label>
             )}
             {list?.text ? (
-              <label className="vocabulary-field">
+              <label className="m-0 display-grid gap-1.5">
                 {t("Erklärung (optional)", "Explanation (optional)")}
                 <textarea ref={explanation} rows={4} value={text} onChange={(e) => setText(e.target.value)} />
               </label>
             ) : (
-              <p className="muted">{t("Die Erklärung schreibst du im Eintrag.", "You write the explanation in the record.")}</p>
+              <p className="muted m-0">{t("Die Erklärung schreibst du im Eintrag.", "You write the explanation in the record.")}</p>
             )}
           </>
         )}
         {error && (
-          <p className="error" role="alert">
+          <p className="error m-0" role="alert">
             {error}
           </p>
         )}

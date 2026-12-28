@@ -226,10 +226,18 @@ function VocabularyCard({ Document }: { Document: DocumentView }) {
   const href = `/${pageLocationHash({ pageId, rowId })}`;
   const title = data?.title || target.textContent || "";
   return createPortal(
-    <div ref={card} className="link-preview vocabulary-preview" role="dialog" aria-label={title} tabIndex={-1} data-layer="" data-term={rowId}>
-      <div className="vocabulary-preview-body">
-        <div className="vocabulary-preview-head">
-          <strong>{title}</strong>
+    <div
+      ref={card}
+      className="link-preview vocabulary-preview pointer-events-auto top-(--vocabulary-top,0) left-(--vocabulary-left,0) block max-h-(--vocabulary-max,22.5rem) w-85 overflow-auto overscroll-contain rounded-(--radius-lg) p-0 text-start outline-none focus-visible:border-ring"
+      role="dialog"
+      aria-label={title}
+      tabIndex={-1}
+      data-layer=""
+      data-term={rowId}
+    >
+      <div className="display-grid gap-2 px-3.5 pt-3">
+        <div className="display-grid gap-0.5">
+          <strong className="block text-lg wrap-anywhere">{title}</strong>
           {!!data?.aliases.length && <small>{data.aliases.join(" · ")}</small>}
         </div>
         {error ? (
@@ -243,9 +251,10 @@ function VocabularyCard({ Document }: { Document: DocumentView }) {
         ) : (
           <p className="muted">{t("Noch keine Erklärung.", "No explanation yet.")}</p>
         )}
-        <div className="vocabulary-preview-foot">
+        <div className="position-sticky bottom-0 -mx-3.5 flex items-center justify-between gap-3 border-t border-border bg-background px-3.5 py-2">
           <a
             href={href}
+            className="inline-flex flex-none items-center gap-1.25 font-semibold text-primary no-underline hover:underline pointer-coarse:min-h-8"
             onClick={(event) => {
               event.preventDefault();
               close.current();
@@ -260,8 +269,8 @@ function VocabularyCard({ Document }: { Document: DocumentView }) {
             <ArrowSquareOut size={14} aria-hidden /> {data?.truncated ? t("Weiterlesen im Eintrag", "Read on in the record") : t("Eintrag öffnen", "Open record")}
           </a>
           {data?.vocabulary && (
-            <small>
-              <BookOpenText size={13} aria-hidden /> <span>{data.vocabulary}</span>
+            <small className="inline-flex min-w-0 items-center gap-1">
+              <BookOpenText size={13} aria-hidden /> <span className="truncate">{data.vocabulary}</span>
             </small>
           )}
         </div>

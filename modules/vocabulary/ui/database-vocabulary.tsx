@@ -10,6 +10,7 @@ import type { Field } from "@/modules/shared/types";
 import { VOCABULARY_STYLES, vocabularyClass, vocabularyColorField, type VocabularySettings, type VocabularyStyle } from "@/modules/document-model/vocabulary";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { ColorSwatch } from "@/modules/ui/ui/color-swatch";
 import { Select } from "@/modules/ui/ui/select";
 import { reportError } from "@/modules/ui/ui/ui";
 import { SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -45,7 +46,7 @@ export function DatabaseVocabulary({
   const candidates = mentionColorCandidates(fields);
   const colorField = vocabularyColorField(fields, now);
   return (
-    <div className="vocabulary-settings">
+    <div className="display-grid gap-4">
       <SwitchRow
         label={t("Diese Datenbank ist ein Vokabular", "This database is a vocabulary")}
         description={
@@ -65,32 +66,33 @@ export function DatabaseVocabulary({
       />
       {now && (
         <>
-          <fieldset className="vocabulary-choice" disabled={!editable}>
-            <legend>{t("Markierung", "Mark")}</legend>
-            <div className="vocabulary-styles">
+          <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!editable}>
+            <legend className="mb-2 p-0 text-md font-semibold">{t("Markierung", "Mark")}</legend>
+            <div className="flex flex-wrap gap-2">
               {VOCABULARY_STYLES.map((style) => (
-                <label key={style} data-active={now.style === style || undefined}>
-                  <input type="radio" name="vocabulary-style" checked={now.style === style} onChange={() => { change({ ...now, style }).catch(reportError); }} />
+                <label
+                  key={style}
+                  data-active={now.style === style || undefined}
+                  className="m-0 inline-flex cursor-pointer flex-row items-center gap-2 rounded-(--radius-sm) border border-border px-3 py-1.5 text-md data-active:border-ring"
+                >
+                  <input type="radio" name="vocabulary-style" className="m-0" checked={now.style === style} onChange={() => { change({ ...now, style }).catch(reportError); }} />
                   <span className={vocabularyClass(style, now.color)}>{styles[style]}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <fieldset className="vocabulary-choice" disabled={!editable}>
-            <legend>{t("Farbe", "Colour")}</legend>
-            <div className="vocabulary-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
+          <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!editable}>
+            <legend className="mb-2 p-0 text-md font-semibold">{t("Farbe", "Colour")}</legend>
+            <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label={t("Farbe", "Colour")}>
               {[undefined, ...OPTION_COLORS].map((color) => {
                 const name = color ? colorLabel(color, t) : t("Ohne Farbe", "No colour");
                 return (
-                  <button
+                  <ColorSwatch
                     key={color ?? "none"}
-                    type="button"
-                    role="radio"
-                    aria-checked={now.color === color}
-                    aria-label={name}
-                    title={name}
-                    className={`option-swatch vocabulary-color${color ? ` opt-${color}` : ""}`}
-                    onClick={() => {
+                    color={color}
+                    name={name}
+                    checked={now.color === color}
+                    onChoose={() => {
                       if (now.color !== color) change({ style: now.style, ...(!!now.colorField && { colorField: now.colorField }), ...(!!color && { color }) }).catch(reportError);
                     }}
                   />
@@ -99,7 +101,7 @@ export function DatabaseVocabulary({
             </div>
           </fieldset>
           {candidates.length > 0 && (
-            <label className="vocabulary-field">
+            <label className="m-0 display-grid gap-1.5">
               {t("Farbe je Begriff nach", "Colour of each term by")}
               <Select
                 disabled={!editable}

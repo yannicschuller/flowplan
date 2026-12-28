@@ -1286,22 +1286,37 @@
       }
     },
     // A theme's colours in small, a dashboard tile's look and its page links. Allowed names: the shared
-    // classes of buttons and dashboard tiles, the option colours (option-swatch, vocabulary-color, opt-*)
+    // classes of buttons and dashboard tiles, the option colours (option-swatch, opt-*)
     // and the hooks of the gallery (tile-look-rule, tile-look-add, dashboard-link-row).
     {
-      "files": ["modules/appearance/ui/theme-swatch.tsx", "modules/home/ui/dashboard-links.tsx", "modules/home/ui/tile-look-fields.tsx"],
+      "files": ["modules/appearance/ui/theme-swatch.tsx", "modules/home/ui/dashboard-links.tsx", "modules/home/ui/tile-look-fields.tsx", "modules/ui/ui/color-swatch.tsx"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
           {
             "allow": [
-              "button", "text-button", "icon-button", "dashboard-check", "dashboard-muted", "option-swatch", "vocabulary-color", "opt-*",
+              "button", "text-button", "icon-button", "dashboard-check", "dashboard-muted", "option-swatch", "opt-*",
               "tile-look-rule", "tile-look-add", "dashboard-link-row"
             ]
           }
         ],
         "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
         "shadcn/no-arbitrary-values": ["error", { "allow": ["grid-cols-[*"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
+      }
+    },
+    // Vocabularies: a term's card, adding one, the database's settings. Allowed names: the shared classes of
+    // buttons, notes and the previews of links, and what vocabulary-marks.css styles in the card.
+    {
+      "files": ["modules/vocabulary/ui/**"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          { "allow": ["button", "primary", "muted", "error", "modal-actions", "link-preview", "vocabulary-preview", "vocabulary-preview-text"] }
+        ],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["*:*-[*rem*]"] }],
         "shadcn/require-static-classes": "error",
         "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
       }
