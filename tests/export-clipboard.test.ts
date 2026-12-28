@@ -4,6 +4,7 @@
 // choice per device.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 const { copyExport, absoluteLinks, storedDestination, storeDestination, DESTINATION_KEY } = await import("../lib/export-clipboard");
 
 type Written = { types: Record<string, string> } | { text: string };
@@ -68,13 +69,17 @@ test("without ClipboardItem, or when write is refused, writeText follows", async
   assert.deepEqual(second.written, [{ text: "zwei" }]);
 });
 
-test("the export's own error is the one reported; a refused clipboard says what to do", async () => {
+test("the export's own error is the one reported; a refused clipboard gives the text to copy by hand", async () => {
   clipboard();
+  assert.equal(await copyExport(Promise.resolve({ text: "x" })), null);
   await assert.rejects(copyExport(Promise.reject(new Error("Keine Berechtigung für diese Seite."))), /Keine Berechtigung/);
   clipboard({ failWrite: true, failText: true });
-  await assert.rejects(copyExport(Promise.resolve({ text: "x" })), /Datei|file/);
+  assert.equal(await copyExport(Promise.resolve({ text: "x" })), "x");
   Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true });
-  await assert.rejects(copyExport(Promise.resolve({ text: "x" })), /Zwischenablage|clipboard/);
+  assert.equal(await copyExport(Promise.resolve({ text: "x" })), "x");
+  await assert.rejects(copyExport(Promise.reject(new Error("Keine Berechtigung für diese Seite."))), /Keine Berechtigung/);
+  // The dialog shows it as every refused copy does.
+  assert.match(readFileSync("components/page-export.tsx", "utf8"), /const refused = await copyExport\([^;]+;[^;]+if \(refused !== null\) return showCopyRefused\(refused\);/);
 });
 
 test("links of the instance become full addresses, others stay", () => {
