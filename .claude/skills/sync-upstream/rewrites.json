@@ -22230,7 +22230,7 @@
       "to": [
         "tests/browser/protected-pages.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones. Sync fd6f308e: Upstream's change merged next to the fork's lines (checked). \"Schreibgeschützt\" is on the menu's first level; the search narrows to the password entries by their new names."
     },
     {
       "from": "tests/tab-title-1083.test.ts",
@@ -43555,7 +43555,7 @@
       "to": [
         "tests/browser/comment-attachments.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The comments panel's field says \"Kommentar hinzufügen …\". Sync fd6f308e: The late editor code arrives on an event in the middle of the sentence instead of after a fixed sleep."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. Without a comment, Kommentare is only in the page menu (the top-bar button shows only with open comments). The comments panel's field says \"Kommentar hinzufügen …\". Sync fd6f308e: The late editor code arrives on an event in the middle of the sentence instead of after a fixed sleep. So does the field of the late composer test."
     },
     {
       "from": "tests/browser/comment-hub.spec.ts",
@@ -78933,7 +78933,7 @@
       "to": [
         "tests/browser/view-settings-save.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests. The layout is chosen with the tiles of the panel's page \"Layout\", in the phone's dialog with its select \"Layout\"."
     },
     {
       "from": "tests/browser/view-timer-button.spec.ts",
@@ -79624,7 +79624,7 @@
       "to": [
         "tests/browser/onboarding-migration.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: the four-step introduction is in; only the product name differs. (See missing: the click on the search entry.) Sync fd6f308e: Upstream's change merged next to the fork's lines (checked)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: the four-step introduction is in; only the product name differs. (See missing: the click on the search entry.) Sync fd6f308e: Upstream's change merged next to the fork's lines (checked). The two new texts name K-Note."
     },
     {
       "from": "tests/comms-stats.test.ts",
@@ -89186,7 +89186,7 @@
       "to": [
         "modules/files/ui/file-live-names.ts"
       ],
-      "note": "Lint: the file-names answer and the rename event detail are parsed with zod, the view is an EditorView, and the background ask logs a failure instead of void."
+      "note": "Lint: the file-names answer and the rename event detail are parsed with zod, the view is an EditorView, and the background ask logs a failure instead of void. useLiveFileName: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "modules/import-export/archive.ts",
@@ -106721,7 +106721,7 @@
       "to": [
         "modules/documents/ui/code-block.tsx"
       ],
-      "note": "Sync fd6f308e: ConfirmButton with useConfirm instead of CopyButton, so the block menu's Copy and the button share one copy function and state."
+      "note": "Sync fd6f308e: ConfirmButton with useConfirm instead of CopyButton, so the block menu's Copy and the button share one copy function and state. The copy button is an icon alone, so its name changes to \"Kopiert\" while it confirms, as before."
     },
     {
       "from": "modules/documents/ui/markdown-source.tsx",
@@ -106741,7 +106741,7 @@
       "to": [
         "modules/documents/ui/new-page-dialog.tsx"
       ],
-      "note": "Sync fd6f308e: office tiles in K-Note's look (Tailwind, lower tiles, descriptions for screen readers only), texts say K-Note, officeTypes checked with satisfies."
+      "note": "Sync fd6f308e: office tiles in K-Note's look (Tailwind, lower tiles, descriptions for screen readers only), texts say K-Note, officeTypes checked with satisfies. The office tiles have a minimum height, so a label of two lines fits."
     },
     {
       "from": "modules/documents/ui/text-menu.tsx",
@@ -107926,7 +107926,7 @@
       "to": [
         "modules/office/ui/sheet/toolbar.tsx"
       ],
-      "note": "Sync fd6f308e: Texts name K-Note."
+      "note": "Sync fd6f308e: Texts name K-Note. Toolbar: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "instrumentation-client.ts",
@@ -108348,7 +108348,7 @@
       "to": [
         "tests/browser/column-header-menu.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. The fork updates column-header-menu.spec to validate values before consuming them. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. Sync fd6f308e: \"Filter\" in K-Note's header menu stands for upstream's \"Add filter\": it opens the filter row with the panel of that condition, a column that has a condition opens it again instead of getting a second one, and on phones it is the sheet \"Filter\"; not run. Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. The fork updates column-header-menu.spec to validate values before consuming them. A click on a column header opens the column menu (Change type, Filter, Sort submenu, Group, Calculate, Insert, Duplicate, Delete); Edit property opens the dialog. Sync fd6f308e: \"Filter\" in K-Note's header menu stands for upstream's \"Add filter\": it opens the filter row with the panel of that condition, a column that has a condition opens it again instead of getting a second one, and on phones it is the sheet \"Filter\". Sync fd6f308e: Strict lint: typed values and parsed answers instead of casts. Same tests. The filter icon opens the list for another filter and the row with conditions stays, where upstream's icon hides the chips."
     },
     {
       "from": "tests/browser/compact-header.spec.ts",
@@ -109778,7 +109778,7 @@
       "to": [
         "modules/office/ui/sheet-editor.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Opening is openSession, the grid for the tools gridOf; the class sheet-grid is office-sheet-grid. (Sync fd6f308e) The way to draw the grid is given anew, with the light or dark page, when the theme changes."
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Opening is openSession, the grid for the tools gridOf; the class sheet-grid is office-sheet-grid. (Sync fd6f308e) The way to draw the grid is given anew, with the light or dark page, when the theme changes. CellMenu: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "modules/office/ui/sheet/book.ts",
@@ -109853,7 +109853,7 @@
       "to": [
         "modules/office/ui/sheet/chart-layer.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) Charts: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "modules/office/ui/sheet/chart-names.ts",
@@ -109886,7 +109886,7 @@
       "to": [
         "modules/office/ui/sheet/chart-panel.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) Form: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "modules/office/ui/sheet/chart-xml.ts",
@@ -109983,7 +109983,7 @@
       "to": [
         "modules/office/ui/sheet/find-bar.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) FindBar: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "modules/office/ui/sheet/find.ts",
@@ -110190,7 +110190,7 @@
       "to": [
         "modules/office/ui/sheet/rules-panel.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) RulesPanel: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "modules/office/ui/sheet/rules.ts",
@@ -110232,7 +110232,7 @@
       "to": [
         "modules/office/ui/sheet/tabs.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) Tabs: Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     },
     {
       "from": "modules/office/ui/sheet/terms.ts",
@@ -110829,7 +110829,7 @@
       "to": [
         "tests/browser/data-loss-database.spec.ts"
       ],
-      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure). A plain field (a number) keeps what is being typed when another value arrives and saves it with Enter; upstream replaces it and tells (CellInputBody)."
     },
     {
       "from": "tests/browser/data-loss-document.spec.ts",
@@ -110869,7 +110869,7 @@
       "to": [
         "tests/browser/data-loss-workflow.spec.ts"
       ],
-      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure). The caret is set at the end of the note by its selection, because the key does not move it on macOS."
     },
     {
       "from": "tests/browser/data-loss.ts",
@@ -110885,7 +110885,7 @@
       "to": [
         "tests/browser/office-document.spec.ts"
       ],
-      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests. The page break entry is found with the Mac's shortcut too."
     },
     {
       "from": "tests/browser/office-sheet.spec.ts",
@@ -110893,7 +110893,7 @@
       "to": [
         "tests/browser/office-sheet.spec.ts"
       ],
-      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests."
+      "note": "Imports from the fork's office files and strict lint: typed values and parsed answers instead of casts. Same tests. The database panel says K-Note. Own test: the cell field and the toolbar follow the chosen cell."
     },
     {
       "from": "tests/browser/record-icon-gallery.spec.ts",
@@ -110901,7 +110901,7 @@
       "to": [
         "tests/browser/record-icon-gallery.spec.ts"
       ],
-      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+      "note": "Strict lint: typed values and parsed answers instead of casts. Same tests. Reading mode and the trash are in the record's menu \"Weitere Aktionen\" on a computer."
     },
     {
       "from": "tests/browser/vocabulary.spec.ts",
@@ -111454,6 +111454,36 @@
         "tests/browser/data-loss-text-document.spec.ts"
       ],
       "note": "Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
+    },
+    {
+      "from": "modules/office/ui/sheet-editor.tsx",
+      "names": [
+        "NameBox"
+      ],
+      "to": [
+        "modules/office/ui/sheet-editor.tsx"
+      ],
+      "note": "Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
+    },
+    {
+      "from": "modules/office/ui/sheet/list-arrow.tsx",
+      "names": [
+        "ListArrow"
+      ],
+      "to": [
+        "modules/office/ui/sheet/list-arrow.tsx"
+      ],
+      "note": "Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
+    },
+    {
+      "from": "modules/office/ui/sheet/panel.tsx",
+      "names": [
+        "useAreas"
+      ],
+      "to": [
+        "modules/office/ui/sheet/panel.tsx"
+      ],
+      "note": "Says \"use no memo\": it is drawn again by a store whose value it does not use and reads the workbook itself, which the React Compiler would keep (tests/react-compiler-store-value.test.ts)."
     }
   ]
 }
