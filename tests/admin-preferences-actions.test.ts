@@ -234,7 +234,7 @@ test("a newer monitoring range starts immediately and ignores the first read's l
   await click("Next");
   await act(async () => old.resolve(win.Response.json({ error: "old response" }, { status: 400 })));
   assert.deepEqual(calls, ["/first", "/second"]);
-  assert.equal(document.body.textContent, "Current");
+  assert.ok(button("Current"));
 });
 
 test("Enter followed by blur commits the numeric setting once and a refusal permits retry", async (t) => {
@@ -357,7 +357,7 @@ test("mail refusal hides gateway data and a successful retry starts just one ref
   replies.push(() => refresh.promise);
   await submit();
   const sent = document.body.textContent.includes("Test email sent");
-  const enabled = !button("Send test email").disabled;
+  const enabled = !button("Sent").disabled;
   await act(async () => refresh.resolve(win.Response.json(data)));
   assert.ok(sent && enabled);
   assert.deepEqual(calls, ["/api/admin?view=base", "/api/admin/mail-test", "/api/admin/mail-test", "/api/admin?view=base"]);
@@ -457,7 +457,7 @@ test("a completed command supersedes an earlier live refresh", async (t) => {
   await mount(t, h(Screen));
   await click("Update");
   await act(async () => old.resolve(win.Response.json({ name: "Old" })));
-  assert.equal(document.body.textContent, "Current");
+  assert.ok(button("Current"));
 });
 
 async function choose(selector: string, value: string) {

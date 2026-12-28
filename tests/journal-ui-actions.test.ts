@@ -207,7 +207,7 @@ test("an unavailable clipboard reports failure and a failed AI save keeps the pr
     onSaved() {}, onOpen: (id) => opened.push(id), onDiscard() {},
   }));
   await click("Copy");
-  assert.equal(document.querySelector('[role="status"]')?.textContent, "Copying failed.");
+  assert.equal(document.querySelector('[role="status"]')?.textContent, "Copying did not work. Please allow access to the clipboard.");
   await click("Save as page");
   assert.equal(document.querySelector('[role="status"]')?.textContent, "That did not work.");
   assert.deepEqual(opened, []);
@@ -431,5 +431,5 @@ test("Enter starts a single pattern save immediately, reports a refusal and reta
   assert.equal(field.value, "DD");
   await press("Enter");
   assert.deepEqual(calls.map((call) => JSON.parse(call.body).options.dayTitleCustom), ["MM", "DD"]);
-  assert.equal(button("Save").disabled, true);
+  assert.equal(button("Saved").disabled, true);
 });

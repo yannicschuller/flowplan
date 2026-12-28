@@ -40,6 +40,7 @@ after(() => win.happyDOM.close());
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { LocaleProvider } = await import("../modules/i18n/ui/i18n");
+const { Toaster } = await import("../modules/ui/ui/toast");
 const { WebhookSettings } = await import("../modules/notifications/ui/webhook-settings");
 const { MessengerSettings } = await import("../modules/notifications/ui/messenger-settings");
 const { default: PushSettings } = await import("../modules/notifications/ui/push-settings");
@@ -133,12 +134,13 @@ test("webhook copy refusal is visible, safe and retryable from the user gesture"
   let copies = 0;
   patch(context, navigator, "clipboard", { async writeText() { if (++copies === 1) throw new Error("private"); } });
   reply({ webhooks: [hook] });
-  await render(webhooks("one", hook.id));
+  await render(h("div", null, webhooks("one", hook.id), h(Toaster)));
   await act(async () => { button("Copy address").click(); assert.equal(copies, 1); });
-  assert.ok(document.querySelector('[role="alert"]')?.textContent);
+  assert.match(document.querySelector(".toast-message")?.textContent ?? "", /^Copying did not work/);
   assert.doesNotMatch(document.body.textContent, /private/);
   await act(async () => button("Copy address").click());
-  assert.equal(document.querySelector('[role="alert"]'), null);
+  assert.equal(copies, 2);
+  assert.ok(button("Copied"));
 });
 
 for (const view of [hook.id, "b", "new"]) {

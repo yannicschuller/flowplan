@@ -180,7 +180,7 @@ test("the SCIM token stays out of the query cache and copy failures keep it avai
   assert.equal(doc.querySelector("#scim .callout code")?.textContent, "one-time-secret")
   assert.doesNotMatch(JSON.stringify(client.getQueriesData({})), /one-time-secret/)
   await act(async () => doc.querySelector<HTMLButtonElement>("#scim .callout button")!.click())
-  assert.deepEqual(errors, ["Copying failed."])
+  assert.deepEqual(errors, ["Copying did not work – the text is selected, copy it yourself."])
   assert.equal(doc.querySelector("#scim .callout code")?.textContent, "one-time-secret")
 })
 
@@ -239,7 +239,7 @@ test("a failed digest save rolls back, hides the exception and allows a retry", 
 test("alert tests show only safe HTTP or network details, allow retry and never refetch other panels", async (t) => {
   const { act, doc, client, errors, reads } = await mount(t)
   const button = doc.querySelector<HTMLButtonElement>("#test-alert")!
-  for (const note of ["Test failed: HTTP 503", "Test failed: Network error", "Test failed: Network error", "Test notification sent."]) {
+  for (const note of ["Test failed: HTTP 503", "Test failed: Network error", "Test failed: Network error", ""]) {
     await act(async () => button.click())
     assert.equal(button.textContent, note)
     assert.equal(button.disabled, false)

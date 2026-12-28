@@ -63,6 +63,7 @@ const { LocaleProvider } = await import("../modules/i18n/ui/i18n");
 const { authAction, authMessage, AuthNotice } = await import("../modules/auth/ui/auth-action");
 const { accountMessage } = await import("../modules/auth/ui/account-message");
 const { ApiError } = await import("../modules/ui/ui/ui");
+const { Toaster } = await import("../modules/ui/ui/toast");
 const { default: Login } = await import("../modules/auth/ui/login");
 const { default: LinkAccount } = await import("../modules/auth/ui/link-account");
 const { default: AccountLink } = await import("../modules/auth/ui/account-link");
@@ -279,15 +280,17 @@ test("a failed refresh after changing sign-in methods closes the confirmation an
 test("MCP copy reports a clipboard rejection without including the configuration and starts in the click", async (t) => {
   const errors: string[] = [];
   answer([]);
-  await mount(t, h(IntegrationSettings, { onError: (message) => errors.push(message) }));
+  const host = await mount(t, [h(IntegrationSettings, { key: "settings", onError: (message) => errors.push(message) }), h(Toaster, { key: "toast" })]);
   await act(async () => {
     button("Copy configuration").click();
     assert.equal(clipboard.writes, 1);
   });
-  assert.deepEqual(errors, ["Copying failed."]);
+  assert.equal(document.querySelector(".toast-message")?.textContent, "Copying did not work – the text is selected, copy it yourself.");
+  assert.equal(document.getSelection()?.toString(), host.querySelector(".mcp-config")?.textContent);
   await act(async () => button("Copy").click());
   assert.equal(clipboard.writes, 2);
-  assert.deepEqual(errors, ["Copying failed."]);
+  assert.ok(button("Copied"));
+  assert.deepEqual(errors, []);
 });
 
 test("two-factor recovery codes stay visible for manual copy after rejection and only report success on retry", async (t) => {
@@ -299,10 +302,11 @@ test("two-factor recovery codes stay visible for manual copy after rejection and
   await submit(".totp-setup");
   await act(async () => button("Copy").click());
   assert.match(host.textContent, /Please copy the codes by hand/);
-  assert.doesNotMatch(host.textContent, /Codes copied|private/);
+  assert.doesNotMatch(host.textContent, /Copied|private/);
   assert.equal(host.querySelector(".recovery-code-list")?.textContent, "sample");
   await act(async () => button("Copy").click());
-  assert.match(host.textContent, /Codes copied/);
+  assert.ok(button("Copied"));
+  assert.doesNotMatch(host.textContent, /Please copy the codes by hand/);
 });
 
 test("two-factor sign-out removes account data and retains unrelated tab data before redirect", async (t) => {

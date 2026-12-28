@@ -218,7 +218,7 @@ test("diagram copy and export failures stay private and a late result cannot mar
   await click("Download SVG");
   assert.equal(document.querySelector('[role="alert"]')?.textContent, "That didn't work.");
   await click("Copy source");
-  assert.equal(document.querySelector('[role="alert"]')?.textContent, "Copying failed.");
+  assert.equal(document.querySelector('[role="alert"]')?.textContent, "Copying did not work. Please allow access to the clipboard.");
   permission.state = "granted";
   await act(async () => {
     button("Copy source").click();

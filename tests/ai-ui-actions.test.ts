@@ -36,9 +36,10 @@ for (const [key, value] of Object.entries({
 }
 after(() => win.happyDOM.close());
 
-const { act, createElement: h, useState } = await import("react");
+const { act, createElement: h, Fragment, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+const { Toaster } = await import("../modules/ui/ui/toast");
 const { AiTitleSuggest } = await import("../modules/ai/ui/ai-title-suggest");
 const { AiActionsPanel } = await import("../modules/ai/ui/ai-actions");
 const { AiPlanCard } = await import("../modules/ai/ui/ai-plan");
@@ -72,7 +73,7 @@ function mount(t: TestContext) {
     host.remove();
   });
   return (children: ReactNode) => act(async () => {
-    root.render(h(QueryClientProvider, { client, children: h(AiProvider, { status: ai, workspaceId: "w", children }) }));
+    root.render(h(QueryClientProvider, { client, children: h(AiProvider, { status: ai, workspaceId: "w", children: h(Fragment, null, children, h(Toaster)) }) }));
   });
 }
 function button(label: string) {
@@ -155,14 +156,14 @@ test("summary stops before a stale fetch, streams the retry and reports clipboar
   });
   assert.doesNotMatch(text(), /stale/);
   await click("Copy");
-  assert.match(text(), /Copying failed/);
+  assert.match(text(), /Copying did not work/);
 });
 
 test("a missing clipboard never claims a successful code copy", async (t) => {
   const render = mount(t);
   await render(h(AiMarkdown, { text: "    secret" }));
   await click("Copy code");
-  assert.match(text(), /Copying failed/);
+  assert.match(text(), /Copying did not work/);
   assert.ok(button("Copy code"));
 });
 
@@ -244,7 +245,7 @@ test("Ask retries without resending failed history and ignores an earlier conver
   assert.equal(document.querySelector("textarea")?.value, "Unsent draft");
   assert.match(String(calls[1].body), /"history":\[\]/);
   await click("Copy");
-  assert.match(text(), /Copying failed/);
+  assert.match(text(), /Copying did not work/);
   await click("Suggest as changes");
   assert.doesNotMatch(sessionStorage.getItem("flowplan-ask:one") || "", /"busy":true/);
   await render(h(AskPanel, { ...props, workspaceId: "two" }));

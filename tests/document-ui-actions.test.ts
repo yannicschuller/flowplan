@@ -130,7 +130,7 @@ test("Markdown preserves the draft through IME, clipboard failure and an API ref
   await enter(input, true);
   assert.equal(calls.length, 1);
   await click("Copy");
-  assert.deepEqual(errors, ["Copying failed."]);
+  assert.deepEqual(errors, ["Copying did not work – the text is selected, copy it yourself."]);
   await enter(input, false);
   assert.equal(errors.at(-1), "Access refused.");
   assert.equal(input.value, "private draft");

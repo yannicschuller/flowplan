@@ -479,8 +479,8 @@ test("the start page's list: its records, and how many there are", async () => {
       assert.deepEqual(got.items.map((i) => i.title), whole.rows.slice(0, 4).map((r) => r.cells.title), label);
       for (const [i, item] of got.items.entries()) assert.equal(Number(item.values[0]), whole.rows[i].cells.gross, label);
     }
-  assert.deepEqual((await pinned(ben, "plain", 4)).items.flatMap((i) => i.values).filter((v) => /10\d\d/.test(v)), []);
-  assert.ok((await pinned(ana, "plain", 4)).items.flatMap((i) => i.values).some((v) => /\d{4}/.test(v)));
+  assert.deepEqual((await pinned(ben, "plain", 4)).items.flatMap((i) => i.values).filter((v) => /\d,?\d{3}/.test(v)), []);
+  assert.ok((await pinned(ana, "plain", 4)).items.flatMap((i) => i.values).some((v) => /^\d,\d{3}$/.test(v)));
 });
 
 test("the start page's list after the person lost the database, also while it is read", async () => {

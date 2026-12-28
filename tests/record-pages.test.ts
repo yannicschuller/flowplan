@@ -236,7 +236,7 @@ test("archives carry the record a page sits under; the Markdown export lists it 
   const { bytes } = await exportMarkdown(owner, { pageId: db, format: "zip", includeSubpages: true });
   const files = await readZip(Buffer.from(bytes), { foreign: true });
   const recordFile = [...files.keys()].find((k) => k.startsWith("records/"))!;
-  assert.match(files.get(recordFile)!.toString(), /## (Unterseiten|Sub-pages)\n\n- \[Archived notes\]/);
+  assert.match(files.get(recordFile)!.toString(), /## (Unterseiten|Sub-pages|サブページ)\n\n- \[Archived notes\]/);
   assert.doesNotMatch(files.get("index.md")!.toString(), /Archived notes/);
 });
 
