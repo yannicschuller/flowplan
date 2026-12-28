@@ -48,9 +48,10 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 
 ### Sub-pages of a record
 
-A record can hold pages of its own – call notes, a specification and flowcharts below a requirement, for example:
+A record can hold pages of its own, such as notes and flowcharts:
 
-- **Add sub-page** below the record's document (in the dialog and as a full page) creates a page below the record and opens it. Its **Sub-pages** are listed above.
+- **Add sub-page** below the record's document (in the dialog and as a full page) creates a page below the record and opens it.
+- **Every page type** {since=0.17.1}, such as a whiteboard, folder or dashboard. What you create in the record's document is placed below the record too.
 - **Adjust layout → Position of sub-pages** {since=0.11.4}: **Above the content** shows them right below the properties, before the document – everywhere, shared records too.
 - Move existing pages there with **Page actions → Move** (database as parent, then **Below record**) or by dragging them onto the record's sub-pages or onto the record in the sidebar – several at once too.
 - In the **sidebar**, an expanded database lists the records with sub-pages and their sub-pages. The top bar shows database → record → sub-page.

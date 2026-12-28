@@ -41,22 +41,19 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   const record = await command({ action: "row.create", pageId: db.id, cells: { title: `U3a Schnittstelle ${tag}` } });
   await command({ action: "row.create", pageId: db.id, cells: { title: `Andere Anforderung ${tag}` } });
 
-  // From the record's page: "Unterseite hinzufügen" creates a page below it.
+  // From the record's page: "Unterseite hinzufügen" asks as below any page (#1883).
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
   const recordPage = openRecord(page);
   await expect(recordPage).toBeVisible();
   const subPages = recordPage.locator(".record-subpages");
   await expect(subPages.getByRole("heading", { name: "Unterseiten" })).toBeVisible();
   await subPages.getByRole("button", { name: "Unterseite hinzufügen" }).click();
+  const newPage = page.getByRole("dialog", { name: "Neue Seite" });
+  await newPage.getByRole("textbox", { name: "Name", exact: true }).fill(`Gesprächsnotizen ${tag}`);
+  await newPage.getByRole("button", { name: "Seite erstellen" }).click();
   await expect.poll(() => new URL(page.url()).hash, { timeout: 30_000 }).not.toContain("row=");
   const created = new URL(page.url()).hash.match(/page=([0-9a-f-]{36})/)![1];
-  const title = page.locator(".page-title");
-  await expect(title).toHaveValue("", { timeout: 30_000 });
-  await title.fill(`Gesprächsnotizen ${tag}`);
-  await title.press("Tab");
-  await expect
-    .poll(async () => (await (await page.request.get(`/api/pages/${created}`)).json()).page.title, { timeout: 30_000 })
-    .toBe(`Gesprächsnotizen ${tag}`);
+  await expect(page.locator(".page-title")).toHaveValue(`Gesprächsnotizen ${tag}`, { timeout: 30_000 });
   const stored = (await (await page.request.get(`/api/pages/${created}`)).json()).page;
   expect([stored.parent_id, stored.parent_row_id]).toEqual([db.id, record.id]);
 
@@ -163,4 +160,40 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   expect((await guest.request.get(`/share/${token}/${db.id}`)).status()).toBe(404);
   await visitor.close();
   expect(errors).toEqual([]);
+});
+
+// Issue #1883: from the record's dialog, a page of another kind; and a
+// whiteboard made while embedding one lies below the record as well.
+test("a whiteboard below a record: from the record's dialog and from its document", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const { boot, command } = await setup(page);
+  const tag = `${info.project.name}${Date.now()}`;
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Projekte ${tag}`, kind: "database", databaseKind: "empty" });
+  const record = await command({ action: "row.create", pageId: db.id, cells: { title: `Umzug ${tag}` } });
+  const stored = async (title: string) => {
+    const pages = (await (await page.request.get("/api/bootstrap")).json()).pages as { title: string; kind: string; parent_id: string; parent_row_id: string }[];
+    const found = pages.find((p) => p.title === title);
+    return found && [found.kind, found.parent_id, found.parent_row_id];
+  };
+
+  await page.goto(`/#page=${db.id}&row=${record.id}`);
+  await page.locator(".modal .row-detail .record-subpages").getByRole("button", { name: "Unterseite hinzufügen" }).click();
+  const newPage = page.getByRole("dialog", { name: "Neue Seite" });
+  await newPage.getByRole("radio", { name: "Whiteboard" }).click();
+  await newPage.getByRole("textbox", { name: "Name", exact: true }).fill(`Mindmap ${tag}`);
+  await newPage.getByRole("button", { name: "Seite erstellen" }).click();
+  // The new page is in front: the dialog and the record's one are gone.
+  await expect(newPage).toHaveCount(0);
+  await expect(page.locator(".modal .row-detail")).toHaveCount(0);
+  await expect.poll(() => stored(`Mindmap ${tag}`)).toEqual(["whiteboard", db.id, record.id]);
+
+  await page.goto(`/?x#page=${db.id}&row=${record.id}&full=1`);
+  const text = openRecord(page).locator(".ProseMirror").first();
+  await text.click();
+  await page.keyboard.type("/whiteboard");
+  await page.keyboard.press("Enter");
+  const embed = page.getByRole("dialog", { name: "Whiteboard einbetten" });
+  await embed.getByRole("textbox", { name: "Whiteboard suchen" }).fill(`Skizze ${tag}`);
+  await embed.getByRole("button", { name: "Neues Whiteboard erstellen" }).click();
+  await expect.poll(() => stored(`Skizze ${tag}`)).toEqual(["whiteboard", db.id, record.id]);
 });

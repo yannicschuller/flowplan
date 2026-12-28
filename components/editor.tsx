@@ -807,7 +807,8 @@ function DocumentEditor({
       action: "page.create",
       workspaceId: host.workspace_id,
       spaceId: host.space_id,
-      ...(rowId ? {} : { parentId: host.id }),
+      parentId: host.id,
+      ...(rowId ? { parentRowId: rowId } : {}),
       title,
       kind: "document",
     });
@@ -2288,7 +2289,8 @@ function DocumentEditor({
       const form = new FormData();
       form.set("workspaceId", host.workspace_id);
       form.set("spaceId", host.space_id);
-      if (!rowId) form.set("parentId", host.id);
+      form.set("parentId", host.id);
+      if (rowId) form.set("parentRowId", rowId);
       form.set("file", file);
       const r = await fetch("/api/whiteboards/import", { method: "POST", body: form });
       const data = await r.json();
@@ -4899,7 +4901,8 @@ function DocumentEditor({
                     action: "page.create",
                     workspaceId: host.workspace_id,
                     spaceId: host.space_id,
-                    ...(rowId ? {} : { parentId: host.id }),
+                    parentId: host.id,
+                    ...(rowId ? { parentRowId: rowId } : {}),
                     title: boardSearch.trim() || t("Whiteboard", "Whiteboard"),
                     kind: "whiteboard",
                   });

@@ -4877,6 +4877,7 @@ export default function WorkspaceApp({
       window.dispatchEvent(new Event("flowplan:pages-changed"));
       return { id, title };
     },
+    ask: (hostId, rowId, spaceId) => addPage("document", hostId, spaceId, rowId),
     rename: async (id, title) => {
       const sid = encryptedSubPages.current.get(id);
       if (sid) await openSpace(sid);
@@ -4897,6 +4898,7 @@ export default function WorkspaceApp({
     () =>
       setSubPageCreator({
         create: (hostId, rowId, kind) => subPageImpl.current!.create(hostId, rowId, kind),
+        ask: (hostId, rowId, spaceId) => subPageImpl.current!.ask(hostId, rowId, spaceId),
         rename: (id, title) => subPageImpl.current!.rename(id, title),
         open: (id, origin) => subPageImpl.current!.open(id, origin),
       }),

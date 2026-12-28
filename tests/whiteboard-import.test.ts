@@ -206,6 +206,14 @@ test("the server stores embedded pictures and creates whiteboards from files", a
   assert.match(html, /Freier Text/);
   assert.match(html, /Start &lt;b&gt;here/);
 
+  // From a record's document: the board lies below the record (#1883).
+  const db = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Projekte", kind: "database", databaseKind: "empty" })) as { id: string }).id;
+  const row = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Umzug" } })) as { id: string }).id;
+  const placed = await importWhiteboardFile(owner, "Plan.drawio", Buffer.from(fixture("board.drawio")), { workspaceId: wid, spaceId: space, parentId: db, parentRowId: row });
+  assert.ok("pageId" in placed);
+  const at = (await one<{ parent_id: string; parent_row_id: string }>("SELECT parent_id,parent_row_id FROM pages WHERE id=?", placed.pageId))!;
+  assert.deepEqual([at.parent_id, at.parent_row_id], [db, row]);
+
   // Onto an existing board: items to place, pictures already stored.
   const board = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Board", kind: "whiteboard" })) as { id: string }).id;
   const onto = await importWhiteboardFile(owner, "x.drawio", Buffer.from(fixture("board-compressed.drawio")), { pageId: board });
