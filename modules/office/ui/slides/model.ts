@@ -3,6 +3,7 @@
 // everybody ends with the same deck: a change names fields of one element or
 // slide, and the last one to write a field wins.
 
+import type { SlideElement } from "@textcortex/slidewise";
 import type { Transition } from "./transition";
 
 // ---- What a deck is made of ----
@@ -14,7 +15,9 @@ export type RunStyle = { f?: string; s?: number; b?: boolean; i?: boolean; u?: b
 // a:rPr: what the editor does not know (language, links, effects) stays. `lc`
 // is the colour a link has when none is set.
 export type Run = RunStyle & { t: string; raw?: string; fld?: string; href?: string; lc?: string };
-export type Align = "l" | "ctr" | "r" | "just";
+// The last three are rare ones of files, shown as they are without one.
+export const ALIGNS = ["l", "ctr", "r", "just", "justLow", "dist", "thaiDist"] as const;
+export type Align = (typeof ALIGNS)[number];
 export type ParaStyle = { al?: Align; bu?: "none" | "char" | "num"; ch?: string; nt?: string; ml?: number; ind?: number; sb?: number; sa?: number; lh?: number };
 export type Para = ParaStyle & { runs: Run[]; lvl?: number; raw?: string; end?: string };
 export type Level = RunStyle & ParaStyle;
@@ -35,7 +38,7 @@ type Common = {
   src?: string;
 };
 export type TextProps = { paras?: Para[]; levels?: Level[]; anchor?: "t" | "ctr" | "b"; ins?: [number, number, number, number]; nowrap?: boolean; scale?: number; lnred?: number; vert?: string };
-export type ShapeEl = Common &
+export type FigureEl = Common &
   TextProps & { kind: "shape"; prst: string; adj?: Record<string, number>; path?: Path; fill: string; line: Line; shadow?: string; box?: boolean; ph?: { type: string; idx?: string } };
 export type ImageEl = Common & { kind: "image"; src2: string; crop?: { l: number; r: number; t: number; b: number }; radius?: number; alt?: string; line?: Line; video?: boolean };
 export type LineEl = Common & { kind: "line"; prst: string; line: Line; head?: string; tail?: string };
@@ -44,35 +47,39 @@ export type TableLook = { head: { fill: string; c: string }; fill: string; alt: 
 export type TableEl = Common & { kind: "table"; cols: number[]; rows: { h: number; cells: Cell[] }[]; hdr?: boolean; band?: boolean; look: TableLook; level: Level };
 export type GroupEl = Common & { kind: "group"; kids: El[]; gx: number; gy: number; gw: number; gh: number; fixed?: boolean };
 // Drawn by the library from its own description (charts).
-export type NativeEl = Common & { kind: "native"; native: unknown };
+export type NativeEl = Common & { kind: "native"; native: Extract<SlideElement, { type: "chart" }> };
 // Kept in the file, not drawn; `what` names it for the placeholder.
 export type OtherEl = Common & { kind: "other"; what: "smartart" | "chart" | "object" | "hidden" };
-export type El = ShapeEl | ImageEl | LineEl | TableEl | GroupEl | NativeEl | OtherEl;
+export type El = FigureEl | ImageEl | LineEl | TableEl | GroupEl | NativeEl | OtherEl;
 
 export type Slide = { id: string; src?: string; from?: string; layout: string; bg?: string; plain?: boolean; hidden?: boolean; tr?: Transition; notes: string; els: El[] };
 // `colours`: background, text, second background, second text, six accents.
 export type DeckTheme = { colours: string[]; font: string; heading: string; table: TableLook };
-export type Layout = { theme: DeckTheme; id: string; name: string; type: string; bg: string; back: El[]; places: ShapeEl[] };
+export type Layout = { theme: DeckTheme; id: string; name: string; type: string; bg: string; back: El[]; places: FigureEl[] };
 export type Deck = { w: number; h: number; title: string; slides: Slide[]; layouts: Layout[] };
 
 // ---- Changes ----
 
-export type Fields = Record<string, unknown>;
+// The fields a change names; null takes one away (JSON has no undefined).
+type Cleared<T> = { [K in keyof T]?: T[K] | null };
+type Own<T extends El> = Omit<T, "id" | "kind">;
+export type SlideFields = Cleared<Omit<Slide, "id">>;
+export type ElFields = Cleared<Own<FigureEl> & Own<ImageEl> & Own<LineEl> & Own<TableEl> & Own<GroupEl> & Own<NativeEl> & Own<OtherEl>>;
 export type Op =
   | { o: "slide+"; slide: Slide; after: string | null }
   | { o: "slide-"; id: string }
   | { o: "slide>"; id: string; after: string | null }
-  | { o: "slide="; id: string; set: Fields }
+  | { o: "slide="; id: string; set: SlideFields }
   | { o: "el+"; on: string; el: El }
   | { o: "el-"; on: string; id: string }
-  | { o: "el="; on: string; id: string; set: Fields };
+  | { o: "el="; on: string; id: string; set: ElFields };
 
-export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
-const patched = <T extends object>(thing: T, set: Fields): T => {
-  const next = { ...thing, ...set } as Record<string, unknown>;
-  // null takes a field away (JSON has no undefined).
-  for (const key of Object.keys(set)) if (set[key] === null && !KEEPS_NULL.has(key)) delete next[key];
-  return next as T;
+export const same = <T>(a: T, b: T) => a === b || JSON.stringify(a) === JSON.stringify(b);
+// Something with the fields of a change.
+export const patched = <T extends Slide | El, S extends SlideFields | ElFields>(thing: T, set: S) => {
+  const next = { ...thing, ...set };
+  for (const [key, value] of Object.entries(set)) if (value === null && !KEEPS_NULL.has(key)) Reflect.deleteProperty(next, key);
+  return next;
 };
 const KEEPS_NULL = new Set(["line"]);
 const inserted = (slides: Slide[], slide: Slide, after: string | null) => {
@@ -107,25 +114,32 @@ export const stacked = (els: El[]) => [...els].sort((a, b) => a.z - b.z || (a.id
 // ---- Undo: only the own changes ----
 
 // How a change is taken back, seen from the deck it was made on.
-type Step = { op: Op; before: Fields | null; back: Op | null };
+type Step = { op: Op; back: Op | null };
+// The fields a change names as they are in `thing`: null for one it has not.
+const asNow = <T extends Slide | El>(thing: T, set: SlideFields | ElFields) => {
+  const has = new Map(Object.entries(thing));
+  return Object.fromEntries(Object.keys(set).map((k) => [k, has.get(k) ?? null]));
+};
 function step(deck: Deck, op: Op): Step {
   const find = (id: string) => deck.slides.find((s) => s.id === id);
-  const old = (thing: object | undefined, set: Fields): Fields | null => thing ? Object.fromEntries(Object.keys(set).map((k) => [k, (thing as Fields)[k] ?? null])) : null;
-  if (op.o === "slide+") return { op, before: null, back: { o: "slide-", id: op.slide.id } };
-  if (op.o === "el+") return { op, before: null, back: { o: "el-", on: op.on, id: op.el.id } };
+  if (op.o === "slide+") return { op, back: { o: "slide-", id: op.slide.id } };
+  if (op.o === "el+") return { op, back: { o: "el-", on: op.on, id: op.el.id } };
   if (op.o === "el-") {
     const el = find(op.on)?.els.find((e) => e.id === op.id);
-    return { op, before: null, back: el ? { o: "el+", on: op.on, el } : null };
+    return { op, back: el ? { o: "el+", on: op.on, el } : null };
   }
   if (op.o === "slide-" || op.o === "slide>") {
     const i = deck.slides.findIndex((s) => s.id === op.id),
       after = i > 0 ? deck.slides[i - 1].id : null;
-    if (i < 0) return { op, before: null, back: null };
-    return { op, before: null, back: op.o === "slide-" ? { o: "slide+", slide: deck.slides[i], after } : { o: "slide>", id: op.id, after } };
+    if (i < 0) return { op, back: null };
+    return { op, back: op.o === "slide-" ? { o: "slide+", slide: deck.slides[i], after } : { o: "slide>", id: op.id, after } };
   }
-  const target = op.o === "slide=" ? find(op.id) : find(op.on)?.els.find((e) => e.id === op.id);
-  const before = old(target, op.set);
-  return { op, before, back: before && { ...op, set: before } };
+  if (op.o === "slide=") {
+    const slide = find(op.id);
+    return { op, back: slide ? { ...op, set: asNow(slide, op.set) } : null };
+  }
+  const el = find(op.on)?.els.find((e) => e.id === op.id);
+  return { op, back: el ? { ...op, set: asNow(el, op.set) } : null };
 }
 // The fields that still have the value the change gave them: what somebody
 // else has written since stays.
@@ -133,8 +147,11 @@ function stillMine(deck: Deck, op: Op, wrote: Op): Op | null {
   if ((op.o !== "el=" && op.o !== "slide=") || (wrote.o !== "el=" && wrote.o !== "slide=")) return op;
   const target = op.o === "slide=" ? deck.slides.find((s) => s.id === op.id) : deck.slides.find((s) => s.id === op.on)?.els.find((e) => e.id === op.id);
   if (!target) return null;
-  const set = Object.fromEntries(Object.entries(op.set).filter(([k]) => same((target as Fields)[k] ?? null, wrote.set[k] ?? null)));
-  return Object.keys(set).length ? { ...op, set } : null;
+  const now = asNow(target, op.set),
+    written = new Map(Object.entries(wrote.set));
+  const mine = { ...op, set: { ...op.set } };
+  for (const key of Object.keys(op.set)) if (!same(now[key], written.get(key) ?? null)) Reflect.deleteProperty(mine.set, key);
+  return Object.keys(mine.set).length ? mine : null;
 }
 
 // ---- One person's view of the deck ----
@@ -154,7 +171,9 @@ export class DeckStore {
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   };
   snapshot = () => this.view;
   private show(view: Deck) {
@@ -233,7 +252,7 @@ export class DeckStore {
 
 export const newId = () => crypto.randomUUID?.().slice(0, 13) ?? Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
 // Copies with ids of their own; the place in the opened file stays known.
-export const copyEl = (el: El): El => ({ ...el, id: newId(), ...(el.kind === "group" ? { kids: el.kids.map(copyEl) } : {}) }) as El;
+export const copyEl = (el: El): El => (el.kind === "group" ? { ...el, id: newId(), kids: el.kids.map(copyEl) } : { ...el, id: newId() });
 export const copySlide = (slide: Slide): Slide => ({ ...slide, id: newId(), src: undefined, from: slide.src ?? slide.from, els: slide.els.map(copyEl) });
 
 export const paraText = (p: Para) => p.runs.map((r) => r.t).join("");

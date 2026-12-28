@@ -20,7 +20,8 @@ import { picturesOf } from "../modules/office/ui/slides/presenter-link";
 test("the presenter's window gets the pictures of what it shows, and no others", () => {
   const image = (src2: string) => ({ id: src2, kind: "image" as const, src2, z: 1, x: 0, y: 0, w: 1, h: 1 });
   const slide: Slide = { id: "s", layout: "l", notes: "", bg: "url(b:s.bg)", els: [image("m:1"), { id: "g", kind: "group", kids: [image("b:deep")], gx: 0, gy: 0, gw: 1, gh: 1, z: 2, x: 0, y: 0, w: 1, h: 1 }] };
-  const layout = { bg: "#ffffff", back: [image("b:logo")] } as unknown as Layout;
+  const look = { fill: "none", c: "#000000" };
+  const layout: Layout = { id: "l", name: "", type: "blank", bg: "#ffffff", back: [image("b:logo")], places: [], theme: { colours: [], font: "Arial", heading: "Arial", table: { ...look, head: look, alt: "none", grid: "#000000" } } };
   const asked: string[] = [];
   const got = picturesOf([{ slide, layout, number: 1 }, null], (key) => (asked.push(key), key === "m:1" ? undefined : `blob:${key}`));
   assert.deepEqual(got, { "b:s.bg": "blob:b:s.bg", "b:deep": "blob:b:deep", "b:logo": "blob:b:logo" });
@@ -54,7 +55,7 @@ test("transitions are read from the file, and one Flowplan does not know stays i
   assert.ok((await zip.text(PART(2)))!.includes(`<p:transition spd="slow" advClick="0" advTm="4000"><p:wipe dir="u"/>${SOUND}</p:transition>`));
   assert.ok((await zip.text(PART(3)))!.includes(MORPH));
   // A deck from before transitions were known takes none away.
-  const old = await written(file, (d) => ({ ...d, slides: d.slides.map(({ tr: _, ...s }) => ({ ...s, bg: "#112233" })) }));
+  const old = await written(file, (d) => ({ ...d, slides: d.slides.map(({ tr: _tr, ...s }) => ({ ...s, bg: "#112233" })) }));
   assert.ok((await old.zip.text(PART(3)))!.includes(MORPH));
   assert.equal(old.deck.slides[1].tr?.k, "wipe");
   // Copies have theirs, too.

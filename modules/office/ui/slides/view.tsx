@@ -1,8 +1,9 @@
 "use client";
 // A slide as it looks: in the editor, in the list of slides and presented.
-import { Component, createContext, lazy, memo, Suspense, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { Component, createContext, lazy, memo, Suspense, useContext, useMemo, useRef, type ReactNode } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { type Cell, type Deck, type El, type ImageEl, type Layout, type Level, type LineEl, type Para, type RunStyle, type ShapeEl, type Slide, type TableEl, isEmptyText, stacked } from "./model";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { type Cell, type Deck, type El, type ImageEl, type Layout, type Level, type LineEl, type Para, type RunStyle, type FigureEl, type Slide, type TableEl, isEmptyText, stacked } from "./model";
 import { bullets, levelOf } from "./text";
 import { dashes, endPath, linePath, outline, textRoom } from "./shapes";
 
@@ -12,11 +13,13 @@ const Native = lazy(() => import("./native"));
 // the markup, and what a former render set and this one does not goes away.
 const styled = new WeakMap<Element, string[]>();
 export type Styles = Record<string, string | number | undefined | false>;
+// A bare number is pixels.
+const isPixels = (value: string | number): value is number => typeof value === "number";
 export function setStyles(el: HTMLElement | SVGElement, styles: Styles) {
   const names: string[] = [];
   for (const [name, value] of Object.entries(styles)) {
     if (value === undefined || value === false || value === "") continue;
-    el.style.setProperty(name, typeof value === "number" ? `${+value.toFixed(3)}px` : value);
+    el.style.setProperty(name, isPixels(value) ? `${+value.toFixed(3)}px` : value);
     names.push(name);
   }
   for (const name of styled.get(el) ?? []) if (!names.includes(name)) el.style.removeProperty(name);
@@ -37,17 +40,29 @@ export type EditSlot = { id: string; cell?: string; render: (props: TextProps) =
 export const EditContext = createContext<EditSlot>(null);
 
 // Fonts this device may not have, with ones of the same widths first.
-const LIKE: Record<string, string> = { calibri: "Carlito", "calibri light": "Carlito", cambria: "Caladea", arial: '"Liberation Sans", Helvetica', helvetica: '"Liberation Sans", Arial', "times new roman": '"Liberation Serif", Times', "courier new": '"Liberation Mono", Courier', aptos: '"Segoe UI", Carlito', "aptos display": '"Segoe UI", Carlito', georgia: "Gelasio" };
+const LIKE = new Map([
+  ["calibri", "Carlito"],
+  ["calibri light", "Carlito"],
+  ["cambria", "Caladea"],
+  ["arial", '"Liberation Sans", Helvetica'],
+  ["helvetica", '"Liberation Sans", Arial'],
+  ["times new roman", '"Liberation Serif", Times'],
+  ["courier new", '"Liberation Mono", Courier'],
+  ["aptos", '"Segoe UI", Carlito'],
+  ["aptos display", '"Segoe UI", Carlito'],
+  ["georgia", "Gelasio"],
+]);
 const KIND: [RegExp, string][] = [[/mono|courier|consol|code/i, "monospace"], [/times|georgia|garamond|cambria|palatino|book|serif(?<!sans.?serif)|minion|baskerville|didot|bodoni/i, "serif"]];
 export const fontStack = (name: string | undefined) => {
   if (!name) return "Arial, sans-serif";
-  const generic = KIND.find(([pattern]) => pattern.test(name))?.[1] ?? "sans-serif";
-  return `"${name.replace(/["\\]/g, "")}", ${LIKE[name.toLowerCase()] ? `${LIKE[name.toLowerCase()]}, ` : ""}${generic === "sans-serif" ? "Arial, " : ""}${generic}`;
+  const generic = KIND.find(([pattern]) => pattern.test(name))?.[1] ?? "sans-serif",
+    like = LIKE.get(name.toLowerCase());
+  return `"${name.replace(/["\\]/g, "")}", ${like ? `${like}, ` : ""}${generic === "sans-serif" ? "Arial, " : ""}${generic}`;
 };
 
 // ---- Text ----
 export type TextProps = { paras: Para[]; levels: Level[] | undefined; scale?: number; tighter?: number };
-function lookStyles(style: RunStyle, pt: number): Styles {
+function lookStyles(style: RunStyle, pt: number) {
   const line = [style.u && "underline", style.x && "line-through"].filter(Boolean).join(" ");
   return {
     "font-family": style.f && fontStack(style.f),
@@ -61,7 +76,7 @@ function lookStyles(style: RunStyle, pt: number): Styles {
     "letter-spacing": style.sp ? style.sp * pt : undefined,
     "text-transform": style.cap === "all" ? "uppercase" : undefined,
     "font-variant-caps": style.cap === "small" ? "small-caps" : undefined,
-  };
+  } satisfies Styles;
 }
 // Paints paragraphs into an element: the same for showing and for editing,
 // where every part carries what it is made of (text-editor.tsx reads it).
@@ -116,15 +131,15 @@ function Text(props: TextProps) {
   const ref = useRef<HTMLDivElement>(null);
   const frame = useContext(FrameContext);
   const { paras, levels, scale, tighter } = props;
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (ref.current) paint(ref.current, { paras, levels, scale, tighter }, frame);
   }, [paras, levels, scale, tighter, frame]);
   return <div ref={ref} className="os-text" />;
 }
 
 // ---- Elements ----
-const VERTICAL: Record<string, string> = { vert: "vertical-rl", eaVert: "vertical-rl", vert270: "sideways-lr", mongolianVert: "vertical-lr", wordArtVert: "vertical-rl" };
-function Outline({ el }: { el: ShapeEl }) {
+const VERTICAL = new Map([["vert", "vertical-rl"], ["eaVert", "vertical-rl"], ["vert270", "sideways-lr"], ["mongolianVert", "vertical-lr"], ["wordArtVert", "vertical-rl"]]);
+function Outline({ el }: { el: FigureEl }) {
   const picture = useContext(Pictures);
   const own = el.prst !== "custom" ? outline(el.prst, el.w, el.h, el.adj) : null,
     path = own ? null : el.path;
@@ -153,14 +168,14 @@ function Outline({ el }: { el: ShapeEl }) {
 }
 export function usePlaceText() {
   const t = useT();
-  return (el: ShapeEl): string => {
+  return (el: FigureEl): string => {
     const type = el.ph?.type;
     if (type === "title" || type === "ctrTitle") return t("Titel hinzufügen", "Add a title");
     if (type === "subTitle") return t("Untertitel hinzufügen", "Add a subtitle");
     return t("Text hinzufügen", "Add text");
   };
 }
-function Shape({ el }: { el: ShapeEl }) {
+function Figure({ el }: { el: FigureEl }) {
   const frame = useContext(FrameContext),
     slot = useContext(EditContext);
   const placeText = usePlaceText();
@@ -178,7 +193,7 @@ function Shape({ el }: { el: ShapeEl }) {
           data-anchor={el.anchor ?? "t"}
           data-nowrap={el.nowrap || undefined}
           data-prompt={waiting || undefined}
-          ref={css({ "padding-left": room[0] * el.w + ins[0], "padding-top": room[1] * el.h + ins[1], "padding-right": room[2] * el.w + ins[2], "padding-bottom": room[3] * el.h + ins[3], "writing-mode": el.vert && VERTICAL[el.vert] })}
+          ref={css({ "padding-left": room[0] * el.w + ins[0], "padding-top": room[1] * el.h + ins[1], "padding-right": room[2] * el.w + ins[2], "padding-bottom": room[3] * el.h + ins[3], "writing-mode": el.vert && VERTICAL.get(el.vert) })}
         >
           {editing ? (
             slot.render({ paras: el.paras ?? [], levels: el.levels, scale: el.scale, tighter: el.lnred })
@@ -281,14 +296,14 @@ class Drawn extends Component<{ el: El; children: ReactNode }, { failed: boolean
     return { failed: true };
   }
   render() {
-    return this.state.failed ? <Other el={{ ...this.props.el, kind: "other", what: "chart" } as Extract<El, { kind: "other" }>} /> : this.props.children;
+    return this.state.failed ? <Other el={{ ...this.props.el, kind: "other", what: "chart" }} /> : this.props.children;
   }
 }
 
 export const Element = memo(function Element({ el }: { el: El }) {
   if (el.kind === "other" && el.what === "hidden") return null;
   let inside: ReactNode;
-  if (el.kind === "shape") inside = <Shape el={el} />;
+  if (el.kind === "shape") inside = <Figure el={el} />;
   else if (el.kind === "image") inside = <Picture el={el} />;
   else if (el.kind === "line") inside = <LineView el={el} />;
   else if (el.kind === "table") inside = <Table el={el} />;

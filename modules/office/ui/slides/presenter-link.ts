@@ -3,7 +3,8 @@
 // (presenter.tsx, /presenter?slides=<id>) say to each other over a
 // BroadcastChannel of this browser. The presentation says after every change
 // what is on the screen; the other window only shows that and asks to go on.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { newId } from "./model";
 import type { Deck, Layout, Slide } from "./model";
 
@@ -42,7 +43,7 @@ export function openPresenter(id: string): boolean {
 export const presenterId = newId;
 
 // The pictures a slide with its layout shows.
-export function picturesOf(pages: (Page | null)[], url: (key: string) => string | undefined): Record<string, string> {
+export function picturesOf(pages: (Page | null)[], url: (key: string) => string | undefined) {
   const out: Record<string, string> = {};
   for (const page of pages)
     for (const m of JSON.stringify(page && [page.slide, page.layout?.bg, page.layout?.back]).matchAll(/"src2":"((?:[^"\\]|\\.)*)"|url\((b:[^)"\\]*)\)/g)) {
@@ -61,23 +62,22 @@ export function usePresenterLink(started: { id: string; opened: boolean } | null
   const [id] = useState(() => started?.id ?? presenterId());
   const [state, setState] = useState<LinkState>(started ? "opening" : "off");
   const [opened, setOpened] = useState(!!started?.opened);
-  const channel = useRef<BroadcastChannel | null>(null),
-    now = useRef({ shown, fonts, onAsk });
-  useLayoutEffect(() => {
-    now.current = { shown, fonts, onAsk };
-  });
-  useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
+  const channel = useRef<BroadcastChannel | null>(null);
+  const current = useEffectEvent(() => ({ shown, fonts })),
+    answer = useEffectEvent((ask: Ask) => onAsk(ask));
+  useSubscription(() => {
+    if (typeof BroadcastChannel === "undefined") return () => {};
     const bc = new BroadcastChannel(presenterChannel(id));
     const say = (said: Said) => bc.postMessage(said);
     channel.current = bc;
     bc.onmessage = ({ data }: MessageEvent<Said>) => {
       if (data.type === "hello") {
-        say({ type: "fonts", fonts: now.current.fonts });
-        say({ type: "show", shown: now.current.shown });
+        const { shown, fonts } = current();
+        say({ type: "fonts", fonts });
+        say({ type: "show", shown });
         setState("open");
       } else if (data.type === "gone") setState("off");
-      else if (data.type === "ask") now.current.onAsk(data.ask);
+      else if (data.type === "ask") answer(data.ask);
     };
     const bye = () => say({ type: "bye" });
     window.addEventListener("pagehide", bye);
@@ -88,11 +88,11 @@ export function usePresenterLink(started: { id: string; opened: boolean } | null
       channel.current = null;
     };
   }, [id]);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (state === "open") channel.current?.postMessage({ type: "show", shown } satisfies Said);
   }, [state, shown]);
-  useEffect(() => {
-    if (state !== "opening" || opened) return;
+  useSubscription(() => {
+    if (state !== "opening" || opened) return () => {};
     const timer = setTimeout(() => setState("refused"), PATIENCE);
     return () => clearTimeout(timer);
   }, [state, opened]);

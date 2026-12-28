@@ -3,9 +3,12 @@
 // where it was changed. Works in the browser and in Node (tests).
 export type XNode = { name: string; attrs: [string, string][]; kids: (XNode | string)[] };
 
-const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+// A part: what stands before its first tag, and the tree.
+export type XmlPart = { head: string; root: XNode };
+
+const ENTITIES = new Map([["lt", "<"], ["gt", ">"], ["amp", "&"], ["quot", '"'], ["apos", "'"]]);
 export const unescapeXml = (s: string) =>
-  s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(+dec) : (ENTITIES[name] ?? all)));
+  s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(+dec) : (ENTITIES.get(name) ?? all)));
 // Without the control characters XML 1.0 forbids.
 export const escapeXml = (s: string) =>
   s
@@ -16,14 +19,14 @@ export const escapeXml = (s: string) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-export function parseXml(text: string): { head: string; root: XNode } {
+export function parseXml(text: string): XmlPart {
   const holder: XNode = { name: "", attrs: [], kids: [] };
   const stack = [holder];
   let at = 0,
     head = "";
   const add = (kid: XNode | string) => {
     if (stack.length > 1) stack[stack.length - 1].kids.push(kid);
-    else if (typeof kid === "string") {
+    else if (!isNode(kid)) {
       if (!holder.kids.length) head += kid;
     } else holder.kids.push(kid);
   };
@@ -65,12 +68,12 @@ export function parseXml(text: string): { head: string; root: XNode } {
     if (!closed) stack.push(node);
   }
   const root = holder.kids[0];
-  if (stack.length !== 1 || !root || typeof root === "string") throw new Error("XML");
+  if (stack.length !== 1 || !root || !isNode(root)) throw new Error("XML");
   return { head, root };
 }
 
 export function writeXml(node: XNode | string): string {
-  if (typeof node === "string") return node;
+  if (!isNode(node)) return node;
   let out = `<${node.name}`;
   for (const [k, v] of node.attrs) out += ` ${k}="${v}"`;
   if (!node.kids.length) return `${out}/>`;
@@ -113,7 +116,7 @@ export function setAttr(node: XNode, name: string, value: string | number | unde
   else node.attrs.push([name, escapeXml(String(value))]);
 }
 export const textOf = (node: XNode | null | undefined): string =>
-  (node?.kids ?? []).map((k) => (typeof k !== "string" ? textOf(k) : k.startsWith("<![CDATA[") ? k.slice(9, -3) : k.startsWith("<") ? "" : unescapeXml(k))).join("");
+  (node?.kids ?? []).map((k) => (isNode(k) ? textOf(k) : k.startsWith("<![CDATA[") ? k.slice(9, -3) : k.startsWith("<") ? "" : unescapeXml(k))).join("");
 export const make = (name: string, attrs: Record<string, string | number | undefined> = {}, ...kids: (XNode | string)[]): XNode => ({
   name,
   attrs: Object.entries(attrs).flatMap(([k, v]): [string, string][] => (v === undefined ? [] : [[k, escapeXml(String(v))]])),

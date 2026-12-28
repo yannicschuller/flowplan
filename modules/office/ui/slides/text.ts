@@ -4,6 +4,8 @@ import { paraText } from "./model";
 
 export type Pos = { p: number; o: number };
 export type Span = { from: Pos; to: Pos };
+// Changed paragraphs, and where the caret is then.
+export type Edited = { paras: Para[]; at: Pos };
 export const before = (a: Pos, b: Pos) => a.p < b.p || (a.p === b.p && a.o < b.o);
 export const ordered = (a: Pos, b: Pos): Span => (before(b, a) ? { from: b, to: a } : { from: a, to: b });
 export const whole = (paras: Para[]): Span => ({ from: { p: 0, o: 0 }, to: { p: paras.length - 1, o: paraText(paras[paras.length - 1] ?? { runs: [] }).length } });
@@ -55,7 +57,7 @@ const plain = (run: Run | undefined): Omit<Run, "t"> => {
   const { t: _t, fld: _fld, href: _href, lc: _lc, ...rest } = run;
   return rest;
 };
-export function remove(paras: Para[], { from, to }: Span): { paras: Para[]; at: Pos } {
+export function remove(paras: Para[], { from, to }: Span): Edited {
   const first = paras[from.p],
     last = paras[to.p];
   if (!first || !last) return { paras, at: from };
@@ -64,7 +66,7 @@ export function remove(paras: Para[], { from, to }: Span): { paras: Para[]; at: 
   const runs = tidy([...left, ...right]);
   return { paras: [...paras.slice(0, from.p), { ...first, runs: runs.length ? runs : [{ ...plain(first.runs[0] ?? undefined), t: "" }] }, ...paras.slice(to.p + 1)], at: from };
 }
-export function insert(paras: Para[], at: Pos, text: string, look?: RunStyle): { paras: Para[]; at: Pos } {
+export function insert(paras: Para[], at: Pos, text: string, look?: RunStyle): Edited {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const para = paras[at.p] ?? { runs: [] },
     [left, right] = cut(para.runs, at.o),
@@ -73,7 +75,7 @@ export function insert(paras: Para[], at: Pos, text: string, look?: RunStyle): {
   return { paras: [...paras.slice(0, at.p), ...made, ...paras.slice(at.p + 1)], at: { p: at.p + lines.length - 1, o: (lines.length === 1 ? at.o : 0) + lines[lines.length - 1].length } };
 }
 // Enter. In an empty list item it ends the list (or goes a level up).
-export function split(paras: Para[], at: Pos): { paras: Para[]; at: Pos } {
+export function split(paras: Para[], at: Pos): Edited {
   const para = paras[at.p] ?? { runs: [] };
   if (!paraText(para) && para.lvl) return { paras: paras.map((p, i) => (i === at.p ? { ...p, lvl: p.lvl! - 1 || undefined } : p)), at };
   const [left, right] = cut(para.runs, at.o),
@@ -83,7 +85,7 @@ export function split(paras: Para[], at: Pos): { paras: Para[]; at: Pos } {
 }
 export function styled(paras: Para[], { from, to }: Span, style: RunStyle): Para[] {
   const clean = (run: Run): Run => {
-    const next = { ...run, ...style } as Run;
+    const next: Run = { ...run, ...style };
     for (const key of STYLE) if (next[key] === undefined) delete next[key];
     return next;
   };
@@ -97,11 +99,11 @@ export function styled(paras: Para[], { from, to }: Span, style: RunStyle): Para
     return { ...para, runs: tidy([...left, ...middle.map(clean), ...right]) };
   });
 }
-export const setParas = (paras: Para[], { from, to }: Span, set: ParaStyle | ((p: Para) => Partial<Para>)): Para[] =>
+export const setParas = (paras: Para[], { from, to }: Span, set: (p: Para) => Partial<Para>): Para[] =>
   paras.map((para, i) => {
     if (i < from.p || i > to.p) return para;
-    const next = { ...para, ...(typeof set === "function" ? set(para) : set) } as Para;
-    for (const key of Object.keys(next) as (keyof Para)[]) if (next[key] === undefined) delete next[key];
+    const next: Para = { ...para, ...set(para) };
+    for (const [key, value] of Object.entries(next)) if (value === undefined) Reflect.deleteProperty(next, key);
     return next;
   });
 export const levelOf = (levels: Level[] | undefined, para: Para | undefined): Level => levels?.[Math.min(para?.lvl ?? 0, levels.length - 1)] ?? {};
@@ -114,28 +116,40 @@ export function toggleList(paras: Para[], span: Span, kind: "char" | "num", leve
     if (now) return level.bu && level.bu !== "none" ? { bu: "none", ml: 0, ind: 0, ch: undefined, nt: undefined } : { bu: undefined, ml: undefined, ind: undefined, ch: undefined, nt: undefined };
     // The layout's own list, or one like it.
     if (kind === "char" && level.bu === "char") return { bu: undefined, ml: undefined, ind: undefined, ch: undefined, nt: undefined };
-    const room = level.bu && level.bu !== "none" ? {} : { ml: step * ((p.lvl ?? 0) + 1), ind: -step };
-    return { bu: kind, ch: kind === "char" ? "•" : undefined, nt: kind === "num" ? "arabicPeriod" : undefined, ...(p.bu === "none" ? { ml: undefined, ind: undefined } : {}), ...room };
+    const list: ParaStyle = { bu: kind, ch: kind === "char" ? "•" : undefined, nt: kind === "num" ? "arabicPeriod" : undefined };
+    if (!level.bu || level.bu === "none") {
+      list.ml = step * ((p.lvl ?? 0) + 1);
+      list.ind = -step;
+    } else if (p.bu === "none") {
+      list.ml = undefined;
+      list.ind = undefined;
+    }
+    return list;
   });
 }
 export const indent = (paras: Para[], span: Span, by: 1 | -1, step: number): Para[] =>
   setParas(paras, span, (p) => {
-    const lvl = Math.min(4, Math.max(0, (p.lvl ?? 0) + by));
-    return { lvl: lvl || undefined, ...(p.ml !== undefined && p.bu && p.bu !== "none" ? { ml: step * (lvl + 1) } : {}) };
+    const lvl = Math.min(4, Math.max(0, (p.lvl ?? 0) + by)),
+      to: Partial<Para> = { lvl: lvl || undefined };
+    if (p.ml !== undefined && p.bu && p.bu !== "none") to.ml = step * (lvl + 1);
+    return to;
   });
 
-const roman = (n: number) => [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]].reduce((out, [v, s]) => {
-  while (n >= (v as number)) {
-    out += s;
-    n -= v as number;
-  }
+const ROMAN = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]] as const;
+function roman(n: number): string {
+  let out = "";
+  for (const [value, sign] of ROMAN)
+    while (n >= value) {
+      out += sign;
+      n -= value;
+    }
   return out;
-}, "");
+}
 export function numbering(type: string, n: number): string {
   const word = /^(alphaLc|alphaUc|romanLc|romanUc)/.exec(type)?.[1];
   const sign = word === "alphaLc" || word === "alphaUc" ? String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.ceil(n / 26)) : word ? roman(n) : String(n);
   const text = word?.endsWith("Uc") ? sign.toUpperCase() : sign;
-  return /ParenBoth$/.test(type) ? `(${text})` : /ParenR$/.test(type) ? `${text})` : /Plain$/.test(type) ? text : `${text}.`;
+  return type.endsWith("ParenBoth") ? `(${text})` : type.endsWith("ParenR") ? `${text})` : type.endsWith("Plain") ? text : `${text}.`;
 }
 // The sign before each paragraph ("" for none), counted per level.
 export function bullets(paras: Para[], levels: Level[] | undefined): string[] {

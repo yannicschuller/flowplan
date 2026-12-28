@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { z } from "zod";
 
 // The presentation editor (#1664): a presentation made in a folder opens in
 // Flowplan's own editor, takes a title and a second slide, keeps both after a
 // reload, somebody else sees and changes it at the same time, and presenting
 // shows the slides without the notes.
 
+const withId = z.object({ id: z.string() });
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const room = (tab: Page) => tab.locator(".os-room");
 const title = (tab: Page) => room(tab).locator('.os-el[data-el]').first();
@@ -36,7 +38,7 @@ test("a presentation: made in a folder, written by two people, presented", async
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -106,18 +108,18 @@ test("a presentation: made in a folder, written by two people, presented", async
 async function made(page: Page, name: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `${name} ${Date.now()}` });
+  const { id } = withId.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title: `${name} ${Date.now()}` }));
   const file = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: id, kind: "slides", name } });
   expect(file.ok(), await file.text()).toBe(true);
   await page.goto(`/#office/${(await file.json()).id}`);
   await ready(page);
-  return { tidy: () => command({ action: "page.delete", pageId: id }), folder: id as string };
+  return { tidy: () => command({ action: "page.delete", pageId: id }), folder: id };
 }
 async function twoSlides(tab: Page) {
   await write(tab, title(tab), "Erste Folie");
@@ -143,7 +145,8 @@ test("presenting with the notes: a second window on a computer, below the slide 
     await show.getByRole("button", { name: "Notizen" }).click();
     await expect(show.getByRole("region", { name: "Notizen" })).toContainText("Alle begrüßen");
     await show.getByRole("button", { name: "Präsentation beenden" }).click();
-    return void (await tidy());
+    await tidy();
+    return;
   }
   const [view] = await Promise.all([page.context().waitForEvent("page"), beside.click()]);
   await expect(view.getByRole("region", { name: "Aktuelle Folie" })).toContainText("Erste Folie", { timeout: 20_000 });
@@ -161,7 +164,9 @@ test("presenting with the notes: a second window on a computer, below the slide 
   await expect(show).toHaveCount(0);
 
   // No second window: it says so, and the presentation runs.
-  await page.evaluate(() => void (window.open = () => null));
+  await page.evaluate(() => {
+    window.open = () => null;
+  });
   await beside.click();
   await expect(show.getByRole("alert")).toContainText("Erlaube Pop-ups", { timeout: 10_000 });
   await show.getByRole("button", { name: "Ohne weitermachen" }).click();
@@ -194,15 +199,17 @@ test("transitions: chosen for a slide, for all of them, taken back and played", 
   const screen = page.locator(".os-present .os-screen");
   const played = () =>
     page.evaluate(() => {
-      const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
-      document.addEventListener("animationstart", (e) => seen.push(e.animationName));
+      const { dataset } = document.documentElement;
+      document.addEventListener("animationstart", (e) => {
+        dataset.seen = `${dataset.seen ?? ""} ${e.animationName}`;
+      });
     });
   await played();
   await page.getByRole("button", { name: "Präsentieren", exact: true }).click();
   await page.keyboard.press("ArrowRight");
   await expect(screen).toContainText("Zweite Folie");
   await expect(screen.locator(".os-layer")).toHaveCount(1);
-  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toContain("os-push-in");
+  expect(await page.evaluate(() => document.documentElement.dataset.seen?.split(" "))).toContain("os-push-in");
   await page.keyboard.press("Escape");
 
   // For all in one step back; the first slide still has its own.
@@ -238,7 +245,7 @@ test("a presentation downloads as pictures and as pages for a PDF", async ({ pag
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -251,7 +258,7 @@ test("a presentation downloads as pictures and as pages for a PDF", async ({ pag
   await page.addInitScript(() => {
     window.print = () => {};
   });
-  await page.goto(`/#office/${((await made.json()) as { id: string }).id}`);
+  await page.goto(`/#office/${withId.parse(await made.json()).id}`);
   await ready(page);
   const pick = async (item: RegExp) => {
     await page.getByRole("button", { name: "Herunterladen" }).click();

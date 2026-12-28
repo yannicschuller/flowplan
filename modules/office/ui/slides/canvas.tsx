@@ -1,10 +1,11 @@
 "use client";
 // The slide that is being worked on: choosing, moving, resizing and turning
 // its elements with mouse, finger or pen, and who else is where.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { cursorColor } from "@/modules/document-model/cursor-protocol";
-import { type El, type Fields, type Layout, type LineEl, type Slide, isEmptyText, slideText, stacked, textIn } from "./model";
+import { type Deck, type El, type ElFields, type FigureEl, type Layout, type Slide, type TableEl, isEmptyText, patched, slideText, stacked, textIn } from "./model";
 import { type EditSlot, EditContext, type Frame, SlideView, css } from "./view";
 import { lineEnds } from "./shapes";
 
@@ -12,7 +13,7 @@ export type Peer = { client: string; user: { id: string; name: string }; slide?:
 // start: the place in the text that was clicked, as parts of the slide (it may
 // lie elsewhere once the text is open), or null for all of the text.
 export type Editing = { id: string; cell?: string; start: { x: number; y: number } | null };
-type Drafts = Record<string, Fields>;
+type Drafts = Record<string, ElFields>;
 type Props = {
   slide: Slide;
   layout: Layout | undefined;
@@ -28,11 +29,18 @@ type Props = {
   // Ends of gestures: the fields each element gets.
   onChange: (changes: Drafts) => void;
   onFiles: (files: File[], at: { x: number; y: number }) => void;
-  onScale: (scale: number) => void;
+  // The scale at which all of the slide is seen, whenever the room changes.
+  onFit: (scale: number) => void;
   onMenu?: (at: { x: number; y: number }) => void;
 };
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
+const LINE_HANDLES = ["start", "end"] as const;
+function fitting(room: { w: number; h: number }, deck: Pick<Deck, "w" | "h">): number {
+  const margin = room.w < 600 ? 12 : 32;
+  return Math.max(0.05, Math.min((room.w - margin * 2) / deck.w, (room.h - margin * 2) / deck.h));
+}
 type Gesture = {
+  slide: string;
   kind: "move" | "resize" | "turn" | "end" | "mark";
   handle: string;
   x: number;
@@ -45,14 +53,17 @@ type Gesture = {
 };
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const spin = (x: number, y: number, deg: number): [number, number] => [x * Math.cos(rad(deg)) - y * Math.sin(rad(deg)), x * Math.sin(rad(deg)) + y * Math.cos(rad(deg))];
-export const writable = (el: El) => el.kind === "shape" || el.kind === "table";
+export const writable = (el: El): el is FigureEl | TableEl => el.kind === "shape" || el.kind === "table";
 
 // A table that is made larger: its columns and rows with it.
-export function sized(el: El, set: Fields): Fields {
+export function sized(el: El, set: ElFields): ElFields {
   if (el.kind !== "table" || (set.w === undefined && set.h === undefined)) return set;
-  const wide = ((set.w as number) ?? el.w) / (el.cols.reduce((a, b) => a + b, 0) || 1),
-    high = ((set.h as number) ?? el.h) / (el.h || 1);
-  return { ...set, ...(set.w === undefined ? {} : { cols: el.cols.map((w) => +(w * wide).toFixed(1)) }), ...(set.h === undefined || high === 1 ? {} : { rows: el.rows.map((r) => ({ ...r, h: +(r.h * high).toFixed(1) })) }) };
+  const wide = (set.w ?? el.w) / (el.cols.reduce((a, b) => a + b, 0) || 1),
+    high = (set.h ?? el.h) / (el.h || 1);
+  const to = { ...set };
+  if (set.w !== undefined) to.cols = el.cols.map((w) => +(w * wide).toFixed(1));
+  if (set.h !== undefined && high !== 1) to.rows = el.rows.map((r) => ({ ...r, h: +(r.h * high).toFixed(1) }));
+  return to;
 }
 
 export function useElementName() {
@@ -73,25 +84,25 @@ export function useElementName() {
   };
 }
 
-export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, editing, slot, peers, onChoose, onEdit, onChange, onFiles, onScale }: Props) {
+export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, editing, slot, peers, onChoose, onEdit, onChange, onFiles, onFit }: Props) {
   const t = useT();
   const nameOf = useElementName();
   const room = useRef<HTMLDivElement>(null),
     sheet = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
+  const measured = useEffectEvent((to: { w: number; h: number }) => {
+    setSize(to);
+    onFit(fitting(to, frame.deck));
+  });
+  useLayoutSync(() => {
     const el = room.current!;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const measure = () => measured({ w: el.clientWidth, h: el.clientHeight });
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const narrow = size.w < 600;
-  const margin = narrow ? 12 : 32;
-  const fit = Math.max(0.05, Math.min((size.w - margin * 2) / frame.deck.w, (size.h - margin * 2) / frame.deck.h));
-  const scale = zoom === "fit" ? fit : zoom;
-  useEffect(() => onScale(scale), [scale, onScale]);
+  const scale = zoom === "fit" ? fitting(size, frame.deck) : zoom;
 
   // What a gesture shows before it is done.
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -103,7 +114,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
   // phone, they would land beside it and take the focus away.
   const tapped = useRef<(() => void) | null>(null);
   const latest = useRef<Drafts>({});
-  const shown: Slide = Object.keys(drafts).length ? { ...slide, els: slide.els.map((el) => (drafts[el.id] ? ({ ...el, ...sized(el, drafts[el.id]) } as El) : el)) } : slide;
+  const shown: Slide = Object.keys(drafts).length ? { ...slide, els: slide.els.map((el) => (drafts[el.id] ? patched(el, sized(el, drafts[el.id])) : el)) } : slide;
   const draft = (to: Drafts) => {
     latest.current = to;
     setDrafts(to);
@@ -115,8 +126,14 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
     setGuides([]);
     setMark(null);
   }, []);
-  useEffect(() => stop, [slide.id, stop]);
-  useEffect(() => {
+  // Another slide: what was begun on this one ends.
+  useSubscription(() => {
+    const on = slide.id;
+    return () => {
+      if (gesture.current?.slide === on) stop();
+    };
+  }, [slide.id, stop]);
+  useSubscription(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !gesture.current?.moved) return;
       event.preventDefault();
@@ -128,8 +145,8 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
   }, [stop]);
 
   // The element's text comes into view above the keyboard of a phone.
-  useEffect(() => {
-    if (!editing) return;
+  useSubscription(() => {
+    if (!editing || !size.h) return () => {};
     const timer = setTimeout(() => sheet.current?.querySelector(`[data-el="${CSS.escape(editing.id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }), 350);
     return () => clearTimeout(timer);
   }, [editing, size.h]);
@@ -161,12 +178,12 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
   const down = (event: ReactPointerEvent<HTMLElement>) => {
     if (readOnly || event.button > 0 || gesture.current) return;
     tapped.current = null;
-    const target = event.target as HTMLElement;
-    if (target.closest(".os-writing")) return;
+    const { target } = event;
+    if (!(target instanceof Element) || target.closest(".os-writing")) return;
     const touch = event.pointerType === "touch";
     const handle = target.closest<HTMLElement>("[data-handle]")?.dataset.handle;
     const begin = (kind: Gesture["kind"], els: El[], tap?: () => void) => {
-      gesture.current = { kind, handle: handle ?? "", x: event.clientX, y: event.clientY, moved: false, tap, els, touch };
+      gesture.current = { slide: slide.id, kind, handle: handle ?? "", x: event.clientX, y: event.clientY, moved: false, tap, els, touch };
     };
     const only = slide.els.find((e) => e.id === chosen[0]);
     if (handle && only) {
@@ -316,14 +333,15 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
       if (marked) onChoose(slide.els.filter((e) => e.kind !== "other" && e.x < marked.x + marked.w && e.x + e.w > marked.x && e.y < marked.y + marked.h && e.y + e.h > marked.y).map((e) => e.id));
       return;
     }
-    const changes = Object.fromEntries(
-      Object.entries(done).flatMap(([id, set]) => {
-        const el = slide.els.find((e) => e.id === id);
-        if (!el) return [];
-        const fields = Object.fromEntries(Object.entries(sized(el, set)).filter(([k, v]) => ((el as unknown as Fields)[k] ?? null) !== v));
-        return Object.keys(fields).length ? [[id, fields]] : [];
-      }),
-    );
+    const changes: Drafts = {};
+    for (const [id, set] of Object.entries(done)) {
+      const el = slide.els.find((e) => e.id === id);
+      if (!el) continue;
+      const was = new Map(Object.entries(el)),
+        fields = { ...sized(el, set) };
+      for (const [k, v] of Object.entries(fields)) if ((was.get(k) ?? null) === v) Reflect.deleteProperty(fields, k);
+      if (Object.keys(fields).length) changes[id] = fields;
+    }
     onChange(changes);
   };
 
@@ -349,7 +367,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
         tap();
       }}
       onDoubleClick={(event) => {
-        if (readOnly || editing || (event.target as HTMLElement).closest("[data-handle]")) return;
+        if (readOnly || editing || (event.target instanceof Element && event.target.closest("[data-handle]"))) return;
         const { el, cell } = under(event);
         if (el && writable(el)) onEdit({ id: el.id, cell: el.kind === "table" ? (cell ?? "0,0") : undefined, start: part(event) });
       }}
@@ -364,7 +382,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
       }}
     >
       <div ref={(el) => {
-        sheet.current = el as HTMLDivElement;
+        sheet.current = el;
         css({ width: frame.deck.w * scale, height: frame.deck.h * scale })(el);
       }} className="os-sheet" role="group" aria-label={t(`Folie ${frame.number}`, `Slide ${frame.number}`)}>
         {/* What is on it, for screen readers and the keyboard. */}
@@ -405,7 +423,7 @@ export default function Canvas({ slide, layout, frame, zoom, readOnly, chosen, e
                   {el.kind !== "table" && el.kind !== "native" && el.kind !== "other" && <i data-handle="turn" />}
                 </>
               )}
-              {handles && el.kind === "line" && (["start", "end"] as const).map((h, i) => <i key={h} data-handle={h} ref={css({ left: lineEnds(el as LineEl)[i][0] * scale, top: lineEnds(el as LineEl)[i][1] * scale })} />)}
+              {handles && el.kind === "line" && lineEnds(el).map(([x, y], i) => <i key={LINE_HANDLES[i]} data-handle={LINE_HANDLES[i]} ref={css({ left: x * scale, top: y * scale })} />)}
             </Rim>
           ))}
           {guides.map((g, i) => (

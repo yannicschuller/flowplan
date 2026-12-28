@@ -8,7 +8,7 @@ import { deck as filled } from "./helpers/office-deck";
 import { openPptx, readRels } from "../modules/office/ui/slides/import";
 import { writePptx } from "../modules/office/ui/slides/export";
 import { packOps, packPicture, packState, unpack, unpackState } from "../modules/office/ui/slides/codec";
-import { DeckStore, type Deck, type El, type Op, type Para, type ShapeEl, type Slide, type TableEl, apply, applyAll, copyEl, copySlide, textIn } from "../modules/office/ui/slides/model";
+import { DeckStore, type Deck, type El, type Op, type Para, type FigureEl, type Slide, type TableEl, apply, applyAll, copyEl, copySlide, textIn } from "../modules/office/ui/slides/model";
 import { bullets, insert, remove, split, styled, toggleList, whole } from "../modules/office/ui/slides/text";
 import { Zip, relsOf } from "../modules/office/ui/slides/zip";
 import { parseXml, writeXml } from "../modules/office/ui/slides/xml";
@@ -17,7 +17,7 @@ const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const NS = `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"`;
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const xfrm = (x: number, y: number, w: number, h: number, tag = "a:xfrm") => `<${tag}><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></${tag}>`;
-const shape = (id: number, name: string, text: string, more = "", ph = "") =>
+const figure = (id: number, name: string, text: string, more = "", ph = "") =>
   `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/><p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr>${ph ? "" : `${xfrm(1000000, 1000000, 2000000, 800000)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>`}${more}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>${text}</p:txBody></p:sp>`;
 const slideXml = (body: string, after = "") => `<?xml version="1.0"?><p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${after}</p:sld>`;
 const TIMING = `<p:transition spd="med"><p:fade/></p:transition><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${[4, 5].map((n) => `<p:par><p:cTn id="${n * 10}" fill="hold"><p:childTnLst><p:par><p:cTn id="${n * 10 + 1}" presetID="1" presetClass="entr" fill="hold"><p:childTnLst><p:set><p:cBhvr><p:cTn id="${n * 10 + 2}" dur="1"/><p:tgtEl><p:spTgt spid="${n}"/></p:tgtEl></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`).join("")}</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
@@ -34,21 +34,21 @@ async function realFile(): Promise<Buffer> {
   };
   slide(
     2,
-    shape(2, "Title", "<a:p><a:r><a:t>Goals</a:t></a:r></a:p>", "", '<p:ph type="title"/>') +
-      shape(3, "Content", '<a:p><a:r><a:rPr lang="de-DE" dirty="0"/><a:t>First &amp; best</a:t></a:r></a:p><a:p><a:pPr lvl="1"/><a:r><a:rPr lang="de-DE"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:rPr><a:t>Second</a:t></a:r></a:p>', "", '<p:ph idx="1"/>') +
-      shape(4, "Box A", '<a:p><a:r><a:rPr><a:hlinkClick r:id="rId9" action="ppaction://hlinksldjump"/></a:rPr><a:t>To the table</a:t></a:r></a:p>', '<a:solidFill><a:schemeClr val="accent1"><a:lumMod val="75000"/></a:schemeClr></a:solidFill>') +
-      shape(5, "Box B", "<a:p/>") +
+    figure(2, "Title", "<a:p><a:r><a:t>Goals</a:t></a:r></a:p>", "", '<p:ph type="title"/>') +
+      figure(3, "Content", '<a:p><a:r><a:rPr lang="de-DE" dirty="0"/><a:t>First &amp; best</a:t></a:r></a:p><a:p><a:pPr lvl="1"/><a:r><a:rPr lang="de-DE"><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></a:rPr><a:t>Second</a:t></a:r></a:p>', "", '<p:ph idx="1"/>') +
+      figure(4, "Box A", '<a:p><a:r><a:rPr><a:hlinkClick r:id="rId9" action="ppaction://hlinksldjump"/></a:rPr><a:t>To the table</a:t></a:r></a:p>', '<a:solidFill><a:schemeClr val="accent1"><a:lumMod val="75000"/></a:schemeClr></a:solidFill>') +
+      figure(5, "Box B", "<a:p/>") +
       `<p:sp><p:nvSpPr><p:cNvPr id="6" name="Secret" hidden="1"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/></p:sp>`,
     [["rId2", "notesSlide", "../notesSlides/notesSlide1.xml"], ["rId9", "slide", "slide3.xml"]],
     TIMING,
   );
-  parts.push(["ppt/notesSlides/notesSlide1.xml", `<?xml version="1.0"?><p:notes ${NS}><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/>${shape(3, "Notes", "<a:p><a:r><a:t>Say hello</a:t></a:r></a:p>", "", '<p:ph type="body" idx="1"/>')}</p:spTree></p:cSld></p:notes>`, "presentationml.notesSlide+xml"]);
+  parts.push(["ppt/notesSlides/notesSlide1.xml", `<?xml version="1.0"?><p:notes ${NS}><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/>${figure(3, "Notes", "<a:p><a:r><a:t>Say hello</a:t></a:r></a:p>", "", '<p:ph type="body" idx="1"/>')}</p:spTree></p:cSld></p:notes>`, "presentationml.notesSlide+xml"]);
   zip.set(relsOf("ppt/notesSlides/notesSlide1.xml"), `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slide" Target="../slides/slide2.xml"/></Relationships>`);
   const cell = (text: string) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${text}</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc>`;
   slide(
     3,
     `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>${xfrm(500000, 500000, 6000000, 800000, "p:xfrm")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"><a:tableStyleId>{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}</a:tableStyleId></a:tblPr><a:tblGrid><a:gridCol w="3000000"/><a:gridCol w="3000000"/></a:tblGrid><a:tr h="400000">${cell("Area")}${cell("Plan")}</a:tr><a:tr h="400000">${cell("Sales")}${cell("12")}</a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>` +
-      `<mc:AlternateContent><mc:Choice Requires="p14">${shape(3, "New", "<a:p><a:r><a:t>new</a:t></a:r></a:p>")}</mc:Choice><mc:Fallback>${shape(3, "Old", "<a:p><a:r><a:t>old</a:t></a:r></a:p>")}</mc:Fallback></mc:AlternateContent>` +
+      `<mc:AlternateContent><mc:Choice Requires="p14">${figure(3, "New", "<a:p><a:r><a:t>new</a:t></a:r></a:p>")}</mc:Choice><mc:Fallback>${figure(3, "Old", "<a:p><a:r><a:t>old</a:t></a:r></a:p>")}</mc:Fallback></mc:AlternateContent>` +
       `<p:pic><p:nvPicPr><p:cNvPr id="4" name="Dot" descr="A dot"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(0, 0, 900000, 900000)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>` +
       `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="Diagram"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>${xfrm(500000, 3000000, 4000000, 2000000, "p:xfrm")}<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="rId4" r:lo="rId5" r:qs="rId5" r:cs="rId5"/></a:graphicData></a:graphic></p:graphicFrame>`,
     [["rId3", "image", "../media/image1.png"], ["rId4", "diagramData", "../diagrams/data1.xml"], ["rId5", "diagramLayout", "../diagrams/layout1.xml"], ["rId6", "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing", "../diagrams/drawing1.xml"]],
@@ -86,7 +86,7 @@ async function sound(file: Uint8Array) {
     for (const rel of await readRels(zip, name)) if (!rel.external) assert.ok(zip.has(rel.target), `${name} → ${rel.target}`);
     if (/^ppt\/slides\/[^/]+$/.test(name)) {
       const ids = [...(await zip.text(name))!.replace(/<mc:Fallback>.*?<\/mc:Fallback>/gs, "").matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => m[1]);
-      assert.equal(new Set(ids).size, ids.length, `${name}: ${ids}`);
+      assert.equal(new Set(ids).size, ids.length, `${name}: ${ids.join()}`);
       const used = [...(await zip.text(name))!.matchAll(/ r:(?:id|embed|link|dm|lo|qs|cs)="([^"]+)"/g)].map((m) => m[1]),
         there = (await readRels(zip, name)).map((r) => r.id);
       for (const id of used) assert.ok(there.includes(id), `${name}: ${id}`);
@@ -94,7 +94,15 @@ async function sound(file: Uint8Array) {
   }
 }
 const at = (deck: Deck, slide: number, name: string) => deck.slides[slide].els.find((e) => e.name === name)!;
-const textOf = (el: El) => textIn((el as ShapeEl).paras);
+const asFigure = (el: El): FigureEl => {
+  assert.ok(el.kind === "shape", el.kind);
+  return el;
+};
+const asTable = (el: El): TableEl => {
+  assert.ok(el.kind === "table", el.kind);
+  return el;
+};
+const textOf = (el: El) => textIn(asFigure(el).paras);
 
 test("XML and ZIP come out as they went in", async () => {
   const xml = `<?xml version="1.0"?>\n<!-- a > b --><a:x b="1 &gt; &#x41;" c='>"'>t &amp; <a:y/><![CDATA[<z>]]></a:x>`;
@@ -112,7 +120,7 @@ test("a new file opens as a title slide with five layouts", async () => {
   assert.deepEqual([deck.w, deck.h], [1920, 1080]);
   assert.deepEqual(deck.layouts.map((l) => l.type), ["title", "obj", "twoObj", "secHead", "blank"]);
   assert.deepEqual(deck.layouts.map((l) => l.places.length), [2, 2, 3, 2, 0]);
-  const [title, sub] = deck.slides[0].els as ShapeEl[];
+  const [title, sub] = deck.slides[0].els.map(asFigure);
   assert.equal(title.ph?.type, "ctrTitle");
   assert.deepEqual([title.levels![0].s, title.levels![0].al, title.anchor, sub.levels![0].s], [60, "ctr", "b", 24]);
   // The content's levels have bullets and get smaller.
@@ -123,17 +131,18 @@ test("what a file has is there: places without a type, notes, table colours, alt
   const { deck, media } = await openPptx(await realFile());
   assert.equal(deck.slides.length, 3);
   assert.equal(deck.slides[1].notes, "Say hello");
-  const content = at(deck, 1, "Content") as ShapeEl;
+  const content = asFigure(at(deck, 1, "Content"));
   assert.equal(textOf(content), "First & best\nSecond");
   assert.equal(content.paras![1].runs[0].c, "#ed7d31");
   assert.equal(content.w, 1656);
-  assert.equal((at(deck, 1, "Box A") as ShapeEl).fill, "#2f5597");
+  assert.equal(asFigure(at(deck, 1, "Box A")).fill, "#2f5597");
   assert.equal(deck.slides[1].els.at(-1)!.kind, "other");
-  const table = at(deck, 2, "Table") as TableEl;
+  const table = asTable(at(deck, 2, "Table"));
   assert.deepEqual([table.look.head.fill, table.look.head.c], ["#4472c4", "#ffffff"]);
   assert.equal(textIn(table.rows[1].cells[0].paras), "Sales");
   assert.equal(textOf(at(deck, 2, "Old")), "old");
-  assert.ok(media.get((at(deck, 2, "Dot") as { src2: string }).src2)?.startsWith("data:image/png"));
+  const dot = at(deck, 2, "Dot");
+  assert.ok(dot.kind === "image" && media.get(dot.src2)?.startsWith("data:image/png"));
   const diagram = at(deck, 2, "Diagram");
   assert.ok(diagram.kind === "group" && diagram.fixed && textOf(diagram.kids[0]) === "Step one");
   // The same file gives everybody the same names.
@@ -150,7 +159,7 @@ test("one text changes, everything beside it stays", async () => {
   const file = await realFile(),
     before = Zip.read(file);
   const { zip, again } = await saved(file, (deck) => {
-    const el = at(deck, 1, "Content") as ShapeEl;
+    const el = asFigure(at(deck, 1, "Content"));
     return apply(deck, { o: "el=", on: deck.slides[1].id, id: el.id, set: { paras: [el.paras![0], { ...el.paras![1], runs: [{ ...el.paras![1].runs[0], t: "Changed <b>", b: true }] }] } });
   });
   const xml = (await zip.text("ppt/slides/slide2.xml"))!;
@@ -168,14 +177,14 @@ test("one text changes, everything beside it stays", async () => {
 test("moving, colours, outline, form, alignment and order", async () => {
   const { again, zip } = await saved(await realFile(), (deck) => {
     const on = deck.slides[1].id,
-      box = at(deck, 1, "Box B") as ShapeEl;
+      box = asFigure(at(deck, 1, "Box B"));
     return applyAll(deck, [
       { o: "el=", on, id: box.id, set: { x: 100, y: 200, w: 300, h: 150, rot: 30, fill: "#ff0000", line: { c: "#00ff00", w: 4, d: "dash" }, prst: "ellipse", anchor: "ctr", z: 0, paras: [{ runs: [{ t: "Hi", s: 40 }], al: "ctr" }] } },
       { o: "slide=", id: on, set: { bg: "#123456", notes: "New\nnotes", hidden: true } },
     ]);
   });
   const slide = again.deck.slides[1],
-    box = at(again.deck, 1, "Box B") as ShapeEl;
+    box = asFigure(at(again.deck, 1, "Box B"));
   assert.equal(slide.els[0].name, "Box B");
   assert.deepEqual([box.x, box.y, box.w, box.h, box.rot, box.fill, box.prst, box.anchor], [100, 200, 300, 150, 30, "#ff0000", "ellipse", "ctr"]);
   assert.deepEqual(box.line, { c: "#00ff00", w: 4, d: "dash" });
@@ -187,12 +196,12 @@ test("moving, colours, outline, form, alignment and order", async () => {
 test("a table's cells, rows and columns", async () => {
   const { again } = await saved(await realFile(), (deck) => {
     const on = deck.slides[2].id,
-      table = at(deck, 2, "Table") as TableEl;
+      table = asTable(at(deck, 2, "Table"));
     const rows = table.rows.map((r) => ({ ...r, cells: [...r.cells, { paras: [{ runs: [{ t: "x" }] }], fill: "#abcdef" }] }));
     rows.push({ h: 60, cells: [1, 2, 3].map((n) => ({ paras: [{ runs: [{ t: `n${n}` }] }] })) });
     return apply(deck, { o: "el=", on, id: table.id, set: { cols: [...table.cols, 200], rows } });
   });
-  const table = at(again.deck, 2, "Table") as TableEl;
+  const table = asTable(at(again.deck, 2, "Table"));
   assert.deepEqual(table.rows.map((r) => r.cells.map((c) => textIn(c.paras))), [["Area", "Plan", "x"], ["Sales", "12", "x"], ["n1", "n2", "n3"]]);
   assert.equal(table.rows[0].cells[2].fill, "#abcdef");
   assert.equal(table.cols[2], 200);
@@ -337,10 +346,10 @@ test("undo takes back the own change and leaves the others'", async () => {
   store.undo();
   assert.deepEqual(now(b.id), b);
   store.undo();
-  assert.deepEqual([now(a.id)!.x, (now(a.id) as ShapeEl).fill], [77, "none"]);
+  assert.deepEqual([now(a.id)!.x, asFigure(now(a.id)!).fill], [77, "none"]);
   assert.equal(store.canUndo, false);
   store.redo();
-  assert.deepEqual([now(a.id)!.x, (now(a.id) as ShapeEl).fill], [77, "#111111"]);
+  assert.deepEqual([now(a.id)!.x, asFigure(now(a.id)!).fill], [77, "#111111"]);
   // While an own change is on its way, somebody else's to the same field
   // does not make it jump.
   store.commit([{ o: "el=", on, id: a.id, set: { y: 5 } }]);

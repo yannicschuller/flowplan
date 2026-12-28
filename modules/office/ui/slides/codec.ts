@@ -1,10 +1,20 @@
 // The bytes that go through the file's channel (modules/office/office-channel.ts):
 // changes as JSON, pictures once on their own, and the whole deck for those
 // who come later.
-import type { Deck, Op } from "./model";
+import { z } from "zod";
+import type { Deck, El, Op } from "./model";
 
 export type Picture = { type: string; data: Uint8Array };
 export type Update = { ops: Op[] } | { key: string; picture: Picture };
+// Everybody applies the same changes, so what this version does not know of
+// one is no reason to leave it out: only what every deck and change has is
+// asked for, and all of it is handed on as it came.
+const changes = z.array(z.looseObject({ o: z.string() })),
+  opList = z.custom<Op[]>((value) => changes.safeParse(value).success);
+const deckParts = z.looseObject({ w: z.number(), h: z.number(), slides: z.array(z.looseObject({ id: z.string(), els: z.array(z.looseObject({ id: z.string(), kind: z.string() })) })), layouts: z.array(z.looseObject({ id: z.string() })) }),
+  sentDeck = z.custom<Deck>((value) => deckParts.safeParse(value).success);
+const pictureHead = z.object({ key: z.string(), type: z.string() });
+const stateHead = z.object({ file: z.number(), deck: z.number(), pictures: z.array(pictureHead.extend({ size: z.number() })) });
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
 
@@ -14,9 +24,9 @@ export const packPicture = (key: string, { type, data }: Picture) => {
   return join([Uint8Array.of(1, head.length >> 8, head.length & 255), head, data]);
 };
 export function unpack(bytes: Uint8Array): Update {
-  if (bytes[0] === 0) return { ops: JSON.parse(decoder.decode(bytes.subarray(1))) as Op[] };
+  if (bytes[0] === 0) return { ops: opList.parse(JSON.parse(decoder.decode(bytes.subarray(1)))) };
   const end = 3 + (bytes[1] << 8) + bytes[2];
-  const { key, type } = JSON.parse(decoder.decode(bytes.subarray(3, end))) as { key: string; type: string };
+  const { key, type } = pictureHead.parse(JSON.parse(decoder.decode(bytes.subarray(3, end))));
   return { key, picture: { type, data: bytes.slice(end) } };
 }
 function join(parts: Uint8Array[]): Uint8Array {
@@ -43,10 +53,16 @@ export function packState({ file, deck, pictures }: State): Uint8Array {
 }
 export function unpackState(bytes: Uint8Array): State {
   const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0);
-  const head = JSON.parse(decoder.decode(bytes.subarray(4, 4 + length))) as { file: number; deck: number; pictures: { key: string; type: string; size: number }[] };
+  const head = stateHead.parse(JSON.parse(decoder.decode(bytes.subarray(4, 4 + length))));
   let at = 4 + length;
   const take = (n: number) => bytes.slice(at, (at += n));
   const file = take(head.file),
-    deck = JSON.parse(decoder.decode(take(head.deck))) as Deck;
+    deck = sentDeck.parse(JSON.parse(decoder.decode(take(head.deck))));
   return { file, deck, pictures: new Map(head.pictures.map((p) => [p.key, { type: p.type, data: take(p.size) }])) };
 }
+
+// Copied elements, for a paste into this or another presentation.
+const clipParts = z.looseObject({ from: z.string(), els: z.array(z.looseObject({ id: z.string(), kind: z.string() })) }),
+  clip = z.custom<{ from: string; els: El[] }>((value) => clipParts.safeParse(value).success);
+export const packClip = (from: string, els: El[]) => JSON.stringify({ from, els });
+export const unpackClip = (text: string) => clip.parse(JSON.parse(text));

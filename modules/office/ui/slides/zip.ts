@@ -3,7 +3,9 @@
 type Bytes = Uint8Array<ArrayBuffer>;
 type Entry = { method: number; crc: number; size: number; packed: Bytes };
 
-const through = async (data: Bytes, stream: CompressionStream | DecompressionStream): Promise<Bytes> => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream as ReadableWritablePair<Uint8Array<ArrayBuffer>, BufferSource>)).arrayBuffer());
+const through = async (data: Bytes, stream: CompressionStream | DecompressionStream): Promise<Bytes> => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer());
+// The same bytes; only shared memory, which a Blob does not take, is copied.
+export const own = (data: Uint8Array): Bytes => (data.buffer instanceof ArrayBuffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data));
 let table: Uint32Array | null = null;
 function crc32(data: Uint8Array) {
   table ??= Uint32Array.from({ length: 256 }, (_, n) => {
@@ -19,7 +21,7 @@ export class Zip {
   private entries = new Map<string, Entry | Bytes>();
 
   static read(input: ArrayBuffer | Uint8Array): Zip {
-    const data = (input instanceof Uint8Array ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength) : new Uint8Array(input)) as Bytes;
+    const data = input instanceof Uint8Array ? own(input) : new Uint8Array(input);
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     let end = data.length - 22;
     while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
@@ -64,7 +66,7 @@ export class Zip {
     return new TextDecoder(data[0] === 0xff && data[1] === 0xfe ? "utf-16le" : data[0] === 0xfe && data[1] === 0xff ? "utf-16be" : "utf-8").decode(data);
   }
   set(name: string, data: Uint8Array | string) {
-    this.entries.set(name, (typeof data === "string" ? new TextEncoder().encode(data) : data) as Bytes);
+    this.entries.set(name, data instanceof Uint8Array ? own(data) : new TextEncoder().encode(data));
   }
   // The same packed bytes under another name.
   link(from: string, to: string) {
@@ -119,7 +121,7 @@ export class Zip {
     end.setUint16(10, names.length, true);
     end.setUint32(12, size, true);
     end.setUint32(16, offset, true);
-    return new Blob([...parts, ...directory, end.buffer as ArrayBuffer]);
+    return new Blob([...parts, ...directory, end.buffer]);
   }
 }
 

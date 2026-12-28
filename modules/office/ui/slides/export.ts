@@ -7,7 +7,7 @@ import { type XNode, attr, copyNode, deep, escapeXml, find, fragment, isNode, ma
 import { type Rel, Zip, relsOf, resolveTarget } from "./zip";
 import { MEDIUM_STYLE, type Opened, type Theme, paraStyle, readRels, relKind, runStyle, writeRels } from "./import";
 import { writeTransition } from "./transition";
-import { type Cell, type Deck, type El, type Line, type Para, type ParaStyle, type Run, type RunStyle, type ShapeEl, type Slide, type TableEl, same, stacked } from "./model";
+import { type Cell, type Deck, type El, type Line, type Para, type ParaStyle, type Run, type RunStyle, type FigureEl, type Slide, type TableEl, same, stacked } from "./model";
 
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -155,7 +155,7 @@ function movePart(node: XNode, el: El, was: El | undefined, emu: number) {
   if (!xfrm) pr.kids.unshift((xfrm = make("a:xfrm")));
   place(xfrm, el, was, emu);
 }
-function textProps(node: XNode, el: ShapeEl, was: Partial<ShapeEl>, ctx: Ctx) {
+function textProps(node: XNode, el: FigureEl, was: Partial<FigureEl>, ctx: Ctx) {
   let body = find(node, "p:txBody");
   if (!body) put(node, (body = make("p:txBody", {}, make("a:bodyPr"), make("a:lstStyle"))), ["p:nvSpPr", "p:spPr", "p:style", "p:txBody", "p:extLst"]);
   if (!same(el.paras, was.paras)) writeParas(body, el.paras ?? [], was.paras, ctx);
@@ -221,7 +221,9 @@ function tableXml(tbl: XNode, el: TableEl, was: TableEl | undefined, ctx: Ctx) {
 function change(raw: XNode, el: El, was: El, ctx: Ctx): XNode {
   let node = copyNode(raw);
   const { emu } = ctx;
-  const differs = (...keys: string[]) => keys.some((k) => !same((el as Record<string, unknown>)[k], (was as Record<string, unknown>)[k]));
+  const now = new Map(Object.entries(el)),
+    before = new Map(Object.entries(was));
+  const differs = (...keys: string[]) => keys.some((k) => !same(now.get(k), before.get(k)));
   // An alternative whose contents change is only the part that was edited.
   if (node.name === "mc:AlternateContent" && el.kind === "shape" && differs("paras", "fill", "line", "prst", "anchor")) node = carriers(node).at(-1) ?? node;
   if (differs(...GEOMETRY)) for (const part of carriers(node)) movePart(part, el, was, emu);
@@ -252,7 +254,7 @@ function change(raw: XNode, el: El, was: El, ctx: Ctx): XNode {
 }
 
 // An element that was made here.
-function create(el: El, ctx: Ctx, places: ShapeEl[], picture: (key: string) => string | null): XNode | null {
+function create(el: El, ctx: Ctx, places: FigureEl[], picture: (key: string) => string | null): XNode | null {
   const { emu } = ctx,
     xfrm = make("a:xfrm");
   place(xfrm, el, undefined, emu);
@@ -325,7 +327,7 @@ function dropAnimations(root: XNode, ids: Set<string>) {
 
 // ---- The package ----
 export type Media = (key: string) => { data: Uint8Array; type: string } | null | undefined;
-const MIME: Record<string, string> = { "image/png": "png", "image/jpeg": "jpeg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "image/bmp": "bmp" };
+const MIME = new Map([["image/png", "png"], ["image/jpeg", "jpeg"], ["image/gif", "gif"], ["image/webp", "webp"], ["image/svg+xml", "svg"], ["image/bmp", "bmp"]]);
 // The parts a copied element needs for itself; everything else is shared.
 const SHARED = /^(image|media|video|audio|hyperlink|slide|slideLayout|slideMaster|theme|comments|tags)$/;
 
@@ -429,7 +431,7 @@ export async function writePptx(opened: Pick<Opened, "zip" | "deck" | "emu" | "t
       const there = (await source(origin)).rels;
       const visit = async (n: XNode) => {
         for (const pair of n.attrs) {
-          if (!/^r:/.test(pair[0]) || !pair[1]) continue;
+          if (!pair[0].startsWith("r:") || !pair[1]) continue;
           const rel = there.find((r) => r.id === pair[1]);
           if (!rel) continue;
           const shared = rel.external || SHARED.test(relKind(rel));
@@ -452,7 +454,7 @@ export async function writePptx(opened: Pick<Opened, "zip" | "deck" | "emu" | "t
     };
     const picture = (key: string) => {
       const found = media(key),
-        extension = found && MIME[found.type];
+        extension = found && MIME.get(found.type);
       if (!found || !extension) return null;
       const target = `ppt/media/flowplan-${key.replace(/^\w+:/, "").replace(/[^\w-]/g, "")}.${extension}`;
       if (!zip.has(target)) zip.set(target, found.data);
@@ -504,7 +506,7 @@ export async function writePptx(opened: Pick<Opened, "zip" | "deck" | "emu" | "t
     const dead = new Set(rels.filter((r) => relKind(r) === "slide" && goneParts.has(r.target)).map((r) => r.id));
     if (dead.size) {
       const unlink = (n: XNode) => {
-        n.kids = n.kids.filter((k) => !isNode(k) || !/^a:hlink/.test(k.name) || !dead.has(attr(k, "r:id") ?? ""));
+        n.kids = n.kids.filter((k) => !isNode(k) || !k.name.startsWith("a:hlink") || !dead.has(attr(k, "r:id") ?? ""));
         nodes(n).forEach(unlink);
       };
       unlink(root);

@@ -3,7 +3,9 @@
 // as it is and is shown as a fade.
 import { type XNode, attr, find, isNode, make, nodes, num } from "./xml";
 
-export type Way = "l" | "r" | "u" | "d";
+const WAYS = ["l", "r", "u", "d"] as const;
+export type Way = (typeof WAYS)[number];
+const isWay = (d: string): d is Way => WAYS.some((way) => way === d);
 // "none" says that somebody took it away; without a transition nothing is
 // said, and the file keeps what it has. `d`: where the movement goes (as in
 // the file, "l" is to the left). `ms`: how long, where the file says so.
@@ -11,7 +13,7 @@ export type Transition = { k: "none" | "fade" | "push" | "wipe" | "other"; d?: W
 export const TRANSITIONS = ["none", "fade", "push", "wipe"] as const;
 export const transitionOf = (k: (typeof TRANSITIONS)[number]): Transition => (k === "push" || k === "wipe" ? { k, d: "l" } : { k });
 export const sameTransition = (a: Transition | undefined, b: Transition | undefined) => (a?.k ?? "none") === (b?.k ?? "none") && (a?.k !== "other") && (a?.d ?? "l") === (b?.d ?? "l") && a?.ms === b?.ms;
-const TIMES = { slow: 750, med: 500, fast: 300 } as Record<string, number>;
+const TIMES = new Map([["slow", 750], ["med", 500], ["fast", 300]]);
 // What is played: null for nothing.
 export function played(tr: Transition | undefined): { k: "fade" | "push" | "wipe"; d: Way; ms: number } | null {
   if (!tr || tr.k === "none") return null;
@@ -32,11 +34,11 @@ export function readTransition(root: XNode): Transition | undefined {
     effect = node && effectOf(node);
   if (!effect) return undefined;
   const speed = attr(node, "spd"),
-    ms = num(node, "p14:dur") ?? (speed ? TIMES[speed] : undefined),
+    ms = num(node, "p14:dur") ?? (speed ? TIMES.get(speed) : undefined),
     time = ms === undefined ? {} : { ms };
   if (effect.name === "p:fade" && !attr(effect, "thruBlk")) return { k: "fade", ...time };
   const d = attr(effect, "dir") ?? "l";
-  if ((effect.name === "p:push" || effect.name === "p:wipe") && /^[lrud]$/.test(d)) return { k: effect.name === "p:push" ? "push" : "wipe", d: d as Way, ...time };
+  if ((effect.name === "p:push" || effect.name === "p:wipe") && isWay(d)) return { k: effect.name === "p:push" ? "push" : "wipe", d, ...time };
   return { k: "other", ...time };
 }
 

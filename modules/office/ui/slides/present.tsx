@@ -3,10 +3,11 @@
 // swipe turns the page, Escape ends it. The notes are in the presenter's
 // window (presenter-link.ts), or below the slide where there can be no second
 // window, once somebody asks for them.
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useContext, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CornersOut, Notepad, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { enterFullscreen, fullscreenElement, leaveFullscreen } from "@/modules/shared/fullscreen";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import type { Deck, Slide } from "./model";
@@ -35,7 +36,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
   const t = useT();
   const stage = useRef<HTMLDivElement>(null),
     view = useRef<HTMLDivElement>(null);
-  const shown = deck.slides.filter((s) => !s.hidden || s.id === start),
+  const shown = useMemo(() => deck.slides.filter((s) => !s.hidden || s.id === start), [deck, start]),
     [id, setId] = useState(start),
     // The slide the one on the screen is taking the place of.
     [from, setFrom] = useState<string | null>(null);
@@ -49,22 +50,19 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
   const slide = shown[at];
   const play = from === null ? null : played(slide.tr),
     before = play && deck.slides.find((s) => s.id === from && s !== slide);
-  const go = useCallback(
-    (by: number) => {
-      if (ended) {
-        if (by > 0) onClose(slide.id);
-        else setEnded(false);
-        return;
-      }
-      if (at + by >= shown.length) setEnded(true);
-      else if (at + by >= 0) {
-        // Going back happens at once, as everywhere.
-        setFrom(by > 0 && !prefersReducedMotion() ? slide.id : null);
-        setId(shown[at + by].id);
-      }
-    },
-    [at, ended, onClose, shown, slide],
-  );
+  const go = (by: number) => {
+    if (ended) {
+      if (by > 0) onClose(slide.id);
+      else setEnded(false);
+      return;
+    }
+    if (at + by >= shown.length) setEnded(true);
+    else if (at + by >= 0) {
+      // Going back happens at once, as everywhere.
+      setFrom(by > 0 && !prefersReducedMotion() ? slide.id : null);
+      setId(shown[at + by].id);
+    }
+  };
   const jump = (to: number) => {
     setEnded(false);
     setFrom(null);
@@ -76,8 +74,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
     const page = (s: (typeof shown)[number] | undefined) => (s ? { slide: s, layout: deck.layouts.find((l) => l.id === s.layout), number: deck.slides.indexOf(s) + 1 } : null);
     const pages = [page(slide)!, page(shown[at + 1])] as const;
     return { deck: { w: deck.w, h: deck.h }, pt: frame.pt, at, count: shown.length, now: pages[0], next: pages[1], ended, full, startedAt, pictures: picturesOf([...pages], picture) };
-    // The slides that are shown follow from the deck.
-  }, [deck, slide, at, ended, full, startedAt, frame.pt, picture]);
+  }, [deck, shown, slide, at, ended, full, startedAt, frame.pt, picture]);
   const link = usePresenterLink(presenter, state, fonts, (ask: Ask) => {
     if (ask === "next") go(1);
     else if (ask === "back") go(-1);
@@ -86,21 +83,26 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
     else onClose(slide.id);
   });
   const beside = link.state === "open" || link.state === "opening";
-  const now = useRef({ go, close: () => onClose(slide.id), jump, last: shown.length - 1, beside });
-  useLayoutEffect(() => {
-    now.current = { go, close: () => onClose(slide.id), jump, last: shown.length - 1, beside };
-  });
-  useEffect(() => {
+  // What the listeners below do, as it is when they are called.
+  const goBy = useEffectEvent((by: number) => go(by)),
+    toFirst = useEffectEvent(() => jump(0)),
+    toLast = useEffectEvent(() => jump(shown.length - 1)),
+    close = useEffectEvent(() => onClose(slide.id)),
+    hasSecondWindow = useEffectEvent(() => beside),
+    // With the presenter's window this one first goes to the other screen.
+    fill = useEffectEvent((el: HTMLElement) => {
+      if (!presenter) enterFullscreen(el);
+    });
+  useSubscription(() => {
     const el = stage.current!,
-      before = document.activeElement as HTMLElement | null;
+      before = document.activeElement;
     const area = view.current!;
     const measure = () => setSize({ w: area.clientWidth, h: area.clientHeight });
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(area);
     el.focus();
-    // With the presenter's window this one first goes to the other screen.
-    if (!presenter) enterFullscreen(el);
+    fill(el);
     let was = false;
     // Escape in full screen only ends that; the presentation ends with it,
     // unless the presenter's window is there: opening it takes the full
@@ -108,18 +110,17 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
     const screen = () => {
       const is = !!fullscreenElement(document);
       setFull(is);
-      if (!is && was && !now.current.beside) now.current.close();
+      if (!is && was && !hasSecondWindow()) close();
       was = is;
     };
     const key = (event: KeyboardEvent) => {
-      const { go, close, jump, last } = now.current;
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) {
-        if (event.key === "Enter" || event.key === " ") if ((event.target as HTMLElement).closest?.("button")) return;
-        go(1);
-      } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(event.key)) go(-1);
-      else if (event.key === "Home" || event.key === "End") {
-        jump(event.key === "Home" ? 0 : last);
-      } else if (event.key === "Escape") close();
+        if (event.key === "Enter" || event.key === " ") if (event.target instanceof Element && event.target.closest("button")) return;
+        goBy(1);
+      } else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(event.key)) goBy(-1);
+      else if (event.key === "Home") toFirst();
+      else if (event.key === "End") toLast();
+      else if (event.key === "Escape") close();
       else if (event.key.toLowerCase() === "f" && !event.metaKey && !event.ctrlKey && !event.altKey) {
         if (fullscreenElement(document)) leaveFullscreen(document);
         else enterFullscreen(el);
@@ -128,7 +129,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
       else {
         // The focus stays here.
         const buttons = [...el.querySelectorAll<HTMLElement>("button:not(:disabled)")],
-          i = buttons.indexOf(document.activeElement as HTMLElement);
+          i = buttons.findIndex((button) => button === document.activeElement);
         buttons[(i + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
       }
       event.preventDefault();
@@ -141,20 +142,20 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
       document.removeEventListener("fullscreenchange", screen);
       window.removeEventListener("keydown", key, true);
       leaveFullscreen(document);
-      before?.focus?.({ preventScroll: true });
+      if (before instanceof HTMLElement || before instanceof SVGElement) before.focus({ preventScroll: true });
     };
   }, []);
   // The buttons go away when nothing moves.
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const stir = useCallback(() => {
+  const stir = () => {
     setQuiet(false);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setQuiet(true), 2500);
-  }, []);
-  useEffect(() => {
-    stir();
+  };
+  useSubscription(() => {
+    timer.current = setTimeout(() => setQuiet(true), 2500);
     return () => clearTimeout(timer.current);
-  }, [stir]);
+  }, []);
   const press = useRef<{ x: number; y: number } | null>(null);
   const scale = Math.min(size.w / deck.w, size.h / deck.h) || 0.01;
   const notes = slide.notes.trim(),
@@ -177,7 +178,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
       onPointerUp={(event) => {
         const from = press.current;
         press.current = null;
-        if (!from || event.button || (event.target as HTMLElement).closest("button, .os-spoken, .os-told")) return;
+        if (!from || event.button || !(event.target instanceof Element) || event.target.closest("button, .os-spoken, .os-told")) return;
         const dx = event.clientX - from.x,
           dy = event.clientY - from.y;
         if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
@@ -188,7 +189,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         {ended ? (
           <p className="os-end">{t("Ende der Präsentation. Ein Klick schließt sie.", "End of the presentation. Click to close it.")}</p>
         ) : (
-          <div className="os-screen" aria-hidden data-play={before ? play.k : undefined} data-way={before ? play.d : undefined} onAnimationEnd={(event) => (event.target as HTMLElement).classList.contains("os-in") && setFrom(null)} ref={css({ width: deck.w * scale, height: deck.h * scale, "--os-ms": before ? `${play.ms}ms` : undefined })}>
+          <div className="os-screen" aria-hidden data-play={before ? play.k : undefined} data-way={before ? play.d : undefined} onAnimationEnd={(event) => event.target instanceof Element && event.target.classList.contains("os-in") && setFrom(null)} ref={css({ width: deck.w * scale, height: deck.h * scale, "--os-ms": before ? `${play.ms}ms` : undefined })}>
             {[...(before ? [before] : []), slide].map((s) => (
               <Layer key={s.id} slide={s} deck={deck} frame={frame} scale={scale} coming={s === slide} />
             ))}
@@ -196,9 +197,9 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
         )}
       </div>
       {spoken && noted && !ended && (
-        <section className="os-spoken" aria-label={t("Notizen", "Speaker notes")} tabIndex={0}>
+        <div role="region" className="os-spoken" aria-label={t("Notizen", "Speaker notes")} tabIndex={0}>
           <p data-empty={!notes || undefined}>{notes || t("Zu dieser Folie gibt es keine Notizen.", "This slide has no speaker notes.")}</p>
-        </section>
+        </div>
       )}
       {link.state === "refused" && (
         <div className="os-told" role="alert">

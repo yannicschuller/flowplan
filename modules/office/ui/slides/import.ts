@@ -13,7 +13,8 @@ import type { Deck as LibraryDeck, SlideElement } from "@textcortex/slidewise";
 import { type XNode, attr, copyNode, deep, find, fragment, isNode, isOn, make, named, nodes, num, parseXml, setAttr, textOf, writeXml } from "./xml";
 import { Zip, type Rel, relsOf, resolveTarget } from "./zip";
 import { readTransition } from "./transition";
-import type { Align, Cell, Deck, El, Layout, Level, Line, Para, ParaStyle, Run, RunStyle, ShapeEl, Slide, TableLook } from "./model";
+import { ALIGNS } from "./model";
+import type { Cell, Deck, El, Layout, Level, Line, Para, ParaStyle, Run, RunStyle, FigureEl, Slide, TableLook } from "./model";
 
 // ---- Relationships ----
 const RELS = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -29,7 +30,7 @@ const one = (rels: Rel[], kind: string) => rels.find((r) => relKind(r) === kind 
 
 // ---- Colours ----
 export type Theme = { colours: Record<string, string>; map: Record<string, string>; major: string; minor: string; lines: number[]; fills?: XNode[]; grounds?: XNode[] };
-const PRESET: Record<string, string> = { black: "000000", white: "ffffff", red: "ff0000", green: "008000", blue: "0000ff", yellow: "ffff00", orange: "ffa500", gray: "808080", grey: "808080", lightGray: "d3d3d3", darkGray: "a9a9a9", cyan: "00ffff", magenta: "ff00ff", purple: "800080", navy: "000080", teal: "008080", maroon: "800000", silver: "c0c0c0", lime: "00ff00" };
+const PRESET = new Map(Object.entries({ black: "000000", white: "ffffff", red: "ff0000", green: "008000", blue: "0000ff", yellow: "ffff00", orange: "ffa500", gray: "808080", grey: "808080", lightGray: "d3d3d3", darkGray: "a9a9a9", cyan: "00ffff", magenta: "ff00ff", purple: "800080", navy: "000080", teal: "008080", maroon: "800000", silver: "c0c0c0", lime: "00ff00" }));
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 function toHsl(r: number, g: number, b: number) {
   const max = Math.max(r, g, b),
@@ -59,7 +60,7 @@ export function colourIn(node: XNode | undefined, theme: Theme, own?: string): s
   let hex: string | undefined;
   if (c.name === "a:srgbClr") hex = value;
   else if (c.name === "a:sysClr") hex = attr(c, "lastClr") ?? (value === "window" ? "ffffff" : "000000");
-  else if (c.name === "a:prstClr") hex = PRESET[value] ?? PRESET[value.replace(/^(dk|lt|med)/, "")] ?? "808080";
+  else if (c.name === "a:prstClr") hex = PRESET.get(value) ?? PRESET.get(value.replace(/^(dk|lt|med)/, "")) ?? "808080";
   else if (c.name === "a:schemeClr") hex = value === "phClr" ? own?.replace("#", "") : theme.colours[theme.map[value] ?? value];
   let rgb = hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) : undefined;
   if (c.name === "a:scrgbClr") rgb = ["r", "g", "b"].map((k) => gamma(clamp((num(c, k) ?? 0) / 100000)));
@@ -114,7 +115,7 @@ function styleFill(ref: XNode | undefined, theme: Theme): string | undefined {
 // ---- Text ----
 type Env = { theme: Theme; emu: number };
 const setOnly = <T extends object>(style: T): T => {
-  for (const key of Object.keys(style) as (keyof T)[]) if (style[key] === undefined) delete style[key];
+  for (const [key, value] of Object.entries(style)) if (value === undefined) Reflect.deleteProperty(style, key);
   return style;
 };
 export function runStyle(rPr: XNode | undefined, { theme }: Env): RunStyle {
@@ -142,6 +143,7 @@ export function runStyle(rPr: XNode | undefined, { theme }: Env): RunStyle {
     sp: spacing === undefined ? undefined : spacing / 100,
   });
 }
+const alignOf = (value: string | undefined) => ALIGNS.find((al) => al === value);
 export function paraStyle(pPr: XNode | undefined, { emu }: Env, size = 18): ParaStyle {
   if (!pPr) return {};
   const space = (name: string) => {
@@ -156,8 +158,8 @@ export function paraStyle(pPr: XNode | undefined, { emu }: Env, size = 18): Para
   const char = find(pPr, "a:buChar"),
     auto = find(pPr, "a:buAutoNum");
   const px = (name: string) => (num(pPr, name) === undefined ? undefined : +(num(pPr, name)! / emu).toFixed(2));
-  return setOnly({
-    al: attr(pPr, "algn") as Align | undefined,
+  return setOnly<ParaStyle>({
+    al: alignOf(attr(pPr, "algn")),
     ml: px("marL"),
     ind: px("indent"),
     sb: space("a:spcBef"),
@@ -167,11 +169,11 @@ export function paraStyle(pPr: XNode | undefined, { emu }: Env, size = 18): Para
     bu: find(pPr, "a:buNone") ? "none" : char ? "char" : auto ? "num" : undefined,
     ch: char && bulletGlyph(attr(char, "char") ?? "•", attr(find(pPr, "a:buFont"), "typeface")),
     nt: auto && (attr(auto, "type") ?? "arabicPeriod"),
-  } as ParaStyle);
+  });
 }
 // Bullets of symbol fonts nobody has here, as signs every font has.
-const SYMBOLS: Record<string, string> = { "§": "▪", "ü": "✓", "Ø": "➢", "q": "❑", "v": "❖", "l": "●", "n": "■", "u": "◆", "à": "→", "·": "•", "o": "○", "\uf0a7": "▪", "\uf0fc": "✓", "\uf0d8": "➢", "\uf0b7": "•", "\uf076": "❖" };
-const bulletGlyph = (char: string, font: string | undefined) => (/wingdings|webdings|symbol/i.test(font ?? "") || /[\uf000-\uf0ff]/.test(char) ? (SYMBOLS[char] ?? "•") : char);
+const SYMBOLS = new Map(Object.entries({ "§": "▪", "ü": "✓", "Ø": "➢", "q": "❑", "v": "❖", "l": "●", "n": "■", "u": "◆", "à": "→", "·": "•", "o": "○", "\uf0a7": "▪", "\uf0fc": "✓", "\uf0d8": "➢", "\uf0b7": "•", "\uf076": "❖" }));
+const bulletGlyph = (char: string, font: string | undefined) => (/wingdings|webdings|symbol/i.test(font ?? "") || /[\uf000-\uf0ff]/.test(char) ? (SYMBOLS.get(char) ?? "•") : char);
 
 const LEVELS = 5;
 function levelsOf(chain: (XNode | undefined)[], env: Env, first: Level): Level[] {
@@ -217,8 +219,12 @@ export function parasOf(txBody: XNode | undefined, env: Env): Para[] {
 // ---- Placeholders ----
 type Place = { type: string; idx?: string; node: XNode };
 const placeOf = (sp: XNode): Omit<Place, "node"> | undefined => {
-  const ph = nodes(sp).flatMap((n) => (/^p:nv/.test(n.name) ? [find(n, "p:nvPr", "p:ph")] : [])).find(Boolean);
-  return ph && { type: attr(ph, "type") ?? "body", ...(attr(ph, "idx") === undefined ? {} : { idx: attr(ph, "idx") }) };
+  const ph = nodes(sp).flatMap((n) => (n.name.startsWith("p:nv") ? [find(n, "p:nvPr", "p:ph")] : [])).find(Boolean);
+  if (!ph) return undefined;
+  const place: Omit<Place, "node"> = { type: attr(ph, "type") ?? "body" },
+    idx = attr(ph, "idx");
+  if (idx !== undefined) place.idx = idx;
+  return place;
 };
 const family = (type: string) => (type === "ctrTitle" ? "title" : /^(subTitle|obj|body|pic|tbl|chart|dgm|clipArt|media)$/.test(type) ? "body" : type);
 const placesIn = (root: XNode | undefined): Place[] => named(find(root, "p:cSld", "p:spTree"), "p:sp").flatMap((node) => {
@@ -235,7 +241,7 @@ type LayoutParts = { part: string; root: XNode; places: Place[]; master: XNode |
 // contents are read from; `node`: what the library gets instead.
 type Shown = { at: number; raw: XNode; node: XNode | null; kids?: Shown[]; fixed?: boolean; what?: "smartart" | "chart" | "object" };
 const DRAWN = new Set(["p:sp", "p:pic", "p:cxnSp", "p:graphicFrame", "p:grpSp", "mc:AlternateContent", "p:contentPart"]);
-const hiddenNode = (node: XNode) => nodes(node).some((n) => /^p:nv/.test(n.name) && isOn(attr(find(n, "p:cNvPr"), "hidden")));
+const hiddenNode = (node: XNode) => nodes(node).some((n) => n.name.startsWith("p:nv") && isOn(attr(find(n, "p:cNvPr"), "hidden")));
 const typed = (node: XNode) => {
   for (const ph of deep(node, "p:ph")) if (attr(ph, "type") === undefined) setAttr(ph, "type", "body");
   return node;
@@ -260,7 +266,11 @@ async function shown(node: XNode, at: number, drawing: (relId: string) => Promis
     const data = find(node, "a:graphic", "a:graphicData"),
       diagram = find(data, "dgm:relIds");
     if (diagram) {
-      const tree = await drawing(attr(diagram, "r:dm") ?? "").catch(() => null);
+      const tree = await drawing(attr(diagram, "r:dm") ?? "").catch((error) => {
+        // Without the drawing its place is named instead.
+        console.error("The drawing of a diagram could not be read", error);
+        return null;
+      });
       const frame = find(node, "p:xfrm");
       if (tree && frame && named(tree, "p:sp").length) {
         const off = find(frame, "a:off"),
@@ -279,14 +289,15 @@ async function shown(node: XNode, at: number, drawing: (relId: string) => Promis
 }
 
 // ---- Built-in table styles the file only names ----
-const MEDIUM: Record<string, string> = { "5C22544A-7EE6-4342-B048-85BDC9FD1C3A": "accent1", "21E4AEA4-8DFA-4A89-87EB-49C32662AFE0": "accent2", "F5AB1C69-6EDB-4FF4-983F-18BD219EF322": "accent3", "00A15C55-8517-42AA-B614-E9B94910E393": "accent4", "7DF18680-E054-41AD-8BC1-D1AEF772440D": "accent5", "93296810-A885-4BE3-A3E7-6D5BEEA58F35": "accent6", "073A0DAA-6AF3-43AB-8588-CEC1D06C72B9": "dk1" };
-const PLAIN = { "5940675A-B579-460E-94D1-54222C63F5DA": true, "2D5ABB26-0587-4C30-8999-92F81FD0307C": false } as Record<string, boolean>;
+const MEDIUM = new Map(Object.entries({ "5C22544A-7EE6-4342-B048-85BDC9FD1C3A": "accent1", "21E4AEA4-8DFA-4A89-87EB-49C32662AFE0": "accent2", "F5AB1C69-6EDB-4FF4-983F-18BD219EF322": "accent3", "00A15C55-8517-42AA-B614-E9B94910E393": "accent4", "7DF18680-E054-41AD-8BC1-D1AEF772440D": "accent5", "93296810-A885-4BE3-A3E7-6D5BEEA58F35": "accent6", "073A0DAA-6AF3-43AB-8588-CEC1D06C72B9": "dk1" }));
+// Whether the plain ones have a grid.
+const PLAIN = new Map([["5940675A-B579-460E-94D1-54222C63F5DA", true], ["2D5ABB26-0587-4C30-8999-92F81FD0307C", false]]);
 export const MEDIUM_STYLE = "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}";
 function lookOf(id: string, theme: Theme): TableLook {
   const text = `#${theme.colours[theme.map.tx1 ?? "dk1"]}`,
     paper = `#${theme.colours[theme.map.bg1 ?? "lt1"]}`;
-  if (id in PLAIN) return { head: { fill: "none", c: text }, fill: "none", alt: "none", c: text, grid: PLAIN[id] ? text : "none", b: false };
-  const accent = MEDIUM[id] ?? "accent1";
+  if (PLAIN.has(id)) return { head: { fill: "none", c: text }, fill: "none", alt: "none", c: text, grid: PLAIN.get(id) ? text : "none", b: false };
+  const accent = MEDIUM.get(id) ?? "accent1";
   const tint = (val: number) => colourIn(make("x", {}, make("a:schemeClr", { val: accent }, make("a:tint", { val }))), theme)!;
   return { head: { fill: `#${theme.colours[accent]}`, c: paper }, fill: tint(20000), alt: tint(40000), c: text, grid: paper, b: true };
 }
@@ -460,7 +471,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
   const convert = (item: Shown, el: SlideElement, id: string, src: string, l: LayoutParts | null, theme: Theme): El => {
     const env: Env = { theme, emu };
     const raw = item.raw;
-    const nv = nodes(raw).find((n) => /^p:nv/.test(n.name)),
+    const nv = nodes(raw).find((n) => n.name.startsWith("p:nv")),
       name = attr(find(nv, "p:cNvPr"), "name");
     const flipped = find(raw, "p:spPr", "a:xfrm");
     const base = setOnly({ id, src, z: 0, x: el.x - left, y: el.y - top, w: Math.abs(el.w), h: Math.abs(el.h), rot: el.rotation || undefined, fh: isOn(attr(flipped, "flipH")) || undefined, fv: isOn(attr(flipped, "flipV")) || undefined, name });
@@ -514,7 +525,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
       const m = /^val (-?\d+)$/.exec(attr(g, "fmla") ?? "");
       return m ? [[attr(g, "name") ?? "", +m[1]]] : [];
     });
-    const shape: ShapeEl = setOnly<ShapeEl>({
+    const figure: FigureEl = setOnly<FigureEl>({
       ...base,
       kind: "shape",
       prst,
@@ -529,7 +540,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
     if (cast) {
       const angle = ((num(cast, "dir") ?? 0) / 60000) * (Math.PI / 180),
         far = (num(cast, "dist") ?? 0) / emu;
-      shape.shadow = `${(Math.cos(angle) * far).toFixed(1)}px ${(Math.sin(angle) * far).toFixed(1)}px ${((num(cast, "blurRad") ?? 0) / emu).toFixed(1)}px ${colourIn(cast, theme) ?? "rgba(0, 0, 0, 0.4)"}`;
+      figure.shadow = `${(Math.cos(angle) * far).toFixed(1)}px ${(Math.sin(angle) * far).toFixed(1)}px ${((num(cast, "blurRad") ?? 0) / emu).toFixed(1)}px ${colourIn(cast, theme) ?? "rgba(0, 0, 0, 0.4)"}`;
     }
     const txBody = find(raw, "p:txBody"),
       bodies = [txBody, find(inLayout, "p:txBody"), find(inMaster, "p:txBody")],
@@ -538,25 +549,25 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
     const fontRef = find(style, "a:fontRef"),
       refColour = colourIn(fontRef, theme);
     const text = `#${theme.colours[theme.map.tx1 ?? "dk1"] ?? "000000"}`;
-    shape.levels = levelsOf(
+    figure.levels = levelsOf(
       [find(txBody, "a:lstStyle"), refColour ? make("x", {}, ...[1, 2, 3, 4, 5].map((n) => make(`a:lvl${n}pPr`, {}, make("a:defRPr", {}, make("a:solidFill", {}, make("a:srgbClr", { val: refColour.slice(1, 7) })))))) : undefined, find(bodies[1], "a:lstStyle"), find(bodies[2], "a:lstStyle"), part === "title" ? find(masterStyles, "p:titleStyle") : part === "body" ? find(masterStyles, "p:bodyStyle") : defaults, ...(part === "title" || part === "body" ? [] : [find(masterStyles, "p:otherStyle")])],
       env,
       { c: text },
     );
-    shape.paras = parasOf(txBody, env);
-    if (!shape.paras.length) shape.paras = [{ runs: [] }];
+    figure.paras = parasOf(txBody, env);
+    if (!figure.paras.length) figure.paras = [{ runs: [] }];
     const setting = (read: (bodyPr: XNode) => string | undefined) => bodies.map((b) => find(b, "a:bodyPr")).reduce<string | undefined>((found, b) => found ?? (b && read(b)), undefined);
     const inset = (key: string, otherwise: number) => +(Number(setting((b) => attr(b, key)) ?? otherwise) / emu).toFixed(1);
-    shape.ins = [inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720)];
+    figure.ins = [inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720)];
     const anchor = setting((b) => attr(b, "anchor"));
-    shape.anchor = anchor === "ctr" || anchor === "b" ? anchor : "t";
-    if (setting((b) => attr(b, "wrap")) === "none") shape.nowrap = true;
+    figure.anchor = anchor === "ctr" || anchor === "b" ? anchor : "t";
+    if (setting((b) => attr(b, "wrap")) === "none") figure.nowrap = true;
     const turned = setting((b) => attr(b, "vert"));
-    if (turned && turned !== "horz") shape.vert = turned;
+    if (turned && turned !== "horz") figure.vert = turned;
     const fitted = find(txBody, "a:bodyPr", "a:normAutofit");
-    if (num(fitted, "fontScale")) shape.scale = num(fitted, "fontScale")! / 100000;
-    if (num(fitted, "lnSpcReduction")) shape.lnred = num(fitted, "lnSpcReduction")! / 100000;
-    return shape;
+    if (num(fitted, "fontScale")) figure.scale = num(fitted, "fontScale")! / 100000;
+    if (num(fitted, "lnSpcReduction")) figure.lnred = num(fitted, "lnSpcReduction")! / 100000;
+    return figure;
   };
 
   const tableOf = (raw: XNode, el: Extract<SlideElement, { type: "table" }>, base: Omit<El, "kind">, env: Env): El => {
@@ -625,7 +636,7 @@ export async function openPptx(data: ArrayBuffer | Uint8Array): Promise<Opened> 
       els = elements(page, from);
     if (page.made) {
       const l = layouts.get(page.layout)!;
-      const places = els.filter((e): e is ShapeEl => e.kind === "shape" && !!e.ph).map((e) => {
+      const places = els.filter((e): e is FigureEl => e.kind === "shape" && !!e.ph).map((e) => {
         const { src: _src, ...place } = e;
         return { ...place, paras: [{ runs: [] }] };
       });

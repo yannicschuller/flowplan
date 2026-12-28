@@ -58,7 +58,7 @@ import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import type { Align, DeckTheme, Layout, Line, RunStyle } from "./model";
 import { TRANSITIONS, type Transition } from "./transition";
 import { type Frame, Miniature, css } from "./view";
-import { SHAPES, outline } from "./shapes";
+import { FIGURES, outline } from "./shapes";
 
 // Buttons that leave the marked text marked.
 const keep = { onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() };
@@ -163,7 +163,7 @@ export type Insert = {
   slide: (layout: Layout) => void;
   text: () => void;
   picture: (files: File[]) => void;
-  shape: (prst: string) => void;
+  figure: (prst: string) => void;
   line: (kind: "line" | "arrow" | "both") => void;
   table: (rows: number, cols: number) => void;
 };
@@ -173,7 +173,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
   const preview = useMemo(() => ({ ...frame, mode: "edit" as const }), [frame]);
   const files = useRef<HTMLInputElement>(null);
   const order = [...layouts].sort((a, b) => (FIRST.indexOf(a.type) + 1 || 99) - (FIRST.indexOf(b.type) + 1 || 99));
-  const shapeNames: Record<string, string> = {
+  const figureNames = {
     rect: t("Rechteck", "Rectangle"),
     roundRect: t("Abgerundetes Rechteck", "Rounded rectangle"),
     ellipse: t("Ellipse", "Ellipse"),
@@ -190,7 +190,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
     homePlate: t("Richtungspfeil", "Pentagon arrow"),
     star5: t("Stern", "Star"),
     wedgeRoundRectCallout: t("Sprechblase", "Speech bubble"),
-  };
+  } satisfies Record<(typeof FIGURES)[number], string>;
   return (
     <div className="os-bar" role="toolbar" aria-label={t("Einfügen und Ansicht", "Insert and view")}>
       {!readOnly && (
@@ -229,8 +229,8 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
           />
           <Menu label={t("Form", "Shape")} text={t("Form", "Shape")} icon={<Shapes aria-hidden />} className="os-insert" onClosed={back}>
             <div className="os-shapes">
-              {SHAPES.map((prst) => (
-                <Dropdown.Item key={prst} className="os-shape" aria-label={shapeNames[prst]} title={shapeNames[prst]} onSelect={() => insert.shape(prst)}>
+              {FIGURES.map((prst) => (
+                <Dropdown.Item key={prst} className="os-shape" aria-label={figureNames[prst]} title={figureNames[prst]} onSelect={() => insert.figure(prst)}>
                   <svg viewBox="-2 -2 32 32" aria-hidden>
                     <path d={/^(rect|roundRect|parallelogram|leftRightArrow|homePlate|wedge)/.test(prst) ? outline(prst, 28, 18)! : outline(prst, 28, 28)!} transform={/^(rect|roundRect|parallelogram|leftRightArrow|homePlate|wedge)/.test(prst) ? "translate(0 5)" : undefined} />
                   </svg>
@@ -276,6 +276,7 @@ export function InsertBar({ insert, layouts, frame, undo, redo, zoom, percent, o
 }
 
 // ---- The second row ----
+const ALIGNMENTS = ["l", "ctr", "r", "just"] as const;
 export type TextLook = { run: RunStyle; al?: Align; list?: "char" | "num" };
 export type Format = {
   text: TextLook | null;
@@ -335,6 +336,7 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
     );
   const { text, fill, line, back } = format,
     run = text?.run ?? {};
+  const alignment = ALIGNMENTS.find((al) => al === (text?.al ?? "l"));
   const aligned = { l: <TextAlignLeft />, ctr: <TextAlignCenter />, r: <TextAlignRight />, just: <TextAlignJustify /> };
   const size = run.s && Math.round(run.s * 10) / 10;
   return (
@@ -361,8 +363,8 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
             <IconButton label={t("Unterstrichen", "Underline")} icon={<TextUnderline />} pressed={!!run.u} onClick={() => format.style({ u: !run.u })} {...keep} />
             <ColourMenu label={t("Schriftfarbe", "Text colour")} icon={<TextAUnderline aria-hidden />} value={run.c} theme={theme} none={t("Standardfarbe", "Default colour")} onPick={(c) => format.style({ c: c ?? undefined })} onClosed={back} />
             <span className="os-gap" />
-            <Menu label={t("Ausrichtung", "Alignment")} icon={aligned[text.al ?? "l"]} onClosed={back}>
-              {(["l", "ctr", "r", "just"] as const).map((al) => (
+            <Menu label={t("Ausrichtung", "Alignment")} icon={alignment && aligned[alignment]} onClosed={back}>
+              {ALIGNMENTS.map((al) => (
                 <Item key={al} icon={aligned[al]} checked={(text.al ?? "l") === al} onSelect={() => format.align(al)}>
                   {{ l: t("Linksbündig", "Align left"), ctr: t("Zentriert", "Centred"), r: t("Rechtsbündig", "Align right"), just: t("Blocksatz", "Justified") }[al]}
                 </Item>

@@ -72,7 +72,7 @@
   text-overflow: ellipsis;
 }
 .office-state:is([data-state="offline"], [data-state="failed"]) {
-  color: var(--warn-text);
+  color: var(--warn);
 }
 .office-bar-end {
   display: flex;
@@ -112,9 +112,9 @@
   flex: 1 1 240px;
 }
 .office-note[data-tone="warn"] {
-  border-color: var(--warn-border);
-  background: var(--warn-soft);
-  color: var(--warn-text);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg));
+  color: var(--text);
 }
 .office-body {
   position: relative;

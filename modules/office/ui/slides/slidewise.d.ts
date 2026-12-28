@@ -11,7 +11,7 @@ declare module "@textcortex/slidewise" {
       | { type: "line"; stroke: string; strokeWidth: number }
       | { type: "table"; headerFill: string; headerTextColor?: string; rowFill: string; rowAltFill?: string }
       | { type: "group"; children: SlideElement[] }
-      | { type: "chart" }
+      | { type: "chart"; ooxmlXml?: string }
       | { type: "unknown" }
     );
   export type Slide = { id: string; background: string; elements: SlideElement[] };

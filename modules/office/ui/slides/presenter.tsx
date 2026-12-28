@@ -3,15 +3,16 @@
 // and the next one, the notes, the time. It holds nothing itself; everything
 // comes from the presentation (presenter-link.ts), and what is pressed here
 // happens there.
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { ArrowCounterClockwise, CaretLeft, CaretRight, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { type Ask, type PresenterMessage, type Shown, presenterChannel } from "./presenter-link";
 import { type Frame, Pictures, SlideView, css } from "./view";
 import "@/modules/office/ui/office-slides.css";
 
-const KEYS: Record<string, Ask> = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next", Enter: "next", ArrowLeft: "back", ArrowUp: "back", PageUp: "back", Backspace: "back", Home: "first", End: "last", Escape: "end" };
+const KEYS = new Map<string, Ask>([["ArrowRight", "next"], ["ArrowDown", "next"], ["PageDown", "next"], [" ", "next"], ["Enter", "next"], ["ArrowLeft", "back"], ["ArrowUp", "back"], ["PageUp", "back"], ["Backspace", "back"], ["Home", "first"], ["End", "last"], ["Escape", "end"]]);
 const two = (n: number) => String(n).padStart(2, "0");
 export const elapsed = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -23,7 +24,7 @@ function Fit({ shown, page, children }: { shown: Shown; page: Shown["next"]; chi
   const room = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
   const { w, h } = shown.deck;
-  useEffect(() => {
+  useSubscription(() => {
     const el = room.current!;
     const watch = new ResizeObserver(() => setScale(Math.min(el.clientWidth / w, el.clientHeight / h)));
     watch.observe(el);
@@ -51,8 +52,8 @@ export default function SlidesPresenter({ id }: { id: string }) {
     [over, setOver] = useState(false),
     [now, setNow] = useState(() => Date.now());
   const channel = useRef<BroadcastChannel | null>(null);
-  useEffect(() => {
-    if (!id || typeof BroadcastChannel === "undefined") return;
+  useSubscription(() => {
+    if (!id || typeof BroadcastChannel === "undefined") return () => {};
     const bc = new BroadcastChannel(presenterChannel(id));
     const say = (said: PresenterMessage) => bc.postMessage(said);
     const faces: FontFace[] = [];
@@ -89,17 +90,17 @@ export default function SlidesPresenter({ id }: { id: string }) {
       for (const face of faces) document.fonts.delete(face);
     };
   }, [id]);
-  useEffect(() => {
+  useSubscription(() => {
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
   }, []);
   const ask = useCallback((what: Ask) => channel.current?.postMessage({ type: "ask", ask: what } satisfies PresenterMessage), []);
   const atEnd = !!shown?.ended;
-  useEffect(() => {
+  useSubscription(() => {
     const key = (event: KeyboardEvent) => {
-      const what = KEYS[event.key];
+      const what = KEYS.get(event.key);
       if (!what || event.metaKey || event.ctrlKey || event.altKey) return;
-      if ((event.key === " " || event.key === "Enter") && (event.target as HTMLElement).closest?.("button")) return;
+      if ((event.key === " " || event.key === "Enter") && event.target instanceof Element && event.target.closest("button")) return;
       event.preventDefault();
       // After the last slide only "end" ends it.
       if (!(what === "next" && atEnd)) ask(what);
@@ -163,10 +164,10 @@ export default function SlidesPresenter({ id }: { id: string }) {
             <p>{t("Ende der Präsentation", "End of the presentation")}</p>
           </Fit>
         </section>
-        <section className="osp-notes" aria-label={t("Notizen", "Speaker notes")} tabIndex={0}>
+        <div role="region" className="osp-notes" aria-label={t("Notizen", "Speaker notes")} tabIndex={0}>
           <h2>{t("Notizen", "Speaker notes")}</h2>
           <p data-empty={!notes || undefined}>{notes || t("Zu dieser Folie gibt es keine Notizen.", "This slide has no speaker notes.")}</p>
-        </section>
+        </div>
       </main>
     </Pictures.Provider>
   );

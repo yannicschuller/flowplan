@@ -15,7 +15,8 @@ const arrow = (w: number, h: number, adj: Adj): [number, number][] => {
 const part = (adj: Adj, otherwise: number, ...names: string[]) => (names.map((n) => adj?.[n]).find((n) => n !== undefined) ?? otherwise) / 100000;
 const round = (w: number, h: number, r: number) => `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H${r}A${r} ${r} 0 0 1 0 ${h - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
 
-const OUTLINES: Record<string, (w: number, h: number, adj: Adj) => string> = {
+type Outline = (w: number, h: number, adj: Adj) => string;
+const BASIC = {
   rect: (w, h) => p([0, 0], [w, 0], [w, h], [0, h]),
   roundRect: (w, h, adj) => round(w, h, Math.min(0.5, part(adj, 16667, "adj")) * Math.min(w, h)),
   ellipse: (w, h) => `M0 ${h / 2}A${w / 2} ${h / 2} 0 0 1 ${w} ${h / 2}A${w / 2} ${h / 2} 0 0 1 0 ${h / 2}Z`,
@@ -73,7 +74,7 @@ const OUTLINES: Record<string, (w: number, h: number, adj: Adj) => string> = {
       tail: [string, string] = y >= h ? ["", `L${left + w / 4} ${h}L${x} ${y}L${left} ${h}`] : [`L${left} 0L${x} ${y}L${left + w / 4} 0`, ""];
     return `M${r} 0${tail[0]}L${w - r} 0A${r} ${r} 0 0 1 ${w} ${r}L${w} ${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}${tail[1]}L${r} ${h}A${r} ${r} 0 0 1 0 ${h - r}L0 ${r}A${r} ${r} 0 0 1 ${r} 0Z`;
   },
-};
+} satisfies Record<string, Outline>;
 // More of what files have.
 const star = (points: number, inner: number) => (w: number, h: number) =>
   p(
@@ -89,7 +90,7 @@ const corners = (curved: boolean, which: [number, number, number, number]) => (w
     to = (r: number, x: number, y: number) => (curved && r ? `A${r} ${r} 0 0 1 ${x} ${y}` : `L${x} ${y}`);
   return `M${a} 0L${w - b} 0${to(b, w, b)}L${w} ${h - c}${to(c, w - c, h)}L${d} ${h}${to(d, 0, h - d)}L0 ${a}${to(a, a, 0)}Z`;
 };
-Object.assign(OUTLINES, {
+const MORE = {
   trapezoid: (w, h, adj) => {
     const a = Math.min(w / 2, part(adj, 25000, "adj") * Math.min(w, h));
     return p([a, 0], [w - a, 0], [w, h], [0, h]);
@@ -107,11 +108,11 @@ Object.assign(OUTLINES, {
     const a = Math.min(0.5, part(adj, 25000, "adj")) * Math.min(w, h),
       x = w / 2 - a,
       y = h / 2 - a;
-    return `${OUTLINES.ellipse(w, h, adj)}M${a} ${h / 2}A${x} ${y} 0 0 0 ${w - a} ${h / 2}A${x} ${y} 0 0 0 ${a} ${h / 2}Z`;
+    return `${BASIC.ellipse(w, h)}M${a} ${h / 2}A${x} ${y} 0 0 0 ${w - a} ${h / 2}A${x} ${y} 0 0 0 ${a} ${h / 2}Z`;
   },
   frame: (w, h, adj) => {
     const a = Math.min(0.5, part(adj, 12500, "adj1")) * Math.min(w, h);
-    return `${OUTLINES.rect(w, h, adj)}M${a} ${a}V${h - a}H${w - a}V${a}Z`;
+    return `${BASIC.rect(w, h)}M${a} ${a}V${h - a}H${w - a}V${a}Z`;
   },
   can: (w, h, adj) => {
     const r = Math.min(h / 4, (part(adj, 25000, "adj") * Math.min(w, h)) / 2);
@@ -132,7 +133,7 @@ Object.assign(OUTLINES, {
   gear9: star(9, 0.82),
   irregularSeal1: star(11, 0.62),
   irregularSeal2: star(12, 0.62),
-  wedgeRectCallout: (w, h, adj) => OUTLINES.wedgeRoundRectCallout(w, h, { adj1: -20833, adj2: 62500, ...adj, adj3: 0 }),
+  wedgeRectCallout: (w, h, adj) => BASIC.wedgeRoundRectCallout(w, h, { adj1: -20833, adj2: 62500, ...adj, adj3: 0 }),
   wedgeEllipseCallout: (w, h, adj) => {
     const x = w / 2 + part(adj, -20833, "adj1") * w,
       y = h / 2 + part(adj, 62500, "adj2") * h,
@@ -151,13 +152,17 @@ Object.assign(OUTLINES, {
   flowChartManualOperation: (w, h) => p([0, 0], [w, 0], [w * 0.8, h], [w * 0.2, h]),
   flowChartMerge: (w, h) => p([0, 0], [w, 0], [w / 2, h]),
   flowChartInputOutput: (w, h) => p([w / 5, 0], [w, 0], [w * 0.8, h], [0, h]),
-} satisfies typeof OUTLINES);
-const SAME: Record<string, string> = { flowChartProcess: "rect", flowChartPredefinedProcess: "rect", flowChartInternalStorage: "rect", flowChartAlternateProcess: "roundRect", flowChartDecision: "diamond", flowChartConnector: "ellipse", flowChartPreparation: "hexagon", flowChartExtract: "triangle", flowChartMagneticDisk: "can", cloudCallout: "cloud", mathMinus: "rect", bevel: "rect", foldedCorner: "rect", plaque: "roundRect" };
-for (const [name, like] of Object.entries(SAME)) OUTLINES[name] = OUTLINES[like];
+} satisfies Record<string, Outline>;
+const OUTLINES = new Map<string, Outline>([...Object.entries(BASIC), ...Object.entries(MORE)]);
+const SAME = { flowChartProcess: "rect", flowChartPredefinedProcess: "rect", flowChartInternalStorage: "rect", flowChartAlternateProcess: "roundRect", flowChartDecision: "diamond", flowChartConnector: "ellipse", flowChartPreparation: "hexagon", flowChartExtract: "triangle", flowChartMagneticDisk: "can", cloudCallout: "cloud", mathMinus: "rect", bevel: "rect", foldedCorner: "rect", plaque: "roundRect" };
+for (const [name, like] of Object.entries(SAME)) {
+  const known = OUTLINES.get(like);
+  if (known) OUTLINES.set(name, known);
+}
 
 // The shapes of the menu.
-export const SHAPES = ["rect", "roundRect", "ellipse", "triangle", "diamond", "parallelogram", "hexagon", "rightArrow", "leftArrow", "upArrow", "downArrow", "leftRightArrow", "chevron", "homePlate", "star5", "wedgeRoundRectCallout"] as const;
-export const outline = (prst: string, w: number, h: number, adj?: Adj): string | null => OUTLINES[prst]?.(Math.max(0.1, w), Math.max(0.1, h), adj) ?? null;
+export const FIGURES = ["rect", "roundRect", "ellipse", "triangle", "diamond", "parallelogram", "hexagon", "rightArrow", "leftArrow", "upArrow", "downArrow", "leftRightArrow", "chevron", "homePlate", "star5", "wedgeRoundRectCallout"] as const;
+export const outline = (prst: string, w: number, h: number, adj?: Adj): string | null => OUTLINES.get(prst)?.(Math.max(0.1, w), Math.max(0.1, h), adj) ?? null;
 
 // The part of a shape its text stands in, as shares of left, top, right, bottom.
 export function textRoom(prst: string, w: number, h: number, adj?: Adj): [number, number, number, number] {
@@ -178,8 +183,24 @@ export function textRoom(prst: string, w: number, h: number, adj?: Adj): [number
 }
 
 // Lines in shares of their width as PowerPoint draws them.
-const DASHES: Record<string, number[]> = { dash: [4, 3], sysDash: [3, 1], dot: [1, 3], sysDot: [1, 1], lgDash: [8, 3], dashDot: [4, 3, 1, 3], lgDashDot: [8, 3, 1, 3], lgDashDotDot: [8, 3, 1, 3, 1, 3], sysDashDot: [3, 1, 1, 1], sysDashDotDot: [3, 1, 1, 1, 1, 1] };
-export const dashes = (kind: string | undefined, width: number) => (kind && DASHES[kind] ? DASHES[kind].map((n) => +(n * width).toFixed(2)).join(" ") : undefined);
+const DASHES = new Map([
+  ["dash", [4, 3]],
+  ["sysDash", [3, 1]],
+  ["dot", [1, 3]],
+  ["sysDot", [1, 1]],
+  ["lgDash", [8, 3]],
+  ["dashDot", [4, 3, 1, 3]],
+  ["lgDashDot", [8, 3, 1, 3]],
+  ["lgDashDotDot", [8, 3, 1, 3, 1, 3]],
+  ["sysDashDot", [3, 1, 1, 1]],
+  ["sysDashDotDot", [3, 1, 1, 1, 1, 1]],
+]);
+export const dashes = (kind: string | undefined, width: number) =>
+  kind
+    ? DASHES.get(kind)
+        ?.map((n) => +(n * width).toFixed(2))
+        .join(" ")
+    : undefined;
 
 type Point = [number, number];
 // From where to where a line goes, in its own box.
@@ -188,17 +209,19 @@ export function lineEnds(el: Pick<LineEl, "w" | "h" | "fh" | "fv">): [Point, Poi
     [y1, y2] = el.fv ? [el.h, 0] : [0, el.h];
   return [[x1, y1], [x2, y2]];
 }
-export function linePath(el: LineEl): { d: string; ends: { at: Point; angle: number }[] } {
+type LinePath = { d: string; ends: { at: Point; angle: number }[] };
+export function linePath(el: LineEl): LinePath {
   const [[x1, y1], [x2, y2]] = lineEnds(el);
   const angle = (a: Point, b: Point) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
   const mx = (x1 + x2) / 2;
-  if (/^bentConnector/.test(el.prst) && el.prst !== "bentConnector2") return { d: `M${x1} ${y1}H${mx}V${y2}H${x2}`, ends: [{ at: [x1, y1], angle: x1 < x2 ? 180 : 0 }, { at: [x2, y2], angle: x1 < x2 ? 0 : 180 }] };
+  if (el.prst.startsWith("bentConnector") && el.prst !== "bentConnector2") return { d: `M${x1} ${y1}H${mx}V${y2}H${x2}`, ends: [{ at: [x1, y1], angle: x1 < x2 ? 180 : 0 }, { at: [x2, y2], angle: x1 < x2 ? 0 : 180 }] };
   if (el.prst === "bentConnector2") return { d: `M${x1} ${y1}H${x2}V${y2}`, ends: [{ at: [x1, y1], angle: x1 < x2 ? 180 : 0 }, { at: [x2, y2], angle: y1 < y2 ? 90 : -90 }] };
-  if (/^curvedConnector/.test(el.prst)) return { d: `M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`, ends: [{ at: [x1, y1], angle: x1 < x2 ? 180 : 0 }, { at: [x2, y2], angle: x1 < x2 ? 0 : 180 }] };
+  if (el.prst.startsWith("curvedConnector")) return { d: `M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`, ends: [{ at: [x1, y1], angle: x1 < x2 ? 180 : 0 }, { at: [x2, y2], angle: x1 < x2 ? 0 : 180 }] };
   return { d: `M${x1} ${y1}L${x2} ${y2}`, ends: [{ at: [x1, y1], angle: angle([x2, y2], [x1, y1]) }, { at: [x2, y2], angle: angle([x1, y1], [x2, y2]) }] };
 }
 // The end of a line, its tip at 0/0 and pointing right; sizes in line widths.
-export function endPath(type: string): { d: string; open?: boolean } {
+type EndPath = { d: string; open?: boolean };
+export function endPath(type: string): EndPath {
   if (type === "oval") return { d: "M-1.5 0A1.5 1.5 0 0 1 1.5 0A1.5 1.5 0 0 1 -1.5 0Z" };
   if (type === "diamond") return { d: "M-1.5 0L0 -1.5L1.5 0L0 1.5Z" };
   if (type === "arrow") return { d: "M-2.6 -1.7L0 0L-2.6 1.7", open: true };

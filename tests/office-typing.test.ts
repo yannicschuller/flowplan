@@ -3,11 +3,28 @@ process.env.TZ = "Europe/Berlin";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
+import { z } from "zod";
+import type { Marked } from "../modules/office/ui/document/replaced";
 
-const win = new Window({ url: "https://flowplan.test/" });
+const newFile = z.object({ today: z.string() });
+let sent: z.infer<typeof newFile> | null = null;
+const win = new Window({
+  url: "https://flowplan.test/",
+  settings: {
+    fetch: {
+      interceptor: {
+        async beforeAsyncRequest({ request, window }) {
+          sent = newFile.parse(await request.json());
+          return window.Response.json({ id: "f", name: "Rechnung.xlsx", pageId: "p" });
+        },
+      },
+    },
+  },
+});
 let fine = true;
 Object.assign(win, { matchMedia: () => ({ get matches() { return fine; } }) });
-Object.assign(globalThis, { window: win, document: win.document, HTMLTextAreaElement: win.HTMLTextAreaElement, KeyboardEvent: win.KeyboardEvent, InputEvent: win.InputEvent });
+const page = { window: win, document: win.document, HTMLTextAreaElement: win.HTMLTextAreaElement, KeyboardEvent: win.KeyboardEvent, InputEvent: win.InputEvent, CompositionEvent: win.CompositionEvent, fetch: win.fetch.bind(win) };
+for (const [name, value] of Object.entries(page)) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
 const { catchTyping } = await import("../modules/office/ui/sheet/typing");
 const { sameSelection } = await import("../modules/office/ui/document/view");
 const { replaced } = await import("../modules/office/ui/document/replaced");
@@ -17,10 +34,10 @@ const later = () => new Promise((done) => setTimeout(done, 5));
 // The parts of the grid it works with: keys only count on its container, and
 // Backspace opens the cell.
 function grid() {
-  win.document.body.innerHTML = '<div id="host"><div class="ic-workbook-container" tabindex="0"><div class="ic-worksheet-editor-wrapper"><div class="ic-editor-container--hidden"><textarea></textarea></div></div></div></div>';
-  const host = win.document.getElementById("host")!,
-    root = host.querySelector<never>(".ic-workbook-container")! as unknown as HTMLElement,
-    field = host.querySelector("textarea")! as unknown as HTMLTextAreaElement;
+  document.body.innerHTML = '<div id="host"><div class="ic-workbook-container" tabindex="0"><div class="ic-worksheet-editor-wrapper"><div class="ic-editor-container--hidden"><textarea></textarea></div></div></div></div>';
+  const host = document.getElementById("host")!,
+    root = host.querySelector<HTMLElement>(".ic-workbook-container")!,
+    field = host.querySelector("textarea")!;
   const keys: string[] = [];
   root.addEventListener("keydown", (event) => {
     if (event.target !== root) return;
@@ -28,10 +45,10 @@ function grid() {
     if (event.key === "Backspace") field.parentElement!.className = "";
     if (event.key !== "c") event.preventDefault();
   });
-  return { host: host as unknown as HTMLElement, root, field, keys, stop: catchTyping(host as unknown as HTMLElement) };
+  return { host, root, field, keys, stop: catchTyping(host) };
 }
-const key = (name: string, more = {}) => new win.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more }) as unknown as KeyboardEvent;
-const input = (inputType: string) => new win.InputEvent("beforeinput", { inputType, data: "x", bubbles: true, cancelable: true }) as unknown as InputEvent;
+const key = (name: string, more = {}) => new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more });
+const input = (inputType: string) => new InputEvent("beforeinput", { inputType, data: "x", bubbles: true, cancelable: true });
 
 test("a selected cell takes text that does not come as keys", async () => {
   fine = true;
@@ -66,12 +83,12 @@ test("an input method opens the cell; given up, the cell closes again", async ()
   await later();
   const heard: string[] = [];
   field.addEventListener("keydown", (event) => heard.push(event.key));
-  field.dispatchEvent(new win.Event("compositionstart", { bubbles: true }) as unknown as Event);
+  field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
   assert.deepEqual(keys, ["Backspace"]);
   // Enter takes its suggestion, not the cell.
   field.dispatchEvent(key("Enter", { isComposing: true }));
   assert.deepEqual(heard, []);
-  field.dispatchEvent(new win.Event("compositionend", { bubbles: true }) as unknown as Event);
+  field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
   await later();
   assert.deepEqual(heard, ["Escape"]);
   stop();
@@ -87,14 +104,16 @@ test("on a phone a cell that is only selected does not bring up the keyboard", a
 });
 
 test("another view of the document takes over the selection, not the focus", () => {
+  type Marks = { type: string; anchor: number; head: number };
+  type Taken = { taken: Marks };
   class Selection {
-    static fromJSON(_doc: unknown, json: unknown) {
+    static fromJSON(_doc: Record<string, never>, json: Marks): Taken {
       return { taken: json };
     }
   }
   class TextSelection extends Selection {}
-  const done: unknown[] = [];
-  const tr = { setSelection: (selection: unknown) => (done.push(selection), tr), setMeta: () => tr };
+  const done: (Taken | string)[] = [];
+  const tr = { setSelection: (selection: Taken) => (done.push(selection), tr), setMeta: () => tr };
   const view = { dispatch: () => done.push("dispatched"), focus: () => assert.fail("focus") };
   const from = { state: { selection: { toJSON: () => ({ type: "text", anchor: 3, head: 5 }) } } };
   sameSelection(from as never, { state: { tr, doc: {}, selection: new TextSelection() }, view } as never);
@@ -103,9 +122,9 @@ test("another view of the document takes over the selection, not the focus", () 
 
 test("a tracked replacement: the old text and the new one", () => {
   const node = (text: string, ...marks: [string, string][]) => ({ isText: true, text, marks: marks.map(([name, id]) => ({ type: { name }, attrs: { id } })) });
-  const doc = { descendants: (look: (n: ReturnType<typeof node>) => void) => [node("Delta "), node("Eps", ["trackDelete", "1"]), node("ilon", ["bold", ""], ["trackDelete", "1"]), node("NEUWORT", ["trackInsert", "1"]), node("Theta", ["trackDelete", "2"])].forEach(look) };
-  assert.deepEqual(replaced(doc as never, "1"), { deletedText: "Epsilon", insertedText: "NEUWORT" });
-  assert.equal(replaced(doc as never, "2"), null);
+  const doc: Marked = { descendants: (look) => [node("Delta "), node("Eps", ["trackDelete", "1"]), node("ilon", ["bold", ""], ["trackDelete", "1"]), node("NEUWORT", ["trackInsert", "1"]), node("Theta", ["trackDelete", "2"])].forEach(look) };
+  assert.deepEqual(replaced(doc, "1"), { deletedText: "Epsilon", insertedText: "NEUWORT" });
+  assert.equal(replaced(doc, "2"), null);
 });
 
 test("days are the ones where the person is", async (t) => {
@@ -113,9 +132,7 @@ test("days are the ones where the person is", async (t) => {
   assert.equal(localDay(night, "de-DE", true), "27. Dezember 2026");
   assert.equal(localDay(night, "de-DE", true, "UTC"), "26. Dezember 2026");
   t.mock.timers.enable({ apis: ["Date"], now: night });
-  let sent: { today?: string } = {};
-  t.mock.method(globalThis, "fetch", async (_url: string, init: { body: string }) => ((sent = JSON.parse(init.body)), Response.json({ id: "f", name: "Rechnung.xlsx", pageId: "p" })));
   const { newOfficeFile } = await import("../modules/files/office-client");
   await newOfficeFile({ pageId: "p" }, "sheet", "Rechnung", "invoice");
-  assert.equal(sent.today, "2026-12-27");
+  assert.equal(sent?.today, "2026-12-27");
 });

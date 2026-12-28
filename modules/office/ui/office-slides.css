@@ -344,7 +344,7 @@
   background: var(--peer);
   box-shadow: 0 0 0 2px var(--bg);
   color: white;
-  font-size: var(--badge-text);
+  font-size: var(--text-2xs);
   font-weight: 600;
 }
 

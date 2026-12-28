@@ -1,13 +1,14 @@
 "use client";
 // The slides one below the other (on phones side by side at the bottom).
-import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, DotsThree, Eye, EyeSlash, Trash } from "@phosphor-icons/react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { cursorColor } from "@/modules/document-model/cursor-protocol";
-import type { Deck, Slide } from "./model";
+import type { Deck } from "./model";
 import { slideText } from "./model";
 import { type Frame, Miniature, css } from "./view";
 import type { Peer } from "./canvas";
@@ -33,8 +34,8 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
   const press = useRef<{ id: string; at: number; moved: boolean } | null>(null);
   const { slides } = deck,
     width = phone ? 104 : 148;
-  useEffect(() => {
-    list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  useLayoutSync(() => {
+    list.current?.querySelector(`[data-slide="${CSS.escape(current)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [current]);
   // Where a dragged slide would go: before the slide with this index.
   const target = (event: ReactPointerEvent) => {
@@ -67,6 +68,7 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
               <button
                 type="button"
                 className="os-slide-button"
+                data-slide={slide.id}
                 aria-current={slide.id === current ? "true" : undefined}
                 aria-label={`${t(`Folie ${i + 1}`, `Slide ${i + 1}`)}${slideText(slide) ? `: ${slideText(slide).split("\n")[0].slice(0, 80)}` : ""}${slide.hidden ? ` (${t("ausgeblendet", "hidden")})` : ""}`}
                 onClick={() => {
@@ -157,8 +159,8 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
 function Near({ width, height, children }: { width: number; height: number; children: React.ReactNode }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [near, setNear] = useState(false);
-  useEffect(() => {
-    if (near || !ref.current) return;
+  useSubscription(() => {
+    if (near || !ref.current) return () => {};
     const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), { rootMargin: "400px" });
     watch.observe(ref.current);
     return () => watch.disconnect();

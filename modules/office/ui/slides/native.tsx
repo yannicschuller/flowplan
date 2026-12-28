@@ -8,7 +8,7 @@ import type { NativeEl } from "./model";
 
 const EMPTY = { version: 1, title: "", slides: [{ id: "none", background: "transparent", elements: [] }] };
 export default memo(function Native({ el }: { el: NativeEl }) {
-  const chart = { ...(el.native as object), w: el.w, h: el.h };
+  const chart = { ...el.native, w: el.w, h: el.h };
   return (
     <div className="os-native" aria-hidden inert>
       <Root deck={EMPTY} readOnly>

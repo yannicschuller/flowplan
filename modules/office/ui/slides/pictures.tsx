@@ -38,7 +38,7 @@ async function drawn<T>({ deck, emu, picture }: Source, use: (slides: { element:
       </LocaleProvider>,
     );
     await settled(host, slides.length);
-    return await use([...(copy = still(host)).children].map((element, i) => ({ element: element as HTMLElement, number: numbers[i] })));
+    return await use([...(copy = still(host)).children].filter((element) => element instanceof HTMLElement).map((element, i) => ({ element, number: numbers[i] })));
   } finally {
     root.unmount();
     host.remove();
@@ -63,7 +63,7 @@ async function settled(host: HTMLElement, slides: number) {
 // A drawing on a canvas is not in the markup: its picture is. In a copy, as
 // the slides themselves are React's.
 function still(host: HTMLElement): HTMLElement {
-  const copy = host.cloneNode(true) as HTMLElement,
+  const copy = document.importNode(host, true),
     drawings = [...host.querySelectorAll("canvas")];
   copy.querySelectorAll("canvas").forEach((canvas, i) => {
     const img = document.createElement("img");
@@ -136,7 +136,11 @@ async function inside(css: string): Promise<string> {
     if (found.has(url)) continue;
     const file = await fetch(url)
       .then((r) => (r.ok ? r.blob() : null))
-      .catch(() => null);
+      .catch((error) => {
+        // The picture is made without it.
+        console.error("A file of the slides' styles could not be loaded", error);
+        return null;
+      });
     found.set(url, file ? await dataUrl(file) : "");
   }
   return css.replace(/url\("(https?:[^"]+)"\)/g, (all, url: string) => (found.get(url) ? `url("${found.get(url)}")` : all));
@@ -144,7 +148,11 @@ async function inside(css: string): Promise<string> {
 function dataUrl(file: Blob): Promise<string> {
   return new Promise((done, fail) => {
     const reader = new FileReader();
-    reader.onload = () => done(reader.result as string);
+    reader.onload = () => {
+      const { result } = reader;
+      if (result === null || result instanceof ArrayBuffer) fail(new Error("data url"));
+      else done(result);
+    };
     reader.onerror = () => fail(reader.error);
     reader.readAsDataURL(file);
   });
