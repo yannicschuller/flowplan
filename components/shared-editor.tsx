@@ -44,6 +44,7 @@ import {
   MathEditorDialog,
   type MathTarget,
 } from "./math-editor";
+import { RecordValueView } from "./record-value-view";
 import { documentExtensions, FlowTaskItem, Media, widthStyle } from "@/lib/document-schema";
 import { DrawBlock } from "@/lib/draw-block-node";
 import { DrawioBlock } from "@/lib/drawio-node";
@@ -149,6 +150,9 @@ export default function SharedEditor({
                   };
                 },
               })
+            : e.name === "recordValue"
+            ? // A record's property (#1885): "Not available" on share links.
+              RecordValueView
             : e.name === "taskItem"
             ? // The box names its state in the reader's language (#201).
               FlowTaskItem.configure({ nested: true, translate: t })

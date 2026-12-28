@@ -12,6 +12,7 @@ import "./whiteboard-title-card.css";
 import "./contacts.css";
 import "./issue-links.css";
 import "./page-properties.css";
+import "./record-value.css";
 import "./record-sections.css";
 import "./option-colors.css";
 import "./vocabulary.css";

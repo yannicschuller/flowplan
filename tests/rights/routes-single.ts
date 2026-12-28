@@ -37,6 +37,10 @@ export const singleRoutes: Routes = {
     { ...read("source=[plan]&aggregate=max&field=amount"), name: "of a property of the owner's", as: OWNER, refusal: { status: 400, why: "the property is not there for the others" } },
   ],
   "GET time-entries": [read("page=[plan]&row=[first]&field=hours"), { ...read("page=[plan]&row=[locked]&field=hours"), name: "of a record of the owner's", as: OWNER }],
+  "GET record-values": [
+    read("page=[plan]&row=[first]", { shows: "Shown first" }),
+    { ...read("page=[plan]&row=[locked]"), name: "of a record of the owner's", as: OWNER },
+  ],
   "GET time-report": read("page=[plan]&field=hours", { shows: "Shown first" }),
   "GET git-config": { as: EDITORS, query: "page=[plan]" },
   "GET git-links": [read("page=[plan]&row=[first]"), { ...read("page=[plan]&row=[locked]"), name: "of a record of the owner's", as: OWNER }],

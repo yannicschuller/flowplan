@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Zeig den aktuellen Wert einer Eigenschaft mitten im Satz, etwa den Status eines Projekts: den Eintrag mit @ suchen, die Pfeiltaste nach rechts drücken und die Eigenschaft wählen. Ändert sich der Eintrag, ändert sich der Text mit; jede Person sieht nur, was sie lesen darf.",
+  "en": "Show a property's current value in the middle of a sentence, such as a project's status: find the record with @, press the right arrow key and pick the property. When the record changes, the text follows; everyone sees only what they may read.",
+  "fr": "Affichez la valeur actuelle d’une propriété au milieu d’une phrase, comme le statut d’un projet : cherchez l’enregistrement avec @, appuyez sur la flèche droite et choisissez la propriété. Le texte suit l’enregistrement ; chacun ne voit que ce qu’il peut lire.",
+  "zh": "在句子中显示属性的当前值，例如项目状态：用 @ 找到记录，按右方向键并选择属性。记录更改后，文本随之更新；每个人只能看到自己有权阅读的内容。",
+  "issues": [
+    1885
+  ]
+}

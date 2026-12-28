@@ -4987,6 +4987,13 @@ LinkTargetsQuery = TypedDict("LinkTargetsQuery", {
     "titles": Literal["1"],  # `1`: with the current title of each
 }, total=False)
 
+RecordPropertiesQuery = TypedDict("RecordPropertiesQuery", {
+    "page": Required[str],  # Page ID of the database
+    "row": Required[str],  # Record ID
+    "zone": str,  # IANA time zone for dates in text values
+    "hours": Literal["12", "24"],  # The clock: 12 or 24
+}, total=False)
+
 VocabularyQuery = TypedDict("VocabularyQuery", {
     "workspace": Required[str],  # Workspace ID
 }, total=False)
@@ -5995,6 +6002,14 @@ class FlowplanClient:
     def link_targets(self, query: "LinkTargetsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. A record of a database whose mentions are coloured by a select property also has `color`, its option's colour, when the caller may read that property. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets)"""
         return self._json("GET", "/api/link-targets", query=dict(query) if query else None, headers=headers)
+
+    def record_properties(self, query: "RecordPropertiesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The properties of a record with their current values — Since 0.17.1. What the text of a document can show of a record: every property the caller may read, except files, with its current value as one line (`text`, empty for none), `chips` for select options and `raw` with `format` for dates, times and numbers. 404 for a record the caller may not read. Answered with `Cache-Control: no-store`. (GET /api/record-values)"""
+        return self._json("GET", "/api/record-values", query=dict(query) if query else None, headers=headers)
+
+    def record_values(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Current values of properties shown in a text — Since 0.17.1. Changes nothing (read tokens too). For the properties of records a document shows (`<span data-record-value="/#page=<database>&row=<record>" data-record-field="<property>">`): one answer per entry, in order. `null` for whatever the caller is not shown – no access, deleted, hidden or unknown are not told apart. At most 100. Answered with `Cache-Control: no-store`. (POST /api/record-values)"""
+        return self._json("POST", "/api/record-values", json_body=body, headers=headers)
 
     def vocabulary(self, query: "VocabularyQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """The terms of the workspace's vocabularies — The databases that are a vocabulary (`database.settings` `vocabulary`) and that the caller may read, each with its look, the title property (`field`), whether the caller may add terms (`add`) and its terms: record id and names (title and aliases of 2 to 100 characters), with `color` when a select property gives the term one. Records and properties the caller may not read are left out. At most 5000 terms per workspace (`truncated` when there are more). With an ETag: 304 while unchanged. Answered with `Cache-Control: no-store`. (GET /api/vocabulary)"""

@@ -21,6 +21,7 @@ Normales Markdown deckt Überschriften, Listen, Aufgaben, Tabellen, Hinweisboxen
 | `:mention[2026-12-05]{date=2026-12-05}` | Der Journaltag dieses Datums, wie **@heute** |
 | `:date[2026-12-05]`, `:date[2026-12-05T14:00+01:00]{zone=Europe/Berlin}` | Ein [Datum](/links-and-mentions#datum-und-uhrzeit) als Baustein, mit Uhrzeit samt Zeitzone {since=0.14.0} |
 | `:badge[Fertig]{color=green}` | Ein Status: `gray`, `blue`, `green`, `red`, `yellow`, `orange`, `purple`, `pink` oder `teal` |
+| `:value[Offen]{database=<id> record=<id> property=<id>}` | Eine Eigenschaft eines Eintrags, live im Text. In der Klammer steht der Wert, den du siehst; geschrieben wird nur der Verweis {since=0.17.1} |
 | `:spoiler[die Lösung]` | Spoilertext; Markdown darin funktioniert (`:spoiler[**fett**]`) |
 
 ### In einer eigenen Zeile

@@ -1,0 +1,107 @@
+/* ---- A record's property in the text (#1885) ----
+   components/record-value-view.ts: select options as their chips, other
+   values as words of the sentence with a dotted line under them. */
+.record-value {
+  overflow-wrap: anywhere;
+}
+.record-value-content > .tag + .tag {
+  margin-inline-start: var(--space-1);
+}
+.record-value-content > .tag {
+  vertical-align: baseline;
+}
+.record-value[data-state="value"] .record-value-content:not(:has(> .tag)) {
+  border-bottom: 1px dotted var(--muted);
+}
+:is(.record-value[data-state="empty"], .record-value[data-state="unavailable"], .record-value[data-state="loading"]) {
+  color: var(--muted);
+}
+.record-value.linked {
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+}
+@media (hover: hover) {
+  .record-value.linked:hover {
+    background: var(--hover);
+  }
+}
+.record-value:focus-visible,
+.record-value.ProseMirror-selectednode {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+  border-radius: var(--radius-xs);
+}
+
+/* The mention dialog (components/mention-picker.tsx): the way to a
+   record's properties, and the properties with their values. */
+.reference-record {
+  display: flex;
+  align-items: stretch;
+}
+.reference-record > [role="option"] {
+  flex: 1;
+  min-width: 0;
+}
+.reference-list .reference-more {
+  width: var(--control-lg);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--secondary);
+}
+.reference-properties-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.reference-properties-head .input {
+  flex: 1;
+  min-width: 0;
+}
+.reference-list .reference-properties-head .icon-button {
+  width: var(--control-md);
+  height: var(--control-md);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.reference-list .reference-property {
+  align-items: center;
+  gap: var(--space-3);
+  text-align: start;
+}
+.reference-property-name {
+  flex: 0 1 40%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reference-property-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reference-property-value .tag + .tag {
+  margin-inline-start: var(--space-1);
+}
+.reference-list .reference-keys {
+  margin: var(--space-2) 0 0;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .reference-list .reference-more,
+  .reference-list .reference-properties-head .icon-button {
+    width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  .reference-list .reference-property {
+    min-height: var(--control-touch);
+  }
+  /* No arrow keys there. */
+  .reference-list .reference-keys {
+    display: none;
+  }
+}

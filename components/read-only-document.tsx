@@ -22,6 +22,7 @@ import { decorateLinkIcons, setLinkTargetPages } from "./page-link-icons-store";
 import { markVocabulary } from "./vocabulary-store";
 import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
+import { mountRecordValues } from "./record-value-view";
 import { decorateExpandImages } from "@/lib/expand-items";
 // Callers provide server-sanitized HTML. Generated math is never stored as document content.
 export function ReadOnlyDocument({
@@ -84,6 +85,8 @@ export function ReadOnlyDocument({
       mountDrawioPreview(element, element.dataset.drawioSvg || "", !!element.dataset.drawio);
     // Date chips (#983): in the reader's own format.
     formatDateChips(root);
+    // Properties of records (#1885): their current values for this reader.
+    const unmountRecordValues = mountRecordValues(root);
     for (const element of root.querySelectorAll<HTMLElement>("[data-math]")) {
       renderMathInto(element, element.dataset.math || "", element.tagName === "SPAN");
     }
@@ -297,6 +300,7 @@ export function ReadOnlyDocument({
     );
     return () => {
       undecorate();
+      unmountRecordValues();
       undecorateImages();
       unmountConsent();
       unmountNextcloud();

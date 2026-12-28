@@ -10894,7 +10894,17 @@
    "heading": "Erwähnungen in Farbe",
    "anchor": "erwaehnungen-in-farbe",
    "paragraphs": [
-    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht.",
+    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
+   ]
+  },
+  {
+   "slug": "links-and-mentions",
+   "page": "Links, Erwähnungen und Graph",
+   "heading": "Eigenschaft eines Eintrags im Text",
+   "anchor": "eigenschaft-eines-eintrags-im-text",
+   "paragraphs": [
+    "Ein Satz kann den aktuellen Wert einer Eigenschaft zeigen, etwa den Status eines Projekts. Such den Eintrag mit @ und drück → auf dem Treffer (oder tipp auf den Pfeil am Zeilenende), dann wähl die Eigenschaft; Esc führt zurück. /Eigenschaft eines Eintrags öffnet dieselbe Auswahl.",
+    "Ändert sich der Eintrag, ändert sich der Text nach einem Moment mit. Ein Klick öffnet den Eintrag. Gespeichert wird nur der Verweis, nie der Wert: Jede Person sieht ihn mit ihren Rechten. Wer Eintrag oder Eigenschaft nicht lesen darf, sieht Nicht verfügbar, ebenso alle auf veröffentlichten Seiten und über Freigabelinks. Exporte enthalten den Wert, den du gerade siehst; Sicherungen und Git behalten den Verweis. Dateien lassen sich nicht zeigen. In verschlüsselten Bereichen, Kommentaren, Chat und Whiteboards gibt es die Auswahl nicht.",
     "Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: Vokabular. {since=0.17.0}"
    ]
   },
@@ -11731,6 +11741,7 @@
     ":mention[2026-12-05]{date=2026-12-05} Der Journaltag dieses Datums, wie @heute",
     ":date[2026-12-05], :date[2026-12-05T14:00+01:00]{zone=Europe/Berlin} Ein Datum als Baustein, mit Uhrzeit samt Zeitzone {since=0.14.0}",
     ":badge[Fertig]{color=green} Ein Status: gray, blue, green, red, yellow, orange, purple, pink oder teal",
+    ":value[Offen]{database= record= property=} Eine Eigenschaft eines Eintrags, live im Text. In der Klammer steht der Wert, den du siehst; geschrieben wird nur der Verweis {since=0.17.1}",
     ":spoiler[die Lösung] Spoilertext; Markdown darin funktioniert (:spoiler[fett])"
    ]
   },
@@ -33456,9 +33467,9 @@
     "@ searches pages, database records and people – keep typing to narrow the list. The arrow keys move through the hits, Enter inserts the highlighted one. @ opens the list at the start of a line, after a space, an opening bracket or quote; inside a word (ada@example.org) it is simply typed. Esc (or Enter without a hit) closes the list and types the @ and what you searched for into the text. People of that name come first, passages last. {since=0.17.1} Journal days come after the other pages. @today, @yesterday (also @heute, @gestern) or a date such as @2026-10-27 offer a link to that day of the journal under Link to journal day. The day is also offered as a date to insert – right below the journal link for @today, above it for other days (see Dates and times). {since=0.14.0} Records appear with their database, such as \"Heating – maintenance · Notes\"; only records you may read are offered. Mentioning a person notifies them in the inbox.",
     "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Older links are converted automatically the next time the document is opened; links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
     "Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under Linked from – including records whose text contains the link. Records and pages you may not read do not appear there.",
-    "Below a page, the arrow before Linked from · 4 folds and unfolds the list, as for Related pages and Unlinked mentions. Open is the default; your choice applies to all pages and stays in your account, after a reload and on other devices. {since=0.15.0}",
+    "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions. Your choice applies to all pages and stays in your account. {since=0.15.0}",
     "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows, just as the title does on a rename. This also applies in reading mode, comments, published pages, the hover preview, the @ list, Linked from, Related pages and search. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.",
-    "Links to the web are underlined and carry a small outward arrow after their text. If you'd rather not see the arrow, switch off Settings → Appearance & language → Icon on external links – links then stay coloured and underlined, only the arrow is gone, in documents, records, comments and reading mode. The setting applies to your account on all devices. When you publish a page, the publication takes your setting; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
+    "Links to the web are underlined and carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off in documents, records, comments and reading mode, for your account on all devices. When you publish a page, the publication takes your setting; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
    ]
   },
   {
@@ -33467,7 +33478,7 @@
    "heading": "Page links as cards",
    "anchor": "page-links-as-cards",
    "paragraphs": [
-    "Instead of a piece of the text, a page link can show as a card across the full width – with the page's icon and title, all cards the same height and evenly spaced, for a list of chapters, say. Right-click the link and choose Show as card; Show as chip makes it small again. For all links of a paragraph the same choice is in the block menu under Show page link. /Page link as card inserts a link as a card right away. The card opens the page like any link and looks the same in reading mode and on published pages; exports write it as a normal link."
+    "A page link can also show as a card across the full width, with the page's icon and title, for a list of chapters, say. Right-click the link and choose Show as card; Show as chip makes it small again. For all links of a paragraph the same choice is in the block menu under Show page link. /Page link as card inserts a link as a card right away. The card opens the page like any link and looks the same in reading mode and on published pages; exports write it as a normal link."
    ]
   },
   {
@@ -33476,7 +33487,17 @@
    "heading": "Coloured mentions",
    "anchor": "coloured-mentions",
    "paragraphs": [
-    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain.",
+    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain."
+   ]
+  },
+  {
+   "slug": "links-and-mentions",
+   "page": "Links, mentions and the graph",
+   "heading": "A record's property in the text",
+   "anchor": "a-record-s-property-in-the-text",
+   "paragraphs": [
+    "A sentence can show a property's current value, such as a project's status. Find the record with @, press → on the hit (or tap the arrow in its row) and pick the property; Esc goes back. /Property of a record opens the same list.",
+    "When the record changes, the text follows after a moment; a click opens the record. Only the reference is stored: everyone sees the value with their own permissions. Whoever may not read it sees Not available, as does everybody on published pages and share links. Exports contain the value you see; backups and Git keep the reference. Files, encrypted spaces, comments, chat and whiteboards are left out.",
     "Terms that explain themselves without a link: Vocabulary. {since=0.17.0}"
    ]
   },
@@ -33486,9 +33507,9 @@
    "heading": "Dates and times",
    "anchor": "dates-and-times",
    "paragraphs": [
-    "Type a date in words after @ and the list offers it at the top under Insert date: @today, @tomorrow, @next friday 2pm, @in 3 days, @12/24 or @2026-12-24 – and in German @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr or @in 3 Tagen. They are the same words that set a date when you capture tasks quickly. A word you are still typing (@tomor) offers its date after the pages. Enter inserts the date into the text as one piece. Everyone sees it in their own format: in their language, with 12 or 24 hours depending on the language (such as \"English (US)\"), and in their time zone. Enter \"friday 2pm\" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.",
+    "Type a date in words after @ and the list offers it at the top under Insert date: @today, @tomorrow, @next friday 2pm, @in 3 days, @12/24 or @2026-12-24 – and in German @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr or @in 3 Tagen. The same words set a date when you capture tasks. A word you are still typing (@tomor) offers its date after the pages. Enter inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter \"friday 2pm\" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.",
     "A click on the chip (or Enter while it is selected) opens Change date: pick another day, add or remove a time, Now or Remove date. The chip changes at once, also for everyone writing along. Open journal day goes to that day of your journal when it has an entry or is today.",
-    "Date or journal link? For @today both are listed: at the top, as before, Link to journal day – a page link to today's entry, which lists it under Linked from; Enter inserts it – and right below it Insert date – a date, nothing else (↓ and Enter). For every other date (@tomorrow, @yesterday, @2026-10-27 …) the date comes first. Existing journal links stay as they are.",
+    "Date or journal link? @today lists both: first Link to journal day, a page link to today's entry, which lists it under Linked from; below it Insert date, a date and nothing else. For every other date (@tomorrow, @yesterday, @2026-10-27 …) the date comes first. Existing journal links stay as they are.",
     "What is stored is an unambiguous value: the day, with a time together with its time zone. Search finds it as an ISO date (2026-12-24); copied as text and in the Markdown export it reads like that (2026-12-24, with a time 2026-12-24T14:00+01:00). Over MCP it is :date[2026-12-24T14:00+01:00]{zone=Europe/Berlin} – written like that, the Markdown import turns it back into a chip. In reading mode and on published pages it appears in the reader's format. A date chip has no reminder; use reminders for pages for that."
    ]
   },
@@ -33498,7 +33519,7 @@
    "heading": "Picking a date in the calendar",
    "anchor": "picking-a-date-in-the-calendar",
    "paragraphs": [
-    "Every small date picker shows the same calendar: a month with the weekdays in your language's order, arrows to the previous and next month, today highlighted and the picked day in the accent colour. In Change date and in Pick a date … in My tasks it is open right away; in a date property's field Calendar opens it. In filters, in Remind me … and on a task's + Date, the calendar icon or a click on the field opens it; for \"between\" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.",
+    "Every small date picker shows the same calendar: a month in your language's weekday order, with today highlighted and the picked day in the accent colour. In Change date and in Pick a date … in My tasks it is open right away; in a date property's field Calendar opens it. In filters, in Remind me … and on a task's + Date, the calendar icon or a click on the field opens it; for \"between\" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.",
     "With the keyboard: Alt+↓ in a date field opens the calendar. The arrow keys move by a day or a week, Page ↑/Page ↓ by a month (with Shift by a year), Home/End to the start and end of the week; Enter or Space picks, Esc closes."
    ]
   },
@@ -33508,7 +33529,7 @@
    "heading": "Adding links to the web",
    "anchor": "adding-links-to-the-web",
    "paragraphs": [
-    "Link in the formatting toolbar opens a dialog with Text and Address. With text selected, the selection is in the Text field; with the cursor in a link, it shows that link's whole text and address, so you can change either or both. Without a selection, an empty text inserts the address itself. Changing only the address keeps the text, and a changed text keeps formatting such as bold. Saving is one undo step, Esc cancels."
+    "Link in the formatting toolbar opens a dialog with Text and Address. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. Changing only the address keeps the text, and a changed text keeps formatting such as bold. Saving is one undo step, Esc cancels."
    ]
   },
   {
@@ -33517,7 +33538,7 @@
    "heading": "Automatic links",
    "anchor": "automatic-links",
    "paragraphs": [
-    "When an owner has set up automatic links, matching text becomes a link as soon as you type a space, a punctuation mark or Enter after it, and also when you paste it – in pages, in documents of database records and in comments. It is an ordinary link: it stays when you collaborate, work offline or use the apps, and you edit or remove it like any other. ⌘ Z (Ctrl Z) right after takes back only the link; the text stays. Text that is already there does not change; nothing is linked in code, existing links, formulas, titles or database table cells.",
+    "When an owner has set up automatic links, matching text becomes a link as soon as you type a space, a punctuation mark or Enter after it, and also when you paste it – in pages, in documents of database records and in comments. It is an ordinary link that you edit or remove like any other. ⌘ Z (Ctrl Z) right after takes back only the link; the text stays. Text that is already there does not change; nothing is linked in code, existing links, formulas, titles or database table cells.",
     "On whiteboards: type @ in a sticky note, text or shape to open the same list as in documents – journal day (@today, @yesterday), pages and whiteboards, records and people; Enter inserts, Esc types the @ with the search text. The choice goes into the text as a link; a click opens the page. The page lists the whiteboard under Linked from and in the graph, renaming the page updates the title, and people you mention are notified. {since=0.12.0} Mentioned pages and records show their icon before the title, as in documents – in PNG and SVG exports too. {since=0.14.3}"
    ]
   },
@@ -34313,6 +34334,7 @@
     ":mention[2026-12-05]{date=2026-12-05} The journal day of that date, like @today",
     ":date[2026-12-05], :date[2026-12-05T14:00+01:00]{zone=Europe/Berlin} A date as a chip, with a time and its time zone {since=0.14.0}",
     ":badge[Done]{color=green} A status badge: gray, blue, green, red, yellow, orange, purple, pink or teal",
+    ":value[Open]{database= record= property=} A record's property, live in the text. The label is the value you see; only the reference is written {since=0.17.1}",
     ":spoiler[the answer] Spoiler text; Markdown inside works (:spoiler[bold])"
    ]
   },

@@ -11,7 +11,7 @@ import { HIDDEN_CHARACTER, OBJECT_CHARACTER, type VocabularyMatcher } from "@/li
 const HIDDEN = "a, code, kbd, samp";
 const SKIP = [
   "pre, button, input, select, textarea, svg, math, script, style, iframe, video, audio, canvas, [aria-hidden='true'], .sr-only, .katex",
-  "[data-math], [data-mention], [data-citation], [data-date-chip], [data-tag], [data-mermaid], [data-drawio], [data-metric], [data-query-block], [data-whiteboard], [data-ink-block], [data-function-plot], [data-flow-diagram]",
+  "[data-math], [data-mention], [data-citation], [data-date-chip], [data-tag], [data-record-value], .record-value, [data-mermaid], [data-drawio], [data-metric], [data-query-block], [data-whiteboard], [data-ink-block], [data-function-plot], [data-flow-diagram]",
   "[data-toc-block], [data-sub-pages], [data-recent-pages], [data-page-embed], [data-plugin], [data-workflow-button], [data-bibliography], [data-consent-embed], [data-nextcloud-embed], [data-link-card], [data-linked-database], [data-office-file], [data-sheet-file], [data-html-file], [data-pdf], [data-occlusion], .public-embed, .linked-database, .link-card",
 ].join(", ");
 const INLINE = new Set(["A", "ABBR", "B", "BDI", "CODE", "DEL", "EM", "I", "INS", "KBD", "MARK", "S", "SAMP", "SMALL", "SPAN", "STRONG", "SUB", "SUP", "U", "FONT"]);
