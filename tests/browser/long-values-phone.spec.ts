@@ -51,8 +51,8 @@ test("long choices and titles fit a phone, in the app and shared", async ({ page
       ["table", ".phone-card"],
       ["list", ".record-list-item"],
     ]) {
-      await page.goto(`/#page=${db}&view=${id}`);
-      await page.reload();
+      // Another query each time loads anew; the view leaves the address once it is open.
+      await page.goto(`/?${id}${size}#page=${db}&view=${id}`);
       const card = page.locator(place).filter({ hasText: "Angebot" });
       const chips = card.locator(".tag", { hasText: LONG });
       await expect(chips).toHaveCount(2);
