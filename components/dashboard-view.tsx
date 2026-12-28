@@ -21,7 +21,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { LoadFailed } from "./load-state";
+import { LoadState } from "./load-state";
 import { useMasonry } from "./use-masonry";
 import { ApiError, Modal, PageIcon, api } from "./ui";
 import { useWorkspaceChanges } from "./use-workspace-changes";
@@ -644,8 +644,12 @@ function ViewTile({
   // Records, properties and views changed elsewhere.
   useWorkspaceChanges(() => void load(), [tile.source]);
   if (!data.available || (failed instanceof ApiError && [403, 404, 423].includes(failed.status))) return <Unavailable />;
-  if (failed !== null) return <LoadFailed size="sm" error={failed} onRetry={() => void load()} />;
-  if (!source || !source.database) return <p className="dashboard-muted">{t("Ansicht wird geöffnet …", "Opening view …")}</p>;
+  if (failed !== null || !source || !source.database)
+    return (
+      <LoadState size="sm" error={failed} onRetry={() => void load()}>
+        <p className="dashboard-muted">{t("Ansicht wird geöffnet …", "Opening view …")}</p>
+      </LoadState>
+    );
   const chosen = source.database.views.filter((v) => v.id === (data.view || tile.view) && v.type !== "form");
   const views = chosen.length ? chosen : source.database.views.filter((v) => v.type !== "form").slice(0, 1);
   return (
