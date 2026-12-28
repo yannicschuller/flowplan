@@ -1,0 +1,9 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: In der Liste nahm ein langer Text die ganze Zeile ein, und die Eigenschaften danach, zum Beispiel ein Datum, fehlten. Lange Werte sind dort jetzt gekürzt.",
+  "en": "Databases: in a list, a long text took the whole line, and the properties after it, such as a date, were missing. Long values are now shortened there.",
+  "fr": "Bases de données : dans une liste, un long texte occupait toute la ligne et les propriétés suivantes, une date par exemple, manquaient. Les longues valeurs y sont désormais abrégées.",
+  "issues": [
+    1822
+  ]
+}

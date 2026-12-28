@@ -153,3 +153,24 @@ test("a list shows every property that fits", async ({ page }, info) => {
     expect(long.height).toBe(six.height);
   }
 });
+
+// #1822: a long text before a date is shortened and leaves the date its place.
+test("a date shows in a list after a long text", async ({ page }, info) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  const { db } = await setup(page, `Listendatum ${info.project.name} ${Date.now()}`);
+  const { database } = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  const post = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  await post({ action: "database.update", pageId: db.id, version: database.version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "note", name: "Notiz", type: "text" }, { id: "due", name: "Fällig", type: "date" }], views: database.views });
+  await post({ action: "row.create", pageId: db.id, cells: { title: "Bericht", note: "Ein langer Text. ".repeat(30).trim(), due: "2026-10-15" } });
+  await page.goto(`/#page=${db.id}`);
+  const row = page.locator(".record-list-item", { hasText: "Bericht" });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  const inside = await row.locator(".record-list-properties").evaluate((line) => {
+    const box = line.getBoundingClientRect();
+    return [...line.children].map((el) => el.getBoundingClientRect()).map((p) => p.width > 0 && p.bottom <= box.bottom + 1 && p.right <= box.right + 1);
+  });
+  expect(inside).toEqual([true, true]);
+});

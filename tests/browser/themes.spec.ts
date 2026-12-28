@@ -265,6 +265,11 @@ test("an own theme keeps the workspace's uploaded typeface", async ({ page }) =>
     await expect(ui.locator('option[value="workspace"]')).toHaveText("Wie der Arbeitsbereich (Hausschrift)");
     await ui.selectOption("workspace");
     await expect.poll(paneFont).toContain(`wsf-${face}`);
+    // The long choice stays inside its box on a narrow phone.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: size.height });
+    await expect.poll(() => editor.locator(".theme-editor-controls").evaluate((el) => [...el.querySelectorAll("fieldset, select")].every((x) => x.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1))).toBe(true);
+    await page.setViewportSize(size);
     await editor.getByRole("button", { name: "Speichern und anwenden" }).click();
     await expect(editor).toHaveCount(0);
     await expect.poll(() => rootVar(page, "--bg")).toMatch(/^#(ffffff|202020)$/);

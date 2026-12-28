@@ -12555,8 +12555,10 @@ tr.order-drop-after > td {
 .record-list-item .record-list-properties:empty {
   display: none;
 }
+/* A long text is shortened: at its full length it took the whole line, and
+   the properties after it, a date for example, did not show (#1822). */
 .record-list-properties > span {
-  max-width: 100%;
+  max-width: min(100%, 240px);
   line-height: 28px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -12633,6 +12635,7 @@ tr.order-drop-after > td {
     margin-block: 0;
   }
   .record-list-properties > span {
+    max-width: 100%;
     line-height: inherit;
   }
   .record-list-properties > span:nth-child(n + 4) {
@@ -12658,6 +12661,7 @@ tr.order-drop-after > td {
     margin-block: 0;
   }
   .record-list-properties > span {
+    max-width: 100%;
     line-height: inherit;
   }
   .record-list-properties > span:nth-child(n + 4) {
