@@ -650,17 +650,19 @@ export function MailCompose({
         {!!draft.remindDays && (
           <span className="muted mail-compose-remind">{draft.remindDays === 1 ? t("Erinnerung nach 1 Tag", "Reminder after 1 day") : t(`Erinnerung nach ${draft.remindDays} Tagen`, `Reminder after ${draft.remindDays} days`)}</span>
         )}
-        <IconButton label={t("Dateien anhängen", "Attach files")} icon={<Paperclip size={18} />} onClick={() => files.current?.click()} />
-        <IconButton
-          label={t("Textbaustein einfügen", "Insert a text snippet")}
-          pressed={pickerOpen}
-          icon={<Notepad size={18} />}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setPickerOpen(!pickerOpen)}
-        />
-        {ctx.boot.ai && <IconButton label={t("Mit KI schreiben oder verbessern", "Write or improve with AI")} pressed={aiOpen} icon={<Sparkle size={18} />} onClick={() => setAiOpen(!aiOpen)} />}
-        <span className="mail-reader-bar-gap" />
-        <IconButton label={t("Entwurf verwerfen", "Discard draft")} icon={<Trash size={18} />} onClick={() => void discard()} />
+        <span className="mail-compose-tools">
+          <IconButton label={t("Dateien anhängen", "Attach files")} icon={<Paperclip size={18} />} onClick={() => files.current?.click()} />
+          <IconButton
+            label={t("Textbaustein einfügen", "Insert a text snippet")}
+            pressed={pickerOpen}
+            icon={<Notepad size={18} />}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setPickerOpen(!pickerOpen)}
+          />
+          {ctx.boot.ai && <IconButton label={t("Mit KI schreiben oder verbessern", "Write or improve with AI")} pressed={aiOpen} icon={<Sparkle size={18} />} onClick={() => setAiOpen(!aiOpen)} />}
+          <span className="mail-reader-bar-gap" />
+          <IconButton label={t("Entwurf verwerfen", "Discard draft")} icon={<Trash size={18} />} onClick={() => void discard()} />
+        </span>
         <input
           ref={files}
           type="file"

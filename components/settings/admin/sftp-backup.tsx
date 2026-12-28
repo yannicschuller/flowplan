@@ -183,7 +183,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
     if (next?.test) {
       setTest(next.test);
       if (next.test.state === "ok")
-        setNote(t(`Verbindung in Ordnung · ${next.test.backups} Sicherungen im Ordner`, `Connection fine · ${next.test.backups} backups in the folder`));
+        setNote(next.test.backups === 1 ? t("Verbindung in Ordnung · 1 Sicherung im Ordner", "Connection fine · 1 backup in the folder") : t(`Verbindung in Ordnung · ${next.test.backups} Sicherungen im Ordner`, `Connection fine · ${next.test.backups} backups in the folder`));
     }
     return next?.test?.state === "ok";
   };
@@ -252,7 +252,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
             last
               ? last.error
                 ? `${formatDateTime(new Date(last.at), LOCALE_TAG)}: ${last.error}`
-                : `${formatDateTime(new Date(last.at), LOCALE_TAG)} (${ago(last.at, t)}) · ${last.name} (${bytes(last.bytes)})${state.settings.uploads ? ` · ${t(`${last.files} Dateien neu, ${last.removed} nach .deleted/ verschoben`, `${last.files} files new, ${last.removed} moved to .deleted/`)}` : ""}`
+                : `${formatDateTime(new Date(last.at), LOCALE_TAG)} (${ago(last.at, t)}) · ${last.name} (${bytes(last.bytes)})${state.settings.uploads ? ` · ${last.files === 1 ? t(`1 Datei neu, ${last.removed} nach .deleted/ verschoben`, `1 file new, ${last.removed} moved to .deleted/`) : t(`${last.files} Dateien neu, ${last.removed} nach .deleted/ verschoben`, `${last.files} files new, ${last.removed} moved to .deleted/`)}` : ""}`
               : t("Noch keine.", "None yet.")
           }
         >

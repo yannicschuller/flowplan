@@ -15,6 +15,7 @@ import { AdminLoading } from "../shell";
 import { APP_DAY_CHOICES, REMEMBER_DAY_CHOICES, SESSION_HOUR_CHOICES } from "@/lib/session-choices";
 import { AdminStatus, FixLink, InstanceNumber, InstanceSelect, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import dynamic from "next/dynamic";
+import { counted } from "@/lib/counted";
 // The setup wizard loads when it opens (the settings bundle stays small).
 const SsoWizard = dynamic(() => import("../../sso-wizard").then((m) => ({ default: m.SsoWizard })), { ssr: false });
 
@@ -308,7 +309,7 @@ export default function SigninSection() {
             )}
             standard={t(`Standard (${sessions.env.rememberDays} Tage)`, `Default (${sessions.env.rememberDays} days)`)}
             parse={Number}
-            options={REMEMBER_DAY_CHOICES.map((d) => ({ value: String(d), label: t(`${d} Tage`, `${d} days`) }))}
+            options={REMEMBER_DAY_CHOICES.map((d) => ({ value: String(d), label: counted(t, "days", d) }))}
           />
           <InstanceSelect
             field="appSessions"
@@ -333,7 +334,7 @@ export default function SigninSection() {
               )}
               standard={t(`Standard (${sessions.env.appDays} Tage)`, `Default (${sessions.env.appDays} days)`)}
               parse={Number}
-              options={APP_DAY_CHOICES.map((d) => ({ value: String(d), label: t(`${d} Tage`, `${d} days`) }))}
+              options={APP_DAY_CHOICES.map((d) => ({ value: String(d), label: counted(t, "days", d) }))}
             />
           )}
         </SettingGroup>

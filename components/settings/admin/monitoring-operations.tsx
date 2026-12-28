@@ -23,6 +23,7 @@ import { ago, compact, dateTime, dayAt, longDay, ms, num, uptime, weekday } from
 import { ServerCard } from "./monitoring-server";
 import { WarningsCard } from "./monitoring-warnings";
 import { Card, Grid, TabFrame, useOps, workerName, type Range } from "./monitoring-parts";
+import { counted } from "@/lib/counted";
 
 export default function OperationsTab({ range, onRange }: { range: Range; onRange: (range: Range) => void }) {
   const live = useLive<MonitoringOperationsTab>(`/api/admin/monitoring?view=operations&range=${range}`);
@@ -71,9 +72,9 @@ function Queues({ d }: { d: MonitoringOperationsTab }) {
     { key: "search", label: t("Suchindex", "Search index"), value: q.search, text: q.search ? t(`${num(q.search)} ausstehend`, `${num(q.search)} pending`) : t("aktuell", "up to date") },
     { key: "mail", label: t("E-Mail-Warteschlange", "Mail queue"), value: q.mail, text: q.mail === null ? t("kein SMTP", "no SMTP") : t(`${num(q.mail)} wartend`, `${num(q.mail)} waiting`) },
     { key: "push", label: t("Push-Zustellung", "Push delivery"), value: q.push, text: t(`${num(q.push)} offen`, `${num(q.push)} open`) },
-    { key: "aiFields", label: t("KI-Felder", "AI fields"), value: q.aiFields, text: t(`${num(q.aiFields)} Aufträge`, `${num(q.aiFields)} jobs`) },
-    { key: "aiIndex", label: t("KI-Suchindex", "AI search index"), value: q.aiIndex, text: t(`${num(q.aiIndex)} Seiten`, `${num(q.aiIndex)} pages`) },
-    { key: "s3", label: t("S3-Upload", "S3 upload"), value: q.s3, text: q.s3 === null ? t("nicht eingerichtet", "not set up") : t(`${num(q.s3)} Dateien`, `${num(q.s3)} files`) },
+    { key: "aiFields", label: t("KI-Felder", "AI fields"), value: q.aiFields, text: q.aiFields === 1 ? t("1 Auftrag", "1 job") : t(`${num(q.aiFields)} Aufträge`, `${num(q.aiFields)} jobs`) },
+    { key: "aiIndex", label: t("KI-Suchindex", "AI search index"), value: q.aiIndex, text: counted(t, "pages", q.aiIndex) },
+    { key: "s3", label: t("S3-Upload", "S3 upload"), value: q.s3, text: q.s3 === null ? t("nicht eingerichtet", "not set up") : counted(t, "files", q.s3) },
     {
       key: "webhooks",
       label: t("Webhooks in Wiederholung", "Webhooks retrying"),
@@ -148,7 +149,7 @@ function Workers({ ops }: { ops: OpsOverview | null }) {
               <ul>
                 {ops.webhooks.recent.map((w, i) => (
                   <li key={i}>
-                    <StatusBadge tone={w.attempts >= 6 ? "error" : "warn"}>{t(`${w.attempts} Versuche`, `${w.attempts} attempts`)}</StatusBadge>
+                    <StatusBadge tone={w.attempts >= 6 ? "error" : "warn"}>{w.attempts === 1 ? t("1 Versuch", "1 attempt") : t(`${w.attempts} Versuche`, `${w.attempts} attempts`)}</StatusBadge>
                     <span>
                       <strong>{w.host}</strong> · {w.workspace}
                     </span>
@@ -188,7 +189,7 @@ function System({ s }: { s: SystemOverview }) {
     [
       t("Betriebsart", "Mode"),
       s.mode === "cluster"
-        ? t(`Cluster · ${num(s.instances.length)} Instanzen`, `Cluster · ${num(s.instances.length)} instances`)
+        ? (s.instances.length === 1 ? t("Cluster · 1 Instanz", "Cluster · 1 instance") : t(`Cluster · ${num(s.instances.length)} Instanzen`, `Cluster · ${num(s.instances.length)} instances`))
         : t("Einzelner Container", "Single container"),
     ],
     [
@@ -322,10 +323,10 @@ function InstanceNumbers() {
     [
       t("Seiten", "Pages"),
       m.journalDays
-        ? t(
+        ? (m.journalDays === 1 ? t(`${num(m.pages - 1)} Seiten · 1 Journaltag aktiv · ${num(m.trashedPages)} im Papierkorb`, `${num(m.pages - 1)} pages · 1 journal day active · ${num(m.trashedPages)} in trash`) : t(
             `${num(m.pages - m.journalDays)} Seiten · ${num(m.journalDays)} Journaltage aktiv · ${num(m.trashedPages)} im Papierkorb`,
             `${num(m.pages - m.journalDays)} pages · ${num(m.journalDays)} journal days active · ${num(m.trashedPages)} in trash`,
-          )
+          ))
         : t(`${num(m.pages)} aktiv · ${num(m.trashedPages)} im Papierkorb`, `${num(m.pages)} active · ${num(m.trashedPages)} in trash`),
     ],
     [t("Datensätze", "Records"), num(m.rows)],

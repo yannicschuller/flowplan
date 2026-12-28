@@ -198,7 +198,7 @@ export default function InlineCommentThread({
                     className="reaction-button"
                     aria-pressed={r.mine}
                     title={r.names.join(", ")}
-                    aria-label={t(`${r.emoji} ${r.count} Reaktionen`, `${r.emoji} ${r.count} reactions`)}
+                    aria-label={r.count === 1 ? t(`${r.emoji} 1 Reaktion`, `${r.emoji} 1 reaction`) : t(`${r.emoji} ${r.count} Reaktionen`, `${r.emoji} ${r.count} reactions`)}
                     key={r.emoji}
                     disabled={busy}
                     onClick={() =>

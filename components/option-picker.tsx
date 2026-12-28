@@ -47,7 +47,7 @@ type Look = {
 function useLook(field: Field, people: readonly PickerPerson[] | undefined): Look {
   const t = useT();
   if (!people)
-    return { options: field.options || [], person: false, nameOf: (o) => o, chip: (o) => choiceChipClass(field, o), content: (o) => o };
+    return { options: field.options || [], person: false, nameOf: (o) => o, chip: (o) => choiceChipClass(field, o), content: (o) => <span className="chip-name">{o}</span> };
   const names = new Map(people.map((p) => [p.id, p.name]));
   const nameOf = (o: string) => names.get(o) ?? t("Unbekannte Person", "Unknown person");
   return {

@@ -27,6 +27,7 @@ import {
   type CommentLinkPreview,
   type CommentNode,
 } from "@/lib/comment-content";
+import { counted } from "@/lib/counted";
 
 export function fileSizeText(bytes: number) {
   const units = ["B", "KB", "MB", "GB"];
@@ -190,7 +191,7 @@ export function CommentFiles({
       </button>
     );
   return (
-    <div className="comment-files" role="list" aria-label={t(`${files.length} Anhänge`, `${files.length} attachments`)}>
+    <div className="comment-files" role="list" aria-label={counted(t, "attachments", files.length)}>
       {files.map((file, index) => {
         const kind = attachmentKind(file);
         const size = file.size ? fileSizeText(file.size) : "";

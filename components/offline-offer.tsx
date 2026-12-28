@@ -74,7 +74,7 @@ export function OfflineOfferPanel({
             ? storageText()
             : result.status === "incomplete"
               ? t("Nicht alle Seiten konnten gespeichert werden – sie werden beim nächsten Aktualisieren nachgeholt.", "Not every page could be stored – they follow with the next update.")
-              : t(`${pages} Seiten auf diesem Gerät offline verfügbar.`, `${pages} pages available offline on this device.`),
+              : pages === 1 ? t("1 Seite auf diesem Gerät offline verfügbar.", "1 page available offline on this device.") : t(`${pages} Seiten auf diesem Gerät offline verfügbar.`, `${pages} pages available offline on this device.`),
       );
       setDone(true);
       answer("enabled");

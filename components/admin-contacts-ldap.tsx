@@ -14,6 +14,7 @@ import { useT } from "./i18n";
 import { SettingGroup, SettingRow, StatusBadge, CONTROL } from "./settings-ui";
 import { when } from "./settings/admin/format";
 import type { ContactsLdapStatus } from "@/lib/contacts-ldap";
+import { counted } from "@/lib/counted";
 
 // "a, b c" → ["a", "b", "c"]; the server checks each name.
 const attributeNames = (value: string) => [...new Set(value.split(/[\s,;]+/).map((v) => v.trim()).filter(Boolean))];
@@ -124,12 +125,9 @@ export function AdminContactsLdap({
             description={
               status.lastSync
                 ? status.lastSync.ok
-                  ? t(
-                      `${when(status.lastSync.at)} · ${status.databases} Datenbanken, ${status.records} Kontakte aus dem Verzeichnis`,
-                      `${when(status.lastSync.at)} · ${status.databases} databases, ${status.records} contacts from the directory`,
-                    )
+                  ? t(`${when(status.lastSync.at)} · ${counted(t, "databases", status.databases)}, ${counted(t, "contacts", status.records)} aus dem Verzeichnis`, `${when(status.lastSync.at)} · ${counted(t, "databases", status.databases)}, ${counted(t, "contacts", status.records)} from the directory`)
                   : t(`${when(status.lastSync.at)} · Fehler: ${status.lastSync.error}`, `${when(status.lastSync.at)} · Error: ${status.lastSync.error}`)
-                : t(`Noch kein Abgleich · ${status.databases} Datenbanken`, `No sync yet · ${status.databases} databases`)
+                : `${t("Noch kein Abgleich", "No sync yet")} · ${counted(t, "databases", status.databases)}`
             }
           >
             <span />

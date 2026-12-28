@@ -70,7 +70,7 @@ export default function MailConversation({
         <h2 id="mail-reader-subject" tabIndex={-1}>
           {subject}
         </h2>
-        <span className="muted mail-thread-count">{t(`${messages.length} Mails`, `${messages.length} mails`)}</span>
+        <span className="muted mail-thread-count">{messages.length === 1 ? t("1 Mail", "1 mail") : t(`${messages.length} Mails`, `${messages.length} mails`)}</span>
       </header>
       <ol className="mail-thread-list" aria-label={t("Mails der Unterhaltung", "Mails of the conversation")}>
         {messages.map((m) => {

@@ -17,6 +17,7 @@ import { ChartTable, Legend, LineChart } from "../../charts";
 import { ResponsiveTable } from "../../settings-ui";
 import { rangeLabel } from "./live";
 import { bytes, clock, dateTime, ms, num, percent, uptime, weekday } from "./monitoring-format";
+import { counted } from "@/lib/counted";
 
 type T = (de: string, en: string) => string;
 type Area = CpuArea | "other";
@@ -149,7 +150,7 @@ export function serverFinding(s: MonitoringServer, t: T): string[] {
   );
   if (live.documents || live.connections)
     out.push(
-      `${live.documents === 1 ? t("1 Dokument ist", "1 document is") : t(`${num(live.documents)} Dokumente sind`, `${num(live.documents)} documents are`)} ${t("live geöffnet, mit", "open live, with")} ${live.connections === 1 ? t("1 Live-Verbindung", "1 live connection") : t(`${num(live.connections)} Live-Verbindungen`, `${num(live.connections)} live connections`)} (${t(`${num(live.streams)} offene Streams insgesamt`, `${num(live.streams)} open streams in total`)}, ≈ ${bytes(live.estimatedBytes)}).`,
+      `${live.documents === 1 ? t("1 Dokument ist", "1 document is") : t(`${num(live.documents)} Dokumente sind`, `${num(live.documents)} documents are`)} ${t("live geöffnet, mit", "open live, with")} ${live.connections === 1 ? t("1 Live-Verbindung", "1 live connection") : t(`${num(live.connections)} Live-Verbindungen`, `${num(live.connections)} live connections`)} (${live.streams === 1 ? t("1 offener Stream insgesamt", "1 open stream in total") : t(`${num(live.streams)} offene Streams insgesamt`, `${num(live.streams)} open streams in total`)}, ≈ ${bytes(live.estimatedBytes)}).`,
     );
   const total = Object.values(s.areas).reduce((a, b) => a + b, 0);
   const busiest = (Object.entries(s.areas) as [Area, number][]).filter(([k]) => k !== "other").sort((a, b) => b[1] - a[1])[0];
@@ -175,7 +176,7 @@ export function ServerCard({ s, range }: { s: MonitoringServer; range: "1h" | "2
     { key: "disk", label: t("Speicherplatz", "Disk"), values: p.map((x) => x.disk), color: 3 },
   ];
   const limits = [
-    t(`${num(s.now.cpu.limit, 1)} Kerne`, `${num(s.now.cpu.limit, 1)} cores`) + (s.now.cpu.limited ? t(" (Container-Limit)", " (container limit)") : t(" (Rechner)", " (machine)")),
+    (s.now.cpu.limit === 1 ? t("1 Kern", "1 core") : t(`${num(s.now.cpu.limit, 1)} Kerne`, `${num(s.now.cpu.limit, 1)} cores`)) + (s.now.cpu.limited ? t(" (Container-Limit)", " (container limit)") : t(" (Rechner)", " (machine)")),
     `${bytes(m.limit)}` + (m.limited ? t(" RAM (Container-Limit)", " RAM (container limit)") : t(" RAM (Rechner)", " RAM (machine)")),
   ].join(" · ");
   const procs = s.now.processes;
@@ -199,7 +200,7 @@ export function ServerCard({ s, range }: { s: MonitoringServer; range: "1h" | "2
       key: "live",
       label: t("Live-Verbindungen (geschätzt)", "Live connections (estimated)"),
       bytes: s.now.live.estimatedBytes,
-      note: t(`${num(s.now.live.documents)} Dokumente, ${num(s.now.live.connections)} Verbindungen`, `${num(s.now.live.documents)} documents, ${num(s.now.live.connections)} connections`),
+      note: `${counted(t, "documents", s.now.live.documents)}, ${counted(t, "connections", s.now.live.connections)}`,
     },
     ...(m.sqliteCache !== null
       ? [{ key: "sqlite", label: t("SQLite-Seitencache (höchstens)", "SQLite page cache (at most)"), bytes: m.sqliteCache, note: t("Teil des nativen Speichers", "part of the native memory") }]

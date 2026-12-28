@@ -32,6 +32,7 @@ import {
   CaretLeft,
   CaretRight,
 } from "@phosphor-icons/react";
+import { counted } from "@/lib/counted";
 import { useT } from "../i18n";
 import { moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
@@ -357,10 +358,8 @@ function RecentWidget({ widget, config }: Props<"recent">) {
             {(() => {
               // Journal days apart (#49): "120 Seiten · 340 Journaltage".
               const counts = env.boot.pageCounts;
-              if (!counts) return `${env.pages.length} ${t("Seiten in deinem Arbeitsbereich", "pages in your workspace")}`;
-              return counts.days
-                ? t(`${counts.pages} Seiten · ${counts.days} Journaltage in deinem Arbeitsbereich`, `${counts.pages} pages · ${counts.days} journal days in your workspace`)
-                : t(`${counts.pages} Seiten in deinem Arbeitsbereich`, `${counts.pages} pages in your workspace`);
+              const shown = counted(t, "pages", counts ? counts.pages : env.pages.length) + (counts?.days ? ` · ${counted(t, "journalDays", counts.days)}` : "");
+              return t(`${shown} in deinem Arbeitsbereich`, `${shown} in your workspace`);
             })()}
           </span>
         )}
@@ -507,7 +506,9 @@ function QuickWidget({ widget, config }: Props<"quick">) {
 function PagesWidget({ widget, config }: Props<"pages">) {
   const t = useT();
   const env = useEnv();
-  const top = env.pages.filter((p) => !p.parent_id && (!config.spaceId || p.space_id === config.spaceId));
+  // A page shared on its own has no place above it one may see: it is a top one.
+  const seen = new Set(env.pages.map((p) => p.id));
+  const top = env.pages.filter((p) => (!p.parent_id || !seen.has(p.parent_id)) && (!config.spaceId || p.space_id === config.spaceId));
   return (
     <>
       <Heading
@@ -2003,7 +2004,7 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
     <>
       <Heading widget={widget}>
         {streak > 0 && (
-          <span className="home-count home-study-streak" title={t(`${streak} Lerntage in Folge`, `${streak} study days in a row`)}>
+          <span className="home-count home-study-streak" title={streak === 1 ? t("1 Lerntag in Folge", "1 study day in a row") : t(`${streak} Lerntage in Folge`, `${streak} study days in a row`)}>
             {t(`Serie ${streak}`, `Streak ${streak}`)}
           </span>
         )}
@@ -2022,7 +2023,7 @@ function StudyWidget({ widget, data }: { widget: HomeWidget; data: Record<string
           </li>
         ))}
       </ul>
-      {Number(data.more) > 0 && <p className="muted">{t(`und ${data.more} weitere Stapel`, `and ${data.more} more decks`)}</p>}
+      {Number(data.more) > 0 && <p className="muted">{Number(data.more) === 1 ? t("und 1 weiterer Stapel", "and 1 more deck") : t(`und ${data.more} weitere Stapel`, `and ${data.more} more decks`)}</p>}
       <a className={`button compact home-study-start${due ? " primary" : ""}`} href="/#study">
         {due === 0 ? t("Für heute geschafft", "Done for today") : t("Lernen", "Study")}
       </a>

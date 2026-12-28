@@ -192,7 +192,7 @@ export function PagePeople({
           </li>
         ))}
         {shares?.pending.map((p) => (
-          <li className="sh-row" key={p.email}>
+          <li className="sh-row sh-invited" key={p.email}>
             <Avatar name={p.email} userId={null} />
             <span className="sh-who">
               <strong>{p.email}</strong>

@@ -258,7 +258,7 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
         </span>
         <small data-invite-link-uses>
           {[
-            l.maxUses ? t(`${l.uses} von ${l.maxUses} Beitritten`, `${l.uses} of ${l.maxUses} joins`) : t(`${l.uses} Beitritte`, `${l.uses} joins`),
+            l.maxUses ? t(`${l.uses} von ${l.maxUses} Beitritten`, `${l.uses} of ${l.maxUses} joins`) : l.uses === 1 ? t("1 Beitritt", "1 join") : t(`${l.uses} Beitritte`, `${l.uses} joins`),
             t(`gültig bis ${until}`, `valid until ${until}`),
             l.creator ? t(`von ${l.creator}`, `by ${l.creator}`) : null,
           ]

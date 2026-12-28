@@ -20,6 +20,14 @@ test("what a finger needs does not wait for (hover: none) alone", () => {
   assert.deepEqual(found, []);
 });
 
+test("rows right above the keyboard end before the button that hides it", () => {
+  // .hide-keyboard-fab lay on the icons of a mail's row and on the send
+  // button of the AI's and a call's chat.
+  const css = sheets.find((s) => s.file === "app/globals.css")!.css;
+  const rule = /html\.keyboard-docked:has\(\.hide-keyboard-fab\) :is\(([^{]*)\) \{\s*padding-right: calc\(var\(--control-touch\)/.exec(css)?.[1] ?? "";
+  for (const row of [".chat-composer-bar", ".mail-compose-foot", ".ai-ask-tools", ".call-chat-form"]) assert.ok(rule.includes(row), row);
+});
+
 test("nothing is as tall as the screen without its toolbars", () => {
   // On a phone 100vh is the screen with the browser's bars folded away: the
   // end of such a panel lies behind them. dvh is what is really there. A vh

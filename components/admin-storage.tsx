@@ -9,6 +9,7 @@ import { useT } from "./i18n";
 import { api } from "./ui";
 import { SettingGroup, SettingRow } from "./settings-ui";
 import type { StorageOverview } from "@/lib/storage-overview";
+import { counted } from "@/lib/counted";
 
 // The parts' colours come from the theme (app/globals.css
 // .storage-breakdown [data-part], #713): ten, then they repeat.
@@ -167,10 +168,7 @@ export function StorageUsage({ storage }: { storage: Awaited<ReturnType<typeof u
         <Breakdown parts={data.local.uploads.byType} label={t("Dateien nach Art", "Files by kind")} />
         <p className="muted">
           {data.local.uploads.versions.files
-            ? t(
-                `Davon frühere Versionen: ${bytes(data.local.uploads.versions.bytes)} in ${number(data.local.uploads.versions.files)} Dateien.`,
-                `Of these, earlier versions: ${bytes(data.local.uploads.versions.bytes)} in ${number(data.local.uploads.versions.files)} files.`,
-              )
+            ? t(`Davon frühere Versionen: ${bytes(data.local.uploads.versions.bytes)} in ${counted(t, "files", data.local.uploads.versions.files)}.`, `Of these, earlier versions: ${bytes(data.local.uploads.versions.bytes)} in ${counted(t, "files", data.local.uploads.versions.files)}.`)
             : t("Davon frühere Versionen: keine.", "Of these, earlier versions: none.")}{" "}
           <a href="#settings/instance/limits">{t("Grenzen ändern", "Change the limits")}</a>
         </p>
@@ -192,10 +190,7 @@ export function StorageUsage({ storage }: { storage: Awaited<ReturnType<typeof u
               ? t(`${bytes(s3.cache.bytes)} von ${bytes(s3.cache.limitBytes)} lokal`, `${bytes(s3.cache.bytes)} of ${bytes(s3.cache.limitBytes)} local`)
               : t(`${bytes(s3.cache.bytes)} lokal`, `${bytes(s3.cache.bytes)} local`)}
             {" · "}
-            {t(
-              `${number(s3.cache.onlyInBucketFiles)} Dateien (${bytes(s3.cache.onlyInBucketBytes)}) nur im Bucket`,
-              `${number(s3.cache.onlyInBucketFiles)} files (${bytes(s3.cache.onlyInBucketBytes)}) only in the bucket`,
-            )}
+            {t(`${counted(t, "files", s3.cache.onlyInBucketFiles)} (${bytes(s3.cache.onlyInBucketBytes)}) nur im Bucket`, `${counted(t, "files", s3.cache.onlyInBucketFiles)} (${bytes(s3.cache.onlyInBucketBytes)}) only in the bucket`)}
           </span>
         </SettingRow>
       )}
@@ -223,7 +218,7 @@ export function StorageCounts({ data }: { data: StorageOverview }) {
     [t("Datenbanken", "Databases"), c.databases],
     [t("Datensätze", "Records"), c.rows],
     [t("Whiteboards", "Whiteboards"), c.whiteboards],
-    [t("Journale", "Journals"), t(`${number(c.journals)} · ${number(c.journalDays)} Tage`, `${number(c.journals)} · ${number(c.journalDays)} days`)],
+    [t("Journale", "Journals"), `${number(c.journals)} · ${counted(t, "days", c.journalDays)}`],
     [t("Dateien", "Files"), c.files],
     [t("Kommentare", "Comments"), c.comments],
     [t("Versionen", "Versions"), c.versions],

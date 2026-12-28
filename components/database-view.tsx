@@ -217,6 +217,7 @@ import { DatabaseImportMenu } from "./database-import-menu";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked, type ContactsData } from "./contacts";
 import { DeviceCalendarNotice, deviceLocked, type DeviceCalendarData } from "./device-calendar-notice";
 import { RecordToPage } from "./record-to-page";
+import { MoreValues, CELL_VALUES } from "./more-values";
 import { RollupValue } from "./rollup-value";
 import {
   allowedAggregates,
@@ -1050,7 +1051,7 @@ function DatabaseViewBody({
     showToast({
       text: skipped
         ? t(`${queued} Werte werden von der KI berechnet, ${skipped} übersprungen (schon ausgefüllt, schreibgeschützt oder für die KI gesperrt).`, `${queued} values are being computed by the AI, ${skipped} skipped (already filled, read-only or closed to the AI).`)
-        : t(`${queued} Werte werden von der KI berechnet.`, `${queued} values are being computed by the AI.`),
+        : queued === 1 ? t("1 Wert wird von der KI berechnet.", "1 value is being computed by the AI.") : t(`${queued} Werte werden von der KI berechnet.`, `${queued} values are being computed by the AI.`),
     });
   };
   const [resize, setResize] = useState<{
@@ -1481,10 +1482,10 @@ function DatabaseViewBody({
         showToast({
           text:
             operation === "update"
-              ? t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
+              ? selectionRows.length === 1 ? t("1 Eintrag aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record updated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge aktualisiert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records updated. The previous state was saved in the version history.`)
               : operation === "duplicate"
-                ? t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
-                : t(`${selectionRows.length} Einträge gelöscht. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records deleted. The previous state was saved in the version history.`),
+                ? selectionRows.length === 1 ? t("1 Eintrag dupliziert. Vorheriger Stand im Versionsverlauf gesichert.", "1 record duplicated. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge dupliziert. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records duplicated. The previous state was saved in the version history.`)
+                : selectionRows.length === 1 ? t("1 Eintrag gelöscht. Vorheriger Stand im Versionsverlauf gesichert.", "1 record deleted. The previous state was saved in the version history.") : t(`${selectionRows.length} Einträge gelöscht. Vorheriger Stand im Versionsverlauf gesichert.`, `${selectionRows.length} records deleted. The previous state was saved in the version history.`),
         });
     }
   }
@@ -2484,7 +2485,7 @@ function DatabaseViewBody({
           ),
         });
       else if (outcome.total > IMPORT_BATCH_ROWS)
-        showToast({ text: t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
+        showToast({ text: outcome.imported === 1 ? t("1 Eintrag importiert.", "1 record imported.") : t(`${count(outcome.imported)} Datensätze importiert.`, `${count(outcome.imported)} records imported.`) });
     }
     // Values that were not options yet were added as options: say where.
     const added = outcome.newOptions;
@@ -3826,7 +3827,9 @@ function DatabaseViewBody({
   // `place`: a table cell (links open, line breaks as spaces), a card or
   // list entry (a button: no links inside, line breaks as spaces) or a
   // block (the feed: line breaks shown).
-  function display(r: Row, f: Field, place: "cell" | "button" | "block" = "cell") {
+  // `most`: how many values of one property are shown before "+3" (a table
+  // row stays low, components/more-values.tsx).
+  function display(r: Row, f: Field, place: "cell" | "button" | "block" = "cell", most = Infinity) {
     const v = r.cells[f.id];
     // Formatted text (#126).
     if (isFormattedText(f, fields))
@@ -3866,7 +3869,7 @@ function DatabaseViewBody({
               </span>
             ))}
             {urls.length > 3 && (
-              <span className="muted">+{urls.length - 3}</span>
+              <MoreValues names={urls.slice(3).map((url) => fileLabel(url, names))} />
             )}
           </span>
         )
@@ -3915,17 +3918,18 @@ function DatabaseViewBody({
         return (
           <span className="person-cell">
             <Avatar name={people[0].name} userId={people[0].id} small />
-            {people[0].name}
+            <span className="person-cell-name" title={people[0].name}>{people[0].name}</span>
           </span>
         );
       return (
         <span className="person-cells">
-          {people.map((u) => (
+          {people.slice(0, most).map((u) => (
             <span key={u.id} className="person-cell">
               <Avatar name={u.name} userId={u.id} small />
-              {u.name}
+              <span className="person-cell-name" title={u.name}>{u.name}</span>
             </span>
           ))}
+          <MoreValues names={people.slice(most).map((u) => u.name)} />
         </span>
       );
     }
@@ -3933,18 +3937,20 @@ function DatabaseViewBody({
       const values = Array.isArray(v) ? v : v ? [v] : [];
       return (
         <span className="tags">
-          {values.map((s, i) => (
+          {values.slice(0, most).map((s, i) => (
             <span
               key={String(s) + i}
               className={chipClass(f, String(s))}
               {...optionData(f, String(s))}
-              // A deep tag path shortened ("…/Skin/Eczema", #1045), whole in the title.
-              title={isTagField(f) && tagLabel(String(s)) !== String(s) ? String(s) : undefined}
+              // Whole in the title: a chip ends in "…", a deep tag path is
+              // shortened ("…/Skin/Eczema", #1045).
+              title={String(s)}
             >
               {isTagField(f) && <TagSymbol icon={tagByName(tagOptions.tags, String(s)).icon} />}
               {isTagField(f) ? tagLabel(String(s)) : String(s)}
             </span>
           ))}
+          <MoreValues names={values.slice(most).map(String)} />
         </span>
       );
     }
@@ -3959,10 +3965,11 @@ function DatabaseViewBody({
       );
     if (f.type === "relation") {
       const ids = Array.isArray(v) ? (v as string[]) : [];
+      const nameOf = (target: Row | undefined) => (target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
       // Each related record links to its own entry.
       return (
         <span className="relation-links">
-          {ids.map((rid) => {
+          {ids.slice(0, most).map((rid) => {
             const target = related[f.relationPage || ""]?.find(
               (x) => x.id === rid,
             );
@@ -3993,14 +4000,15 @@ function DatabaseViewBody({
                 ) : (
                   place === "button" && <span className="relation-dot" aria-hidden="true" />
                 )}
-                {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
+                <span className="relation-name" title={nameOf(target)}>{nameOf(target)}</span>
               </a>
             ) : (
               <span key={rid} className="muted">
-                {t("Nicht verfügbar", "Not available")}
+                {nameOf(undefined)}
               </span>
             );
           })}
+          <MoreValues names={ids.slice(most).map((rid) => nameOf(related[f.relationPage || ""]?.find((x) => x.id === rid)))} />
         </span>
       );
     }
@@ -5281,7 +5289,7 @@ function DatabaseViewBody({
                     className="tree-toggle"
                     aria-label={
                       treeCollapsed.has(r.id)
-                        ? t(`${tree.children} Unteraufgaben zeigen`, `Show ${tree.children} subtasks`)
+                        ? tree.children === 1 ? t("1 Unteraufgabe zeigen", "Show 1 subtask") : t(`${tree.children} Unteraufgaben zeigen`, `Show ${tree.children} subtasks`)
                         : t("Unteraufgaben ausblenden", "Hide subtasks")
                     }
                     aria-expanded={!treeCollapsed.has(r.id)}
@@ -5342,7 +5350,7 @@ function DatabaseViewBody({
                   // A required property without a value (#443).
                   <RequiredMissing />
                 ) : (
-                  display(r, f)
+                  display(r, f, "cell", wrapCells ? undefined : CELL_VALUES)
                 )}
               </span>
             )}
@@ -6205,7 +6213,7 @@ function DatabaseViewBody({
                     ? `${selectionRows.length.toLocaleString(LOCALE_TAG)} ${t("ausgewählt", "selected")}`
                     : pageSize
                     ? t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} auf dieser Seite ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} on this page selected`)
-                    : t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} geladene Einträge ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} loaded records selected`)}
+                    : selectionRows.length === 1 ? t("1 geladener Eintrag ausgewählt", "1 loaded record selected") : t(`${selectionRows.length.toLocaleString(LOCALE_TAG)} geladene Einträge ausgewählt`, `${selectionRows.length.toLocaleString(LOCALE_TAG)} loaded records selected`)}
               </strong>
               <span aria-hidden="true">·</span>
               {header.offer === "all" ? (
@@ -6283,7 +6291,7 @@ function DatabaseViewBody({
       )}
       {!!aiStatus.status?.pending && (
         <div className="ai-pending" role="status">
-          <Sparkle size={14} /> {t(`KI berechnet ${aiStatus.status.pending} Werte …`, `AI is computing ${aiStatus.status.pending} values …`)}
+          <Sparkle size={14} /> {aiStatus.status.pending === 1 ? t("KI berechnet 1 Wert …", "AI is computing 1 value …") : t(`KI berechnet ${aiStatus.status.pending} Werte …`, `AI is computing ${aiStatus.status.pending} values …`)}
         </div>
       )}
       <AiFillDialog
@@ -6459,7 +6467,7 @@ function DatabaseViewBody({
                       <span className="property-type">
                         <FieldTypeIcon field={f} />
                       </span>
-                      {f.name}
+                      <span className="th-name">{f.name}</span>
                       <FieldLock field={f} groups={data.groups || []} />
                     </button>
                     {viewEditable && (
@@ -6740,7 +6748,7 @@ function DatabaseViewBody({
                     }}
                   />
                 </button>
-                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))}>
+                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))} title={g.label}>
                   {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
                 </span>
@@ -6883,7 +6891,7 @@ function DatabaseViewBody({
                     }}
                   />
                 </button>
-                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))}>
+                <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))} title={g.label}>
                   {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
                 </span>
@@ -7431,7 +7439,7 @@ function DatabaseViewBody({
             await onRefresh();
             showToast({
               text: updated
-                ? t(`${created} Einträge importiert, ${updated} aktualisiert.`, `${created} records imported, ${updated} updated.`)
+                ? (created === 1 ? t(`1 Eintrag importiert, ${updated} aktualisiert.`, `1 record imported, ${updated} updated.`) : t(`${created} Einträge importiert, ${updated} aktualisiert.`, `${created} records imported, ${updated} updated.`))
                 : created === 1
                   ? t("1 Eintrag importiert.", "1 record imported.")
                   : t(`${created} Einträge importiert.`, `${created} records imported.`),

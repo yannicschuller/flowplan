@@ -189,7 +189,7 @@ export default function DatabaseForm({
             <SlidersHorizontal /> {editable ? t("Umfrage bearbeiten", "Edit survey") : t("Umfrage ansehen", "View survey")}
           </button>
           <span className="muted">
-            {t(`${rows.length} Antworten`, `${rows.length} answers`)} · {form?.enabled ? t("geöffnet", "open||form") : t("nicht geöffnet", "not open")}
+            {rows.length === 1 ? t("1 Antwort", "1 answer") : t(`${rows.length} Antworten`, `${rows.length} answers`)} · {form?.enabled ? t("geöffnet", "open||form") : t("nicht geöffnet", "not open")}
           </span>
         </div>
         <SurveyRunner

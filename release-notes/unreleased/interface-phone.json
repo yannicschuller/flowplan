@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy stehen die Knöpfe eines Dialogs immer sichtbar an seinem unteren Rand, der Posteingang zeigt mehr vom Text, eine neue Aufgabe hat beim Tippen die ganze Zeile, und der Knopf zum Schließen der Tastatur verdeckt in Mail und KI-Chat nichts mehr.",
+  "en": "On a phone the buttons of a dialog always show at its bottom edge, the inbox shows more of the text, a task you add has the whole line while you type, and the button that closes the keyboard no longer covers anything in mail and the AI chat.",
+  "fr": "Sur téléphone, les boutons d’une fenêtre restent visibles en bas, la boîte de réception montre plus de texte, une nouvelle tâche dispose de toute la ligne, et le bouton qui ferme le clavier ne cache plus rien dans les e-mails et le chat IA.",
+  "zh": "在手机上，对话框的按钮始终显示在底部，收件箱会显示更多文字，添加任务时输入的文字占满整行，收起键盘的按钮不再遮挡邮件和 AI 聊天中的内容。",
+  "issues": []
+}

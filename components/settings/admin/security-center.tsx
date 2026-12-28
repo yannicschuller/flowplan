@@ -29,6 +29,7 @@ import { ago, clock, dateTime, num } from "./monitoring-format";
 import { useDocs } from "./parts";
 import { SECTION_TABS } from "@/lib/settings-tabs";
 import { SettingsTabs } from "../settings-tabs";
+import { counted } from "@/lib/counted";
 
 type Overview = Awaited<ReturnType<typeof securityOverview>>;
 type EventPage = Awaited<ReturnType<typeof securityEvents>>;
@@ -183,10 +184,7 @@ function Verdict({ d }: { d: Overview }) {
                 : t(`${s.openIncidents} Vorfälle offen`, `${s.openIncidents} incidents open`)}
         </strong>
         <span>
-          {t(
-            `${num(s.events)} Ereignisse in 24 Stunden, davon ${num(s.warnings)} Warnungen. Die Regeln laufen bei jedem Ereignis.`,
-            `${num(s.events)} events in 24 hours, ${num(s.warnings)} of them warnings. The rules run on every event.`,
-          )}
+          {t(`${counted(t, "events", s.events)} in 24 Stunden, davon ${counted(t, "warnings", s.warnings)}. Die Regeln laufen bei jedem Ereignis.`, `${counted(t, "events", s.events)} in 24 hours, ${counted(t, "warnings", s.warnings)} among them. The rules run on every event.`)}
         </span>
         {notes.map((note, i) => (
           <p key={i} className="mon-note">

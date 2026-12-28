@@ -148,7 +148,7 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
               </button>
             )}
             {due && due.streak > 0 && (
-              <span className="study-streak" title={t(`${due.streak} Lerntage in Folge`, `${due.streak} study days in a row`)}>
+              <span className="study-streak" title={due.streak === 1 ? t("1 Lerntag in Folge", "1 study day in a row") : t(`${due.streak} Lerntage in Folge`, `${due.streak} study days in a row`)}>
                 <Fire aria-hidden weight="fill" /> {due.streak === 1 ? t("Serie: 1 Tag", "Streak: 1 day") : t(`Serie: ${due.streak} Tage`, `Streak: ${due.streak} days`)}
               </span>
             )}

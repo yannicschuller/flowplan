@@ -169,6 +169,7 @@
   margin-block: 0;
 }
 .chat-overview-group h2 {
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   color: var(--muted);
   margin: 20px 0 6px;
@@ -398,7 +399,12 @@
   align-items: baseline;
   gap: 8px;
 }
+.chat-message-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .chat-message-head time {
+  flex: none;
   font-size: var(--text-xs);
   color: var(--muted);
 }
@@ -579,11 +585,8 @@
   margin-left: auto;
 }
 /* "Tastatur ausblenden" (components/hide-keyboard-button.tsx) floats at the
-   right above the keyboard, right on the send button: the row ends before
-   it while it shows, and the tools scroll sideways where they do not fit. */
-html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-bar {
-  padding-right: calc(var(--control-touch) + var(--space-3));
-}
+   right above the keyboard; the row ends before it while it shows
+   (app/globals.css), and the tools scroll sideways where they do not fit. */
 html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-tools {
   min-width: 0;
   overflow-x: auto;

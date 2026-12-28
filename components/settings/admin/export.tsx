@@ -19,7 +19,7 @@ export default function ExportSection() {
     m.pages.length
       ? {
           tone: "ok",
-          label: t(`${m.pages.length} Seiten bei jeder Sicherung`, `${m.pages.length} pages with every backup`),
+          label: m.pages.length === 1 ? t("1 Seite bei jeder Sicherung", "1 page with every backup") : t(`${m.pages.length} Seiten bei jeder Sicherung`, `${m.pages.length} pages with every backup`),
         }
       : { tone: "off", label: t("Markdown-Export aus", "Markdown export off") },
   ];

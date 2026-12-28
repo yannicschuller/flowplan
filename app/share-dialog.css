@@ -753,11 +753,16 @@ button.sh-value:hover {
   .page-people-add input {
     grid-column: 1 / -1;
   }
-  .sh-request {
+  /* The buttons below the person, so the address keeps the width. */
+  .sh-request,
+  .sh-invited {
     flex-wrap: wrap;
   }
-  .sh-request .sh-who {
+  :is(.sh-request, .sh-invited) .sh-who {
     flex-basis: calc(100% - 50px);
+  }
+  .sh-invited > .button {
+    margin-inline: 43px auto;
   }
   .sh-request-actions {
     width: 100%;

@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { openPasswordForm } from "./sign-in-form";
 
 // A restore from S3 runs on the server and the page polls its progress. The
 // endpoint is stubbed (nothing is restored); only the wording is checked:
@@ -98,16 +99,18 @@ test("a new instance restores an encrypted backup on the setup screen", async ({
     await key.fill(secret.toString("base64"));
     await page.getByLabel("Sicherung hochladen").setInputFiles(file);
     await expect(page.getByText("Wiederhergestellt.")).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".setup-restore[role=status]")).toContainText("1 Konten");
+    // One account, or more on a server other specs ran on.
+    await expect(page.locator(".setup-restore[role=status]")).toContainText(/: (1 Konto|\d+ Konten), /);
     // Its file is neither in the backup nor in a bucket: the page says so and
     // (an upload has no source of its own) suggests restoring from S3 or SFTP.
-    await expect(page.getByText(/^1 Dateien sind weder in der Sicherung noch im Dateispeicher.*stelle von dort wieder her/)).toBeVisible();
+    await expect(page.getByText(/^1 Datei ist weder in der Sicherung noch im Dateispeicher.*stelle von dort wieder her/)).toBeVisible();
     // The key was entered, not configured: a hint to set it.
     await expect(page.getByText(/als FLOWPLAN_ENCRYPTION_KEY ein, damit neue Sicherungen/)).toBeVisible();
     await page.getByRole("link", { name: "Mit einem Konto der Sicherung anmelden" }).click();
     // The setup is closed now: the page signs in.
     await expect(page.getByRole("button", { name: "Aus Sicherung wiederherstellen" })).toHaveCount(0);
     await page.waitForLoadState("networkidle");
+    await openPasswordForm(page);
     await page.getByLabel("E-Mail-Adresse").fill(email);
     await page.locator("input[name=password]").fill(password);
     // The password of the restored account signs in (the app itself then

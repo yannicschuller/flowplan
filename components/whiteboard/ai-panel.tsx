@@ -39,6 +39,7 @@ import { Modal, PageIcon, api } from "../ui";
 import { Select } from "../select";
 import type { BoardApi } from "./board-context";
 import { shownPageIcon } from "@/lib/page-link-icons";
+import { counted } from "@/lib/counted";
 
 // Loaded when opened.
 const BoardPictureDialog = dynamic(() => import("./ai-picture"), { ssr: false });
@@ -193,7 +194,7 @@ export function useBoardAi(ctl: BoardAiControl) {
         for (const p of positions) ctl.setProps(p.id, { x: Math.round(p.x), y: Math.round(p.y) });
         for (const label of labels) ctl.addItem({ type: "text", x: label.x, y: label.y, w: label.w, h: 32, text: label.text, fontSize: 18, bold: true, align: "left" });
       },
-      t(`${present.length} Zettel in ${labels.length} Themen gruppiert`, `${present.length} notes grouped into ${labels.length} themes`),
+      labels.length === 1 ? t(`${present.length} Zettel in 1 Thema gruppiert`, `${present.length} notes grouped into 1 theme`) : t(`${present.length} Zettel in ${labels.length} Themen gruppiert`, `${present.length} notes grouped into ${labels.length} themes`),
     );
     setView(null);
   }
@@ -420,10 +421,7 @@ export function useBoardAi(ctl: BoardAiControl) {
             <>
               <p role="status">{t(`Die Seite „${summaryDone.title}“ wurde neben dem Board erstellt.`, `The page “${summaryDone.title}” was created next to the board.`)}</p>
               <p className="muted small">
-                {t(
-                  `${summaryDone.counts.themes} Themen · ${summaryDone.counts.decisions} Entscheidungen · ${summaryDone.counts.questions} offene Fragen · ${summaryDone.counts.actions} Aufgaben`,
-                  `${summaryDone.counts.themes} themes · ${summaryDone.counts.decisions} decisions · ${summaryDone.counts.questions} open questions · ${summaryDone.counts.actions} action items`,
-                )}
+                {`${counted(t, "themes", summaryDone.counts.themes)} · ${counted(t, "decisions", summaryDone.counts.decisions)} · ${counted(t, "openQuestions", summaryDone.counts.questions)} · ${counted(t, "actionItems", summaryDone.counts.actions)}`}
               </p>
               {(summaryDone.included < summaryDone.total || summaryDone.truncated || summaryDone.parts > 1) && (
                 <p className="ai-summary-note">

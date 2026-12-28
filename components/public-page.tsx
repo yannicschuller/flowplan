@@ -882,7 +882,7 @@ async function PublicBoard({
           aria-label={t(`Gruppe ${g.label}`, `Group ${g.label}`)}
         >
           <header>
-            <span className={field && g.value !== null && field.optionColors ? choiceChipClass(field, g.label) : "tag tag-gray"}>{g.label}</span>
+            <span className={field && g.value !== null && field.optionColors ? choiceChipClass(field, g.label) : "tag tag-gray"} title={g.label}>{g.label}</span>
             <span className="muted">{g.rows.length}</span>
           </header>
           {g.rows.map((r) => (

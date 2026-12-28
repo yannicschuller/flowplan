@@ -78,15 +78,15 @@ test("workspace file: folders, links, tags, collections, database, files, whiteb
   // Properties of documents and emoji icons (#82).
   assert.equal(preview.properties, 4);
   assert.equal(preview.icons, 3);
-  assert.ok(preview.warnings.some((w) => /1 Symbole aus AFFiNEs Symbolbibliothek/.test(w)));
+  assert.ok(preview.warnings.some((w) => /1 Symbol aus AFFiNEs Symbolbibliothek/.test(w)));
   // Several top-level items: everything below the workspace page, which is
   // named apart and not counted as a folder (Projekte, Archiv; #77).
   assert.equal(preview.wrapper, "Mein Wissen");
   assert.equal(preview.folders, 2);
-  assert.ok(preview.warnings.some((w) => /1 Dokumente im Papierkorb/.test(w)));
+  assert.ok(preview.warnings.some((w) => /1 Dokument im Papierkorb/.test(w)));
   assert.ok(preview.warnings.some((w) => /Elemente auf Whiteboards konnten nicht übernommen werden/.test(w)));
   assert.ok(preview.warnings.some((w) => /HTML-Einbettungen/.test(w)));
-  assert.ok(preview.warnings.some((w) => /1 Bilder oder Anhänge fehlen/.test(w)));
+  assert.ok(preview.warnings.some((w) => /1 Bild oder Anhang fehlt/.test(w)));
   assert.equal((await all("SELECT id FROM pages WHERE title='Projektplan'")).length, 0, "the preview writes nothing");
 
   const result = await importFromSource(owner, wid, space, { name: "Mein Wissen_ws1.affine", bytes });
@@ -880,8 +880,8 @@ test("documents made from database rows become the record's content (#82)", asyn
   assert.ok(!tree.pages.find((p) => p.key === "doc:rdHome")!.inRecord, "the document holding the database stays a page");
   // Since #117 below the record's database (records have no subpages).
   assert.equal(tree.pages.find((p) => p.key === "db:rdA:rdNested")!.parent, "db:rdHome:rdDb", "the document's own database goes below its record's database");
-  assert.ok(tree.warnings.some((w) => /^1 Eigenschaften von Dokumenten in Datenbankeinträgen haben keine passende Spalte/.test(w)));
-  assert.match(englishMessage(tree.warnings.find((w) => /Eigenschaften von Dokumenten in Datenbankeinträgen/.test(w))!), /^1 properties of documents in database records have no matching column/);
+  assert.ok(tree.warnings.some((w) => /^1 Eigenschaft von Dokumenten in Datenbankeinträgen hat keine passende Spalte/.test(w)));
+  assert.match(englishMessage(tree.warnings.find((w) => /1 Eigenschaft von Dokumenten in Datenbankeinträgen/.test(w))!), /^1 property of documents in database records has no matching column/);
 
   const preview = await importFromSource(owner, wid, space, { name: "z.affine", bytes }, { dryRun: true });
   assert.equal(preview.rowDocuments, 3);
@@ -1120,9 +1120,9 @@ test("documents of database rows: other ways AFFiNE names them, and what they li
   assert.equal(at("zOther").parent, "folder:zF2");
   const warning = (re: RegExp) => tree.warnings.find((w) => re.test(w))!;
   assert.equal(warning(/nur aus Dokumenten in Datenbankeinträgen verlinkt/), "2 Dokumente, die nur aus Dokumenten in Datenbankeinträgen verlinkt sind, liegen unter der Datenbank (Einträge haben keine Unterseiten).");
-  assert.equal(warning(/nur auf dem Whiteboard/), "1 Datenbanken stehen in AFFiNE nur auf dem Whiteboard; sie werden Datenbankseiten unter ihrem Dokument.");
-  assert.equal(warning(/schon Inhalt eines anderen Eintrags/), "1 Datenbankeinträge nennen ein Dokument, das schon Inhalt eines anderen Eintrags ist; sie verlinken auf diesen Eintrag.");
-  assert.equal(warning(/auch in Ordnern/), "1 Dokumente in Datenbankeinträgen liegen in AFFiNE auch in Ordnern; die Ordner verlinken auf den Eintrag.");
+  assert.equal(warning(/nur auf dem Whiteboard/), "1 Datenbank steht in AFFiNE nur auf dem Whiteboard; sie wird eine Datenbankseite unter ihrem Dokument.");
+  assert.equal(warning(/schon Inhalt eines anderen Eintrags/), "1 Datenbankeintrag nennt ein Dokument, das schon Inhalt eines anderen Eintrags ist; er verlinkt auf diesen Eintrag.");
+  assert.equal(warning(/auch in einem Ordner/), "1 Dokument in einem Datenbankeintrag liegt in AFFiNE auch in einem Ordner; der Ordner verlinkt auf den Eintrag.");
   for (const w of tree.warnings.filter((w) => /Datenbank|Ordnern/.test(w))) assert.notEqual(englishMessage(w), w, `“${w}” has an English text`);
   assert.equal(englishMessage(warning(/nur aus Dokumenten/)), "2 documents linked only from documents in database records sit below the database (records have no subpages).");
 

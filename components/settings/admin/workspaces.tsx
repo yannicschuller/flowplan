@@ -11,6 +11,7 @@ import { useAdminData, type AdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, NumberInput, Pager } from "./parts";
 import { mb } from "./format";
+import { counted } from "@/lib/counted";
 
 // From this share of its quota a workspace counts as nearly full (as the
 // tile and the storage alert).
@@ -141,9 +142,9 @@ export default function WorkspacesSection() {
               align: "end",
               render: (w) =>
                 w.days ? (
-                  <span title={t(`${w.pages} Seiten · ${w.days} Journaltage`, `${w.pages} pages · ${w.days} journal days`)}>
+                  <span title={`${counted(t, "pages", w.pages)} · ${counted(t, "journalDays", w.days)}`}>
                     {w.pages}
-                    <small className="muted admin-day-count">{t(`${w.days} Journaltage`, `${w.days} journal days`)}</small>
+                    <small className="muted admin-day-count">{counted(t, "journalDays", w.days)}</small>
                   </span>
                 ) : (
                   w.pages

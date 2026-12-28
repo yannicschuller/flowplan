@@ -1711,12 +1711,12 @@ export function MyTasks({
       const n = r.done;
       const what =
         op.kind === "due"
-          ? t(`Fälligkeit von ${n} Aufgaben geändert`, `Due date of ${n} tasks changed`)
+          ? n === 1 ? t("Fälligkeit von 1 Aufgabe geändert", "Due date of 1 task changed") : t(`Fälligkeit von ${n} Aufgaben geändert`, `Due date of ${n} tasks changed`)
           : op.kind === "done"
-            ? t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
+            ? n === 1 ? t("1 Aufgabe erledigt", "1 task completed") : t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
             : op.kind === "delete"
-              ? t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
-              : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
+              ? n === 1 ? t("1 Aufgabe gelöscht", "1 task deleted") : t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
+              : n === 1 ? t(`1 Aufgabe nach „${targetTitle}“ verschoben`, `1 task moved to “${targetTitle}”`) : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
       const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
       if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
       // #1026: "Erledigt" of a selection is one tick-off for ⌘Z / Ctrl+Z.
@@ -1819,7 +1819,7 @@ export function MyTasks({
       onError(t("Keine der ausgewählten Aufgaben lässt sich hier zuweisen.", "None of the selected tasks can be assigned here."));
       return;
     }
-    setAssigning({ key: null, title: t(`${targets.length} Aufgaben`, `${targets.length} tasks`), targets });
+    setAssigning({ key: null, title: targets.length === 1 ? t("1 Aufgabe", "1 task") : t(`${targets.length} Aufgaben`, `${targets.length} tasks`), targets });
   };
   // The same day for all of them, each with its own time of day.
   const onDay = (entry: Entry, day: string) => {
@@ -2874,9 +2874,12 @@ export function MyTasks({
                     `Enter erstellt sie als Eintrag in „${targetName(target)}“ – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
                     `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
-                : t(`Enter erstellt sie auf deiner Seite „${pageName}“ – „morgen“ oder „Freitag“ setzen das Datum.`, `Enter adds it to your page “${pageName}” – “tomorrow” or “Friday” set the date.`)}{" "}
-            {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
-            {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
+                : t(`Enter erstellt sie auf deiner Seite „${pageName}“ – „morgen“ oder „Freitag“ setzen das Datum.`, `Enter adds it to your page “${pageName}” – “tomorrow” or “Friday” set the date.`)}
+            <span className="my-tasks-add-hint-more">
+              {" "}
+              {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
+              {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
+            </span>
           </small>
           {similar.length > 0 && (
             <div className="my-tasks-similar">
@@ -3223,7 +3226,7 @@ export function MyTasks({
       {batchMove && (
         <MyTaskMoveDialog
           source={null}
-          title={t(`${selected.size} Aufgaben`, `${selected.size} tasks`)}
+          title={selected.size === 1 ? t("1 Aufgabe", "1 task") : t(`${selected.size} Aufgaben`, `${selected.size} tasks`)}
           where=""
           workspaceId={workspaceId}
           onClose={() => setBatchMove(false)}

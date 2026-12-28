@@ -21,6 +21,7 @@ import { flowletPatchSchema, keepStored, movedBindings } from "./flowlet-surface
 import { parseTiles, tileSchema, tilesSchema, type Tile, type TileLink } from "./dashboard-schema";
 import type { Field, Identity, Page, Role, View } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
+import { excerpt } from "./excerpt";
 
 export async function dashboardTiles(pageId: string): Promise<Tile[]> {
   return parseTiles((await one<{ tiles: string }>("SELECT tiles FROM dashboards WHERE page_id=?", pageId))?.tiles);
@@ -238,7 +239,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
           id: d.id,
           date: d.journal_date,
           written: d.words > 0 || Object.keys(d.values).length > 0 || !!d.image,
-          excerpt: d.excerpt.slice(0, 120),
+          excerpt: excerpt(d.excerpt, 120),
         }));
       return { available: true, title: page.title, journalId: page.id, days };
     }
