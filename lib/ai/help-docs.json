@@ -5274,10 +5274,11 @@
    "paragraphs": [
     "Jede Ansicht hat eigene Einstellungen:",
     "– Filter mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich selbst aktualisieren. Bei Personen steht der Wert Ich für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}",
-    "– Datum und Zeitzone: Bei Erstellt am, Bearbeitet am und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (voreingestellt die deines Browsers, im Filter änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.",
+    "– Bewegliches Datum: „vor Heute“ zeigt alles Überfällige; auch „Heute minus N Tage“ oder „Anfang der Woche“ gehen. {since=0.17.1}",
+    "– Datum und Zeitzone: Bei Erstellt am, Bearbeitet am und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (zuerst die deines Browsers, änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.",
     "– Sortierung nach mehreren Eigenschaften. Personen, Erstellt von, Bearbeitet von und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags – so, wie die Tabelle sie zeigt.",
     "– Gruppierung nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).",
-    "– Suche innerhalb der Datenbank, auch in den Texten der Einträge – in allen Spalten oder einer, siehe In einer Datenbank suchen. {since=0.15.0}",
+    "– Suche innerhalb der Datenbank, auch in den Texten der Einträge, siehe In einer Datenbank suchen. {since=0.15.0}",
     "– Spaltenberechnungen unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten und mehr."
    ]
   },
@@ -11931,7 +11932,7 @@
    "heading": "Datenbank-Ansichten",
    "anchor": "datenbank-ansichten",
    "paragraphs": [
-    "set_view legt eine Ansicht an, ändert eine (view: ID oder Name) oder löscht sie (delete: true): Name, Darstellung, groupBy, subGroupBy, Datumseigenschaften, filters oder verschachtelte filterGroup, sorts, sichtbare properties und Einstellungen der Darstellung. Fehlermeldungen nennen die gültigen Eigenschaften, Operatoren und Darstellungen; read_page und query_database listen die Ansichten. Bedingungen auf Eigenschaften, die du nicht lesen darfst, bleiben verborgen und unverändert."
+    "set_view legt eine Ansicht an, ändert eine (view: ID oder Name) oder löscht sie (delete: true): Name, Darstellung, groupBy, subGroupBy, Datumseigenschaften, filters oder verschachtelte filterGroup, sorts, sichtbare properties und Einstellungen der Darstellung. Fehlermeldungen nennen die gültigen Eigenschaften, Operatoren und Darstellungen; read_page und query_database listen die Ansichten. Bedingungen auf Eigenschaften, die du nicht lesen darfst, bleiben verborgen und unverändert. Datumsvergleiche nehmen auch bewegliche Werte: @today, @yesterday, @tomorrow, @today-7, @today+30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end. {since=0.17.1}"
    ]
   },
   {
@@ -16953,9 +16954,9 @@
    "anchor": "automationen",
    "paragraphs": [
     "… → Automationen erledigt wiederkehrende Handgriffe nach dem Muster Wenn … nur wenn … dann …:",
-    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist (siehe Geplante Automationen).",
-    "– Nur wenn (optional): Bedingungen wie „Priorität ist Hoch“ oder „Zuständig ist leer“.",
-    "– Dann: Eigenschaften setzen, benachrichtigen, eine Vorlage anwenden oder eine Aufgabe erstellen (siehe Aufgaben erstellen).",
+    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist.",
+    "– Nur wenn (optional): Bedingungen wie „Priorität ist Hoch“, „Zuständig ist leer“ oder „Fällig vor Heute“. {since=0.17.1}",
+    "– Dann: Eigenschaften setzen, benachrichtigen, eine Vorlage anwenden oder eine Aufgabe erstellen.",
     "– Werte für Eigenschaften können fest sein oder heute, jetzt, die auslösende Person oder der Ersteller lauten.",
     "– Benachrichtigt werden können die Person in einer Personen-Eigenschaft, der Ersteller, die auslösende Person oder ein bestimmtes Mitglied.",
     "– Vorlage anwenden setzt eine Datensatzvorlage auf den auslösenden Eintrag – mit ausgefüllten Platzhaltern. Wahlweise nur wenn der Inhalt leer ist (vorhandener Text bleibt dann unberührt) oder unten anhängen. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an – auch wenn der Status später hin- und herwechselt.",
@@ -22086,7 +22087,7 @@
     "join, first, last, count {{Finden.records \\ verbinden: \", \"}} Listen zu Text",
     "upper, lower, trim, replace, number, plain, json Text umformen",
     "Eingebaute Werte: $heute, $jetzt, $lauf, $workflow, $ausführende, in „Für jedes“ $element und $index. Platzhalterwerte werden immer als Text eingefügt, nie als HTML.",
-    "Bedingungen (Wenn, Unterscheiden, Einträge finden) vergleichen auch mit mehreren Werten („ist eines von“), einer Spanne („liegt zwischen“) oder einem Zeitraum. Ein Datum zählt für den Tag in der Zeitzone des Workflows. {since=0.17.0}",
+    "Bedingungen (Wenn, Unterscheiden, Einträge finden) vergleichen auch mit mehreren Werten („ist eines von“), einer Spanne („liegt zwischen“) oder einem Zeitraum. Ein Datum zählt für den Tag in der Zeitzone des Workflows. {since=0.17.0} Datumsvergleiche wie „vor“ nehmen auch einen beweglichen Wert, etwa Heute, „Heute plus N Tage“ oder „Ende des Monats“; er wird bei jedem Lauf neu bestimmt. {since=0.17.1}",
     "Ins Leere: Zeigt ein Platzhalter auf einen Knoten, den es nicht gibt, oder auf einen Wert, den der Knoten nicht liefert, warnt die Prüfung auf der Fläche und beim Aktivieren – auch über API und MCP. Aktivieren lässt sich der Workflow trotzdem; der Platzhalter bleibt dann leer. In API und MCP steht am Anfang die Kennung des Knotens ({{n_start01.page.id}}), nicht sein Name. Werte, die erst der Lauf kennt, etwa der Inhalt eines Webhooks, werden nicht gemeldet. {since=0.16.1}"
    ]
   },
@@ -27830,10 +27831,11 @@
    "paragraphs": [
     "Every view has its own settings:",
     "– Filters with AND/OR groups; for date fields also relative periods (\"this week\", \"last 30 days\") that update themselves every day. On people, the value Me stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}",
-    "– Dates and time zone: on Created at, Edited at and dates with a time, date comparisons count the day in the filter's time zone (your browser's by default, changeable in the filter). Dates without a time stay calendar days. Automation conditions work the same.",
+    "– Moving dates: “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}",
+    "– Dates and time zone: on Created at, Edited at and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.",
     "– Sorting by several properties. People, Created by, Edited by and sprints sort by name, relations by the title of the linked record – the way the table shows them.",
     "– Grouping by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).",
-    "– Search within the database, record texts included – in all columns or in one, see Search in a database. {since=0.15.0}",
+    "– Search within the database, record texts included, see Search in a database. {since=0.15.0}",
     "– Column calculations below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates and more."
    ]
   },
@@ -34484,7 +34486,7 @@
    "heading": "Database views",
    "anchor": "database-views",
    "paragraphs": [
-    "set_view creates a view, changes one (view: ID or name) or deletes it (delete: true): name, layout, groupBy, subGroupBy, date properties, filters or nested filterGroup, sorts, visible properties and layout settings. Errors list the valid properties, operators and layouts; read_page and query_database list the views. Conditions on properties you can't read stay hidden and unchanged."
+    "set_view creates a view, changes one (view: ID or name) or deletes it (delete: true): name, layout, groupBy, subGroupBy, date properties, filters or nested filterGroup, sorts, visible properties and layout settings. Errors list the valid properties, operators and layouts; read_page and query_database list the views. Conditions on properties you can't read stay hidden and unchanged. Date comparisons also take moving values: @today, @yesterday, @tomorrow, @today-7, @today+30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end. {since=0.17.1}"
    ]
   },
   {
@@ -39507,7 +39509,7 @@
    "paragraphs": [
     "… → Automations takes care of recurring steps in the form When … only if … then …:",
     "– When: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an SLA deadline is at risk or missed, or it is time according to a schedule (see Scheduled automations).",
-    "– Only if (optional): conditions such as “Priority is High” or “Assignee is empty”.",
+    "– Only if (optional): conditions such as “Priority is High”, “Assignee is empty” or “Due before Today”. {since=0.17.1}",
     "– Then: set properties, notify, apply a template or create a task (see Creating tasks).",
     "– Values for properties can be fixed, or today, now, the person who triggered it or the creator.",
     "– You can notify the person in a person property, the creator, the person who triggered it or a specific member.",
@@ -44630,7 +44632,7 @@
     "join, first, last, count {{Find.records \\ join: \", \"}} lists to text",
     "upper, lower, trim, replace, number, plain, json reshape text",
     "Built-in values: $today, $now, $run, $workflow, $runner, and inside “For each” $item and $index. Placeholder values are always inserted as text, never as HTML.",
-    "Conditions (If, Switch, Find records) also compare with several values (“is any of”), a range (“is between”) or a period. A date counts for the day in the workflow's time zone. {since=0.17.0}",
+    "Conditions (If, Switch, Find records) also compare with several values (“is any of”), a range (“is between”) or a period. A date counts for the day in the workflow's time zone. {since=0.17.0} Date comparisons such as “before” also take a moving value, such as Today, “Today plus N days” or “End of the month”, worked out anew in every run. {since=0.17.1}",
     "Pointing to nothing: When a placeholder names a node that does not exist, or a value the node does not give, the check warns on the canvas and when activating – also through the API and MCP. You can activate the workflow anyway; the placeholder then stays empty. In the API and MCP it starts with the node's id ({{n_start01.page.id}}), not its name. Values only a run knows, such as the content of a webhook, are not reported. {since=0.16.1}"
    ]
   },

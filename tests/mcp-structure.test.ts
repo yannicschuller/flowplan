@@ -153,6 +153,10 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   assert.deepEqual(changed.view.properties, [props[0].name, date.name]);
   assert.ok(storedBoard.hiddenFields!.includes(select.id));
   assert.equal(storedBoard.groupSettings?.hideEmpty, true);
+  // A moving date (#1863) keeps its token, in UTC unless a zone is given.
+  const moving = await ok(benWrite, "set_view", { databaseId: db, view: board.view.id, filters: [{ property: date.name, op: "before", value: "@today" }] });
+  assert.deepEqual(moving.view.filters, [{ property: date.name, op: "before", value: "@today", timeZone: "UTC" }]);
+  await assert.rejects(ok(benWrite, "set_view", { databaseId: db, view: board.view.id, filters: [{ property: date.name, op: "eq", value: "@someday" }] }));
   const grouped = await ok(benWrite, "set_view", {
     databaseId: db,
     view: board.view.id,

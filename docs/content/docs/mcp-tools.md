@@ -36,7 +36,7 @@ Mit `properties` bekommt eine neue Datenbank aus `create_page` genau diese [Eige
 
 ## Datenbank-Ansichten {since=0.13.3}
 
-`set_view` legt eine [Ansicht](/views) an, ändert eine (`view`: ID oder Name) oder löscht sie (`delete: true`): Name, Darstellung, `groupBy`, `subGroupBy`, Datumseigenschaften, `filters` oder verschachtelte `filterGroup`, `sorts`, sichtbare `properties` und Einstellungen der Darstellung. Fehlermeldungen nennen die gültigen Eigenschaften, Operatoren und Darstellungen; `read_page` und `query_database` listen die Ansichten. Bedingungen auf Eigenschaften, die du nicht lesen darfst, bleiben verborgen und unverändert.
+`set_view` legt eine [Ansicht](/views) an, ändert eine (`view`: ID oder Name) oder löscht sie (`delete: true`): Name, Darstellung, `groupBy`, `subGroupBy`, Datumseigenschaften, `filters` oder verschachtelte `filterGroup`, `sorts`, sichtbare `properties` und Einstellungen der Darstellung. Fehlermeldungen nennen die gültigen Eigenschaften, Operatoren und Darstellungen; `read_page` und `query_database` listen die Ansichten. Bedingungen auf Eigenschaften, die du nicht lesen darfst, bleiben verborgen und unverändert. Datumsvergleiche nehmen auch bewegliche Werte: `@today`, `@yesterday`, `@tomorrow`, `@today-7`, `@today+30`, `@week_start`, `@week_end`, `@month_start`, `@month_end`, `@year_start`, `@year_end`. {since=0.17.1}
 
 ## Bereiche {since=0.13.3}
 

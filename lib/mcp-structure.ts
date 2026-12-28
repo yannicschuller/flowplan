@@ -22,8 +22,9 @@ import { feedSchema, defaultFeed } from "./database-feed";
 import { CHECKLIST_META_MAX } from "./checklist-schema";
 import { checklistGroupField, checklistRule, groupableForChecklist } from "./checklist-view";
 import { chartConfigError, chartSchema, defaultChart } from "./database-chart";
-import { filterOperators, operatorsFor } from "./database-filters";
+import { dateTypes, filterOperators, operatorsFor, usesMovingDate } from "./database-filters";
 import { relativeDateNames } from "./relative-dates";
+import { isMovingDate, MOVING_DATES } from "./moving-dates";
 import { canGroupField } from "./database-groups";
 import { readableDatabase } from "./field-access";
 import { databaseSettings } from "./database-settings";
@@ -84,9 +85,9 @@ const property = z.string().min(1).max(500);
 const condition = z.object({
   property: property.describe("Property name or ID"),
   op: z.enum(filterOperators).describe("Operator; which fit a property depends on its type (the error lists them)"),
-  value: z.union([z.string().max(500), z.number(), z.boolean()]).optional().describe("The value: text, number, YYYY-MM-DD, an option, a person (e-mail or name), a record ID; for in_relative/not_in_relative a range such as today, this_week, past_days"),
+  value: z.union([z.string().max(500), z.number(), z.boolean()]).optional().describe("The value: text, number, YYYY-MM-DD, an option, a person (e-mail or name), a record ID; for in_relative/not_in_relative a range such as today, this_week, past_days; date comparisons (eq, neq, before, after, on_or_before, on_or_after, between) also take a moving date, worked out anew every day: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end"),
   values: z.array(z.string().max(500)).max(100).optional().describe("any_of, none_of, all_of: the values. On a multiselect with the tags as options a tag matches the tags below it too (\"Health\" matches \"Health/Skin/Eczema\"); eq/neq stay exact"),
-  to: z.string().max(500).optional().describe("between: the upper bound"),
+  to: z.string().max(500).optional().describe("between: the upper bound (a moving date too)"),
   days: z.number().int().min(1).max(36600).optional().describe("past_days/next_days: the number of days"),
   timeZone: z.string().max(100).optional().describe("Relative dates: IANA time zone (default UTC)"),
 });
@@ -296,6 +297,10 @@ function filterFrom(input: ConditionIn, ctx: Context): Filter {
   const value = input.value === undefined ? "" : String(input.value);
   if (relative && !Object.hasOwn(relativeDateNames, value))
     throw new HttpError(400, `Ein relativer Datumsfilter braucht einen Zeitraum: ${Object.keys(relativeDateNames).join(", ")}.`);
+  // Moving dates (#1863, lib/moving-dates.ts).
+  if (dateTypes.includes(field.type) && [value, input.to].some((v) => v?.startsWith("@") && !isMovingDate(v)))
+    throw new HttpError(400, `Unbekannter beweglicher Datumswert. Möglich: ${[...MOVING_DATES, "@today+N", "@today-N"].join(", ")}.`);
+  const zoned = relative || usesMovingDate({ op: input.op, value, to: input.to }, field);
   return {
     field: field.id,
     op: input.op,
@@ -303,7 +308,7 @@ function filterFrom(input: ConditionIn, ctx: Context): Filter {
     ...(input.values ? { values: input.values.map(person) } : {}),
     ...(input.to !== undefined ? { to: input.to } : {}),
     ...(input.days !== undefined ? { days: input.days } : {}),
-    ...(relative ? { timeZone: input.timeZone || "UTC" } : input.timeZone ? { timeZone: input.timeZone } : {}),
+    ...(zoned ? { timeZone: input.timeZone || "UTC" } : input.timeZone ? { timeZone: input.timeZone } : {}),
   };
 }
 function groupFrom(input: GroupIn, ctx: Context): FilterGroup {

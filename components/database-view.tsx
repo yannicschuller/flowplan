@@ -204,6 +204,7 @@ import {
   effectiveFilterGroup,
   filterCount,
   hasRelativeFilters,
+  relativeDays,
 } from "@/lib/database-filters";
 import RowDocument from "./row-document";
 import { useAi, useAiAvailability, useAiBlockedHint, useAiRoute } from "./ai-context";
@@ -1497,10 +1498,6 @@ function DatabaseViewBody({
     setRowLimit(ROW_STEP);
     setGroupLimits({});
   }, [viewId, appliedQuery]);
-  const filterNow = useFilterClock(
-    hasRelativeFilters(effectiveFilterGroup(view)) ||
-      hasClockFormulas(fields, data.relatedSchemas),
-  );
   // Databases on phones (#992, components/database-phone.tsx): a table view
   // of the database opened as the page shows its records as cards, unless
   // "Tabelle" was chosen for it on this device. Desktop: never.
@@ -1533,6 +1530,11 @@ function DatabaseViewBody({
   const personalOn = !viewEditable && !!personalTarget;
   const personal = personalOn ? personalMap[view.id] || EMPTY_PERSONAL : undefined;
   const personalApplied = personal ? readyPersonal(personal) : undefined;
+  const filterNow = useFilterClock(
+    hasRelativeFilters(effectiveFilterGroup(view)) ||
+      (!!personalApplied && hasRelativeFilters(personalApplied)) ||
+      hasClockFormulas(fields, data.relatedSchemas),
+  );
   function changePersonal(next: FilterGroup) {
     if (!personalTarget) return;
     const viewId = view.id;
@@ -1572,7 +1574,10 @@ function DatabaseViewBody({
   // A large database (#383): the table and list views show windows loaded
   // from the server; the other views (and grouped ones) every record
   // (components/row-window.ts).
-  const viewSpec = useMemo(() => windowSpec(view), [view]);
+  // At midnight a view with relative or moving dates loads its records of
+  // the new day.
+  const viewDay = relativeDays(effectiveFilterGroup(view), new Date(filterNow));
+  const viewSpec = useMemo(() => windowSpec(view) + viewDay, [view, viewDay]);
   const paging = useRowWindow({
     pageId: page.id,
     paged: !!data.rowsPaged,
