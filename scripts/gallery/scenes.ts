@@ -3885,6 +3885,25 @@ const pages: Scene[] = [
   },
   // Phones: the search and the list; its first entry leads to the cards.
   { id: "settings-overview", group: "Pages", title: "Settings on a phone: the overview behind the list", path: "#settings/overview", devices: ["phone"], covers: ["components/settings/start.tsx", "lib/settings-back.ts"] },
+  {
+    // The setting shows once there is more than one space to write in.
+    id: "settings-spaces-default",
+    group: "Settings",
+    title: "Settings → Spaces: the space new pages start in",
+    path: "#home",
+    covers: ["components/settings/user/spaces.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => {
+        const [first] = boot.spaces as Record<string, unknown>[];
+        const more = ["Personal", "Projects"].map((name, i) => ({ ...first, id: `00000000-0000-4000-8000-0000000018${89 + i}`, name, parent_id: null, visibility: i ? "team" : "private" }));
+        return { spaces: [first, ...more], writableSpaces: [first.id, ...more.map((space) => space.id)], defaultSpace: more[0].id };
+      });
+      await page.evaluate(() => {
+        location.hash = "settings/spaces";
+      });
+      await page.locator("#new-pages select, #new-pages [role='combobox']").first().waitFor();
+    },
+  },
   { id: "settings-section", group: "Pages", title: "A settings section – on phones one named arrow back", path: "#settings/appearance", covers: ["components/settings/shell.tsx", "components/settings-back.tsx", "components/history-buttons.tsx", "app/settings-screen.css"] },
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/nav.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
