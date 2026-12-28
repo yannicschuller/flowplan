@@ -2910,7 +2910,7 @@ async function runCommand(
         const host = rowId ? (await requireRow(user, pid(), rowId, true)).page : (await write());
         if (!rowId && host.kind !== "document") throw new HttpError(400, "Kein Dokument.");
         // Created like any page (rights in the space, encrypted spaces …):
-        // below the document, or for a record at the top of its space.
+        // below the document, or below the record (#231).
         const title = z.string().trim().max(200).optional().parse(b.title) || ct("Tabelle", "Table");
         const created = (
           (await command(
@@ -2919,7 +2919,7 @@ async function runCommand(
               action: "page.create",
               workspaceId: host.workspace_id,
               spaceId: host.space_id,
-              ...(rowId || host.journal_date ? {} : { parentId: host.id }),
+              ...(host.journal_date ? {} : { parentId: host.id, ...(rowId ? { parentRowId: rowId } : {}) }),
               title,
               kind: "database",
               databaseKind: "empty",

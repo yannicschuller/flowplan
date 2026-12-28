@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Unter einem Datenbank-Eintrag legst du jetzt direkt jede Seitenart an, etwa ein Whiteboard, einen Ordner oder ein Dashboard. Auch im Dokument des Eintrags erstellte Whiteboards und Seiten liegen dort statt ganz oben im Bereich.",
+  "en": "You can now add any page type directly below a database record, such as a whiteboard, folder or dashboard. Whiteboards and pages created in the record's document are placed there too, not at the top of the space.",
+  "fr": "Vous pouvez désormais ajouter tout type de page directement sous une entrée de base de données, comme un tableau blanc, un dossier ou un tableau de bord. Les tableaux blancs et pages créés dans son document s’y trouvent aussi.",
+  "zh": "现在可以直接在数据库条目下添加任何类型的页面，例如白板、文件夹或仪表板。在条目文档中创建的白板和页面也会放在该条目下，而不是空间的顶层。",
+  "issues": [
+    1883
+  ]
+}
