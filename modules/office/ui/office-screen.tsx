@@ -17,7 +17,7 @@ import { askToStay, isOffline, OfficeChannel, OfficeError, officeContent, openOf
 import { cursorColor } from "@/modules/document-model/cursor-protocol";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { serverMessage } from "@/modules/i18n/server-message";
-import type { OpenedOffice } from "@/modules/office/office-live";
+import type { OfficeNow, OpenedOffice } from "@/modules/office/office-live";
 import { DownloadMenu } from "./download";
 import type { OfficeEditorHandle, OfficeEditorProps } from "./types";
 import "@/modules/office/ui/office.css";
@@ -40,7 +40,7 @@ const IDLE_MS = 4000,
 type Loaded = { opened: OpenedOffice; channel: OfficeChannel; start: OfficeEditorProps["start"] };
 // Why nothing more can be written here.
 type Over = { why: "gone" | "revoked" | "readOnly"; reason?: string };
-type Place = { name: string; page: { id: string; title: string } };
+type Place = { name: string; page: { id: string; title: string } | null };
 type Saving = "saved" | "changed" | "saving" | "failed";
 
 export default function OfficeScreen({ fileId, me, dark, onTitle }: { fileId: string; me: { id: string; name: string }; dark: boolean; onTitle?: (name: string | null, page: { id: string; title: string } | null) => void }) {
@@ -202,7 +202,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
       return channel.pending > 0;
     };
     let name = opened.file.name,
-      { id, title: folder } = opened.page;
+      page: OfficeNow["page"] = opened.page;
     const stops = [
       channel.on("peers", setPeers),
       channel.on("status", (next) => {
@@ -220,11 +220,11 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
       }),
       channel.on("refused", (message) => setProblem(message)),
       channel.on("here", (now) => {
-        if (now.name !== name || now.page.id !== id || now.page.title !== folder) {
+        if (now.name !== name || now.page?.id !== page?.id || now.page?.title !== page?.title) {
           name = now.name;
-          ({ id, title: folder } = now.page);
-          setPlace({ name, page: now.page });
-          title.current?.(name, now.page);
+          page = now.page;
+          setPlace({ name, page });
+          title.current?.(name, page);
         }
         // Free again: to be written in.
         if (opened.busy && now.canEdit && now.free) reopen();
@@ -421,7 +421,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
             </span>
           ))}
           {others.length > 4 && <span className="office-peers-more">+{others.length - 4}</span>}
-          {place && (
+          {place?.page && (
             <a className="icon-button" href={pageLocationHash({ pageId: place.page.id })} aria-label={t("Zum Ordner", "Go to the folder")} title={place.page.title || t("Zum Ordner", "Go to the folder")}>
               <FolderOpen size={18} />
             </a>

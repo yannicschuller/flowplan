@@ -39,6 +39,7 @@ import { fileRow, keepAsVersion, replaceFileContent } from "@/modules/file-versi
 import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { instanceSettings } from "@/modules/instance/instance-settings";
 import { pageShielded } from "@/modules/workspaces/page-locks";
+import { requirePage } from "@/modules/workspaces/permissions";
 import { officeKindOf, OWN_OFFICE_MAX_BYTES, ownOfficeEdits, type OfficeKind, type OfficeMode } from "@/modules/files/office-edit";
 import { currentLock, lockFile, newSession, unlockFile } from "./office-locks";
 import { heldOverWebdav } from "@/modules/files/file-locks";
@@ -91,6 +92,12 @@ async function drop(room: Room) {
 }
 const unsaved = (room: Room) => room.saved_seq < room.last_seq;
 const gone = () => new HttpError(409, OFFICE_LIVE_TEXTS.gone);
+// A save that comes after a newer one of the same room.
+class Superseded extends Error {
+  constructor(readonly room: Room) {
+    super("office save superseded");
+  }
+}
 
 async function access(user: Identity, fileId: string): Promise<OfficeAccess & { kind: OfficeKind }> {
   if (user.apiScope) throw new HttpError(403, OFFICE_REFUSALS.session);
@@ -118,7 +125,9 @@ export type OfficeRoom = { generation: string; lastSeq: number; savedSeq: number
 export type OpenedOffice = {
   // `url`: the content the room began with, when that is not the current one.
   file: { id: string; name: string; extension: string; kind: OfficeKind; version: number; size: number; url?: string };
-  page: { id: string; title: string; workspaceId: string };
+  // null: the person reads the file through another page that shows it, and
+  // may not know of the one it lies on.
+  page: { id: string; title: string; workspaceId: string } | null;
   mode: OfficeMode;
   // Why it is only shown although the person may change the file.
   busy?: string;
@@ -177,13 +186,22 @@ export async function openOfficeLive(user: Identity, fileId: string, view = fals
   if (edit && opened.room && !opened.rescue) await signal(fileId, { type: "room", generation: opened.room.generation });
   return {
     file: { id: fileId, name: latest.name || "", extension: extensionOf(latest.name || ""), kind, version: Number(latest.version), size: Number(latest.size || 0), ...opened.rescue },
-    page: { id: page.id, title: page.title, workspaceId: page.workspace_id },
+    page: await pageShown(user, page),
     mode: edit && !opened.busy ? "edit" : "view",
     ...(opened.busy ? { busy: OFFICE_LIVE_TEXTS.busy } : {}),
     ...(opened.rescue ? { rescue: true } : {}),
     ...(opened.lost ? { note: OFFICE_LIVE_TEXTS.lost } : {}),
     room: opened.room ? roomView(opened.room) : null,
   };
+}
+async function pageShown(user: Identity, page: OfficeAccess["page"]) {
+  try {
+    await requirePage(user, page.id);
+    return { id: page.id, title: page.title, workspaceId: page.workspace_id };
+  } catch (error) {
+    if (error instanceof HttpError && (error.status === 403 || error.status === 404)) return null;
+    throw error;
+  }
 }
 // Nobody else holds the file: neither another lock here nor a network drive.
 async function lockFree(fileId: string, generation: string | null, now: number) {
@@ -309,12 +327,23 @@ export async function saveOfficeFile(user: Identity, fileId: string, generation:
     }
     if (seq <= room.saved_seq) return { version: room.version, savedSeq: room.saved_seq };
     if (seq > room.last_seq || room.state_seq === null || room.state_seq < seq) throw new HttpError(400, "Ungültige Eingabe.");
-    const saved = await replaceFileContent(user, fileId, { path: incoming.path, name: file.name!, mime: file.mime!, size: incoming.size }, { session: room.session, expected: Number(file.version) });
-    await run("UPDATE office_rooms SET version=?,saved_seq=CASE WHEN saved_seq>? THEN saved_seq ELSE ? END WHERE file_id=? AND generation=?", saved.version, seq, seq, fileId, generation);
+    // Another save may have come first since the room was read: asked again
+    // and noted together with the content, so an older one never replaces it.
+    const begin = async () => {
+      await lockFor(`office:${fileId}`);
+      const now = await currentRoom(fileId, generation);
+      if (seq <= now.saved_seq) throw new Superseded(now);
+      await run("UPDATE office_rooms SET saved_seq=? WHERE file_id=? AND generation=?", seq, fileId, generation);
+    };
+    const saved = await replaceFileContent(user, fileId, { path: incoming.path, name: file.name!, mime: file.mime!, size: incoming.size }, { session: room.session, expected: Number(file.version), begin });
+    await run("UPDATE office_rooms SET version=CASE WHEN version>? THEN version ELSE ? END WHERE file_id=? AND generation=?", saved.version, saved.version, fileId, generation);
     // Typing here keeps a protected page open, as in Flowplan itself.
     await (await import("@/modules/page-locks/protected-pages")).renewWhileEditing(user, page);
     await signal(fileId, { type: "saved", generation, seq, version: saved.version });
     return { version: saved.version, savedSeq: seq };
+  } catch (error) {
+    if (error instanceof Superseded) return { version: error.room.version, savedSeq: error.room.saved_seq };
+    throw error;
   } finally {
     rmSync(incoming.path, { force: true });
   }
@@ -460,7 +489,7 @@ export async function tellOfficePresence(user: Identity, fileId: string, client:
 // may the person still read the file, and is the room the one they are in
 // (null: no)? Tells what the head of the editor shows. An editor's stream
 // keeps the room, and its lock once something was changed.
-export type OfficeNow = { lastSeq: number; name: string; page: { id: string; title: string }; canEdit: boolean; free: boolean };
+export type OfficeNow = { lastSeq: number; name: string; page: { id: string; title: string } | null; canEdit: boolean; free: boolean };
 export async function officeStillOpen(user: Identity, fileId: string, generation: string | null, editing: boolean, now = Date.now(), version?: number): Promise<OfficeNow | null> {
   const { file, page, canEdit } = await access(user, fileId);
   const room = await roomOf(fileId),
@@ -470,7 +499,7 @@ export async function officeStillOpen(user: Identity, fileId: string, generation
     await run("UPDATE office_rooms SET active_at=? WHERE file_id=? AND generation=?", now, fileId, generation);
     if (room.last_seq) await lockFile(fileId, lockId(generation), now, LOCK_MS);
   }
-  return { lastSeq: generation ? room!.last_seq : 0, name: file.name || "", page: { id: page.id, title: page.title }, canEdit, free: await lockFree(fileId, room?.generation ?? null, now) };
+  return { lastSeq: generation ? room!.last_seq : 0, name: file.name || "", page: await pageShown(user, page), canEdit, free: await lockFree(fileId, room?.generation ?? null, now) };
 }
 
 // With the reminders' round: rooms nobody is in any more, all saved.

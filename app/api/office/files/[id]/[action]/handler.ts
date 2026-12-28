@@ -79,12 +79,12 @@ async function live(req: Request, user: Identity, id: string, query: URLSearchPa
     start(controller) {
       const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
       let over = false,
-        pageId = now?.page.id;
+        pageId = now?.page?.id;
       const tell = (found: OfficeNow | null) => {
         if (over) return;
         // The last seq with every ping: a message lost on the way shows.
         send(`data: ${JSON.stringify(found ? { type: "here", ...found } : { type: "gone", generation })}\n\n`);
-        pageId = found?.page.id;
+        pageId = found?.page?.id;
         if (!found) stop();
       };
       const check = async () => {

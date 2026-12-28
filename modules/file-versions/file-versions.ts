@@ -176,6 +176,8 @@ export type ReplaceOptions = {
   sameName?: boolean;
   // Of a file in an encrypted folder (#1662): what goes with the content.
   cipher?: string;
+  // Runs first in the transaction of the change; what it throws refuses it.
+  begin?: () => Promise<void>;
 };
 
 // The new content of a file. Every path that changes one ends here.
@@ -199,6 +201,7 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
   try {
     await publishUpload(key);
     result = await transaction(async () => {
+      await options.begin?.();
       // One change of a file at a time; what follows sees the one before.
       await lockFor(`file:${fileId}`);
       // Asked again: moved, locked or trashed while the content was sent.

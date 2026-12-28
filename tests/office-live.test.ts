@@ -100,6 +100,37 @@ test("only who may edit sends updates; who may not read finds nothing", async ()
   await assert.rejects(live.tellOfficePresence(stranger, file, client, {}), refusal(403));
 });
 
+test("two saves on their way at once: the file is never older than what the room calls saved", async () => {
+  for (let round = 0; round < 8; round++) {
+    const file = await sheet(`Zugleich ${round}`);
+    const g = (await live.openOfficeLive(owner, file)).room!.generation;
+    await push(owner, file, g, "one");
+    await push(owner, file, g, "two");
+    await live.storeOfficeState(owner, file, g, 2, Buffer.from("state 2"));
+    const save = (seq: number) => live.saveOfficeFile(seq === 1 ? owner : editor, file, g, seq, incoming(`save ${seq}`));
+    const saves = round % 2 ? [save(1), save(2)] : [save(2), save(1)];
+    await Promise.allSettled(saves);
+    const stored = (await one<{ content_key: string | null }>("SELECT content_key FROM files WHERE id=?", file))!;
+    const { savedSeq } = (await live.openOfficeLive(owner, file)).room!;
+    assert.ok((await readUpload(stored.content_key ?? file))!.toString("latin1").endsWith(`save ${savedSeq}`));
+    // The older one, sent again after a lost answer, changes nothing.
+    if (savedSeq === 2) assert.equal((await live.saveOfficeFile(owner, file, g, 1, incoming("save 1"))).savedSeq, 2);
+  }
+});
+
+test("who reads the file through another page does not learn of the page it lies on", async () => {
+  const hidden = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+  const secret = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: hidden, title: "Geheimer Ordner", kind: "folder" })) as { id: string }).id;
+  const shown = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Offen", kind: "document" })) as { id: string }).id;
+  const file = (await newOfficeFile(owner, { pageId: secret, kind: "document", name: "Verlinkt" })).id;
+  await run("INSERT INTO file_links(file_id,page_id,created_by,created_at) VALUES(?,?,?,?)", file, shown, owner.id, 1);
+  await run("UPDATE pages SET cover=? WHERE id=?", `/api/files/${file}`, shown);
+  const seen = await live.openOfficeLive(viewer, file);
+  assert.deepEqual([seen.mode, seen.page], ["view", null]);
+  assert.equal((await live.officeStillOpen(viewer, file, null, false))!.page, null);
+  assert.equal((await live.openOfficeLive(owner, file)).page!.title, "Geheimer Ordner");
+});
+
 test("the saves of a session are one version; it ends once all is saved and nobody is there", async () => {
   const file = await sheet("Speichern");
   const { room } = await live.openOfficeLive(owner, file),

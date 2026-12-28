@@ -153,7 +153,7 @@ export function BreadcrumbBar({
             <span>{librarySpace.name}</span>
           )}
         </span>
-      ) : screen === "office" && officeShown ? (
+      ) : screen === "office" && officeShown?.page ? (
         <a href={pageLocationHash({ pageId: officeShown.page.id })}>{officeShown.page.title || t("Ohne Titel", "Untitled")}</a>
       ) : (
         <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
