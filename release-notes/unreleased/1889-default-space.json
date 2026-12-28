@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Du wählst selbst, welcher Bereich bei neuen Seiten und Datenbanken vorausgewählt ist: Einstellungen → Bereiche → Bereich für neue Seiten.",
+  "en": "You choose which space is preselected for new pages and databases: Settings → Spaces → Space for new pages.",
+  "fr": "Vous choisissez l’espace présélectionné pour les nouvelles pages et bases de données : Paramètres → Espaces → Espace des nouvelles pages.",
+  "zh": "你可以选择新页面和数据库预先选中的空间：设置 → 空间 → 新页面的空间。",
+  "issues": [
+    1889
+  ]
+}

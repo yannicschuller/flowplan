@@ -205,3 +205,32 @@ test("spaces fold and unfold, remembered per device; opening a page unfolds its 
   await expect(page.getByRole("tree", { name: "Seiten in Beta" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("flowplan-collapsed-spaces"))).toBeNull();
 });
+
+test("one's own space for new pages is preselected, also from a page of another space (#1889)", async ({ page }, info) => {
+  const f = seed();
+  await signIn(page, f.owner.token);
+  const alpha = (() => {
+    const d = db();
+    const row = d.prepare("SELECT id FROM pages WHERE space_id=?").get(f.spaces.Alpha)!;
+    d.close();
+    return String(row.id);
+  })();
+  const preselected = async (name: string) => {
+    await page.goto("about:blank");
+    await page.goto(`/#page=${alpha}`);
+    await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: /^Neue Seite/ }).filter({ visible: true }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("combobox", { name: "Bereich", exact: true })).toHaveValue(f.spaces[name]);
+  };
+  await preselected("Alpha");
+
+  await page.goto("about:blank");
+  await page.goto("/#settings/spaces");
+  const choice = page.getByRole("combobox", { name: "Bereich für neue Seiten" });
+  await expect(choice.locator("option")).toHaveText(["Automatisch", "Alpha", "Beta", "Gamma"]);
+  await choice.selectOption({ label: "Gamma" });
+  await expect(page.locator("#new-pages .save-state")).toContainText("Gespeichert");
+  await page.screenshot({ path: `test-results/space-order/new-pages-${info.project.name}.png` });
+  await preselected("Gamma");
+});

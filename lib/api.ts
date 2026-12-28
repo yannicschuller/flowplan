@@ -156,6 +156,7 @@ import { syncedUsage } from "./synced-blocks";
 import { linkMention } from "./page-graph";
 import { followRename } from "./link-titles";
 import { captureRecord, setCaptureTarget } from "./capture";
+import { defaultSpace, setDefaultSpace } from "./default-space";
 import { applySort, captureInboxBadge, saveSortRules } from "./inbox-sort";
 import { decideInboundReview, deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "./inbound-mail";
 import { prepareReply, queueReply } from "./requester-mail";
@@ -694,6 +695,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       `SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY ${SPACE_ORDER}`,
       workspace.id,
     ), async (s) => await canManageSpace(user, s)),
+    // "Bereich für neue Seiten" (#1889, lib/default-space.ts).
+    defaultSpace: await defaultSpace(user, workspace.id),
     // The spaces the person may write in (lib/permissions.ts spaceRole):
     // a sub-space's menu and dragging offer only what is allowed (#909).
     writableSpaces: await writableSpaceIds(user, workspace.id, await all<Space>(
@@ -1742,6 +1745,10 @@ async function runCommand(
         break;
       case "profile.taskDoneSound":
         result = await setUserTaskDoneSound(user, b.taskDoneSound);
+        break;
+      // The space new pages start in (#1889, lib/default-space.ts).
+      case "profile.defaultSpace":
+        result = await setDefaultSpace(user, wid(), b.spaceId ? uuid.parse(b.spaceId) : null);
         break;
       // What a phone opens with (lib/start-screen.ts).
       case "profile.startScreen":

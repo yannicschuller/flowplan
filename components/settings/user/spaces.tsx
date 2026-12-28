@@ -3,15 +3,63 @@
 // sidebar's order; each opens the space dialog (name, visibility,
 // appearance, AI, Git export, duplicate, delete). Workspace owners move the
 // spaces they see in the sidebar up and down (issue #48, lib/space-order.ts).
+// Above it everybody's own choice where new pages start (#1889,
+// lib/default-space.ts), once there is more than one space to choose from.
 import { useState } from "react";
 import { ArrowDown, ArrowUp, FolderSimple } from "@phosphor-icons/react";
 import { moveSpaceBy } from "@/lib/space-moves";
+import { spaceAncestors } from "@/lib/subspace-tree";
 import type { Space } from "@/lib/types";
 import { useT } from "../../i18n";
 import { SpaceIcon } from "../../space-appearance";
 import { SpaceManager } from "../../space-manager";
-import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
+import { CONTROL, EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
+import { Select } from "../../select";
 import { useUserSettings } from "../user-context";
+
+function NewPagesSpace() {
+  const t = useT();
+  const { boot, mutate, onRefresh } = useUserSettings();
+  const [status, save] = useSaveState();
+  // What was just chosen, until the workspace says the same.
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const writable = boot.spaces.filter((s) => !s.deleted_at && boot.writableSpaces?.includes(s.id));
+  if (writable.length < 2) return null;
+  const chosen = picked === undefined ? boot.defaultSpace : picked;
+  const choose = (spaceId: string | null) => {
+    setPicked(spaceId);
+    void save(async () => {
+      try {
+        await mutate({ action: "profile.defaultSpace", workspaceId: boot.workspace.id, spaceId });
+        await onRefresh();
+      } finally {
+        setPicked(undefined);
+      }
+    });
+  };
+  return (
+    <SettingGroup id="new-pages" title={t("Neue Seiten", "New pages")}>
+      <SettingRow
+        anchor="default-space"
+        label={t("Bereich für neue Seiten", "Space for new pages")}
+        description={t(
+          "Vorausgewählt, wenn du eine Seite, Datenbank oder Datei anlegst. „Automatisch“ nimmt den Bereich der offenen Seite, sonst einen des Teams. Mit dem + eines Bereichs und bei Unterseiten bleibt es bei deren Ort. Gilt nur für dich, in diesem Arbeitsbereich und auf allen Geräten.",
+          "Preselected when you create a page, database or file. “Automatic” takes the space of the open page, else one of the team’s. The + of a space and sub-pages keep their own place. Applies only to you, in this workspace and on all devices.",
+        )}
+      >
+        <SaveState status={status} />
+        <Select className={CONTROL.md} value={writable.some((s) => s.id === chosen) ? chosen! : ""} onChange={(e) => choose(e.target.value || null)} aria-label={t("Bereich für neue Seiten", "Space for new pages")}>
+          <option value="">{t("Automatisch", "Automatic")}</option>
+          {writable.map((s) => (
+            <option key={s.id} value={s.id}>
+              {[...spaceAncestors(boot.spaces, s).reverse(), s].map((sp) => sp.name).join(" / ")}
+            </option>
+          ))}
+        </Select>
+      </SettingRow>
+    </SettingGroup>
+  );
+}
 
 export default function SpacesSection() {
   const t = useT();
@@ -40,6 +88,7 @@ export default function SpacesSection() {
   }
   return (
     <>
+      <NewPagesSpace />
       <SettingGroup
         id="spaces"
         title={t(`Bereiche verwalten · ${spaces.length}`, `Manage spaces · ${spaces.length}`)}

@@ -16319,7 +16319,8 @@
     "– Wer hat Zugriff (für Eigentümer des Arbeitsbereichs): Gruppen und Personen mit eigenen Rechten hinzufügen, zwischen Ansehen und Bearbeiten wechseln oder entfernen – wie unter Gruppen & Rechte; Rechte vergibt nur, wer den Bereich sieht, {since=0.13.0}",
     "– Bereich duplizieren: unabhängige Kopie aller aktiven Seiten, Einträge und Anhänge; Kommentare, Versionen und Freigaben werden nicht übernommen,",
     "– Git-Export (nur für die Eigentümerin oder den Eigentümer des Bereichs, wenn die Administration ihn eingeschaltet hat): den Bereich täglich oder wöchentlich in ein Git-Repository übertragen, siehe Git-Export eines Bereichs,",
-    "– in den Papierkorb verschieben. Der letzte aktive Bereich bleibt erhalten, bis ein weiterer existiert."
+    "– in den Papierkorb verschieben. Der letzte aktive Bereich bleibt erhalten, bis ein weiterer existiert.",
+    "Bereich für neue Seiten {since=0.17.1}: Unter Einstellungen → Bereiche wählst du für dich, welcher Bereich bei neuen Seiten vorausgewählt ist. Automatisch nimmt den der offenen Seite."
    ]
   },
   {
@@ -38912,7 +38913,8 @@
     "– Who has access (workspace owners): add, change or remove the permissions of groups and people, {since=0.13.0}",
     "– Duplicate space: an independent copy of all active pages, records and attachments; comments, versions and shares are not copied,",
     "– Git export (only for the owner of the space, when the administration has switched it on): push the space into a Git repository daily or weekly, see Git export of a space,",
-    "– move it to the trash. The last active space stays until there is another one."
+    "– move it to the trash. The last active space stays until there is another one.",
+    "Space for new pages {since=0.17.1}: Settings → Spaces sets which space your new pages preselect. Automatic: the open page's."
    ]
   },
   {
@@ -38925,7 +38927,7 @@
     "– Drag: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.",
     "– Keyboard and phone: … next to the space → Move up or Move down. Screen readers announce the new position.",
     "– Settings → Spaces lists the spaces in the same order, with arrows to move them.",
-    "Other members see the new order within a few seconds, without reloading. Wherever spaces are offered for choice – moving, sharing, the browser extension, record to page – the same order applies.",
+    "Other members see it within a few seconds, without reloading. Wherever spaces are offered for choice – moving, sharing, the browser extension, record to page – the same order applies.",
     "– New spaces go to the end, a duplicated space right after its original.",
     "– A space restored from the trash returns to its old place.",
     "– A restore archive keeps the order of its spaces; on import they go to the end. Older archives without an order keep their previous one.",

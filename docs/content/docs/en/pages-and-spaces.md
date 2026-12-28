@@ -105,6 +105,8 @@ Via `…` next to a space → **Edit space …** or **Settings → Spaces**:
 - **Git export** (only for the owner of the space, when the administration has switched it on): push the space into a Git repository daily or weekly, see [Git export of a space](/markdown-git-export#git-export-of-a-space),
 - move it to the trash. The last active space stays until there is another one.
 
+**Space for new pages** {since=0.17.1}: **Settings → Spaces** sets which space your new pages preselect. **Automatic**: the open page's.
+
 ### Order of spaces
 
 Workspace owners decide in which order the spaces appear in the sidebar – the same for every member:
@@ -113,7 +115,7 @@ Workspace owners decide in which order the spaces appear in the sidebar – the 
 - **Keyboard and phone**: `…` next to the space → **Move up** or **Move down**. Screen readers announce the new position.
 - **Settings → Spaces** lists the spaces in the same order, with arrows to move them.
 
-Other members see the new order within a few seconds, without reloading. Wherever spaces are offered for choice – moving, sharing, the browser extension, record to page – the same order applies.
+Other members see it within a few seconds, without reloading. Wherever spaces are offered for choice – moving, sharing, the browser extension, record to page – the same order applies.
 
 - New spaces go to the end, a **duplicated** space right after its original.
 - A space restored from the **trash** returns to its old place.
