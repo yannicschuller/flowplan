@@ -58,9 +58,11 @@ test("⌫ and ⌦ around a toggle move into its title, which stays", async ({ pa
 });
 
 test("turning text inside a toggle into a heading keeps the toggle", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "Selecting with a mouse: desktop.");
+  test.skip(info.project.name !== "desktop", "Selecting with the keyboard: desktop.");
   const { editor } = await open(page, `Umwandeln ${Date.now()}`, TOGGLE);
-  await editor.getByText("Inhalt", { exact: true }).dblclick();
+  await editor.getByText("Inhalt", { exact: true }).click();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowLeft");
   await page.locator(".text-menu.selection").getByRole("button", { name: "Umwandeln in: Text" }).click();
   await page.getByRole("menuitem", { name: /Überschrift 2/ }).or(page.getByRole("menuitemradio", { name: /Überschrift 2/ })).first().click();
   await expect(editor.locator("details h2")).toHaveText("Inhalt");
