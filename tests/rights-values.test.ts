@@ -57,7 +57,8 @@ test("sprints without story points the person does not read", () =>
     assert.equal(chart.total, 2);
     assert.equal(chart.unit, null);
     const answers = [await as(editor, { action: "sprint.complete", pageId: c.plan, sprintId: sprint, moveTo: "backlog" }), await pageData(editor, c.plan), await sprintCharts(editor, c.plan, sprint)];
-    for (const answer of answers) assert.ok(!JSON.stringify(answer).includes("4723"));
+    // The number by itself: the same digits can be part of a random id.
+    for (const answer of answers) assert.doesNotMatch(JSON.stringify(answer), /(?<![\da-f-])4723(?![\da-f-])/);
     assert.equal((await sprintCharts(owner, c.plan, sprint)).velocity[0].committed, 4723);
   }));
 
