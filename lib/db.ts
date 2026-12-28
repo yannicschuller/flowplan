@@ -5223,7 +5223,10 @@ export async function reopenDatabase() {
   globalDb.flowplanDb = undefined;
   globalDb.flowplanSchema = undefined;
   noteWrite();
-  return db();
+  const reopened = db();
+  // The worker threads still read the file that was there before.
+  await (await import("./worker-pool")).renewWorkers();
+  return reopened;
 }
 // Prepared statements of the SQLite helpers, per connection, least recently
 // used first. Preparing is a good part of a short query's cost; the SQL texts

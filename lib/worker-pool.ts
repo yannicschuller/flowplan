@@ -443,6 +443,17 @@ export async function stopWorkers(deadline = Date.now()) {
   );
 }
 
+// Ends the threads and lets the next jobs start new ones: each holds a
+// connection to the database file that was there when it started
+// (lib/db.ts reopenDatabase). A request's short work (ifFree) that runs
+// meanwhile is done on the request thread instead.
+export async function renewWorkers() {
+  const p = pool();
+  const slots = [...p.slots];
+  for (const slot of slots) p.slots.delete(slot);
+  await Promise.all(slots.map((slot) => slot.worker.terminate().catch(() => {})));
+}
+
 function hookShutdown(p: Pool) {
   if (p.shutdownHooked) return;
   p.shutdownHooked = true;
