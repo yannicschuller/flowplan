@@ -225,6 +225,16 @@ test("rules of a file: shown, kept word for word, changed and written", async ()
   assert.deepEqual("format" in rule && rule.format, { font: { b: true, color: "#9C0006" }, fill: { color: "#FFC7CE" } });
 });
 
+test("a file with text centred across cells opens and keeps it", async () => {
+  const parts = await unzip(await file("")),
+    put = (path: string, from: string, to: string) => parts.set(path, bytesOf(read(parts, path).replace(from, to)));
+  put("xl/styles.xml", "</cellXfs>", '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment horizontal="centerContinuous"/></xf></cellXfs>');
+  put("xl/worksheets/sheet1.xml", '<c r="A1">', '<c r="A1" s="1">');
+  const opened = await openFile(joinedBytes(await zip(parts)));
+  const { parts: written } = await changed(opened, (s) => s.change([type(2, 1, "7")]));
+  assert.match(read(written, "xl/styles.xml"), /<alignment horizontal="centerContinuous"/);
+});
+
 // ---- Sorting ----
 
 const boom = (cause: unknown) => {

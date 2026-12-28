@@ -207,7 +207,7 @@ function sheetHtml(view: SheetView, i: number, look: (css: string) => string, ta
       let width = part.slice(at, at + w).reduce((all, x) => all + widths[x], 0);
       const tall = h > 1 ? rows.filter((y) => y >= r && y < r + (merge?.h ?? 1)).slice(0, h).reduce((all, y) => all + heights[y], 0) : heights[r];
       const horizontal = style.alignment?.horizontal ?? "general",
-        align = /^(left|center|right|justify)$/.test(horizontal) ? horizontal : horizontal === "centerContinuous" ? "center" : horizontal !== "general" ? "left" : type === 1 ? "right" : type === 4 ? "center" : "left";
+        align = /^(left|center|right|justify)$/.test(horizontal) ? horizontal : horizontal.toLowerCase() === "centercontinuous" ? "center" : horizontal !== "general" ? "left" : type === 1 ? "right" : type === 4 ? "center" : "left";
       const wrap = !!style.alignment?.wrap_text && type !== 1;
       const signs = extended.icon ? (extended.icon.show_value ? 20 : 0) : extended.rating?.show_value ? extended.rating.count * size : 0;
       const silent = [extended.icon, extended.data_bar, extended.rating].some((one) => one && !one.show_value);

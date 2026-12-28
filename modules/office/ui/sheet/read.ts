@@ -91,7 +91,7 @@ const BORDERS = new Map([
   ["slantDashDot", BorderStyle.SlantDashDot],
 ]);
 export const borderName = (style: BorderStyle) => [...BORDERS].find(([name, own]) => own === style && !["hair", "dashed", "dashDot", "dashDotDot"].includes(name))?.[0] ?? style;
-const ACROSS: HorizontalAlignment[] = ["general", "left", "center", "right", "fill", "justify", "centerContinuous", "distributed"];
+export const ACROSS: HorizontalAlignment[] = ["general", "left", "center", "right", "fill", "justify", "centerContinuous", "distributed"];
 const DOWN: VerticalAlignment[] = ["top", "center", "bottom", "justify", "distributed"];
 function border(tag: Tag | undefined): CellStyle["border"] {
   const out: CellStyle["border"] = {};
@@ -163,7 +163,8 @@ function looks(parts: Parts, path: string): Looks {
     };
     if (horizontal || vertical || wrapText)
       look.alignment = { horizontal: ACROSS.find((one) => one === horizontal) ?? "general", vertical: DOWN.find((one) => one === vertical) ?? "bottom", wrap_text: wrapText === "1" || wrapText === "true" };
-    return JSON.parse(JSON.stringify(look));
+    // The engine says "centercontinuous", and refuses the file's spelling.
+    return JSON.parse(JSON.stringify(look, (key, value) => (key === "horizontal" ? value.toLowerCase() : value)));
   });
   const dxfs = list("dxfs", "dxf").map((dxf): Dxf => {
     const font = child(dxf, "font"),
