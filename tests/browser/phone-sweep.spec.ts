@@ -19,6 +19,7 @@ const LONG = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverord
 const ALLOWED: { kind: string; what: RegExp; reason: string }[] = [
   { kind: "small field", what: /./, reason: "Safari does not zoom into fields here (lib/app-zoom.ts, tests/app-zoom.test.ts)" },
   { kind: "cut off", what: /\.page-nav.*\.tree-toggle/, reason: "the arrow's area reaches out to the screen's edge on purpose (app/mobile-ux.css)" },
+  { kind: "covered", what: /li\.my-record > button\.my-record-main .* by (span\.my-record-meta|li\.my-record) > /, reason: "the title's button spans both lines of a record, its own date and people stand on the second (app/globals.css, #1110)" },
 ];
 
 async function setup(page: Page) {
@@ -40,7 +41,7 @@ async function look(page: Page, name: string, found: string[]) {
     await setSafeAreas(page, size.kind);
     await page.waitForTimeout(300);
     for (const p of await phoneProblems(page, { safe: SAFE_AREAS[size.kind] }))
-      if (!ALLOWED.some((a) => a.kind === p.kind && a.what.test(p.what))) found.push(`${name} ${size.width}×${size.height}: ${p.kind} ${p.what} ${p.detail}`);
+      if (!ALLOWED.some((a) => a.kind === p.kind && a.what.test(`${p.what} ${p.detail}`))) found.push(`${name} ${size.width}×${size.height}: ${p.kind} ${p.what} ${p.detail}`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
 }
