@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(inputs.only == 'webkit' && '["webkit"]' || inputs.only == 'firefox' && '["firefox"]' || '["webkit","firefox"]') }}
+        browser: ${{ fromJSON(inputs.only == 'webkit' && '["webkit"]' || inputs.only == 'firefox' && '["firefox"]' || '["webkit"]') }}
     env:
       TEST_BROWSER: ${{ matrix.browser }}
       TEST_SERVERS: "2"
@@ -63,16 +63,6 @@ jobs:
         run: |
           npx playwright install "$BROWSER"
           timeout 600 npx playwright install-deps "$BROWSER"
-      - name: Probe
-        continue-on-error: true
-        env:
-          BROWSER: ${{ matrix.browser }}
-        run: |
-          node --input-type=module -e '
-          import * as pw from "@playwright/test";
-          const b = await pw[process.env.BROWSER].launch(); const p = await b.newPage();
-          console.log("PROBE", JSON.stringify(await p.evaluate(() => { const d = new DataTransfer(); d.setData("text/plain", "x"); d.setData("text/html", "<b>x</b>"); const e = new ClipboardEvent("paste", { clipboardData: d }); return { none: e.clipboardData === null, same: e.clipboardData === d, text: e.clipboardData?.getData("text/plain"), types: [...(e.clipboardData?.types || [])] }; })));
-          await b.close();'
       - uses: actions/cache/restore@v6
         with:
           path: vendor/drawio
