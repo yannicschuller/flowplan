@@ -26,6 +26,7 @@ import { cellText } from "@/lib/cell-text";
 import type { Comment, Field, Row, User, View } from "@/lib/types";
 import { Avatar } from "./ui";
 function FeedEntry({
+  databaseId,
   row,
   titleField,
   properties,
@@ -43,6 +44,7 @@ function FeedEntry({
   folded,
   onFold,
 }: {
+  databaseId: string;
   // Folded (#981): title and properties, not the content; `onFold` toggles
   // (none when the view hides the content anyway).
   folded: boolean;
@@ -154,10 +156,10 @@ function FeedEntry({
                 </p>
               }
             >
-              <ReadOnlyDocument html={preview.html} className="feed-document" />
+              <ReadOnlyDocument html={preview.html} className="feed-document" textPage={databaseId} />
             </FeedCompact>
           ) : (
-            <ReadOnlyDocument html={preview.html} className="feed-document" />
+            <ReadOnlyDocument html={preview.html} className="feed-document" textPage={databaseId} />
           )
         ) : (
           <p className="feed-empty muted">{t("Kein Dokumentinhalt", "No document content")}</p>
@@ -296,6 +298,7 @@ export default function DatabaseFeed({
       {shownRows.map((row) => (
         <FeedEntry
           key={`${row.id}-${view.feed?.content || "full"}`}
+          databaseId={databaseId}
           row={row}
           rowEvents={rowEvents(row)}
           titleField={fields[0]}

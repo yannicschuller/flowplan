@@ -1279,7 +1279,7 @@ function DocumentEditor({
         PageLinkIcons,
         // Vocabulary terms (#1799): marked as shown, never in the document;
         // a term's own record does not mark itself.
-        VocabularyMarks.configure({ skip: rowId || undefined }),
+        VocabularyMarks.configure({ skip: rowId || undefined, space: () => homeRef.current.space_id }),
         // Android keyboards next to mentions and badges (#916).
         ImeGuards,
         // Markdown shortcuts with Android keyboards, menu formatting without

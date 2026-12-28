@@ -22,6 +22,7 @@ import { rowRoleResolver } from "./row-access";
 import type { Field, Identity, Page } from "./types";
 import { VOCABULARY_LIMITS, vocabularyColorField, vocabularyColorOf, type VocabularyAnswer, type VocabularyExplanation, type VocabularyList, type VocabularySettings } from "./vocabulary";
 import { markable } from "./vocabulary-match";
+import { vocabularySpacesFor } from "./vocabulary-spaces";
 import { labelsFor } from "./link-labels-server";
 
 type VocabularyPage = { page: Page; fields: Field[]; settings: VocabularySettings; role: NonNullable<Awaited<ReturnType<typeof pageRole>>> };
@@ -81,6 +82,11 @@ export async function workspaceVocabulary(user: Identity, workspaceId: string): 
   let room: number = VOCABULARY_LIMITS.terms;
   let truncated = false;
   for (const { page, fields, settings, role } of await vocabularies(user, workspaceId)) {
+    const spaces = await vocabularySpacesFor(user, workspaceId, settings.spaces);
+    const unwritable = await unwritableFieldIds(user, page, fields);
+    const add = role !== "viewer" && !page.locked && user.apiScope !== "read" && !unwritable.has(fields[0].id);
+    // Marked in no space this person sees (#1879), and nothing to add to.
+    if (spaces && !spaces.length && !add) continue;
     const hidden = await hiddenFieldsFor(user, page, fields, role);
     const colorField = vocabularyColorField(fields, settings);
     const color = colorField && !hidden.has(colorField.id) ? colorField : undefined;
@@ -104,8 +110,6 @@ export async function workspaceVocabulary(user: Identity, workspaceId: string): 
       terms.push({ id: row.id, names, ...(markable(title) ? {} : { untitled: true as const }), ...(own ? { color: own } : {}) });
     }
     room -= terms.length;
-    const unwritable = await unwritableFieldIds(user, page, fields);
-    const add = role !== "viewer" && !page.locked && user.apiScope !== "read" && !unwritable.has(fields[0].id);
     // For an explanation written while adding: where every reader sees it.
     const text = add ? fields.slice(1).find((f) => f.type === "text" && !f.access?.read && !hidden.has(f.id) && !unwritable.has(f.id)) : undefined;
     lists.push({
@@ -116,6 +120,7 @@ export async function workspaceVocabulary(user: Identity, workspaceId: string): 
       ...(add ? { add: true as const } : {}),
       field: fields[0].id,
       ...(text ? { text: text.id } : {}),
+      ...(spaces ? { spaces } : {}),
       terms,
     });
   }

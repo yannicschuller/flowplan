@@ -19,6 +19,7 @@ import { setUserPageIcon, userPageIcon } from "./user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-link-icon";
 import { setUserVocabularyMarks, userVocabularyMarks } from "./user-vocabulary-marks";
 import { hasVocabulary } from "./vocabulary-server";
+import { moveVocabularySpaces, shownVocabularySpaces } from "./vocabulary-spaces";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
 import { setUserDiscoveryFold, userDiscoveryFolds } from "./discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
@@ -831,6 +832,8 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
             // Of the settings only the card mapping (flashcards §8.4) and that
             // it is a vocabulary (#1799).
             const { settings, ...rest } = await database(p.id);
+            // Not the spaces it applies in (#1879).
+            moveVocabularySpaces(settings?.vocabulary);
             return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study || settings?.vocabulary ? { settings: { ...(settings.study ? { study: settings.study } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) } } : {}) };
           })(),
           // Only the records this person sees go into the template.
@@ -4539,7 +4542,7 @@ async function runCommand(
         }
         if (JSON.stringify(fieldsNow) !== JSON.stringify(before))
           await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fieldsNow), p.id);
-        result = clientSettings(saved);
+        result = clientSettings(await shownVocabularySpaces(user, p, saved));
         break;
       }
       case "database.recordLayout": {

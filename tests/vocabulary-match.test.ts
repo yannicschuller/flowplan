@@ -85,6 +85,35 @@ test("a name that is a record's title wins over the same name as an alias (#1877
   assert.deepEqual(found(short, "Token"), ["y:Token"]);
 });
 
+test("in chosen spaces only (#1879): each text by its own space", () => {
+  const list = (id: string, terms: { id: string; names: string[] }[], spaces?: string[]) => ({ id, title: id, style: "dotted" as const, field: "title", terms, ...(spaces ? { spaces } : {}) });
+  const m = compileVocabulary({
+    vocabularies: [
+      list("sales", [{ id: "s1", names: ["Lead"] }, { id: "s2", names: ["Lead time"] }], ["a", "b"]),
+      list("print", [{ id: "p1", names: ["Lead"] }], ["b", "c"]),
+      list("all", [{ id: "g1", names: ["Team"] }]),
+      list("none", [{ id: "n1", names: ["Team"] }, { id: "n2", names: ["Ghost"] }], []),
+    ],
+  });
+  const ids = (space: string | undefined, text = "Lead time, Lead, Team, Ghost") => m.within(space).find(text).map((x) => x.term.id);
+  assert.deepEqual(ids("a"), ["s2", "s1", "g1"]);
+  assert.deepEqual(ids("b"), ["s2", "s1", "g1"]);
+  // The longer term does not apply here: the shorter one of another is found.
+  assert.deepEqual(ids("c"), ["p1", "p1", "g1"]);
+  // Elsewhere, and where the space is not known: the workspace's only.
+  assert.deepEqual(ids("d"), ["g1"]);
+  assert.deepEqual(ids(undefined), ["g1"]);
+  assert.equal(m.within("c").exact("lead")?.list.id, "print");
+  assert.equal(m.within("d").exact("lead"), null);
+  assert.equal(m.within("d").exact("lead", "print")?.term.id, "p1");
+  // The same object for the same space: nothing is drawn again.
+  assert.equal(m.within("a"), m.within("a"));
+  assert.equal(m.within("a").within("c"), m.within("c"));
+  const plain = compileVocabulary({ vocabularies: [list("all", [{ id: "g1", names: ["Team"] }])] });
+  assert.equal(plain.within("a"), plain);
+  assert.equal(compileVocabulary({ vocabularies: [list("x", [{ id: "x1", names: ["Team"] }], ["a"])] }).within("b").size, 0);
+});
+
 test("what is marked at all", () => {
   assert.equal(markable("A"), false);
   assert.equal(markable("数据"), true);

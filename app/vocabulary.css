@@ -217,6 +217,26 @@ a .vocabulary-mark {
   gap: 6px;
   margin: 0;
 }
+/* The spaces it applies in (#1879): the sub-spaces indented. */
+.vocabulary-spaces {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  padding-inline-start: 25px;
+  overflow: auto;
+}
+.vocabulary-spaces > .checkbox-label { margin-bottom: 0; }
+.vocabulary-spaces > .checkbox-label > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vocabulary-spaces > [data-depth="1"] { padding-inline-start: 25px; }
+.vocabulary-spaces > [data-depth="2"] { padding-inline-start: 50px; }
+.vocabulary-spaces > [data-depth="3"] { padding-inline-start: 75px; }
+.vocabulary-spaces p { margin: 0; }
+@media (pointer: coarse) {
+  .vocabulary-choice.scope-choice .checkbox-label { min-height: 44px; }
+}
 
 /* ---- Adding a term ---- */
 .modal.vocabulary-add { width: min(460px, calc(100% - 32px)); }

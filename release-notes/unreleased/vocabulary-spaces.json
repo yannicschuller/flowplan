@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Ein Vokabular kann nur in ausgewählten Bereichen gelten: Seine Begriffe werden dann nur in Texten dieser Bereiche und ihrer Unterbereiche markiert. Voreingestellt bleibt der ganze Arbeitsbereich.",
+  "en": "A vocabulary can apply in chosen spaces only: its terms are then marked just in texts of these spaces and their sub-spaces. The default is still the whole workspace.",
+  "fr": "Un vocabulaire peut ne s’appliquer que dans les espaces choisis : ses termes ne sont alors marqués que dans les textes de ces espaces et de leurs sous-espaces. Par défaut, il reste valable dans tout l’espace de travail.",
+  "zh": "词汇表可以仅在所选空间中适用：其术语只会在这些空间及其子空间的文本中标出。默认仍适用于整个工作区。",
+  "issues": [1879]
+}

@@ -22,7 +22,7 @@ import { InlineText } from "./inline-text";
 import { layerHost } from "./layer-host";
 import { safeInsets } from "./safe-area";
 import { api } from "./ui";
-import { ADD_TERM_EVENT, knownTerm, openTerm, subscribeVocabulary } from "./vocabulary-store";
+import { ADD_TERM_EVENT, knownTerm, openTerm, subscribeVocabulary, type AddTerm } from "./vocabulary-store";
 import { useBackLayer } from "./use-back-layer";
 
 const ReadOnlyDocument = dynamic(() => loadView(() => import("./read-only-document").then((m) => m.ReadOnlyDocument)), { ssr: false });
@@ -35,16 +35,16 @@ const CLOSE_AFTER = 200;
 const KEEP = 60_000;
 
 export function VocabularyHost() {
-  const [term, setTerm] = useState<string | null>(null);
+  const [term, setTerm] = useState<AddTerm | null>(null);
   const [used, setUsed] = useState(false);
   useEffect(() => {
     const add = (event: Event) => {
-      const text = (event as CustomEvent<{ text?: unknown }>).detail?.text;
+      const { text, space } = (event as CustomEvent<Partial<AddTerm> | null>).detail ?? {};
       if (typeof text !== "string" || !text) return;
-      const there = knownTerm(text);
+      const there = knownTerm(text, space);
       if (there) return openTerm(there.list.id, there.term.id);
       setUsed(true);
-      setTerm(text);
+      setTerm({ text, space });
     };
     window.addEventListener(ADD_TERM_EVENT, add);
     return () => window.removeEventListener(ADD_TERM_EVENT, add);

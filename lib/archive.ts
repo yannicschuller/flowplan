@@ -515,6 +515,7 @@ async function snapshotFor(user: Identity, wid: string) {
   const shown = (pageId: string, rowId: string | null | undefined) => !rowId || !hiddenRows.get(pageId)?.has(rowId);
   const pageIds = new Set(pages.map((p) => p.id));
   const spaceIds = new Set(pages.map((p) => p.space_id));
+  const shownSpaces = await filterAsync(await all<Space & { position: number | null }>(`SELECT * FROM spaces WHERE workspace_id=? ORDER BY ${SPACE_ORDER}`, wid), async (s) => await spaceRole(user, s) || spaceIds.has(s.id));
   const binaries = new Map<string, ArchiveEntry>();
   let bytes = 0;
   // Space-scoped tags and definitions (#136) only of spaces the person may
@@ -678,9 +679,8 @@ async function snapshotFor(user: Identity, wid: string) {
     })),
     // In the workspace's order; `position` keeps it on import.
     spaces: await (async () => {
-      const shown = await filterAsync(await all<Space & { position: number | null }>(`SELECT * FROM spaces WHERE workspace_id=? ORDER BY ${SPACE_ORDER}`, wid), async (s) => await spaceRole(user, s) || spaceIds.has(s.id));
-      const kept = new Set(shown.map((s) => s.id));
-      return shown.map((s, i) => ({
+      const kept = new Set(shownSpaces.map((s) => s.id));
+      return shownSpaces.map((s, i) => ({
         id: s.id,
         name: s.name,
         icon: s.icon,
@@ -792,7 +792,7 @@ async function snapshotFor(user: Identity, wid: string) {
                   p.id,
                   // Without the values of properties hidden from this person.
                 ), async (t) => ({ ...t, cells: await readableTemplateCells(user, p, t.cells) })),
-                ...(await exportDatabaseExtras(p.id, new Set((await visibleRows(user, p, await all<{ id: string; access: string; created_by: string }>("SELECT id,access,created_by FROM rows WHERE page_id=?", p.id))).map((r) => r.id)))),
+                ...(await exportDatabaseExtras(p.id, new Set((await visibleRows(user, p, await all<{ id: string; access: string; created_by: string }>("SELECT id,access,created_by FROM rows WHERE page_id=?", p.id))).map((r) => r.id)), new Set(shownSpaces.map((s) => s.id)))),
               },
             }
           : {
@@ -1759,7 +1759,7 @@ async function importEntries(
               user.id,
             );
           }
-          await importDatabaseSettings(pid, d.settings, { user: user.id, fields: d.fields, members, templates: templateIds, person, pages: pageMap });
+          await importDatabaseSettings(pid, d.settings, { user: user.id, fields: d.fields, members, templates: templateIds, person, pages: pageMap, spaces: spaceMap });
           await importDatabaseHistory(pid, d, { user: user.id, rows: rowMap, fields: d.fields });
           // Tag-backed properties use this workspace's tags (#79).
           await reconcileTagFields(user, pid);
