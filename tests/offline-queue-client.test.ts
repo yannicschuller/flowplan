@@ -17,7 +17,8 @@ const { id, one, run } = await import("../modules/platform/db");
 const { bootstrap, command, database } = await import("../modules/api/api");
 const { createSession, cookieName } = await import("../modules/auth/auth");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { applyQueue } = await import("../modules/offline/offline-queue");
+const { applyQueue, queuedChange, sendingKey } = await import("../modules/offline/offline-queue");
+const { openList } = await import("../modules/offline/offline-lists");
 const general = await import("../app/api/[...path]/handler");
 
 async function person(name: string): Promise<Identity> {
@@ -322,4 +323,80 @@ test("switching offline use on while the record is read keeps no copy, and the n
   assert.deepEqual(reads, ["one record", "whole database"]);
   assert.deepEqual(copies, [undefined, undefined]);
   assert.deepEqual([await saved(), await kept()], ["3", [{ p: "2", s: "A" }]]);
+});
+
+// No room for entries whose name holds `full`.
+let full = "";
+const device = localStorage;
+const store = (key: string, value: string) => {
+  if (full && key.includes(full)) throw new Error("QuotaExceededError");
+  device.setItem(key, value);
+};
+Object.defineProperty(globalThis, "localStorage", {
+  value: new Proxy(device, {
+    get: (target, name) => {
+      if (name === "setItem") return store;
+      const value: unknown = Reflect.get(target, name, target);
+      return value instanceof Function ? value.bind(target) : value;
+    },
+  }),
+  configurable: true,
+  writable: true,
+});
+const onDevice = (part: string) => Object.keys(localStorage).filter((key) => key.includes(part)).length;
+
+test("a conflict without room on the device leaves the edit in the queue until there is", async (t) => {
+  const { pageId, client } = await edited(t, null, "1");
+  const row = client.rows()[0];
+  await command(owner, { action: "row.update", pageId, rowId: row.id, version: row.version, cells: { p: "2" } });
+  full = ":conflicts/";
+  await client.flush();
+  assert.deepEqual([client.queue().queue.length, client.queue().conflicts.length, onDevice(":queue/")], [1, 0, 1]);
+  await client.flush();
+  assert.equal(client.notices.length, 1, client.notices.join(", "));
+  full = "";
+  await client.flush();
+  assert.deepEqual([client.queue().queue.length, client.queue().conflicts.length, onDevice(":conflicts/")], [0, 1, 1]);
+});
+
+test("what a closed window left stays there while this one has no room for it", async (t) => {
+  const { pageId, client } = await edited(t, null);
+  setOnline(false);
+  const row = client.rows()[0];
+  const left = sendingKey(me.id, "gone");
+  localStorage.setItem(left, JSON.stringify([queuedChange({ action: "row.update", pageId, rowId: row.id, version: row.version, cells: { p: "1" } }, [], 1, "left")]));
+  full = ":queue/";
+  const next = await openClient({ useOfflineQueue, applyQueue }, me.id, pageId);
+  t.after(next.close);
+  await quiet();
+  assert.equal(onDevice(":sending:gone"), 1);
+  full = "";
+  const last = await openClient({ useOfflineQueue, applyQueue }, me.id, pageId);
+  t.after(last.close);
+  await quiet();
+  assert.deepEqual([onDevice(":sending:gone"), onDevice(":queue/")], [0, 1]);
+});
+
+test("a page the server refuses takes nothing along that another tab added meanwhile", async (t) => {
+  const { pageId, client, saved } = await edited(t, null);
+  const row = client.rows()[0];
+  const page: Parameters<ReturnType<typeof client.queue>["addPage"]>[0] = { id: "refused", kind: "page", pageId: id(), workspaceId: wid, spaceId: "nowhere", parentId: null, title: "Neu", icon: "", pageKind: "document", at: 1, key: "refused-key" };
+  setOnline(false);
+  client.queue().addPage(page);
+  setOnline(true);
+  const other = openList(localStorage, me.id, "queue");
+  // Stored by another tab while the page is on its way; this one has not heard.
+  const send = globalThis.fetch;
+  globalThis.fetch = async (...args: Parameters<typeof fetch>) => {
+    const answer = await send(...args);
+    if (args[1]?.method === "POST") {
+      const known = other.read();
+      if (known.map((c) => c.id).join() === page.id) other.write(known, [...known, queuedChange({ action: "row.update", pageId, rowId: row.id, version: row.version, cells: { p: "theirs" } }, [], Date.now(), id())]);
+    }
+    return answer;
+  };
+  t.after(() => { globalThis.fetch = send; });
+  await client.flush();
+  assert.equal(client.queue().failed.length, 1);
+  assert.equal(await saved(), "theirs", client.notices.join(", "));
 });

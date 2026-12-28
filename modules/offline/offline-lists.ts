@@ -86,9 +86,22 @@ export function openList<N extends Name>(store: ListStore, userId: string, name:
         stored = true;
       for (const item of items) {
         order = Math.max(changeOf(item).at || 0, order + 1);
-        if (!there.has(keyOf(item))) stored = put(keyOf(item), { order, item }) && stored;
+        // Only in this tab so far (no room before): it needs a place, too.
+        const mine = unstored.get(keyOf(item));
+        if (mine || !there.has(keyOf(item))) stored = put(keyOf(item), mine ?? { order, item }) && stored;
       }
       if (stored) store.removeItem(wholeKey(userId, name));
+    } catch {}
+  };
+  // What leaves the list leaves the earlier version's list as well, which
+  // stays as long as the device has no room for its entries.
+  const forget = (gone: Set<string>) => {
+    try {
+      const items = whole(store, userId, name),
+        left = items.filter((item) => !gone.has(keyOf(item)));
+      if (left.length === items.length) return;
+      if (left.length) store.setItem(wholeKey(userId, name), JSON.stringify(left));
+      else store.removeItem(wholeKey(userId, name));
     } catch {}
   };
   const read = (): T[] => {
@@ -99,7 +112,8 @@ export function openList<N extends Name>(store: ListStore, userId: string, name:
     read,
     // What this tab made of the list it knew (`before`): added, changed and
     // removed entries, nothing else. An entry another tab removed meanwhile
-    // (it was sent) does not come back. False: not stored on the device.
+    // (it was sent) does not come back. False: not all of `after` is stored
+    // on the device, some of it only in this tab.
     write(before: T[], after: T[]): boolean {
       const was = new Map(before.map((item) => [keyOf(item), item])),
         stays = new Set(after.map(keyOf)),
@@ -111,8 +125,10 @@ export function openList<N extends Name>(store: ListStore, userId: string, name:
         const key = keyOf(item),
           now = there.get(key);
         if (was.has(key)) {
-          if (was.get(key) !== item && now) stored = put(key, { ...now, item }) && stored;
-        } else if (!now) {
+          if (now && (was.get(key) !== item || unstored.has(key))) stored = put(key, { ...now, item }) && stored;
+        } else if (now) {
+          if (unstored.has(key)) stored = put(key, now) && stored;
+        } else {
           // At the end, or where `after` has it among those there are.
           const next = after.slice(i + 1).flatMap((x) => there.get(keyOf(x))?.order ?? [])[0];
           const order = next === undefined ? Math.max(end, last + 1) : (last + next) / 2;
@@ -121,13 +137,14 @@ export function openList<N extends Name>(store: ListStore, userId: string, name:
         }
         last = Math.max(last, now?.order ?? 0);
       }
-      for (const key of was.keys())
-        if (!stays.has(key)) {
-          unstored.delete(key);
-          try {
-            store.removeItem(key);
-          } catch {}
-        }
+      const gone = new Set([...was.keys()].filter((key) => !stays.has(key)));
+      for (const key of gone) {
+        unstored.delete(key);
+        try {
+          store.removeItem(key);
+        } catch {}
+      }
+      if (gone.size) forget(gone);
       return stored;
     },
   };

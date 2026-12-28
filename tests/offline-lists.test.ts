@@ -124,6 +124,40 @@ test("a device without room keeps the change in the tab and says so", () => {
   assert.deepEqual(keys(a.look()), ["1"]);
 });
 
+test("an earlier version's list stays until the device had room for every entry of it", () => {
+  const store = new Store();
+  store.setItem(queueKey(USER), JSON.stringify([change("1", 100), change("2", 200)]));
+  store.full = true;
+  const a = tab(store);
+  assert.deepEqual(keys(a.look()), ["1", "2"]);
+  a.look();
+  assert.deepEqual(keys(tab(store).known), ["1", "2"], "the next window still has them");
+  // One is sent: it comes back from nowhere.
+  store.full = false;
+  const setItem = store.setItem.bind(store);
+  store.setItem = (key, value) => {
+    if (key !== queueKey(USER)) throw new Error("QuotaExceededError");
+    setItem(key, value);
+  };
+  a.make((now) => now.filter((c) => c.key !== "1"));
+  assert.deepEqual([keys(a.known), keys(tab(store).known)], [["2"], ["2"]]);
+  store.setItem = setItem;
+  assert.deepEqual(keys(a.look()), ["2"]);
+  assert.equal(store.getItem(queueKey(USER)), null);
+  assert.deepEqual(keys(tab(store).known), ["2"]);
+});
+
+test("a change that is only in the tab is stored with the next one, and nobody hears it is safe before", () => {
+  const store = new Store(),
+    a = tab(store);
+  store.full = true;
+  assert.equal(a.make(() => [change("1")]), false);
+  assert.equal(a.make((now) => [...now]), false);
+  store.full = false;
+  assert.equal(a.make((now) => [...now, change("2")]), true);
+  assert.deepEqual(keys(tab(store).known), ["1", "2"]);
+});
+
 test("the names another tab's changes are heard by", () => {
   assert.ok(isListKey(null, USER) && isListKey(queueKey(USER), USER) && isListKey(sendingKey(USER, "w"), USER) && isListKey(`${queueKey(USER)}:queue/1`, USER));
   assert.ok(!isListKey(queueKey("user-ab"), USER) && !isListKey("flowplan:unsent:x", USER));

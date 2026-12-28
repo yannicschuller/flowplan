@@ -190,6 +190,7 @@ const lists = (userId: string) => ({
   failed: openList(localStorage, userId, "failed"),
   conflicts: openList(localStorage, userId, "conflicts"),
 });
+type Waiting = { queue: QueuedChange[]; failed: FailedChange[] };
 const sameItems = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((item, i) => item === b[i]);
 const applied = (cause: unknown) => cause instanceof HttpFailure && alreadyApplied(cause.code);
 // Applied by an earlier attempt: done.
@@ -235,6 +236,8 @@ export function useOfflineQueue<SyncResult>({
     // The left changes of other windows this one waits for (adopt below).
     awaited = useRef(new Set<string>()),
     kickRef = useRef(() => {}),
+    // The device had no room at the last write.
+    full = useRef(false),
     later = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Pages made offline that the server does not have (waiting or failed)
   // and the uploads that wait, for the editor, board and notebook.
@@ -256,17 +259,42 @@ export function useOfflineQueue<SyncResult>({
   }, [publish]);
   // `next` is made of the list as this tab knows it; only what differs is
   // written (modules/offline/offline-lists.ts).
-  const store = useCallback((next: QueuedChange[]) => {
-      if (stored.current && !stored.current.queue.write(queueRef.current, next))
+  const noted = useCallback((kept: boolean) => {
+      // Said once, until the device has room again: the queue tries on.
+      if (!kept && !full.current)
         notify(
           tr("Offline-Änderungen konnten auf diesem Gerät nicht gesichert werden.", "Offline changes could not be stored on this device."),
         );
+      full.current = !kept;
       reload();
+      return kept;
     }, [notify, reload]);
+  const store = useCallback((next: QueuedChange[]) => noted(!stored.current || stored.current.queue.write(queueRef.current, next)), [noted]);
   const storeFailed = useCallback((next: FailedChange[]) => {
       stored.current?.failed.write(failedRef.current, next);
       reload();
     }, [reload]);
+  // Both lists, made of what this tab knows now. No reload in between: what
+  // another tab added meanwhile would count as removed here.
+  const storeBoth = useCallback((next: Waiting) => {
+      const known = { queue: queueRef.current, failed: failedRef.current };
+      stored.current?.failed.write(known.failed, next.failed);
+      noted(!stored.current || stored.current.queue.write(known.queue, next.queue));
+    }, [noted]);
+  // The same for changes that go from one list to the other: in the new list
+  // before they leave the old one. False: no room there, they stay.
+  const handOver = useCallback((next: Waiting, to: "queue" | "failed") => {
+      const now = stored.current;
+      if (!now) return false;
+      const known = { queue: queueRef.current, failed: failedRef.current };
+      const queue = (from: Waiting, into: Waiting) => now.queue.write(from.queue, into.queue),
+        failed = (from: Waiting, into: Waiting) => now.failed.write(from.failed, into.failed);
+      const [arrive, leaveOld] = to === "queue" ? [queue, failed] : [failed, queue];
+      const kept = arrive(known, next);
+      if (kept) leaveOld(known, next);
+      else arrive(next, known);
+      return noted(kept);
+    }, [noted]);
   // Kept by a window that went, or that is only hidden: taken over once that
   // window is done with them or gone – until then its own requests are under
   // way, and it tells the person when one is refused.
@@ -278,7 +306,13 @@ export function useOfflineQueue<SyncResult>({
         const left = read<QueuedChange>(name);
         if (!left.length) return;
         reload();
-        store(takeOver(queueRef.current, left));
+        const known = queueRef.current,
+          next = takeOver(known, left);
+        // No room: they stay where that window left them, for the next look.
+        if (!store(next)) {
+          stored.current?.queue.write(next, known);
+          return reload();
+        }
         localStorage.removeItem(name);
         kickRef.current();
       };
@@ -314,6 +348,15 @@ export function useOfflineQueue<SyncResult>({
       stored.current?.conflicts.write(conflictsRef.current, Array.isArray(next) ? next : next(conflictsRef.current));
       reload();
     }, [reload]);
+  // False: no room for it, the change has to stay in the queue.
+  const addConflict = useCallback((conflict: Conflict) => {
+      const known = conflictsRef.current,
+        next = [...known, conflict],
+        list = stored.current?.conflicts;
+      const kept = !!list?.write(known, next);
+      if (!kept) list?.write(next, known);
+      return noted(kept);
+    }, [noted]);
   // The window goes (or a phone's app into the background, where it may end
   // without another word): what a cell's request carries would go with it.
   const leave = () => {
@@ -348,26 +391,29 @@ export function useOfflineQueue<SyncResult>({
   useDocumentListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") leave();
   });
+  // Something new to send. Each one that finds no room is told.
+  const add = useCallback((change: QueuedChange) => {
+      full.current = false;
+      store([...queueRef.current, change]);
+    }, [store]);
   // Takes a command instead of sending it; returns what the server would.
   const enqueue = useCallback(
     (b: QueueCommand, rows: Row[]) => {
       // The key of the attempt that failed (api() put it on the body).
       const change = queuedChange(b, rows, Date.now(), idempotencyKeyOf(b, true) ?? newIdempotencyKey());
-      store([...queueRef.current, change]);
+      add(change);
       return { id: change.rowId, offline: true };
     },
-    [store],
+    [add],
   );
   // A page made offline (modules/offline/offline-create.ts pageChange).
-  const addPage = useCallback((change: OfflinePageChange) => store([...queueRef.current, change]), [store]);
+  const addPage = useCallback((change: OfflinePageChange) => { add(change); }, [add]);
   // A new title or icon of a page that waits.
   const renamePage = useCallback(
     (pageId: string, patch: { title?: unknown; icon?: unknown }) => {
-      const next = renamePending(queueRef.current, failedRef.current, pageId, patch);
-      store(next.queue);
-      storeFailed(next.failed);
+      storeBoth(renamePending(queueRef.current, failedRef.current, pageId, patch));
     },
-    [store, storeFailed],
+    [storeBoth],
   );
   // A picture or file for later: kept in IndexedDB, uploaded in its turn.
   const addUpload = useCallback(async (pageId: string, file: File) => {
@@ -387,9 +433,9 @@ export function useOfflineQueue<SyncResult>({
         key: newIdempotencyKey(),
       };
       setPreview(fileId, URL.createObjectURL(file));
-      store([...queueRef.current, change]);
+      add(change);
       return { fileId, url: `/api/files/${fileId}` };
-    }, [store, userId]);
+    }, [add, userId]);
   // Leaves the device: stored content and blobs too.
   const cleanUp = useCallback(
     (removed: QueuedChange[]) => {
@@ -412,12 +458,11 @@ export function useOfflineQueue<SyncResult>({
   const discard = useCallback(
     (pageId: string) => {
       const next = discardPage(queueRef.current, failedRef.current, pageId);
-      store(next.queue);
-      storeFailed(next.failed);
+      storeBoth(next);
       cleanUp(next.removed);
       return next.removed.length > 0;
     },
-    [store, storeFailed, cleanUp],
+    [storeBoth, cleanUp],
   );
   const discardFile = useCallback(
     (fileId: string) => {
@@ -427,15 +472,13 @@ export function useOfflineQueue<SyncResult>({
     [storeFailed],
   );
   const removeById = useCallback((id: string) => store(queueRef.current.filter((c) => c.id !== id)), [store]);
-  // A refused change moves to the failed ones (a page with what depends on it).
+  // A refused change moves to the failed ones (a page with what depends on
+  // it). False: the device has no room for that, it waits on.
   const failById = useCallback((id: string, reason: string) => {
       const index = queueRef.current.findIndex((c) => c.id === id);
-      if (index < 0) return;
+      if (index < 0) return true;
       const change = queueRef.current[index];
-      const next = failChange(queueRef.current, failedRef.current, index, reason, Date.now());
-      // In the new list before it leaves the old one.
-      storeFailed(next.failed);
-      store(next.queue);
+      if (!handOver(failChange(queueRef.current, failedRef.current, index, reason, Date.now()), "failed")) return false;
       const what = change.kind === "page" ? change.title : change.kind === "upload" ? change.name : "";
       notify(
         tr(
@@ -444,7 +487,8 @@ export function useOfflineQueue<SyncResult>({
         ),
         true,
       );
-    }, [store, storeFailed, notify]);
+      return true;
+    }, [handOver, notify]);
   const sendUpload = useCallback(async (change: OfflineUploadChange) => {
     const kept = await keptUpload(change.fileId);
     if (!kept) throw new HttpFailure(tr("Die Datei ist nicht mehr auf diesem Gerät.", "The file is no longer on this device."), 410);
@@ -547,9 +591,7 @@ export function useOfflineQueue<SyncResult>({
             const reason = failedRef.current.find((f) => f.change.kind === "page" && f.change.pageId === lost)?.reason || "";
             const before = failedRef.current.length;
             const next = failChange(queueRef.current, failedRef.current, index, reason, Date.now());
-            // In the new list before it leaves the old one.
-            storeFailed(next.failed.map((f, i) => (i >= before ? { ...f, cause: lost } : f)));
-            store(next.queue);
+            if (!handOver({ queue: next.queue, failed: next.failed.map((f, i) => (i >= before ? { ...f, cause: lost } : f)) }, "failed")) break;
             continue;
           }
           // Changes queued before keys existed: their id is a UUID too.
@@ -616,8 +658,9 @@ export function useOfflineQueue<SyncResult>({
                 const current = await currentRow(change.pageId, change.rowId);
                 const merged = mergeChange(change, current);
                 // Kept before the change leaves the queue: the window may go.
-                if ("conflict" in merged) storeConflicts((list) => [...list, merged.conflict]);
-                else if ("send" in merged)
+                if ("conflict" in merged) {
+                  if (!addConflict(merged.conflict)) throw new NotYet();
+                } else if ("send" in merged)
                   // Another request than the first: a key of its own.
                   await once(post({
                     action: "row.update",
@@ -634,7 +677,7 @@ export function useOfflineQueue<SyncResult>({
             // Pages and files are kept with the reason (nothing is lost);
             // a refused record change is discarded as before.
             if (change.kind === "page" || change.kind === "upload") {
-              failById(change.id, reason);
+              if (!failById(change.id, reason)) break;
               continue;
             }
             notify(tr(`Offline-Änderung verworfen: ${reason}`, `Offline change discarded: ${reason}`));
@@ -652,7 +695,7 @@ export function useOfflineQueue<SyncResult>({
       // The views have the created records now (else: after the next flush).
       if (synced && !queueRef.current.every(waiting)) store(queueRef.current.filter(waiting));
     });
-  }, [reload, store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
+  }, [reload, store, handOver, addConflict, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
   const flush = useCallback(async () => {
     if (running.current || !queueRef.current.length || !navigator.onLine || sessionEnded())
       return;
@@ -666,23 +709,22 @@ export function useOfflineQueue<SyncResult>({
   useWindowListener("online", requestFlush);
   const retry = useCallback(
     (id: string) => {
-      const next = retryFailed(queueRef.current, failedRef.current, id);
-      store(next.queue);
-      storeFailed(next.failed);
-      requestFlush();
+      if (handOver(retryFailed(queueRef.current, failedRef.current, id), "queue")) requestFlush();
     },
-    [store, storeFailed, requestFlush],
+    [handOver, requestFlush],
   );
   useSubscription(() => {
     kickRef.current = requestFlush;
     const timer = setInterval(() => {
+      // What another window left and this device had no room for.
+      adopt();
       if (queueRef.current.length) requestFlush();
     }, 30000);
     requestFlush();
     return () => {
       clearInterval(timer);
     };
-  }, [requestFlush]);
+  }, [requestFlush, adopt]);
   // The editor hands files to this queue; open views ask it to send.
   useSubscription(() => {
     setUploader(addUpload);
