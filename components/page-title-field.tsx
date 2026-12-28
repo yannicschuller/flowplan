@@ -6,10 +6,10 @@
 // app/globals.css, `.page-title`). Enter goes on to the text below, and a
 // pasted line break becomes a space.
 import { toStartOfText } from "@/lib/typed-ahead";
-import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
+import { useEffect, useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
 
 export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "rows" | "value">) {
-  const { onKeyDown, onInput, ...rest } = props;
+  const { onKeyDown, onInput, defaultValue, ...rest } = props;
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -37,10 +37,27 @@ export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaEl
       el.removeEventListener("input", fit);
     };
   }, []);
+  // The title changed elsewhere, or came fresh after a kept copy of the page:
+  // the field takes it, unless somebody is writing here or wrote something
+  // that is not saved yet.
+  const shown = useRef(String(defaultValue ?? ""));
+  useEffect(() => {
+    const el = ref.current,
+      next = String(defaultValue ?? "");
+    if (!el || next === shown.current) return;
+    if (el.value !== next) {
+      if (el === document.activeElement || el.value !== shown.current) return;
+      el.value = next;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    }
+    shown.current = next;
+  }, [defaultValue]);
   return (
     <textarea
       ref={ref}
       rows={1}
+      defaultValue={defaultValue}
       {...rest}
       onKeyDown={(e) => {
         if (e.key === "Enter" && !e.nativeEvent.isComposing) {

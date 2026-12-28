@@ -175,3 +175,31 @@ test("a date shows in a list after a long text", async ({ page }, info) => {
   });
   expect(inside).toEqual([true, true]);
 });
+
+// Four choices are wider than a text may be: all of them show, the date too.
+test("several choices stay whole in a list, with the date after them", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "phones stack the properties");
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  const { db } = await setup(page, `Listenthemen ${Date.now()}`);
+  const { database } = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  const post = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  const options = ["Marketing", "Vertrieb", "Einkauf", "Buchhaltung"];
+  await post({ action: "database.update", pageId: db.id, version: database.version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "topics", name: "Themen", type: "multiselect", options }, { id: "due", name: "Fällig", type: "date" }], views: database.views });
+  await post({ action: "row.create", pageId: db.id, cells: { title: "Messe", topics: options, due: "2026-10-15" } });
+  await page.goto(`/#page=${db.id}`);
+  const row = page.locator(".record-list-item", { hasText: "Messe" });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  const cut = await row.locator(".record-list-properties").evaluate((line) => {
+    const box = line.getBoundingClientRect();
+    const parts = [...line.querySelectorAll(".tags > *"), line.children[1]];
+    return parts.map((el) => {
+      const own = el.getBoundingClientRect(),
+        value = el.closest(".record-list-properties > span")!.getBoundingClientRect();
+      return own.right > value.right + 1 || own.right > box.right + 1 || (own.top + own.bottom) / 2 > box.bottom || own.top < box.top - 1;
+    });
+  });
+  expect(cut).toEqual([false, false, false, false, false]);
+});

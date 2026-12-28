@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../lib/types";
+import { dateFrom } from "../lib/date-values";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-1098-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -59,9 +60,9 @@ test("conversions: numbers, dates, yes/no and the types that fit", async () => {
   assert.equal(V.numberFrom("12,5"), 12.5);
   assert.equal(V.numberFrom("-3"), -3);
   assert.equal(V.numberFrom("zwölf"), null);
-  assert.equal(V.dateFrom("2026-03-01 14:30"), "2026-03-01T14:30");
-  assert.equal(V.dateFrom("1.3.2026"), "2026-03-01");
-  assert.equal(V.dateFrom("next week"), null);
+  assert.equal(dateFrom("2026-03-01 14:30"), "2026-03-01T14:30");
+  assert.equal(dateFrom("1.3.2026"), "2026-03-01");
+  assert.equal(dateFrom("next week"), null);
   assert.equal(V.booleanFrom("Ja"), true);
   assert.equal(V.booleanFrom("No"), false);
   assert.equal(V.booleanFrom("maybe"), null);

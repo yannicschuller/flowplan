@@ -71,6 +71,7 @@ import {
 import { flushSync } from "react-dom";
 import { frameBatch, touchHold } from "./pointer-drag";
 import { autoScroll, bandOf, scrollParent } from "./block-autoscroll";
+import { useLinkTargetsVersion } from "./page-link-icons-store";
 import { handleReaches } from "@/lib/block-handle-reach";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { BlockArrange } from "./block-arrange";
@@ -398,6 +399,8 @@ export function DocumentBlockControls({
   // gutter is the same before and after, nothing moves.
   editableHint?: boolean;
 }) {
+  // The names of the blocks: link texts change with who may read what.
+  useLinkTargetsVersion();
   const t = useT();
   const phone = usePhone();
   const surface = useRef<HTMLDivElement>(null);

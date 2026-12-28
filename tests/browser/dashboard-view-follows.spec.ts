@@ -47,3 +47,35 @@ test("an open dashboard view follows records and properties changed elsewhere", 
   await expect(tile.getByText("Summe", { exact: true }).first()).toBeAttached({ timeout: 20_000 });
   await expect(tile.getByText(/1\.234,50\s€/).first()).toBeAttached();
 });
+
+test("a view that takes long says so inside its tile", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
+  const db = (await command({ action: "page.create", ...where, title: "Langsam", kind: "database" })).id as string;
+  const board = (await command({ action: "page.create", ...where, title: "Tafel", kind: "dashboard" })).id as string;
+  await command({ action: "dashboard.save", pageId: board, tiles: [{ id: crypto.randomUUID(), type: "view", title: "Langsam", size: "full", source: db, view: "table", interactive: true }] });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**/api/pages/${db}*`, async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await page.goto(`/#page=${board}`);
+  const body = page.locator(".dashboard-tile-body").filter({ hasText: "Dauert länger als sonst." });
+  await expect(body).toBeVisible({ timeout: 40_000 });
+  const inside = await body.evaluate((el) => {
+    const tile = el.getBoundingClientRect(),
+      card = el.querySelector(".load-slow-card")!.getBoundingClientRect();
+    return card.top >= tile.top - 1 && card.bottom <= tile.bottom + 1 && card.left >= tile.left - 1 && card.right <= tile.right + 1;
+  });
+  expect(inside, "the note is not cut off").toBe(true);
+  release();
+});

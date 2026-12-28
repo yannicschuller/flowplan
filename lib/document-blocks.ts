@@ -9,6 +9,7 @@ import {
 import { freshLinkedIds } from "./linked-paste";
 import { withoutBlockIds } from "./block-ids";
 import type { BlockMove } from "./comment-positions";
+import { shownText, shownTextVersion } from "./shown-text";
 import { toggleHeading } from "./document-schema";
 import { NESTED_COLUMNS, hasNestedColumns, setColumnWidths } from "./columns-block";
 export type DocumentBlock = {
@@ -67,23 +68,20 @@ export function blockTypeName(node: Node, parent?: Node | null) {
 }
 // The text of a node, once per node object (#1415): ProseMirror keeps the
 // nodes a change did not touch, so a keystroke in a long document reads the
-// text of the blocks it changed, not all 1.5 million characters again.
-const texts = new WeakMap<Node, string>();
-function textOf(node: Node) {
-  let text = texts.get(node);
-  if (text === undefined) texts.set(node, (text = node.textContent));
-  return text;
-}
+// text of the blocks it changed, not all 1.5 million characters again. As
+// this reader sees it: a page link without access names no title.
+const textOf = shownText;
 // The blocks of a document, once per document (and language): the block
 // controls ask for them several times per render and keystroke. The list
 // is shared – callers copy before they change it.
-const listed = new WeakMap<Node, { lang: string; blocks: DocumentBlock[] }>();
+const listed = new WeakMap<Node, { lang: string; version: number; blocks: DocumentBlock[] }>();
 export function documentBlocks(doc: Node): DocumentBlock[] {
-  const lang = PAGE_LOCALE;
+  const lang = PAGE_LOCALE,
+    version = shownTextVersion();
   const known = listed.get(doc);
-  if (known?.lang === lang) return known.blocks;
+  if (known?.lang === lang && known.version === version) return known.blocks;
   const blocks = collectBlocks(doc);
-  listed.set(doc, { lang, blocks });
+  listed.set(doc, { lang, version, blocks });
   return blocks;
 }
 function collectBlocks(doc: Node): DocumentBlock[] {

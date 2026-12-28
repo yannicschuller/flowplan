@@ -30,6 +30,7 @@ import {
   relativePositionToAbsolutePosition,
   ySyncPluginKey,
 } from "@tiptap/y-tiptap";
+import type { EditorView } from "@tiptap/pm/view";
 import * as Y from "yjs";
 import { NewBlockText, SharedText } from "./shared-text";
 
@@ -54,6 +55,24 @@ export function positionAlive(doc: Y.Doc, position: Y.RelativePosition) {
 
 const key = new PluginKey("remoteSelection");
 
+// A click moves the browser's caret at once, ProseMirror hears of it a moment
+// later ("selectionchange"). What others write in between made it put the old
+// selection back – in a document just opened its very start, and one wrote in
+// front of the first line. So a caret that is already elsewhere counts.
+export function clickedSelection(view: EditorView): TextSelection | null {
+  const { state, dom } = view;
+  if (view.composing || !(state.selection instanceof TextSelection) || dom.ownerDocument.activeElement !== dom) return null;
+  const root = view.root as Document & { getSelection?: () => globalThis.Selection | null };
+  const at = (root.getSelection?.() ?? dom.ownerDocument.getSelection?.()) || null;
+  if (!at?.isCollapsed || !at.focusNode || !dom.contains(at.focusNode)) return null;
+  try {
+    const $pos = state.doc.resolve(view.posAtDOM(at.focusNode, at.focusOffset));
+    return $pos.parent.isTextblock && (!state.selection.empty || $pos.pos !== state.selection.head) ? TextSelection.create(state.doc, $pos.pos) : null;
+  } catch {
+    return null;
+  }
+}
+
 export const RemoteSelection = Extension.create({
   name: "remoteSelection",
   // Whoever writes with others also needs this one.
@@ -71,7 +90,7 @@ export const RemoteSelection = Extension.create({
           const capture = () => {
             if (before) return;
             const sync = ySyncPluginKey.getState(view.state);
-            const selection = view.state.selection;
+            const selection = clickedSelection(view) ?? view.state.selection;
             if (!sync?.binding?.mapping.size || sync.snapshot || sync.prevSnapshot || !(selection instanceof TextSelection))
               return;
             try {

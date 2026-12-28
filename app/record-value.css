@@ -67,7 +67,6 @@
 .reference-list .reference-property {
   align-items: center;
   gap: var(--space-3);
-  text-align: start;
 }
 .reference-property-name {
   flex: 0 1 40%;

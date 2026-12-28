@@ -9,6 +9,7 @@ import { ArrowClockwise, FileDoc, FilePpt, FileXls, Warning, X } from "@phosphor
 import { useT } from "./i18n";
 import { extensionOf } from "@/lib/file-kinds";
 import { openOfficeFile } from "@/lib/office-client";
+import { officeWayBack } from "@/lib/office-edit";
 import type { OfficeSession } from "@/lib/office-sessions";
 import "@/app/office-edit.css";
 
@@ -51,10 +52,12 @@ export function OfficePage({ id }: { id: string }) {
     };
   }, [session]);
 
-  // A tab opened from Flowplan closes; one that was not goes to the start.
+  // A tab opened from Flowplan closes. A window that stays (the phone apps
+  // have only the one) goes back to the place the file was opened from, or to
+  // the start; in place of the editor, so that back does not open it again.
   const close = useCallback(() => {
     window.close();
-    setTimeout(() => location.assign("/"), 300);
+    setTimeout(() => location.replace(officeWayBack(location.hash)), 300);
   }, []);
   useEffect(() => {
     if (!session) return;
