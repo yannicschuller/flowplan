@@ -215,7 +215,7 @@ test("the longest recording is checked", async () => {
   const user = await person();
   await limits.setUserLimits(user.id, { recordingMaxMinutes: 1 });
   await assert.doesNotReject(() => quota.assertRecordingLength(user, 60));
-  await assert.rejects(() => quota.assertRecordingLength(user, 90), /höchstens 1 Minuten je Aufnahme/);
+  await assert.rejects(() => quota.assertRecordingLength(user, 90), /höchstens 1 Minute je Aufnahme/);
 });
 
 test("transcribe() counts the service's length against the person and refuses beyond it", async () => {
@@ -286,7 +286,7 @@ test("a length the file does not tell is not taken from the client: the most its
     await limits.setUserLimits(short.id, { recordingMaxMinutes: 1 });
     await assert.rejects(
       () => transcribe(flac(100_000), "long.flac", { user: short, durationHint: 1 }),
-      (e: Error & { status?: number }) => e.status === 413 && /könnte länger sein als die erlaubten 1 Minuten je Aufnahme/.test(e.message),
+      (e: Error & { status?: number }) => e.status === 413 && /könnte länger sein als die erlaubte 1 Minute je Aufnahme/.test(e.message),
     );
     assert.equal(seen.length, before + 3);
     // An honest short file still passes; without the service's length the

@@ -985,9 +985,9 @@ test("transcription limits (#817): live only where allowed, the longest recordin
   for (let index = 0; index < 4; index++) await meetings.storeMeetingChunk(ben, meetingId, { session: started.session, track: "me", index }, new Uint8Array([1, index]));
   await assert.rejects(
     () => meetings.storeMeetingChunk(ben, meetingId, { session: started.session, track: "me", index: 4 }, new Uint8Array([1])),
-    (e: Error & { status?: number }) => e.status === 413 && /höchstens 1 Minuten/.test(e.message),
+    (e: Error & { status?: number }) => e.status === 413 && /höchstens 1 Minute je/.test(e.message),
   );
-  await assert.rejects(() => meetings.finishMeetingSession(ben, meetingId, { session: started.session, parts: { me: 4 }, durationMs: 120_000 }), /höchstens 1 Minuten/);
+  await assert.rejects(() => meetings.finishMeetingSession(ben, meetingId, { session: started.session, parts: { me: 4 }, durationMs: 120_000 }), /höchstens 1 Minute je/);
   // The meeting block shows the reader's minutes.
   assert.equal(((await meetings.readMeetingSettings(ben, wid)) as { transcriptionQuota?: { recordingMaxSeconds: number } }).transcriptionQuota?.recordingMaxSeconds, 60);
   // Minutes used up: no new recording.

@@ -275,7 +275,7 @@ test("errors per node: retries, the error port, continue; retry from the failed 
   await drainWorkflows();
   assert.equal((await opsNotices(owner.id)).length, before + 1);
   await flushNotices(Date.now() + 3_700_000);
-  assert.match((await opsNotices(owner.id)).at(-1)!.body, /1 Läufe fehlgeschlagen/);
+  assert.match((await opsNotices(owner.id)).at(-1)!.body, /1 Lauf fehlgeschlagen/);
   // Retry from the failed node: the same step again (after fixing the data: the step reads the run's input).
   const failed = await lastRun(pageId);
   const failedStep = (await stepsOf(failed.id)).find((s) => s.status === "failed")!;

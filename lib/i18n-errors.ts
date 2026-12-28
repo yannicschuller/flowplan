@@ -2964,6 +2964,15 @@ const patterns: [RegExp, string][] = [
     /^Die Datei ist zu groß: Du kannst Dateien bis (\d+) MB hochladen\. Erhöhen kannst du die Grenze in der Administration unter „Grenzen & Aufbewahrung“ \(Größte Datei beim Hochladen\)\.$/,
     "The file is too large: you can upload files up to $1 MB. You can raise the limit in the administration under “Limits & retention” (Largest upload).",
   ],
+  [/^Die Aufnahme ist zu lang: höchstens 1 Minute je Aufnahme\.$/, "The recording is too long: at most 1 minute per recording."],
+  [
+    /^Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen und könnte länger sein als die erlaubte 1 Minute je Aufnahme\. Wandle sie in WebM, Ogg, MP3, M4A oder WAV um oder kürze sie\.$/,
+    "The length of this recording cannot be read from the file, and it could be longer than the 1 minute allowed per recording. Convert it to WebM, Ogg, MP3, M4A or WAV, or shorten it.",
+  ],
+  [
+    /^Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen; sie könnte bis zu 1 Minute lang sein, dir bleiben noch (\d+) von (\d+) Minuten in diesem Monat\. Wandle sie in WebM, Ogg, MP3, M4A oder WAV um oder kürze sie\.$/,
+    "The length of this recording cannot be read from the file; it could be up to 1 minute long, and you have $1 of $2 minutes left this month. Convert it to WebM, Ogg, MP3, M4A or WAV, or shorten it.",
+  ],
   [/^Die Aufnahme ist zu lang: höchstens (\d+) Minuten je Aufnahme\.$/, "The recording is too long: at most $1 minutes per recording."],
   // A recording whose length the file does not tell (#817, lib/transcription-quota.ts).
   [
